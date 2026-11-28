@@ -347,3 +347,18 @@
   fill: color-mix(in srgb, var(--warn) 55%, transparent);
   pointer-events: none;
 }
+
+/* HTML 版面上书里的引用（LayoutPageLayer 的 textMarks，和 PDF 文字层的 mark.reader-xref 一个样子）：一块透明的框接悬停、点击，下面一条点线。 */
+.reader-layout-page .reader-layout-mark-hit {
+  fill: transparent;
+  cursor: var(--cursor-pointer, pointer);
+}
+.reader-layout-page .reader-layout-mark-line {
+  stroke: color-mix(in srgb, var(--accent) 70%, transparent);
+  stroke-width: 0.8;
+  stroke-dasharray: 1 1.2;
+  pointer-events: none;
+}
+.reader-layout-page .reader-xref:hover .reader-layout-mark-hit {
+  fill: color-mix(in srgb, var(--accent) 14%, transparent);
+}

@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement } from "react";
 
 import { renderTexToSvg } from "../shared/content/markdown-math.js";
+import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
 import { layoutColor, type RenderLayoutLine, type RenderLayoutPage, type RenderLayoutSource } from "../shared/data/render-layout.js";
 import { RegionCanvas, type RegionPdfDocument } from "./RegionCanvas.js";
 import { FULL_PAGE } from "./region-image.js";
@@ -91,7 +92,7 @@ function layoutMathSvg(tex: string, svg: string | undefined, loadMath: ((svg: st
   return loadMath(svg).then((text) => parseMathSvg(text) ?? mathSvg(tex));
 }
 
-export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, charRise = false, loadMath, fontByKey, findTerm = "" }: {
+export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, charRise = false, loadMath, fontByKey, findTerm = "", textMarks }: {
   page: RenderLayoutPage;
   width: number;
   height: number;
@@ -106,6 +107,11 @@ export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, ch
   fontByKey?: ReadonlyMap<string, string>;
   /** 左栏搜索的词：命中的字底下画一块底色（和 PDF 文字层的 mark.reader-find-mark 一样）。 */
   findTerm?: string;
+  /**
+   * 扩展标出来的几段（贡献表的 textMarks，书里的引用「图 2.1」）：和 PDF 文字层一样按一行的字找，
+   * 画成带同样 class 和属性的 <g>（一块透明的框加一条点线），悬停、点了怎样照旧由扩展在书页外壳上接。
+   */
+  textMarks?: (text: string) => readonly ReaderTextMark[];
 }): ReactElement {
   const texList = useMemo(() => {
     const map = new Map<string, string | undefined>();
@@ -253,6 +259,16 @@ export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, ch
                 </text>
               );
               })}
+              {textMarks ? layoutMarkSpans(line, textMarks).map(({ mark, x0, x1 }, index) => (
+                <g
+                  key={`mark:${index}`}
+                  className={mark.className}
+                  {...(mark.attrs ?? {})}
+                >
+                  <rect className="reader-layout-mark-hit" x={x0} y={line.baseline - block.fontSize * 0.9} width={x1 - x0} height={block.fontSize * 1.2} />
+                  <line className="reader-layout-mark-line" x1={x0} x2={x1} y1={line.baseline + block.fontSize * 0.18} y2={line.baseline + block.fontSize * 0.18} />
+                </g>
+              )) : null}
               </g>
             ))}
           </g>
@@ -269,14 +285,30 @@ export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, ch
 export function layoutFindSpans(line: RenderLayoutLine, term: string): [number, number][] {
   const needle = term.replace(/\s+/gu, " ").trim().toLowerCase();
   if (!needle) return [];
+  const { text } = layoutLineText(line);
+  const lower = text.toLowerCase();
+  const spans: [number, number][] = [];
+  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + needle.length)) {
+    spans.push(layoutRangeSpan(line, at, at + needle.length));
+  }
+  return spans;
+}
+
+/** 一行的字接成一串（公式是一个占位字），和每个字簇在串里从哪开始。 */
+function layoutLineText(line: RenderLayoutLine): { text: string; starts: number[] } {
   const starts: number[] = [];
   let text = "";
   for (const item of line.items) {
     starts.push(text.length);
     text += "tex" in item ? "\u0000" : item.t;
   }
-  const lower = text.toLowerCase();
-  const end = (index: number) => {
+  return { text, starts };
+}
+
+/** 串里 [start, end) 这一段横向占哪儿（pt）：从头一个字簇的 x 到末一个字簇的下一个字簇的 x（最后一个到行尾）。 */
+function layoutRangeSpan(line: RenderLayoutLine, start: number, end: number): [number, number] {
+  const { starts } = layoutLineText(line);
+  const rightOf = (index: number) => {
     const next = line.items[index + 1];
     const item = line.items[index];
     if (next) return next.x;
@@ -287,20 +319,26 @@ export function layoutFindSpans(line: RenderLayoutLine, term: string): [number, 
     for (let index = 0; index < starts.length; index += 1) if (starts[index] <= offset) found = index;
     return found;
   };
-  const spans: [number, number][] = [];
-  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + needle.length)) {
-    const first = itemAt(at);
-    const last = itemAt(at + needle.length - 1);
-    spans.push([line.items[first].x, end(last)]);
-  }
-  return spans;
+  return [line.items[itemAt(start)].x, rightOf(itemAt(Math.max(start, end - 1)))];
+}
+
+/** 扩展的标记（textMarks）在一行里占哪儿。 */
+export function layoutMarkSpans(line: RenderLayoutLine, textMarks: (text: string) => readonly ReaderTextMark[]): { mark: ReaderTextMark; x0: number; x1: number }[] {
+  if (!line.items.length) return [];
+  const { text } = layoutLineText(line);
+  return textMarks(text)
+    .filter((mark) => mark.end > mark.start && mark.start >= 0 && mark.end <= text.length)
+    .map((mark) => {
+      const [x0, x1] = layoutRangeSpan(line, mark.start, mark.end);
+      return { mark, x0, x1 };
+    });
 }
 
 /**
  * 一页：从版面来源取这一页（按页取，接口有 ETag），先画底图（去掉原字的原文页；没有底图就是底下的原文页），再画版面。
  * 版面里没有这一页（整页图、不翻的参考文献）就什么都不画，看到的是原文页。
  */
-export function LayoutPageHost({ source, page, width, height, fontFamily, arrivedAt, charRise, backgroundPdf, findTerm, coverWhileLoading = false }: {
+export function LayoutPageHost({ source, page, width, height, fontFamily, arrivedAt, charRise, backgroundPdf, findTerm, textMarks, coverWhileLoading = false }: {
   source: RenderLayoutSource;
   page: number;
   width: number;
@@ -311,6 +349,7 @@ export function LayoutPageHost({ source, page, width, height, fontFamily, arrive
   /** 底图的 PDF（读好了才有）。 */
   backgroundPdf: RegionPdfDocument | null;
   findTerm?: string;
+  textMarks?: (text: string) => readonly ReaderTextMark[];
   /** 这一页还在取时整页盖上纸色（译文栏：不让底下的原文先露出来）。 */
   coverWhileLoading?: boolean;
 }): ReactElement | null {
@@ -351,6 +390,7 @@ export function LayoutPageHost({ source, page, width, height, fontFamily, arrive
         loadMath={loadMath}
         fontByKey={fontByKey}
         findTerm={findTerm}
+        textMarks={textMarks}
       />
     </>
   );

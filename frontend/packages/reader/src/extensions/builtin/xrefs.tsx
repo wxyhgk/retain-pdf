@@ -31,7 +31,7 @@ function XrefsExtension(): ReactElement {
   return (
     <>
       {xrefs.preview ? (
-        <ReaderXrefPreview preview={xrefs.preview} regions={api.regions} metadata={api.metadata} documents={api.pdfDocuments} />
+        <ReaderXrefPreview preview={xrefs.preview} regions={api.regions} metadata={api.metadata} documents={api.pdfDocuments} translatedLayout={api.translatedPane.layout} />
       ) : null}
       {xrefs.canGoBack ? (
         <Button className="reader-xref-back" title="回到跳之前读到的地方（Alt+←）" onClick={() => xrefs.goBack()}>

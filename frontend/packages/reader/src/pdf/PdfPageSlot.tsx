@@ -368,6 +368,7 @@ function PdfPageSlotInner({
           arrivedAt={0}
           backgroundPdf={null}
           findTerm={findTerm}
+          textMarks={textMarks}
           coverWhileLoading
         />
       ) : null}

@@ -4,9 +4,8 @@
 // 清单里没有字体（2026-11-28 以前排的、后端没装 fontTools）也不照版面画——用本机字体画出来和译文 PDF 对不上，退回按 OCR 的框塞字。
 // 没有版面时给出原因和补排的请求（照原样发，原地重新渲染，不花钱）；发了以后每 5 秒再要一次清单，排好就照版面画。
 // 后端自己在补（reason 是 backfill_queued / job_active，#245：旧书打开时后端在后台原地补排）：不发请求，也是每 5 秒再要清单。
-// 补排回的任务号和这本不一样（后端 #244 合之前，retry-stage 不写 create_new_job 会新建一个只做渲染的任务，原任务的清单永远等不到，
-// 2026-11-28 用户：「一直显示"正在排版，排好自动换上…"」）：同时等那个新任务的清单，先好的那个就用——同一本书原文页是同一份，
-// 新任务的版面、底图叠在这本的原文页上对得上。
+// 补排是原地重新渲染（后端 #244 起清单给的请求带 create_new_job:false），等的就是这本的清单。以前补排会新建任务，前端跟着等新任务的清单，
+// #244 合进来以后（2026-11-28）删了。
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { defaultReaderDataPort, resolveResourceUrl } from "../external.js";
@@ -101,15 +100,11 @@ export function readRenderLayoutPort(): DataPort | null {
 export function useRenderLayout(jobId: string, enabled: boolean): RenderLayoutState & { generateNow: () => void } {
   const [state, setState] = useState<RenderLayoutState>({ status: "idle" });
   const [attempt, setAttempt] = useState(0);
-  // 版面从哪个任务要：平时是这本；补排新建了任务、那边先排好时换成那个任务。
-  const [layoutJobId, setLayoutJobId] = useState(jobId);
-  useEffect(() => setLayoutJobId(jobId), [jobId]);
-  const followJob = useRef("");
   const devUrl = useRef(manifestUrlFromLocation()).current;
   const port = useRef(readRenderLayoutPort()).current;
 
   useEffect(() => {
-    if (!devUrl && (!enabled || !layoutJobId || !port)) return undefined;
+    if (!devUrl && (!enabled || !jobId || !port)) return undefined;
     let alive = true;
     setState((current) => (current.status === "generating" ? current : { status: "loading" }));
     (async () => {
@@ -118,7 +113,7 @@ export function useRenderLayout(jobId: string, enabled: boolean): RenderLayoutSt
         const doc = await loadRenderLayoutManifest(devUrl);
         source = doc ? renderLayoutSourceFromDocument(doc) : null;
       } else {
-        const manifest = await loadRenderLayoutFromApi(layoutJobId, { apiPrefix: port!.apiPrefix || "/api/v1", fetcher: port!.fetchProtected });
+        const manifest = await loadRenderLayoutFromApi(jobId, { apiPrefix: port!.apiPrefix || "/api/v1", fetcher: port!.fetchProtected });
         if (!manifest.source) {
           if (alive) {
             const pending = RENDER_LAYOUT_PENDING_REASONS.has(manifest.reason || "");
@@ -151,7 +146,7 @@ export function useRenderLayout(jobId: string, enabled: boolean): RenderLayoutSt
     return () => {
       alive = false;
     };
-  }, [devUrl, enabled, layoutJobId, port, attempt]);
+  }, [devUrl, enabled, jobId, port, attempt]);
 
   // 补排：照清单给的请求原样发，然后每 5 秒再要一次清单，排好就照版面画（最多等 30 分钟）。
   const generate = state.status === "unavailable" ? state.generate : null;
@@ -162,16 +157,8 @@ export function useRenderLayout(jobId: string, enabled: boolean): RenderLayoutSt
       method: generate.method || "POST",
       headers: { "Content-Type": "application/json" },
       body: generate.body == null ? undefined : JSON.stringify(generate.body),
-    }).then(async (res) => {
+    }).then((res) => {
       if (!res.ok) throw new Error(`补排 HTTP ${res.status}`);
-      // 回的是新任务（后端没原地重排）：记下来，下面轮询时一起等它。
-      try {
-        const payload = await res.json() as { data?: { job_id?: unknown }; job_id?: unknown };
-        const created = `${payload?.data?.job_id ?? payload?.job_id ?? ""}`.trim();
-        followJob.current = created && created !== jobId ? created : "";
-      } catch {
-        followJob.current = "";
-      }
     }).catch((error) => {
       console.warn("[render-layout] 补排没发出去：", error);
       setState({ status: "unavailable", reason: "failed", generate });
@@ -187,18 +174,14 @@ export function useRenderLayout(jobId: string, enabled: boolean): RenderLayoutSt
         setState({ status: "unavailable", reason: "failed", generate: null });
         return;
       }
-      const candidates = [jobId, followJob.current].filter(Boolean);
-      for (const candidate of candidates) {
-        void loadRenderLayoutFromApi(candidate, { apiPrefix: port.apiPrefix || "/api/v1", fetcher: port.fetchProtected })
-          .then((manifest) => {
-            if (!manifest.available) return;
-            clearInterval(timer);
-            setLayoutJobId(candidate);
-            setState({ status: "loading" });
-            setAttempt((value) => value + 1);
-          })
-          .catch(() => {});
-      }
+      void loadRenderLayoutFromApi(jobId, { apiPrefix: port.apiPrefix || "/api/v1", fetcher: port.fetchProtected })
+        .then((manifest) => {
+          if (!manifest.available) return;
+          clearInterval(timer);
+          setState({ status: "loading" });
+          setAttempt((value) => value + 1);
+        })
+        .catch(() => {});
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [state.status, jobId, port]);
