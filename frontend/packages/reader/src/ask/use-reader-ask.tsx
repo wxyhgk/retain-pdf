@@ -39,6 +39,7 @@ export function useReaderAsk({
   editBlock,
   jumpToBlock,
   pdfDocuments,
+  loadTranslatedPdf,
   currentPage,
   visibleMode,
   activePanel = null,
@@ -61,6 +62,8 @@ export function useReaderAsk({
   jumpToBlock: (itemId: string, pane?: "source" | "translated") => void;
   /** 各栏读好的 PDF（截图按要的清晰度重新画）。 */
   pdfDocuments: { source: RegionPdfDocument | null; translated: RegionPdfDocument | null };
+  /** 译文栏用 HTML 画时没有译文 PDF（pdfDocuments.translated 是 null）：截译文时现下一份，不从屏幕上截（屏幕的画布是底下的原文页）。 */
+  loadTranslatedPdf?: () => Promise<RegionPdfDocument | null>;
   currentPage: () => number;
   visibleMode: "source" | "compare" | "translated";
   /** 阅读页右边停着的面板（Markdown）；停上了提问窗就不贴右边（右边只停一个）。 */
@@ -128,8 +131,10 @@ export function useReaderAsk({
   // 没有就从屏幕上那张画布裁。
   const docs = useRef(pdfDocuments);
   docs.current = pdfDocuments;
+  const loadTranslated = useRef(loadTranslatedPdf);
+  loadTranslated.current = loadTranslatedPdf;
   const capture = useCallback(async ({ page, pane, region, canvas }: { page: number; pane: "source" | "translated"; region: RegionFraction; canvas?: HTMLCanvasElement | null }) => {
-    const pdf = docs.current[pane];
+    const pdf = docs.current[pane] ?? (pane === "translated" ? await loadTranslated.current?.() ?? null : null);
     let blob: Blob;
     if (pdf) {
       blob = await renderRegionImage(pdf, page, region);

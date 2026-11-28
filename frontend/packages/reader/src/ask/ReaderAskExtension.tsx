@@ -36,6 +36,7 @@ function ReaderAskExtension(): ReactElement | null {
     editBlock: api.editBlock,
     jumpToBlock: api.jumpToBlock,
     pdfDocuments: api.pdfDocuments,
+    loadTranslatedPdf: api.translatedPane.loadPdf,
     currentPage: api.currentPage,
     visibleMode: api.visibleMode,
     activePanel: api.activePanel,

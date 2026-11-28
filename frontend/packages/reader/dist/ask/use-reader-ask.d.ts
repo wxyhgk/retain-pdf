@@ -5,7 +5,7 @@ import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import type { AskMark } from "./ReaderAskMarks.js";
-export declare function useReaderAsk({ port, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, currentPage, visibleMode, activePanel, panelHost, }: {
+export declare function useReaderAsk({ port, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, }: {
     port: ReaderAskPort | null;
     documentId: string;
     jobId: string;
@@ -26,6 +26,8 @@ export declare function useReaderAsk({ port, documentId, jobId, versionId, regio
         source: RegionPdfDocument | null;
         translated: RegionPdfDocument | null;
     };
+    /** 译文栏用 HTML 画时没有译文 PDF（pdfDocuments.translated 是 null）：截译文时现下一份，不从屏幕上截（屏幕的画布是底下的原文页）。 */
+    loadTranslatedPdf?: () => Promise<RegionPdfDocument | null>;
     currentPage: () => number;
     visibleMode: "source" | "compare" | "translated";
     /** 阅读页右边停着的面板（Markdown）；停上了提问窗就不贴右边（右边只停一个）。 */

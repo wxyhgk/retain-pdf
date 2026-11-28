@@ -1,5 +1,6 @@
 // 阅读页的贡献表（2026-11-27，docs/ops/planning/reader-redesign/）：功能写成「扩展」，往几个固定的口子里登记自己的东西，
 // 阅读页按表画出来；加一个功能不用再改 ReaderAppReactPdf。现在只给内置扩展用，口子的形状照着以后的插件定。
+import type { TranslatedLayout } from "../hooks/reader-session/translated-layout.js";
 import type { ComponentType, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
@@ -55,7 +56,18 @@ export type ReaderApi = {
    * 译文栏怎么画（hooks/reader-session/translated-layout.ts）：canHtml 是这本有完整版面、能用 HTML 画；
    * usePdf 是用户选了照旧用译文 PDF（只在这次打开里有效）。HTML 页菜单里的「译文栏用 PDF」用它。
    */
-  translatedPane: { canHtml: boolean; usePdf: boolean; setUsePdf: (usePdf: boolean) => void };
+  translatedPane: {
+    canHtml: boolean;
+    usePdf: boolean;
+    setUsePdf: (usePdf: boolean) => void;
+    /** 译文栏正用 HTML 画时的版面（引用预览这类要画译文那一块的，用原文页加版面画）；照旧用译文 PDF 时是 null。 */
+    layout: TranslatedLayout | null;
+    /**
+     * 译文 PDF（pdfDocuments.translated 是 null 时才要）：译文栏用 HTML 画时没下载，要的时候（截图带进提问）现下一份，下过就留着。
+     * 没有译文 PDF 是 null。
+     */
+    loadPdf: () => Promise<RegionPdfDocument | null>;
+  };
 };
 
 /** 右键书页的那一下：点在哪个元素、屏幕坐标、第几页（认不出是 0）。 */

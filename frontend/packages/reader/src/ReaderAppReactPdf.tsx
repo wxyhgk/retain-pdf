@@ -1,7 +1,9 @@
 // 从 frontend/web 迁入的 React-pdf 视图真值，现为 @retainpdf/reader 主入口。
 // 2026-11-27 拆开：这里只把各块接起来（谁和谁共享什么状态、context、渲染顺序）；各块的状态和 effect 在 ./app/ 下，
 // 可见台面的纯函数在 app/pane-composition.ts（这里照旧导出，老的引用不用改）。
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { loadLayoutBackground } from "./pdf/layout-background.js";
+import type { RegionPdfDocument } from "./pdf/RegionCanvas.js";
 import { useReaderReactController } from "./hooks/use-reader-react-controller.js";
 import { useReaderKeyboard } from "./hooks/use-reader-keyboard.js";
 import {
@@ -149,9 +151,30 @@ export function ReaderAppReactPdf() {
   // 译文栏用 HTML 画（原文 PDF + 排版引擎的版面，hooks/reader-session/translated-layout.ts）；用户可以在 HTML 页菜单里退回译文 PDF。
   const [translatedUsePdf, setTranslatedUsePdf] = useState(false);
   const translatedLayout = translatedUsePdf ? null : session.translatedLayout;
+  // 译文 PDF 现下一份（截图带进提问要译文的图时；HTML 画的译文栏没下载它）：同一个地址只下一次。
+  const translatedPdfUrl = c.sessionFiles.translatedUrl;
+  const translatedPdfLoad = useRef<{ url: string; promise: Promise<RegionPdfDocument | null> } | null>(null);
+  const loadTranslatedPdf = useCallback(() => {
+    if (!translatedPdfUrl) return Promise.resolve(null);
+    if (translatedPdfLoad.current?.url !== translatedPdfUrl) {
+      const promise = loadLayoutBackground(translatedPdfUrl).catch((error) => {
+        console.warn("[reader] 译文 PDF 没读到：", error);
+        translatedPdfLoad.current = null;
+        return null;
+      });
+      translatedPdfLoad.current = { url: translatedPdfUrl, promise };
+    }
+    return translatedPdfLoad.current.promise;
+  }, [translatedPdfUrl]);
   const translatedPane = useMemo(
-    () => ({ canHtml: Boolean(session.translatedLayout), usePdf: translatedUsePdf, setUsePdf: setTranslatedUsePdf }),
-    [session.translatedLayout, translatedUsePdf],
+    () => ({
+      canHtml: Boolean(session.translatedLayout),
+      usePdf: translatedUsePdf,
+      setUsePdf: setTranslatedUsePdf,
+      layout: translatedLayout,
+      loadPdf: loadTranslatedPdf,
+    }),
+    [session.translatedLayout, translatedUsePdf, translatedLayout, loadTranslatedPdf],
   );
   // 贡献表（extensions/，app/use-reader-extension-host）：扩展读的阅读页接口、它们登记的右键菜单项 / 每页一层 / 文字层标记 /
   // 对照左栏 / 占着指针。

@@ -1,3 +1,4 @@
+import type { TranslatedLayout } from "../hooks/reader-session/translated-layout.js";
 import type { ComponentType, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
@@ -58,6 +59,13 @@ export type ReaderApi = {
         canHtml: boolean;
         usePdf: boolean;
         setUsePdf: (usePdf: boolean) => void;
+        /** 译文栏正用 HTML 画时的版面（引用预览这类要画译文那一块的，用原文页加版面画）；照旧用译文 PDF 时是 null。 */
+        layout: TranslatedLayout | null;
+        /**
+         * 译文 PDF（pdfDocuments.translated 是 null 时才要）：译文栏用 HTML 画时没下载，要的时候（截图带进提问）现下一份，下过就留着。
+         * 没有译文 PDF 是 null。
+         */
+        loadPdf: () => Promise<RegionPdfDocument | null>;
     };
 };
 /** 右键书页的那一下：点在哪个元素、屏幕坐标、第几页（认不出是 0）。 */

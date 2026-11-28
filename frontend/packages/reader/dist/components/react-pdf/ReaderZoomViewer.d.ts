@@ -35,5 +35,15 @@ export declare function ReaderZoomViewer({ itemId, regions, metadata, documents,
     onNavigate: (itemId: string) => void;
     onClose: () => void;
 }): ReactElement | null;
+/**
+ * 译文栏用 HTML 画时放大的那一块：原文页裁出这一块（RegionCanvas），整页的版面按同样的比例放大、挪到这一块的位置盖上去，
+ * 外面裁掉。版面里没有这一页（整页图、不翻的参考文献）就只有原文页，和译文栏一样。
+ */
+export declare function ZoomLayoutBlock({ layout, pdf, where, cssWidth }: {
+    layout: TranslatedLayout;
+    pdf: RegionPdfDocument;
+    where: ZoomPlace;
+    cssWidth: number;
+}): ReactElement;
 export {};
 //# sourceMappingURL=ReaderZoomViewer.d.ts.map

@@ -81,3 +81,30 @@ test("搜索：一行里命中的字簇从它的 x 画到下一个字簇的 x，
   assert.equal(html.match(/reader-layout-find-mark/g)?.length, 1);
   assert.ok(html.indexOf("reader-layout-find-mark") < html.indexOf(">包<"), "底色画在字下面");
 });
+
+test("引用标记画在版面上：和文字层一样的 class、属性，透明的框接事件、点线在字下", async () => {
+  const { layoutMarkSpans } = await import("../../../packages/reader/src/pdf/LayoutPageLayer.tsx");
+  const line = { text: "", x: 0, baseline: 20, width: 40, items: [{ x: 0, t: "见" }, { x: 10, t: "表" }, { x: 20, t: " 1" }, { x: 30, t: "。" }] };
+  const marks = (text) => {
+    const at = text.indexOf("表 1");
+    return at < 0 ? [] : [{ start: at, end: at + 3, className: "reader-xref", attrs: { "data-xref": "table:1" } }, { start: 9, end: 12, className: "bad" }];
+  };
+  assert.deepEqual(layoutMarkSpans(line, marks).map(({ x0, x1 }) => [x0, x1]), [[10, 30]], "超出一行的标记丢掉");
+  const page = { index: 0, width: 100, height: 100, covers: [], erase: [], tables: [], blocks: [{ id: "b", fontSize: 10, weight: "regular", color: [0, 0, 0], lines: [line] }] };
+  const html = renderToStaticMarkup(createElement(LayoutPageLayer, { page, width: 100, height: 100, fontFamily: "serif", arrivedAt: 0, textMarks: marks }));
+  assert.match(html, /<g class="reader-xref" data-xref="table:1"><rect class="reader-layout-mark-hit"[^>]*><\/rect><line class="reader-layout-mark-line"/);
+  assert.ok(html.indexOf('class="reader-xref"') > html.indexOf(">。<"), "标记要在字上面，才接得到点击");
+  assert.match(read("src/pdf/PdfPageSlot.tsx"), /textMarks=\{textMarks\}\s*coverWhileLoading/);
+});
+
+test("没有译文 PDF 时：提问截图现下一份译文 PDF（不从屏幕截底下的原文）；引用预览用原文页加版面", () => {
+  const ask = read("src/ask/use-reader-ask.tsx");
+  assert.match(ask, /docs\.current\[pane\] \?\? \(pane === "translated" \? await loadTranslated\.current\?\.\(\) \?\? null : null\)/);
+  assert.match(read("src/ask/ReaderAskExtension.tsx"), /loadTranslatedPdf: api\.translatedPane\.loadPdf/);
+  const app = read("src/ReaderAppReactPdf.tsx");
+  assert.match(app, /translatedPdfLoad\.current\?\.url !== translatedPdfUrl/, "同一个地址只下一次");
+  const preview = read("src/components/react-pdf/ReaderXrefPreview.tsx");
+  assert.match(preview, /pane === "translated" && !documents\.translated \? translatedLayout : null/);
+  assert.match(preview, /<ZoomLayoutBlock layout=\{shown\.layout\}/);
+  assert.match(read("src/extensions/builtin/xrefs.tsx"), /translatedLayout=\{api\.translatedPane\.layout\}/);
+});
