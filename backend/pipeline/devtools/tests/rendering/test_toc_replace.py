@@ -592,6 +592,23 @@ def test_image_only_page_uses_the_boxes_from_metadata(tmp_path):
     assert all(entry.status == "kept_no_title" for entry in untouched.pages[0].entries)
 
 
+def test_real_translation_item_ids_find_the_document_blocks(tmp_path):
+    """译文条目号是三位（翻译包 json_extractor：``p001-b012``），document.v1 的块号是四位（``p001-b0012``），条目里也不带
+    R0 的 metadata。以前按原样配，一条都配不上，每页都报 no_title_lines 退回重排（2026-11-29 补拆目录时查出来的）。"""
+    from retainpdf_pipeline.render.output.toc_replace.plan import canonical_block_id
+
+    assert canonical_block_id("p001-b012") == "p001-b0012" == canonical_block_id("p001-b0012")
+    assert canonical_block_id("p001-b012-s1") == "p001-b012-s1"
+    source, document_path, pages = _job(tmp_path, _toc_pdf(ROWS), TRANSLATIONS)
+    for item in pages[0]:
+        page, _sep, block = item["item_id"].partition("-b")
+        item["item_id"] = f"{page}-b{int(block):03d}"
+        item["metadata"] = {key: value for key, value in item["metadata"].items() if not key.startswith("toc_")}
+    plan = plan_toc_replace(pages, source_pdf_path=source, document_path=document_path, font_path=FONT)
+    assert not plan.reflow_pages
+    assert _entry(plan, "Methods").status == "placed"
+
+
 def test_replace_is_the_default_and_reflow_plans_nothing(monkeypatch):
     # 2026-11-29 用户定「要原位」：缺省、不认识的取值都是 replace；选 reflow 时不定计划（旧的整条重排）
     from retainpdf_pipeline.foundation.config import layout

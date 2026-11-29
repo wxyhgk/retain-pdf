@@ -51,6 +51,8 @@ TRANSLATION_SHELL_ALLOWED_FILES = {
     "toc_stage.py",
     # 目录页认上下文（R2，2026-11-28）：翻译开始前用流水线的拆条目规则出草稿、交目录 agent 核对、写回归一化文档
     "toc_context_stage.py",
+    # 重翻时补拆目录（2026-11-29）：复用别的任务的规范化文档、目录没按现在的规则拆时，用流水线的拆条目规则补拆一份存进本任务
+    "toc_upgrade_stage.py",
 }
 TRANSLATION_WORKFLOW_ALLOWED_DIRS = {
     "__pycache__",

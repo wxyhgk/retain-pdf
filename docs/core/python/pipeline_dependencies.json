@@ -462,7 +462,8 @@
         "retainpdf_pipeline/render/visual_profile/text_spans.py",
         "retainpdf_pipeline/render/workflow/modes.py",
         "retainpdf_pipeline/translate/tables_stage.py",
-        "retainpdf_pipeline/translate/toc_context_stage.py"
+        "retainpdf_pipeline/translate/toc_context_stage.py",
+        "retainpdf_pipeline/translate/toc_upgrade_stage.py"
       ],
       "devtool_files": [
         "devtools/agent_lab/sample_conference.py",
@@ -551,6 +552,7 @@
         "devtools/tests/translation/test_domain_prewarm.py",
         "devtools/tests/translation/test_tables_stage.py",
         "devtools/tests/translation/test_toc_context_stage.py",
+        "devtools/tests/translation/test_toc_upgrade_stage.py",
         "devtools/tests/translation/test_translation_toc_entries.py"
       ],
       "runtime_required": true,
@@ -880,6 +882,7 @@
         "retainpdf_pipeline/translate/entrypoints/translate_only_pipeline.py",
         "retainpdf_pipeline/translate/tables_stage.py",
         "retainpdf_pipeline/translate/toc_context_stage.py",
+        "retainpdf_pipeline/translate/toc_upgrade_stage.py",
         "retainpdf_pipeline/translate/translation_stage.py"
       ],
       "devtool_files": [
@@ -912,6 +915,7 @@
         "devtools/tests/translation/test_pipeline_events_protocol.py",
         "devtools/tests/translation/test_rust_executor_client.py",
         "devtools/tests/translation/test_streaming_translation.py",
+        "devtools/tests/translation/test_toc_upgrade_stage.py",
         "devtools/tests/translation/test_translation_cache.py",
         "devtools/tests/translation/test_translation_editorial.py",
         "devtools/tests/translation/test_translation_preparation.py",

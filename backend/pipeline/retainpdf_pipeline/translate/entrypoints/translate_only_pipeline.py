@@ -38,6 +38,7 @@ from retainpdf_translation.llm.shared.provider_runtime import DEFAULT_BASE_URL
 from retainpdf_translation.llm.shared.provider_runtime import get_api_key
 from retainpdf_translation.llm.shared.provider_runtime import normalize_base_url
 from retainpdf_translation.services.terms import parse_glossary_json
+from retainpdf_pipeline.translate.translation_stage import prepare_translation_document
 from retainpdf_pipeline.translate.translation_stage import translate_book_pipeline
 
 
@@ -138,6 +139,18 @@ def main() -> None:
             message="translate-only worker 已启动",
         )
         print(format_stdout_kv(STDOUT_LABEL_EVENTS_JSONL, event_writer.path))
+        # 重翻时补拆目录（2026-11-29）：文档在别的任务里、目录没按现在的规则拆，就补拆一份存进本任务，这次翻译和排版都用它
+        source_json_path, toc_upgrade = prepare_translation_document(
+            source_json_path=source_json_path,
+            source_pdf_path=source_pdf_path,
+            output_dir=translations_dir,
+            ocr_stream_dir=Path(args.ocr_stream_dir) if args.ocr_stream_dir else None,
+        )
+        normalization_report_path = source_json_path.with_name(DOCUMENT_SCHEMA_REPORT_FILE_NAME)
+        if toc_upgrade.get("status") in ("upgraded", "reused"):
+            # 先告诉 Rust 换了文档：阅读页的块位置、实时译文、导出都按块号配译文，块号以补拆后的为准
+            print(format_stdout_kv(STDOUT_LABEL_NORMALIZED_DOCUMENT_JSON, source_json_path), flush=True)
+            print(format_stdout_kv(STDOUT_LABEL_NORMALIZATION_REPORT_JSON, normalization_report_path), flush=True)
         api_key = get_api_key(
             args.api_key,
             required=normalize_base_url(args.base_url) == normalize_base_url(DEFAULT_BASE_URL),
@@ -262,6 +275,7 @@ def main() -> None:
                 "normalization_report": normalization_report,
                 "normalization_summary": normalization_summary,
                 "source_json_used": str(source_json_path),
+                "toc_upgrade": toc_upgrade,
                 "schema_validation": schema_validation,
                 "translations_dir": str(result["output_dir"]),
                 "pages_processed": result["page_count"],

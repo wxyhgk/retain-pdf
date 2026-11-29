@@ -87,4 +87,20 @@ Python 可执行文件由 `PYTHON_BIN` 配置，不再回退到旧脚本。
 - `artifacts/translation_debug_index.json`
 - `artifacts/translation_review.json`
 - `artifacts/translation_qa.v1.json`：确定性 QA 报告（零 LLM 成本、只出报告）。环境变量 `RETAIN_TRANSLATION_QA=0` 关闭；生成失败只记日志，不影响任务。对已有任务离线重算：`python backend/pipeline/devtools/run_translation_qa.py --job-root <job_dir> [--output <path>]`。字段见 `backend/translation/retainpdf_translation/services/quality/qa/translation_qa.v1.schema.json`
-- `artifacts/pipeline_summary.json`
+- `artifacts/pipeline_summary.json`（2026-11-29 起多一个 `toc_upgrade`：补拆目录的结果，见下）
+
+### 重翻时补拆目录（2026-11-29）
+
+`inputs.source_json` 指着别的任务的规范化文档（重新翻译复用旧任务的 OCR）、里面的目录还没按现在的规则拆成条目
+（一整块的 `table_of_contents`，或 11-25 到 11-28 的旧拆法、条目没有 `toc_entry_title_lines`）、`source_pdf` 在时，
+worker 按原 PDF 的文字层补拆一份，写到**本任务**的：
+
+- `ocr/normalized/document.v1.json`：补拆后的文档，`derived.toc_upgrade` 记 `{from, split, legacy_groups, legacy_resplit}`；
+- `ocr/normalized/document.v1.report.json`：按补拆后的文档刷新过的报告；
+- `md/images/`：原任务 OCR 图片的硬链接（跨盘时复制），本任务已经有就不动；
+- `ocr/normalized/toc-upgrade.v1.json`：标记（`from`、`from_sha256`、`document`、`split`、`at`），最后写。
+
+这次翻译（目录 agent、认上下文）都读补拆后的文档；stdout 一开始就打 `normalized document json:`、`normalization report json:`
+指向这两份（Rust 按它更新任务记录，阅读页、实时译文、导出按补拆后的块号配译文）。渲染 spec 的 `source_json` 还指着原文档时
+（渲染准备和翻译同时起），渲染看标记的 `from` 对得上就改用本任务的这份。原任务的文件不动；没拆出东西什么都不写；
+文档本来就在本任务里、跟着 OCR 翻、译文目录里已有按原文档翻过页的断点时不补拆；只重新排版的任务不跑翻译阶段，照旧用原文档。

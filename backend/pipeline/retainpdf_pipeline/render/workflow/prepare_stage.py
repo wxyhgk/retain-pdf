@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 
 from retainpdf_base.output_layout import ARTIFACTS_DIR_NAME
+from retainpdf_base.toc_upgrade import upgraded_document_for
 from retainpdf_pipeline.foundation.shared.stage_specs import RenderPrepareStageSpec
 from retainpdf_pipeline.render.prepare.obstacle_scan import run_obstacle_scan
 from retainpdf_pipeline.render.prepare.page_analysis import run_page_analysis
@@ -43,9 +44,15 @@ def document_path_for_render(translations_dir: Path, *, explicit: Path | None = 
     explicit：spec 里给的准确位置（Rust 按任务记录写）。以前只按「译文目录的上一级 ocr/normalized/」推算——
     译文被复制进新任务、OCR 文档还在原任务时（重新渲染出的新任务），推算落到新任务下空的 ocr/，rpr_fit 找不到
     文档、回退 Typst。渲染准备和渲染两边都从各自的 spec 拿到同一个路径。
+
+    重翻时补拆目录（2026-11-29）：explicit 指着别的任务的文档、而本任务（译文目录的上一级）的翻译阶段从这份文档补拆出了
+    ``ocr/normalized/document.v1.json``（标记 ``toc-upgrade.v1.json`` 的 ``from`` 等于 explicit）时，改用本任务的这份——
+    译文是按补拆后的块号翻的。渲染准备和翻译同时起，补拆写完标记之前它拿到的还是原文档；那几步的缓存指纹含文档的路径、
+    大小、修改时间（障碍物扫描）或按页的条目（底色采样），渲染时对不上就现做，不会用错块号。
     """
     if explicit is not None:
-        return Path(explicit)
+        upgraded = upgraded_document_for(Path(translations_dir).parent, explicit)
+        return upgraded if upgraded is not None else Path(explicit)
     return Path(translations_dir).parent / "ocr" / "normalized" / "document.v1.json"
 
 

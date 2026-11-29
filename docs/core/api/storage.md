@@ -48,6 +48,10 @@ jobs/{job_id}/
   `layout.json`），原 PDF 副本、Markdown 和图片（`md/` 里有）、中间 JSON 删掉（要 `md/full.md` 在才删）。
   OCR 一片片公布时写的 `ocr/stream/document.v1.json` 收尾时和 `ocr/normalized/document.v1.json` 逐字节相同，成功以后换成指向后者的硬链接
   （只在 Unix 上；`ocr/stream/` 的清单照留，翻译重跑照样能读，2026-11-02）。
+  重新翻译复用别的任务的 OCR 时，本任务的 `ocr/` 一般是空的；2026-11-29 起旧识别结果里的目录没按现在的规则拆时，翻译 worker 补拆一份
+  存进本任务的 `ocr/normalized/`（`document.v1.json`、`document.v1.report.json`、标记 `toc-upgrade.v1.json`），并把原任务的
+  `md/images/` 硬链接过来，任务记录的 `normalized_document_json` 随之指向本任务的这份；原任务不动（见
+  [翻译 stage spec](../../api/04-翻译/05-translate-stage-spec.md)「重翻时补拆目录」一节）。
 - `translated/`：翻译中间产物和 `translation-manifest.json`；每页译文 `page-001.json`（2026-10-30 以前的任务叫 `page-001-deepseek.json`，照旧能读，读的一侧按清单里的路径找文件）。
 - `rendered/`：渲染输出。原地重跑（原地重渲染、精修）开跑时把上一份译文 PDF 改名成同目录的 `<名>.previous.pdf`（`artifacts.previous_output_pdf` 指向它），这一次没跑成就把 `output_pdf` 指回它；跑成了，下一轮定期清理删掉它、清空这两个字段。
   2026-10-28 以前打包下载还会在这里复制一份 `<任务>.zip`（没有地方读），现在不写了，留下的由清理删掉。
