@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Brain,
   BarChart3,
   Check,
   Clock,
@@ -36,6 +37,9 @@ import { Button } from "@retainpdf/ui";
 import { turnFooterItems, type AskSubagent, type AskToolCall, type AskTurn, type FooterItem } from "../acp/parts.js";
 import type { AskContext } from "../contract.js";
 import { AskPageText } from "./AskPageLink.js";
+import type { AskPhase } from "../acp/adapter.js";
+import { AskConfigContext, currentEffort, levelName, splitConfig } from "./AskModelPicker.js";
+import { AskAgentsContext, shortAgentName } from "./agent-row.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
 import { BrandIcon, brandFor } from "./BrandIcon.js";
@@ -192,17 +196,42 @@ export function SubagentBlock({ data }: DataMessagePartProps<AskSubagent>): Reac
 /** 第一段到之前等多久就补一句「还在等」（本机 agent 起进程、模型排队都可能慢），不说的话像卡住了。 */
 export const ASK_SLOW_HINT_MS = 10_000;
 
-/** Thread 的「正在回答」指示（还没有任何内容时它会画）：说一声在想；等久了再说一句。 */
+/** 这一问走到哪一步（acp/adapter 的 phase）；没给就当已经问出去了。 */
+export const AskPhaseContext = createContext<{ get: () => AskPhase; subscribe: (listener: () => void) => () => void }>({ get: () => "asking", subscribe: () => () => {} });
+
+/**
+ * Thread 的「正在回答」指示（还没有任何内容时它会画）。2026-11-29 起不只一句静态的「在想…」：
+ * 分两步（连上 agent / 在想），开着深度思考时带一个按档位上色的小脑子和档位名，2 秒以后跳秒数；
+ * 等满 ASK_SLOW_HINT_MS 补一句（开着深度思考说「想得深会慢一些」，不然说还在等回应）。秒数不念给读屏。
+ */
 export function Waiting(): ReactElement {
-  const [slow, setSlow] = useState(false);
+  const phaseStore = useContext(AskPhaseContext);
+  const phase = useSyncExternalStore(phaseStore.subscribe, phaseStore.get, phaseStore.get);
+  const config = useContext(AskConfigContext);
+  const who = useContext(AskAgentsContext);
+  const [seconds, setSeconds] = useState(0);
   useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), ASK_SLOW_HINT_MS);
-    return () => window.clearTimeout(timer);
+    const started = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
   }, []);
+  const effort = currentEffort(config?.options ?? []);
+  const thought = splitConfig(config?.options ?? []).thought;
+  const level = thought?.options.find((choice) => choice.value === `${thought.currentValue}`);
+  const agent = who?.agents.find((entry) => entry.id === who.agentId);
+  const slow = seconds * 1000 >= ASK_SLOW_HINT_MS;
   return (
-    <div className="ask-waiting" role="status">
+    <div className="ask-waiting" role="status" data-phase={phase}>
       <span className="ask-dot" aria-hidden />
-      {slow ? "还在等 agent 回应……" : "在想…"}
+      <span key={phase} className="ask-waiting-step">{phase === "connecting" ? `连上 ${agent ? shortAgentName(agent.name) : "agent"}…` : "在想"}</span>
+      {effort?.on && level ? (
+        <span className="ask-waiting-effort" style={{ color: effort.color }} title={`思考强度：${levelName(level)}`}>
+          <Brain size={12} aria-hidden />
+          {levelName(level)}
+        </span>
+      ) : null}
+      {seconds >= 2 ? <span className="ask-waiting-time" aria-hidden>{seconds}s</span> : null}
+      {slow ? <span className="ask-waiting-hint">{effort?.on ? "想得深会慢一些" : "还在等回应"}</span> : null}
     </div>
   );
 }

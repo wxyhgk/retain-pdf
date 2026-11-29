@@ -23,6 +23,7 @@ import { PermissionStore, createAcpChatAdapter } from "../acp/adapter.js";
 import { Thread } from "../ui/elements/thread.aui.js";
 import {
   AskImageAttachmentAdapter,
+  AskPhaseContext,
   AskToolGroup,
   PermissionContext,
   PlanBlock,
@@ -315,6 +316,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
           <AskConversationContext.Provider value={conversationUi}>
           <PermissionContext.Provider value={permissions}>
             <AskSendContext.Provider value={send}>
+            <AskPhaseContext.Provider value={chat.phase}>
             <AskConfigContext.Provider value={configState}>
             <AskAgentsContext.Provider value={agentsUi}>
             <AttachToolsContext.Provider value={attachUi}>
@@ -335,6 +337,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
             </AttachToolsContext.Provider>
             </AskAgentsContext.Provider>
             </AskConfigContext.Provider>
+            </AskPhaseContext.Provider>
             </AskSendContext.Provider>
           </PermissionContext.Provider>
           </AskConversationContext.Provider>

@@ -56,6 +56,15 @@ export function createAcpChatAdapter(options) {
     const asked = new Map();
     // 正在开的会话（提前开和发问撞在一起时只开一个）。
     let opening = null;
+    let phase = "asking";
+    const phaseListeners = new Set();
+    const setPhase = (next) => {
+        if (phase === next)
+            return;
+        phase = next;
+        for (const listener of phaseListeners)
+            listener();
+    };
     const open = async (agentId) => {
         const desired = options.getDesiredConfig?.() || {};
         const next = await options.port.openSession({ agentId, config: desired }, {
@@ -143,8 +152,10 @@ export function createAcpChatAdapter(options) {
                 session = null;
             }
             let current;
+            setPhase(session && sessionAgent === options.getAgentId() ? "asking" : "connecting");
             try {
                 current = await ensureSession();
+                setPhase("asking");
             }
             catch (error) {
                 // 连不上（agent 没开、没装、设置不对、握手被拒）：在回答的位置说清楚，不要一片空白。
@@ -279,6 +290,8 @@ export function createAcpChatAdapter(options) {
     };
     return {
         adapter,
+        /** 这一问走到哪一步（Waiting 用 useSyncExternalStore 读）。 */
+        phase: { get: () => phase, subscribe: (listener) => (phaseListeners.add(listener), () => void phaseListeners.delete(listener)) },
         /** 提前开会话（选了 agent 就开），好拿到模型、思考强度这些设置项。开不了不报错，发问时再说。 */
         async prepare() {
             try {

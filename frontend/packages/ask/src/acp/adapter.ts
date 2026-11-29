@@ -64,6 +64,9 @@ export function imageBlocks(message: RunOptions["messages"][number] | undefined)
   return blocks;
 }
 
+/** 这一问走到哪一步（等回答时的提示，2026-11-29）：connecting 在连 agent、开会话；asking 问出去了，还没回第一个字。 */
+export type AskPhase = "connecting" | "asking";
+
 /** 这项设置是不是开会话时定的（改了要重开会话）。 */
 function needsReopen(session: AskSession, configId: string): boolean {
   const rule = session.reopenOnConfigChange;
@@ -91,6 +94,13 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
   const asked = new Map<string, AskContext | null>();
   // 正在开的会话（提前开和发问撞在一起时只开一个）。
   let opening: Promise<AskSession> | null = null;
+  let phase: AskPhase = "asking";
+  const phaseListeners = new Set<() => void>();
+  const setPhase = (next: AskPhase) => {
+    if (phase === next) return;
+    phase = next;
+    for (const listener of phaseListeners) listener();
+  };
 
   const open = async (agentId: string) => {
     const desired = options.getDesiredConfig?.() || {};
@@ -178,8 +188,10 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
         session = null;
       }
       let current: AskSession;
+      setPhase(session && sessionAgent === options.getAgentId() ? "asking" : "connecting");
       try {
         current = await ensureSession();
+        setPhase("asking");
       } catch (error) {
         // 连不上（agent 没开、没装、设置不对、握手被拒）：在回答的位置说清楚，不要一片空白。
         session = null;
@@ -312,6 +324,8 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
 
   return {
     adapter,
+    /** 这一问走到哪一步（Waiting 用 useSyncExternalStore 读）。 */
+    phase: { get: () => phase, subscribe: (listener: () => void) => (phaseListeners.add(listener), () => void phaseListeners.delete(listener)) },
     /** 提前开会话（选了 agent 就开），好拿到模型、思考强度这些设置项。开不了不报错，发问时再说。 */
     async prepare() {
       try {

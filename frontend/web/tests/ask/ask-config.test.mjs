@@ -286,3 +286,63 @@ test("常问按带的东西换（2026-11-29）：有图先问图；带一段字�
   assert.deepEqual(texts({ label: "第 42 页", page: 42 }), ["讲讲这页", "这页的图表"], "只带页码");
   assert.deepEqual(texts(null, true), ["图里是什么", "讲讲这页", "这页的图表"]);
 });
+
+test("这一问走到哪一步（2026-11-29）：没开会话时先是 connecting，会话开好、问出去是 asking；已经开着的直接 asking", async () => {
+  const seen = [];
+  let release;
+  const port = {
+    listAgents: async () => [],
+    openSession: async () => {
+      await new Promise((resolve) => { release = resolve; });
+      return { configOptions: [], prompt: async () => ({ stopReason: "end_turn" }), cancel() {}, close() {} };
+    },
+  };
+  const chat = createAcpChatAdapter({ port, permissions: new PermissionStore(), getAgentId: () => "retainpdf", getContext: () => null, onConfig: () => {} });
+  chat.phase.subscribe(() => seen.push(chat.phase.get()));
+  const run = async (messages) => { for await (const _ of chat.adapter.run({ messages, abortSignal: new AbortController().signal })) { /* 收完 */ } };
+  const done = run([{ role: "user", content: [{ type: "text", text: "Q1" }] }]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(chat.phase.get(), "connecting", "还在开会话");
+  release();
+  await done;
+  assert.deepEqual(seen, ["connecting", "asking"]);
+  await run([{ role: "user", content: [{ type: "text", text: "Q1" }] }, { role: "assistant", content: [{ type: "text", text: "答" }], metadata: { custom: {} } }, { role: "user", content: [{ type: "text", text: "Q2" }] }]);
+  assert.deepEqual(seen, ["connecting", "asking"], "会话开着：直接 asking，不再闪 connecting");
+});
+
+test("等回答时的提示（2026-11-29）：连 agent 时写「连上 X…」，问出去写「在想」；开着深度思考带档位名（按档位上色）", async () => {
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const keys = ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent"];
+  const previous = Object.fromEntries(keys.map((key) => [key, globalThis[key]]));
+  for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    const React = await import("react");
+    const { act } = React;
+    const { createRoot } = await import("react-dom/client");
+    const { Waiting, AskPhaseContext } = await import("../../../packages/ask/src/window/blocks.tsx");
+    const { AskConfigContext } = await import("../../../packages/ask/src/window/AskModelPicker.tsx");
+    const { AskAgentsContext } = await import("../../../packages/ask/src/window/agent-row.tsx");
+    let phase = "connecting";
+    const listeners = new Set();
+    const store = { get: () => phase, subscribe: (listener) => (listeners.add(listener), () => listeners.delete(listener)) };
+    const tree = (options) => React.createElement(AskPhaseContext.Provider, { value: store },
+      React.createElement(AskConfigContext.Provider, { value: { options, set: () => {} } },
+        React.createElement(AskAgentsContext.Provider, { value: { agents: [{ id: "claude-code", name: "Claude Code" }], agentId: "claude-code", onAgent: () => {} } },
+          React.createElement(Waiting))));
+    const root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(tree([BUILTIN_LEVELS])));
+    const box = () => document.querySelector(".ask-waiting");
+    assert.match(box().textContent, /^连上 Claude Code…/);
+    assert.equal(document.querySelector(".ask-waiting-effort").textContent, "High", "开着深度思考：带档位名");
+    assert.equal(document.querySelector(".ask-waiting-effort").style.color, effortColor(3, 5).replace(/\s+/g, " "));
+    await act(async () => { phase = "asking"; for (const listener of listeners) listener(); });
+    assert.match(box().textContent, /^在想/);
+    await act(async () => root.render(tree([{ ...BUILTIN_LEVELS, currentValue: "off" }])));
+    assert.equal(document.querySelector(".ask-waiting-effort"), null, "没开思考不带");
+    await act(async () => root.unmount());
+  } finally {
+    for (const [key, value] of Object.entries(previous)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+    dom.window.close();
+  }
+});

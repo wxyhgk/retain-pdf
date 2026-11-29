@@ -78,6 +78,8 @@ type RunOptions = {
 };
 /** 用户贴的图（assistant-ui 的图片附件，data URL）→ ACP 的 image 内容块。不是 data URL 的不发。 */
 export declare function imageBlocks(message: RunOptions["messages"][number] | undefined): ContentBlock[];
+/** 这一问走到哪一步（等回答时的提示，2026-11-29）：connecting 在连 agent、开会话；asking 问出去了，还没回第一个字。 */
+export type AskPhase = "connecting" | "asking";
 /** assistant-ui 的 ChatModelAdapter：run 是 async generator，边收边吐当前这一轮的样子。 */
 export declare function createAcpChatAdapter(options: AcpChatOptions): {
     adapter: {
@@ -144,6 +146,11 @@ export declare function createAcpChatAdapter(options: AcpChatOptions): {
                 };
             };
         }, void, unknown>;
+    };
+    /** 这一问走到哪一步（Waiting 用 useSyncExternalStore 读）。 */
+    phase: {
+        get: () => AskPhase;
+        subscribe: (listener: () => void) => () => any;
     };
     /** 提前开会话（选了 agent 就开），好拿到模型、思考强度这些设置项。开不了不报错，发问时再说。 */
     prepare(): Promise<void>;

@@ -100,14 +100,50 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 「在想…」（Thread 的正在回答指示，window/blocks.tsx 的 Waiting）。 */
+/* 「在想」（Thread 的正在回答指示，window/blocks.tsx 的 Waiting，2026-11-29）：一步一步换字（连上 agent → 在想，换的时候往上浮）、
+ * 开着深度思考时一个按档位上色的小脑子（跟着呼吸）、跳的秒数、等久了的一句。 */
 .ask-waiting {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 4px 8px;
   color: var(--muted);
   font-size: var(--ui-text-sm, 12px);
+}
+
+.ask-waiting-step {
+  animation: ask-waiting-step 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes ask-waiting-step {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.ask-waiting-effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 600;
+}
+
+.ask-waiting-effort > svg {
+  animation: ask-waiting-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes ask-waiting-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.ask-waiting-time {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.ask-waiting-hint {
+  animation: ask-waiting-step 260ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .ask-dot {
@@ -124,5 +160,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ask-dot { animation: none; }
+  .ask-dot,
+  .ask-waiting-step,
+  .ask-waiting-hint,
+  .ask-waiting-effort > svg { animation: none; }
 }
