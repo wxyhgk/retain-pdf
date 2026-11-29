@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from retainpdf_pipeline.foundation.config import fonts
-from retainpdf_pipeline.foundation.config.layout import TOC_MODE_REFLOW
+from retainpdf_pipeline.foundation.config.layout import DEFAULT_TOC_MODE
 from retainpdf_pipeline.foundation.config.layout import normalize_toc_mode
 from retainpdf_pipeline.foundation.shared.job_dirs import JobDirs, resolve_job_dirs
 from retainpdf_pipeline.ocr.ocr_provider_config import (
@@ -547,7 +547,7 @@ class RenderStageParams:
     refine: RenderStageRefineParams = field(default_factory=RenderStageRefineParams)
     engine: str = DEFAULT_RENDER_ENGINE
     # 目录页怎么排：reflow（默认，整条重排）/ replace（原位替换，只换标题的字）。旧 spec 没有：reflow
-    toc_mode: str = TOC_MODE_REFLOW
+    toc_mode: str = DEFAULT_TOC_MODE
     # 翻译模型的接口协议与思考深度（精修用）。旧 spec 没有：openai / auto。
     api_protocol: str = "openai"
     thinking: str = "auto"
@@ -747,7 +747,7 @@ class ProviderStageRenderParams:
     font_unify_mode: str
     source_cleanup_strategy: str
     engine: str = DEFAULT_RENDER_ENGINE
-    toc_mode: str = TOC_MODE_REFLOW
+    toc_mode: str = DEFAULT_TOC_MODE
 
 
 @dataclass(frozen=True)
@@ -1001,7 +1001,7 @@ class BookStageRenderParams:
     font_unify_mode: str
     source_cleanup_strategy: str
     engine: str = DEFAULT_RENDER_ENGINE
-    toc_mode: str = TOC_MODE_REFLOW
+    toc_mode: str = DEFAULT_TOC_MODE
 
 
 @dataclass(frozen=True)
