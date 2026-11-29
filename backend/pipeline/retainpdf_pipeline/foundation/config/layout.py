@@ -8,12 +8,13 @@ INNER_BBOX_DENSE_SHRINK_Y = 0.0
 FONT_UNIFY_MODE = "role_min"
 SOURCE_CLEANUP_STRATEGY = "pikepdf_text_strip"
 DEFAULT_TEXT_OVERLAY_COVER_FILL = True
-# 目录页怎么排（渲染参数 toc_mode，2026-11-28）：reflow = 整条重排 + 页码补画（默认）；replace = 原位替换，
-# 只把标题的字换成译文（render/output/toc_replace）
+# 目录页怎么排（渲染参数 toc_mode，2026-11-28）：replace = 原位替换，只把标题的字换成译文（render/output/toc_replace；
+# 2026-11-29 用户定默认）；reflow = 旧的整条重排 + 页码补画，原位替换定不了的页也退回它
 TOC_MODE_REFLOW = "reflow"
 TOC_MODE_REPLACE = "replace"
 TOC_MODES = (TOC_MODE_REFLOW, TOC_MODE_REPLACE)
-TOC_MODE = TOC_MODE_REFLOW
+DEFAULT_TOC_MODE = TOC_MODE_REPLACE
+TOC_MODE = DEFAULT_TOC_MODE
 SOURCE_CLEANUP_TYPST_FILL = "typst_fill"
 SOURCE_CLEANUP_PIKEPDF_TEXT_STRIP = "pikepdf_text_strip"
 SOURCE_CLEANUP_BBOX_TEXT_STRIP_ALIASES = {
@@ -76,9 +77,9 @@ def apply_layout_tuning(
 
 
 def normalize_toc_mode(value: str | None) -> str:
-    """缺省、不认识的取值都是 reflow（默认不变）。"""
+    """缺省、不认识的取值都是默认的 replace（2026-11-29 起；以前是 reflow）。"""
     mode = str(value or "").strip().lower()
-    return mode if mode in TOC_MODES else TOC_MODE_REFLOW
+    return mode if mode in TOC_MODES else DEFAULT_TOC_MODE
 
 
 def normalize_source_cleanup_strategy(value: str | None) -> str:

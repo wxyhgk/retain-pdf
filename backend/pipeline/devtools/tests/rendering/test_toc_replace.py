@@ -592,16 +592,18 @@ def test_image_only_page_uses_the_boxes_from_metadata(tmp_path):
     assert all(entry.status == "kept_no_title" for entry in untouched.pages[0].entries)
 
 
-def test_reflow_is_the_default_and_plans_nothing(monkeypatch):
+def test_replace_is_the_default_and_reflow_plans_nothing(monkeypatch):
+    # 2026-11-29 用户定「要原位」：缺省、不认识的取值都是 replace；选 reflow 时不定计划（旧的整条重排）
     from retainpdf_pipeline.foundation.config import layout
     from retainpdf_pipeline.render.render_plan import _plan_toc_replace
 
+    assert layout.DEFAULT_TOC_MODE == "replace"
     monkeypatch.setattr(layout, "TOC_MODE", layout.TOC_MODE_REFLOW)
     assert _plan_toc_replace(None, {}) == (None, "")
-    layout.apply_layout_tuning(toc_mode="replace")
-    assert layout.TOC_MODE == "replace"
-    layout.apply_layout_tuning(toc_mode="whatever")
+    layout.apply_layout_tuning(toc_mode="reflow")
     assert layout.TOC_MODE == "reflow"
+    layout.apply_layout_tuning(toc_mode="whatever")
+    assert layout.TOC_MODE == "replace"
 
 
 def test_reader_layout_gets_the_toc_blocks_the_erase_boxes_and_the_regular_face(tmp_path):
