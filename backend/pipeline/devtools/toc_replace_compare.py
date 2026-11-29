@@ -21,7 +21,7 @@ from pathlib import Path
 
 PIPELINE_ROOT = Path(__file__).resolve().parents[1]
 MODES = ("reflow", "replace")
-COLUMNS = ("书", "页", "条目", "原字号放下", "缩字号(最小)", "放不下", "没换(同原文/没译文/其他)", "多行", "放到页码行", "空出的行",
+COLUMNS = ("书", "页", "条目", "原字号放下", "缩字号(最小)", "放不下", "没换(同原文/没译文/其他)", "多行", "照原文分行", "太短退回", "空出的行",
            "R1 标题剩字/墨迹", "R2 别的字丢/盖到", "R3 压字", "R7 字不符", "R8 标记", "空当(字,原→译)", "扫描页", "退回重排",
            "阅读页版面对上(字)")
 
@@ -157,7 +157,7 @@ def _row(name: str, toc: dict) -> list[str]:
         f"{totals.get('R4_shrunk', 0)} ({totals.get('R4_min_scale')})" if totals.get("R4_shrunk") else "0",
         str(totals.get("R4_kept_does_not_fit", 0)),
         f"{statuses.get('kept_same_as_source', 0)}/{statuses.get('kept_no_translation', 0)}/{kept_other}",
-        str(totals.get("R5_multiline", 0)), f"{totals.get('R6_on_page_line', 0)}/{totals.get('R6_page_line_eligible', 0)}",
+        str(totals.get("R5_multiline", 0)), str(totals.get("R6_by_lines", 0)), str(totals.get("R6_fallback", 0)),
         str(totals.get("R5_empty_lines", 0)),
         f"{totals.get('R1_title_chars_left', 0)}/{totals.get('R1_residual_ink_lines', 0) + totals.get('R1_ring_ink_strips', 0)}",
         f"{totals.get('R2_other_chars_lost', 0)}/{totals.get('R2_cover_hits', 0)}", str(totals.get("R3_overlap_chars", 0)),

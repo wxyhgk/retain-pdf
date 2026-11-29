@@ -253,6 +253,68 @@ def split_to_lines(text: str, font, size: float, widths: list[float]) -> list[st
     return out
 
 
+def visible_count(text: str) -> int:
+    """一行里看得见的字数（不算空白）。"""
+    return sum(1 for ch in text if not ch.isspace())
+
+
+def _breakable(tokens_: list[str], index: int) -> bool:
+    """能不能在第 index 个单位前面断行：避头尾（「，。）」不放行首，「（《」不放行末）；西文词、数字、公式不拆开
+    （两边都不是汉字、中间又没有空格的不断）。"""
+    before = next((t for t in reversed(tokens_[:index]) if not t.isspace()), "")
+    after = next((t for t in tokens_[index:] if not t.isspace()), "")
+    if not before or not after:
+        return False
+    if after[0] in NO_LINE_START or before[-1] in NO_LINE_END:
+        return False
+    spaced = tokens_[index - 1].isspace() or tokens_[index].isspace()
+    return spaced or _han(before[-1]) or _han(after[0]) or not (before[-1].isalnum() or after[0].isalnum())
+
+
+def split_by_lines(text: str, font, size: float, widths: list[float], shares: list[float]) -> list[str] | None:
+    """照原文分行（2026-11-29 用户定）：整条译文按原来每行的宽度比例 ``shares`` 切成 ``len(widths)`` 行。
+    每个切点在按比例算出的位置附近找能断的地方（``_breakable``），每行至少 2 个字、放得进这一行的宽度 ``widths``。
+    切不出、放不下回 None。按比例切的末行放不下时，再试一遍每行尽量装满（前面的行多装些，末行就短了）。"""
+    for fill in (False, True):
+        lines = _split_by_lines(text, font, size, widths, shares, fill=fill)
+        if lines is not None:
+            return lines
+    return None
+
+
+def _split_by_lines(text: str, font, size: float, widths: list[float], shares: list[float], *, fill: bool) -> list[str] | None:
+    parts = tokens(text.strip())
+    count = len(widths)
+    total = measure("".join(parts), font, size)
+    whole = sum(shares) or 1.0
+    starts = [0]
+    for line in range(count - 1):
+        target = total * sum(shares[: line + 1]) / whole
+        best, best_distance = None, None
+        for index in range(starts[-1] + 1, len(parts)):
+            if not _breakable(parts, index):
+                continue
+            head = "".join(parts[starts[-1]:index]).strip()
+            rest = "".join(parts[index:]).strip()
+            if visible_count(head) < 2:
+                continue
+            if visible_count(rest) < 2 * (count - line - 1):
+                break
+            if measure(head, font, size) > widths[line] + 0.01:
+                break
+            distance = -index if fill else abs(measure("".join(parts[:index]).rstrip(), font, size) - target)
+            if best_distance is None or distance < best_distance:
+                best, best_distance = index, distance
+        if best is None:
+            return None
+        starts.append(best)
+    starts.append(len(parts))
+    lines = ["".join(parts[a:b]).strip() for a, b in zip(starts, starts[1:])]
+    if any(visible_count(line) < 2 for line in lines) or measure(lines[-1], font, size) > widths[-1] + 0.01:
+        return None
+    return lines
+
+
 def missing_glyphs(text: str, font) -> list[str]:
     return sorted({ch for ch in text if not ch.isspace() and not font.has_glyph(ord(ch))})
 
@@ -271,8 +333,10 @@ __all__ = [
     "place",
     "page_chars",
     "resolve_font_file",
+    "split_by_lines",
     "split_to_lines",
     "squash",
     "title_translation",
     "tokens",
+    "visible_count",
 ]

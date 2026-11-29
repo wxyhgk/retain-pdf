@@ -26,7 +26,7 @@ FONT_NAME = "rpdftoc"
 _TOTAL_KEYS = (
     "entries", "R1_title_chars_left", "R1_residual_ink_lines", "R1_ring_ink_strips", "R2_other_chars_lost", "R2_cover_hits",
     "R3_overlap_chars", "R4_placed", "R4_shrunk", "R4_kept_does_not_fit", "R5_too_many_lines", "R5_multiline", "R5_empty_lines",
-    "R6_page_line_eligible", "R6_on_page_line", "R6_numbered_from_top", "R7_text_mismatch", "R8_markup",
+    "R6_by_lines", "R6_fallback", "R6_lines_under_two_chars", "R7_text_mismatch", "R8_markup",
 )
 
 

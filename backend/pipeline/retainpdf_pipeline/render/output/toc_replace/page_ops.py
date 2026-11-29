@@ -9,7 +9,7 @@
 | R3 不压字 | 新写的每一行的框里没有留下来的字 |
 | R4 放下了 | 原字号放下 / 缩了字号（最小倍数）/ 放不下保留原文 |
 | R5 行数 | 用的行不多于原文的行 |
-| R6 和页码同行 | 页码在末行、用不完原来的行时，放到了页码那一行的条数 |
+| R6 照原文分行 | 多行标题切成和原文一样几行的条数、每行不到 2 个字的条数；译文太短退回（整条放页码那一行）的条数 |
 | R7 字一个不少 | 写出来的字（去空白）和译文标题一样 |
 | R8 没漏标记 | 写出来的字里没有 ``$``、HTML 标签、Markdown 标记 |
 | R9 空当 | 标题末尾到点线或页码的距离（字），原文和译文的中位数，只记数 |
@@ -280,7 +280,6 @@ def _summary(page_plan, replaced) -> dict:
     statuses = Counter(entry.status for entry in page_plan.entries)
     scales = [entry.scale for entry in replaced if entry.status == "shrunk"]
     multi = [entry for entry in replaced if entry.src_lines > 1]
-    eligible = [entry for entry in multi if entry.page_on_last_line and len(entry.lines) < entry.src_lines]
     gaps_src = [entry.gap_src_em for entry in replaced if entry.gap_src_em is not None]
     gaps_new = [entry.gap_new_em for entry in replaced if entry.gap_new_em is not None]
     return {
@@ -293,9 +292,11 @@ def _summary(page_plan, replaced) -> dict:
         "R5_too_many_lines": sum(1 for entry in replaced if len(entry.lines) > entry.src_lines),
         "R5_multiline": len(multi),
         "R5_empty_lines": sum(entry.src_lines - len(entry.lines) for entry in multi),
-        "R6_page_line_eligible": sum(1 for entry in eligible if not entry.has_number),
-        "R6_on_page_line": sum(1 for entry in eligible if entry.on_page_line),
-        "R6_numbered_from_top": sum(1 for entry in eligible if entry.has_number),
+        # 照原文分行（2026-11-29）：多行标题切成和原文一样几行的条数；译文太短退回、整条放页码那一行的条数
+        "R6_by_lines": sum(1 for entry in multi if entry.split_mode == "by_lines" and len(entry.lines) == entry.src_lines),
+        "R6_fallback": sum(1 for entry in multi if entry.split_mode.startswith("fallback")),
+        "R6_lines_under_two_chars": sum(1 for entry in multi if entry.split_mode == "by_lines"
+                                        and any(len(squash(line.text)) < 2 for line in entry.lines)),
         "R7_text_mismatch": sum(1 for entry in replaced if squash("".join(line.text for line in entry.lines)) != squash(entry.title)),
         "R8_markup": sum(1 for entry in replaced if any(MARKUP_RE.search(line.text) for line in entry.lines)),
         "R9_gap_src_em": round(median(gaps_src), 2) if gaps_src else None,

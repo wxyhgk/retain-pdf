@@ -20,6 +20,7 @@ from retainpdf_pipeline.render.output.toc_replace.apply import line_runs
 from retainpdf_pipeline.render.output.toc_replace.plan import HELD_FLAG
 from retainpdf_pipeline.render.output.toc_replace.text import page_chars
 from retainpdf_pipeline.render.output.toc_replace.text import resolve_font_file
+from retainpdf_pipeline.render.output.toc_replace.text import split_by_lines
 from retainpdf_pipeline.render.output.toc_replace.text import split_to_lines
 from retainpdf_pipeline.render.output.toc_replace.text import title_translation
 
@@ -178,28 +179,80 @@ def test_page_number_right_after_the_title_limits_the_width(tmp_path):
     assert "7" in _text(out) and "迈向量子理论" in _text(out)
 
 
-def test_two_line_title_without_number_goes_to_the_page_number_line(tmp_path):
-    rows = [("", ["Analyze who your audience is, why they are", "reading, and what they know"], "3")]
-    pdf = _toc_pdf(rows, dots="none")
-    source, _pages, plan = _plan(tmp_path, pdf, {"Analyze who your audience is, why they are reading, and what they know": "分析读者是谁"})
+TWO_LINES = ["Analyze who your audience is, why they are", "reading, and what they know"]
+TWO_LINES_TITLE = " ".join(TWO_LINES)
+
+
+def _baselines(tmp_path):
+    return [line["baseline"] for line in _job_metadata(tmp_path)["toc_entry_title_lines"]]
+
+
+def test_two_line_title_is_split_into_two_lines_like_the_original(tmp_path):
+    """照原文分行（2026-11-29 用户定）：原文两行，译文也按两行的宽度比例切成两行，各写在原来那一行。"""
+    pdf = _toc_pdf([("", TWO_LINES, "3")], dots="none")
+    source, _pages, plan = _plan(tmp_path, pdf, {TWO_LINES_TITLE: "分析读者是谁、他们为什么读这份文件，以及他们已经知道什么"})
     entry = plan.pages[0].entries[0]
-    assert entry.src_lines == 2 and len(entry.lines) == 1 and entry.on_page_line
-    title_lines = _job_metadata(tmp_path)["toc_entry_title_lines"]
-    assert entry.lines[0].baseline == pytest.approx(title_lines[1]["baseline"])  # R6：和页码同一行
+    assert entry.split_mode == "by_lines" and len(entry.lines) == 2
+    assert [line.baseline for line in entry.lines] == pytest.approx(_baselines(tmp_path))
+    assert all(len(line.text) >= 2 for line in entry.lines)
+    # 按原来两行的宽度比例切：原文第一行长得多，译文第一行也长
+    assert len(entry.lines[0].text) > len(entry.lines[1].text)
     out, result = _apply(tmp_path, source, plan)
-    assert result["totals"]["R6_on_page_line"] == 1 and result["totals"]["R5_empty_lines"] == 1
-    assert "reading" not in _text(out)
+    totals = result["totals"]
+    assert totals["R6_by_lines"] == 1 and totals["R6_fallback"] == 0 and totals["R5_empty_lines"] == 0
+    assert totals["R3_overlap_chars"] == 0 and totals["R7_text_mismatch"] == 0
+    assert "reading" not in _text(out) and "3" in _text(out)
 
 
-def test_two_line_title_with_a_number_starts_on_the_first_line(tmp_path):
+def test_mixed_chinese_and_latin_keeps_latin_words_and_numbers_whole(tmp_path):
+    pdf = _toc_pdf([("", TWO_LINES, "3")], dots="none")
+    source, _pages, plan = _plan(tmp_path, pdf, {TWO_LINES_TITLE: "用 Hartree-Fock 方法和 CCSD(T) 计算 H2O 分子的 1s2s 激发能"})
+    entry = plan.pages[0].entries[0]
+    assert entry.split_mode == "by_lines" and len(entry.lines) == 2
+    words = " ".join(line.text for line in entry.lines).split()
+    for whole in ("Hartree-Fock", "CCSD(T)", "H2O"):
+        assert any(whole in word for word in words)
+    assert "1s2s" in "".join(line.text for line in entry.lines)
+
+
+def test_three_line_title_becomes_three_lines(tmp_path):
+    lines = ["The ladder-operator method applied to", "angular momentum and the rigid rotor in", "molecular rotation spectra"]
+    pdf = _toc_pdf([("4.7", lines, "117")], dots="none")
+    source, _pages, plan = _plan(tmp_path, pdf, {" ".join(lines): "4.7 阶梯算符方法在角动量与分子转动光谱中刚性转子问题上的应用"})
+    entry = plan.pages[0].entries[0]
+    assert entry.split_mode == "by_lines" and len(entry.lines) == 3
+    assert [line.baseline for line in entry.lines] == pytest.approx(_baselines(tmp_path))
+    _out, result = _apply(tmp_path, source, plan)
+    assert result["totals"]["R6_by_lines"] == 1 and result["totals"]["R6_lines_under_two_chars"] == 0
+
+
+def test_too_short_translation_falls_back_to_the_page_number_line_even_with_a_number(tmp_path):
+    """反例：译文字数不到 2×行数切不出，整条放页码那一行（有章号的也一样，章号留在原图）。"""
     rows = [("2.3", ["A rather long numbered heading that wraps", "onto a second line"], "15")]
     pdf = _toc_pdf(rows, dots="none")
-    source, _pages, plan = _plan(tmp_path, pdf, {"A rather long numbered heading that wraps onto a second line": "2.3 折行的编号标题"})
+    source, _pages, plan = _plan(tmp_path, pdf, {"A rather long numbered heading that wraps onto a second line": "2.3 标题"})
     entry = plan.pages[0].entries[0]
-    title_lines = _job_metadata(tmp_path)["toc_entry_title_lines"]
-    assert not entry.on_page_line and entry.lines[0].baseline == pytest.approx(title_lines[0]["baseline"])  # 反例：有章号不挪
-    _out, result = _apply(tmp_path, source, plan)
-    assert result["totals"]["R6_numbered_from_top"] == 1 and result["totals"]["R6_on_page_line"] == 0
+    assert entry.split_mode == "fallback_short" and len(entry.lines) == 1
+    assert entry.lines[0].baseline == pytest.approx(_baselines(tmp_path)[1])
+    out, result = _apply(tmp_path, source, plan)
+    assert result["totals"]["R6_fallback"] == 1 and result["totals"]["R6_by_lines"] == 0 and result["totals"]["R5_empty_lines"] == 1
+    assert "2.3" in _text(out) and "15" in _text(out)
+
+
+def test_split_by_lines_keeps_punctuation_off_line_starts_and_open_brackets_off_line_ends():
+    font = fitz.Font(fontfile=str(FONT))
+    one = font.text_length("字", fontsize=10)
+    wide = [one * 20, one * 20]
+    # 按比例该在第 3 个字后面切，那里是「，」：挪到别处断，「，」不放行首
+    lines = split_by_lines("一二三，四五六", font, 10, wide, [3, 4])
+    assert lines is not None and not lines[1].startswith("，") and all(len(line) >= 2 for line in lines)
+    # 「（」不放行末
+    lines = split_by_lines("一二（三四）五六", font, 10, wide, [2.5, 5.5])
+    assert lines is not None and not lines[0].endswith("（") and not lines[1].startswith("）")
+    # 西文词不拆开，切不出就回 None
+    assert split_by_lines("Hartree", font, 10, wide, [1, 1]) is None
+    # 第一行按比例放不下时尽量装满前面的行
+    assert split_by_lines("一二三四五六", font, 10, [one * 4 + 0.1, one * 2 + 0.1], [1, 3]) == ["一二三四", "五六"]
 
 
 def _job_metadata(tmp_path):

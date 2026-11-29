@@ -11,7 +11,8 @@
 - 只擦标题的字；章号、标签列（Chapter 1）、点线、页码、页眉都留在原图上；页码小块不擦不画。
 - 译文写在原标题首字的 x、原基线上，字号取原标题的字号，一律常规体、黑色（和正文同一套字体）。
   每行宽度到右边第一个留下来的字（点线或页码）前 0.3 个字。
-- 多行标题按原来每行的宽度切回原行；用不完的行留空。没有章号、标签，页码在末行，末几行放得下时放到末几行（和页码同一行）。
+- 多行标题照原文分行（2026-11-29 用户定，推翻 11-28 的「放页码那行 / 有章号放首行」）：整条译文按原来每行标题的宽度比例
+  切成同样几行，各写在原来那一行；译文太短切不出（不到 2×行数个字）时整条放在页码那一行。
 - 放不下这一条缩字号，最低 0.8 倍；还放不下保留原文，记下来留给认上下文的 agent（R2）。
 - 没译文、译文和原文一样（References、人名）的条目原字不动。
 - 扫描件（文字层看不见）：按标题的行框（去掉章号、标签、页码、点线）在图上盖这一行周围的底色再写。
@@ -35,7 +36,9 @@ from retainpdf_pipeline.render.output.toc_replace.text import median
 from retainpdf_pipeline.render.output.toc_replace.text import missing_glyphs
 from retainpdf_pipeline.render.output.toc_replace.text import page_chars
 from retainpdf_pipeline.render.output.toc_replace.text import place
+from retainpdf_pipeline.render.output.toc_replace.text import split_by_lines
 from retainpdf_pipeline.render.output.toc_replace.text import split_to_lines
+from retainpdf_pipeline.render.output.toc_replace.text import visible_count
 from retainpdf_pipeline.render.output.toc_replace.text import title_translation
 from retainpdf_pipeline.render.policy.cleanup_policy import item_is_marked_non_translated
 
@@ -88,6 +91,7 @@ class EntryPlan:
     has_number: bool = False
     page_on_last_line: bool = False
     on_page_line: bool = False
+    split_mode: str = ""  # single / by_lines（照原文分行）/ fallback_short（译文太短，整条放页码那一行）
     gap_src_em: float | None = None
     gap_new_em: float | None = None
     detail: str = ""
@@ -263,29 +267,17 @@ def _plan_entry(item: dict, md: dict, chars: list[Char], font, block_box: list[f
         limit = right_obj - RIGHT_GAP_EM * size if right_obj is not None else max(block_box[2], end)
         specs.append({"x0": cs[0].x0, "baseline": baseline, "end": end, "limit": limit, "right_obj": right_obj})
     widths = [spec["limit"] - spec["x0"] for spec in specs]
+    # 页码在哪一行：页码框的中线离哪一行的基线最近（没有页码框就是末行）
     page_box = _box(md.get("toc_entry_page_bbox"))
+    page_line = len(specs) - 1
     if page_box is not None and specs:
-        last = specs[-1]
         center = (page_box[1] + page_box[3]) / 2
-        entry.page_on_last_line = abs(center - (last["baseline"] - 0.3 * size)) < size * 0.7
-    scale, parts = 1.0, None
-    while scale >= MIN_SCALE - 1e-9:
-        parts = split_to_lines(title, font, size * scale, widths)
-        if parts is not None:
-            break
-        scale = round(scale - SCALE_STEP, 4)
+        page_line = min(range(len(specs)), key=lambda i: abs(center - (specs[i]["baseline"] - 0.3 * size)))
+        entry.page_on_last_line = page_line == len(specs) - 1
+    parts, used, scale = _place_lines(entry, title, font, size, specs, widths, page_line)
     if parts is None:
         entry.status = "kept_does_not_fit"
         return entry, line_chars
-    used = specs[: len(parts)]
-    if len(parts) < len(specs) and not entry.has_number and entry.page_on_last_line:
-        pad = len(specs) - len(parts)
-        tail = split_to_lines(title, font, size * scale, widths[pad:])
-        if tail is not None and len(tail) == len(parts):
-            parts, used = tail, specs[pad:]
-            entry.on_page_line = True
-    elif len(parts) == len(specs) and entry.page_on_last_line:
-        entry.on_page_line = True
     font_size = size * scale
     for text, spec in zip(parts, used):
         offsets, width = place(text, font, font_size)
@@ -298,6 +290,42 @@ def _plan_entry(item: dict, md: dict, chars: list[Char], font, block_box: list[f
     entry.scale = scale
     entry.status = "placed" if scale > 0.999 else "shrunk"
     return entry, line_chars
+
+
+def _fit(split, scale_from: float = 1.0):
+    """从原字号起每次缩 2%，最低 0.8 倍，找第一个放得下的。回 (行, 倍数) 或 (None, 0)。"""
+    scale = scale_from
+    while scale >= MIN_SCALE - 1e-9:
+        parts = split(scale)
+        if parts is not None:
+            return parts, scale
+        scale = round(scale - SCALE_STEP, 4)
+    return None, 0.0
+
+
+def _place_lines(entry: EntryPlan, title: str, font, size: float, specs: list[dict], widths: list[float], page_line: int):
+    """定译文写在哪几行（2026-11-29 用户定「照原文分行」）：
+
+    - 原文一行：写在那一行；
+    - 原文几行：整条译文按原来每行标题的宽度比例切成同样几行，各写在原来那一行（``split_by_lines``）；
+    - 译文太短切不出（字数不到 2×行数）：整条放在页码那一行（有章号的也是，章号留在原图上）。
+    放不下就缩字号，最低 0.8 倍，再不行保留原文。回 (每行的字, 用的行, 倍数)，放不下回 (None, [], 0)。"""
+    count = len(specs)
+    if count == 1:
+        parts, scale = _fit(lambda s: split_to_lines(title, font, size * s, widths[:1]))
+        entry.split_mode = "single"
+        return parts, specs[:1], scale
+    entry.split_mode = "by_lines"
+    if visible_count(title) >= 2 * count:
+        shares = [max(spec["end"] - spec["x0"], 1.0) for spec in specs]
+        parts, scale = _fit(lambda s: split_by_lines(title, font, size * s, widths, shares))
+        # 放不下（缩到 0.8 倍也不行）保留原文；页码跟在最后一行后面
+        entry.on_page_line = parts is not None
+        return parts, specs, scale
+    entry.split_mode = "fallback_short"
+    parts, scale = _fit(lambda s: split_to_lines(title, font, size * s, [widths[page_line]]))
+    entry.on_page_line = parts is not None
+    return parts, [specs[page_line]], scale
 
 
 def _erase_specs(entry: EntryPlan, line_chars: list[list[Char]], chars: list[Char], mode: str, page, pixels=None) -> None:
