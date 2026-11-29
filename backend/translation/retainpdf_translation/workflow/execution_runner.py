@@ -155,7 +155,9 @@ def run_translation_execution_plan(
             if request.engine == "agent":
                 from retainpdf_translation.workflow.execution import resolve_reviewer_connection
 
-                engine_kwargs = {"glossary_entries": glossary_entries, "reviewer": resolve_reviewer_connection(request), "source_pdf_path": request.source_pdf_path}
+                # 这本书的术语（符号表说明的定译）跟在用户术语表后面，用户的优先（fixed_translations.book_terms 已去重）
+                engine_kwargs = {"glossary_entries": [*glossary_entries, *getattr(plan, "book_terms", ())],
+                                 "reviewer": resolve_reviewer_connection(request), "source_pdf_path": request.source_pdf_path}
             elif getattr(plan, "ocr_stream", None) is not None and engine.translate_book_streaming:
                 translate_book = engines.load(engine.translate_book_streaming)
                 engine_kwargs = {

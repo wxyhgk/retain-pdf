@@ -20,7 +20,9 @@ from retainpdf_toc_agent.contract import ChatResult
 REQUEST_LABEL = "toc-translate"
 # 认上下文（R2）的请求：标签前缀还是 toc-translate，用量台账照旧记在目录翻译下
 CONTEXT_REQUEST_LABEL = "toc-translate-context"
-_LABELS = {"toc_context": CONTEXT_REQUEST_LABEL}
+# 符号表说明（2026-11-29）：标签前缀也是 toc-translate，用量台账照旧记在目录翻译下
+SYMBOL_REQUEST_LABEL = "toc-translate-symbols"
+_LABELS = {"toc_context": CONTEXT_REQUEST_LABEL, "symbol_translate": SYMBOL_REQUEST_LABEL}
 REQUEST_TIMEOUT_SECS = 180
 REQUEST_MAX_ATTEMPTS = 2
 
@@ -76,4 +78,4 @@ def _usage(diagnostics: TranslationRunDiagnostics) -> dict[str, Any]:
     return dict(diagnostics.build_summary().get("token_usage") or {})
 
 
-__all__ = ["CONTEXT_REQUEST_LABEL", "REQUEST_LABEL", "toc_chat_fn"]
+__all__ = ["CONTEXT_REQUEST_LABEL", "REQUEST_LABEL", "SYMBOL_REQUEST_LABEL", "toc_chat_fn"]

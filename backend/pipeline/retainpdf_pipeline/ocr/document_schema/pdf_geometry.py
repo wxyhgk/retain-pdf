@@ -29,6 +29,7 @@ from retainpdf_pipeline.ocr.document_schema.provider_adapters.common.normalize i
     inherit_missing_segment_bboxes,
 )
 from retainpdf_pipeline.ocr.document_schema.toc import build_toc_entries
+from retainpdf_pipeline.ocr.document_schema.symbol_pages import split_symbol_blocks_with_text_layer
 from retainpdf_pipeline.ocr.document_schema.toc_pages import split_toc_blocks_with_text_layer
 
 BuildLinesFn = Callable[..., list]
@@ -104,6 +105,11 @@ def rescale_document_geometry_to_pdf(document: dict, source_pdf_path: Path) -> d
         split_count = split_toc_blocks_with_text_layer(document, pdf)
         if split_count:
             document.setdefault("derived", {})["toc_blocks_split"] = split_count
+        # 符号表（Nomenclature / Notation / Abbreviations）：有文字层时拆成一条条只框说明的小块，原位替换说明、符号和单位留原图
+        # （2026-11-29 用户定，symbol_pages.py）；认不出的照旧一整块
+        symbol_count = split_symbol_blocks_with_text_layer(document, pdf)
+        if symbol_count:
+            document.setdefault("derived", {})["symbol_entries_split"] = symbol_count
     finally:
         pdf.close()
     return document

@@ -84,6 +84,8 @@ ROLE_TABLE_OF_CONTENTS = "table_of_contents"
 ROLE_TOC_ENTRY = "toc_entry"
 # 目录条目的页码小块（定译就是页码本身，不发请求；排版时在原处重画，2026-11-25）
 ROLE_TOC_PAGE_LABEL = "toc_page_label"
+# 符号表按文字层拆出来的一条（只框说明，符号和单位留原图，2026-11-29，pipeline 的 ocr/document_schema/symbol_pages.py）
+ROLE_SYMBOL_ENTRY = "symbol_entry"
 PRIMARY_TRANSLATABLE_STRUCTURE_ROLES = {
     ROLE_BODY,
     ROLE_ABSTRACT,
@@ -107,6 +109,7 @@ PRIMARY_TRANSLATABLE_STRUCTURE_ROLES = {
     ROLE_TABLE_OF_CONTENTS,
     ROLE_TOC_ENTRY,
     ROLE_TOC_PAGE_LABEL,
+    ROLE_SYMBOL_ENTRY,
 }
 DERIVED_STRUCTURE_ROLE_MAP = {
     "title": ROLE_TITLE,
