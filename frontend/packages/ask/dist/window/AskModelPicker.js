@@ -1,20 +1,18 @@
-import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-/** 输入框那一行的「谁来答」（Thread 的 ComposerExtra 插槽）：assistant-ui 的 ModelSelector（../ui/elements/model-selector.tsx）——
- * 一个按钮写「模型 · 思考」，点开从上到下是 agent 那一排（agent-row.tsx，2026-11-27 从标题栏挪来，没装的也在这里）、带搜索的模型列表、
- * 思考强度（几档的是胶囊滑块，../ui/elements/effort-slider.tsx，仿 Claude 桌面版；只有开 / 关的是开关）；
- * 别的设置项（模式、快速……）收在「更多」里。思考强度的颜色还染输入框和周围、模型厂商的标志做聊天背景的水印（AskWindow）。
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+/** 输入框那一行（Thread 的 ComposerExtra 插槽）：ACP、模型、思考三颗按钮（2026-11-29 从 assistant-ui 的 ModelSelector 下拉拆开）。
+ * ACP、模型各点开一个居中的弹窗（answerer-dialog.tsx）；思考按钮点开从下往上拉的竖滑块（thinking-dial.tsx，仿 Claude 桌面版的
+ * 胶囊滑块，../ui/elements/effort-slider.tsx），只有开 / 关的点一下就换。别的设置项（模式、快速……）收在「更多」里。
+ * 思考强度的颜色还染输入框和周围、模型厂商的标志做聊天背景的水印（AskWindow）。
  * 数据是 ACP 的 configOptions（agent 开会话时给，见 ../acp/config.ts）和宿主列出的 agent。
- *
- * 只有两档的思考强度（Qwen3、DeepSeek 这类模型只能开 / 关，2026-11-27）画成一个开关，不画两格的滑块；
- * 档位名、说明照 agent 报的（自带 agent 报中文名和一句说明，档位个数按模型真实能力，2026-11-27 后端 feat/ask-thinking-levels）。
+ * 档位名、说明照 agent 报的（档位个数按模型真实能力，2026-11-27 后端 feat/ask-thinking-levels）。
  */
 import { createContext, useContext } from "react";
-import { Brain, SlidersHorizontal, Sparkles, Zap } from "lucide-react";
-import { Button, Select } from "@retainpdf/ui";
-import { EffortSlider } from "../ui/elements/effort-slider.js";
-import { ModelSelectorContent, ModelSelectorList, ModelSelectorRoot, ModelSelectorSearch, ModelSelectorTrigger, } from "../ui/elements/model-selector.js";
-import { AgentIcon, BrandIcon, brandFor } from "./BrandIcon.js";
-import { AgentRow, AskAgentsContext, shortAgentName } from "./agent-row.js";
+import { SlidersHorizontal } from "lucide-react";
+import { Select } from "@retainpdf/ui";
+import { BrandIcon, brandFor } from "./BrandIcon.js";
+import { AskAgentsContext } from "./agent-row.js";
+import { AgentDialog, ModelDialog } from "./answerer-dialog.js";
+import { ThinkingButton } from "./thinking-dial.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/shadcn/popover.js";
 export const AskConfigContext = createContext(null);
 /** 设置项分三类：模型、思考强度、其余。 */
@@ -28,30 +26,6 @@ export function splitConfig(options) {
  * 以前名字就是值时前端换中文，后端给了名字以后删掉（feat/ask-thinking-levels）。 */
 export function levelName(choice) {
     return `${choice.name || ""}`.trim() || choice.value;
-}
-/** 只有两档（从弱到强：关、开）：画成开关，不画滑块。 */
-export function isThinkingSwitch(thought) {
-    return Boolean(thought && thought.options.length === 2);
-}
-/** 按钮上、列表里写的档位名。开关关着时不写（按钮上只有模型名），开着写「思考」。 */
-function triggerLevelName(thought, index) {
-    // 档位名不用中文（2026-11-27 用户：「思考不要用中文!」）。
-    if (isThinkingSwitch(thought))
-        return index === 1 ? "Thinking" : "";
-    return levelName(thought.options[index]);
-}
-/** ModelSelector 要的模型列表：每个模型都带同一份思考强度档位（ACP 的思考强度是整个会话的，不分模型）。 */
-export function toModelOptions(model, thought) {
-    // 档位照 agent 给的（几档、顺序、值、名字）。
-    const efforts = thought ? thought.options.map((choice, index) => ({ id: choice.value, name: triggerLevelName(thought, index) })) : undefined;
-    return model.options.map((choice) => ({
-        id: choice.value,
-        name: choice.name,
-        ...(choice.description ? { description: choice.description } : {}),
-        ...(choice.group ? { keywords: [choice.group] } : {}),
-        icon: _jsx(BrandIcon, { brand: brandFor(choice.value, choice.name, choice.group), title: choice.group || choice.name }),
-        ...(efforts ? { efforts } : {}),
-    }));
 }
 function OtherSettings({ options, set }) {
     if (!options.length)
@@ -91,54 +65,26 @@ export function currentModelBrand(options) {
     const choice = model.options.find((entry) => entry.value === `${model.currentValue}`);
     return brandFor(`${model.currentValue}`, choice?.name, choice?.group);
 }
-/** 只能开 / 关的思考：一行「Thinking」加一个开关（名字不用中文；下面一行说明照 agent 报的）。 */
-function EffortSwitch({ thought, set }) {
-    const [off, on] = thought.options;
-    const checked = `${thought.currentValue}` === on.value;
-    return (_jsxs("div", { className: "ask-effort ask-effort-switch", "data-on": checked ? "true" : "false", children: [_jsx(Brain, { size: 14, "aria-hidden": true }), _jsxs("span", { className: "ask-effort-switch-text", children: [_jsx("span", { className: "ask-effort-switch-name", children: "Thinking" }), _jsx("span", { className: "ask-effort-switch-hint", children: (checked ? on : off).description || (checked ? "先想再答：慢一些，答得更好" : "直接答：快") })] }), _jsx(Button, { role: "switch", "aria-checked": checked, "aria-label": `Thinking：${checked ? "On" : "Off"}`, className: "ask-effort-switch-toggle", onClick: () => set(thought.id, checked ? off.value : on.value), children: _jsx("span", { "aria-hidden": true }) })] }));
-}
-/** 弹层里的思考强度：几档的是胶囊滑块，名字照 agent 给的（没起名的换中文），颜色按档位位置（effortColor），左右两头用图标（快 / 想得深）；
- * 只有两档的是开关（EffortSwitch）。 */
-export function EffortRow({ thought, set }) {
-    // 这一项本身的说明（自带 agent 给；档位是猜的时候写「开关不一定起作用」），写在下面，不只藏在悬停里。
-    const note = thought.description ? _jsx("p", { className: "ask-effort-note", children: thought.description }) : null;
-    if (isThinkingSwitch(thought))
-        return _jsxs(_Fragment, { children: [_jsx(EffortSwitch, { thought: thought, set: set }), note] });
-    const current = thought.options.find((choice) => choice.value === `${thought.currentValue}`);
-    return (_jsxs(_Fragment, { children: [_jsx(EffortSlider, { className: "ask-effort", levels: thought.options.map((choice) => ({ id: choice.value, name: levelName(choice), ...(choice.description ? { description: choice.description } : {}) })), value: `${thought.currentValue}`, onChange: (value) => set(thought.id, value), colorAt: effortColor, label: _jsx(Brain, { size: 13, "aria-label": thought.name || "Thinking" }), start: _jsx(Zap, { size: 12, "aria-label": "\u66F4\u5FEB" }), end: _jsx(Sparkles, { size: 12, "aria-label": "\u60F3\u5F97\u66F4\u6DF1" }), "aria-label": thought.name || "Thinking" }), current?.description ? _jsx("p", { className: "ask-effort-hint", children: current.description }) : null, note] }));
-}
-/** 按钮上写的：自带的（宿主排第一的）agent 只写模型名；别的 agent 写「Claude Code · Opus」，一眼看出谁在答。 */
-function answererLabel(agent, lead, modelName) {
-    const agentName = agent ? shortAgentName(agent.name) : "";
-    if (!modelName)
-        return agentName;
-    return agent && !lead ? `${agentName} · ${modelName}` : modelName;
-}
 /**
- * 输入框那一行的「谁来答」（2026-11-27）：一颗按钮写「模型 · 思考」，点开从上到下是 agent（AgentRow）、这个 agent 的模型、思考。
- * agent 给不出模型时按钮写 agent 名；agent 什么设置都不给时弹层里只有 agent 那一排。只有一个 agent、也没有设置时不画。
+ * 输入框那一行（「+」、图片之后）：ACP 按钮选 agent、模型按钮选模型（各点开一个弹窗，answerer-dialog.tsx）、思考按钮调思考强度
+ * （点开从下往上拉，thinking-dial.tsx）。2026-11-29 用户：「得分成两栏」「思考强度也单独搞一栏」「减少文字，多用动效」；
+ * 以前一颗「谁来答」按钮里 agent、模型、思考全在一个下拉里。别的设置项（模式……）照旧收在「更多」里。
+ * ACP 按钮只在能换 agent 时画；模型按钮在 agent 给了模型时画；思考按钮在给了思考强度时画。
  */
 export function AskAgentSettings() {
     const state = useContext(AskConfigContext);
     const who = useContext(AskAgentsContext);
     const options = state?.options ?? [];
-    const agents = who?.agents ?? [];
-    const agent = agents.find((entry) => entry.id === who?.agentId);
-    const canChooseAgent = Boolean(who && agents.length > 1);
-    if (!options.length && !canChooseAgent)
+    if (!options.length && !(who && who.agents.length > 1))
         return null;
     const set = state?.set ?? (() => { });
     const { model, thought, rest } = splitConfig(options);
-    const lead = !agent || agents[0]?.id === agent.id;
-    // 没有模型可选：拿 agent 自己当唯一的「模型」喂给 ModelSelector（按钮写 agent 名，弹层里不列模型）。
-    const models = model
-        ? toModelOptions(model, thought)
-        : [{ id: "_", name: agent ? shortAgentName(agent.name) : "", icon: agent ? _jsx(AgentIcon, { id: agent.id, name: agent.name }) : undefined, ...(thought ? { efforts: toModelOptions({ ...thought, options: [{ value: "_", name: "" }] }, thought)[0].efforts } : {}) }];
-    const value = model ? `${model.currentValue}` : "_";
-    const selected = models.find((entry) => entry.id === value);
-    const thoughtIndex = thought ? thought.options.findIndex((choice) => choice.value === `${thought.currentValue}`) : -1;
-    const effortLabel = thought && thoughtIndex >= 0 ? triggerLevelName(thought, thoughtIndex) : "";
-    const label = answererLabel(agent, lead, model ? selected?.name || "" : "");
-    return (_jsxs("div", { className: "ask-config", children: [_jsxs(ModelSelectorRoot, { models: models, value: value, onValueChange: (next) => { if (model)
-                    set(model.id, next); }, ...(thought ? { effort: `${thought.currentValue}`, onEffortChange: (next) => set(thought.id, next) } : {}), children: [_jsxs(ModelSelectorTrigger, { variant: "ghost", size: "sm", className: "ask-config-trigger", "aria-label": `谁来答：${[agent?.name, model ? selected?.name : "", effortLabel].filter(Boolean).join(" · ")}`, title: `谁来答：${[agent?.name, model ? selected?.name : "", effortLabel].filter(Boolean).join(" · ")}`, children: [selected?.icon ? _jsx("span", { className: "ask-config-icon", children: selected.icon }) : null, _jsx("span", { className: "ask-config-label", children: label }), effortLabel ? _jsx("span", { className: "ask-config-effort-name", children: effortLabel }) : null] }), _jsxs(ModelSelectorContent, { side: "top", searchable: Boolean(model && model.options.length > 8), className: "ask-answerer-popover", children: [who ? _jsx(AgentRow, { agents: agents, agentId: who.agentId, onAgent: who.onAgent }) : null, model && model.options.length > 8 ? _jsx(ModelSelectorSearch, {}) : null, model ? _jsx(ModelSelectorList, {}) : null, thought ? _jsx(EffortRow, { thought: thought, set: set }) : null] })] }), _jsx(OtherSettings, { options: rest, set: set })] }));
+    const selected = model ? model.options.find((choice) => choice.value === `${model.currentValue}`) : undefined;
+    const label = selected?.name || (model ? `${model.currentValue}` : "");
+    return (_jsxs("div", { className: "ask-config", children: [who ? _jsx(AgentDialog, { who: who }) : null, _jsx(ModelDialog, { trigger: {
+                    icon: selected ? _jsx(BrandIcon, { brand: brandFor(selected.value, selected.name, selected.group), title: selected.group || selected.name }) : undefined,
+                    label,
+                    title: `模型：${label}`,
+                }, model: model, setModel: (value) => { if (model)
+                    set(model.id, value); } }), thought ? _jsx(ThinkingButton, { thought: thought, set: set, colorAt: effortColor, nameOf: levelName }) : null, _jsx(OtherSettings, { options: rest, set: set })] }));
 }

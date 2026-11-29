@@ -109,9 +109,12 @@ export function AnswerQuoteBar() {
         return null;
     return (_jsxs("div", { className: "ask-pending ask-reply-quote", "data-open": open ? "1" : "0", children: [_jsxs("div", { className: "ask-pending-chip", children: [_jsx(Quote, { size: 12, "aria-hidden": true }), _jsxs(Button, { className: "ask-pending-label", title: "\u770B\u5F15\u7684\u90A3\u6BB5", onClick: () => setOpen((value) => !value), children: ["\u5F15\u7528\u56DE\u7B54 \u00B7 ", [...quote].length, " \u5B57"] }), _jsx(Button, { className: "ask-icon ask-pending-clear", "aria-label": "\u4E0D\u5F15\u7528\u8FD9\u6BB5", title: "\u4E0D\u5F15\u7528\u8FD9\u6BB5", onClick: clear, children: _jsx(X, { size: 12, "aria-hidden": true }) })] }), open ? _jsx("blockquote", { className: "ask-reply-quote-text", children: quote }) : null] }));
 }
-/** 输入框上面的两条：引用的回答、书上的出处。 */
+/**
+ * 输入框上面：引用的回答、书上的出处（胶囊，放得下就并排一行，点开看的那段才占一整行），又选了一处的「换成 / 再加」，常问（一行，放不下横着滑）。
+ * 2026-11-29 收紧：以前四样一层层竖着叠，小窗里输入区能占掉半个窗口。
+ */
 export function ComposerBars() {
-    return (_jsxs(_Fragment, { children: [_jsx(AnswerQuoteBar, {}), _jsx(PendingContextBar, {}), _jsx(ContextOfferBar, {}), _jsx(PendingStarters, {})] }));
+    return (_jsxs("div", { className: "ask-composer-bars", children: [_jsx(AnswerQuoteBar, {}), _jsx(PendingContextBar, {}), _jsx(ContextOfferBar, {}), _jsx(PendingStarters, {})] }));
 }
 /** 问题气泡里的字：开头的引用画成引用框。 */
 export function UserText({ text }) {

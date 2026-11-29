@@ -6,6 +6,8 @@
  * 刚度 920、阻尼 40）；档位名切换时上下错开淡入淡出；方向键 / Home / End / PageUp / PageDown；系统要求减少动画时不弹、不淡。
  * 改了的：原作是 Web Component、写死六档（Low…Ultracode）和紫色；这里是 React，档位由调用方给（agent 报几档就几档、名字照原样），
  * 颜色由调用方按档位算（colorAt），不再有最高档的像素动画、帮助气泡和自己的弹层（放在选模型的弹层里）。样式在 styles/ask.css。
+ * 2026-11-29 加竖着的（orientation="vertical"，输入框那一行思考按钮的弹层）：从下往上拉，下面最弱、上面最强；
+ * 还是同一个 range（CSS writing-mode 竖过来），吸附、弹簧、方向键都不变。
  */
 import { type ReactElement, type ReactNode } from "react";
 export type EffortLevel = {
@@ -25,6 +27,8 @@ export type EffortSliderProps = {
     start?: ReactNode;
     end?: ReactNode;
     className?: string;
+    /** 横着（默认）还是竖着（从下往上拉）。 */
+    orientation?: "horizontal" | "vertical";
     "aria-label"?: string;
 };
-export declare function EffortSlider({ levels, value, onChange, colorAt, label, start, end, className, ...rest }: EffortSliderProps): ReactElement | null;
+export declare function EffortSlider({ levels, value, onChange, colorAt, label, start, end, className, orientation, ...rest }: EffortSliderProps): ReactElement | null;

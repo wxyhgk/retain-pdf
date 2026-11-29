@@ -35,6 +35,7 @@ export declare function useAskConversation({ port, book, onAppended }: {
     ask: (anchor: ReaderAskAnchor) => void;
     close: () => void;
     loadEarlier: () => Promise<void>;
+    locate: (storedId: string) => Promise<string | null>;
     onTurn: (turn: AskTurnRecord) => void;
     rewrite: (windowId: string) => Promise<import("@retainpdf/contracts/ask-conversations").AskSelectionRecord>;
     fork: (message: {

@@ -5,19 +5,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Loader2 } from "lucide-react";
 import { Button } from "@retainpdf/ui";
 export const AttachToolsContext = createContext({ tools: [], add: async () => { } });
-function ToolButton({ tool, add }) {
+function ToolButton({ tool, add, fail }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     return (_jsx(Button, { className: "ask-icon ask-attach-tool", "aria-label": tool.label, title: error || tool.title, "data-state": error ? "error" : undefined, disabled: busy, onClick: async () => {
             setBusy(true);
             setError("");
+            fail?.("");
             try {
                 const file = await tool.run();
                 if (file)
                     await add(file);
             }
             catch (failure) {
-                setError(`${tool.label}没成：${failure instanceof Error ? failure.message : String(failure)}`);
+                const message = `${tool.label}没成：${failure instanceof Error ? failure.message : String(failure)}`;
+                setError(message);
+                fail?.(message);
             }
             finally {
                 setBusy(false);
@@ -25,18 +28,18 @@ function ToolButton({ tool, add }) {
         }, children: busy ? _jsx(Loader2, { size: 14, className: "ask-spin", "aria-hidden": true }) : tool.icon }));
 }
 export function AttachTools() {
-    const { tools, add } = useContext(AttachToolsContext);
+    const { tools, add, fail } = useContext(AttachToolsContext);
     if (!tools.length)
         return null;
-    return _jsx(_Fragment, { children: tools.map((tool) => _jsx(ToolButton, { tool: tool, add: add }, tool.key)) });
+    return _jsx(_Fragment, { children: tools.map((tool) => _jsx(ToolButton, { tool: tool, add: add, fail: fail }, tool.key)) });
 }
 /** AskWindow 用：宿主的按钮、塞进来的附件（id 变了就加），都加进输入框（runtime 的附件适配器管类型、大小上限）。 */
 export function useHostAttachments(runtime, tools, request) {
     const add = useCallback(async (file) => {
         await runtime.thread.composer.addAttachment(file);
     }, [runtime]);
-    const attachUi = useMemo(() => ({ tools: tools || [], add }), [tools, add]);
     const [attachError, setAttachError] = useState("");
+    const attachUi = useMemo(() => ({ tools: tools || [], add, fail: setAttachError }), [tools, add]);
     const seen = useRef(0);
     useEffect(() => {
         if (!request || request.id === seen.current)

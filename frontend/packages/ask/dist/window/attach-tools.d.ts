@@ -1,8 +1,10 @@
 import { type ReactElement } from "react";
 import type { AskAttachTool } from "../contract.js";
+/** fail：没成时说一声（写在输入框上面看得见，2026-11-29；以前只在按钮的悬停里），空串是清掉。 */
 export type AttachToolsUi = {
     tools: readonly AskAttachTool[];
     add: (file: File) => Promise<void>;
+    fail?: (message: string) => void;
 };
 export declare const AttachToolsContext: import("react").Context<AttachToolsUi>;
 export declare function AttachTools(): ReactElement | null;

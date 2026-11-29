@@ -56,6 +56,15 @@ export function createAcpChatAdapter(options) {
     const asked = new Map();
     // 正在开的会话（提前开和发问撞在一起时只开一个）。
     let opening = null;
+    let phase = "asking";
+    const phaseListeners = new Set();
+    const setPhase = (next) => {
+        if (phase === next)
+            return;
+        phase = next;
+        for (const listener of phaseListeners)
+            listener();
+    };
     const open = async (agentId) => {
         const desired = options.getDesiredConfig?.() || {};
         const next = await options.port.openSession({ agentId, config: desired }, {
@@ -118,7 +127,8 @@ export function createAcpChatAdapter(options) {
         async *run({ messages, abortSignal }) {
             const lastIndex = messages.map((message) => message.role).lastIndexOf("user");
             const last = lastIndex >= 0 ? messages[lastIndex] : undefined;
-            if (session && lastIndex !== sessionSeen) {
+            // 新开的、还没发过问的会话（换了模型马上重开的）第一问自己带前文，不用再关掉重开。
+            if (session && sentHistory && lastIndex !== sessionSeen) {
                 session.close();
                 session = null;
             }
@@ -142,8 +152,10 @@ export function createAcpChatAdapter(options) {
                 session = null;
             }
             let current;
+            setPhase(session && sessionAgent === options.getAgentId() ? "asking" : "connecting");
             try {
                 current = await ensureSession();
+                setPhase("asking");
             }
             catch (error) {
                 // 连不上（agent 没开、没装、设置不对、握手被拒）：在回答的位置说清楚，不要一片空白。
@@ -175,7 +187,8 @@ export function createAcpChatAdapter(options) {
             }
             sentHistory = true;
             // 这一问的出处：agent 认结构化出处（_meta）就不写那段字。
-            const preamble = context && !current.capabilities?.selection ? `${context.preamble || ""}`.trim() : "";
+            // 认结构化出处的 agent 从 _meta 读出处；只带页码的（没选字时的「第 N 页」，2026-11-29）没有 _meta，照写那段字。
+            const preamble = context && !(current.capabilities?.selection && context.meta) ? `${context.preamble || ""}`.trim() : "";
             if (preamble)
                 blocks.push({ type: "text", text: preamble });
             const extra = `${context?.extra || ""}`.trim();
@@ -277,6 +290,8 @@ export function createAcpChatAdapter(options) {
     };
     return {
         adapter,
+        /** 这一问走到哪一步（Waiting 用 useSyncExternalStore 读）。 */
+        phase: { get: () => phase, subscribe: (listener) => (phaseListeners.add(listener), () => void phaseListeners.delete(listener)) },
         /** 提前开会话（选了 agent 就开），好拿到模型、思考强度这些设置项。开不了不报错，发问时再说。 */
         async prepare() {
             try {
@@ -293,9 +308,11 @@ export function createAcpChatAdapter(options) {
             const current = session;
             options.onConfig?.(await current.setConfigOption(configId, value));
             if (needsReopen(current, configId) && session === current) {
-                // 设置是开会话时定的：关掉，下一问按新设置重开（之前几轮照样带过去）。
+                // 设置是开会话时定的：关掉，按新设置马上重开（之前几轮照样跟着下一问带过去）。马上开是为了拿到新模型的设置项：
+                // 思考档位每个模型不一样（2026-11-29「谁来答」弹窗，换完模型滑到思考那页，不能还是上一个模型的档位）。
                 current.close();
                 session = null;
+                void ensureSession().catch(() => { });
             }
             return true;
         },

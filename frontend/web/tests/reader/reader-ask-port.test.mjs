@@ -91,3 +91,24 @@ test("RetainPDF + pi：握手带了对话编号就自己取前文（initialize �
   assert.equal(withPiConversation(session, BUILTIN_AGENT_ID, "conv-1"), session, "自带 agent 自己报能力");
   assert.equal(withPiConversation(session, "claude-code", "conv-1"), session);
 });
+
+test("没选字时下一问带「第 N 页」（2026-11-29）：标签写页码，段字说停在哪页、哪栏和任务号；不放 _meta（书页上不画「?」）", async () => {
+  const { pageContext } = await import("../../../packages/reader/src/ask/ask-context.ts");
+  const context = pageContext(42, "translated", "job-1", "示例书");
+  assert.equal(context.label, "第 42 页");
+  assert.equal(context.page, 42);
+  assert.equal(context.meta, undefined);
+  assert.equal(context.quote, undefined, "没有引用：输入框上面只是一个页码标签，常问那一排不出");
+  assert.match(context.preamble, /《示例书》，现在停在第 42 页（译文栏）/);
+  assert.match(context.preamble, /RetainPDF 任务 job-1，第 42 页/);
+});
+
+test("又点了一处「提问」（2026-11-29 接回「换成这段 / 再加一段」）：同一处不问；那一行写第几页、选了几个字（没选字写这一块）", async () => {
+  const { sameSpot, offerLabel } = await import("../../../packages/reader/src/ask/use-reader-ask.tsx");
+  const anchor = { pane: "source", page: 5, itemId: "p5-b2", selection: "Ionic conductivity", sourceText: "", translatedText: "", section: "", point: null };
+  assert.equal(sameSpot(anchor, { ...anchor, point: { x: 0.1, y: 0.2 } }), true, "同一段再点：不问");
+  assert.equal(sameSpot(anchor, { ...anchor, page: 18 }), false);
+  assert.equal(sameSpot(anchor, { ...anchor, selection: "voltage fade" }), false);
+  assert.equal(offerLabel(anchor), "第 5 页 · 18 字");
+  assert.equal(offerLabel({ ...anchor, selection: "" }), "第 5 页 · 这一块");
+});

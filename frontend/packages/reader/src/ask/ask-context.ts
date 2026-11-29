@@ -26,6 +26,22 @@ export function anchorPreamble(anchor: ReaderAskAnchor, jobId: string, bookTitle
   return lines.join("\n");
 }
 
+/**
+ * 没选字、没右键就打开提问时，下一问只带「我在读第 N 页」（2026-11-29：随手问「这页的图什么意思」AI 得知道是哪页）。
+ * 不放 _meta：书页上不画「?」，认结构化出处的 agent 也照读这段字（acp/adapter）。
+ */
+export function pageContext(page: number, pane: "source" | "translated", jobId: string, bookTitle = ""): AskContext {
+  return {
+    page,
+    label: `第 ${page} 页`,
+    preamble: [
+      `我在读${bookTitle ? `《${bookTitle}》` : "一本书"}，现在停在第 ${page} 页（${pane === "source" ? "原文" : "译文"}栏），没有选具体哪一段；问题要看这一页就去读它。`,
+      "",
+      `（RetainPDF 任务 ${jobId}，第 ${page} 页）`,
+    ].join("\n"),
+  };
+}
+
 /** 同一问另外带的几处（「再加一段」）：一段字，认结构化出处的 agent 也照带（_meta 只放得下第一处）。 */
 export function extraPreamble(extras: readonly ReaderAskAnchor[]): string {
   return extras.map((anchor, index) => {

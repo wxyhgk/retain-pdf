@@ -23,6 +23,7 @@ import { PermissionStore, createAcpChatAdapter } from "../acp/adapter.js";
 import { Thread } from "../ui/elements/thread.aui.js";
 import {
   AskImageAttachmentAdapter,
+  AskPhaseContext,
   AskToolGroup,
   PermissionContext,
   PlanBlock,
@@ -33,7 +34,10 @@ import {
   makeWelcome,
 } from "./blocks.js";
 import { AskHeader } from "./AskHeader.js";
-import { AskAgentsContext, type AskAgentsState } from "./agent-row.js";
+import { AskAgentsContext, shortAgentName, type AskAgentsState } from "./agent-row.js";
+import { SwitchNote, useSwitchNote } from "./switch-note.js";
+import { useFocusMessage } from "./focus-message.js";
+import { useKatexStylesheet } from "./katex-link.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
 import type { AskWindowMode } from "./AskHeader.js";
 import { AskPageContext, type AskPageJump } from "./AskPageLink.js";
@@ -48,20 +52,6 @@ import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfte
 import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./answer-quote.js";
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
 import { useTurns } from "./use-turns.js";
-
-const KATEX_LINK_ID = "retainpdf-katex-css";
-
-/** KaTeX 的样式表（字体）由宿主给地址（桌面版离线也能用），打开窗口时插一个 <link>。 */
-function useKatexStylesheet(href: string | undefined) {
-  useEffect(() => {
-    if (typeof document === "undefined" || !href || document.getElementById(KATEX_LINK_ID)) return;
-    const link = document.createElement("link");
-    link.id = KATEX_LINK_ID;
-    link.rel = "stylesheet";
-    link.href = href;
-    document.head.appendChild(link);
-  }, [href]);
-}
 
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度）。 */
 function ComposerExtra(): ReactElement {
@@ -131,6 +121,7 @@ export type AskWindowProps = {
   katexStylesheetUrl?: string;
   /** 已经带着出处时宿主那边又选了一处（书页上新选的字）：输入框上面问换成它还是再加上它。 */
   contextOffer?: AskContextOffer | null;
+  focusMessage?: { id: string; serial: number } | null; // 滚到这条、闪一下（宿主的「?」点进来），serial 变了再滚
   /** 输入框那一行宿主加的「带上……」按钮（阅读页：带上这一页的截图）。 */
   attachTools?: readonly AskAttachTool[];
   /** 宿主从外面塞进来的附件（框选截图）：id 变了就加进输入框。 */
@@ -238,7 +229,16 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   }), [context, onContextClear, asked, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, answerAction, answerSelection, contextOffer]);
   const agentName = () => agents?.find((agent) => agent.id === live.current.agentId)?.name || "";
   // 替用户发一句：常问、互动块里的 @ToAssistant、「让它修」。
-  const send = useMemo(() => (text: string) => runtime.thread.append({ role: "user", content: [{ type: "text", text }] }), [runtime]);
+  // 替用户发一句。输入框里有附件（截图）时走输入框发，图跟着这一问一起发（2026-11-29：截了图点「图里是什么」）。
+  const send = useMemo(() => (text: string) => {
+    const composer = runtime.thread.composer;
+    if (composer.getState().attachments.length) {
+      composer.setText(text);
+      void composer.send();
+      return;
+    }
+    runtime.thread.append({ role: "user", content: [{ type: "text", text }] });
+  }, [runtime]);
   // Thread 要的几样（引用不变，免得它整个重画）。
   const threadComponents = useMemo(
     () => ({
@@ -265,8 +265,8 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      // 开着弹层（选 agent、选模型、用量、更多设置）时 Esc 只关弹层，不关窗。
-      if (document.querySelector("[data-radix-popper-content-wrapper]")) return;
+      // 开着弹层（用量、更多设置）或「谁来答」弹窗时 Esc 只关它，不关窗。
+      if (document.querySelector("[data-radix-popper-content-wrapper], .ask-answerer-dialog")) return;
       const typing = (event.target as HTMLElement | null)?.closest?.("textarea, input, select");
       if (typing && `${(typing as HTMLTextAreaElement).value || ""}`.trim()) return;
       event.preventDefault();
@@ -281,13 +281,19 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const { mode, rect } = layout;
   // 太宽的公式、表格：缩一点放得下就缩，再宽就横着滚、给一个「放大看」（wide-blocks.ts）。
   const wideBlocks = useWideBlocks(threadRoot);
+  useFocusMessage(threadRoot, props.focusMessage);
+  const switchNote = useSwitchNote();
   const chooseAgent = useCallback((id: string) => {
+    if (id !== live.current.agentId) {
+      const name = agents?.find((entry) => entry.id === id)?.name || id;
+      switchNote.show(shortAgentName(name));
+    }
     setAgentId(id);
     saveWindowMemory({ agentId: id });
-  }, []);
-  // 「谁来答」里的 agent 那一排（agent-row.tsx，输入框那颗按钮的弹层里）。
+  }, [agents]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 输入框那一行 ACP 按钮弹窗里的 agent（agent-row.tsx、answerer-dialog.tsx）。
   const agentsUi = useMemo<AskAgentsState | null>(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent } : null), [agents, agentId, chooseAgent]);
-  // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边、按钮上一个小点。
+  // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边；思考按钮自己按档位上色（thinking-dial.tsx）。
   // 2026-11-28 收口回黑白纸墨：聊天区正中的彩色模型水印、输入框大片发光、窗口边发光都去掉了。
   const effort = currentEffort(config);
   const tint = (effort ? { "--ask-effort-color": effort.color } : {}) as CSSProperties;
@@ -306,10 +312,11 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
         />
         <AskPageContext.Provider value={pages}>
           {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
-          {attachError ? <p className="ask-error">{attachError}</p> : null}
+          {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
           <AskConversationContext.Provider value={conversationUi}>
           <PermissionContext.Provider value={permissions}>
             <AskSendContext.Provider value={send}>
+            <AskPhaseContext.Provider value={chat.phase}>
             <AskConfigContext.Provider value={configState}>
             <AskAgentsContext.Provider value={agentsUi}>
             <AttachToolsContext.Provider value={attachUi}>
@@ -330,9 +337,11 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
             </AttachToolsContext.Provider>
             </AskAgentsContext.Provider>
             </AskConfigContext.Provider>
+            </AskPhaseContext.Provider>
             </AskSendContext.Provider>
           </PermissionContext.Provider>
           </AskConversationContext.Provider>
+          <SwitchNote note={switchNote.note} carried={runtime.thread.getState().messages.length > 0} />
           {footer}
         </AskPageContext.Provider>
       </section>

@@ -4,10 +4,12 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  */
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { SimpleImageAttachmentAdapter, useAuiState } from "@assistant-ui/react";
-import { Activity, ArrowDown, ArrowUp, BookOpen, Check, Clock, Coins, Cpu, DatabaseZap, Eye, Gauge, Globe, HardDriveUpload, Languages, Loader2, Pencil, PieChart, Search, Sigma, Sparkles, Terminal, Timer, Wrench, X, } from "lucide-react";
+import { Activity, ArrowDown, ArrowUp, BookOpen, Brain, BarChart3, Check, Clock, Coins, Cpu, DatabaseZap, Eye, Gauge, Globe, HardDriveUpload, Image as ImageIcon, Languages, Loader2, Pencil, PieChart, Search, Sigma, Sparkles, Terminal, Timer, Wrench, X, } from "lucide-react";
 import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
 import { AskPageText } from "./AskPageLink.js";
+import { AskConfigContext, currentEffort, levelName, splitConfig } from "./AskModelPicker.js";
+import { AskAgentsContext, shortAgentName } from "./agent-row.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
 import { BrandIcon, brandFor } from "./BrandIcon.js";
@@ -114,14 +116,30 @@ export function SubagentBlock({ data }) {
 }
 /** 第一段到之前等多久就补一句「还在等」（本机 agent 起进程、模型排队都可能慢），不说的话像卡住了。 */
 export const ASK_SLOW_HINT_MS = 10_000;
-/** Thread 的「正在回答」指示（还没有任何内容时它会画）：说一声在想；等久了再说一句。 */
+/** 这一问走到哪一步（acp/adapter 的 phase）；没给就当已经问出去了。 */
+export const AskPhaseContext = createContext({ get: () => "asking", subscribe: () => () => { } });
+/**
+ * Thread 的「正在回答」指示（还没有任何内容时它会画）。2026-11-29 起不只一句静态的「在想…」：
+ * 分两步（连上 agent / 在想），开着深度思考时带一个按档位上色的小脑子和档位名，2 秒以后跳秒数；
+ * 等满 ASK_SLOW_HINT_MS 补一句（开着深度思考说「想得深会慢一些」，不然说还在等回应）。秒数不念给读屏。
+ */
 export function Waiting() {
-    const [slow, setSlow] = useState(false);
+    const phaseStore = useContext(AskPhaseContext);
+    const phase = useSyncExternalStore(phaseStore.subscribe, phaseStore.get, phaseStore.get);
+    const config = useContext(AskConfigContext);
+    const who = useContext(AskAgentsContext);
+    const [seconds, setSeconds] = useState(0);
     useEffect(() => {
-        const timer = window.setTimeout(() => setSlow(true), ASK_SLOW_HINT_MS);
-        return () => window.clearTimeout(timer);
+        const started = Date.now();
+        const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+        return () => window.clearInterval(timer);
     }, []);
-    return (_jsxs("div", { className: "ask-waiting", role: "status", children: [_jsx("span", { className: "ask-dot", "aria-hidden": true }), slow ? "还在等 agent 回应……" : "在想…"] }));
+    const effort = currentEffort(config?.options ?? []);
+    const thought = splitConfig(config?.options ?? []).thought;
+    const level = thought?.options.find((choice) => choice.value === `${thought.currentValue}`);
+    const agent = who?.agents.find((entry) => entry.id === who.agentId);
+    const slow = seconds * 1000 >= ASK_SLOW_HINT_MS;
+    return (_jsxs("div", { className: "ask-waiting", role: "status", "data-phase": phase, children: [_jsx("span", { className: "ask-dot", "aria-hidden": true }), _jsx("span", { className: "ask-waiting-step", children: phase === "connecting" ? `连上 ${agent ? shortAgentName(agent.name) : "agent"}…` : "在想" }, phase), effort?.on && level ? (_jsxs("span", { className: "ask-waiting-effort", style: { color: effort.color }, title: `思考强度：${levelName(level)}`, children: [_jsx(Brain, { size: 12, "aria-hidden": true }), levelName(level)] })) : null, seconds >= 2 ? _jsxs("span", { className: "ask-waiting-time", "aria-hidden": true, children: [seconds, "s"] }) : null, slow ? _jsx("span", { className: "ask-waiting-hint", children: effort?.on ? "想得深会慢一些" : "还在等回应" }) : null] }));
 }
 /** 自带 agent 只认 png / jpeg / webp / gif，单张最好 4MB 以内（Anthropic 单张约 5MB 上限，一条 WebSocket 消息最大 32MB；后端 11-26 说的）。 */
 export const ASK_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
@@ -164,14 +182,34 @@ export function makeMessageFooter(agentName, Extra) {
                             }) })] }), extra] }));
     };
 }
-/** 空白时：几个常问，点一下直接问。 */
-const STARTERS = [
-    { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" },
-    { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" },
-    { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" },
-];
-function StarterButtons({ send }) {
-    return (_jsx(_Fragment, { children: STARTERS.map(({ icon: Icon, text, prompt }) => (_jsxs(Button, { className: "ask-starter", title: prompt, onClick: () => send(prompt), children: [_jsx(Icon, { size: 13, "aria-hidden": true }), text] }, text))) }));
+const PARAGRAPH = { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
+const DERIVE = { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
+const CHECK_TRANSLATION = { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
+const PICTURE = { icon: ImageIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
+const PAGE = { icon: BookOpen, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
+const PAGE_FIGURES = { icon: BarChart3, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
+/**
+ * 常问按当时带的东西换（2026-11-29，以前写死三句）：输入框里有图（截了一块、带上这一页）先问图；带着一段字是讲讲、推式子，
+ * 有译文才问译文准不准（只看原文、没翻译的书不出）；只带着页码（没选字）问这一页。最多三个，一行放得下。
+ */
+export function startersFor(pending, hasImage) {
+    const quote = pending?.quote;
+    const text = Boolean(quote?.selection || quote?.source);
+    const list = [];
+    if (hasImage)
+        list.push(PICTURE);
+    if (text || quote?.translated) {
+        list.push(PARAGRAPH, DERIVE);
+        if (text && quote?.translated)
+            list.push(CHECK_TRANSLATION);
+    }
+    else {
+        list.push(PAGE, PAGE_FIGURES);
+    }
+    return list.slice(0, 3);
+}
+function StarterButtons({ send, starters }) {
+    return (_jsx(_Fragment, { children: starters.map(({ icon: Icon, text, prompt }) => (_jsxs(Button, { className: "ask-starter", title: prompt, onClick: () => send(prompt), children: [_jsx(Icon, { size: 13, "aria-hidden": true }), text] }, text))) }));
 }
 /**
  * 输入框上面、出处下面的一排常问（2026-11-27）：带着书上的一处（刚右键「问这段」、窗口开着时新选了字）、输入框空着、没在答时才有，
@@ -180,18 +218,21 @@ function StarterButtons({ send }) {
 export function PendingStarters() {
     const { pending } = useContext(AskConversationContext);
     const send = useContext(AskSendContext);
-    const empty = useAuiState((state) => state.composer.isEmpty);
+    const empty = useAuiState((state) => !state.composer.text.trim());
+    const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
     const running = useAuiState((state) => state.thread.isRunning);
-    if (!pending || !send || !empty || running)
+    // 只带着页码（没选字，2026-11-29 起一直有）不出这一排：省地方，空对话时下面的欢迎处有。
+    const hasQuote = Boolean(pending?.quote);
+    if (!(hasQuote || hasImage) || !send || !empty || running)
         return null;
-    return (_jsx("div", { className: "ask-starters ask-pending-starters", role: "group", "aria-label": "\u5E38\u95EE", children: _jsx(StarterButtons, { send: send }) }));
+    return (_jsx("div", { className: "ask-starters ask-pending-starters", role: "group", "aria-label": "\u5E38\u95EE", children: _jsx(StarterButtons, { send: send, starters: startersFor(pending, hasImage) }) }));
 }
 export function makeWelcome(send) {
     return function Welcome() {
         // 带着出处时常问在输入框上面（PendingStarters），这里不再重复一排。
         const { pending } = useContext(AskConversationContext);
-        if (pending)
+        if (pending?.quote)
             return null;
-        return (_jsx("div", { className: "ask-starters", children: _jsx(StarterButtons, { send: send }) }));
+        return (_jsx("div", { className: "ask-starters", children: _jsx(StarterButtons, { send: send, starters: startersFor(pending, false) }) }));
     };
 }
