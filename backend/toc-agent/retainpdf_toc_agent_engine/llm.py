@@ -34,7 +34,10 @@ def toc_chat_fn(
     thinking: str = "",
     diagnostics: TranslationRunDiagnostics | None = None,
 ):
-    """真实模型调用。api_key 只在闭包里。``diagnostics`` 给同一次运行共用的那份（Key 失效的闩在上面）。"""
+    """真实模型调用。api_key 只在闭包里。``diagnostics`` 给同一次运行共用的那份（Key 失效的闩在上面）。
+
+    协议、思考深度按阶段入口登记的连接取（``model_wire.register_stage_connections``，翻译阶段入口读 spec 后登记）：
+    这里不传 ``protocol`` 时 ``request_chat_content`` 按登记的走；绕过阶段入口直接调（评测脚本）要自己传 ``protocol``。"""
     run_diagnostics = diagnostics or TranslationRunDiagnostics(
         provider_family="toc",
         model=model,

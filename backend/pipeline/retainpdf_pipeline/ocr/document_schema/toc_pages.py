@@ -60,14 +60,16 @@ ARABIC_PAGE_RE = re.compile(rf"^{_ARABIC_PAGE}$")
 PLAIN_PAGE_RE = re.compile(r"^\d{1,4}$")
 PAGE_COLUMN_FRACTION = 0.6
 # 点线引导：两个以上的点（中间可以有空格）
-_LEADER_CHARS = r"[.·•…‥⋯∙_]"
-LEADER_ONLY_RE = re.compile(rf"^(?:\s*{_LEADER_CHARS}){{2,}}\s*$")
+_LEADER_CHARS = r"[.·•…‥⋯∙_・･]"
+# 点线：两个以上的点；省略号一个就算（「…」本身就是三个点）
+_LEADER_RUN = rf"(?:(?:\s*{_LEADER_CHARS}){{2,}}|\s*[…‥⋯]+)"
+LEADER_ONLY_RE = re.compile(rf"^{_LEADER_RUN}\s*$")
 # 片段末尾的「标题 + 点线或空格 + 页码」
 TRAILING_PAGE_RE = re.compile(
-    rf"^(?P<head>.*?)(?P<sep>(?:\s*{_LEADER_CHARS}){{2,}}\s*|\s+)(?P<page>{_ARABIC_PAGE}|{_ROMAN_PAGE})\s*$"
+    rf"^(?P<head>.*?)(?P<sep>{_LEADER_RUN}\s*|\s+)(?P<page>{_ARABIC_PAGE}|{_ROMAN_PAGE})\s*$"
 )
 # 标题末尾的点线（夹着零星的短横也算：扫描书文字层的点线里常混着「-」）
-TRAILING_LEADER_RE = re.compile(r"(?:\s*[.·•…‥⋯∙_\-–—]){2,}\s*$")
+TRAILING_LEADER_RE = re.compile(r"(?:(?:\s*[.·•…‥⋯∙_・･\-–—]){2,}|\s*[…‥⋯]+)\s*$")
 # 章号：一行最左边、和后面的标题隔开的短编号（「1」「1.2」「4-2」「A-3」「A.」「IV.」）
 NUMBER_TOKEN_RE = re.compile(r"^(?:\d{1,3}(?:[.\-–]\d{1,3})*\.?|[A-Z](?:[.\-–]\d{1,3})*\.?|[IVXL]{1,6}\.?)$")
 NUMBER_GAP = 4.0  # 字母、罗马数字的章号和标题至少隔这么远（数字章号是单独的片段就算）
@@ -145,6 +147,7 @@ class _ParsedLine:
     words_with_page: list[_Span] = field(default_factory=list)  # 不认 weak 页码时用回这一份
     has_leader: bool = False
     starts_label: bool = False
+    new_column: bool = False  # 双栏时右栏的第一行：上面左栏没等到页码的标题到这里结束
     header: str = ""
 
     @property
@@ -542,7 +545,7 @@ def _group(parsed: list[_ParsedLine], *, use_weak: bool) -> TocPageSplit:
         # 往左缩出去的行：没章号的条目（论文集里标题上面一行作者）到这里结束；带章号的条目折行常从章号列
         # 甚至更左写起，照旧当折行
         outdented = bool(pending_x0) and not any(item[0] for item in pending) and pending_x0[0] - x0 > OUTDENT
-        if pending and (line.number or line.starts_label or outdented):
+        if pending and (line.number or line.starts_label or outdented or line.new_column):
             flush("")  # 新的一条开始，上面没等到页码的标题单独成一条
         pending.append((line.number, line.number_span, words))
         pending_x0.append(x0)
@@ -587,15 +590,62 @@ def split_toc_page(pdf_page, block_bbox: list[float]) -> TocPageSplit | None:
     return result
 
 
+# 双栏目录（2026-11-29）：一行里「点线 + 页码」后面隔着这么宽的空当还有字，算栏线；三行以上的栏线落在
+# 同一处（±COLUMN_CUT_TOLERANCE）、在块宽 30%–70% 之间才认。认不出的照旧整行读（交给认上下文的模型）
+COLUMN_GAP = 8.0
+COLUMN_CUT_LINES = 3
+COLUMN_CUT_TOLERANCE = 20.0
+
+
+def _ends_with_page(words: list[_Span], index: int) -> bool:
+    """第 index 段在「点线 + 页码」处结束：段尾是点线加页码，或者这段是页码、前一段是点线。"""
+    word = words[index]
+    match = TRAILING_PAGE_RE.match(word.text)
+    if match and LEADER_ONLY_RE.match(match.group("sep")):
+        return True
+    return bool(PAGE_TOKEN_RE.match(_clean(word.text))) and index > 0 and bool(
+        LEADER_ONLY_RE.match(words[index - 1].text) or TRAILING_LEADER_RE.search(words[index - 1].text))
+
+
+def column_cut(spans: list[_Span], block_bbox: list[float]) -> float | None:
+    """两栏挤在一个视觉行里时的栏线 x；不是双栏回 None。"""
+    x0, x1 = float(block_bbox[0]), float(block_bbox[2])
+    cuts = []
+    for line in _visual_lines(spans):
+        words = _merge_words(line.spans)
+        for index in range(len(words) - 1):
+            if words[index + 1].x0 - words[index].x1 >= COLUMN_GAP and _ends_with_page(words, index):
+                cuts.append((words[index].x1 + words[index + 1].x0) / 2)
+                break
+    if len(cuts) < COLUMN_CUT_LINES:
+        return None
+    middle = sorted(cuts)[len(cuts) // 2]
+    if sum(1 for cut in cuts if abs(cut - middle) <= COLUMN_CUT_TOLERANCE) < COLUMN_CUT_LINES:
+        return None
+    return middle if x0 + (x1 - x0) * 0.3 <= middle <= x0 + (x1 - x0) * 0.7 else None
+
+
 def _parse_block(pdf_page, block_bbox: list[float],
                  spans: list[_Span] | None = None) -> tuple[list[_Line], list[_ParsedLine], TocPageSplit] | None:
     spans = _spans_in(pdf_page, block_bbox) if spans is None else spans
     if not spans:
         return None
-    block_x0, block_x1 = float(block_bbox[0]), float(block_bbox[2])
-    page_column_from = block_x0 + (block_x1 - block_x0) * PAGE_COLUMN_FRACTION
-    lines = _visual_lines(spans)
-    parsed = [_parse_line(line, page_column_from, float(pdf_page.rect.height)) for line in lines]
+    block_x0, block_y0, block_x1, block_y1 = (float(value) for value in block_bbox)
+    cut = column_cut(spans, block_bbox)
+    columns = [(spans, block_x0, block_x1)] if cut is None else [
+        ([span for span in spans if (span.x0 + span.x1) / 2 < cut], block_x0, cut),
+        ([span for span in spans if (span.x0 + span.x1) / 2 >= cut], cut, block_x1),
+    ]
+    lines: list[_Line] = []
+    parsed: list[_ParsedLine] = []
+    for column_spans, left, right in columns:
+        page_column_from = left + (right - left) * PAGE_COLUMN_FRACTION
+        column_lines = _visual_lines(column_spans) if column_spans else []
+        lines += column_lines
+        column_parsed = [_parse_line(line, page_column_from, float(pdf_page.rect.height)) for line in column_lines]
+        if parsed and column_parsed:
+            column_parsed[0].new_column = True
+        parsed += column_parsed
     use_weak = _use_weak_pages(parsed)
     result = _group(parsed, use_weak=use_weak)
     if use_weak and not _acceptable(result):
@@ -619,7 +669,7 @@ def _fragment(span: _Span, role: str, line_number: int) -> dict:
 def _is_leader_text(text: str) -> bool:
     """点线（中间夹着空格、零星短横也算）；一个「…」也算。"""
     compact = "".join(str(text or "").split())
-    return bool(compact) and set(compact) <= set(".·•…‥⋯∙_-–—") and (len(compact) >= 2 or compact in "…‥⋯")
+    return bool(compact) and set(compact) <= set(".·•…‥⋯∙_・･-–—") and (len(compact) >= 2 or compact in "…‥⋯")
 
 
 def _leftovers(line: _Line, taken: list[_Span]) -> list[_Span]:
@@ -659,8 +709,10 @@ def page_draft(pdf_page, block_bbox: list[float], *, ocr_lines: list[dict] | Non
             x0, y0, x1, y1 = (float(value) for value in line["bbox"])
             text = str(line.get("text") or "")
             if text.strip() and x1 > x0 and y1 > y0:
-                # 检测框比字大一圈：字号按框高的 0.75 估，基线在框底往上 0.2 个框高
-                spans.append(_Span(text, x0, y0, x1, y1, round((y1 - y0) * 0.75, 2), (), y1 - (y1 - y0) * 0.2))
+                # 字号、基线由检测那一步按检测框估好（和文字层的字号同一个口径）；没给时按收边后的框估
+                size = float(line.get("size") or (y1 - y0) * 1.1)
+                baseline = float(line.get("baseline") or y1 - (y1 - y0) * 0.1)
+                spans.append(_Span(text, x0, y0, x1, y1, round(size, 2), (), round(baseline, 2)))
         if not spans:
             return None
     parsed_block = _parse_block(pdf_page, block_bbox, spans)
@@ -703,6 +755,7 @@ def page_draft(pdf_page, block_bbox: list[float], *, ocr_lines: list[dict] | Non
     return {"region": [round(float(value), 2) for value in block_bbox],
             "page_size": [round(float(pdf_page.rect.width), 2), round(float(pdf_page.rect.height), 2)],
             "accepted": not reason, "reason": reason, "fragments": fragments, "entries": entries,
+            "column_cut": column_cut(spans if spans is not None else _spans_in(pdf_page, block_bbox), block_bbox),
             "box_source": "ocr_lines" if ocr_lines is not None else "text_layer"}
 
 

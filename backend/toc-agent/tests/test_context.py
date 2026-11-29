@@ -350,3 +350,59 @@ def test_checks_catch_changed_text_roles_outside_and_doubled_fragments():
     draft.entries[0].fragments.append("f6")
     draft.fragments[5].role = "header"
     assert "free_role_in_entry" in {problem["code"] for problem in check_draft(draft, base)}
+
+
+# ---- 2026-11-29 R3 以后：扫描件认坏的页码不再和「少了页码」互卡；move 排条目顺序，双栏每栏各自数页码 ----
+
+
+def test_scan_pages_accept_misread_page_numbers_in_the_page_column():
+    rows = [
+        [("Infidelity in couples", 80, "title"), ("XVli", 350, "page")],
+        [("Treating affairs", 80, "title"), ("4]", 350, "page")],
+        [("Prevention", 80, "title"), ("33", 350, "page")],
+    ]
+    scan = _draft(rows, text_layer="invisible")
+    assert check_draft(scan, scan) == [], "扫描件：在页码列、短得像个数的就算页码"
+    visible = _draft(rows)
+    assert [p["code"] for p in check_draft(visible, visible)] == ["page_format"], "文字层看得见的页照旧要像页码"
+    # 扫描件上不在页码列的、带空白的照旧不算
+    far = _draft([[("Infidelity in couples", 80, "title"), ("XVli", 120, "page")]] + rows[1:], text_layer="none")
+    assert [p["code"] for p in check_draft(far, far)] == ["page_format"]
+    words = _draft([[("Infidelity in couples", 80, "title"), ("cal and", 350, "page")]] + rows[1:], text_layer="none")
+    assert [p["code"] for p in check_draft(words, words)] == ["page_format"]
+
+
+def test_move_puts_entries_in_reading_order_and_columns_are_counted_apart():
+    # 双栏挤在一个视觉行里、规则按行交错排着：左 1、右 40、左 5、右 44……
+    rows = [
+        [("Basics", 60, "title"), ("1", 190, "page"), ("Advanced topics", 230, "title"), ("40", 380, "page")],
+        [("Setup", 60, "title"), ("5", 190, "page"), ("Tuning", 230, "title"), ("44", 380, "page")],
+        [("Usage", 60, "title"), ("9", 190, "page"), ("Internals", 230, "title"), ("49", 380, "page")],
+    ]
+    entries = []
+    for line in range(3):
+        entries += [[f"f{4 * line + 1}", f"f{4 * line + 2}"], [f"f{4 * line + 3}", f"f{4 * line + 4}"]]
+    base = _draft(rows, entries=entries)
+    base.column_cut = 215.0
+    assert check_draft(base, base) == [], "交错着排，每栏各自数页码不乱"
+    draft = base.copy()
+    applied = apply_actions(draft, [{"tool": "move", "entry": "e3", "after": "e1"}, {"tool": "move", "entry": "e5", "after": "e3"}])
+    assert not applied.errors
+    assert [draft.role_text(e, "title") for e in draft.entries] == ["Basics", "Setup", "Usage", "Advanced topics", "Tuning", "Internals"]
+    assert check_draft(draft, base) == []
+    # 栏里排反了：比草稿乱，退回
+    worse = draft.copy()
+    apply_actions(worse, [{"tool": "move", "entry": "e1", "after": "e5"}])
+    assert [p["code"] for p in check_draft(worse, base)] == ["pages_disordered"]
+    assert apply_actions(draft.copy(), [{"tool": "move", "entry": "e1", "after": "nope"}]).errors
+    moved = draft.copy()
+    apply_actions(moved, [{"tool": "move", "entry": "e2", "after": "start"}])
+    assert moved.entries[0].id == "e2"
+
+
+def test_split_and_new_entries_stay_in_place():
+    draft = _draft(NORMAL + [[("Index", 80, "other"), ("40", 350, "other")]])
+    apply_actions(draft, [{"tool": "split", "entry": "e1", "at": "f3"}])
+    assert [e.id for e in draft.entries][:2] == ["e1", "e5"], "拆出来的新条目紧跟在原来那条后面"
+    apply_actions(draft, [{"tool": "attach", "line": 5, "entry": "new"}])
+    assert draft.role_text(draft.entries[-1], "title") == "Index 40"

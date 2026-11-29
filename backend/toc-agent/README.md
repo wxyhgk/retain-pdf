@@ -34,7 +34,9 @@ RetainPDF 的目录 agent：一本书的目录一次翻完，逐条检查，正�
 - 核心 `retainpdf_toc_agent.context`：算「拿不准」的信号（条目少、页码少、页码倒退、双栏、页码在左、字族多、没认出的作者行、
   没页码的多行条目、扫描件、和正文标题对不上、翻译检查退回、规则不认）。2026-11-29 用户定「每页都让模型看框循环」：**model 档每页都问**，
   信号只当提示（`hints`：「规则觉得这里可能有问题：…」）。模型看截图和行片段，只能用工具改角色和归属（`set_role`、`merge`、`split`、`attach`、`keep`、`set_level`、`continue_from_prev_page`、
-  `not_toc`、`done`、`give_up`），改完就检查，最多 3 轮；不过按规则草稿走，规则草稿也不过整页保留原文。
+  `move`（排条目顺序，双栏先左后右）、`not_toc`、`done`、`give_up`），改完就检查，最多 3 轮；不过按规则草稿走，规则草稿也不过整页保留原文。
+  扫描件上 OCR 认坏的页码（在页码列、短得像个数）照样算页码；索引页提示词让模型直接回 `not_toc`（提示词 `toc_context.v3`）。
+  R3（2026-11-29）Haiku 跑 15 页、21 次请求约 25 万输入 token，结果见方案文档。
 - 接线 `retainpdf_toc_agent_engine.context`：文字层看不看得见、截图（长边 1400 像素，叠行号）、结果和缓存 `translated/toc-context.v1.json`
   （输入一样重放，不再调模型）；请求标签 `toc-translate-context`。改过的条目由流水线写回归一化文档（`toc_pages.apply_toc_context`），
   字段和拆条目时一样，另加 `toc_entry_keep_original`、`toc_entry_author_lines`、`toc_entry_text_layer` 等。

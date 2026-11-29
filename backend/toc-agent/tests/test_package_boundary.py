@@ -12,7 +12,7 @@ from retainpdf_toc_agent import PROMPT_VERSION
 
 CORE = Path(retainpdf_toc_agent.__file__).resolve().parent
 PROMPT_SHA256 = "609184f585de941b72f4b9ebd28b308d41bae78ee378324b00bb529f5da20c15"
-CONTEXT_PROMPT_SHA256 = "636003693fc570a567c2fd00175a26d85183696a0d6041b06cc2662da96cd63b"
+CONTEXT_PROMPT_SHA256 = "0a9072f40c4f1e8471f632822352961cfeee5a5bfaf360793bab0673044c5a84"
 
 
 def test_core_imports_only_the_standard_library() -> None:
@@ -41,7 +41,7 @@ def test_context_prompt_is_pinned_to_its_version() -> None:
 
     raw = resources.files("retainpdf_toc_agent.prompts").joinpath("toc_context_system.txt").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == CONTEXT_PROMPT_SHA256
-    assert CONTEXT_PROMPT_VERSION == "toc_context.v2"
+    assert CONTEXT_PROMPT_VERSION == "toc_context.v3"
 
 
 def test_context_subpackage_is_packaged() -> None:

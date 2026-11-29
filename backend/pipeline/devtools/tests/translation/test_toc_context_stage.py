@@ -207,6 +207,9 @@ def test_scanned_contents_use_detected_line_boxes(tmp_path):
     document, entries = _entries(doc_path)
     assert [e["metadata"]["toc_entry_title"] for e in entries] == ["Introduction", "Methods", "Results"]
     assert [e["metadata"]["toc_entry_page_label"] for e in entries] == ["1", "9", "20"]
+    # 字号、基线按检测框高估（框高 12pt：字号 0.79 倍，基线在框底往上 0.26 倍），和文字层的字号同一个口径
+    [line] = entries[0]["metadata"]["toc_entry_title_lines"]
+    assert line["size"] == round(12 * 0.79, 2) and line["baseline"] == round(104 - 12 * 0.26, 2)
     assert {e["metadata"]["toc_entry_text_layer"] for e in entries} == {"none"}
 
 

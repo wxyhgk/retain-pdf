@@ -89,6 +89,8 @@ class PageDraft:
     parent_block_id: str = ""
     not_toc: bool = False
     box_source: str = "text_layer"  # text_layer：文字层的片段；ocr_lines：扫描件在图上检测出来的文字行（截图上画框和编号）
+    column_cut: float | None = None  # 双栏目录的栏线 x（规则认出来的）；条目从它左边起的是左栏
+    column_cut: float | None = None  # 双栏目录的栏线 x（规则认出来的）；条目从它左边起的是左栏
 
     @classmethod
     def from_dict(cls, data: dict) -> "PageDraft":
@@ -109,7 +111,8 @@ class PageDraft:
                    page_size=size if len(size) == 2 else (0.0, 0.0),
                    text_layer=str(data.get("text_layer") or TEXT_LAYER_VISIBLE),
                    parent_block_id=str(data.get("parent_block_id") or ""), not_toc=bool(data.get("not_toc")),
-                   box_source=str(data.get("box_source") or "text_layer"))
+                   box_source=str(data.get("box_source") or "text_layer"),
+                   column_cut=float(data["column_cut"]) if data.get("column_cut") is not None else None)
 
     def to_dict(self) -> dict:
         return {
@@ -121,6 +124,8 @@ class PageDraft:
             "reason": self.reason,
             "text_layer": self.text_layer,
             "box_source": self.box_source,
+            "column_cut": self.column_cut,
+            "column_cut": self.column_cut,
             "not_toc": self.not_toc,
             "fragments": [fragment.to_dict() for fragment in self.fragments],
             "entries": [{"id": entry.id, "fragments": list(entry.fragments), "level": entry.level,
@@ -155,12 +160,29 @@ class PageDraft:
         return " ".join(by_id[f].text for f in entry.fragments if f in by_id and by_id[f].role == role).strip()
 
     def tidy(self) -> None:
-        """条目里的片段按页面顺序排；空条目去掉；条目按第一个片段的位置排。"""
+        """条目里的片段按页面顺序排；空条目去掉。条目的先后不在这里排：就是阅读顺序（规则草稿给的，模型可以用 ``move`` 改），
+        新起的条目由工具插在该在的地方。"""
         order = self.order()
         for entry in self.entries:
             entry.fragments = sorted(dict.fromkeys(f for f in entry.fragments if f in order), key=order.get)
         self.entries = [entry for entry in self.entries if entry.fragments]
-        self.entries.sort(key=lambda entry: order[entry.fragments[0]])
+
+    def insert_by_position(self, entry: "DraftEntry") -> None:
+        """新起的一条插在第一个片段位置比它靠后的那条前面（没有就放最后）。"""
+        order = self.order()
+        first = min((order[f] for f in entry.fragments if f in order), default=len(order))
+        for index, other in enumerate(self.entries):
+            if other.fragments and min(order.get(f, len(order)) for f in other.fragments) > first:
+                self.entries.insert(index, entry)
+                return
+        self.entries.append(entry)
+
+    def column_of(self, entry: "DraftEntry") -> int:
+        """这条在哪一栏（0 左、1 右）：有栏线按栏线，没有按目录区域的中线。"""
+        by_id = self.by_id()
+        start = by_id[entry.fragments[0]].bbox[0] if entry.fragments and entry.fragments[0] in by_id else self.region[0]
+        cut = self.column_cut if self.column_cut is not None else (self.region[0] + self.region[2]) / 2
+        return 0 if start < cut else 1
 
     def next_entry_id(self) -> str:
         numbers = [int(entry.id[1:]) for entry in self.entries if entry.id[1:].isdigit()]
@@ -191,18 +213,12 @@ def _descents(draft: PageDraft, entries: list[DraftEntry]) -> int:
 
 
 def page_descents(draft: PageDraft) -> int:
-    """按条目顺序，页码往回走了几次（同一个字母前缀里比）。双栏的页（条目从目录区域左半和右半起的各有两条以上）
-    再按「先左栏、后右栏」数一遍，取少的那个：视觉行把两栏的条目交错排着。"""
-    in_order = _descents(draft, draft.entries)
-    x0, _y0, x1, _y1 = draft.region
-    middle = (x0 + x1) / 2
-    by_id = draft.by_id()
-    starts = {entry.id: by_id[entry.fragments[0]].bbox[0] for entry in draft.entries if entry.fragments and entry.fragments[0] in by_id}
-    right = [entry for entry in draft.entries if starts.get(entry.id, x0) >= middle]
-    left = [entry for entry in draft.entries if starts.get(entry.id, x0) < middle]
-    if len(left) >= 2 and len(right) >= 2:
-        return min(in_order, _descents(draft, left + right))
-    return in_order
+    """按条目顺序（就是模型最后给的顺序），页码往回走了几次（同一个字母前缀里比）。双栏的页（有栏线，或者条目从目录区域
+    左半、右半起的各有两条以上）每栏各自数、加起来：两栏之间的先后不算乱。"""
+    columns = [[entry for entry in draft.entries if draft.column_of(entry) == column] for column in (0, 1)]
+    if draft.column_cut is not None or all(len(entries) >= 2 for entries in columns):
+        return sum(_descents(draft, entries) for entries in columns)
+    return _descents(draft, draft.entries)
 
 
 __all__ = [

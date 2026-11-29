@@ -488,6 +488,47 @@ def test_rebuilding_from_an_unchanged_draft_matches_the_split():
     entry = next(block for block in rebuilt["pages"][0]["blocks"] if block["structure_role"] == "toc_entry")
     assert entry["metadata"]["toc_entry_context_source"] == "model" and entry["metadata"]["toc_entry_keep_original"] is False
 
+
+# ---- 2026-11-29 R3 以后：日文点线；左右两栏挤在一个视觉行时按栏线分开读 ----
+
+
+def test_japanese_dot_leaders_are_leaders():
+    lines = [(60, 100 + 16 * i, text, 10) for i, text in enumerate([
+        "(1)第一期:ICTインフラの整備・・・・・・・・・・2", "(2)第二期:ICT利活用の推進・・・・・・・・・・4",
+        "(3)デジタル・トランスフォーメーション…… 7", "(4)第四期:デジタル社会の構築・・・・・・・・9"])]
+    pdf = fitz.open()
+    page = pdf.new_page(width=460, height=700)
+    for x, y, text, size in lines:
+        page.insert_text((x, y), text, fontsize=size, fontname="china-s")
+    with pdf:
+        result = split_toc_page(pdf[0], [50, 85, 420, 170])
+    assert result is not None
+    assert [(e.title, e.page_label) for e in result.entries] == [
+        ("(1)第一期:ICTインフラの整備", "2"), ("(2)第二期:ICT利活用の推進", "4"),
+        ("(3)デジタル·トランスフォーメーション", "7"),  # 标题里的单个「・」不是点线（规范化成「·」）
+        ("(4)第四期:デジタル社会の構築", "9")]
+
+
+def test_two_columns_in_one_visual_line_are_read_column_by_column():
+    from retainpdf_pipeline.ocr.document_schema.toc_pages import page_draft
+
+    rows = [("Basics", "2", "Advanced topics", "40"), ("Setup", "5", "Tuning", "44"),
+            ("Usage", "9", "Internals", "49"), ("Errors", "12", "Appendix A", "55")]
+    lines = []
+    for i, (left, lp, right, rp) in enumerate(rows):
+        y = 100 + 16 * i
+        lines += [(60, y, f"{left} . . . . . . . . {lp}", 10), (240, y, f"{right} . . . . . . . . {rp}", 10)]
+    with _page(lines) as pdf:
+        result = split_toc_page(pdf[0], [50, 85, 420, 170])
+        draft = page_draft(pdf[0], [50, 85, 420, 170])
+    assert result is not None
+    # 先左栏、后右栏；左栏的「. . . 2」是点线和页码，不进标题
+    assert [(e.title, e.page_label) for e in result.entries] == [
+        ("Basics", "2"), ("Setup", "5"), ("Usage", "9"), ("Errors", "12"),
+        ("Advanced topics", "40"), ("Tuning", "44"), ("Internals", "49"), ("Appendix A", "55")]
+    assert draft["column_cut"] is not None and 150 < draft["column_cut"] < 240
+
+
 def test_label_number_sharing_a_span_with_the_title_and_label_on_its_own_line():
     # 80c3ad：「Annexure」斜体一段，「IV Commutators …」一段；14e352：「CHAPTER 2」单独一行，标题在下一行
     lines = [

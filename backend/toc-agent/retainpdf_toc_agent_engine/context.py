@@ -76,15 +76,17 @@ def toc_page_screenshot(page: Any, draft: PageDraft, *, long_side: int = SCREENS
     clip = fitz.Rect(max(rect.x0, x0 - LINE_NUMBER_GUTTER_PT), max(rect.y0, y0 - 3), min(rect.x1, x1 + 3), min(rect.y1, y1 + 3))
     lines: dict[int, list[float]] = {}
     for fragment in draft.fragments:
-        box = lines.setdefault(fragment.line, [fragment.bbox[1], fragment.bbox[3]])
-        box[0], box[1] = min(box[0], fragment.bbox[1]), max(box[1], fragment.bbox[3])
+        box = lines.setdefault(fragment.line, [fragment.bbox[1], fragment.bbox[3], fragment.bbox[0]])
+        box[0], box[1], box[2] = min(box[0], fragment.bbox[1]), max(box[1], fragment.bbox[3]), min(box[2], fragment.bbox[0])
     scratch = fitz.open()
     try:
         canvas = scratch.new_page(width=rect.width, height=rect.height)
         canvas.show_pdf_page(canvas.rect, page.parent, page.number)
-        for line, (top, bottom) in sorted(lines.items()):
+        for line, (top, bottom, left) in sorted(lines.items()):
             size = max(4.0, min(7.0, (bottom - top) * 0.7))
-            canvas.insert_text((clip.x0 + 1, bottom - (bottom - top - size) / 2 - 1), str(line), fontsize=size,
+            # 行号写在这一行左边（双栏时右栏的行号在右栏左边）
+            x = clip.x0 + 1 if left - clip.x0 < LINE_NUMBER_GUTTER_PT * 2 else left - size * 1.8
+            canvas.insert_text((x, bottom - (bottom - top - size) / 2 - 1), str(line), fontsize=size,
                                color=LINE_NUMBER_COLOR, fill_opacity=LINE_NUMBER_OPACITY)
         if draft.box_source == "ocr_lines":
             for fragment in draft.fragments:

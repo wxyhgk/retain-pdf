@@ -3,8 +3,10 @@
 1. 每段字都有角色（``ROLES`` 之一），字和片段一个不多一个不少（工具改不了字，这里再核一遍）；
 2. 标题、章号、标签、点线、页码、作者的字都归到某一条，而且只归一条；页眉、别的不归哪一条；
 3. 每条有且只有一段标题（标题的字连着，中间不夹作者行）；
-4. 每条最多一个页码；页码的字像页码、章号的字像章号（原样，不是把标题的字标成页码）；页码不比草稿少；
-5. 页码顺序不比草稿乱（往回走的次数不多于草稿；草稿认出的页码不到两个时不比，双栏按先左后右数）；
+4. 每条最多一个页码；页码的字像页码、章号的字像章号（原样，不是把标题的字标成页码）；页码不比草稿少。扫描件（文字层看不见、
+   没有文字层）上的字是 OCR 认的，页码常认坏（「XVli」「4]」）：在页码列、短得像个数的就算页码，章号同理（2026-11-29 R3：
+   以前和「页码不比草稿少」互相卡住，模型只能放弃）；
+5. 页码顺序不比草稿乱：按条目顺序（模型最后给的，``move`` 可以调）数页码往回走几次，双栏每栏各自数（草稿认出两个以上页码才比）；
 6. 级别 1–6；「接上一页」只能是这一页第一条。
 """
 from __future__ import annotations
@@ -14,6 +16,7 @@ from retainpdf_toc_agent.context.draft import FREE_ROLES
 from retainpdf_toc_agent.context.draft import NUMBER_RE
 from retainpdf_toc_agent.context.draft import PAGE_RE
 from retainpdf_toc_agent.context.draft import ROLES
+from retainpdf_toc_agent.context.draft import TEXT_LAYER_VISIBLE
 from retainpdf_toc_agent.context.draft import PageDraft
 from retainpdf_toc_agent.context.draft import page_descents
 from retainpdf_toc_agent.context.tools import MAX_LEVEL
@@ -33,6 +36,35 @@ PROBLEM_PAGES_DISORDERED = "pages_disordered"
 PROBLEM_LEVEL = "level_range"
 PROBLEM_CONTINUE = "continue_not_first"
 
+# 扫描件：OCR 认坏的页码、章号，这么短、不带空白就算「像个数」
+SCAN_TOKEN_MAX = 6
+SCAN_PAGE_COLUMN_FRACTION = 0.6
+SCAN_PAGE_ALIGN = 6.0
+
+
+def _looks_like_page(draft: PageDraft, fragment) -> bool:
+    text = fragment.text.strip()
+    if PAGE_RE.match(text):
+        return True
+    if draft.text_layer == TEXT_LAYER_VISIBLE or not text or len(text) > SCAN_TOKEN_MAX or any(c.isspace() for c in text):
+        return False
+    # 在页码列：目录区域（双栏时那一栏）右边这一截，或者和认得出的页码右边对齐
+    x0, _y0, x1, _y1 = draft.region
+    if draft.column_cut is not None:
+        x0, x1 = (x0, draft.column_cut) if fragment.bbox[0] < draft.column_cut else (draft.column_cut, x1)
+    if fragment.bbox[0] >= x0 + (x1 - x0) * SCAN_PAGE_COLUMN_FRACTION:
+        return True
+    rights = [f.bbox[2] for f in draft.fragments if f.role == "page" and PAGE_RE.match(f.text.strip())]
+    return any(abs(right - fragment.bbox[2]) <= SCAN_PAGE_ALIGN for right in rights)
+
+
+def _looks_like_number(draft: PageDraft, fragment) -> bool:
+    text = fragment.text.strip()
+    if NUMBER_RE.match(text):
+        return True
+    return draft.text_layer != TEXT_LAYER_VISIBLE and 0 < len(text) <= SCAN_TOKEN_MAX and not any(c.isspace() for c in text)
+
+
 PROBLEM_HINTS = {
     PROBLEM_ROLE: "这些字没有角色或角色不对",
     PROBLEM_TEXT_CHANGED: "片段的字或片段个数变了（只能改角色和归属）",
@@ -45,7 +77,7 @@ PROBLEM_HINTS = {
     PROBLEM_PAGE_FORMAT: "标成页码的字不像页码",
     PROBLEM_NUMBER_FORMAT: "标成章号的字不像章号",
     PROBLEM_PAGES_DROPPED: "页码比规则认出的少了",
-    PROBLEM_PAGES_DISORDERED: "按条目顺序，页码往回走的次数比规则草稿多",
+    PROBLEM_PAGES_DISORDERED: "按条目顺序（双栏每栏各自数），页码往回走的次数比规则草稿多；条目顺序不对可以用 move 排",
     PROBLEM_LEVEL: f"级别要在 1–{MAX_LEVEL}",
     PROBLEM_CONTINUE: "「接上一页」只能用在这一页第一条",
 }
@@ -97,10 +129,10 @@ def check_draft(draft: PageDraft, baseline: PageDraft) -> list[dict]:
     for code, where in ((PROBLEM_NO_TITLE, no_title), (PROBLEM_TITLE_SPLIT, split), (PROBLEM_TWO_PAGES, two_pages)):
         if where:
             problem(code, where)
-    bad_pages = [f.id for f in draft.fragments if f.role == "page" and not PAGE_RE.match(f.text.strip())]
+    bad_pages = [f.id for f in draft.fragments if f.role == "page" and not _looks_like_page(draft, f)]
     if bad_pages:
         problem(PROBLEM_PAGE_FORMAT, bad_pages)
-    bad_numbers = [f.id for f in draft.fragments if f.role == "number" and not NUMBER_RE.match(f.text.strip())]
+    bad_numbers = [f.id for f in draft.fragments if f.role == "number" and not _looks_like_number(draft, f)]
     if bad_numbers:
         problem(PROBLEM_NUMBER_FORMAT, bad_numbers)
     pages = sum(1 for f in draft.fragments if f.role == "page")

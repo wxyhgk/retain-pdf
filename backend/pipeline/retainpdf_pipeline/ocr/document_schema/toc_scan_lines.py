@@ -3,6 +3,9 @@
 没有文字层、或者文字层看不见（扫描件上的 OCR 层）的目录页，文字层的位置不可信、也擦不掉图上的字。这里把目录区域渲染成图，
 用 rapidocr 的文字检测出每一行的框（和扫描件公式编号同一个引擎，``formula_number_ocr.load_default_engine``）；
 框里的字先用 OCR 层落在框里的字，没有再用 rapidocr 认。检测框比字大一圈，换回 PDF 的点时四边各收进框高的 ``INSET_RATIO``。
+字号、基线按（没收边的）检测框高估，和文字层的字号同一个口径：有文字层的 6 页书（16ddda、3bfb0b、d4f8c4、80c3ad、14e352、
+d41f5f，514 行）上比过，文字层字号 / 检测框高的中位数 0.79（各书 0.73–0.86），基线在框底往上 0.26 个框高（2026-11-29，
+R3 发现按收边后的框乘 0.75 估，字小了三成多）。
 
 没装 rapidocr（``retainpdf-pipeline[scan-ocr]``）、模型对不上、渲染不了时回空和原因，这一页跳过，照旧。
 """
@@ -16,6 +19,8 @@ from retainpdf_pipeline.ocr.document_schema.formula_number_ocr import load_defau
 # 渲染：页宽约这么多像素（和公式编号那一步一样）
 TARGET_PAGE_WIDTH_PX = 2000
 INSET_RATIO = 0.15
+SIZE_PER_BOX_HEIGHT = 0.79
+BASELINE_UP_PER_BOX_HEIGHT = 0.26
 MIN_TEXT_SCORE = 0.5
 RECOGNIZE_PAD_PX = 4
 
@@ -77,7 +82,10 @@ def scan_line_detector(engine=None) -> ScanLines:
                 if score < MIN_TEXT_SCORE:
                     text = ""
             if text:
-                lines.append({"bbox": bbox, "text": text, "text_source": source})
+                height = (box[3] - box[1]) / zoom
+                lines.append({"bbox": bbox, "text": text, "text_source": source,
+                              "size": round(height * SIZE_PER_BOX_HEIGHT, 2),
+                              "baseline": round(box[3] / zoom - height * BASELINE_UP_PER_BOX_HEIGHT, 2)})
         return lines, "" if lines else "no_lines"
 
     return detect

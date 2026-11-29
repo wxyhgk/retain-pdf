@@ -222,7 +222,7 @@ def page_signals(
         found.add(SIGNAL_FEW_PAGE_LABELS)
     if page_descents(draft):
         found.add(SIGNAL_PAGES_NOT_MONOTONIC)
-    if _two_columns(draft):
+    if draft.column_cut is not None or _two_columns(draft):
         found.add(SIGNAL_TWO_COLUMNS)
     if _page_left(draft):
         found.add(SIGNAL_PAGE_LEFT)

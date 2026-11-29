@@ -11,6 +11,8 @@
 | ``keep`` | ``entry``、``reason`` | 这条不翻（代码名、人名、作者……），原字不动 |
 | ``set_level`` | ``entry``、``level``（1–6） | 改级别 |
 | ``continue_from_prev_page`` | ``entry`` | 这条接上一页最后那条没完的标题 |
+| ``move`` | ``entry``、``after``（条目，或 ``"start"``） | 把这条挪到某条后面（双栏页排回阅读顺序：先左栏、后右栏） |
+| ``move`` | ``entry``、``after``（条目，或 ``"start"``） | 把这条挪到某条后面（双栏页排回阅读顺序：先左栏、后右栏） |
 | ``not_toc`` | — | 这一页不是目录 |
 | ``done`` / ``give_up`` | ``reason``（give_up） | 结束 |
 """
@@ -25,7 +27,8 @@ from retainpdf_toc_agent.context.draft import ROLES
 from retainpdf_toc_agent.context.draft import DraftEntry
 from retainpdf_toc_agent.context.draft import PageDraft
 
-TOOLS = ("set_role", "merge", "split", "attach", "keep", "set_level", "continue_from_prev_page", "not_toc", "done", "give_up")
+TOOLS = ("set_role", "merge", "split", "attach", "keep", "set_level", "continue_from_prev_page", "move", "not_toc", "done",
+         "give_up")
 MAX_LEVEL = 6
 MAX_ACTIONS_PER_ROUND = 200
 
@@ -110,7 +113,7 @@ def _apply_one(draft: PageDraft, action: dict, result: Applied) -> str:
             return "拆开的地方要在这条中间"
         new = DraftEntry(id=draft.next_entry_id(), fragments=entry.fragments[cut:], level=entry.level)
         entry.fragments = entry.fragments[:cut]
-        draft.entries.append(new)
+        draft.entries.insert(draft.entries.index(entry) + 1, new)
         draft.tidy()
         return ""
     if tool == "attach":
@@ -121,7 +124,8 @@ def _apply_one(draft: PageDraft, action: dict, result: Applied) -> str:
         target_id = str(action.get("entry") or "")
         _detach(draft, set(ids))
         if target_id == "new":
-            draft.entries.append(DraftEntry(id=draft.next_entry_id(), fragments=list(ids), level=int(action.get("level") or 1)))
+            draft.tidy()
+            draft.insert_by_position(DraftEntry(id=draft.next_entry_id(), fragments=list(ids), level=int(action.get("level") or 1)))
         else:
             target = draft.entry(target_id)
             if target is None:
@@ -153,6 +157,24 @@ def _apply_one(draft: PageDraft, action: dict, result: Applied) -> str:
         if entry is None:
             return "条目不存在"
         entry.continues_prev_page = True
+        return ""
+    if tool == "move":
+        entry = draft.entry(str(action.get("entry") or ""))
+        after = str(action.get("after") or "")
+        anchor = None if after == "start" else draft.entry(after)
+        if entry is None or (anchor is None and after != "start") or anchor is entry:
+            return "要存在的条目和 after（另一条，或 \"start\"）"
+        draft.entries.remove(entry)
+        draft.entries.insert(0 if anchor is None else draft.entries.index(anchor) + 1, entry)
+        return ""
+    if tool == "move":
+        entry = draft.entry(str(action.get("entry") or ""))
+        after = str(action.get("after") or "")
+        anchor = None if after == "start" else draft.entry(after)
+        if entry is None or (anchor is None and after != "start") or anchor is entry:
+            return "要存在的条目和 after（另一条，或 \"start\"）"
+        draft.entries.remove(entry)
+        draft.entries.insert(0 if anchor is None else draft.entries.index(anchor) + 1, entry)
         return ""
     if tool == "not_toc":
         result.not_toc = True

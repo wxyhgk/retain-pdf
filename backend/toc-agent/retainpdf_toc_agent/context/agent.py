@@ -32,7 +32,7 @@ from retainpdf_toc_agent.contract import ChatResult
 from retainpdf_toc_agent.prompts import load_prompt
 
 CONTEXT_PROMPT = "toc_context_system.txt"
-CONTEXT_PROMPT_VERSION = "toc_context.v2"
+CONTEXT_PROMPT_VERSION = "toc_context.v3"
 CONTEXT_PURPOSE = "toc_context"
 CONTEXT_RESPONSE_FORMAT = {"type": "json_object"}
 MAX_CONTEXT_ROUNDS = 3

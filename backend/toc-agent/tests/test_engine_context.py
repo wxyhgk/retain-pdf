@@ -159,3 +159,33 @@ def test_context_requests_carry_their_own_label(monkeypatch):
     chat([{"role": "user", "content": "目录"}], purpose="toc_translate")
     assert labels == ["toc-translate-context", "toc-translate"]
     assert {usage_stage(label) for label in labels} == {"toc_translation"}, "用量台账都记在目录翻译下"
+
+
+def test_context_requests_follow_the_stage_connection_protocol():
+    """toc_chat_fn 不传协议时按阶段入口登记的连接取（register_stage_connections）：登记了 anthropic 就发到 /v1/messages。"""
+    from unittest import mock
+
+    import retainpdf_toc_agent_engine.llm as engine_llm
+    from retainpdf_translation.llm.providers.deepseek import client
+    from retainpdf_translation.llm.shared import model_wire
+
+    response = mock.Mock(status_code=200, reason="OK", url="https://api.anthropic.com/v1/messages", text="")
+    response.json.return_value = {"content": [{"type": "text", "text": '{"actions": [{"tool": "done"}]}'}],
+                                  "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 5}}
+    session = mock.Mock()
+    session.post.return_value = response
+    model_wire.clear_registered_connections()
+    try:
+        model_wire.register_stage_connections(model="claude-haiku-5-5", base_url="https://api.anthropic.com/v1",
+                                              api_protocol="anthropic")
+        with mock.patch.object(client, "get_session", return_value=session), \
+             mock.patch.object(client, "_prewarm_dns"), \
+             mock.patch.object(client, "should_use_stream_responses", return_value=False), \
+             mock.patch.object(engine_llm, "raise_if_credential_rejected", lambda *a, **k: None):
+            chat = engine_llm.toc_chat_fn(model="claude-haiku-5-5", base_url="https://api.anthropic.com/v1", api_key="k")
+            reply = chat([{"role": "system", "content": "s"}, {"role": "user", "content": "目录"}], purpose="toc_context",
+                         response_format={"type": "json_object"})
+    finally:
+        model_wire.clear_registered_connections()
+    assert session.post.call_args.args[0].endswith("/messages")
+    assert "actions" in reply.content
