@@ -265,8 +265,8 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      // 开着弹层（选 agent、选模型、用量、更多设置）时 Esc 只关弹层，不关窗。
-      if (document.querySelector("[data-radix-popper-content-wrapper]")) return;
+      // 开着弹层（用量、更多设置）或「谁来答」弹窗时 Esc 只关它，不关窗。
+      if (document.querySelector("[data-radix-popper-content-wrapper], .ask-answerer-dialog")) return;
       const typing = (event.target as HTMLElement | null)?.closest?.("textarea, input, select");
       if (typing && `${(typing as HTMLTextAreaElement).value || ""}`.trim()) return;
       event.preventDefault();
@@ -285,9 +285,9 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
     setAgentId(id);
     saveWindowMemory({ agentId: id });
   }, []);
-  // 「谁来答」里的 agent 那一排（agent-row.tsx，输入框那颗按钮的弹层里）。
+  // 输入框那一行 ACP 按钮弹窗里的 agent（agent-row.tsx、answerer-dialog.tsx）。
   const agentsUi = useMemo<AskAgentsState | null>(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent } : null), [agents, agentId, chooseAgent]);
-  // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边、按钮上一个小点。
+  // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边；思考按钮自己按档位上色（thinking-dial.tsx）。
   // 2026-11-28 收口回黑白纸墨：聊天区正中的彩色模型水印、输入框大片发光、窗口边发光都去掉了。
   const effort = currentEffort(config);
   const tint = (effort ? { "--ask-effort-color": effort.color } : {}) as CSSProperties;

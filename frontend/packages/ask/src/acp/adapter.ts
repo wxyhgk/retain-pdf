@@ -154,7 +154,8 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
     async *run({ messages, abortSignal }: RunOptions) {
       const lastIndex = messages.map((message) => message.role).lastIndexOf("user");
       const last = lastIndex >= 0 ? messages[lastIndex] : undefined;
-      if (session && lastIndex !== sessionSeen) {
+      // 新开的、还没发过问的会话（换了模型马上重开的）第一问自己带前文，不用再关掉重开。
+      if (session && sentHistory && lastIndex !== sessionSeen) {
         session.close();
         session = null;
       }
@@ -324,9 +325,11 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
       const current = session;
       options.onConfig?.(await current.setConfigOption!(configId, value));
       if (needsReopen(current, configId) && session === current) {
-        // 设置是开会话时定的：关掉，下一问按新设置重开（之前几轮照样带过去）。
+        // 设置是开会话时定的：关掉，按新设置马上重开（之前几轮照样跟着下一问带过去）。马上开是为了拿到新模型的设置项：
+        // 思考档位每个模型不一样（2026-11-29「谁来答」弹窗，换完模型滑到思考那页，不能还是上一个模型的档位）。
         current.close();
         session = null;
+        void ensureSession().catch(() => {});
       }
       return true;
     },

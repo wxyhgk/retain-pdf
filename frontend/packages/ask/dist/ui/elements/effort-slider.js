@@ -7,6 +7,8 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * 刚度 920、阻尼 40）；档位名切换时上下错开淡入淡出；方向键 / Home / End / PageUp / PageDown；系统要求减少动画时不弹、不淡。
  * 改了的：原作是 Web Component、写死六档（Low…Ultracode）和紫色；这里是 React，档位由调用方给（agent 报几档就几档、名字照原样），
  * 颜色由调用方按档位算（colorAt），不再有最高档的像素动画、帮助气泡和自己的弹层（放在选模型的弹层里）。样式在 styles/ask.css。
+ * 2026-11-29 加竖着的（orientation="vertical"，输入框那一行思考按钮的弹层）：从下往上拉，下面最弱、上面最强；
+ * 还是同一个 range（CSS writing-mode 竖过来），吸附、弹簧、方向键都不变。
  */
 import { useEffect, useRef, useState } from "react";
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -24,7 +26,7 @@ function reducedMotion() {
     return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 const KEY_STEP = { ArrowLeft: -1, ArrowDown: -1, PageDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 1 };
-export function EffortSlider({ levels, value, onChange, colorAt, label, start, end, className, ...rest }) {
+export function EffortSlider({ levels, value, onChange, colorAt, label, start, end, className, orientation = "horizontal", ...rest }) {
     const count = levels.length;
     const max = Math.max(0, count - 1);
     const settled = Math.max(0, levels.findIndex((level) => level.id === value));
@@ -106,7 +108,7 @@ export function EffortSlider({ levels, value, onChange, colorAt, label, start, e
         "--effort-color": colorAt ? colorAt(shown.index, count) : "currentColor",
         "--effort-top-color": colorAt ? colorAt(max, count) : "currentColor",
     };
-    return (_jsxs("div", { ref: rootRef, "data-slot": "effort-slider", className: ["aui-effort-slider", className].filter(Boolean).join(" "), style: style, title: current?.description || undefined, children: [_jsxs("div", { className: "aui-effort-slider-head", children: [label, _jsxs("span", { className: "aui-effort-slider-stage", "aria-live": "polite", "aria-atomic": "true", children: [previous ? _jsx("span", { className: "aui-effort-slider-out", "data-forward": shown.forward, "aria-hidden": true, children: previous.name }, `out-${shown.serial}`) : null, _jsx("span", { className: "aui-effort-slider-in", "data-forward": shown.forward, "data-animate": shown.serial > 0, children: current?.name }, `in-${shown.serial}`)] })] }), start || end ? (_jsxs("div", { className: "aui-effort-slider-axis", "aria-hidden": true, children: [_jsx("span", { children: start }), _jsx("span", { children: end })] })) : null, _jsxs("div", { className: "aui-effort-slider-track-shell", children: [_jsxs("div", { className: "aui-effort-slider-track", "aria-hidden": true, children: [_jsx("div", { className: "aui-effort-slider-fill" }), _jsx("div", { className: "aui-effort-slider-ticks", children: levels.map((level, index) => _jsx("span", { "data-passed": index <= shown.index }, level.id)) })] }), _jsx("input", { ref: inputRef, className: "aui-effort-slider-range", type: "range", min: 0, max: max, step: 0.001, defaultValue: settled, "aria-label": rest["aria-label"] || "思考强度", "aria-valuetext": current?.name, onPointerDown: () => {
+    return (_jsxs("div", { ref: rootRef, "data-slot": "effort-slider", "data-orientation": orientation, className: ["aui-effort-slider", className].filter(Boolean).join(" "), style: style, title: current?.description || undefined, children: [_jsxs("div", { className: "aui-effort-slider-head", children: [label, _jsxs("span", { className: "aui-effort-slider-stage", "aria-live": "polite", "aria-atomic": "true", children: [previous ? _jsx("span", { className: "aui-effort-slider-out", "data-forward": shown.forward, "aria-hidden": true, children: previous.name }, `out-${shown.serial}`) : null, _jsx("span", { className: "aui-effort-slider-in", "data-forward": shown.forward, "data-animate": shown.serial > 0, children: current?.name }, `in-${shown.serial}`)] })] }), start || end ? (_jsxs("div", { className: "aui-effort-slider-axis", "aria-hidden": true, children: [_jsx("span", { children: start }), _jsx("span", { children: end })] })) : null, _jsxs("div", { className: "aui-effort-slider-track-shell", children: [_jsxs("div", { className: "aui-effort-slider-track", "aria-hidden": true, children: [_jsx("div", { className: "aui-effort-slider-fill" }), _jsx("div", { className: "aui-effort-slider-ticks", children: levels.map((level, index) => _jsx("span", { "data-passed": index <= shown.index }, level.id)) })] }), _jsx("input", { ref: inputRef, className: "aui-effort-slider-range", type: "range", min: 0, max: max, step: 0.001, defaultValue: settled, "aria-label": rest["aria-label"] || "思考强度", "aria-valuetext": current?.name, "aria-orientation": orientation, onPointerDown: () => {
                             cancelAnimationFrame(frame.current);
                             frame.current = 0;
                             dragging.current = true;

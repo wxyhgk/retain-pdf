@@ -2,54 +2,219 @@
  * 以及思考强度染输入框、发送按钮和窗口边。
  * 由 ../ask.css 按固定顺序引入（2026-11-27 从一整份 ask.css 拆出）。 */
 
-/* 「谁来答」弹层最上面那一排 agent（agent-row.tsx）。 */
-.ask-answerer {
-  display: grid;
+/* 「谁来答」弹窗（../src/window/answerer-dialog.tsx，2026-11-29 从下拉改成弹窗）：居中，两页左右滑。
+ * Radix 挂在 body 上，不在 .ask-panel 里面；层级用宿主给的 --ask-z-popover，压在提问窗上面。 */
+.ask-answerer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ask-z-popover, 60);
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  animation: ask-answerer-fade 160ms ease-out;
+}
+
+.ask-answerer-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: var(--ask-z-popover, 60);
+  width: min(380px, calc(100vw - 32px));
+  height: min(520px, calc(100vh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-lg, 14px);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ink) 18%, transparent);
+  transform: translate(-50%, -50%);
+  outline: none;
+  animation: ask-answerer-in 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes ask-answerer-fade {
+  from { opacity: 0; }
+}
+
+@keyframes ask-answerer-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+}
+
+/* 两页并排，整条左右移：第一页 agent 和模型，第二页思考强度或没装的 agent。 */
+.ask-answerer-track {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.ask-answerer-track[data-page="sub"] {
+  transform: translateX(-50%);
+}
+
+.ask-answerer-page {
+  display: flex;
+  flex-direction: column;
+  width: 50%;
+  min-width: 0;
+  height: 100%;
+}
+
+.ask-answerer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
   gap: 6px;
-  padding: 8px 10px 10px;
+  min-height: 46px;
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--line);
 }
 
-.ask-answerer-title {
+.ask-answerer-heading {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  color: var(--muted);
-  font-size: var(--ui-text-xs, 11px);
+  overflow: hidden;
+  font-size: var(--ui-text-md, 14px);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ask-answerer-agents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.ask-answerer-agent {
+.ask-answerer-subheading {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+}
+
+.ask-answerer-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
   height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-pill, 999px);
+  margin-left: -8px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
   background: transparent;
-  color: var(--ink);
+  color: var(--accent);
   font-size: var(--ui-text-sm, 12px);
   cursor: var(--cursor-pointer, pointer);
 }
 
-.ask-answerer-agent[aria-checked="true"] {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+.ask-answerer-back:hover,
+.ask-answerer-close:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.ask-answerer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px 10px;
+}
+
+.ask-answerer-section + .ask-answerer-section,
+.ask-answerer-more + .ask-answerer-section {
+  margin-top: 8px;
+}
+
+.ask-answerer-title {
+  margin: 6px 8px 4px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.ask-answerer-list {
+  display: grid;
+  gap: 1px;
+}
+
+/* 一行一个：图标、名字（第二行小字是厂商）、右边对勾或箭头。 */
+.ask-answerer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ui-radius-md, 8px);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 13px);
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.ask-answerer-item:hover,
+.ask-answerer-item:focus-visible {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  outline: none;
+}
+
+.ask-answerer-item[aria-checked="true"],
+.ask-answerer-item[aria-selected="true"] {
   background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+
+.ask-answerer-item-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-answerer-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-answerer-item[aria-checked="true"] .ask-answerer-item-name,
+.ask-answerer-item[aria-selected="true"] .ask-answerer-item-name {
   font-weight: 600;
+}
+
+.ask-answerer-item small {
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.ask-answerer-item > svg:last-child {
+  flex: none;
+  color: var(--muted);
+}
+
+.ask-answerer-item > .ask-answerer-check {
+  color: var(--accent);
 }
 
 .ask-answerer-agent[data-missing="true"] {
   color: var(--muted);
-  border-style: dashed;
 }
 
-.ask-answerer-agent > small {
+.ask-answerer-more {
+  margin-top: 2px;
+}
+
+.ask-answerer-search {
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  margin: 0 4px 6px;
+}
+
+.ask-answerer-empty {
+  margin: 16px 8px;
   color: var(--muted);
-  font-size: var(--ui-text-2xs, 10px);
+  font-size: var(--ui-text-sm, 12px);
+  text-align: center;
+}
+
+.ask-answerer-missing {
+  display: grid;
+  gap: 4px;
 }
 
 /* 安装命令一行、复制按钮在它右边；上面一行说明。 */
@@ -58,7 +223,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 6px;
-  margin: 0;
+  margin: 0 8px 8px 34px;
   color: var(--muted);
   font-size: var(--ui-text-xs, 11px);
 }
@@ -76,6 +241,12 @@
   color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-answerer-track { transition: none; }
+  .ask-answerer-overlay,
+  .ask-answerer-dialog { animation: none; }
 }
 
 /* 输入框那颗「谁来答」按钮：图标、名字（长了截断）、思考档位。 */
@@ -102,10 +273,19 @@
 }
 
 .ask-panel .ask-config-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   max-width: 220px;
   height: 26px;
+  overflow: hidden;
   padding: 0 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
   color: var(--muted);
+  white-space: nowrap;
+  cursor: var(--cursor-pointer, pointer);
   font-size: var(--ui-text-sm, 12px);
 }
 
@@ -115,20 +295,18 @@
   color: var(--ink);
 }
 
-/* 「谁来答」的弹层（Radix 挂在 body 上）：压在提问窗上面。Radix 把弹层外面那层的 z-index 照里面这层的设，所以写在我们自己的类上就行
- * （以前用 [data-radix-popper-content-wrapper]:has(...) 加 !important 去压外层）。字号、选中的底色在照搬的 model-selector.tsx 里。 */
-.ask-answerer-popover {
-  z-index: var(--ask-z-popover, 60);
+.ask-config-chevron {
+  flex: none;
+  opacity: 0.5;
 }
 
-/* 选模型弹层底下的思考强度胶囊滑块（../src/ui/elements/effort-slider.tsx，改自 zanwei/claude-model-selector，MIT）。
- * 弹层挂在 body 上，颜色变量组件自己带：--effort-color 当前那档、--effort-top-color 最强那档、--effort-progress 0~1。 */
+/* 「谁来答」弹窗思考那一页的胶囊滑块（../src/ui/elements/effort-slider.tsx，改自 zanwei/claude-model-selector，MIT）。
+ * 弹窗挂在 body 上，颜色变量组件自己带：--effort-color 当前那档、--effort-top-color 最强那档、--effort-progress 0~1。 */
 .aui-effort-slider {
   --effort-thumb-w: 22px;
   --effort-thumb-h: 22px;
   --effort-pad: 1px;
   padding: 10px 12px 8px;
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--ui-text-sm, 12px);
 }
@@ -302,97 +480,6 @@
   .aui-effort-slider-range::-moz-range-thumb { transition: none; }
 }
 
-/* 只能开 / 关的思考（AskModelPicker 的 EffortSwitch，Qwen3、DeepSeek 这类）：一行字加一个开关，不画两格的滑块。
- * 弹层挂在 body 上，不能靠 .ask-panel 下的变量。 */
-.ask-effort-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  color: var(--muted);
-}
-
-.ask-effort-switch[data-on="true"] > svg {
-  color: var(--warn);
-}
-
-.ask-effort-switch-text {
-  display: grid;
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: 1px;
-}
-
-.ask-effort-switch-name {
-  color: var(--ink);
-  font-size: var(--ui-text-md, 13px);
-  font-weight: 600;
-}
-
-.ask-effort-switch-hint {
-  font-size: var(--ui-text-xs, 11px);
-}
-
-.ask-effort-switch-toggle {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ui-radius-pill, 999px);
-  background: color-mix(in srgb, var(--ink) 16%, var(--paper));
-  cursor: pointer;
-  transition: background 160ms ease;
-}
-
-.ask-effort-switch-toggle > span {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--ui-radius-pill, 999px);
-  background: var(--paper);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-color, var(--ink)) 25%, transparent);
-  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.ask-effort-switch-toggle[aria-checked="true"] {
-  background: var(--warn);
-}
-
-.ask-effort-switch-toggle[aria-checked="true"] > span {
-  transform: translateX(14px);
-}
-
-.ask-effort-switch-toggle:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--warn) 60%, transparent);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ask-effort-switch-toggle,
-  .ask-effort-switch-toggle > span { transition: none; }
-}
-
-/* 按钮上「模型 · 档位」的档位：灰字；思考开着时前面一个小点（2026-11-28 收口：以前整段字跟着思考强度上色）。 */
-.ask-panel .ask-config-effort-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.ask-panel[data-effort="on"] .ask-config-effort-name::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: var(--ui-radius-pill, 999px);
-  background: var(--ask-effort-color);
-}
-
 .ask-config-more {
   width: 26px;
   height: 26px;
@@ -425,16 +512,149 @@
   color: var(--muted);
 }
 
-/* 思考强度下面的两行字（AskModelPicker 的 EffortRow）：当前档的说明（快慢、花费），这一项本身的说明（档位是猜的时写「不一定起作用」）。 */
-.ask-effort-hint,
-.ask-effort-note {
-  margin: 0;
-  padding: 0 12px 8px;
+/* 输入框那一行的思考按钮（../src/window/thinking-dial.tsx，2026-11-29）：脑子图标加一排信号格，不写字。
+ * 颜色按档位位置（--ask-thinking-color，effortColor）；换档时图标弹一下（重新挂上就重播），格子从左到右依次亮。 */
+.ask-panel .ask-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
   color: var(--muted);
+  cursor: var(--cursor-pointer, pointer);
+  transition: color 200ms ease, background 160ms ease;
+}
+
+.ask-panel .ask-thinking:hover,
+.ask-panel .ask-thinking[data-state="open"] {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.ask-panel .ask-thinking[data-on="true"] {
+  color: var(--ask-thinking-color);
+}
+
+.ask-thinking-icon {
+  animation: ask-thinking-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes ask-thinking-pop {
+  0% { transform: scale(0.7) rotate(-8deg); }
+  60% { transform: scale(1.12) rotate(3deg); }
+}
+
+.ask-thinking-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.ask-thinking-meter > span {
+  width: 3px;
+  height: calc(5px + var(--bar) * 2px);
+  max-height: 12px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  transition: background 220ms ease calc(var(--bar) * 45ms), transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--bar) * 45ms);
+}
+
+.ask-thinking-meter > span[data-on="true"] {
+  background: var(--ask-thinking-color);
+  transform: scaleY(1.12);
+}
+
+/* 思考按钮的弹层：竖着的胶囊滑块，从按钮那里往上长出来。Radix 挂在 body 上。 */
+.ask-thinking-pop {
+  z-index: var(--ask-z-popover, 60);
+  width: auto;
+  padding: 0;
+  border-radius: var(--ui-radius-lg, 14px);
+  transform-origin: bottom center;
+  animation: ask-thinking-grow 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes ask-thinking-grow {
+  from { opacity: 0; transform: translateY(8px) scaleY(0.55) scaleX(0.85); }
+}
+
+/* 竖着的滑块（EffortSlider orientation="vertical"）：上面档位名，再是「想得深」图标、轨道、「快」图标；下面最弱、上面最强。 */
+.aui-effort-slider[data-orientation="vertical"] {
+  --effort-thumb-w: 26px;
+  --effort-thumb-h: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+  padding: 10px 0 10px;
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-head {
+  justify-content: center;
+  order: 0;
+  min-height: 18px;
   font-size: var(--ui-text-xs, 11px);
 }
 
-/* 这一项的说明后端每个模型都给（认不出的模型才是「不一定起作用」那句），所以不标成警告色。 */
-.ask-effort-note {
-  padding-top: 0;
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-axis {
+  display: contents;
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-axis > span:last-child { order: 1; display: inline-flex; }
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-axis > span:first-child { order: 3; display: inline-flex; }
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-track-shell {
+  order: 2;
+  width: 36px;
+  height: 168px;
+  margin: 0;
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-track {
+  inset: 0 5px;
+  border-radius: var(--ui-radius-md, 10px);
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-fill {
+  inset: auto 0 var(--effort-pad) 0;
+  width: auto;
+  height: calc((100% - var(--effort-pad) * 2 - var(--effort-thumb-h)) * var(--effort-progress, 0) + var(--effort-thumb-h) * 0.5);
+  border-radius: 0 0 var(--ui-radius-md, 10px) var(--ui-radius-md, 10px);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--muted) 14%, var(--paper)), color-mix(in srgb, var(--effort-color) 42%, var(--paper)));
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-ticks {
+  inset: calc(var(--effort-pad) + var(--effort-thumb-h) * 0.5) 0;
+  flex-direction: column-reverse;
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-range {
+  inset: var(--effort-pad) 0;
+  width: 100%;
+  height: calc(100% - var(--effort-pad) * 2);
+  writing-mode: vertical-lr;
+  direction: rtl;
+  cursor: ns-resize;
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-range::-webkit-slider-runnable-track {
+  width: var(--effort-thumb-w);
+  height: 100%;
+}
+
+.aui-effort-slider[data-orientation="vertical"] .aui-effort-slider-range::-moz-range-track {
+  width: var(--effort-thumb-w);
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-thinking-icon,
+  .ask-thinking-pop { animation: none; }
+  .ask-panel .ask-thinking,
+  .ask-thinking-meter > span { transition: none; }
 }

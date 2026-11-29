@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 
 import { normalizeConfigOptions, pendingConfig } from "../../../packages/ask/src/acp/config.ts";
 import { PermissionStore, createAcpChatAdapter } from "../../../packages/ask/src/acp/adapter.ts";
-import { EffortRow, currentEffort, currentModelBrand, effortColor, isThinkingSwitch, levelName, splitConfig, toModelOptions } from "../../../packages/ask/src/window/AskModelPicker.tsx";
+import { currentEffort, currentModelBrand, effortColor, levelName, splitConfig } from "../../../packages/ask/src/window/AskModelPicker.tsx";
+import { ThinkingButton } from "../../../packages/ask/src/window/thinking-dial.tsx";
+import { filterModels } from "../../../packages/ask/src/window/answerer-dialog.tsx";
 import { JSDOM } from "jsdom";
 
 /** 本机 Claude Code 适配器（claude-agent-acp）session/new 真给的样子（2026-11-26 本机握手抄的，选项删短了）。 */
@@ -30,15 +32,14 @@ test("用户选过的值：只设和现在不一样、agent 又认的", () => {
   assert.deepEqual(pendingConfig(options, { model: "haiku", effort: "high", mode: "nope", gone: "x", flag: false }), [["model", "haiku"], ["flag", false]]);
 });
 
-test("选择器：模型、思考强度分出来，别的进「更多」；每个模型带同一份思考档位，档位和名字都照 agent 给的", () => {
+test("选择器：模型、思考强度分出来，别的进「更多」；模型多时按名字、值、组名找", () => {
   const { model, thought, rest } = splitConfig(normalizeConfigOptions(CLAUDE_CODE));
   assert.equal(model.id, "model");
   assert.equal(thought.id, "effort");
   assert.deepEqual(rest.map((option) => option.id), ["fast", "mode", "flag"]);
-  const models = toModelOptions(model, thought);
-  const { icon, ...opus } = models[1];
-  assert.ok(icon, "模型带厂商图标");
-  assert.deepEqual(opus, { id: "opus", name: "Opus", efforts: [{ id: "low", name: "Low" }, { id: "high", name: "High" }, { id: "max", name: "Max" }] });
+  assert.deepEqual(filterModels(model, "").map((choice) => choice.value), model.options.map((choice) => choice.value), "没输字全列");
+  assert.deepEqual(filterModels(model, " OPUS ").map((choice) => choice.value), ["opus"], "不分大小写、去空白");
+  assert.deepEqual(filterModels(model, "没有这个"), []);
 });
 
 test("思考强度的颜色只看档位在 agent 列表里的位置：第一档灰，往后绿 → 橙 → 红，几档都行", () => {
@@ -186,7 +187,10 @@ test("按设置项判断要不要重开：换模型重开，思考强度直接�
   desired = { thought: "high", model: "b" };
   await chat.setConfig("model", "b");
   assert.equal(closes, 1, "换模型重开");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(opens.length, 2, "换完模型马上开新会话（拿新模型的思考档位，2026-11-29 弹窗换完模型滑到思考那页），不等下一问");
   await chat.prepare();
+  assert.equal(opens.length, 2, "已经开好的不再开");
   assert.deepEqual(opens.at(-1), { thought: "high", model: "b" }, "新会话按新模型开");
   assert.deepEqual(sets.at(-1), ["thought", "high"], "新会话把选过的思考强度再设一次（模型那项是握手定的，不再设）");
 });
@@ -196,18 +200,13 @@ test("按设置项判断要不要重开：换模型重开，思考强度直接�
 const BUILTIN_SWITCH = { id: "thought_level", name: "Thinking", category: "thought_level", type: "select", currentValue: "on", options: [{ value: "off", name: "Off" }, { value: "on", name: "On" }] };
 const BUILTIN_LEVELS = { id: "thought_level", name: "Thinking", category: "thought_level", type: "select", currentValue: "high", options: [["off", "Off"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["max", "Max"]].map(([value, name]) => ({ value, name })) };
 
-test("档位名照 agent 报的（前端不再换中文），没名字写值；档位个数照报的；只有两档的是开关，按钮上开着写「思考」、关着不写", () => {
+test("档位名照 agent 报的（前端不再换中文），没名字写值", () => {
   assert.equal(levelName({ value: "high", name: "High" }), "High", "Claude Code 的 High 照原样");
   assert.equal(levelName({ value: "xhigh", name: "很深" }), "很深");
   assert.equal(levelName({ value: "max", name: "" }), "max", "没名字写值");
-  assert.equal(isThinkingSwitch(BUILTIN_SWITCH), true);
-  assert.equal(isThinkingSwitch(BUILTIN_LEVELS), false);
-  const model = { id: "model", name: "模型", category: "model", type: "select", currentValue: "q", options: [{ value: "q", name: "Qwen3.8-27B" }] };
-  assert.deepEqual(toModelOptions(model, BUILTIN_SWITCH)[0].efforts, [{ id: "off", name: "" }, { id: "on", name: "Thinking" }], "开关：按钮上开着写 Thinking（不用中文）");
-  assert.deepEqual(toModelOptions(model, BUILTIN_LEVELS)[0].efforts.map((effort) => effort.name), ["Off", "Low", "Medium", "High", "Max"], "五档照报的画");
 });
 
-test("只有开 / 关的思考画成开关：点一下在两个值之间换，不画滑块", async () => {
+test("思考按钮（2026-11-29 单独一颗、不写字）：只有开 / 关的点一下就换、不弹东西；几档的信号格亮到当前那档，颜色按档位位置", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const keys = ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent"];
   const previous = Object.fromEntries(keys.map((key) => [key, globalThis[key]]));
@@ -218,19 +217,27 @@ test("只有开 / 关的思考画成开关：点一下在两个值之间换，�
     const { act } = React;
     const { createRoot } = await import("react-dom/client");
     const calls = [];
+    const props = (thought) => ({ thought, set: (id, value) => calls.push([id, value]), colorAt: effortColor, nameOf: levelName });
     const root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(React.createElement(EffortRow, { thought: BUILTIN_SWITCH, set: (id, value) => calls.push([id, value]) })));
-    const toggle = document.querySelector('.ask-effort-switch-toggle[role="switch"]');
-    assert.ok(toggle, "是开关");
-    assert.equal(document.querySelector(".aui-effort-slider"), null, "没有滑块");
-    assert.equal(toggle.getAttribute("aria-checked"), "true");
-    assert.match(document.querySelector(".ask-effort-switch").textContent, /Thinking/, "开关那一行写 Thinking（2026-11-27 用户：思考不要用中文）");
-    assert.doesNotMatch(document.querySelector(".ask-effort-switch-name").textContent, /[\u4e00-\u9fff]/);
-    await act(async () => toggle.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+    await act(async () => root.render(React.createElement(ThinkingButton, props(BUILTIN_SWITCH))));
+    const button = () => document.querySelector(".ask-thinking");
+    assert.equal(button().getAttribute("role"), "switch", "两档的是开关");
+    assert.equal(button().getAttribute("aria-checked"), "true");
+    assert.equal(button().textContent, "", "按钮上不写字");
+    assert.equal(button().getAttribute("aria-label"), "思考：On");
+    await act(async () => button().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     assert.deepEqual(calls, [["thought_level", "off"]]);
-    await act(async () => root.render(React.createElement(EffortRow, { thought: { ...BUILTIN_SWITCH, currentValue: "off" }, set: (id, value) => calls.push([id, value]) })));
-    await act(async () => document.querySelector(".ask-effort-switch-toggle").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+    await act(async () => root.render(React.createElement(ThinkingButton, props({ ...BUILTIN_SWITCH, currentValue: "off" }))));
+    assert.equal(button().getAttribute("data-on"), null, "关着不上色");
+    await act(async () => button().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     assert.deepEqual(calls.at(-1), ["thought_level", "on"]);
+    await act(async () => root.render(React.createElement(ThinkingButton, props(BUILTIN_LEVELS))));
+    assert.equal(button().getAttribute("role"), null, "几档的不是开关，点开弹竖滑块");
+    assert.equal(button().getAttribute("aria-haspopup"), "dialog");
+    const bars = [...document.querySelectorAll(".ask-thinking-meter > span")];
+    assert.equal(bars.length, 4, "五档：关以外四格");
+    assert.deepEqual(bars.map((bar) => bar.getAttribute("data-on")), ["true", "true", "true", null], "High 亮三格");
+    assert.equal(button().style.getPropertyValue("--ask-thinking-color"), effortColor(3, 5));
     await act(async () => root.unmount());
   } finally {
     for (const [key, value] of Object.entries(previous)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
@@ -238,17 +245,17 @@ test("只有开 / 关的思考画成开关：点一下在两个值之间换，�
   }
 });
 
-test("后端 2026-11-27 的思考提示：_meta.retainpdf.usage.thinking 读进用量（notice 去空白，没有不带）；开关、滑块下面写档位说明和这一项的说明", async () => {
+test("后端 2026-11-27 的思考提示：_meta.retainpdf.usage.thinking 读进用量（notice 去空白，没有不带）；档位说明和这一项的说明在思考按钮的悬停里", async () => {
   const { usageFromMeta } = await import("../../../packages/ask/src/acp/parts.ts");
   assert.deepEqual(usageFromMeta({ retainpdf: { usage: { thinking: { level: "on", thought: false, notice: " 选了思考，但这一问模型没有思考。 " } } } }).thinking,
     { level: "on", thought: false, notice: "选了思考，但这一问模型没有思考。" });
   assert.deepEqual(usageFromMeta({ retainpdf: { usage: { thinking: { level: "high", thought: true } } } }).thinking, { level: "high", thought: true });
   assert.equal(usageFromMeta({ retainpdf: { usage: { thinking: { level: "on" } } } }).thinking, undefined, "没有 thought 不认");
-  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
-  // 滑块的弹簧动画用 requestAnimationFrame。
-  const keys = ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "requestAnimationFrame", "cancelAnimationFrame"];
+  // 档位说明、这一项的说明（档位是猜的时写「不一定起作用」）不再占地方写在下面（2026-11-29「减少文字」），放在思考按钮的悬停里。
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const keys = ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent"];
   const previous = Object.fromEntries(keys.map((key) => [key, globalThis[key]]));
-  for (const key of keys) Object.defineProperty(globalThis, key, { value: typeof dom.window[key] === "function" && /^[a-z]/.test(key) ? dom.window[key].bind(dom.window) : dom.window[key], configurable: true, writable: true });
+  for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   try {
     const React = await import("react");
@@ -256,13 +263,13 @@ test("后端 2026-11-27 的思考提示：_meta.retainpdf.usage.thinking 读进�
     const { createRoot } = await import("react-dom/client");
     const root = createRoot(document.getElementById("root"));
     const guessed = { ...BUILTIN_SWITCH, description: "这个模型认不出来，开关不一定起作用；回答完会告诉你它有没有真的思考", options: [{ value: "off", name: "Off", description: "直接答，最快、最省" }, { value: "on", name: "On", description: "先想再答，慢一些、多花 token" }] };
-    await act(async () => root.render(React.createElement(EffortRow, { thought: guessed, set: () => {} })));
-    assert.match(document.querySelector(".ask-effort-switch-hint").textContent, /先想再答，慢一些、多花 token/, "开关下面用后端给的档位说明");
-    assert.match(document.querySelector(".ask-effort-note").textContent, /不一定起作用/, "这一项的说明写出来，不只在悬停里");
-    const levels = { ...BUILTIN_LEVELS, options: BUILTIN_LEVELS.options.map((choice) => ({ ...choice, description: `${choice.value} 的说明` })) };
-    await act(async () => root.render(React.createElement(EffortRow, { thought: levels, set: () => {} })));
-    assert.equal(document.querySelector(".ask-effort-hint").textContent, "high 的说明", "滑块下面写当前那档的说明");
-    assert.equal(document.querySelector(".ask-effort-note"), null, "这一项没说明就不画");
+    await act(async () => root.render(React.createElement(ThinkingButton, { thought: guessed, set: () => {}, colorAt: effortColor, nameOf: levelName })));
+    const title = document.querySelector(".ask-thinking").getAttribute("title");
+    assert.match(title, /思考强度：On/);
+    assert.match(title, /先想再答，慢一些、多花 token/, "当前那档的说明");
+    assert.match(title, /不一定起作用/, "这一项的说明");
+    await act(async () => root.render(React.createElement(ThinkingButton, { thought: BUILTIN_LEVELS, set: () => {}, colorAt: effortColor, nameOf: levelName })));
+    assert.equal(document.querySelector(".ask-thinking").getAttribute("title"), "思考强度：High", "没说明就只写档位");
     await act(async () => root.unmount());
   } finally {
     for (const [key, value] of Object.entries(previous)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });

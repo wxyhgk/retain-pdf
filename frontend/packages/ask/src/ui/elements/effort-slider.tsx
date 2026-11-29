@@ -6,6 +6,8 @@
  * 刚度 920、阻尼 40）；档位名切换时上下错开淡入淡出；方向键 / Home / End / PageUp / PageDown；系统要求减少动画时不弹、不淡。
  * 改了的：原作是 Web Component、写死六档（Low…Ultracode）和紫色；这里是 React，档位由调用方给（agent 报几档就几档、名字照原样），
  * 颜色由调用方按档位算（colorAt），不再有最高档的像素动画、帮助气泡和自己的弹层（放在选模型的弹层里）。样式在 styles/ask.css。
+ * 2026-11-29 加竖着的（orientation="vertical"，输入框那一行思考按钮的弹层）：从下往上拉，下面最弱、上面最强；
+ * 还是同一个 range（CSS writing-mode 竖过来），吸附、弹簧、方向键都不变。
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 
@@ -23,6 +25,8 @@ export type EffortSliderProps = {
   start?: ReactNode;
   end?: ReactNode;
   className?: string;
+  /** 横着（默认）还是竖着（从下往上拉）。 */
+  orientation?: "horizontal" | "vertical";
   "aria-label"?: string;
 };
 
@@ -44,7 +48,7 @@ function reducedMotion(): boolean {
 
 const KEY_STEP: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, PageDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 1 };
 
-export function EffortSlider({ levels, value, onChange, colorAt, label, start, end, className, ...rest }: EffortSliderProps): ReactElement | null {
+export function EffortSlider({ levels, value, onChange, colorAt, label, start, end, className, orientation = "horizontal", ...rest }: EffortSliderProps): ReactElement | null {
   const count = levels.length;
   const max = Math.max(0, count - 1);
   const settled = Math.max(0, levels.findIndex((level) => level.id === value));
@@ -129,7 +133,7 @@ export function EffortSlider({ levels, value, onChange, colorAt, label, start, e
   } as CSSProperties;
 
   return (
-    <div ref={rootRef} data-slot="effort-slider" className={["aui-effort-slider", className].filter(Boolean).join(" ")} style={style} title={current?.description || undefined}>
+    <div ref={rootRef} data-slot="effort-slider" data-orientation={orientation} className={["aui-effort-slider", className].filter(Boolean).join(" ")} style={style} title={current?.description || undefined}>
       <div className="aui-effort-slider-head">
         {label}
         <span className="aui-effort-slider-stage" aria-live="polite" aria-atomic="true">
@@ -160,6 +164,7 @@ export function EffortSlider({ levels, value, onChange, colorAt, label, start, e
           defaultValue={settled}
           aria-label={rest["aria-label"] || "思考强度"}
           aria-valuetext={current?.name}
+          aria-orientation={orientation}
           onPointerDown={() => {
             cancelAnimationFrame(frame.current);
             frame.current = 0;

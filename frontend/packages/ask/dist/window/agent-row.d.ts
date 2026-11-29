@@ -8,5 +8,17 @@ export type AskAgentsState = {
     onAgent: (id: string) => void;
 };
 export declare const AskAgentsContext: import("react").Context<AskAgentsState>;
-/** 弹层最上面一排：能用的点了就换（换 agent 会开新会话，主对话照旧接着），没装的写「要先装」、点了看安装命令。只有一个 agent 时不画。 */
+/** 能用的、没装的分开（宿主给的顺序不变）。 */
+export declare function splitAgents(agents: readonly AskAgent[]): {
+    ready: AskAgent[];
+    missing: AskAgent[];
+};
+export declare function InstallHint({ agent }: {
+    agent: AskAgent;
+}): ReactElement;
+/** ACP 弹窗第一页：能用的 agent 一行一个，点了就换（换 agent 会开新会话，主对话照旧接着）。 */
 export declare function AgentRow({ agents, agentId, onAgent }: AskAgentsState): ReactElement | null;
+/** 「更多 agent」那一页：没装的一行一个，点开给安装命令（再点收起）。 */
+export declare function MissingAgents({ agents }: {
+    agents: readonly AskAgent[];
+}): ReactElement;
