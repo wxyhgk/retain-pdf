@@ -32,6 +32,8 @@ pub struct AppState {
     pub(crate) accounts: Arc<crate::services::accounts::AccountsService>,
     /// 阅读页 HTML 页的旧书补排（2026-11-28）：清单接口登记、后台一次补一本（见 `reader_layout_backfill.rs`）。
     pub(crate) reader_layout_backfill: Arc<std::sync::Mutex<super::reader_layout_backfill::ReaderLayoutBackfill>>,
+    /// AI 控制树的控制会话（2026-11-29）：ACP 桥按连接登记，令牌交给 agent；只在内存里，连接断了作废。
+    pub(crate) control_sessions: Arc<crate::services::providers::ControlSessions>,
 }
 
 pub fn build_state(config: Arc<AppConfig>) -> Result<AppState> {
@@ -100,6 +102,7 @@ pub fn build_state(config: Arc<AppConfig>) -> Result<AppState> {
         db,
         download_generation: Arc::default(),
         reader_layout_backfill: Arc::default(),
+        control_sessions: crate::services::providers::ControlSessions::new(),
         query_execution: Arc::default(),
         canceled_jobs,
         job_slots: Arc::new(Semaphore::new(config.max_running_jobs)),

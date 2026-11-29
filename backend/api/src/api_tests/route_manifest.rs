@@ -113,6 +113,7 @@ const SECTIONS: &[(&str, &str, &str)] = &[
     ("router::metrics", "23-运维指标", "运维指标（Prometheus）"),
     ("router::ai", "24-AI", "AI：阅读页提问的 agent 和 ACP 桥"),
     ("router::ask_conversations", "25-AI-对话和记忆", "AI：阅读页提问的主对话、副对话和记忆"),
+    ("router::ai_control", "26-AI-控制树", "AI：控制树（三类 agent 共用的工具）"),
 ];
 
 /// 这个路由文件归哪一组（`SECTIONS` 里的下标）。没登记返回 None。
@@ -411,6 +412,8 @@ fn agent_key_endpoints_are_pinned() {
             // 2026-11-26 自带 agent 开会话取上下文、记忆工具 remember / search_memories（改、删记忆和动对话是用户的事，不给）
             "GET /api/v1/ai/ask-conversations/:conversation_id/context",
             "GET /api/v1/ai/ask-settings",
+            // 2026-11-29 AI 控制树：三类 agent 的工具都转到这几条（要带桥给的控制会话令牌；改译文默认经桥问用户）
+            "GET /api/v1/ai/control/tools",
             "GET /api/v1/ai/memories",
             "GET /api/v1/documents",
             "GET /api/v1/documents/:document_id",
@@ -421,6 +424,10 @@ fn agent_key_endpoints_are_pinned() {
             "GET /api/v1/jobs/:job_id/translations/:item_id",
             "GET /api/v1/search",
             "PATCH /api/v1/jobs/:job_id/translations/:item_id",
+            "POST /api/v1/ai/control/invoke",
+            "POST /api/v1/ai/control/list",
+            "POST /api/v1/ai/control/read",
+            "POST /api/v1/ai/control/write",
             "POST /api/v1/ai/memories",
         ]
     );

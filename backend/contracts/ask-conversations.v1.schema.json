@@ -138,7 +138,7 @@
       "transport": "json",
       "output": "AskSettingsRecord",
       "rust_view": "AskSettingsRecord",
-      "note": "阅读页提问的设置：现在只有「让 AI 使用记忆」总开关 memory_enabled（默认开）。自带 agent 每次调记忆工具前看一眼（by agent）。"
+      "note": "阅读页提问的设置：「让 AI 使用记忆」总开关 memory_enabled（默认开），2026-11-29 起还有「改译文前问我」confirm_agent_edits（默认开）。自带 agent 每次调记忆工具前看一眼（by agent）。"
     },
     {
       "method": "PATCH",
@@ -1420,6 +1420,10 @@
           "type": "boolean",
           "description": "「让 AI 使用记忆」总开关，默认开。"
         },
+        "confirm_agent_edits": {
+          "type": "boolean",
+          "description": "「改译文前问我」（2026-11-29）：AI 经控制树改译文时先经 ACP 桥问用户（session/request_permission，改 / 以后都不用问 / 不改），默认开；用户点「以后都不用问」或在设置里关掉以后直接改，照样记进修订历史、能撤回。后端每次都返回它；不在 required 里是为了 2026-11-29 以前的前端模拟数据照样合法。"
+        },
         "updated_at": {
           "type": [
             "string",
@@ -1436,6 +1440,10 @@
       "properties": {
         "memory_enabled": {
           "type": "boolean"
+        },
+        "confirm_agent_edits": {
+          "type": "boolean",
+          "description": "「改译文前问我」，2026-11-29 起。"
         }
       }
     },

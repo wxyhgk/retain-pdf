@@ -165,17 +165,20 @@ pub fn create_ask_memory_view(deps: &LibraryDeps<'_>, payload: &CreateAskMemoryI
     }
 }
 
-/// GET /ai/ask-settings：阅读页提问的设置（现在只有「让 AI 使用记忆」）。
+/// GET /ai/ask-settings：阅读页提问的设置（「让 AI 使用记忆」，2026-11-29 起还有「改译文前问我」）。
 pub fn get_ask_settings_view(deps: &LibraryDeps<'_>) -> Result<AskSettingsRecord, AppError> {
     Ok(deps.db.ask_settings()?)
 }
 
 /// PATCH /ai/ask-settings：给了的才改；什么都没给回现在的。
 pub fn patch_ask_settings_view(deps: &LibraryDeps<'_>, payload: &PatchAskSettingsInput) -> Result<AskSettingsRecord, AppError> {
-    match payload.memory_enabled {
-        Some(enabled) => Ok(deps.db.set_ask_memory_enabled(enabled)?),
-        None => Ok(deps.db.ask_settings()?),
+    if let Some(enabled) = payload.memory_enabled {
+        deps.db.set_ask_memory_enabled(enabled)?;
     }
+    if let Some(confirm) = payload.confirm_agent_edits {
+        deps.db.set_ask_confirm_agent_edits(confirm)?;
+    }
+    Ok(deps.db.ask_settings()?)
 }
 
 pub fn get_ask_memory_view(deps: &LibraryDeps<'_>, memory_id: &str) -> Result<AskMemoryRecord, AppError> {

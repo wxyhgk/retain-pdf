@@ -16,6 +16,8 @@ use super::Db;
 pub struct AskSettingsRecord {
     /// 「让 AI 使用记忆」总开关，默认开。
     pub memory_enabled: bool,
+    /// 「改译文前问我」（2026-11-29，v47）：AI 经控制树改译文时先问用户，默认开。
+    pub confirm_agent_edits: bool,
     /// 最后一次改的时间；没改过是 None。
     pub updated_at: Option<String>,
 }
@@ -122,13 +124,30 @@ impl Db {
     /// 阅读页提问的设置；没存过是默认（记忆开着）。
     pub fn ask_settings(&self) -> Result<AskSettingsRecord> {
         let conn = self.connect()?;
-        let row: Option<(i64, String)> = conn
-            .query_row("SELECT memory_enabled, updated_at FROM ask_settings WHERE id = 1", [], |row| Ok((row.get(0)?, row.get(1)?)))
+        let row: Option<(i64, i64, String)> = conn
+            .query_row("SELECT memory_enabled, confirm_agent_edits, updated_at FROM ask_settings WHERE id = 1", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
             .optional()?;
         Ok(match row {
-            Some((enabled, updated_at)) => AskSettingsRecord { memory_enabled: enabled != 0, updated_at: Some(updated_at) },
-            None => AskSettingsRecord { memory_enabled: true, updated_at: None },
+            Some((enabled, confirm, updated_at)) => {
+                AskSettingsRecord { memory_enabled: enabled != 0, confirm_agent_edits: confirm != 0, updated_at: Some(updated_at) }
+            }
+            None => AskSettingsRecord { memory_enabled: true, confirm_agent_edits: true, updated_at: None },
         })
+    }
+
+    /// 改「改译文前问我」开关，回改完的设置（2026-11-29）。
+    pub fn set_ask_confirm_agent_edits(&self, confirm: bool) -> Result<AskSettingsRecord> {
+        {
+            let conn = self.connect()?;
+            conn.execute(
+                "INSERT INTO ask_settings (id, confirm_agent_edits, updated_at) VALUES (1, ?1, ?2)
+                 ON CONFLICT(id) DO UPDATE SET confirm_agent_edits = excluded.confirm_agent_edits, updated_at = excluded.updated_at",
+                params![i64::from(confirm), now_iso()],
+            )?;
+        }
+        self.ask_settings()
     }
 
     /// 改「让 AI 使用记忆」开关，回改完的设置。

@@ -629,6 +629,10 @@ export interface AskSettingsRecord {
    */
   memory_enabled: boolean;
   /**
+   * 「改译文前问我」（2026-11-29）：AI 经控制树改译文时先经 ACP 桥问用户（session/request_permission，改 / 以后都不用问 / 不改），默认开；用户点「以后都不用问」或在设置里关掉以后直接改，照样记进修订历史、能撤回。后端每次都返回它；不在 required 里是为了 2026-11-29 以前的前端模拟数据照样合法。
+   */
+  confirm_agent_edits?: boolean;
+  /**
    * 最后一次改的时间；没改过 null。
    */
   updated_at: string | null;
@@ -803,6 +807,10 @@ export interface PatchAskMemoryInput {
  */
 export interface PatchAskSettingsInput {
   memory_enabled?: boolean;
+  /**
+   * 「改译文前问我」，2026-11-29 起。
+   */
+  confirm_agent_edits?: boolean;
 }
 /**
  * 改后重问的第一步（2026-11-26 第二期）：从这条问起作废了哪些消息、哪些压缩摘要（按 seq / covers_to_seq 从小到大）。

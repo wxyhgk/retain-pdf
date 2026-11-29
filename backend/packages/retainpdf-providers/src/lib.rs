@@ -16,7 +16,9 @@ mod upstream_limits;
 
 // 门面：领域外只能用这里导出的东西，子模块都是私有的（见 BOUNDARIES.md「Domain Facades」）。
 pub use acp::{
-    agents_view, ask_job_id, is_builtin_agent, loopback_base_url, prepare_agent, run_bridge, AcpConfig,
+    agents_view, ask_job_id, attach_control_session, is_builtin_agent, loopback_base_url, prepare_agent, run_bridge,
+    run_bridge_with_asks, AcpConfig, ControlKeep, ControlRegistration, ControlSession, ControlSessions, PermissionAnswer, PermissionAsk,
+    CONTROL_SESSION_ENV, CONTROL_SESSION_HEADER,
     AcpConnectQuery, AgentDistribution, AgentKind, AgentProcess, AgentView, AgentsView, AskBook, BridgeOut,
     LocalAgentsView, SessionDefaults, BUILTIN_AGENT_ID, CLOSE_AGENT_ENDED, PI_AGENT_ID, install_agent,
     remove_pi_sessions, PiSessionsRemoved, summarize_ask_conversation, AskSummary,
