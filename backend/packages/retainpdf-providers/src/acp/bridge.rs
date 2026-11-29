@@ -16,6 +16,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
+use super::control::{PermissionAnswer, PermissionAsk};
+
 pub const MCP_SERVER_NAME: &str = "retainpdf";
 const AGENT_KEY_ENV: &str = "RETAINPDF_AGENT_KEY";
 /// WebSocket 关闭原因最多 123 字节。
@@ -235,12 +237,142 @@ async fn send_close(outgoing: &mpsc::Sender<BridgeOut>, code: u16, reason: &str)
     let _ = outgoing.send(BridgeOut::Close { code, reason: close_reason(reason) }).await;
 }
 
+/// 控制会话的确认通道：没有就永远等不到（`select!` 里这一支不会醒）。
+async fn next_ask(asks: &mut Option<mpsc::Receiver<PermissionAsk>>) -> Option<PermissionAsk> {
+    match asks {
+        Some(asks) => asks.recv().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// 桥替控制树向浏览器要的确认（2026-11-29）：先发一条 `tool_call`（编辑卡片，旧译文 → 新译文），再发 `session/request_permission`
+/// 问这张卡片（改 / 以后都不用问 / 不改）。编号是桥自己的（`retainpdf-control-N`），浏览器的回答按编号认出来、不转给 agent；
+/// 回答以后补一条 `tool_call_update`（同意 completed，不同意 failed）。客户端 `session/cancel` 了、连接断了，没回的都当没同意。
+#[derive(Default)]
+pub struct PermissionRelay {
+    /// 最近一次看到的 ACP 会话（客户端发的 `sessionId`、agent 回 `session/new` 的结果）：卡片发到它。
+    session_id: Option<String>,
+    next: u64,
+    /// 编号 → (回答通道, 卡片编号, 会话)。
+    pending: HashMap<String, (tokio::sync::oneshot::Sender<PermissionAnswer>, String, String)>,
+}
+
+/// 客户端发来的一条：是桥要的确认的回答（不转给 agent，回这几行给客户端），还是照常转（先给客户端这几行，可能是空的）。
+pub enum ClientMessage {
+    Answered(Vec<String>),
+    Forward(Vec<String>),
+}
+
+pub const CONTROL_REQUEST_PREFIX: &str = "retainpdf-control-";
+
+impl PermissionRelay {
+    fn card_update(session: &str, tool_call_id: &str, status: &str) -> String {
+        json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": session, "update": {
+            "sessionUpdate": "tool_call_update", "toolCallId": tool_call_id, "status": status,
+        }}})
+        .to_string()
+    }
+
+    /// 要发给客户端的几行；没有会话可问就直接当没同意。
+    pub fn ask(&mut self, ask: PermissionAsk) -> Vec<String> {
+        let Some(session) = self.session_id.clone() else {
+            let _ = ask.reply.send(PermissionAnswer::Reject);
+            return Vec::new();
+        };
+        self.next += 1;
+        let id = format!("{CONTROL_REQUEST_PREFIX}{}", self.next);
+        let tool_call = json!({
+            "toolCallId": id, "title": ask.title, "kind": "edit", "status": "pending",
+            "content": [{"type": "diff", "path": ask.item_id, "oldText": ask.old_text, "newText": ask.new_text}],
+        });
+        let card = json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": session, "update": {
+            "sessionUpdate": "tool_call",
+            "toolCallId": tool_call["toolCallId"], "title": tool_call["title"], "kind": "edit", "status": "pending",
+            "content": tool_call["content"],
+        }}});
+        let request = json!({"jsonrpc": "2.0", "id": id, "method": "session/request_permission", "params": {
+            "sessionId": session,
+            "toolCall": tool_call,
+            "options": [
+                {"optionId": "allow_once", "name": "改", "kind": "allow_once"},
+                {"optionId": "allow_always", "name": "以后都不用问", "kind": "allow_always"},
+                {"optionId": "reject_once", "name": "不改", "kind": "reject_once"},
+            ],
+        }});
+        self.pending.insert(id.clone(), (ask.reply, id, session));
+        vec![card.to_string(), request.to_string()]
+    }
+
+    /// agent 发来的一行：记下 `session/new` 结果里的会话。
+    pub fn agent(&mut self, line: &str) {
+        if !line.contains("sessionId") {
+            return;
+        }
+        if let Ok(message) = serde_json::from_str::<Value>(line) {
+            if let Some(session) = message.pointer("/result/sessionId").and_then(Value::as_str) {
+                self.session_id = Some(session.to_string());
+            }
+        }
+    }
+
+    pub fn client(&mut self, text: &str) -> ClientMessage {
+        let Ok(message) = serde_json::from_str::<Value>(text) else { return ClientMessage::Forward(Vec::new()) };
+        if let Some(session) = message.pointer("/params/sessionId").and_then(Value::as_str) {
+            self.session_id = Some(session.to_string());
+        }
+        let method = message.get("method").and_then(Value::as_str);
+        if method.is_none() {
+            if let Some(id) = message.get("id").and_then(Value::as_str).filter(|id| id.starts_with(CONTROL_REQUEST_PREFIX)) {
+                let Some((reply, tool_call_id, session)) = self.pending.remove(id) else { return ClientMessage::Answered(Vec::new()) };
+                let answer = match message.pointer("/result/outcome/optionId").and_then(Value::as_str) {
+                    Some("allow_once") if message.pointer("/result/outcome/outcome").and_then(Value::as_str) == Some("selected") => {
+                        PermissionAnswer::AllowOnce
+                    }
+                    Some("allow_always") if message.pointer("/result/outcome/outcome").and_then(Value::as_str) == Some("selected") => {
+                        PermissionAnswer::AllowAlways
+                    }
+                    _ => PermissionAnswer::Reject,
+                };
+                let _ = reply.send(answer);
+                let status = if answer == PermissionAnswer::Reject { "failed" } else { "completed" };
+                return ClientMessage::Answered(vec![Self::card_update(&session, &tool_call_id, status)]);
+            }
+            return ClientMessage::Forward(Vec::new());
+        }
+        if method == Some("session/cancel") {
+            let session = message.pointer("/params/sessionId").and_then(Value::as_str).unwrap_or("").to_string();
+            let ids: Vec<String> = self.pending.iter().filter(|(_, (_, _, owner))| *owner == session).map(|(id, _)| id.clone()).collect();
+            let mut lines = Vec::new();
+            for id in ids {
+                if let Some((reply, tool_call_id, session)) = self.pending.remove(&id) {
+                    let _ = reply.send(PermissionAnswer::Reject);
+                    lines.push(Self::card_update(&session, &tool_call_id, "failed"));
+                }
+            }
+            return ClientMessage::Forward(lines);
+        }
+        ClientMessage::Forward(Vec::new())
+    }
+}
+
 /// 跑一个连接，直到客户端断开或 agent 退出。
 pub async fn run_bridge(
     process: AgentProcess,
     defaults: SessionDefaults,
+    incoming: mpsc::Receiver<String>,
+    outgoing: mpsc::Sender<BridgeOut>,
+) {
+    run_bridge_with_asks(process, defaults, incoming, outgoing, None).await
+}
+
+/// 同 [`run_bridge`]，另外接这条连接的控制会话的确认通道（`asks`，见 `control.rs`）：控制树要用户确认时，
+/// 桥给浏览器发 ACP `session/request_permission`（[`PermissionRelay`]），用户点的回答不转给 agent。
+pub async fn run_bridge_with_asks(
+    process: AgentProcess,
+    defaults: SessionDefaults,
     mut incoming: mpsc::Receiver<String>,
     outgoing: mpsc::Sender<BridgeOut>,
+    mut asks: Option<mpsc::Receiver<PermissionAsk>>,
 ) {
     let _scratch = ScratchDir(process.scratch_dir.clone());
     let mut command = Command::new(&process.program);
@@ -286,10 +418,48 @@ pub async fn run_bridge(
     let mut stdout_lines = BufReader::new(stdout).lines();
     let mut client_gone = false;
     let mut filter = defaults.hide_model_option.then(ConfigFilter::default);
+    let mut relay = PermissionRelay::default();
     loop {
         tokio::select! {
+            ask = next_ask(&mut asks) => match ask {
+                Some(ask) => {
+                    for line in relay.ask(ask) {
+                        if outgoing.send(BridgeOut::Text(line)).await.is_err() {
+                            client_gone = true;
+                            break;
+                        }
+                    }
+                    if client_gone {
+                        break;
+                    }
+                }
+                None => asks = None,
+            },
             message = incoming.recv() => match message {
                 Some(text) => {
+                    match relay.client(&text) {
+                        ClientMessage::Answered(lines) => {
+                            for line in lines {
+                                if outgoing.send(BridgeOut::Text(line)).await.is_err() {
+                                    client_gone = true;
+                                }
+                            }
+                            if client_gone {
+                                break;
+                            }
+                            continue;
+                        }
+                        ClientMessage::Forward(lines) => {
+                            for line in lines {
+                                if outgoing.send(BridgeOut::Text(line)).await.is_err() {
+                                    client_gone = true;
+                                }
+                            }
+                            if client_gone {
+                                break;
+                            }
+                        }
+                    }
                     if let Some(reply) = filter.as_mut().and_then(|filter| filter.check_client(&text)) {
                         if outgoing.send(BridgeOut::Text(reply)).await.is_err() {
                             client_gone = true;
@@ -316,6 +486,7 @@ pub async fn run_bridge(
                         continue;
                     }
                     let line = filter.as_mut().and_then(|filter| filter.filter_agent(&line)).unwrap_or(line);
+                    relay.agent(&line);
                     if outgoing.send(BridgeOut::Text(line)).await.is_err() {
                         client_gone = true;
                         break;
@@ -467,6 +638,74 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(&reply).unwrap()["error"]["code"], INVALID_PARAMS);
         drop(to_bridge);
         tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
+    }
+
+    fn ask(title: &str) -> (PermissionAsk, tokio::sync::oneshot::Receiver<PermissionAnswer>) {
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        (PermissionAsk { title: title.into(), item_id: "p012-b0003".into(), old_text: "旧".into(), new_text: "新".into(), reply }, answer)
+    }
+
+    #[test]
+    fn the_relay_asks_the_browser_and_keeps_the_answer_from_the_agent() {
+        let mut relay = PermissionRelay::default();
+        // 还不知道是哪个会话：没法问，当没同意
+        let (first, mut answer) = ask("改第 12 页的译文");
+        assert!(relay.ask(first).is_empty());
+        assert_eq!(answer.try_recv().unwrap(), PermissionAnswer::Reject);
+
+        relay.agent(r#"{"jsonrpc":"2.0","id":1,"result":{"sessionId":"s1"}}"#);
+        let (second, mut answer) = ask("改第 12 页的译文");
+        let lines = relay.ask(second);
+        let card: Value = serde_json::from_str(&lines[0]).unwrap();
+        let request: Value = serde_json::from_str(&lines[1]).unwrap();
+        assert_eq!(card["params"]["update"]["sessionUpdate"], "tool_call");
+        assert_eq!(card["params"]["update"]["content"][0], json!({"type": "diff", "path": "p012-b0003", "oldText": "旧", "newText": "新"}));
+        assert_eq!((request["method"].as_str(), request["id"].as_str()), (Some("session/request_permission"), Some("retainpdf-control-1")));
+        assert_eq!(request["params"]["toolCall"]["toolCallId"], card["params"]["update"]["toolCallId"]);
+        assert_eq!(request["params"]["options"].as_array().unwrap().len(), 3);
+
+        // 浏览器的回答：不转给 agent，补一条卡片状态
+        let reply = r#"{"jsonrpc":"2.0","id":"retainpdf-control-1","result":{"outcome":{"outcome":"selected","optionId":"allow_always"}}}"#;
+        let ClientMessage::Answered(lines) = relay.client(reply) else { panic!("should not reach the agent") };
+        assert_eq!(serde_json::from_str::<Value>(&lines[0]).unwrap()["params"]["update"]["status"], "completed");
+        assert_eq!(answer.try_recv().unwrap(), PermissionAnswer::AllowAlways);
+
+        // 停下：没回的都当没同意
+        let (third, mut answer) = ask("t");
+        relay.ask(third);
+        let ClientMessage::Forward(lines) = relay.client(r#"{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s1"}}"#) else {
+            panic!("cancel goes on to the agent")
+        };
+        assert_eq!(serde_json::from_str::<Value>(&lines[0]).unwrap()["params"]["update"]["status"], "failed");
+        assert_eq!(answer.try_recv().unwrap(), PermissionAnswer::Reject);
+        // 取消的回答也算没同意；agent 自己的请求的回答照转
+        let (fourth, mut answer) = ask("t");
+        relay.ask(fourth);
+        assert!(matches!(relay.client(r#"{"jsonrpc":"2.0","id":"retainpdf-control-3","result":{"outcome":{"outcome":"cancelled"}}}"#), ClientMessage::Answered(_)));
+        assert_eq!(answer.try_recv().unwrap(), PermissionAnswer::Reject);
+        assert!(matches!(relay.client(r#"{"jsonrpc":"2.0","id":5,"result":{"outcome":{"outcome":"selected","optionId":"x"}}}"#), ClientMessage::Forward(ref lines) if lines.is_empty()));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_bridge_sends_the_ask_to_the_client_and_drops_pending_asks_when_it_ends() {
+        let (to_bridge, incoming) = mpsc::channel(8);
+        let (outgoing, mut from_bridge) = mpsc::channel(8);
+        let (asks_tx, asks) = mpsc::channel(8);
+        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], cwd: None, scratch_dir: None };
+        let task = tokio::spawn(run_bridge_with_asks(process, SessionDefaults::default(), incoming, outgoing, Some(asks)));
+        to_bridge.send(r#"{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"s9","prompt":[]}}"#.into()).await.unwrap();
+        let BridgeOut::Text(_echo) = from_bridge.recv().await.unwrap() else { panic!("expected text") };
+        let (pending, answer) = ask("改第 1 页的译文");
+        asks_tx.send(pending).await.unwrap();
+        let BridgeOut::Text(card) = from_bridge.recv().await.unwrap() else { panic!("expected text") };
+        assert_eq!(serde_json::from_str::<Value>(&card).unwrap()["params"]["sessionId"], "s9");
+        let BridgeOut::Text(request) = from_bridge.recv().await.unwrap() else { panic!("expected text") };
+        assert_eq!(serde_json::from_str::<Value>(&request).unwrap()["method"], "session/request_permission");
+        drop(to_bridge);
+        tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
+        // 连接断了：等着的确认当没同意（通道丢了）
+        assert!(answer.await.is_err());
     }
 
     #[test]

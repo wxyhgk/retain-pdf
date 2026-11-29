@@ -366,6 +366,9 @@ pub struct PatchAskSettingsInput {
     /// 「让 AI 使用记忆」总开关。
     #[serde(default)]
     pub memory_enabled: Option<bool>,
+    /// 「改译文前问我」：AI 经控制树改译文时先问用户（2026-11-29，默认开）。
+    #[serde(default)]
+    pub confirm_agent_edits: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

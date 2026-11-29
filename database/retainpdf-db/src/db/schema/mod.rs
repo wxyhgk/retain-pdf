@@ -83,6 +83,7 @@ const APPLIED_CHECKS: &[(i64, &str)] = &[
     (44, "SELECT COUNT(*) FROM pragma_table_info('ask_conversation_messages') WHERE name = 'session_id'"),
     (45, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'ask_main_archive_before_document_delete'"),
     (46, "SELECT COUNT(*) FROM pragma_table_info('ask_conversation_messages') WHERE name = 'extra_selections_json'"),
+    (47, "SELECT COUNT(*) FROM pragma_table_info('ask_settings') WHERE name = 'confirm_agent_edits'"),
 ];
 
 /// 从这个版本起不再补 `LEGACY_COLUMNS`（v33 删了其中的 `jobs.runtime_json`）。

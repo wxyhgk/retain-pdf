@@ -13,9 +13,9 @@ use crate::error::AppError;
 use crate::models::api::ApiResponse;
 use crate::routes::common::{build_acp_config, run_job_query, websocket_origin_allowed, ApiPath, ApiQuery};
 use crate::services::providers::{
-    agents_view, ask_job_id, is_builtin_agent, prepare_agent, run_bridge, AcpConnectQuery, AgentProcess, AgentsView,
-    AskBook, BridgeOut, SessionDefaults, install_agent as start_agent_install, AgentView, InstallState,
-    BUILTIN_AGENT_ID,
+    agents_view, ask_job_id, attach_control_session, is_builtin_agent, prepare_agent, run_bridge_with_asks, AcpConnectQuery,
+    AgentProcess, AgentsView, AskBook, BridgeOut, ControlKeep, ControlSession, PermissionAsk, SessionDefaults,
+    install_agent as start_agent_install, AgentView, InstallState, BUILTIN_AGENT_ID,
 };
 use crate::AppState;
 
@@ -61,10 +61,10 @@ pub async fn acp_socket(
         return Err(AppError::forbidden("origin is not allowed"));
     }
     let config = build_acp_config(&state);
-    // 自带 agent（retainpdf、retainpdf-pi）读哪本书：`?job_id=`（阅读页的任务，合并阅读的虚拟任务也行）。没有这个任务 404；
-    // 多用户下归属由 enforce_access 按查询串里的 job_id 核过了。本机 agent 不看它。
+    // 读哪本书：`?job_id=`（阅读页的任务，合并阅读的虚拟任务也行）。没有这个任务 404；多用户下归属由 enforce_access 按查询串里的
+    // job_id 核过了。自带 agent（retainpdf、retainpdf-pi）拿它读书；2026-11-29 起所有 agent 的控制会话都绑它（AI 控制树的 /book）。
     let book = match ask_job_id(&query)? {
-        Some(job_id) if is_builtin_agent(&agent_id) => {
+        Some(job_id) => {
             let lookup = job_id.clone();
             let document_id = run_job_query(&state, format!("ask-book:{job_id}"), move |jobs| {
                 jobs.ask_book_document_id(&lookup)
@@ -72,21 +72,43 @@ pub async fn acp_socket(
             .await?;
             Some(AskBook { job_id, document_id })
         }
-        _ => None,
+        None => None,
     };
-    let (process, defaults) = prepare_agent(&config, &agent_id, &headers, &query, book.as_ref())?;
+    let builtin_book = book.as_ref().filter(|_| is_builtin_agent(&agent_id));
+    let (mut process, mut defaults) = prepare_agent(&config, &agent_id, &headers, &query, builtin_book)?;
+    // AI 控制树的控制会话：这条连接的 agent、书、对话；令牌交给 agent（环境变量、retainpdf mcp），连接断了作废
+    let registration = state.control_sessions.register(ControlSession {
+        agent_id: agent_id.clone(),
+        job_id: book.as_ref().map(|book| book.job_id.clone()),
+        document_id: book.as_ref().and_then(|book| book.document_id.clone()),
+        conversation_id: Some(query.conversation_id.trim().to_string()).filter(|id| valid_conversation_id(id)),
+    });
+    let (token, asks, keep) = registration.split();
+    attach_control_session(&mut process, &mut defaults, &token);
     tracing::info!(agent = %agent_id, program = %process.program.display(), book = book.is_some(), "acp bridge: connecting");
     Ok(upgrade
         .max_message_size(MAX_MESSAGE_BYTES)
         .max_frame_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| relay(socket, process, defaults)))
+        .on_upgrade(move |socket| relay(socket, process, defaults, asks, keep)))
 }
 
-async fn relay(socket: WebSocket, process: AgentProcess, defaults: SessionDefaults) {
+/// 对话编号只认字母、数字和 `-_.:`（和别处的编号一样），别的当没给。
+fn valid_conversation_id(id: &str) -> bool {
+    (1..=200).contains(&id.len()) && id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | ':'))
+}
+
+async fn relay(
+    socket: WebSocket,
+    process: AgentProcess,
+    defaults: SessionDefaults,
+    asks: mpsc::Receiver<PermissionAsk>,
+    keep: ControlKeep,
+) {
+    let _keep = keep;
     let (mut sink, mut stream) = socket.split();
     let (to_bridge, incoming) = mpsc::channel::<String>(64);
     let (outgoing, mut from_bridge) = mpsc::channel::<BridgeOut>(64);
-    let bridge = tokio::spawn(run_bridge(process, defaults, incoming, outgoing));
+    let bridge = tokio::spawn(run_bridge_with_asks(process, defaults, incoming, outgoing, Some(asks)));
     let reader = async move {
         while let Some(Ok(message)) = stream.next().await {
             match message {

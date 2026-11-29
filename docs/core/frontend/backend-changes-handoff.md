@@ -12,6 +12,18 @@
 
 ---
 
+## AI 控制树第一期：改译文的确认卡片、「改译文前问我」（feat/ai-control-tree）
+
+2026-11-29，只增不改，见 [AI 控制树](../../api/16-AI/03-AI控制树.md)，方案 [AI 控制树](../../ops/planning/reader-ask/20261129-AI控制树.md)、
+[用户定：AI 控制树](../../ops/planning/reader-ask/20261129-用户定：AI控制树.md)。第一期只有后端，三类 agent 还没换成新工具，下面几处等第二期 agent 换过来才会用到，可以先接。
+契约 `ask-conversations.v1` 的 `AskSettingsRecord`、`PatchAskSettingsInput` 加了 `confirm_agent_edits`（可选键，后端每次都回）。
+
+| 文件 | 现在 | 要改成 |
+|---|---|---|
+| `frontend/web/src/features/reader/domain/ask-port.ts` 的 `openSession` | 本机 agent 连桥时不带 `job_id`（「本机 agent 走 retainpdf mcp，不用」） | 本机 agent 也带 `?job_id=`（和自带的一样，`merged-…` 也照传）：桥按它给这条连接的控制会话绑书，本机 agent 才读得到正在读的书。`conversation_id` 也可以一起带（记忆的出处） |
+| `frontend/packages/ask/src/acp/permissions.ts` 和画工具卡片的地方 | 许可请求按 `toolCallId` 画在已有的工具卡片上 | 桥替控制树问用户时，先发一条 `session/update` 的 `tool_call`（`toolCallId` 是 `retainpdf-control-N`，`kind: edit`，`content` 是 `diff`：`path` 写块编号、`oldText` 旧译文、`newText` 新译文），再发 `session/request_permission` 问它，所以按现在的写法会画在这张卡片上；请确认 diff 内容画得出来。三个选项 `allow_once`「改」、`allow_always`「以后都不用问」、`reject_once`「不改」，回答照常回（`{outcome: {outcome: "selected", optionId}}`），桥自己收、不转给 agent，之后补一条 `tool_call_update`（`completed` / `failed`） |
+| 提问设置（记忆面板旁边，`ask-conversations-port.ts` 的 `settings` / `setEnabled`） | 只有「让 AI 使用记忆」 | 加一个开关「改译文前问我」：`GET /ai/ask-settings` 的 `confirm_agent_edits`，改用 `PATCH {"confirm_agent_edits": bool}`。用户点了「以后都不用问」后端会把它关掉，设置里要能再打开。`frontend/web/src/platform/mock/ask-conversations.ts` 的假设置可以补上这个键 |
+
 ## 译文 PDF 的正文细一档（feat/pdf-font-weight-300）
 
 2026-11-28，用户看了 400/380/360/340/300 的样张定 300。只改下载的译文 PDF：正文用思源宋体可变字体切出的 300 静态实例

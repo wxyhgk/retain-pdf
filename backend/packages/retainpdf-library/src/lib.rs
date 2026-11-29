@@ -5,6 +5,7 @@
 
 mod api;
 
+mod ai_control;
 mod ask_compactions;
 mod ask_conversations;
 mod ask_memories;
@@ -41,6 +42,12 @@ pub use api::{
     document_translation_versions, patch_document_translation_version, set_document_translation_version,
     DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput,
     TranslationVersionView, TranslationVersionsQuery, TranslationVersionsView,
+};
+pub use ai_control::{
+    audit as audit_ai_control, control_invoke_view, control_list_view, control_read_view, control_revise_rejected,
+    control_revise_result, control_tools_view, control_write_view, ControlCaller, ControlImageView, ControlInvoke,
+    ControlInvokeInput, ControlPathInput, ControlResultView, ControlReviseRequest, ControlToolView, ControlToolsView,
+    ControlTurnInput, ControlWriteInput,
 };
 pub use ask_compactions::{create_ask_compaction_view, list_ask_compactions_view, AskSummarizer};
 pub use ask_conversations::{

@@ -15,6 +15,7 @@
 //! 自带的有两个（2026-11-26）：`retainpdf`（Python `retainpdf_ask_agent`）和 `retainpdf-pi`（pi-acp + pi + 我们的扩展，
 //! 见 [`pi`]，方案 docs/ops/planning/reader-ask/20261126-RetainPDF加pi.md）。两个都用设置里的模型，握手参数一样。
 mod bridge;
+mod control;
 mod gate;
 mod install;
 mod openui;
@@ -29,7 +30,12 @@ use axum::http::HeaderMap;
 use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
-pub use bridge::{run_bridge, AgentProcess, BridgeOut, SessionDefaults, CLOSE_AGENT_ENDED};
+pub use bridge::{run_bridge, run_bridge_with_asks, AgentProcess, BridgeOut, SessionDefaults, CLOSE_AGENT_ENDED};
+pub use control::{
+    attach_control_session, ControlKeep, ControlRegistration, ControlSession, ControlSessions, PermissionAnswer, PermissionAsk,
+    CONTROL_SESSION_ENV,
+    CONTROL_SESSION_HEADER,
+};
 pub use install::{AgentInstallView, InstallMethod, InstallState, AGENTS_DIR_NAME, DEFAULT_INSTALL_ENV, NODE_DIR_ENV};
 pub use openui::{default_openui_check_dir, default_openui_dir, NODE_BIN_ENV, OPENUI_CHECK_DIR_ENV, OPENUI_DIR_ENV};
 pub use pi::{remove_pi_sessions, PiSessionsRemoved, PI_AGENT_ID};

@@ -152,10 +152,22 @@ fn editing_and_deleting_keep_the_row_and_undo_restores_the_replaced_one() {
 #[test]
 fn the_memory_switch_defaults_to_on_and_is_saved() {
     let (root, db) = fixture("settings");
-    assert_eq!(db.ask_settings().unwrap(), AskSettingsRecord { memory_enabled: true, updated_at: None });
+    assert_eq!(db.ask_settings().unwrap(), AskSettingsRecord { memory_enabled: true, confirm_agent_edits: true, updated_at: None });
     let off = db.set_ask_memory_enabled(false).unwrap();
     assert!(!off.memory_enabled && off.updated_at.is_some());
     assert!(!db.ask_settings().unwrap().memory_enabled);
     assert!(db.set_ask_memory_enabled(true).unwrap().memory_enabled);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// 「改译文前问我」（v47，2026-11-29）：默认开，和记忆开关各管各的。
+#[test]
+fn the_confirm_switch_defaults_to_on_and_is_independent() {
+    let (root, db) = fixture("confirm-settings");
+    let off = db.set_ask_confirm_agent_edits(false).unwrap();
+    assert!(!off.confirm_agent_edits && off.memory_enabled && off.updated_at.is_some());
+    let memory_off = db.set_ask_memory_enabled(false).unwrap();
+    assert!(!memory_off.confirm_agent_edits && !memory_off.memory_enabled);
+    assert!(db.set_ask_confirm_agent_edits(true).unwrap().confirm_agent_edits);
     let _ = std::fs::remove_dir_all(root);
 }
