@@ -85,7 +85,7 @@ export type AskWindowProps = {
         files: readonly File[];
     } | null;
     /** 回答底下宿主加的动作（阅读页：「改这段译文」），只出在问题带着出处、宿主认这处的回答下面。 */
-    answerAction?: AskAnswerAction;
+    answerAction?: AskAnswerAction | readonly AskAnswerAction[];
     /** 窗口摆法变了（贴右边时宽多少）：宿主据此给书页让出右边（不盖字）。 */
     onLayout?: (layout: {
         mode: AskWindowMode;

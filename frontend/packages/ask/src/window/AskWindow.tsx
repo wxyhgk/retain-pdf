@@ -127,7 +127,7 @@ export type AskWindowProps = {
   /** 宿主从外面塞进来的附件（框选截图）：id 变了就加进输入框。 */
   attachRequest?: { id: number; files: readonly File[] } | null;
   /** 回答底下宿主加的动作（阅读页：「改这段译文」），只出在问题带着出处、宿主认这处的回答下面。 */
-  answerAction?: AskAnswerAction;
+  answerAction?: AskAnswerAction | readonly AskAnswerAction[]; // 回答底下宿主加的动作（「改这段译文」「存成笔记」……）
   /** 窗口摆法变了（贴右边时宽多少）：宿主据此给书页让出右边（不盖字）。 */
   onLayout?: (layout: { mode: AskWindowMode; width: number }) => void;
   /** 宿主右边停了别的东西（阅读页的 Markdown 面板）：变成 true 的那一下，贴右边的窗口变回浮动。 */

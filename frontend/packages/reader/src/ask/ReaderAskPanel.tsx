@@ -41,6 +41,8 @@ export type ReaderAskPanelProps = {
   dockTaken?: boolean;
   /** 阅读页右边停靠栏里放面板的元素：贴右边时提问窗画进去。 */
   dockHost?: HTMLElement | null;
+  /** 回答底下另外加的动作（「存成笔记」）。 */
+  extraAnswerActions?: readonly AskAnswerAction[];
   /** 点书页上的「?」：滚到主对话里的那一问。 */
   focusMessage?: { id: string; serial: number } | null;
   /** 已经带着一段时又点了「提问」：换成新的这段，还是再加上它。 */
@@ -66,7 +68,7 @@ function SideBar({ ask }: { ask: AskState }): ReactElement | null {
   );
 }
 
-export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null, contextOffer = null, focusMessage = null }: ReaderAskPanelProps): ReactElement {
+export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null, contextOffer = null, focusMessage = null, extraAnswerActions }: ReaderAskPanelProps): ReactElement {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const conversation = ask.view.conversation;
   const bound = legacy ? null : conversation ? { id: conversation.conversation_id, documentId: book.documentId } : null;
@@ -174,7 +176,7 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       dockTaken={dockTaken}
         dockInsets={READER_DOCK_INSETS}
         dockHost={dockHost}
-      answerAction={answerAction}
+      answerAction={extraAnswerActions?.length ? [...(answerAction ? [answerAction] : []), ...extraAnswerActions] : answerAction}
       attachTools={attachTools}
       attachRequest={attachRequest}
       contextOffer={contextOffer}

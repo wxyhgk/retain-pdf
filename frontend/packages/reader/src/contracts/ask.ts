@@ -38,6 +38,8 @@ export type ReaderAskPort = {
   memories?: ReaderAskMemoriesPort | null;
   /** 用户的术语表：记忆面板里「这本书」的术语能加进去（2026-11-27）。不给就没有这个按钮。 */
   glossaries?: ReaderAskGlossaryPort | null;
+  /** 阅读页笔记（2026-11-29 用户定存库）：钉在书页一处的 Markdown，AI 回答「存成笔记」、右键「在这里记一笔」。宿主不给就没有笔记。 */
+  notes?: ReaderNotesPort | null;
 };
 
 /** 用户自己的术语表（契约 glossaries.v1）：翻译时选了这张表才用上。 */
@@ -134,4 +136,33 @@ export type ReaderAskAnchor = {
   section: string;
   /** 页内位置（占整页的比例），画「?」用。 */
   point: { x: number; y: number } | null;
+};
+
+/** 笔记钉在书上哪儿：页、栏（译文时带版本）、块（可空）、页内的点（占整页的比例，可空）、选的字（可空）。 */
+export type ReaderNoteAnchor = {
+  page: number;
+  pane: "source" | "translated";
+  translationVersion?: string | null;
+  itemId?: string | null;
+  point?: { x: number; y: number } | null;
+  selectedText?: string;
+};
+
+/** 一条笔记：正文 Markdown；从 AI 回答存的带来源（对话、那一问的库里编号），自己记的没有。 */
+export type ReaderNote = {
+  id: string;
+  documentId: string;
+  anchor: ReaderNoteAnchor;
+  body: string;
+  source?: { conversationId: string; messageId: string } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** 笔记存库（后端接口到了以前，网页只有演示模式给）。 */
+export type ReaderNotesPort = {
+  list: (documentId: string) => Promise<ReaderNote[]>;
+  create: (input: { documentId: string; anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"] }) => Promise<ReaderNote>;
+  update: (noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor }) => Promise<ReaderNote>;
+  remove: (noteId: string) => Promise<void>;
 };

@@ -36,6 +36,8 @@ export declare function useAskConversation({ port, book, onAppended }: {
     close: () => void;
     loadEarlier: () => Promise<void>;
     locate: (storedId: string) => Promise<string | null>;
+    /** 窗口里的消息编号 → 库里的编号（存笔记记来源用）；不认得是 null。 */
+    storedIdOf: (windowId: string | undefined) => string | null;
     onTurn: (turn: AskTurnRecord) => void;
     rewrite: (windowId: string) => Promise<import("@retainpdf/contracts/ask-conversations").AskSelectionRecord>;
     fork: (message: {

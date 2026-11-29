@@ -299,6 +299,8 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     close: useCallback(() => setVisible(false), []),
     loadEarlier,
     locate,
+    /** 窗口里的消息编号 → 库里的编号（存笔记记来源用）；不认得是 null。 */
+    storedIdOf: resolveId,
     onTurn,
     rewrite,
     fork,

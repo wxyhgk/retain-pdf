@@ -1,0 +1,268 @@
+/* 阅读页笔记（src/ask/notes/，2026-11-29）：书页右边白边里的便签、点开的浮卡、存好以后浮的一句、底栏「笔记」的列表。
+ * 和左边白边的「?」（ask-marks.css）分两边。 */
+.reader-note-pins {
+  position: absolute;
+  z-index: 7;
+  inset: 0 0 0 auto;
+  width: 0;
+  pointer-events: none;
+}
+
+.reader-note-pin-slot {
+  position: absolute;
+  right: 4px;
+  transform: translateY(-50%);
+}
+
+.reader-note-pin-slot[data-open="true"] {
+  z-index: 2;
+}
+
+.reader-note-pin {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--warn) 14%, var(--paper));
+  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
+  pointer-events: auto;
+  cursor: var(--cursor-pointer, pointer);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease;
+  animation: reader-note-pin-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reader-note-pin:hover,
+.reader-note-pin[aria-expanded="true"] {
+  transform: scale(1.12);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+.reader-note-pin[data-draft="true"] {
+  border-style: dashed;
+}
+
+@keyframes reader-note-pin-in {
+  from { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+}
+
+/* 浮卡：从便签往左长出来，压在书页上。 */
+.reader-note-card {
+  position: absolute;
+  top: -6px;
+  right: 30px;
+  display: grid;
+  gap: 8px;
+  width: min(320px, 70vw);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-lg, 12px);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent);
+  font-size: var(--ui-text-sm, 13px);
+  pointer-events: auto;
+  cursor: auto;
+  transform-origin: top right;
+  animation: reader-note-card-in 240ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes reader-note-card-in {
+  from { opacity: 0; transform: translateX(6px) scale(0.94); }
+}
+
+.reader-note-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.reader-note-head > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-note-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-note-icon:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.reader-note-body {
+  max-height: 260px;
+  overflow: auto;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.reader-note-body > :first-child { margin-top: 0; }
+.reader-note-body > :last-child { margin-bottom: 0; }
+
+.reader-note-body h1,
+.reader-note-body h2,
+.reader-note-body h3,
+.reader-note-body h4 {
+  margin: 0.4em 0 0.3em;
+  font-size: var(--ui-text-md, 14px);
+  font-weight: 650;
+}
+
+.reader-note-body p {
+  margin: 0.35em 0;
+}
+
+/* 行内公式跟着字走，不单独占一行（MathJax 的容器默认是块）。 */
+.reader-note-body .reader-md-math-inline,
+.reader-note-body .reader-md-math-inline mjx-container {
+  display: inline-block;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.reader-note-body .reader-md-math-display {
+  margin: 0.5em 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.reader-note-edit {
+  display: grid;
+  gap: 8px;
+}
+
+.reader-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.reader-note-spacer {
+  flex: 1;
+}
+
+.reader-note-confirm {
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.reader-note-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+/* 存好以后底下居中浮一句（「存成笔记 · 第 N 页 · 看一眼」）。 */
+.reader-note-saved {
+  position: fixed;
+  bottom: calc(var(--reader-float-bottom-room, 56px) + 12px);
+  left: 50%;
+  z-index: calc(var(--z-hud, 36) + 12);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+  color: var(--paper);
+  font-size: var(--ui-text-sm, 12px);
+  transform: translateX(-50%);
+  animation: reader-note-saved-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reader-note-saved[data-tone="error"] {
+  background: var(--danger);
+}
+
+.reader-note-saved-show {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+  color: var(--paper);
+  font-size: var(--ui-text-xs, 11px);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+@keyframes reader-note-saved-in {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
+}
+
+/* 底栏「笔记」点开的列表。 */
+.reader-notes-list {
+  display: grid;
+  gap: 1px;
+  width: 280px;
+  max-height: 360px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+
+.reader-notes-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-notes-row:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.reader-notes-page {
+  flex: none;
+  min-width: 2em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-notes-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-notes-empty {
+  width: 240px;
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-note-pin,
+  .reader-note-card,
+  .reader-note-saved { animation: none; transition: none; }
+}

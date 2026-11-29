@@ -5,6 +5,7 @@ import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import type { AskMark } from "./ReaderAskMarks.js";
+import type { ReaderNote } from "../contracts/ask.js";
 export declare function useReaderAsk({ port, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, }: {
     port: ReaderAskPort | null;
     documentId: string;
@@ -47,6 +48,22 @@ export declare function useReaderAsk({ port, documentId, jobId, versionId, regio
     showing: boolean;
     reserveRight: number;
     enabled: boolean;
+    notes: {
+        enabled: boolean;
+        notes: ReaderNote[];
+        open: import("./notes/use-reader-notes.js").OpenNote;
+        setOpen: import("react").Dispatch<import("react").SetStateAction<import("./notes/use-reader-notes.js").OpenNote>>;
+        draft: import("../contracts/ask.js").ReaderNoteAnchor;
+        error: string;
+        setError: import("react").Dispatch<import("react").SetStateAction<string>>;
+        create: (anchor: import("../contracts/ask.js").ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => Promise<ReaderNote>;
+        save: (noteId: string, body: string) => Promise<void>;
+        remove: (noteId: string) => Promise<void>;
+        startDraft: (anchor: import("../contracts/ask.js").ReaderNoteAnchor) => void;
+        close: () => void;
+    };
+    showNote: (note: ReaderNote) => void;
+    backToConversation: (note: ReaderNote) => any;
 };
 /** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
 export declare function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean;

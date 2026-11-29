@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ContentBlock, RequestPermissionRequest, RequestPermissionResponse, SessionUpdate, StopReason } from "@agentclientprotocol/sdk";
 /** 能用的 agent（RetainPDF 自带的、本机装了的 Claude Code / Codex / pi …）。 */
 export type AskAgent = {
@@ -111,10 +112,14 @@ export type AskAttachTool = {
 export type AskAnswerAction = {
     label: string;
     title: string;
+    /** 按钮上的图标；不给是一支笔（「改这段译文」）。 */
+    icon?: ReactNode;
     available: (context: AskMessageContext) => boolean;
+    /** questionId：这条回答的问题在窗口里的消息编号（宿主拿去找库里的编号，「回到对话」用）。 */
     run: (context: AskMessageContext, answer: {
         text: string;
         selection: string;
+        questionId?: string;
     }) => void;
 };
 /** 存下来的一条问答：问题，或者回答（带思考和用量）。宿主拿去存、下次原样交回来。 */

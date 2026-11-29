@@ -62,6 +62,7 @@
 @import "./ask-host.css" layer(pages);
 @import "../../ask/styles/ask.css" layer(pages);
 @import "./ask-marks.css" layer(pages);
+@import "./ask-notes.css" layer(pages);
 @import "./ask-memory.css" layer(pages);
 @import "./doc-theme.css" layer(pages);
 /* Markdown 悬浮预览（含 MathJax） */
