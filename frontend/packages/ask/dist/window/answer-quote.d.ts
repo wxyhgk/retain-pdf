@@ -32,7 +32,10 @@ export declare function AnswerQuoteProvider({ value, children }: {
 }): ReactElement;
 /** 输入框上面：「引用回答 · 37 字」，点开看那段，× 去掉。 */
 export declare function AnswerQuoteBar(): ReactElement | null;
-/** 输入框上面的两条：引用的回答、书上的出处。 */
+/**
+ * 输入框上面：引用的回答、书上的出处（胶囊，放得下就并排一行，点开看的那段才占一整行），又选了一处的「换成 / 再加」，常问（一行，放不下横着滑）。
+ * 2026-11-29 收紧：以前四样一层层竖着叠，小窗里输入区能占掉半个窗口。
+ */
 export declare function ComposerBars(): ReactElement;
 /** 问题气泡里的字：开头的引用画成引用框。 */
 export declare function UserText({ text }: {

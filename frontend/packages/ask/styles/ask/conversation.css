@@ -395,3 +395,59 @@
   overflow-y: hidden;
   padding: 2px 0;
 }
+
+/* 输入框上面那几样（answer-quote.tsx 的 ComposerBars，2026-11-29 收紧）：引用、出处是胶囊，放得下就并排；点开看那段时那一个占整行；
+ * 「换成 / 再加」占一行；常问一行不折，放不下横着滑。全空时这一块不占地方。 */
+.ask-composer-bars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.ask-composer-bars:not(:empty) {
+  margin: 0 0 6px;
+}
+
+.ask-composer-bars > .ask-pending {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ask-composer-bars > .ask-pending[data-open="1"],
+.ask-composer-bars > .ask-offer,
+.ask-composer-bars > .ask-pending-starters {
+  flex: 1 1 100%;
+}
+
+.ask-composer-bars > .ask-offer,
+.ask-composer-bars > .ask-pending-starters {
+  margin: 0;
+}
+
+.ask-composer-bars > .ask-pending-starters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ask-composer-bars > .ask-pending-starters > .ask-starter {
+  flex: none;
+}
+
+/* 宿主让窗口滚到的那一问（focus-message.ts，书页上点「?」进来，2026-11-29）：底色亮一下再退掉。 */
+[data-ask-flash] {
+  border-radius: var(--ui-radius-md, 8px);
+  animation: ask-flash 1600ms ease-out;
+}
+
+@keyframes ask-flash {
+  0%, 25% { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+  100% { background: transparent; box-shadow: 0 0 0 4px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ask-flash] { animation: none; outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+}

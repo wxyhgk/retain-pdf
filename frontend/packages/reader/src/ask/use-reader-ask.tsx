@@ -4,7 +4,7 @@
 // - 提问窗（ReaderAskPanel，第一次提问才加载）。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { FileImage } from "lucide-react";
-import type { AskAttachTool } from "@retainpdf/ask";
+import type { AskAttachTool, AskContextOffer } from "@retainpdf/ask";
 
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
 import type { ReaderMenuContext, ReaderMenuItem } from "../extensions/types.js";
@@ -17,7 +17,7 @@ import { isEditableReaderBlock } from "../shared/data/block-edit.js";
 import { buildAskAnchor, selectedPageText } from "./anchor.js";
 import { ReaderAskCrop, type AskCropResult } from "./ReaderAskCrop.js";
 import type { AskMark } from "./ReaderAskMarks.js";
-import { useAskConversation } from "./use-ask-conversation.js";
+import { MAX_EXTRAS, useAskConversation } from "./use-ask-conversation.js";
 import { useAskMarks } from "./use-ask-marks.js";
 
 const ReaderAskPanel = lazy(() => import("./ReaderAskPanel.js"));
@@ -102,10 +102,40 @@ export function useReaderAsk({
     return anchorAt(picked.element, picked.rect.left + picked.rect.width / 2, picked.rect.top + picked.rect.height / 2, picked.text);
   }, [anchorAt]);
 
+  // 窗口开着、已经带着一段时又点了「提问 / 问这段 / ?」：不直接换掉，输入框上面问「换成这段 / 再加一段」（2026-11-29 接回来；
+  // 11-28 拿掉的是选字时自动塞，这里只认用户自己点的）。同一段再点一次不问。
+  const [offer, setOffer] = useState<ReaderAskAnchor | null>(null);
+  // 点书页上的「?」要滚到的那一问（窗口里的消息编号）；serial 让同一问再点也滚。
+  const [focus, setFocus] = useState<{ id: string; serial: number } | null>(null);
+  const live = useRef({ visible: ask.visible, pending: ask.pending, legacy });
+  live.current = { visible: ask.visible, pending: ask.pending, legacy };
   const openAsk = useCallback((anchor: ReaderAskAnchor) => {
+    const { visible, pending, legacy: viewingLegacy } = live.current;
+    if (visible && !viewingLegacy && pending && !sameSpot(pending, anchor)) {
+      setOffer(anchor);
+      return;
+    }
+    setOffer(null);
     setLegacy(null);
     ask.ask(anchor);
   }, [ask.ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ask.pending || !ask.visible) setOffer(null);
+  }, [ask.pending, ask.visible]);
+  const contextOffer = useMemo<AskContextOffer | null>(() => (offer ? {
+    label: offerLabel(offer),
+    replace: () => {
+      setOffer(null);
+      ask.setPending(offer);
+    },
+    ...(ask.extras.length < MAX_EXTRAS ? {
+      add: () => {
+        setOffer(null);
+        ask.addExtra(offer);
+      },
+    } : {}),
+    dismiss: () => setOffer(null),
+  } : null), [offer, ask.extras.length, ask.setPending, ask.addExtra]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 选着书页上的字按 ? → 问这段。只在选着字时拦（不然 ? 照旧是快捷键帮助），捕获阶段先拿到、拦下帮助。
   useEffect(() => {
@@ -193,8 +223,11 @@ export function useReaderAsk({
       return;
     }
     setLegacy(null);
-    void ask.openMain();
-  }, [port, documentId, ask.openMain]); // eslint-disable-line react-hooks/exhaustive-deps
+    await ask.openMain();
+    // 主对话里的「?」：滚到当时那一问（2026-11-29，以前只是打开主对话）。
+    const found = mark.messageId ? await ask.locate(mark.messageId) : null;
+    if (found) setFocus((current) => ({ id: found, serial: (current?.serial || 0) + 1 }));
+  }, [port, documentId, ask.openMain, ask.locate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 右键菜单里的「在这里提问 / 问这段」：右键那一下就记下问的是哪儿（选着书页上的字就问这段）。 */
   const menuItems = useCallback((context: ReaderMenuContext): ReaderMenuItem[] => {
@@ -279,6 +312,8 @@ export function useReaderAsk({
         attachTools={attachTools}
         attachRequest={attachRequest}
         reading={readingPage > 0 ? { page: readingPage, pane: visibleMode === "translated" ? "translated" : "source" } : null}
+        contextOffer={contextOffer}
+        focusMessage={focus}
       />
     </Suspense>
   ) : null;
@@ -304,4 +339,15 @@ export function useReaderAsk({
   }, [showing, closeAsk, ask.openMain]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port) };
+}
+
+/** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
+export function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean {
+  return a.page === b.page && a.pane === b.pane && a.itemId === b.itemId && a.selection === b.selection;
+}
+
+/** 「换成这段 / 再加一段」那一行写的：第几页、选了多少字（没选字写那一块）。 */
+export function offerLabel(anchor: ReaderAskAnchor): string {
+  const size = [...anchor.selection].length;
+  return `第 ${anchor.page} 页 · ${size ? `${size} 字` : "这一块"}`;
 }

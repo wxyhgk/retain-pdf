@@ -79,7 +79,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     const page = await conversations.messages(conversation.conversation_id, { limit: PAGE, ...(beforeSeq ? { beforeSeq } : {}) });
     const records = [...page.messages, ...older];
     reloads.current += 1;
-    setView({
+    const next: AskConversationView = {
       conversation,
       main: main ?? conversation,
       records,
@@ -87,7 +87,10 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
       hasMore: page.has_more,
       key: `${conversation.conversation_id}:${reloads.current}`,
       initial: recordsToMessages(records, page.compactions || [], bookRef.current.documentId),
-    });
+    };
+    // 马上记下（不等重画）：locate 接着往前读要看到这一页。
+    viewRef.current = next;
+    setView(next);
   }, [conversations]);
 
   const openMain = useCallback(async () => {
@@ -137,6 +140,17 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
       setLoading(false);
     }
   }, [load]);
+
+  /**
+   * 书页上点「?」进来：在主对话里找那一问（库里的编号），还没读到那么早就往前读（最多 20 页）。
+   * 返回它在窗口里的消息编号（这次刚问的两边编号不一样），找不到是 null。2026-11-29。
+   */
+  const locate = useCallback(async (storedId: string): Promise<string | null> => {
+    const has = () => viewRef.current.records.some((record) => record.message_id === storedId);
+    for (let round = 0; round < 20 && !has() && viewRef.current.hasMore; round += 1) await loadEarlier();
+    for (const [windowId, stored] of storedIds.current) if (stored === storedId) return windowId;
+    return has() ? storedId : null;
+  }, [loadEarlier]);
 
   const appendTurn = useCallback(async (turn: AskTurnRecord) => {
     const current = viewRef.current;
@@ -284,6 +298,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     ask,
     close: useCallback(() => setVisible(false), []),
     loadEarlier,
+    locate,
     onTurn,
     rewrite,
     fork,

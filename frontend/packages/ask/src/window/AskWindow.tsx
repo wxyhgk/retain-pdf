@@ -35,6 +35,8 @@ import {
 import { AskHeader } from "./AskHeader.js";
 import { AskAgentsContext, shortAgentName, type AskAgentsState } from "./agent-row.js";
 import { SwitchNote, useSwitchNote } from "./switch-note.js";
+import { useFocusMessage } from "./focus-message.js";
+import { useKatexStylesheet } from "./katex-link.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
 import type { AskWindowMode } from "./AskHeader.js";
 import { AskPageContext, type AskPageJump } from "./AskPageLink.js";
@@ -49,20 +51,6 @@ import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfte
 import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./answer-quote.js";
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
 import { useTurns } from "./use-turns.js";
-
-const KATEX_LINK_ID = "retainpdf-katex-css";
-
-/** KaTeX 的样式表（字体）由宿主给地址（桌面版离线也能用），打开窗口时插一个 <link>。 */
-function useKatexStylesheet(href: string | undefined) {
-  useEffect(() => {
-    if (typeof document === "undefined" || !href || document.getElementById(KATEX_LINK_ID)) return;
-    const link = document.createElement("link");
-    link.id = KATEX_LINK_ID;
-    link.rel = "stylesheet";
-    link.href = href;
-    document.head.appendChild(link);
-  }, [href]);
-}
 
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度）。 */
 function ComposerExtra(): ReactElement {
@@ -132,6 +120,7 @@ export type AskWindowProps = {
   katexStylesheetUrl?: string;
   /** 已经带着出处时宿主那边又选了一处（书页上新选的字）：输入框上面问换成它还是再加上它。 */
   contextOffer?: AskContextOffer | null;
+  focusMessage?: { id: string; serial: number } | null; // 滚到这条、闪一下（宿主的「?」点进来），serial 变了再滚
   /** 输入框那一行宿主加的「带上……」按钮（阅读页：带上这一页的截图）。 */
   attachTools?: readonly AskAttachTool[];
   /** 宿主从外面塞进来的附件（框选截图）：id 变了就加进输入框。 */
@@ -291,6 +280,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const { mode, rect } = layout;
   // 太宽的公式、表格：缩一点放得下就缩，再宽就横着滚、给一个「放大看」（wide-blocks.ts）。
   const wideBlocks = useWideBlocks(threadRoot);
+  useFocusMessage(threadRoot, props.focusMessage);
   const switchNote = useSwitchNote();
   const chooseAgent = useCallback((id: string) => {
     if (id !== live.current.agentId) {

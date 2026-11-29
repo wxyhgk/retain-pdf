@@ -129,11 +129,11 @@ test("选字的那一层接在书页区里：复制换成收拾过的字、松�
   assert.match(read("src/ask/use-reader-ask.tsx"), /inSelectionBar: anchor\.selection \? "提问" : undefined,/);
 });
 
-test("提问窗开着时选字不再悄悄带进提问（不听 selectionchange、不问「换成这段 / 再加一段」）；提问取的字也是收拾过的", () => {
+test("提问窗开着时选字不再悄悄带进提问（不听 selectionchange）；「换成这段 / 再加一段」只在用户自己点「提问 / 问这段 / ?」时问（11-29 接回）；提问取的字也是收拾过的", () => {
   const ask = read("src/ask/use-reader-ask.tsx");
   assert.doesNotMatch(ask.replace(/\/\/[^\n]*/g, ""), /selectionchange/, "又在听选字");
-  assert.doesNotMatch(ask, /contextOffer/);
-  assert.doesNotMatch(read("src/ask/ReaderAskPanel.tsx"), /contextOffer/);
+  assert.match(ask, /const openAsk = useCallback\(\(anchor: ReaderAskAnchor\) => \{\n    const \{ visible, pending, legacy: viewingLegacy \} = live\.current;\n    if \(visible && !viewingLegacy && pending && !sameSpot\(pending, anchor\)\) \{\n      setOffer\(anchor\);/, "只在 openAsk（用户点的）里问");
+  assert.equal((ask.match(/setOffer\(anchor\)/g) || []).length, 1, "别处不许塞 offer");
   // 2026-11-28 下午起和复制走同一份（pdf/page-selection.ts 的 selectionCleanText，HTML 页那两层也认）。
   assert.match(read("src/ask/anchor.ts"), /selectionCleanText\(selection\)/);
 });

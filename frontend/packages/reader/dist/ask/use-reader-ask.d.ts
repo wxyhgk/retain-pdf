@@ -1,5 +1,5 @@
 import { type ReactElement } from "react";
-import type { ReaderAskPort } from "../contracts/ask.js";
+import type { ReaderAskAnchor, ReaderAskPort } from "../contracts/ask.js";
 import type { ReaderMenuContext, ReaderMenuItem } from "../extensions/types.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
@@ -48,4 +48,8 @@ export declare function useReaderAsk({ port, documentId, jobId, versionId, regio
     reserveRight: number;
     enabled: boolean;
 };
+/** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
+export declare function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean;
+/** 「换成这段 / 再加一段」那一行写的：第几页、选了多少字（没选字写那一块）。 */
+export declare function offerLabel(anchor: ReaderAskAnchor): string;
 //# sourceMappingURL=use-reader-ask.d.ts.map

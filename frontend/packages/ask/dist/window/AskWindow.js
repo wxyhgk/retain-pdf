@@ -24,6 +24,8 @@ import { AskImageAttachmentAdapter, AskToolGroup, PermissionContext, PlanBlock, 
 import { AskHeader } from "./AskHeader.js";
 import { AskAgentsContext, shortAgentName } from "./agent-row.js";
 import { SwitchNote, useSwitchNote } from "./switch-note.js";
+import { useFocusMessage } from "./focus-message.js";
+import { useKatexStylesheet } from "./katex-link.js";
 import { AskPageContext } from "./AskPageLink.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort } from "./AskModelPicker.js";
@@ -36,19 +38,6 @@ import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfte
 import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./answer-quote.js";
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
 import { useTurns } from "./use-turns.js";
-const KATEX_LINK_ID = "retainpdf-katex-css";
-/** KaTeX 的样式表（字体）由宿主给地址（桌面版离线也能用），打开窗口时插一个 <link>。 */
-function useKatexStylesheet(href) {
-    useEffect(() => {
-        if (typeof document === "undefined" || !href || document.getElementById(KATEX_LINK_ID))
-            return;
-        const link = document.createElement("link");
-        link.id = KATEX_LINK_ID;
-        link.rel = "stylesheet";
-        link.href = href;
-        document.head.appendChild(link);
-    }, [href]);
-}
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度）。 */
 function ComposerExtra() {
     return (_jsxs(_Fragment, { children: [_jsx(AttachTools, {}), _jsx(AskAgentSettings, {})] }));
@@ -194,6 +183,7 @@ export default function AskWindow(props) {
     const { mode, rect } = layout;
     // 太宽的公式、表格：缩一点放得下就缩，再宽就横着滚、给一个「放大看」（wide-blocks.ts）。
     const wideBlocks = useWideBlocks(threadRoot);
+    useFocusMessage(threadRoot, props.focusMessage);
     const switchNote = useSwitchNote();
     const chooseAgent = useCallback((id) => {
         if (id !== live.current.agentId) {

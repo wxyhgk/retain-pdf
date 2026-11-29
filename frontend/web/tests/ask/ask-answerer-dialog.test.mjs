@@ -102,3 +102,27 @@ test("思考按钮几档的：点开在上方弹竖着的滑块（下面最弱�
   assert.deepEqual(calls.at(-1), ["thought_level", "off"]);
   await act(async () => root.unmount());
 });
+
+test("滚到某一条消息（书页上点「?」进来，2026-11-29）：找到就滚到中间、闪一下；刚换了消息找不到就下一帧再找", async () => {
+  const { useFocusMessage } = await import("../../../packages/ask/src/window/focus-message.ts");
+  const scrolled = [];
+  dom.window.HTMLElement.prototype.scrollIntoView = function scrollIntoView(options) { scrolled.push([this.getAttribute("data-message-id"), options.block]); };
+  globalThis.CSS = { escape: (value) => value };
+  function Probe({ focus, late }) {
+    const ref = React.useRef(null);
+    useFocusMessage(ref, focus);
+    return React.createElement("div", { ref }, React.createElement("div", { "data-message-id": "m1" }, "一"), late ? React.createElement("div", { "data-message-id": "m9" }, "九") : null);
+  }
+  const root = createRoot(document.getElementById("root"));
+  await act(async () => root.render(React.createElement(Probe, { focus: { id: "m1", serial: 1 } })));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  assert.deepEqual(scrolled, [["m1", "center"]]);
+  assert.ok(document.querySelector("[data-message-id='m1']").hasAttribute("data-ask-flash"), "闪一下");
+  await act(async () => root.render(React.createElement(Probe, { focus: { id: "m9", serial: 2 } })));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  assert.equal(scrolled.length, 1, "还没画出来：先不滚");
+  await act(async () => root.render(React.createElement(Probe, { focus: { id: "m9", serial: 2 }, late: true })));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 80)));
+  assert.deepEqual(scrolled.at(-1), ["m9", "center"], "画出来了就滚过去");
+  await act(async () => root.unmount());
+});
