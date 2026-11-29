@@ -122,6 +122,7 @@ const memories: AskMemoryRecord[] = [
   source_conversation_id: null, source_message_id: null, source_job_id: null, source_page: null, created_at: now(), updated_at: now(), deleted_at: null,
 }));
 let memoryEnabled = true;
+let confirmEdits = true;
 
 export const mockAskMemories: ReaderAskMemoriesPort = {
   list: async (query) => memories.filter((memory) => memory.status === "active"
@@ -149,10 +150,14 @@ export const mockAskMemories: ReaderAskMemoriesPort = {
     Object.assign(memory, { status: "deleted", deleted_at: now() });
     return memory;
   },
-  settings: async () => ({ memory_enabled: memoryEnabled, updated_at: null }),
+  settings: async () => ({ memory_enabled: memoryEnabled, confirm_agent_edits: confirmEdits, updated_at: null }),
   setEnabled: async (enabled) => {
     memoryEnabled = enabled;
-    return { memory_enabled: enabled, updated_at: now() };
+    return { memory_enabled: enabled, confirm_agent_edits: confirmEdits, updated_at: now() };
+  },
+  setConfirmEdits: async (on) => {
+    confirmEdits = on;
+    return { memory_enabled: memoryEnabled, confirm_agent_edits: on, updated_at: now() };
   },
 };
 

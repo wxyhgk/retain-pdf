@@ -172,7 +172,12 @@ async function openSession(
   const builtin = builtinAgentIds.has(agentId);
   if (!builtin) {
     // 本机 agent：认证走 api_key，模型、思考强度由它自己的 configOptions 管（窗口开了会话再设）。
-    return openAcpWebSocketSession(acpSocketUrl(apiBase(), agentId, frontendApiKey(), {}), handlers);
+    // 也带阅读页的任务编号（merged-… 照传）和对话编号（2026-11-29 后端 AI 控制树）：桥给这条连接的控制会话绑书，
+    // 本机 agent 才读得到正在读的这本（以前只能自己翻 data/jobs）；任务不存在桥回 404，和自带 agent 一样。
+    const bound: Record<string, string> = {};
+    if (jobId) bound.job_id = jobId;
+    if (conversationId) bound.conversation_id = conversationId;
+    return openAcpWebSocketSession(acpSocketUrl(apiBase(), agentId, frontendApiKey(), bound), handlers);
   }
   const connections = savedTranslationConnections();
   const connection = builtinConnection(connections, config, defaultConnection());
@@ -180,7 +185,7 @@ async function openSession(
   const extra = builtinModelQuery(connection);
   if (extra.missing || !connection) throw new Error(extra.missing || "设置里还没有配翻译模型");
   extra.query = { ...extra.query, credential_ref: await ensureAskCredential(connection) };
-  // 自带 agent 自己读书（read_pages / search_book / view_page）：带上阅读页的任务编号（merged-… 也照传）。本机 agent 走 retainpdf mcp，不用。
+  // 自带 agent 自己读书（read_pages / search_book / view_page）：带上阅读页的任务编号（merged-… 也照传）。
   if (jobId) extra.query = { ...extra.query, job_id: jobId };
   // 主对话 / 副对话的编号：自带 agent 开会话时自己取前文（记忆 + 摘要 + 最近几轮），记忆的出处也记它。
   if (conversationId) extra.query = { ...extra.query, conversation_id: conversationId };

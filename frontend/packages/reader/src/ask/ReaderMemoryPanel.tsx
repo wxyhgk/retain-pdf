@@ -155,6 +155,8 @@ export function ReaderMemoryPanel({ port, glossaries, documentId, open, onOpenCh
   const [query, setQuery] = useState("");
   const [memories, setMemories] = useState<AskMemoryRecord[] | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  // 「改译文前问我」：后端回的设置里有才画（2026-11-29 以前的后端没有这个键）；用户在确认卡片上点「以后都不用问」后端会把它关掉，这里能再打开。
+  const [confirmEdits, setConfirmEdits] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const bookScope = scope === "book" && documentId;
@@ -176,7 +178,10 @@ export function ReaderMemoryPanel({ port, glossaries, documentId, open, onOpenCh
     return () => clearTimeout(timer);
   }, [open, reload, query]);
   useEffect(() => {
-    if (open) port.settings().then((settings) => setEnabled(settings.memory_enabled), () => setEnabled(null));
+    if (open) port.settings().then((settings) => {
+      setEnabled(settings.memory_enabled);
+      setConfirmEdits(typeof settings.confirm_agent_edits === "boolean" ? settings.confirm_agent_edits : null);
+    }, () => setEnabled(null));
   }, [open, port]);
 
   const add = async () => {
@@ -192,7 +197,7 @@ export function ReaderMemoryPanel({ port, glossaries, documentId, open, onOpenCh
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="记忆" description="AI 回答时参考这些；是参考不是指令，和你当下说的冲突时以你说的为准。" className="reader-memory-sheet">
+    <Sheet open={open} onOpenChange={onOpenChange} title="记忆和设置" description="AI 回答时参考这些；是参考不是指令，和你当下说的冲突时以你说的为准。" className="reader-memory-sheet">
       <div className="reader-memory">
         <Checkbox
           label="让 AI 使用记忆"
@@ -205,6 +210,20 @@ export function ReaderMemoryPanel({ port, glossaries, documentId, open, onOpenCh
           }}
         />
         {enabled === false ? <p className="reader-memory-note">关着：AI 现在用不到这些记忆，也不会记新的。已经记下的照样能看、改、删。</p> : null}
+        {port.setConfirmEdits && confirmEdits !== null ? (
+          <>
+            <Checkbox
+              label="改译文前问我"
+              checked={confirmEdits}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setConfirmEdits(next);
+                port.setConfirmEdits?.(next).then((settings) => setConfirmEdits(settings.confirm_agent_edits ?? next), () => setConfirmEdits(!next));
+              }}
+            />
+            {confirmEdits === false ? <p className="reader-memory-note">关着：AI 改译文直接改，不再弹卡片问你。改过的照样记在修订历史里，能撤回。</p> : null}
+          </>
+        ) : null}
         <SegmentedControl
           label="哪一层"
           size="sm"

@@ -145,8 +145,8 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       title={<ReaderAskConversationMenu ask={ask} canArchive={main} canList={Boolean(port.conversations?.archived)} />}
       headerMenu={memories ? [{
         key: "memory",
-        label: "记忆",
-        hint: "AI 记住的关于你和这本书的事，能改、删、关掉",
+        label: "记忆和设置",
+        hint: "AI 记住的关于你和这本书的事，能改、删、关掉；改译文前问不问你",
         icon: <BookmarkCheck size={14} aria-hidden />,
         onSelect: () => setMemoryOpen(true),
       }] : undefined}

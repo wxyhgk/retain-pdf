@@ -64,7 +64,7 @@ export function createAskConversationsPort(connection: () => Promise<AskModelCon
   };
 }
 
-/** 记忆面板：列、加、改、删，「让 AI 使用记忆」开关（后端库里一行）。 */
+/** 记忆面板：列、加、改、删，「让 AI 使用记忆」「改译文前问我」两个开关（后端库里一行）。 */
 export const askMemoriesPort: ReaderAskMemoriesPort = {
   list: async (query) => (await listAskMemories(API_PREFIX, query)).memories || [],
   create: (input) => createAskMemory(API_PREFIX, input),
@@ -72,4 +72,5 @@ export const askMemoriesPort: ReaderAskMemoriesPort = {
   remove: (memoryId) => deleteAskMemory(API_PREFIX, memoryId),
   settings: () => getAskSettings(API_PREFIX),
   setEnabled: (enabled) => updateAskSettings(API_PREFIX, { memory_enabled: enabled }),
+  setConfirmEdits: (on) => updateAskSettings(API_PREFIX, { confirm_agent_edits: on }),
 };

@@ -1,4 +1,4 @@
-import type { PlanEntry, SessionUpdate } from "@agentclientprotocol/sdk";
+import type { PlanEntry, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
 import type { AskMemoryNotice } from "../contract.js";
 /** 部件的起止时刻（毫秒时间戳，assistant-ui 的 MessagePartTiming）：思考写「思考（N 秒）」、工具调用写用时都靠它。 */
 export type AskTiming = {
@@ -23,8 +23,17 @@ export type AskToolCall = {
         output: string;
         /** 「已记住」：自带 agent 的 remember 完成时 _meta.retainpdf.memory 给的那条记忆。 */
         memory?: AskMemoryNotice;
+        /** 改了什么（ACP 的 diff 内容）：后端控制树改译文时 path 是块编号，oldText、newText 是旧、新译文（2026-11-29）。 */
+        diffs?: AskEdit[];
     };
 };
+export type AskEdit = {
+    path: string;
+    oldText: string;
+    newText: string;
+};
+/** 工具调用内容里的 diff（没有是空的）。 */
+export declare function editsOf(content: readonly ToolCallContent[] | null | undefined): AskEdit[];
 export type AskPart = {
     type: "text";
     text: string;

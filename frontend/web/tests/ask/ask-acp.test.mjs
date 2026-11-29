@@ -348,3 +348,14 @@ test("改一条已发出的问 / 重新回答：落在已有位置上的问先�
   assert.equal(prompts.length, before);
   assert.match(out.at(-1).content[0].text, /改不了这一问：对话结束了/);
 });
+
+test("AI 改译文的 diff（2026-11-29 后端控制树）：tool_call 里的 diff 记进卡片（块编号、旧、新译文），后来的 completed 不带 diff 也留着", () => {
+  let turn = emptyTurn(0);
+  turn = applySessionUpdate(turn, { sessionUpdate: "tool_call", toolCallId: "retainpdf-control-1", title: "改译文", kind: "edit", status: "pending", content: [{ type: "diff", path: "p003-b0002", oldText: "旧的译文", newText: "新的译文" }] }, 1);
+  const card = () => turn.parts.find((part) => part.toolCallId === "retainpdf-control-1");
+  assert.deepEqual(card().artifact.diffs, [{ path: "p003-b0002", oldText: "旧的译文", newText: "新的译文" }]);
+  assert.equal(card().artifact.output, "改了 p003-b0002", "一行摘要照旧");
+  turn = applySessionUpdate(turn, { sessionUpdate: "tool_call_update", toolCallId: "retainpdf-control-1", status: "completed" }, 2);
+  assert.equal(card().artifact.status, "completed");
+  assert.equal(card().artifact.diffs.length, 1, "completed 不带 diff：留着先前的");
+});
