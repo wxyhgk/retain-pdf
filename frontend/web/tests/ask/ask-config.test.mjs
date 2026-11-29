@@ -276,3 +276,13 @@ test("后端 2026-11-27 的思考提示：_meta.retainpdf.usage.thinking 读进�
     dom.window.close();
   }
 });
+
+test("常问按带的东西换（2026-11-29）：有图先问图；带一段字讲讲、推式子，有原文和译文才问译文准不准；只带页码问这一页；最多三个", async () => {
+  const { startersFor } = await import("../../../packages/ask/src/window/blocks.tsx");
+  const texts = (pending, image = false) => startersFor(pending, image).map((starter) => starter.text);
+  assert.deepEqual(texts({ label: "第 3 页", quote: { source: "x", translated: "译" } }), ["讲讲这段", "式子怎么来的", "译文准不准"]);
+  assert.deepEqual(texts({ label: "第 3 页", quote: { source: "x" } }), ["讲讲这段", "式子怎么来的"], "只看原文、没译文：不问译文准不准");
+  assert.deepEqual(texts({ label: "第 3 页", quote: { source: "x", translated: "译" } }, true), ["图里是什么", "讲讲这段", "式子怎么来的"], "截了图：先问图，最多三个");
+  assert.deepEqual(texts({ label: "第 42 页", page: 42 }), ["讲讲这页", "这页的图表"], "只带页码");
+  assert.deepEqual(texts(null, true), ["图里是什么", "讲讲这页", "这页的图表"]);
+});

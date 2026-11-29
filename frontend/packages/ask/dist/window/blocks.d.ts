@@ -4,6 +4,7 @@
 import { type ComponentType, type PropsWithChildren, type ReactElement } from "react";
 import { SimpleImageAttachmentAdapter, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { type AskSubagent } from "../acp/parts.js";
+import type { AskContext } from "../contract.js";
 import type { PermissionStore } from "../acp/adapter.js";
 import type { ThreadGroupPart } from "../ui/elements/thread.aui.js";
 export declare const PermissionContext: import("react").Context<PermissionStore>;
@@ -47,6 +48,16 @@ export declare class AskImageAttachmentAdapter extends SimpleImageAttachmentAdap
 }
 /** 回答底下的用量（Thread 的 MessageFooter 插槽，和复制、重新回答在同一排）：只一个图标，点开看模型、token、缓存、速度、用时。Extra 跟在后面（深挖……）。 */
 export declare function makeMessageFooter(agentName: () => string, Extra?: ComponentType): () => ReactElement | null;
+export type Starter = {
+    icon: IconType;
+    text: string;
+    prompt: string;
+};
+/**
+ * 常问按当时带的东西换（2026-11-29，以前写死三句）：输入框里有图（截了一块、带上这一页）先问图；带着一段字是讲讲、推式子，
+ * 有译文才问译文准不准（只看原文、没翻译的书不出）；只带着页码（没选字）问这一页。最多三个，一行放得下。
+ */
+export declare function startersFor(pending: AskContext | null, hasImage: boolean): Starter[];
 /**
  * 输入框上面、出处下面的一排常问（2026-11-27）：带着书上的一处（刚右键「问这段」、窗口开着时新选了字）、输入框空着、没在答时才有，
  * 点一下带这处直接问，问完出处清掉、这排跟着没了。对话一直延续（主对话），空白时的常问只在第一次看得到，所以挪到这里。

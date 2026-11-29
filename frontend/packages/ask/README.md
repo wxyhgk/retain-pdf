@@ -84,14 +84,19 @@ react-rnd（窗口拖动）、ACP SDK、`@retainpdf/ui`（按钮、下拉框）�
 
 输入框那一行（「+」、图片之后）是三颗按钮（2026-11-29 从一个 ModelSelector 下拉拆开，`src/window/AskModelPicker.tsx`）：
 
-- **ACP**：只有 agent 的图标，点开是居中的弹窗（`src/window/answerer-dialog.tsx`）：能用的 agent 一行一个，点了就换；没装的收在「更多 agent」，
+- **ACP**：只有 agent 的图标，点开是从按钮正上方长出来的弹窗（`src/window/answerer-dialog.tsx`，Radix Popover，不遮罩；高度跟着内容、换页时伸缩）：
+  能用的 agent 一行一个，点了就换（输入框上方浮一句「换成 X，前面聊的会带过去」，`src/window/switch-note.tsx`）；没装的收在「更多 agent」，
   弹窗往左滑到第二页，点了给安装命令。「返回」或 Esc 滑回来。
 - **模型**：厂商图标加模型名，点开是模型列表的弹窗（8 个以上有搜索），选了就关。
 - **思考**：脑子图标加一排信号格（几档几格，开到哪亮到哪，颜色按档位），不写字，档位名和说明在悬停里（`src/window/thinking-dial.tsx`）。
   几档的点开在按钮上方弹竖着的胶囊滑块，从下往上拉越想越深（`src/ui/elements/effort-slider.tsx` 的 `orientation="vertical"`，仿 Claude 桌面版：
   拖到刻度附近会吸过去，松手弹到最近一档；方向键、Home、End 也能换）；只能开 / 关的点一下就换。
 
-别的设置项（模式、快速……）收在「更多」里。
+别的设置项（模式、快速……）收在「更多」里。这一排永远一行：窗口窄时模型名先截短（`thread.aui.tsx` 的左边那组 `min-w-0 flex-1`）。
+
+宿主的「带上……」按钮（`attachTools`）没成时，错误写在窗口上面（`attach-tools.tsx` 的 `fail`），不只在悬停里。
+常问按带的东西换（`blocks.tsx` 的 `startersFor`）：输入框里有图先问「图里是什么」（点了图跟着发）；带一段字是讲讲、推式子，有原文和译文才问译文准不准；
+只带页码（宿主没选字时给的「第 N 页」，没有 `quote`）时输入框上面不出这一排，空对话的欢迎处问「讲讲这页」「这页的图表」。
 
 - **图标多、字少**：标题栏选 agent 只有图标（自带模型是书本、retainpdf-pi 是 π，别的按名字认厂商，`src/window/BrandIcon.tsx`）；
   回答底下的用量只是一个图标，点开才是模型、token、缓存、速度、首字、用时。厂商图标来自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，

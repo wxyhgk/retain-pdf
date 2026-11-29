@@ -209,7 +209,8 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
       }
       sentHistory = true;
       // 这一问的出处：agent 认结构化出处（_meta）就不写那段字。
-      const preamble = context && !current.capabilities?.selection ? `${context.preamble || ""}`.trim() : "";
+      // 认结构化出处的 agent 从 _meta 读出处；只带页码的（没选字时的「第 N 页」，2026-11-29）没有 _meta，照写那段字。
+      const preamble = context && !(current.capabilities?.selection && context.meta) ? `${context.preamble || ""}`.trim() : "";
       if (preamble) blocks.push({ type: "text", text: preamble });
       const extra = `${context?.extra || ""}`.trim();
       if (extra) blocks.push({ type: "text", text: extra });

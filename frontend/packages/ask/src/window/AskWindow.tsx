@@ -33,7 +33,8 @@ import {
   makeWelcome,
 } from "./blocks.js";
 import { AskHeader } from "./AskHeader.js";
-import { AskAgentsContext, type AskAgentsState } from "./agent-row.js";
+import { AskAgentsContext, shortAgentName, type AskAgentsState } from "./agent-row.js";
+import { SwitchNote, useSwitchNote } from "./switch-note.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
 import type { AskWindowMode } from "./AskHeader.js";
 import { AskPageContext, type AskPageJump } from "./AskPageLink.js";
@@ -238,7 +239,16 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   }), [context, onContextClear, asked, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, answerAction, answerSelection, contextOffer]);
   const agentName = () => agents?.find((agent) => agent.id === live.current.agentId)?.name || "";
   // 替用户发一句：常问、互动块里的 @ToAssistant、「让它修」。
-  const send = useMemo(() => (text: string) => runtime.thread.append({ role: "user", content: [{ type: "text", text }] }), [runtime]);
+  // 替用户发一句。输入框里有附件（截图）时走输入框发，图跟着这一问一起发（2026-11-29：截了图点「图里是什么」）。
+  const send = useMemo(() => (text: string) => {
+    const composer = runtime.thread.composer;
+    if (composer.getState().attachments.length) {
+      composer.setText(text);
+      void composer.send();
+      return;
+    }
+    runtime.thread.append({ role: "user", content: [{ type: "text", text }] });
+  }, [runtime]);
   // Thread 要的几样（引用不变，免得它整个重画）。
   const threadComponents = useMemo(
     () => ({
@@ -281,10 +291,15 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const { mode, rect } = layout;
   // 太宽的公式、表格：缩一点放得下就缩，再宽就横着滚、给一个「放大看」（wide-blocks.ts）。
   const wideBlocks = useWideBlocks(threadRoot);
+  const switchNote = useSwitchNote();
   const chooseAgent = useCallback((id: string) => {
+    if (id !== live.current.agentId) {
+      const name = agents?.find((entry) => entry.id === id)?.name || id;
+      switchNote.show(shortAgentName(name));
+    }
     setAgentId(id);
     saveWindowMemory({ agentId: id });
-  }, []);
+  }, [agents]); // eslint-disable-line react-hooks/exhaustive-deps
   // 输入框那一行 ACP 按钮弹窗里的 agent（agent-row.tsx、answerer-dialog.tsx）。
   const agentsUi = useMemo<AskAgentsState | null>(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent } : null), [agents, agentId, chooseAgent]);
   // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边；思考按钮自己按档位上色（thinking-dial.tsx）。
@@ -306,7 +321,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
         />
         <AskPageContext.Provider value={pages}>
           {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
-          {attachError ? <p className="ask-error">{attachError}</p> : null}
+          {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
           <AskConversationContext.Provider value={conversationUi}>
           <PermissionContext.Provider value={permissions}>
             <AskSendContext.Provider value={send}>
@@ -333,6 +348,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
             </AskSendContext.Provider>
           </PermissionContext.Provider>
           </AskConversationContext.Provider>
+          <SwitchNote note={switchNote.note} carried={runtime.thread.getState().messages.length > 0} />
           {footer}
         </AskPageContext.Provider>
       </section>

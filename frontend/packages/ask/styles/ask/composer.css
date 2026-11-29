@@ -2,47 +2,35 @@
  * 以及思考强度染输入框、发送按钮和窗口边。
  * 由 ../ask.css 按固定顺序引入（2026-11-27 从一整份 ask.css 拆出）。 */
 
-/* 「谁来答」弹窗（../src/window/answerer-dialog.tsx，2026-11-29 从下拉改成弹窗）：居中，两页左右滑。
- * Radix 挂在 body 上，不在 .ask-panel 里面；层级用宿主给的 --ask-z-popover，压在提问窗上面。 */
-.ask-answerer-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--ask-z-popover, 60);
-  background: color-mix(in srgb, var(--ink) 18%, transparent);
-  animation: ask-answerer-fade 160ms ease-out;
-}
-
+/* ACP、模型按钮的弹窗（../src/window/answerer-dialog.tsx）：从按钮正上方长出来（Radix Popover，挂在 body 上），不遮罩、不居中，
+ * 两页左右滑。高度跟着上面还有多少地方走，最高 440。层级用宿主给的 --ask-z-popover，压在提问窗上面。 */
 .ask-answerer-dialog {
-  position: fixed;
-  top: 50%;
-  left: 50%;
+  --ask-answerer-max: min(440px, calc(var(--radix-popover-content-available-height, 440px) - 8px));
   z-index: var(--ask-z-popover, 60);
-  width: min(380px, calc(100vw - 32px));
-  height: min(520px, calc(100vh - 48px));
+  width: min(320px, calc(100vw - 16px));
+  height: var(--ask-answerer-h, auto);
+  max-height: var(--ask-answerer-max);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-lg, 14px);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--ink) 18%, transparent);
-  transform: translate(-50%, -50%);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent);
   outline: none;
-  animation: ask-answerer-in 180ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-@keyframes ask-answerer-fade {
-  from { opacity: 0; }
+  transform-origin: var(--radix-popover-content-transform-origin, bottom left);
+  transition: height 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  animation: ask-answerer-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @keyframes ask-answerer-in {
-  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+  from { opacity: 0; transform: translateY(6px) scale(0.92); }
 }
 
 /* 两页并排，整条左右移：第一页 agent 和模型，第二页思考强度或没装的 agent。 */
 .ask-answerer-track {
   display: flex;
+  align-items: flex-start;
   width: 200%;
-  height: 100%;
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -50,12 +38,13 @@
   transform: translateX(-50%);
 }
 
+/* 每页内容多高就多高（弹窗量现在这页的高度），最高到弹窗的上限，多了中间那段自己滚。 */
 .ask-answerer-page {
   display: flex;
   flex-direction: column;
   width: 50%;
   min-width: 0;
-  height: 100%;
+  max-height: var(--ask-answerer-max);
 }
 
 .ask-answerer-head {
@@ -107,7 +96,7 @@
 }
 
 .ask-answerer-scroll {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -245,8 +234,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ask-answerer-track { transition: none; }
-  .ask-answerer-overlay,
-  .ask-answerer-dialog { animation: none; }
+  .ask-answerer-dialog { transition: none; animation: none; }
 }
 
 /* 输入框那颗「谁来答」按钮：图标、名字（长了截断）、思考档位。 */
@@ -262,14 +250,25 @@
   text-overflow: ellipsis;
 }
 
-/* 输入框那一行的 agent 设置（../src/window/AskModelPicker.tsx）：模型和思考强度一个按钮，别的收进「更多」。 */
+/* 输入框那一行的 ACP、模型、思考（../src/window/AskModelPicker.tsx），别的收进「更多」。永远一行（2026-11-29）：
+ * 窗口窄时模型名先截短，不折到第二行、不挤掉发送按钮。 */
 .ask-config {
   display: flex;
-  /* 输入框那一行放不下时（窗口窄）换行，不挤掉发送按钮。 */
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 2px;
   min-width: 0;
+}
+
+.ask-config > * {
+  flex: none;
+}
+
+.ask-panel .ask-config-trigger[data-kind="model"] {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 168px;
 }
 
 .ask-panel .ask-config-trigger {
@@ -657,4 +656,33 @@
   .ask-thinking-pop { animation: none; }
   .ask-panel .ask-thinking,
   .ask-thinking-meter > span { transition: none; }
+}
+
+/* 换了 agent 浮在输入框上方的一句（AskWindow 的 switched，2026-11-29）：冒出来、停两秒、淡掉，点不到。 */
+.ask-switch-note {
+  position: absolute;
+  bottom: 104px;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--ink) 86%, var(--paper));
+  color: var(--paper);
+  font-size: var(--ui-text-xs, 11px);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: ask-switch-note 2600ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes ask-switch-note {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.94); }
+  10% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -4px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-switch-note { animation: none; }
 }

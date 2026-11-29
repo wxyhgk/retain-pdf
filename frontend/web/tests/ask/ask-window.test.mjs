@@ -116,7 +116,7 @@ test("回答里选字引用回复：引用写成「> 」放在问题前面、拆
 
 test("另外几处出处（11-27）：认结构化出处的 agent 不带第一处那段字，但另外几处照带", () => {
   const adapter = readFileSync(new URL("../../../packages/ask/src/acp/adapter.ts", import.meta.url), "utf8");
-  assert.match(adapter, /const preamble = context && !current\.capabilities\?\.selection \? /);
+  assert.match(adapter, /const preamble = context && !\(current\.capabilities\?\.selection && context\.meta\) \? /, "只带页码的（没有 _meta）照写那段字（11-29）");
   assert.match(adapter, /const extra = `\$\{context\?\.extra \|\| ""\}`\.trim\(\);\n      if \(extra\) blocks\.push\(\{ type: "text", text: extra \}\);/);
 });
 

@@ -8,6 +8,7 @@
 // 2026-11-27（提问窗样式拆开）：以前 ask.css 从外面用 .aui-* / [data-slot] 改这里的字号、背景、输入框，改成直接写在这里的 className：
 // 输入框、编辑框、出错提示、「更多」菜单按提问窗的字号；聊天区背景透明、压在水印上面；输入框外壳和发送键读提问窗定的颜色变量
 // （--ask-composer-edge / -bg / -glow、--ask-send-bg / -fg / -hover，没定时照原样），思考强度靠它染色；加 readOnly：不画输入框和操作条。
+// 2026-11-29 输入框底下那一排永远一行：左边那组（附件、ComposerExtra）min-w-0 flex-1 可以缩，里面的按钮自己截字，不再折到第二行。
 
 import {
   ComposerAddAttachment,
@@ -603,9 +604,9 @@ const ComposerAction: FC = () => {
   );
 
   return (
-    <div className="aui-composer-action-wrapper relative flex flex-wrap items-center justify-between gap-1">
+    <div className="aui-composer-action-wrapper relative flex flex-nowrap items-center justify-between gap-1">
       {ComposerExtra ? (
-        <div className="aui-composer-action-start flex items-center gap-1.5">
+        <div className="aui-composer-action-start flex min-w-0 flex-1 items-center gap-1.5">
           <ComposerAddAttachment />
           <ComposerExtra />
         </div>

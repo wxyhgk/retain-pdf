@@ -3,7 +3,7 @@
 // - 书页上的「?」（use-ask-marks）：主对话里的点了打开主对话，以前按书存的只读地看。
 // - 提问窗（ReaderAskPanel，第一次提问才加载）。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ImagePlus } from "lucide-react";
+import { FileImage } from "lucide-react";
 import type { AskAttachTool } from "@retainpdf/ask";
 
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
@@ -152,7 +152,8 @@ export function useReaderAsk({
     key: "page",
     label: "带上这一页",
     title: "带上这一页的截图（问的那一页，没有就是现在读的这页）：公式、图表、表格让 AI 直接看图",
-    icon: <ImagePlus size={14} aria-hidden />,
+    // 和左边「+」传文件分得开：一页纸上一张图（2026-11-29，以前 ImagePlus 和「+」太像）。
+    icon: <FileImage size={15} aria-hidden />,
     run: () => {
       const pending = pendingRef.current;
       const pane = pending?.pane || (visibleMode === "translated" ? "translated" : "source");
@@ -242,6 +243,23 @@ export function useReaderAsk({
     setDocked(mode === "dock" ? Math.round(width) : 0);
   }, []);
   const ready = !ask.persistent || Boolean(ask.view.conversation) || Boolean(ask.error);
+  // 现在读到第几页（2026-11-29）：没选字时输入框上面写「第 N 页」、下一问带它。只在提问窗开着时跟着滚动取（一帧一次）。
+  const [readingPage, setReadingPage] = useState(0);
+  // 滚动在捕获阶段从 document 上听（书页的滚动外壳不止一个，对照时两栏）；停下 200ms 再读：阅读页自己算页码比滚动事件晚一拍。
+  useEffect(() => {
+    if (!ask.visible) return;
+    setReadingPage(currentPage());
+    let timer = 0;
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setReadingPage(currentPage()), 200);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      window.clearTimeout(timer);
+    };
+  }, [ask.visible, currentPage]);
   const panel: ReactElement | null = port && ((ask.visible && ready) || legacy) ? (
     <Suspense fallback={null}>
       <ReaderAskPanel
@@ -260,6 +278,7 @@ export function useReaderAsk({
         canEditBlock={canEditBlock}
         attachTools={attachTools}
         attachRequest={attachRequest}
+        reading={readingPage > 0 ? { page: readingPage, pane: visibleMode === "translated" ? "translated" : "source" } : null}
       />
     </Suspense>
   ) : null;

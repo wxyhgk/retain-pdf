@@ -1,6 +1,6 @@
 /** 阅读页的提问窗：把主对话（use-ask-conversation）、下一问的出处、任务号、跳页、KaTeX 地址接到 @retainpdf/ask 的 AskWindow 上。
  * 单独一块，第一次提问才加载。以前按书存的问答（只读）也用它看。 */
-import { useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import AskWindow, { AskSpinner } from "@retainpdf/ask/window";
 import type { AskAnswerAction, AskAttachTool, AskMessageContext } from "@retainpdf/ask";
 import { BookmarkCheck } from "lucide-react";
@@ -8,7 +8,7 @@ import { Button } from "@retainpdf/ui";
 
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
 import { resolveKatexStylesheetUrl } from "../external.js";
-import { bindAskPort, toAskContext } from "./ask-context.js";
+import { bindAskPort, pageContext, toAskContext } from "./ask-context.js";
 import { anchorSelection, contextBlock, contextSelection, selectionAnchor, suggestedTranslation, type AskBook } from "./conversation-messages.js";
 import { READER_DOCK_INSETS } from "../app/shell-metrics.js";
 import { ReaderAskConversationMenu } from "./ReaderAskConversationMenu.js";
@@ -41,6 +41,8 @@ export type ReaderAskPanelProps = {
   dockTaken?: boolean;
   /** 阅读页右边停靠栏里放面板的元素：贴右边时提问窗画进去。 */
   dockHost?: HTMLElement | null;
+  /** 现在读到哪一页（没选字时下一问带「第 N 页」）；拿不到是 null。 */
+  reading?: { page: number; pane: "source" | "translated" } | null;
   /** 以前按书存的一次提问（只读看）；给了就不画主对话。 */
   legacy?: { anchor: ReaderAskAnchor; messages: readonly ReaderAskMessage[]; onClose: () => void; onDelete?: () => void } | null;
 };
@@ -60,14 +62,23 @@ function SideBar({ ask }: { ask: AskState }): ReactElement | null {
   );
 }
 
-export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest }: ReaderAskPanelProps): ReactElement {
+export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null }: ReaderAskPanelProps): ReactElement {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const conversation = ask.view.conversation;
   const bound = legacy ? null : conversation ? { id: conversation.conversation_id, documentId: book.documentId } : null;
   const askPort = useMemo(() => bindAskPort(port, jobId, bound), [port, jobId, bound?.id, bound?.documentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const pending = legacy ? null : ask.pending;
   const extras = ask.extras;
-  const context = useMemo(() => (pending ? toAskContext(pending, jobId, bookTitle, anchorSelection(pending, book), extras) : null), [pending, jobId, bookTitle, book, extras]);
+  // 没选字时带现在读的这一页（2026-11-29）；点 × 这一页就不带了，翻到别的页再带。
+  const [droppedPage, setDroppedPage] = useState(0);
+  useEffect(() => {
+    if (droppedPage && reading?.page !== droppedPage) setDroppedPage(0);
+  }, [reading?.page]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readingPage = !legacy && reading && reading.page !== droppedPage ? reading : null;
+  const context = useMemo(() => (pending
+    ? toAskContext(pending, jobId, bookTitle, anchorSelection(pending, book), extras)
+    : readingPage ? pageContext(readingPage.page, readingPage.pane, jobId, bookTitle) : null
+  ), [pending, jobId, bookTitle, book, extras, readingPage?.page, readingPage?.pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const showContext = onShowSelection
     ? (target: AskMessageContext) => {
       // 读回来的是出处本身，这次刚问的是发问时的 _meta（11-27 以前这种点了不跳）。
@@ -120,8 +131,11 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       key={ask.view.key}
       port={askPort}
       context={context}
-      onContextUsed={() => ask.setPending(null)}
-      onContextClear={() => ask.setPending(null)}
+      onContextUsed={() => { if (pending) ask.setPending(null); }}
+      onContextClear={() => {
+        if (pending) ask.setPending(null);
+        else if (readingPage) setDroppedPage(readingPage.page);
+      }}
       onClose={ask.close}
       readOnly={archived}
       title={<ReaderAskConversationMenu ask={ask} canArchive={main} canList={Boolean(port.conversations?.archived)} />}

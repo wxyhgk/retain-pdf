@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  BarChart3,
   Check,
   Clock,
   Coins,
@@ -17,6 +18,7 @@ import {
   Gauge,
   Globe,
   HardDriveUpload,
+  Image as ImageIcon,
   Languages,
   Loader2,
   Pencil,
@@ -32,6 +34,7 @@ import {
 import { Button } from "@retainpdf/ui";
 
 import { turnFooterItems, type AskSubagent, type AskToolCall, type AskTurn, type FooterItem } from "../acp/parts.js";
+import type { AskContext } from "../contract.js";
 import { AskPageText } from "./AskPageLink.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
@@ -265,17 +268,37 @@ export function makeMessageFooter(agentName: () => string, Extra?: ComponentType
   };
 }
 
-/** 空白时：几个常问，点一下直接问。 */
-const STARTERS: { icon: IconType; text: string; prompt: string }[] = [
-  { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" },
-  { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" },
-  { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" },
-];
+export type Starter = { icon: IconType; text: string; prompt: string };
 
-function StarterButtons({ send }: { send: (text: string) => void }): ReactElement {
+const PARAGRAPH: Starter = { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
+const DERIVE: Starter = { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
+const CHECK_TRANSLATION: Starter = { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
+const PICTURE: Starter = { icon: ImageIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
+const PAGE: Starter = { icon: BookOpen, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
+const PAGE_FIGURES: Starter = { icon: BarChart3, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
+
+/**
+ * 常问按当时带的东西换（2026-11-29，以前写死三句）：输入框里有图（截了一块、带上这一页）先问图；带着一段字是讲讲、推式子，
+ * 有译文才问译文准不准（只看原文、没翻译的书不出）；只带着页码（没选字）问这一页。最多三个，一行放得下。
+ */
+export function startersFor(pending: AskContext | null, hasImage: boolean): Starter[] {
+  const quote = pending?.quote;
+  const text = Boolean(quote?.selection || quote?.source);
+  const list: Starter[] = [];
+  if (hasImage) list.push(PICTURE);
+  if (text || quote?.translated) {
+    list.push(PARAGRAPH, DERIVE);
+    if (text && quote?.translated) list.push(CHECK_TRANSLATION);
+  } else {
+    list.push(PAGE, PAGE_FIGURES);
+  }
+  return list.slice(0, 3);
+}
+
+function StarterButtons({ send, starters }: { send: (text: string) => void; starters: readonly Starter[] }): ReactElement {
   return (
     <>
-      {STARTERS.map(({ icon: Icon, text, prompt }) => (
+      {starters.map(({ icon: Icon, text, prompt }) => (
         <Button key={text} className="ask-starter" title={prompt} onClick={() => send(prompt)}>
           <Icon size={13} aria-hidden />
           {text}
@@ -292,12 +315,15 @@ function StarterButtons({ send }: { send: (text: string) => void }): ReactElemen
 export function PendingStarters(): ReactElement | null {
   const { pending } = useContext(AskConversationContext);
   const send = useContext(AskSendContext);
-  const empty = useAuiState((state) => state.composer.isEmpty);
+  const empty = useAuiState((state) => !state.composer.text.trim());
+  const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
   const running = useAuiState((state) => state.thread.isRunning);
-  if (!pending || !send || !empty || running) return null;
+  // 只带着页码（没选字，2026-11-29 起一直有）不出这一排：省地方，空对话时下面的欢迎处有。
+  const hasQuote = Boolean(pending?.quote);
+  if (!(hasQuote || hasImage) || !send || !empty || running) return null;
   return (
     <div className="ask-starters ask-pending-starters" role="group" aria-label="常问">
-      <StarterButtons send={send} />
+      <StarterButtons send={send} starters={startersFor(pending, hasImage)} />
     </div>
   );
 }
@@ -306,10 +332,10 @@ export function makeWelcome(send: (text: string) => void) {
   return function Welcome(): ReactElement | null {
     // 带着出处时常问在输入框上面（PendingStarters），这里不再重复一排。
     const { pending } = useContext(AskConversationContext);
-    if (pending) return null;
+    if (pending?.quote) return null;
     return (
       <div className="ask-starters">
-        <StarterButtons send={send} />
+        <StarterButtons send={send} starters={startersFor(pending, false)} />
       </div>
     );
   };

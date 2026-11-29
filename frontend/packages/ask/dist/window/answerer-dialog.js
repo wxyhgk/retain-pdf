@@ -3,23 +3,26 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  * 输入框那一行的两颗按钮各自的弹窗（2026-11-29 用户：下拉「非常乱，应该做成弹窗的形式，然后用滑动的窗口」；
  * 又说 agent 和模型「得分成两栏」、思考强度也单独一栏——输入框底下是「+、图片、ACP、模型、思考」）。
  *
- * 都是居中的弹窗（SlideDialog），能两页左右滑：左上角「返回」或 Esc 滑回第一页；第一页上 Esc 关弹窗。
+ * 都是从按钮正上方长出来的弹窗（SlideDialog），能两页左右滑：左上角「返回」或 Esc 滑回第一页；第一页上 Esc 关弹窗。
  * - ACP 按钮（AgentDialog）：按钮只有图标；第一页能用的 agent（点了就换），「更多 agent」一行滑进去看没装的、点了给安装命令。
  * - 模型按钮（ModelDialog）：一页模型列表（多了有搜索），选了就关。
  * 思考强度又单独一颗按钮（thinking-dial.tsx，2026-11-29 用户：「思考强度也单独搞一栏」）。
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button, Input } from "@retainpdf/ui";
 import { AgentIcon, BrandIcon, brandFor } from "./BrandIcon.js";
 import { AgentRow, MissingAgents, shortAgentName, splitAgents } from "./agent-row.js";
-/** 两页左右滑的弹窗壳：第一页 main，第二页 sub（滑回第一页时第二页不清，免得滑的过程中先变空）。 */
+/** 两页左右滑的弹窗壳：第一页 main，第二页 sub（滑回第一页时第二页不清，免得滑的过程中先变空）。
+ * 从按钮正上方长出来（Radix Popover，和思考按钮的竖滑块一样），不居中、不加遮罩：提问窗贴在右边时视线不用跳到屏幕中间，
+ * 左边书页也不变暗（2026-11-29 改，以前是居中的 Dialog）。 */
 function SlideDialog({ trigger, title, subTitle, main, footer, sub, startOnSub = false, onClosed }) {
     const [open, setOpen] = useState(false);
     // 没有第一页时一直在第二页（agent 给不给模型会变，不能只在开始时定）。
     const [wantSub, setOnSub] = useState(false);
     const onSub = startOnSub || wantSub;
+    const titleId = useId();
     const mainRef = useRef(null);
     const subRef = useRef(null);
     const onOpenChange = (next) => {
@@ -30,6 +33,21 @@ function SlideDialog({ trigger, title, subTitle, main, footer, sub, startOnSub =
         }
     };
     const pager = { go: (next) => setOnSub(next), close: () => onOpenChange(false) };
+    // 弹窗高度跟着现在这一页（内容多高就多高，最高见 CSS 的 --ask-answerer-max），换页时高度带动画伸缩。
+    const [height, setHeight] = useState(null);
+    useLayoutEffect(() => {
+        if (!open)
+            return;
+        const page = onSub ? subRef.current : mainRef.current;
+        if (!page)
+            return;
+        setHeight(page.offsetHeight);
+        if (typeof ResizeObserver === "undefined")
+            return;
+        const observer = new ResizeObserver(() => setHeight(page.offsetHeight));
+        observer.observe(page);
+        return () => observer.disconnect();
+    }, [open, onSub]);
     // 滑过去以后把焦点放到那一页（返回按钮 / 选中的那一行），键盘用户不会停在看不见的那页上。
     useEffect(() => {
         if (!open)
@@ -39,15 +57,13 @@ function SlideDialog({ trigger, title, subTitle, main, footer, sub, startOnSub =
             : mainRef.current?.querySelector("[aria-checked='true'], [aria-selected='true'], button");
         target?.focus({ preventScroll: true });
     }, [onSub, open]);
-    const close = (_jsx(DialogPrimitive.Close, { asChild: true, children: _jsx(Button, { className: "ask-icon ask-answerer-close", "aria-label": "\u5173\u6389", children: _jsx(X, { size: 16, "aria-hidden": true }) }) }));
-    return (_jsxs(DialogPrimitive.Root, { open: open, onOpenChange: onOpenChange, children: [_jsx(DialogPrimitive.Trigger, { asChild: true, children: _jsxs(Button, { className: "ask-config-trigger", "data-kind": trigger.kind, "aria-label": trigger.title, title: trigger.title, children: [trigger.icon ? _jsx("span", { className: "ask-config-icon", children: trigger.icon }) : null, trigger.label ? _jsx("span", { className: "ask-config-label", children: trigger.label }) : null, _jsx(ChevronDown, { size: 14, className: "ask-config-chevron", "aria-hidden": true })] }) }), _jsxs(DialogPrimitive.Portal, { children: [_jsx(DialogPrimitive.Overlay, { className: "ask-answerer-overlay" }), _jsx(DialogPrimitive.Content, { className: "ask-answerer-dialog", "aria-describedby": undefined, onEscapeKeyDown: (event) => {
-                            if (!onSub || startOnSub)
-                                return;
-                            event.preventDefault();
-                            setOnSub(false);
-                        }, children: _jsxs("div", { className: "ask-answerer-track", "data-page": onSub ? "sub" : "main", children: [_jsxs("section", { ref: mainRef, className: "ask-answerer-page", "aria-hidden": onSub || undefined, inert: onSub || undefined, children: [_jsxs("header", { className: "ask-answerer-head", children: [_jsx(DialogPrimitive.Title, { className: "ask-answerer-heading", children: title }), close] }), _jsx("div", { className: "ask-answerer-scroll", children: startOnSub ? null : main(pager) }), startOnSub || !footer ? null : footer(pager)] }), _jsxs("section", { ref: subRef, className: "ask-answerer-page", "aria-hidden": !onSub || undefined, inert: !onSub || undefined, children: [_jsxs("header", { className: "ask-answerer-head", children: [startOnSub ? null : (_jsxs(Button, { className: "ask-answerer-back", onClick: () => setOnSub(false), children: [_jsx(ChevronLeft, { size: 16, "aria-hidden": true }), _jsx("span", { children: "\u8FD4\u56DE" })] })), startOnSub
-                                                    ? _jsx(DialogPrimitive.Title, { className: "ask-answerer-heading ask-answerer-subheading", children: subTitle })
-                                                    : _jsx("span", { className: "ask-answerer-heading ask-answerer-subheading", children: subTitle }), close] }), _jsx("div", { className: "ask-answerer-scroll", children: sub })] })] }) })] })] }));
+    const close = (_jsx(PopoverPrimitive.Close, { asChild: true, children: _jsx(Button, { className: "ask-icon ask-answerer-close", "aria-label": "\u5173\u6389", children: _jsx(X, { size: 15, "aria-hidden": true }) }) }));
+    return (_jsxs(PopoverPrimitive.Root, { open: open, onOpenChange: onOpenChange, children: [_jsx(PopoverPrimitive.Trigger, { asChild: true, children: _jsxs(Button, { className: "ask-config-trigger", "data-kind": trigger.kind, "aria-label": trigger.title, title: trigger.title, children: [trigger.icon ? _jsx("span", { className: "ask-config-icon", children: trigger.icon }) : null, trigger.label ? _jsx("span", { className: "ask-config-label", children: trigger.label }) : null, _jsx(ChevronDown, { size: 14, className: "ask-config-chevron", "aria-hidden": true })] }) }), _jsx(PopoverPrimitive.Portal, { children: _jsx(PopoverPrimitive.Content, { className: "ask-answerer-dialog", style: height ? { "--ask-answerer-h": `${height}px` } : undefined, side: "top", align: "start", sideOffset: 8, collisionPadding: 8, "aria-labelledby": titleId, onOpenAutoFocus: (event) => event.preventDefault(), onEscapeKeyDown: (event) => {
+                        if (!onSub || startOnSub)
+                            return;
+                        event.preventDefault();
+                        setOnSub(false);
+                    }, children: _jsxs("div", { className: "ask-answerer-track", "data-page": onSub ? "sub" : "main", children: [_jsxs("section", { ref: mainRef, className: "ask-answerer-page", "aria-hidden": onSub || undefined, inert: onSub || undefined, children: [_jsxs("header", { className: "ask-answerer-head", children: [_jsx("h2", { id: startOnSub ? undefined : titleId, className: "ask-answerer-heading", children: title }), close] }), _jsx("div", { className: "ask-answerer-scroll", children: startOnSub ? null : main(pager) }), startOnSub || !footer ? null : footer(pager)] }), _jsxs("section", { ref: subRef, className: "ask-answerer-page", "aria-hidden": !onSub || undefined, inert: !onSub || undefined, children: [_jsxs("header", { className: "ask-answerer-head", children: [startOnSub ? null : (_jsxs(Button, { className: "ask-answerer-back", onClick: () => setOnSub(false), children: [_jsx(ChevronLeft, { size: 16, "aria-hidden": true }), _jsx("span", { children: "\u8FD4\u56DE" })] })), _jsx("span", { id: startOnSub ? titleId : undefined, className: "ask-answerer-heading ask-answerer-subheading", children: subTitle }), close] }), _jsx("div", { className: "ask-answerer-scroll", children: sub })] })] }) }) })] }));
 }
 /** ACP 按钮：现在是哪个 agent；点开换 agent、看没装的。能用的不止一个、或者有没装的才画。 */
 export function AgentDialog({ who }) {

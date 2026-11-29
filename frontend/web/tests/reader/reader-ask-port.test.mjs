@@ -91,3 +91,14 @@ test("RetainPDF + pi：握手带了对话编号就自己取前文（initialize �
   assert.equal(withPiConversation(session, BUILTIN_AGENT_ID, "conv-1"), session, "自带 agent 自己报能力");
   assert.equal(withPiConversation(session, "claude-code", "conv-1"), session);
 });
+
+test("没选字时下一问带「第 N 页」（2026-11-29）：标签写页码，段字说停在哪页、哪栏和任务号；不放 _meta（书页上不画「?」）", async () => {
+  const { pageContext } = await import("../../../packages/reader/src/ask/ask-context.ts");
+  const context = pageContext(42, "translated", "job-1", "示例书");
+  assert.equal(context.label, "第 42 页");
+  assert.equal(context.page, 42);
+  assert.equal(context.meta, undefined);
+  assert.equal(context.quote, undefined, "没有引用：输入框上面只是一个页码标签，常问那一排不出");
+  assert.match(context.preamble, /《示例书》，现在停在第 42 页（译文栏）/);
+  assert.match(context.preamble, /RetainPDF 任务 job-1，第 42 页/);
+});

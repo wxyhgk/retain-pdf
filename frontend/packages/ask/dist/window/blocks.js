@@ -4,7 +4,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  */
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { SimpleImageAttachmentAdapter, useAuiState } from "@assistant-ui/react";
-import { Activity, ArrowDown, ArrowUp, BookOpen, Check, Clock, Coins, Cpu, DatabaseZap, Eye, Gauge, Globe, HardDriveUpload, Languages, Loader2, Pencil, PieChart, Search, Sigma, Sparkles, Terminal, Timer, Wrench, X, } from "lucide-react";
+import { Activity, ArrowDown, ArrowUp, BookOpen, BarChart3, Check, Clock, Coins, Cpu, DatabaseZap, Eye, Gauge, Globe, HardDriveUpload, Image as ImageIcon, Languages, Loader2, Pencil, PieChart, Search, Sigma, Sparkles, Terminal, Timer, Wrench, X, } from "lucide-react";
 import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
 import { AskPageText } from "./AskPageLink.js";
@@ -164,14 +164,34 @@ export function makeMessageFooter(agentName, Extra) {
                             }) })] }), extra] }));
     };
 }
-/** 空白时：几个常问，点一下直接问。 */
-const STARTERS = [
-    { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" },
-    { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" },
-    { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" },
-];
-function StarterButtons({ send }) {
-    return (_jsx(_Fragment, { children: STARTERS.map(({ icon: Icon, text, prompt }) => (_jsxs(Button, { className: "ask-starter", title: prompt, onClick: () => send(prompt), children: [_jsx(Icon, { size: 13, "aria-hidden": true }), text] }, text))) }));
+const PARAGRAPH = { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
+const DERIVE = { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
+const CHECK_TRANSLATION = { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
+const PICTURE = { icon: ImageIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
+const PAGE = { icon: BookOpen, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
+const PAGE_FIGURES = { icon: BarChart3, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
+/**
+ * 常问按当时带的东西换（2026-11-29，以前写死三句）：输入框里有图（截了一块、带上这一页）先问图；带着一段字是讲讲、推式子，
+ * 有译文才问译文准不准（只看原文、没翻译的书不出）；只带着页码（没选字）问这一页。最多三个，一行放得下。
+ */
+export function startersFor(pending, hasImage) {
+    const quote = pending?.quote;
+    const text = Boolean(quote?.selection || quote?.source);
+    const list = [];
+    if (hasImage)
+        list.push(PICTURE);
+    if (text || quote?.translated) {
+        list.push(PARAGRAPH, DERIVE);
+        if (text && quote?.translated)
+            list.push(CHECK_TRANSLATION);
+    }
+    else {
+        list.push(PAGE, PAGE_FIGURES);
+    }
+    return list.slice(0, 3);
+}
+function StarterButtons({ send, starters }) {
+    return (_jsx(_Fragment, { children: starters.map(({ icon: Icon, text, prompt }) => (_jsxs(Button, { className: "ask-starter", title: prompt, onClick: () => send(prompt), children: [_jsx(Icon, { size: 13, "aria-hidden": true }), text] }, text))) }));
 }
 /**
  * 输入框上面、出处下面的一排常问（2026-11-27）：带着书上的一处（刚右键「问这段」、窗口开着时新选了字）、输入框空着、没在答时才有，
@@ -180,18 +200,21 @@ function StarterButtons({ send }) {
 export function PendingStarters() {
     const { pending } = useContext(AskConversationContext);
     const send = useContext(AskSendContext);
-    const empty = useAuiState((state) => state.composer.isEmpty);
+    const empty = useAuiState((state) => !state.composer.text.trim());
+    const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
     const running = useAuiState((state) => state.thread.isRunning);
-    if (!pending || !send || !empty || running)
+    // 只带着页码（没选字，2026-11-29 起一直有）不出这一排：省地方，空对话时下面的欢迎处有。
+    const hasQuote = Boolean(pending?.quote);
+    if (!(hasQuote || hasImage) || !send || !empty || running)
         return null;
-    return (_jsx("div", { className: "ask-starters ask-pending-starters", role: "group", "aria-label": "\u5E38\u95EE", children: _jsx(StarterButtons, { send: send }) }));
+    return (_jsx("div", { className: "ask-starters ask-pending-starters", role: "group", "aria-label": "\u5E38\u95EE", children: _jsx(StarterButtons, { send: send, starters: startersFor(pending, hasImage) }) }));
 }
 export function makeWelcome(send) {
     return function Welcome() {
         // 带着出处时常问在输入框上面（PendingStarters），这里不再重复一排。
         const { pending } = useContext(AskConversationContext);
-        if (pending)
+        if (pending?.quote)
             return null;
-        return (_jsx("div", { className: "ask-starters", children: _jsx(StarterButtons, { send: send }) }));
+        return (_jsx("div", { className: "ask-starters", children: _jsx(StarterButtons, { send: send, starters: startersFor(pending, false) }) }));
     };
 }
