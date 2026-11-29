@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "retainpdf/contracts/reader-notes/v1",
   "title": "阅读页笔记（reader notes）",
-  "description": "阅读页笔记（2026-11-29，书库条目模型第 5c 步，数据库 v48）：AI 回答底下「存成笔记」、右键「在这里记一笔」，笔记钉在书页的一处（页、原文 / 译文、块、页内位置、选中的字），正文 Markdown，记着从哪个对话存的。一条笔记是书库主表 library_items 的一行（item_type = note，挂在这本书的文献条目下面）加子表 item_notes 一行；删是进回收站（列表不再出现）；删书跟着删；不进多设备同步。生产者：backend/packages/retainpdf-library/src/notes.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_notes.rs（存取），backend/api/src/routes/notes.rs（处理函数）；backend/api/src/api_tests/notes.rs 钉键集合。消费者：@retainpdf/contracts/reader-notes，阅读页的笔记。成功响应包在 {code, message, data} 里，本契约描述 data 部分。端点先不写 client_name：前端生成的请求客户端有漂移检查，等前端接的时候连同生成代码一起加。上限：一本书最多 2000 条（不算回收站里的，多了 409 note_limit），正文最多 20000 字、不能是空的，选中的字最多 4000 字；超了 400。方案 docs/ops/planning/database-redesign/20261129-书库条目第5c步：阅读页笔记.md，接口说明 docs/api/13-书库/ 下的「阅读页笔记」。",
+  "description": "阅读页笔记（2026-11-29，书库条目模型第 5c 步，数据库 v48）：AI 回答底下「存成笔记」、右键「在这里记一笔」，笔记钉在书页的一处（页、原文 / 译文、块、页内位置、选中的字），正文 Markdown，记着从哪个对话存的。一条笔记是书库主表 library_items 的一行（item_type = note，挂在这本书的文献条目下面）加子表 item_notes 一行；删是进回收站（列表不再出现）；删书跟着删；不进多设备同步。生产者：backend/packages/retainpdf-library/src/notes.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_notes.rs（存取），backend/api/src/routes/notes.rs（处理函数）；backend/api/src/api_tests/notes.rs 钉键集合。消费者：@retainpdf/contracts/reader-notes，阅读页的笔记。成功响应包在 {code, message, data} 里，本契约描述 data 部分。四个端点都有 client_name（listReaderNotes、createReaderNote、updateReaderNote、deleteReaderNote），前端照它生成请求客户端。上限：一本书最多 2000 条（不算回收站里的，多了 409 note_limit），正文最多 20000 字、不能是空的，选中的字最多 4000 字；超了 400。方案 docs/ops/planning/database-redesign/20261129-书库条目第5c步：阅读页笔记.md，接口说明 docs/api/13-书库/ 下的「阅读页笔记」。",
   "base_path": "/api/v1",
   "endpoints": [
     {
       "method": "GET",
       "path": "/api/v1/documents/:document_id/notes",
+      "client_name": "listReaderNotes",
       "transport": "json",
       "output": "NoteListView",
       "rust_view": "NoteListView",
@@ -16,6 +17,7 @@
     {
       "method": "POST",
       "path": "/api/v1/documents/:document_id/notes",
+      "client_name": "createReaderNote",
       "transport": "json",
       "input": "CreateNoteInput",
       "output": "NoteRecord",
@@ -25,6 +27,7 @@
     {
       "method": "PATCH",
       "path": "/api/v1/documents/:document_id/notes/:note_id",
+      "client_name": "updateReaderNote",
       "transport": "json",
       "input": "PatchNoteInput",
       "output": "NoteRecord",
@@ -34,6 +37,7 @@
     {
       "method": "DELETE",
       "path": "/api/v1/documents/:document_id/notes/:note_id",
+      "client_name": "deleteReaderNote",
       "transport": "json",
       "output": "NoteDeleteResultView",
       "rust_view": "NoteDeleteResultView",
