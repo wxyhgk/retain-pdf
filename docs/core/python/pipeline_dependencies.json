@@ -839,6 +839,7 @@
         "retainpdf_pipeline/render/layout/inline_content/fallback/png_renderer.py",
         "retainpdf_pipeline/render/output/rpr_fit/reader_layout.py",
         "retainpdf_pipeline/render/output/rpr_fit/renderer.py",
+        "retainpdf_pipeline/render/output/toc_replace/apply.py",
         "retainpdf_pipeline/render/output/typst/book_renderer.py",
         "retainpdf_pipeline/render/output/typst/compiler.py",
         "retainpdf_pipeline/render/output/typst/emitter.py",
