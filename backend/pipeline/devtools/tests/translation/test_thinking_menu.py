@@ -236,6 +236,25 @@ def test_qwen38_comes_from_the_table():
     assert _menu("openai", "qwen-plus", DASHSCOPE).source == "code"
 
 
+
+def test_qwen38_on_dashscope_responses_has_five_levels():
+    """百炼的 /responses（2026-11-29 用户定「照样给五档」）：实测只有开关管用，effort 分档、思考预算都没拉开思考长度，
+    还是给五档，effort 和预算一起发；关是 effort none 加 enable_thinking false。flash 自动是关，其他型号自动是 max。
+    以前落到「自己部署（OpenAI Responses）」那条，只有一个猜的开关。"""
+    flash = _menu("openai_responses", "qwen3.8-flash", DASHSCOPE)
+    assert flash.source == "table" and not flash.guessed
+    assert flash.values() == ["off", "low", "medium", "high", "max"] and flash.level_for("auto") == "off"
+    assert flash.candidates("off") == [{"enable_thinking": False, "reasoning": {"effort": "none"}},
+                                       {"reasoning": {"effort": "none"}}, {"enable_thinking": False}, {}]
+    assert flash.candidates("medium") == [{"enable_thinking": True, "thinking_budget": 8192, "reasoning": {"effort": "medium"}},
+                                          {"reasoning": {"effort": "medium"}}, {"enable_thinking": True}, {}]
+    assert flash.candidates("max")[0] == {"enable_thinking": True, "thinking_budget": 32768, "reasoning": {"effort": "high"}}
+    assert [flash.level_for(setting) for setting in ("off", "low", "high", "max")] == ["off", "low", "high", "max"]
+    plus = _menu("openai_responses", "qwen3.8-plus", DASHSCOPE)
+    assert plus.source == "table" and plus.values() == flash.values() and plus.level_for("auto") == "max"
+    # 别的地址上的照旧是开关
+    assert _menu("openai_responses", "qwen3.8-flash", "http://10.0.0.8:8000/v1").values() == ["off", "on"]
+
 def test_specs_map_settings_to_the_nearest_level():
     spec = {"levels": [{"value": "low", "fields": [{"e": "low"}]}, {"value": "high", "fields": [{"e": "high"}]},
                        {"value": "max", "fields": [{"e": "max"}]}], "auto": "high"}

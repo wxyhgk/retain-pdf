@@ -36,6 +36,72 @@
       "checked": "百炼文档：混合思考模型用 enable_thinking 开关、thinking_budget 限思考长度"
     },
     {
+      "name": "Qwen3.8 Flash（阿里云百炼，OpenAI Responses）",
+      "match": {"protocols": ["openai_responses"], "hosts": ["dashscope.aliyuncs.com"], "model": "^qwen3\\.8-flash"},
+      "levels": [
+        {"value": "off", "fields": [
+          {"enable_thinking": false, "reasoning": {"effort": "none"}},
+          {"reasoning": {"effort": "none"}},
+          {"enable_thinking": false}
+        ]},
+        {"value": "low", "fields": [
+          {"enable_thinking": true, "thinking_budget": 2048, "reasoning": {"effort": "low"}},
+          {"reasoning": {"effort": "low"}},
+          {"enable_thinking": true}
+        ]},
+        {"value": "medium", "fields": [
+          {"enable_thinking": true, "thinking_budget": 8192, "reasoning": {"effort": "medium"}},
+          {"reasoning": {"effort": "medium"}},
+          {"enable_thinking": true}
+        ]},
+        {"value": "high", "fields": [
+          {"enable_thinking": true, "thinking_budget": 16384, "reasoning": {"effort": "high"}},
+          {"reasoning": {"effort": "high"}},
+          {"enable_thinking": true}
+        ]},
+        {"value": "max", "fields": [
+          {"enable_thinking": true, "thinking_budget": 32768, "reasoning": {"effort": "high"}},
+          {"reasoning": {"effort": "high"}},
+          {"enable_thinking": true}
+        ]}
+      ],
+      "auto": "off",
+      "checked": "2026-11-29 实测 14 个请求：effort=none、enable_thinking=false 都能关（思考 0 token）；开着时 effort low/medium/high 思考长度差不多（同一题 925/1068/1055 token），thinking_budget=300 没卡住（807）。用户定照样给五档，effort 和预算一起发"
+    },
+    {
+      "name": "Qwen3.8 其他型号（阿里云百炼，OpenAI Responses）",
+      "match": {"protocols": ["openai_responses"], "hosts": ["dashscope.aliyuncs.com"], "model": "^qwen3\\.8(?!.*(instruct|thinking|coder))"},
+      "levels": [
+        {"value": "off", "fields": [
+          {"enable_thinking": false, "reasoning": {"effort": "none"}},
+          {"reasoning": {"effort": "none"}},
+          {"enable_thinking": false}
+        ]},
+        {"value": "low", "fields": [
+          {"enable_thinking": true, "thinking_budget": 2048, "reasoning": {"effort": "low"}},
+          {"reasoning": {"effort": "low"}},
+          {"enable_thinking": true}
+        ]},
+        {"value": "medium", "fields": [
+          {"enable_thinking": true, "thinking_budget": 8192, "reasoning": {"effort": "medium"}},
+          {"reasoning": {"effort": "medium"}},
+          {"enable_thinking": true}
+        ]},
+        {"value": "high", "fields": [
+          {"enable_thinking": true, "thinking_budget": 16384, "reasoning": {"effort": "high"}},
+          {"reasoning": {"effort": "high"}},
+          {"enable_thinking": true}
+        ]},
+        {"value": "max", "fields": [
+          {"enable_thinking": true, "thinking_budget": 32768, "reasoning": {"effort": "high"}},
+          {"reasoning": {"effort": "high"}},
+          {"enable_thinking": true}
+        ]}
+      ],
+      "auto": "max",
+      "checked": "同上一条（qwen3.8-flash 在百炼 /responses 上实测），其他型号没测"
+    },
+    {
       "name": "Qwen3.8 自己部署（vLLM、SGLang、llama.cpp，OpenAI Chat）",
       "match": {"protocols": ["openai"], "model": "qwen3\\.8(?!.*(instruct|thinking|coder))"},
       "levels": [
