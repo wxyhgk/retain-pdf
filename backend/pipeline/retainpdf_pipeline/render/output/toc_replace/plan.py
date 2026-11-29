@@ -168,8 +168,18 @@ def _role(item: dict) -> str:
     return str(item.get("structure_role") or "").strip().lower()
 
 
+def canonical_block_id(value: str) -> str:
+    """块号统一成四位（``p001-b0012``）。document.v1 的块号是四位，译文条目号（翻译包 ``json_extractor``）是三位
+    （``p001-b012``）：以前按原样配，一条都配不上，每页都报 no_title_lines 退回重排（2026-11-29 补拆目录时查出来的）。
+    和 Rust 阅读页的 ``canonical_item_id`` 同一个规则；``-b`` 后面不全是数字（带后缀的拆分条目）的原样返回。"""
+    page, separator, block = str(value).partition("-b")
+    if not separator or not block.isdigit():
+        return str(value)
+    return f"{page}-b{int(block):04d}"
+
+
 def load_document_blocks(document_path: Path | None) -> dict[tuple[int, str], dict]:
-    """document.v1 里的目录块（R0 的 metadata 在这里；老任务的译文条目里没有）。"""
+    """document.v1 里的目录块（R0 的 metadata 在这里；老任务的译文条目里没有）。键是（页序号, 四位块号）。"""
     if document_path is None or not Path(document_path).is_file():
         return {}
     document = json.loads(Path(document_path).read_text(encoding="utf-8"))
@@ -178,7 +188,7 @@ def load_document_blocks(document_path: Path | None) -> dict[tuple[int, str], di
         index = int(page.get("page_index", -1))
         for block in page.get("blocks") or []:
             if isinstance(block, dict) and _role(block) in (TOC_ENTRY_ROLE, TOC_PAGE_LABEL_ROLE):
-                found[(index, str(block.get("block_id") or ""))] = block
+                found[(index, canonical_block_id(str(block.get("block_id") or "")))] = block
     return found
 
 
@@ -461,7 +471,8 @@ def plan_toc_replace(
                 plan.reflow_pages[index] = "page_rotated"
                 continue
             entry_items, held_ids = _page_items(pages[index])
-            entries = [(item, _metadata(item, blocks.get((index, str(item.get("item_id") or ""))))) for item in entry_items]
+            entries = [(item, _metadata(item, blocks.get((index, canonical_block_id(str(item.get("item_id") or ""))))))
+                       for item in entry_items]
             if not any(md.get("toc_entry_title_lines") for _item, md in entries):
                 plan.reflow_pages[index] = "no_title_lines"
                 continue
@@ -514,6 +525,7 @@ __all__ = [
     "TOC_MODE_REFLOW",
     "TOC_MODE_REPLACE",
     "TocReplacePlan",
+    "canonical_block_id",
     "load_document_blocks",
     "plan_page",
     "plan_toc_replace",

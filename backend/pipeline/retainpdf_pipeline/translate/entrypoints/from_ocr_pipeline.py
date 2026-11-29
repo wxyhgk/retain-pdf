@@ -25,6 +25,7 @@ from retainpdf_translation.llm.shared.provider_runtime import DEFAULT_BASE_URL
 from retainpdf_translation.llm.shared.provider_runtime import get_api_key
 from retainpdf_translation.llm.shared.provider_runtime import normalize_base_url
 from retainpdf_pipeline.runtime.pipeline.book_pipeline import run_book_pipeline
+from retainpdf_pipeline.translate.translation_stage import prepare_translation_document
 
 
 def parse_args() -> argparse.Namespace:
@@ -151,6 +152,13 @@ def main() -> None:
             substage="translation_batches",
             message="开始准备翻译和渲染阶段",
         )
+        # 重翻时补拆目录（2026-11-29）：文档在别的任务里、目录没拆，补拆一份存进本任务；渲染按译文目录推算也落到这份
+        source_json_path, _toc_upgrade = prepare_translation_document(
+            source_json_path=source_json_path,
+            source_pdf_path=source_pdf_path,
+            output_dir=translations_dir,
+        )
+        normalization_report_path = source_json_path.with_name(DOCUMENT_SCHEMA_REPORT_FILE_NAME)
         result = run_book_pipeline(
             source_json_path=source_json_path,
             source_pdf_path=source_pdf_path,

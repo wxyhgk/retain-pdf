@@ -11,6 +11,10 @@ from retainpdf_translation.public import execute_translation_request
 from retainpdf_pipeline.translate.tables_stage import translate_tables
 from retainpdf_pipeline.translate.toc_context_stage import run_toc_context
 from retainpdf_pipeline.translate.toc_stage import toc_fixed_translations_fn
+# 重翻时补拆目录（2026-11-29）：两个入口在调 translate_book_pipeline 之前先换上补拆后的文档（入口只许从这里导入外壳）
+from retainpdf_pipeline.translate.toc_upgrade_stage import prepare_translation_document
+
+__all__ = ["prepare_translation_document", "translate_book_pipeline"]
 
 
 def translate_book_pipeline(
