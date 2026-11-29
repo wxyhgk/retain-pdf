@@ -12,10 +12,10 @@
 
 from __future__ import annotations
 
-import os
 import tempfile
 from pathlib import Path
 
+from retainpdf_base.io import replace_file
 from retainpdf_pipeline.render.output.tables.overlay import output_page_indices
 from retainpdf_pipeline.render.output.toc_replace import page_ops
 from retainpdf_pipeline.render.output.toc_replace.plan import TocReplacePlan
@@ -137,7 +137,7 @@ def apply_toc_replace(
                     overlay.close()
                 doc.save(str(temp_pdf), garbage=3, deflate=True)
         if targets:
-            os.replace(temp_pdf, output_pdf_path)
+            replace_file(temp_pdf, output_pdf_path)
     result["checks"] = checks
     result["placed_ids"] = placed_ids
     result["totals"] = _totals({key: value for key, value in checks.items() if "skipped" not in value})
