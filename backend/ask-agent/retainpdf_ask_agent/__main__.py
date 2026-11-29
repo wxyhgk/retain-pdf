@@ -111,6 +111,18 @@ def main() -> int:
         document_id=os.environ.get("RETAIN_ASK_DOCUMENT_ID", "").strip(),
         job_id=os.environ.get("RETAIN_ASK_JOB_ID", "").strip(),
     )
+    # AI 控制树（2026-11-29 第二期）：桥给了控制会话令牌，读书、记忆的工具都转给后端；取不到工具定义就照旧
+    from retainpdf_ask_agent.control import make_control_tools
+
+    controlled = make_control_tools(
+        base_url=os.environ.get("RETAIN_ASK_BACKEND_URL", "").strip(),
+        api_key=os.environ.get("RETAIN_ASK_BACKEND_KEY", "").strip(),
+        token=os.environ.get("RETAINPDF_CONTROL_SESSION", "").strip(),
+        book=tools,
+        memory=memory,
+    )
+    if controlled is not None:
+        tools, memory = controlled
     AskAgent(stream_fn, model=model, context_size=context, out=protocol_out, tools=tools, openui=openui, thinking=thinking,
              memory=memory,
              remember_thinking=(lambda value: thinking_choice.save(choice_file, choice_key, value)) if choice_file else None).serve(sys.stdin)

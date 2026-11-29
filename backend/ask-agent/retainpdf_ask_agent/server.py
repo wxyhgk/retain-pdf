@@ -602,6 +602,7 @@ class AskAgent:
             # `remember` 成功的结果带 `{"memory": {...}}`：前端把这张卡片画成「已记住：……（撤销）」
             self._update(session.id, {"sessionUpdate": "tool_call_update", "toolCallId": call_id,
                                       "status": "failed" if result.is_error else "completed",
+                                      **({"title": result.title} if result.title else {}),
                                       "content": [_text_content(result.summary or result.text[:200])],
                                       "_meta": {"retainpdf": {"round": round_number, **result.meta}}})
         return {"role": "tool", "tool_call_id": call_id, "name": name, "content": result.text,
