@@ -21,6 +21,7 @@ mod library_refresh;
 mod media;
 mod merge;
 mod metadata_suggestions;
+mod notes;
 mod ocr;
 mod reading;
 mod search;
@@ -80,6 +81,12 @@ pub use book_export::export_book_folder;
 pub use book_export::FolderRefreshReport;
 pub use library_refresh::{spawn_library_refresh, LibraryRefreshDeps, LibraryRefreshReport, LibraryRefresher};
 pub use media::{open_document_file, DocumentFile};
+pub use notes::{
+    create_note_view, delete_note_view, list_notes_view, patch_note_view, CreateNoteInput, NoteDeleteResultView, NoteListView,
+    NotePointInput, PatchNoteInput,
+};
+/// 笔记的记录就是接口返回的形状。
+pub use retainpdf_data::db::{NotePoint, NoteRecord};
 pub use tags::{create_tag_view, delete_tag_view, list_tags_view, patch_tag_view, set_document_tags_view};
 pub use views::{
     AskAnchorInput, AskMessageInput, AskPointInput, AskThreadDeleteResultView, AskThreadListView, AskThreadView,

@@ -3,7 +3,7 @@
 # cli 命令行 / ops 运维调试 / multiuser 只有已停的多用户版 / agent AI 专用密钥能调 / none 还没有调用方）。
 # 由 src/api_tests/route_manifest.rs 从接口登记表生成，不要手改：
 #   UPDATE_ROUTES=1 cargo test -p retainpdf-api --lib route_manifest
-# 134 条路径，169 个接口
+# 136 条路径，173 个接口
 GET    /api/v1/account/pages  signed  accounts  by multiuser
 GET    /api/v1/admin/invites  admin  accounts  by multiuser
 POST   /api/v1/admin/invites  admin  accounts  by multiuser
@@ -89,6 +89,10 @@ GET    /api/v1/documents/:document_id/jobs  signed  library  by web
 GET    /api/v1/documents/:document_id/metadata-suggestions  signed  library  by web
 POST   /api/v1/documents/:document_id/metadata-suggestions  signed  library  by web
 POST   /api/v1/documents/:document_id/metadata-suggestions/:suggestion_id/apply  signed  library  by web
+GET    /api/v1/documents/:document_id/notes  signed  library  by web
+POST   /api/v1/documents/:document_id/notes  signed  library  by web
+DELETE /api/v1/documents/:document_id/notes/:note_id  signed  library  by web
+PATCH  /api/v1/documents/:document_id/notes/:note_id  signed  library  by web
 POST   /api/v1/documents/:document_id/ocr  signed  library  by web
 GET    /api/v1/documents/:document_id/reading  signed  library  by web
 PUT    /api/v1/documents/:document_id/tags  signed  library  by none
