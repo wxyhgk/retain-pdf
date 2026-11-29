@@ -36,6 +36,7 @@ export declare function toAssistantParts(parts: readonly AskPart[]): ({
         locations: string[];
         output: string;
         memory?: import("../contract.js").AskMemoryNotice;
+        diffs?: import("./parts.js").AskEdit[];
     };
     args: never;
 })[];

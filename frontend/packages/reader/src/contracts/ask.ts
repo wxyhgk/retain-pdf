@@ -60,6 +60,8 @@ export type ReaderAskMemoriesPort = {
   remove: (memoryId: string) => Promise<AskMemoryRecord>;
   settings: () => Promise<AskSettingsRecord>;
   setEnabled: (enabled: boolean) => Promise<AskSettingsRecord>;
+  /** 「改译文前问我」（2026-11-29，后端 AI 控制树）：AI 改译文前先弹确认卡片。宿主不给就不画这个开关。 */
+  setConfirmEdits?: (on: boolean) => Promise<AskSettingsRecord>;
 };
 
 /** 主对话、副对话（后端库是正本）。类型就是契约 ask-conversations.v1 的。 */

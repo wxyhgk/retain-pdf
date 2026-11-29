@@ -126,3 +126,41 @@ test("滚到某一条消息（书页上点「?」进来，2026-11-29）：找到
   assert.deepEqual(scrolled.at(-1), ["m9", "center"], "画出来了就滚过去");
   await act(async () => root.unmount());
 });
+
+test("改译文的确认卡片（2026-11-29）：「原来 → 改成」只标中间改了的那截，一样的太长只留两头二十几个字；按钮按 改 / 以后都不用问 / 不改 排，点了交出 optionId", async () => {
+  const { splitChange, EditConfirm } = await import("../../../packages/ask/src/window/edit-diff.tsx");
+  assert.deepEqual(splitChange("锂离子在正极里扩散", "锂离子在阴极里扩散"), { prefix: "锂离子在", removed: "正", added: "阴", suffix: "极里扩散" });
+  assert.deepEqual(splitChange("一样", "一样"), { prefix: "一样", removed: "", added: "", suffix: "" });
+  assert.deepEqual(splitChange("", "新加的"), { prefix: "", removed: "", added: "新加的", suffix: "" });
+  const chosen = [];
+  const root = createRoot(document.getElementById("root"));
+  const long = "前".repeat(60);
+  await act(async () => root.render(React.createElement(EditConfirm, {
+    title: "改译文",
+    edits: [{ path: "p003-b0002", oldText: `${long}正极`, newText: `${long}阴极` }],
+    options: [{ optionId: "no", kind: "reject_once", name: "不改" }, { optionId: "always", kind: "allow_always", name: "以后都不用问" }, { optionId: "yes", kind: "allow_once", name: "改" }],
+    onChoose: (id) => chosen.push(id),
+  })));
+  const card = document.querySelector(".ask-edit-confirm");
+  assert.equal(card.querySelector(".ask-edit-line[data-side='old'] del").textContent, "正");
+  assert.equal(card.querySelector(".ask-edit-line[data-side='new'] ins").textContent, "阴");
+  assert.match(card.querySelector(".ask-edit-line[data-side='new']").textContent, /^改成…前{24}阴极$/, "前面太长：只留 24 个字");
+  assert.match(card.querySelector(".ask-edit-path").textContent, /p003-b0002/);
+  const buttons = [...card.querySelectorAll(".ask-edit-actions button")];
+  assert.deepEqual(buttons.map((button) => button.textContent), ["改", "以后都不用问", "不改"]);
+  await click(buttons[0]);
+  assert.deepEqual(chosen, ["yes"]);
+  await act(async () => root.unmount());
+});
+
+test("逐字比对（2026-11-29）：零散改了几个字只标那几个字，夹在两处改动中间的单个字并进去", async () => {
+  const { diffChars } = await import("../../../packages/ask/src/window/edit-diff.tsx");
+  const ops = diffChars("原始正极以及参比正极的电导率和电压变化", "原始阴极以及参比阴极的电导率与电压的变化");
+  const removed = ops.filter((op) => op.type === "del").map((op) => op.text);
+  const added = ops.filter((op) => op.type === "ins").map((op) => op.text);
+  assert.deepEqual(removed, ["正", "正", "和"]);
+  assert.deepEqual(added, ["阴", "阴", "与", "的"]);
+  assert.equal(ops.filter((op) => op.type !== "ins").map((op) => op.text).join(""), "原始正极以及参比正极的电导率和电压变化", "旧的拼回原文");
+  assert.equal(ops.filter((op) => op.type !== "del").map((op) => op.text).join(""), "原始阴极以及参比阴极的电导率与电压的变化", "新的拼回新文");
+  assert.deepEqual(diffChars("ab", "ab"), [{ type: "eq", text: "ab" }]);
+});

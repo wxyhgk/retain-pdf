@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { readFileSync } from "node:fs";
 import { BUILTIN_AGENT_ID, PI_AGENT_ID, acpSocketUrl, withPiConversation, fromAnchorRecord, fromThreadRecord, toAnchorRecord, toReaderAgents } from "../../src/features/reader/domain/ask-port.ts";
 
 test("agent 列表：自带的缺模型配置或密钥引用时标成用不了、写明缺什么；本机 agent 照后端的 available / reason", () => {
@@ -111,4 +112,26 @@ test("又点了一处「提问」（2026-11-29 接回「换成这段 / 再加一
   assert.equal(sameSpot(anchor, { ...anchor, selection: "voltage fade" }), false);
   assert.equal(offerLabel(anchor), "第 5 页 · 18 字");
   assert.equal(offerLabel({ ...anchor, selection: "" }), "第 5 页 · 这一块");
+});
+
+test("本机 agent 连桥也带任务编号和对话编号（2026-11-29 后端 AI 控制树：桥给控制会话绑书）", () => {
+  const source = readFileSync(new URL("../../src/features/reader/domain/ask-port.ts", import.meta.url), "utf8");
+  const start = source.indexOf("if (!builtin) {");
+  const local = source.slice(start, source.indexOf("const connections = savedTranslationConnections();", start));
+  assert.match(local, /if \(jobId\) bound\.job_id = jobId;/);
+  assert.match(local, /if \(conversationId\) bound\.conversation_id = conversationId;/);
+  assert.match(local, /acpSocketUrl\(apiBase\(\), agentId, frontendApiKey\(\), bound\)/);
+  assert.equal(
+    acpSocketUrl("http://127.0.0.1:41000", "claude-code", "k", { job_id: "merged-a-b", conversation_id: "c1" }),
+    "ws://127.0.0.1:41000/api/v1/ai/agents/claude-code/acp?api_key=k&job_id=merged-a-b&conversation_id=c1",
+  );
+});
+
+test("「改译文前问我」开关（2026-11-29）：端口 PATCH confirm_agent_edits；面板只在后端回了这个键时画，点了存后端、失败退回", () => {
+  const port = readFileSync(new URL("../../src/features/reader/domain/ask-conversations-port.ts", import.meta.url), "utf8");
+  assert.match(port, /setConfirmEdits: \(on\) => updateAskSettings\(API_PREFIX, \{ confirm_agent_edits: on \}\)/);
+  const panel = readFileSync(new URL("../../../packages/reader/src/ask/ReaderMemoryPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /typeof settings\.confirm_agent_edits === "boolean" \? settings\.confirm_agent_edits : null/);
+  assert.match(panel, /label="改译文前问我"/);
+  assert.match(panel, /port\.setConfirmEdits\?\.\(next\)\.then\(\(settings\) => setConfirmEdits\(settings\.confirm_agent_edits \?\? next\), \(\) => setConfirmEdits\(!next\)\)/);
 });

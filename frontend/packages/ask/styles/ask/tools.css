@@ -165,3 +165,93 @@
   .ask-waiting-hint,
   .ask-waiting-effort > svg { animation: none; }
 }
+
+/* AI 改译文（window/edit-diff.tsx，2026-11-29）：确认卡片和工具卡片里的「原来 → 改成」。改掉的划掉、加上的标出来，颜色只用两个语义色淡淡一层。 */
+.ask-edit-confirm {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: var(--ui-radius-md, 10px);
+  background: color-mix(in srgb, var(--accent) 5%, var(--paper));
+  animation: ask-edit-in 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes ask-edit-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.ask-edit-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 600;
+}
+
+.ask-edit-diffs {
+  display: grid;
+  gap: 8px;
+}
+
+.ask-tool .ask-edit-diffs {
+  padding: 6px 10px 8px;
+}
+
+.ask-edit-diff {
+  display: grid;
+  gap: 3px;
+}
+
+.ask-edit-path {
+  color: var(--muted);
+  font-size: var(--ui-text-2xs, 10px);
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-edit-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ask-edit-tag {
+  color: var(--muted);
+  font-size: var(--ui-text-2xs, 10px);
+  line-height: 1.9;
+}
+
+.ask-edit-line[data-side="old"] {
+  color: var(--muted);
+}
+
+.ask-edit-line del {
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--ink);
+  text-decoration-color: color-mix(in srgb, var(--danger) 70%, transparent);
+}
+
+.ask-edit-line ins {
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ask-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-edit-confirm { animation: none; }
+}
