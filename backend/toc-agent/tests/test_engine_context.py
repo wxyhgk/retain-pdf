@@ -106,6 +106,30 @@ def test_model_mode_sends_the_screenshot_and_replays_from_the_cache(tmp_path):
     assert len(model.calls) == 2
 
 
+def test_model_mode_asks_every_page_even_without_signals(tmp_path):
+    quiet = _draft_dict()
+    quiet["fragments"] += [
+        {"id": "f5", "line": 3, "text": "Index", "role": "title", "bbox": [90, 134, 120, 147], "size": 11},
+        {"id": "f6", "line": 3, "text": "40", "role": "page", "bbox": [350, 134, 362, 147], "size": 11},
+    ]
+    quiet["entries"].append({"fragments": ["f5", "f6"], "level": 1})
+    model = Model()
+    with _pdf() as pdf:
+        outcomes = toc_context([quiet, _draft_dict()], pdf=pdf, output_dir=tmp_path, mode="model", chat_fn=model)
+    assert [o.signals for o in outcomes] == [[], ["few_entries"]]
+    assert len(model.calls) == 2 and [o.requests for o in outcomes] == [1, 1]
+    record = json.loads((tmp_path / CONTEXT_RESULT_FILE_NAME).read_text(encoding="utf-8"))
+    assert record["summary"]["asked"] == 2 and record["summary"]["flagged"] == 1
+
+
+def test_scan_boxes_are_drawn_with_their_ids():
+    draft = PageDraft.from_dict({**_draft_dict(), "box_source": "ocr_lines", "text_layer": "none"})
+    with _pdf() as pdf:
+        plain, _ = toc_page_screenshot(pdf[0], PageDraft.from_dict(_draft_dict()))
+        boxed, _ = toc_page_screenshot(pdf[0], draft)
+    assert boxed != plain, "扫描件的截图上多画了框和片段 id"
+
+
 def test_failed_requests_are_not_cached(tmp_path):
     broken = Model(error=RuntimeError("down"))
     with _pdf() as pdf:

@@ -1,10 +1,13 @@
-"""认上下文：规则拿不准的目录页，给模型看截图和规则草稿，模型用工具改角色和归属，改完就检查，最多 3 轮。
+"""认上下文：给模型看目录页的截图和规则草稿，模型用工具改角色和归属，改完就检查，最多 3 轮。
+
+2026-11-29 用户定「每页都让模型看框循环」：``always_ask=True``（接线包 model 档）时每页都问，规则的信号作为提示放进材料；
+``always_ask=False`` 时照 2026-11-28 的做法，只问有信号的页。
 
 一页的结果（``PageOutcome.status``）：
 
 | 状态 | 什么时候 | 对文档（``effect``） |
 |---|---|---|
-| ``rules`` | 没有信号，不问模型 | 不动 |
+| ``rules`` | 没有信号、也没让每页都问，不问模型 | 不动 |
 | ``not_asked`` | 有信号，但模型这一步没开（R3 实测前默认关） | 不动 |
 | ``model`` | 模型改完过了检查 | 改了就按它重建这一页的条目（``rebuild``）；规则不认的块按它拆开；扫描件的页也重建（记下文字层看不见） |
 | ``not_toc`` | 模型说这一页不是目录 | 规则认过的页整页保留原文（``keep_page``），规则不认的不动 |
@@ -21,14 +24,15 @@ from dataclasses import field
 from typing import Any, Callable
 
 from retainpdf_toc_agent.context.checks import check_draft
-from retainpdf_toc_agent.context.draft import TEXT_LAYER_INVISIBLE
+from retainpdf_toc_agent.context.draft import TEXT_LAYER_VISIBLE
 from retainpdf_toc_agent.context.draft import PageDraft
+from retainpdf_toc_agent.context.signals import SIGNAL_HINTS
 from retainpdf_toc_agent.context.tools import apply_actions
 from retainpdf_toc_agent.contract import ChatResult
 from retainpdf_toc_agent.prompts import load_prompt
 
 CONTEXT_PROMPT = "toc_context_system.txt"
-CONTEXT_PROMPT_VERSION = "toc_context.v1"
+CONTEXT_PROMPT_VERSION = "toc_context.v2"
 CONTEXT_PURPOSE = "toc_context"
 CONTEXT_RESPONSE_FORMAT = {"type": "json_object"}
 MAX_CONTEXT_ROUNDS = 3
@@ -119,7 +123,10 @@ def page_view(draft: PageDraft, signals: list[str]) -> dict:
         "page": draft.page_index + 1,
         "rules": "accepted" if draft.accepted else f"rejected: {draft.reason or 'unknown'}",
         "text_layer": draft.text_layer,
+        "boxes": draft.box_source,
         "signals": list(signals),
+        # 规则觉得这里可能有问题（2026-11-29 起信号只当提示）
+        "hints": [SIGNAL_HINTS[signal] for signal in signals if signal in SIGNAL_HINTS],
         "lines": [{"line": line, "frags": rows} for line, rows in sorted(lines.items())],
         "entries": entries,
     }
@@ -171,14 +178,16 @@ def resolve_page(
     chat_fn: ChatFn | None,
     image: dict | None = None,
     ask_model: bool = True,
+    always_ask: bool = False,
 ) -> PageOutcome:
-    """认一页。没有信号、或者模型这一步没开（``ask_model=False``、没有 ``chat_fn``）就照规则草稿，不发请求。
+    """认一页。模型这一步没开（``ask_model=False``、没有 ``chat_fn``）就照规则草稿，不发请求；开了时 ``always_ask`` 每页都问，
+    不然只问有信号的页。
 
     ``image`` 是截图的消息片段（OpenAI Chat 写法 ``{"type": "image_url", …}``，接线包截的）；没有就只发文字。
     请求失败不抛：结果是 ``request_failed``，这一页照规则草稿。"""
     base = draft.copy()
     outcome = PageOutcome(page_index=draft.page_index, status=STATUS_RULES, signals=list(signals), draft=base.copy())
-    if not signals:
+    if not signals and not (always_ask and ask_model and chat_fn is not None):
         return outcome
     if not ask_model or chat_fn is None:
         outcome.status = STATUS_NOT_ASKED
@@ -221,8 +230,8 @@ def resolve_page(
                 outcome.status = STATUS_MODEL
                 outcome.draft = working
                 changed = not _same_structure(working, base)
-                # 规则不认的块按模型的拆开；扫描件的页照样重建一遍，条目上记下文字层看不见（原位替换要在图上盖底色）
-                rebuild = changed or not base.accepted or base.text_layer == TEXT_LAYER_INVISIBLE
+                # 规则不认的块按模型的拆开；扫描件的页（片段是图上的框）照样重建一遍，条目上记下文字层（原位替换要在图上盖底色）
+                rebuild = changed or not base.accepted or base.text_layer != TEXT_LAYER_VISIBLE
                 outcome.effect = EFFECT_REBUILD if rebuild else EFFECT_NONE
                 return outcome
             if last_round:

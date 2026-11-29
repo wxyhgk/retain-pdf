@@ -88,6 +88,7 @@ class PageDraft:
     text_layer: str = TEXT_LAYER_VISIBLE
     parent_block_id: str = ""
     not_toc: bool = False
+    box_source: str = "text_layer"  # text_layer：文字层的片段；ocr_lines：扫描件在图上检测出来的文字行（截图上画框和编号）
 
     @classmethod
     def from_dict(cls, data: dict) -> "PageDraft":
@@ -107,7 +108,8 @@ class PageDraft:
                    region=region if len(region) == 4 else (0.0, 0.0, 0.0, 0.0),
                    page_size=size if len(size) == 2 else (0.0, 0.0),
                    text_layer=str(data.get("text_layer") or TEXT_LAYER_VISIBLE),
-                   parent_block_id=str(data.get("parent_block_id") or ""), not_toc=bool(data.get("not_toc")))
+                   parent_block_id=str(data.get("parent_block_id") or ""), not_toc=bool(data.get("not_toc")),
+                   box_source=str(data.get("box_source") or "text_layer"))
 
     def to_dict(self) -> dict:
         return {
@@ -118,6 +120,7 @@ class PageDraft:
             "accepted": self.accepted,
             "reason": self.reason,
             "text_layer": self.text_layer,
+            "box_source": self.box_source,
             "not_toc": self.not_toc,
             "fragments": [fragment.to_dict() for fragment in self.fragments],
             "entries": [{"id": entry.id, "fragments": list(entry.fragments), "level": entry.level,

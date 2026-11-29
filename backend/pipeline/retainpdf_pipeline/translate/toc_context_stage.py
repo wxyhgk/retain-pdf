@@ -1,10 +1,13 @@
-"""目录页认上下文（R2，2026-11-28）：翻译开始前，规则拿不准的目录页交目录 agent 核对条目归属和每段字的角色。
+"""目录页认上下文（R2，2026-11-28）：翻译开始前，目录页交目录 agent 核对条目归属和每段字的角色。
+
+2026-11-29 用户定「每页都让模型看框循环」：model 档每页目录都问，规则的信号当提示；扫描件（没有文字层、或文字层看不见）
+用 rapidocr 在图上检测文字行当框（``ocr/document_schema/toc_scan_lines.py``），没装就跳过那一页、记原因。
 
 挂在 ``translation.toc = agent`` 下面，子开关 ``RETAINPDF_TOC_CONTEXT``（环境变量，R4 定默认时再进任务参数）：
 
 - ``off``（默认）：不跑，和以前一样；
-- ``rules``：只算「拿不准」的信号，记在 ``translated/toc-context.v1.json``（会问哪几页），不发请求、不改文档；
-- ``model``：拿不准的页截图问模型（R3 Haiku 实测前不开），改过的写回归一化文档（重建这一页的条目块，原位替换照它擦字写字），
+- ``rules``：只算「拿不准」的信号，记在 ``translated/toc-context.v1.json``，不发请求、不改文档；
+- ``model``：每页目录都截图问模型（R3 Haiku 实测前不开），改过的写回归一化文档（重建这一页的条目块，原位替换照它擦字写字），
   文档里记 ``derived.toc_context``，续跑不再改第二遍。
 
 只改本任务自己的文档（``source_json`` 在任务目录里）；跟着 OCR 翻（``ocr_stream_dir``）时文档还没出全，不跑。
@@ -54,6 +57,7 @@ def run_toc_context(
     context_mode: str | None = None,
     ocr_stream_dir: Path | None = None,
     chat_fn: Callable[..., Any] | None = None,  # 测试注入
+    scan_engine: Any = None,  # 测试注入：扫描件的文字行检测（detect / recognize）
 ) -> dict:
     """跑一遍认上下文，回摘要（``status`` 和各页统计）。不抛。"""
     from retainpdf_pipeline.translate.toc_stage import normalize_toc_mode
@@ -68,14 +72,15 @@ def run_toc_context(
         return {"status": "skipped_no_source"}
     try:
         return _run(mode=mode, source_json_path=Path(source_json_path), source_pdf_path=Path(source_pdf_path),
-                    output_dir=Path(output_dir), api_key=api_key, model=model, base_url=base_url, chat_fn=chat_fn)
+                    output_dir=Path(output_dir), api_key=api_key, model=model, base_url=base_url, chat_fn=chat_fn,
+                    scan_engine=scan_engine)
     except Exception as error:  # noqa: BLE001 - 认上下文失败照常翻译
         print(f"toc context: failed, translating as before ({type(error).__name__}: {error})"[:500], flush=True)
         return {"status": "failed", "error": f"{type(error).__name__}: {error}"[:500]}
 
 
 def _run(*, mode: str, source_json_path: Path, source_pdf_path: Path, output_dir: Path, api_key: str, model: str,
-         base_url: str, chat_fn: Callable[..., Any] | None) -> dict:
+         base_url: str, chat_fn: Callable[..., Any] | None, scan_engine: Any = None) -> dict:
     import fitz
     from retainpdf_base.io import save_json_atomic
     from retainpdf_toc_agent_engine import toc_chat_fn
@@ -84,14 +89,15 @@ def _run(*, mode: str, source_json_path: Path, source_pdf_path: Path, output_dir
 
     from retainpdf_pipeline.ocr.document_schema.toc_pages import apply_toc_context
     from retainpdf_pipeline.ocr.document_schema.toc_pages import context_drafts
+    from retainpdf_pipeline.ocr.document_schema.toc_scan_lines import scan_line_detector
 
     document = json.loads(source_json_path.read_text(encoding="utf-8"))
     if (document.get("derived") or {}).get(DERIVED_KEY):
         return {"status": "already_applied"}
     with fitz.open(source_pdf_path) as pdf:
-        drafts, no_text_pages = context_drafts(document, pdf)
+        drafts, skipped = context_drafts(document, pdf, scan_lines=scan_line_detector(scan_engine))
         if not drafts:
-            return {"status": "no_toc", "no_text_pages": no_text_pages}
+            return {"status": "no_toc", "skipped": skipped}
         if mode == "model" and chat_fn is None:
             chat_fn = toc_chat_fn(model=model, base_url=base_url, api_key=api_key)
         toc_pages = {int(draft["page_index"]) for draft in drafts}
@@ -104,7 +110,7 @@ def _run(*, mode: str, source_json_path: Path, source_pdf_path: Path, output_dir
             model_identity={"model": model, "base_url": base_url},
             heading_texts=_heading_texts(document, toc_pages),
         )
-    summary = {"status": "done", "mode": mode, "no_text_pages": no_text_pages, **summarize(outcomes)}
+    summary = {"status": "done", "mode": mode, "skipped": skipped, **summarize(outcomes)}
     if mode != "model":
         return summary
     job_root = output_dir.resolve().parent

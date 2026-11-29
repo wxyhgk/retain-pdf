@@ -150,12 +150,79 @@ def test_model_mode_sets_author_lines_aside_and_rewrites_the_entries(tmp_path):
     assert _run(doc_path, pdf_path, output_dir, "model", model) == {"status": "already_applied"} and len(model.calls) == 1
 
 
-def test_quiet_contents_page_sends_nothing_even_in_model_mode(tmp_path):
+def test_model_mode_asks_every_contents_page_once(tmp_path):
+    # 2026-11-29 用户定「每页都让模型看框循环」：没有信号的页也问一次；模型说没问题就不改文档
     rows = [("Analyzing the Audience", "", "1"), ("Choosing Words", "", "3"), ("References", "", "13")]
     doc_path, pdf_path, output_dir = _job(tmp_path, rows, author_lines=False)
     before = doc_path.read_bytes()
-    summary = _run(doc_path, pdf_path, output_dir, "model", Model(lambda view: pytest.fail("没有信号不问")))
-    assert summary["statuses"] == {"rules": 1} and summary["written"] == 0
+    model = Model(lambda view: [])
+    summary = _run(doc_path, pdf_path, output_dir, "model", model)
+    assert summary["statuses"] == {"model": 1} and summary["asked"] == 1 and summary["flagged"] == 0
+    assert len(model.calls) == 1 and summary["written"] == 0
+    assert json.loads(model.calls[0][1]["content"][-1]["text"])["hints"] == []
+    assert doc_path.read_bytes() == before
+
+
+class FakeLineDetector:
+    """假的文字行检测（扫描件）：detect 回整页像素坐标的框，recognize 按框的顺序回字。"""
+
+    def __init__(self, lines, zoom):
+        self.lines, self.zoom = lines, zoom
+        self.recognized = 0
+
+    def detect(self, image, region):
+        return [tuple(value * self.zoom for value in box) for box, _text in self.lines]
+
+    def recognize(self, image, region):
+        y = (region[1] + region[3]) / 2 / self.zoom
+        text = next(text for box, text in self.lines if box[1] <= y <= box[3])
+        self.recognized += 1
+        return text, 0.95
+
+
+def _scan_job(tmp_path):
+    """扫描件：页上没有文字层，只有画上去的「字」（这里画几条横线代替）。"""
+    doc_path, pdf_path, output_dir = _job(tmp_path, [("x", "", "1")], author_lines=False)
+    with fitz.open() as pdf:
+        page = pdf.new_page(width=420, height=600)
+        for y in (100, 122, 144):
+            page.draw_line((90, y), (300, y))
+        pdf.save(pdf_path)
+    return doc_path, pdf_path, output_dir
+
+
+def test_scanned_contents_use_detected_line_boxes(tmp_path):
+    doc_path, pdf_path, output_dir = _scan_job(tmp_path)
+    _document, entries = _entries(doc_path)
+    assert entries == [], "没有文字层：规则拆不了，一整块"
+    lines = [((90, 92, 360, 104), "Introduction 1"), ((90, 114, 360, 126), "Methods 9"), ((90, 136, 360, 148), "Results 20")]
+    detector = FakeLineDetector(lines, 2000 / 420)
+    model = Model(lambda view: [])
+    summary = run_toc_context(toc_mode="agent", context_mode="model", source_json_path=doc_path, source_pdf_path=pdf_path,
+                              output_dir=output_dir, api_key="k", model="m", base_url="u", chat_fn=model, scan_engine=detector)
+    assert detector.recognized == 3 and summary["asked"] == 1 and summary["written"] == 1
+    view = json.loads(model.calls[0][1]["content"][-1]["text"])
+    assert view["boxes"] == "ocr_lines" and view["text_layer"] == "none"
+    assert any("扫描件" in hint for hint in view["hints"]), "没有文字层的页也提示是扫描件"
+    document, entries = _entries(doc_path)
+    assert [e["metadata"]["toc_entry_title"] for e in entries] == ["Introduction", "Methods", "Results"]
+    assert [e["metadata"]["toc_entry_page_label"] for e in entries] == ["1", "9", "20"]
+    assert {e["metadata"]["toc_entry_text_layer"] for e in entries} == {"none"}
+
+
+def test_scanned_page_is_skipped_without_the_line_detector(tmp_path, monkeypatch):
+    import retainpdf_pipeline.ocr.document_schema.toc_scan_lines as scan_lines
+    from retainpdf_pipeline.ocr.document_schema.formula_number_ocr import EngineUnavailable
+
+    def unavailable():
+        raise EngineUnavailable("ocr_engine_unavailable", "no rapidocr")
+
+    monkeypatch.setattr(scan_lines, "load_default_engine", unavailable)
+    doc_path, pdf_path, output_dir = _scan_job(tmp_path)
+    before = doc_path.read_bytes()
+    summary = _run(doc_path, pdf_path, output_dir, "model", Model(lambda view: pytest.fail("跳过的页不问")))
+    assert summary["status"] == "no_toc"
+    assert [row["reason"] for row in summary["skipped"]] == ["ocr_engine_unavailable"]
     assert doc_path.read_bytes() == before
 
 

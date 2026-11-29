@@ -587,8 +587,9 @@ def split_toc_page(pdf_page, block_bbox: list[float]) -> TocPageSplit | None:
     return result
 
 
-def _parse_block(pdf_page, block_bbox: list[float]) -> tuple[list[_Line], list[_ParsedLine], TocPageSplit] | None:
-    spans = _spans_in(pdf_page, block_bbox)
+def _parse_block(pdf_page, block_bbox: list[float],
+                 spans: list[_Span] | None = None) -> tuple[list[_Line], list[_ParsedLine], TocPageSplit] | None:
+    spans = _spans_in(pdf_page, block_bbox) if spans is None else spans
     if not spans:
         return None
     block_x0, block_x1 = float(block_bbox[0]), float(block_bbox[2])
@@ -646,11 +647,23 @@ def _leftovers(line: _Line, taken: list[_Span]) -> list[_Span]:
     return found
 
 
-def page_draft(pdf_page, block_bbox: list[float]) -> dict | None:
+def page_draft(pdf_page, block_bbox: list[float], *, ocr_lines: list[dict] | None = None) -> dict | None:
     """规则草稿：这一块目录每个视觉行的片段（字、位置、字号、粗斜体、规则给的角色）和条目归属，规则认不认这一块。
-    给目录 agent 认上下文（backend/toc-agent 的 ``context``）：规则拿不准时交模型核对，规则不认的块也照样给出候选。
-    没有文字层回 None。"""
-    parsed_block = _parse_block(pdf_page, block_bbox)
+    给目录 agent 认上下文（backend/toc-agent 的 ``context``）：模型核对，规则不认的块也照样给出候选。
+    ``ocr_lines``：扫描件在图上检测出来的文字行 ``{bbox, text}``（``toc_scan_lines``），给了就按它们读、不读文字层。
+    没有字回 None。"""
+    spans = None
+    if ocr_lines is not None:
+        spans = []
+        for line in ocr_lines:
+            x0, y0, x1, y1 = (float(value) for value in line["bbox"])
+            text = str(line.get("text") or "")
+            if text.strip() and x1 > x0 and y1 > y0:
+                # 检测框比字大一圈：字号按框高的 0.75 估，基线在框底往上 0.2 个框高
+                spans.append(_Span(text, x0, y0, x1, y1, round((y1 - y0) * 0.75, 2), (), y1 - (y1 - y0) * 0.2))
+        if not spans:
+            return None
+    parsed_block = _parse_block(pdf_page, block_bbox, spans)
     if parsed_block is None:
         return None
     lines, parsed, result = parsed_block
@@ -689,7 +702,8 @@ def page_draft(pdf_page, block_bbox: list[float]) -> dict | None:
     entries = [{"fragments": sorted(ids, key=order.get), "level": entry.level} for entry, ids in zip(result.entries, entry_fragments)]
     return {"region": [round(float(value), 2) for value in block_bbox],
             "page_size": [round(float(pdf_page.rect.width), 2), round(float(pdf_page.rect.height), 2)],
-            "accepted": not reason, "reason": reason, "fragments": fragments, "entries": entries}
+            "accepted": not reason, "reason": reason, "fragments": fragments, "entries": entries,
+            "box_source": "ocr_lines" if ocr_lines is not None else "text_layer"}
 
 
 def _line_box(line: _Line) -> list[float]:
@@ -935,6 +949,7 @@ def split_toc_blocks_with_text_layer(document: dict, pdf) -> int:
             continue
         # 先读每个目录块：OCR 漏在块外的目录行并进来（漏掉的行不在任何块里，紧挨着的几条被框成一段正文的整块并进来）
         results: dict[int, TocPageSplit] = {}
+        regions: dict[int, list[float]] = {}
         absorbed_ids: set[int] = set()
         for block in blocks:
             if not _is_toc_block(block):
@@ -954,6 +969,7 @@ def split_toc_blocks_with_text_layer(document: dict, pdf) -> int:
                                 and entry.page_label in ("", after[(entry.number, entry.title)])
                                 for entry in result.entries)):
                     result = bigger
+                    regions[id(block)] = list(grown)
                     absorbed_ids.update(id(other) for other in absorbed)
             results[id(block)] = result
         rebuilt: list[dict] = []
@@ -969,8 +985,13 @@ def split_toc_blocks_with_text_layer(document: dict, pdf) -> int:
                 rebuilt.append(block)
                 continue
             right_edge = (result.page_column_x0 - TITLE_RIGHT_GAP) if result.page_column_x0 else float(block["bbox"][2])
+            region = regions.get(id(block))
             for entry in result.entries:
-                rebuilt.append(_entry_block(block, entry, str(block.get("block_id") or ""), right_edge))
+                entry_block = _entry_block(block, entry, str(block.get("block_id") or ""), right_edge)
+                if region is not None:
+                    # 并进了漏在块外的行：重读（认上下文）要按并进来以后的框读
+                    entry_block["metadata"]["toc_split_parent_bbox"] = [round(value, 2) for value in region]
+                rebuilt.append(entry_block)
                 label_block = _page_label_block(block, entry, str(block.get("block_id") or ""))
                 if label_block is not None:
                     rebuilt.append(label_block)
@@ -997,11 +1018,35 @@ def _group_region(blocks: list[dict]) -> list[float] | None:
     return [min(b[0] for b in boxes) - 2, min(b[1] for b in boxes) - 2, max(b[2] for b in boxes) + 2, max(b[3] for b in boxes) + 2]
 
 
-def context_drafts(document: dict, pdf) -> tuple[list[dict], list[int]]:
+# 文字层：目录区域里一半以上的字看不见（绘字模式 3，扫描件上的 OCR 层）就是 invisible；一个字都没有是 none
+TEXT_LAYER_INVISIBLE_SHARE = 0.5
+
+
+def text_layer_kind(pdf_page, region: list[float]) -> str:
+    x0, y0, x1, y1 = (float(value) for value in region)
+    visible = invisible = 0
+    for span in pdf_page.get_texttrace():
+        sx0, sy0, sx1, sy1 = span.get("bbox") or (0, 0, 0, 0)
+        cx, cy = (sx0 + sx1) / 2, (sy0 + sy1) / 2
+        if not (x0 - 2 <= cx <= x1 + 2 and y0 - 2 <= cy <= y1 + 2):
+            continue
+        count = sum(1 for char in span.get("chars") or () if chr(char[0]).strip()) if span.get("chars") else 0
+        if span.get("type") == 3 or float(span.get("opacity", 1.0) or 0.0) == 0.0:
+            invisible += count
+        else:
+            visible += count
+    if not visible and not invisible:
+        return "none"
+    return "invisible" if invisible >= (visible + invisible) * TEXT_LAYER_INVISIBLE_SHARE else "visible"
+
+
+def context_drafts(document: dict, pdf, *, scan_lines=None) -> tuple[list[dict], list[dict]]:
     """每一块目录的规则草稿（认上下文用，``page_draft``）：已经拆成条目的按原目录块重读，规则不认、还是一整块的也给出候选。
-    回（草稿列表，读不出字的页：没有文字层的扫描件）。草稿带 ``page_index``、``parent_block_id``。"""
+    扫描件（没有文字层、或文字层看不见）用 ``scan_lines(pdf_page, region) -> (行, 原因)`` 在图上检测出来的文字行
+    （``toc_scan_lines.scan_line_detector``，rapidocr）当片段；没给、没装、检测不出时这一块跳过、记原因。
+    回（草稿列表，跳过的块 ``{page_index, parent_block_id, reason}``）。草稿带 ``page_index``、``parent_block_id``、``text_layer``。"""
     drafts: list[dict] = []
-    no_text: list[int] = []
+    skipped: list[dict] = []
     for page_index, page in enumerate(document.get("pages") or []):
         if page_index >= len(pdf):
             break
@@ -1020,15 +1065,26 @@ def context_drafts(document: dict, pdf) -> tuple[list[dict], list[int]]:
         for parent_id, region, split in targets:
             if region is None:
                 continue
-            draft = page_draft(pdf[page_index], region)
+            kind = text_layer_kind(pdf[page_index], region)
+            if kind == "visible":
+                draft = page_draft(pdf[page_index], region)
+                reason = "no_text"
+            elif scan_lines is None:
+                draft, reason = None, "scan_lines_off"
+            else:
+                lines, reason = scan_lines(pdf[page_index], region)
+                draft = page_draft(pdf[page_index], region, ocr_lines=lines) if lines else None
+                reason = reason or "no_lines"
             if draft is None:
-                no_text.append(page_index)
+                skipped.append({"page_index": page_index, "parent_block_id": parent_id, "text_layer": kind, "reason": reason})
                 continue
-            if split and not draft["accepted"]:
+            if split and kind == "visible" and not draft["accepted"]:
+                skipped.append({"page_index": page_index, "parent_block_id": parent_id, "text_layer": kind,
+                                "reason": "reread_mismatch"})
                 continue  # 重读的和拆的时候对不上（以前拆的、框是估的）：不动它
-            draft.update(page_index=page_index, parent_block_id=parent_id)
+            draft.update(page_index=page_index, parent_block_id=parent_id, text_layer=kind)
             drafts.append(draft)
-    return drafts, sorted(set(no_text))
+    return drafts, skipped
 
 
 def _span_of(fragment: dict) -> _Span:
@@ -1257,4 +1313,5 @@ def _is_toc_block(block: dict) -> bool:
 
 
 __all__ = ["ENTRY_STRUCTURE_ROLE", "FRAGMENT_ROLES", "PAGE_LABEL_FIXED_TRANSLATION_SOURCE", "PAGE_LABEL_STRUCTURE_ROLE", "TocEntry",
-           "TocPageSplit", "apply_toc_context", "context_drafts", "page_draft", "split_toc_blocks_with_text_layer", "split_toc_page"]
+           "TocPageSplit", "apply_toc_context", "context_drafts", "page_draft", "split_toc_blocks_with_text_layer", "split_toc_page",
+           "text_layer_kind"]

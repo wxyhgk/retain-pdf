@@ -1,7 +1,7 @@
-"""规则拿不准的信号：一页目录有这些信号才问模型，没有就照规则走、不发请求（2026-11-28 用户定「规则拿不准才问」）。
+"""规则拿不准的信号。2026-11-28 定「规则拿不准才问」时它决定问不问；2026-11-29 用户改成「每页都让模型看框循环」，
+信号不再决定问不问，作为提示（``SIGNAL_HINTS``）放进给模型的材料：「规则觉得这里可能有问题：…」。``rules`` 档照旧只记信号。
 
-每个信号是一个短码，结果文件里按页记下来，评测时数「会问几页」不花钱。阈值都在这里，按回归集调过
-（docs/ops/planning/toc-agent/20261128-R2：认上下文的agent.md）。
+每个信号是一个短码，结果文件里按页记下来。阈值都在这里，按回归集调过（docs/ops/planning/toc-agent/20261128-R2：认上下文的agent.md）。
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import re
 import statistics
 
 from retainpdf_toc_agent.context.draft import PAGE_RE
-from retainpdf_toc_agent.context.draft import TEXT_LAYER_INVISIBLE
+from retainpdf_toc_agent.context.draft import TEXT_LAYER_VISIBLE
 from retainpdf_toc_agent.context.draft import PageDraft
 from retainpdf_toc_agent.context.draft import page_descents
 from retainpdf_toc_agent.match import title_key
@@ -24,7 +24,7 @@ SIGNAL_PAGE_LEFT = "page_left"  # 页码在左
 SIGNAL_MANY_FONTS = "many_fonts"  # 标题的字用了 3 种以上字体
 SIGNAL_AUTHOR_LINE = "author_line_unrecognized"  # 有斜体或小一号的行，没认出作者行
 SIGNAL_MULTILINE_WITHOUT_PAGE = "multiline_without_page"  # 没页码的多行条目
-SIGNAL_INVISIBLE_TEXT = "invisible_text_layer"  # 文字层看不见（扫描件的 OCR 层）
+SIGNAL_INVISIBLE_TEXT = "invisible_text_layer"  # 扫描件：文字层看不见（OCR 层）或没有文字层（框是图上检测的）
 SIGNAL_HEADINGS_UNMATCHED = "headings_unmatched"  # 条目和正文标题对得上的太少
 SIGNAL_TRANSLATION_REJECTED = "translation_rejected"  # 目录翻译检查退回过（数字对不上：章号页码混进标题）
 
@@ -42,6 +42,22 @@ SIGNALS = (
     SIGNAL_HEADINGS_UNMATCHED,
     SIGNAL_TRANSLATION_REJECTED,
 )
+
+# 给模型的提示：规则觉得哪里可能有问题
+SIGNAL_HINTS = {
+    SIGNAL_RULES_REJECTED: "规则不认这一块（条目太少、页码倒退或大半没页码），下面只是候选，可能整块不是目录",
+    SIGNAL_FEW_ENTRIES: "条目少于 3 条",
+    SIGNAL_FEW_PAGE_LABELS: "带页码的条目不到一半：可能是标题折行被拆成了几条，或作者行、栏目名被当成了条目",
+    SIGNAL_PAGES_NOT_MONOTONIC: "页码往回走：可能条目拆错、双栏混在一起，或整页不是目录",
+    SIGNAL_TWO_COLUMNS: "像是双栏：左栏的页码夹在一行中间，被当成了标题的字",
+    SIGNAL_PAGE_LEFT: "页码可能在左边，被当成了章号",
+    SIGNAL_MANY_FONTS: "标题的字用了 3 种以上字体：标签列、作者行、栏目名可能混在标题里",
+    SIGNAL_AUTHOR_LINE: "有整行斜体或小一号的行，可能是作者行被当成了标题",
+    SIGNAL_MULTILINE_WITHOUT_PAGE: "有多行、没页码的条目：可能是两条并在了一起，或标题和下一条粘在一起",
+    SIGNAL_INVISIBLE_TEXT: "扫描件：框是在图上检测出来的，字是 OCR 认的，可能有错字和不准的框",
+    SIGNAL_HEADINGS_UNMATCHED: "条目和正文的标题大多对不上：条目可能拆错了",
+    SIGNAL_TRANSLATION_REJECTED: "上次翻译这几条时数字对不上：章号、页码可能混进了标题",
+}
 
 MIN_ENTRIES = 3
 # 字体：按字族算（「Times-Roman」「Times-Bold」是一族，「LMRoman10」「LMRoman12」是一族），这一族至少出现两段才算；
@@ -216,7 +232,7 @@ def page_signals(
         found.add(SIGNAL_AUTHOR_LINE)
     if _multiline_without_page(draft):
         found.add(SIGNAL_MULTILINE_WITHOUT_PAGE)
-    if draft.text_layer == TEXT_LAYER_INVISIBLE:
+    if draft.text_layer != TEXT_LAYER_VISIBLE:
         found.add(SIGNAL_INVISIBLE_TEXT)
     if heading_keys and _headings_unmatched(draft, heading_keys):
         found.add(SIGNAL_HEADINGS_UNMATCHED)
@@ -226,6 +242,7 @@ def page_signals(
 
 
 __all__ = [
+    "SIGNAL_HINTS",
     "SIGNALS",
     "TRANSLATION_REJECT_REASONS",
     "heading_keys_of",

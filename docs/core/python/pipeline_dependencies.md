@@ -42,7 +42,7 @@ Regenerate with:
 
 | Import | Package | Runtime | Test | Example refs |
 | --- | --- | --- | --- | --- |
-| `PIL` | `Pillow` | yes | yes | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/render/layout/inline_content/fallback/png_renderer.py`, `retainpdf_pipeline/render/source/background/extract.py` |
+| `PIL` | `Pillow` | yes | yes | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/ocr/document_schema/toc_scan_lines.py`, `retainpdf_pipeline/render/layout/inline_content/fallback/png_renderer.py` |
 | `brotli` | `brotli` | yes | no | `retainpdf_pipeline/render/output/rpr_fit/reader_layout.py` |
 | `certifi` | `certifi` | no | yes | `devtools/tests/translation/test_agent_flow.py` |
 | `docx` | `docx` | no | yes | `devtools/tests/rendering/test_word_export.py` |

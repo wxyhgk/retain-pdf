@@ -81,6 +81,19 @@ def test_quiet_page_sends_no_request():
     assert outcome.status == "rules" and outcome.requests == 0 and outcome.effect == "none"
 
 
+def test_every_page_is_asked_when_told_to_and_signals_become_hints():
+    # 2026-11-29 用户定「每页都让模型看框循环」：没有信号的页也问；信号写成提示放进材料
+    model = Model({"actions": [{"tool": "done"}]})
+    outcome = resolve_page(_draft(NORMAL), signals=[], chat_fn=model, always_ask=True)
+    assert outcome.status == "model" and outcome.requests == 1 and outcome.effect == "none"
+    assert json.loads(model.calls[0][1]["content"])["hints"] == []
+    model = Model({"actions": [{"tool": "done"}]})
+    resolve_page(_draft(NORMAL[:2]), signals=["few_entries"], chat_fn=model, always_ask=True)
+    assert json.loads(model.calls[0][1]["content"])["hints"] == ["条目少于 3 条"]
+    # 模型这一步没开时照旧不问
+    assert resolve_page(_draft(NORMAL), signals=[], chat_fn=_never, ask_model=False, always_ask=True).status == "rules"
+
+
 def test_signals_without_the_model_step_send_nothing():
     draft = _draft(NORMAL[:2])
     signals = page_signals(draft)

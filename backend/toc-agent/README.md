@@ -29,19 +29,20 @@ RetainPDF 的目录 agent：一本书的目录一次翻完，逐条检查，正�
 [R2：认上下文的 agent](../../docs/ops/planning/toc-agent/20261128-R2：认上下文的agent.md)。
 
 - 翻译开始前（流水线 `translate/toc_context_stage.py`）：流水线按拆条目的规则出草稿（`toc_pages.page_draft`，每段字的角色
-  title / number / label / leader / page / author / header / other、归哪一条；规则不认的块也给候选）。
+  title / number / label / leader / page / author / header / other、归哪一条；规则不认的块也给候选）。扫描件（没有文字层、或文字层
+  看不见）用 rapidocr 在图上检测文字行当框（`toc_scan_lines.py`，截图上画框和片段 id）；没装 rapidocr 就跳过那一页、记原因。
 - 核心 `retainpdf_toc_agent.context`：算「拿不准」的信号（条目少、页码少、页码倒退、双栏、页码在左、字族多、没认出的作者行、
-  没页码的多行条目、看不见的文字层、和正文标题对不上、翻译检查退回、规则不认）；**没有信号的页不问模型**。有信号的页给模型看截图和
-  行片段，模型只能用工具改角色和归属（`set_role`、`merge`、`split`、`attach`、`keep`、`set_level`、`continue_from_prev_page`、
+  没页码的多行条目、扫描件、和正文标题对不上、翻译检查退回、规则不认）。2026-11-29 用户定「每页都让模型看框循环」：**model 档每页都问**，
+  信号只当提示（`hints`：「规则觉得这里可能有问题：…」）。模型看截图和行片段，只能用工具改角色和归属（`set_role`、`merge`、`split`、`attach`、`keep`、`set_level`、`continue_from_prev_page`、
   `not_toc`、`done`、`give_up`），改完就检查，最多 3 轮；不过按规则草稿走，规则草稿也不过整页保留原文。
 - 接线 `retainpdf_toc_agent_engine.context`：文字层看不看得见、截图（长边 1400 像素，叠行号）、结果和缓存 `translated/toc-context.v1.json`
   （输入一样重放，不再调模型）；请求标签 `toc-translate-context`。改过的条目由流水线写回归一化文档（`toc_pages.apply_toc_context`），
   字段和拆条目时一样，另加 `toc_entry_keep_original`、`toc_entry_author_lines`、`toc_entry_text_layer` 等。
-- 子开关 `RETAINPDF_TOC_CONTEXT`（挂在 `translation.toc = agent` 下）：`off`（默认，R3 实测前不开）/ `rules`（只记信号、不发请求）/ `model`。
+- 子开关 `RETAINPDF_TOC_CONTEXT`（挂在 `translation.toc = agent` 下）：`off`（默认，R3 实测前不开）/ `rules`（只记信号、不发请求）/ `model`（每页都问）。
 
 ## 还没做
 
-- 扫描件的目录页（没有文字层、没拆出条目）：看页面截图认条目（执行器已能收图）。认上下文要文字层的片段，没有文字层的页不进它。
+- 扫描件的目录页（没有文字层、没拆出条目）：看页面截图认条目（执行器已能收图）。认上下文用 rapidocr 检测的行框，不看图认条目。
 - 跟着 OCR 翻（`ocr_stream_dir`）时，后面才到的页上的正文标题拿不到定译（目录在前几页，条目照样有）。
 
 ## 测试

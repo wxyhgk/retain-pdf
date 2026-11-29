@@ -1,7 +1,8 @@
 """认上下文的接线（R2，2026-11-28）：文字层看不看得见、目录区域截图（叠行号）、跑核心循环、结果和缓存。
 
 规则草稿由流水线给（``retainpdf_pipeline/ocr/document_schema/toc_pages.py`` 的 ``context_drafts``：和拆条目同一套规则，
-规则不认的块也给出候选）；这里补上文字层可见不可见，算信号，拿不准的页（开了模型这一步时）截图问模型。
+规则不认的块也给出候选；扫描件的片段是图上检测出来的文字行）；这里算信号，model 档**每页都截图问模型**
+（2026-11-29 用户定「每页都让模型看框循环」，信号作为提示放进材料），rules 档只记信号。
 结果和缓存在 ``translated/toc-context.v1.json``：输入（草稿、正文标题、上次翻译退回的标题、模式、模型、提示词版本）
 一样就直接用上次的结果，不再发请求；有请求失败的不缓存成定局。写回文档（重建条目块）由流水线做。
 """
@@ -28,8 +29,8 @@ from retainpdf_toc_agent.match import title_key
 
 CONTEXT_RESULT_FILE_NAME = "toc-context.v1.json"
 CONTEXT_SCHEMA = "toc_context_result_v1"
-# 子开关（挂在 translation.toc = agent 下面）：off 不跑；rules 只算信号、记下会问哪几页（不发请求、不改文档）；
-# model 拿不准的页问模型、改了就写回文档。R3 Haiku 实测前默认 off（合了不改默认行为）
+# 子开关（挂在 translation.toc = agent 下面）：off 不跑；rules 只算信号（不发请求、不改文档）；
+# model 每页都问模型、改了就写回文档。R3 Haiku 实测前默认 off（合了不改默认行为）
 CONTEXT_MODES = ("off", "rules", "model")
 DEFAULT_CONTEXT_MODE = "off"
 SCREENSHOT_LONG_SIDE = 1400
@@ -38,6 +39,8 @@ SCREENSHOT_MAX_BYTES = 3_500_000
 LINE_NUMBER_GUTTER_PT = 16.0
 LINE_NUMBER_COLOR = (0.85, 0.25, 0.2)
 LINE_NUMBER_OPACITY = 0.55
+BOX_COLOR = (0.1, 0.45, 0.85)
+BOX_OPACITY = 0.8
 INVISIBLE_SHARE = 0.5
 
 
@@ -64,7 +67,8 @@ def text_layer_kind(page: Any, region: Iterable[float]) -> str:
 
 
 def toc_page_screenshot(page: Any, draft: PageDraft, *, long_side: int = SCREENSHOT_LONG_SIDE) -> tuple[bytes, str]:
-    """目录区域截图，左边叠淡色行号（和草稿的视觉行号一样）。原页不改：在一份临时文档上画。"""
+    """目录区域截图，左边叠淡色行号（和草稿的视觉行号一样）；扫描件（片段是图上检测出来的框）再画出每个框和它的片段 id。
+    原页不改：在一份临时文档上画。"""
     import fitz
 
     rect = page.rect
@@ -82,6 +86,13 @@ def toc_page_screenshot(page: Any, draft: PageDraft, *, long_side: int = SCREENS
             size = max(4.0, min(7.0, (bottom - top) * 0.7))
             canvas.insert_text((clip.x0 + 1, bottom - (bottom - top - size) / 2 - 1), str(line), fontsize=size,
                                color=LINE_NUMBER_COLOR, fill_opacity=LINE_NUMBER_OPACITY)
+        if draft.box_source == "ocr_lines":
+            for fragment in draft.fragments:
+                box = fitz.Rect(*fragment.bbox)
+                canvas.draw_rect(box, color=BOX_COLOR, width=0.6, stroke_opacity=BOX_OPACITY)
+                size = max(3.5, min(6.0, box.height * 0.5))
+                canvas.insert_text((box.x0, box.y0 - 0.8), fragment.id, fontsize=size, color=BOX_COLOR,
+                                   fill_opacity=BOX_OPACITY)
         longest = max(clip.width, clip.height, 1.0)
         zoom = min(long_side / longest, SCREENSHOT_MAX_ZOOM)
         pixmap = canvas.get_pixmap(dpi=max(36, round(72 * zoom)), clip=clip, alpha=False)
@@ -132,7 +143,7 @@ def toc_context(
 ) -> list[PageOutcome]:
     """每页的结果（``PageOutcome``，状态和要对文档做什么见核心 ``context.agent``）。``drafts`` 是流水线给的规则草稿。
 
-    ``mode``：rules 只算信号不发请求；model 拿不准的页问模型（``chat_fn`` 由调用方给，测试注入假的）。"""
+    ``mode``：rules 只算信号不发请求；model 每页都问模型，信号当提示（``chat_fn`` 由调用方给，测试注入假的）。"""
     mode = normalize_context_mode(mode)
     if mode == "off" or not drafts:
         return []
@@ -164,13 +175,14 @@ def toc_context(
     for draft in pages:
         signals = page_signals(draft, heading_keys=headings, rejected_title_keys=rejected)
         image = None
-        if ask_model and signals and with_image and pdf is not None:
+        if ask_model and with_image and pdf is not None:
             try:
                 data, media_type = toc_page_screenshot(pdf[draft.page_index], draft)
                 image = image_part(data, media_type)
             except Exception as error:  # noqa: BLE001 - 截不了图就只发文字
                 print(f"toc context: page {draft.page_index + 1} screenshot failed ({type(error).__name__}: {error})", flush=True)
-        outcomes.append(resolve_page(draft, signals=signals, chat_fn=chat_fn, image=image, ask_model=ask_model))
+        outcomes.append(resolve_page(draft, signals=signals, chat_fn=chat_fn, image=image, ask_model=ask_model,
+                                     always_ask=True))
     record = {
         "schema": CONTEXT_SCHEMA,
         "input_sha256": digest,
@@ -199,6 +211,7 @@ def summarize(outcomes: list[PageOutcome]) -> dict:
     return {
         "pages": len(outcomes),
         "flagged": sum(1 for outcome in outcomes if outcome.signals),
+        "asked": sum(1 for outcome in outcomes if outcome.requests),
         "statuses": statuses,
         "signals": signals,
         "requests": sum(outcome.requests for outcome in outcomes),
