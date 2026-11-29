@@ -29,6 +29,7 @@ from retainpdf_translation.workflow.scheduling.allocation import provider_adapti
 from retainpdf_translation.workflow.page_range import resolve_page_range
 from retainpdf_translation.workflow import engines
 from retainpdf_translation.workflow.fixed_translations import apply_fixed_translations
+from retainpdf_translation.workflow.fixed_translations import book_terms as collect_book_terms
 from retainpdf_translation.workflow.fixed_translations import finish_fixed_translations
 from retainpdf_translation.workflow.fixed_translations import start_fixed_translations
 from typing import Any
@@ -54,6 +55,10 @@ class TranslationExecutionPlan:
     ocr_stream: OcrStreamState | None = None
     # 定好的译文 {块号: 译文}（workflow/fixed_translations.py，目录 agent 给的）；没有就是空，不进指纹。
     fixed_translations: dict[str, str] | None = None
+    # 这本书的术语（符号表说明的定译，workflow/fixed_translations.py 的 book_terms，2026-11-29）：用户术语表没有的原文才有；
+    # 普通引擎进翻译上下文的 term_base_entries（命中注入），agent 引擎跟在术语表后面；不进续跑指纹（模型产出）。
+    # 用户术语表照旧在 glossary_entries。
+    book_terms: tuple[GlossaryEntry, ...] = ()
     # OCR 前两页的文字：领域识别抛异常时记下的那段预览（services/policy/config.py）。只给断点按旧算法对账用
     # （workflow/checkpoint/identity.py 的 legacy_translation_identities；checkpoint 层不能 import services.policy）。
     ocr_preview_text: str = ""
@@ -146,9 +151,14 @@ def _build_translation_execution_plan(request, journals) -> TranslationExecution
         run_diagnostics=run_diagnostics,
     )
     fixed_translations = finish_fixed_translations(fixed_future)
+    book_terms: tuple[GlossaryEntry, ...] = ()
     if fixed_translations:
         applied = apply_fixed_translations(data, fixed_translations)
         print(f"fixed translations: {applied} blocks", flush=True)
+        # 符号表说明的定译当这本书的术语（用户术语表优先），正文开翻前就在
+        book_terms = tuple(normalize_glossary_entries(collect_book_terms(data, glossary_entries)))
+        if book_terms:
+            print(f"book terms: {len(book_terms)} from fixed translations", flush=True)
     translation_context = build_translation_context_from_policy(
         policy_config,
         glossary_entries=glossary_entries,
@@ -158,7 +168,7 @@ def _build_translation_execution_plan(request, journals) -> TranslationExecution
         glossary_mode=request.glossary_mode,
         memory_mode=request.memory_mode,
         style_guidance=preparation.style_guidance if preparation is not None else "",
-        term_base_entries=preparation.term_base_entries if preparation is not None else None,
+        term_base_entries=_with_book_terms(book_terms, preparation.term_base_entries if preparation is not None else None),
     )
     effective_workers = max(1, request.workers)
     initial_concurrency_limit = provider_adaptive_initial_limit(
@@ -190,8 +200,18 @@ def _build_translation_execution_plan(request, journals) -> TranslationExecution
         preparation=preparation,
         ocr_stream=ocr_stream,
         fixed_translations=fixed_translations or None,
+        book_terms=book_terms,
         ocr_preview_text=extract_ocr_preview_text(data, max_pages=2),
     )
+
+
+def _with_book_terms(book_terms, term_base_entries):
+    """这本书的术语（符号表说明的定译）和译前术语预扫的条目一样只参与命中注入（``terms_guidance``）：是建议，不是用户锁定的术语，
+    不进硬替换、审校。同一个原文两边都有时用符号表的（作者自己给的定义）。都没有时回 None，和以前一样。"""
+    if not book_terms:
+        return term_base_entries
+    taken = {entry.source.casefold() for entry in book_terms}
+    return [*book_terms, *(entry for entry in term_base_entries or [] if entry.source.casefold() not in taken)]
 
 
 def _run_translation_preparation(

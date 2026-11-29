@@ -181,6 +181,36 @@ def title_translation(text: str, *, number: str, label: str, page_label: str, so
     return text
 
 
+_SEPARATOR_PREFIX_RE = re.compile(r"^\s*[=≡:：—–\-]\s*")
+_UNIT_TAIL_PUNCT = " ,，、;；"
+
+
+def description_translation(text: str, *, symbol: str, separator: str, unit: str, source: str) -> str:
+    """符号表条目（2026-11-29）的译文剪成只剩说明：模型带上的符号和分隔符（「A = 参考面积」）、行尾的单位（「参考面积，m²」）
+    去掉，符号、分隔符、单位都留在原图上；原文说明没有句号时去掉译文末尾的句号。"""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    symbol = str(symbol or "").strip()
+    if symbol and text.startswith(symbol) and _SEPARATOR_PREFIX_RE.match(text[len(symbol):]):
+        text = text[len(symbol):]
+    if separator or symbol:
+        text = _SEPARATOR_PREFIX_RE.sub("", text, count=1) if _SEPARATOR_PREFIX_RE.match(text) else text
+    unit = str(unit or "").strip()
+    if unit:
+        compact_unit = squash(unicodedata.normalize("NFKC", unit))
+        compact = squash(unicodedata.normalize("NFKC", text))
+        if compact.endswith(compact_unit) and len(compact) > len(compact_unit):
+            # 从后往前数掉单位那几个字（中间的空格不算）
+            remaining, index = len(compact_unit), len(text)
+            while remaining and index > 0:
+                index -= 1
+                if not text[index].isspace():
+                    remaining -= 1
+            text = text[:index].rstrip(_UNIT_TAIL_PUNCT)
+    if not str(source or "").rstrip().endswith((".", "。")):
+        text = text.rstrip("。.")
+    return text.strip()
+
+
 _HAN_KANA_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # 汉字和西文字母、数字挨着时中间加 1/4 个字（引擎和 Typst 一样：add_cjk_latin_spacing），和正文排出来一样
 CJK_LATIN_SPACE_EM = 0.25
@@ -325,6 +355,7 @@ __all__ = [
     "LEADER_CHARS",
     "MARKUP_RE",
     "chars_in",
+    "description_translation",
     "has_cjk",
     "meaningful",
     "measure",

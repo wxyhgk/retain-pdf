@@ -23,6 +23,20 @@ RetainPDF 的目录 agent：一本书的目录一次翻完，逐条检查，正�
 - `retainpdf_toc_agent_engine`：接线，`toc_chat_fn` 接翻译底座的 `request_chat_content`（同一套重试、协议、Rust 执行器、用量台账，
   阶段记成 `toc_translation`）；`toc_fixed_translations(document, …)` 从 document.v1 取条目和标题、读写缓存。
 
+## 符号表（2026-11-29）
+
+论文的符号表（Nomenclature / Notation / List of Symbols / Abbreviations）和目录一样原位替换，说明要翻，译名还当这本书的术语。
+方案见 [用户定：符号表原位替换和术语](../../docs/ops/planning/toc-agent/20261129-用户定：符号表原位替换和术语.md)。
+
+- 跟着同一个开关 `translation.toc = agent`、同一个 `fixed_translations_fn`：目录和符号表各翻各的，一样出错不连累另一样。
+- 取条目：归一化时按文字层拆出来的符号表条目块（`structure_role = symbol_entry`，流水线 `ocr/document_schema/symbol_pages.py`），
+  要翻的只是说明（`symbol_entry_description`，不含单位）；符号、单位只给模型作参考。说明里夹着公式的条目归一化时就标了不翻。
+- 核心 `translate_symbols(entries, chat_fn=…, glossary=…)`（`symbols.py`，提示词 `symbol_translate.v1`）：同样的说明只问一次，
+  检查和目录一样（是中文、数字没丢没多、不太长、按术语表），最多 3 轮。接线 `symbol_fixed_translations(document, …)`，
+  结果和缓存 `translated/symbol-agent.v1.json`（和目录的缓存分开）；请求标签 `toc-translate-symbols`，用量台账照旧记成 `toc_translation`。
+- 定译交给翻译底座以后，底座把「说明原文 → 译名」当这本书的术语（`retainpdf_translation/workflow/fixed_translations.book_terms`，
+  用户术语表里有的原文不加），正文开翻前就在翻译上下文里。
+
 ## 认上下文（R2，2026-11-28）
 
 原位替换只换标题的字，要先搞清楚哪几段字是同一条、每段字是什么。方案见
@@ -43,6 +57,8 @@ RetainPDF 的目录 agent：一本书的目录一次翻完，逐条检查，正�
 - 子开关 `RETAINPDF_TOC_CONTEXT`（挂在 `translation.toc = agent` 下）：`off`（默认，R3 实测前不开）/ `rules`（只记信号、不发请求）/ `model`（每页都问）。
 
 ## 还没做
+
+- 符号表还没接认上下文的模型（没有分隔符、两栏、OCR 漏行这些规则拿不准的表现在整块不动）。
 
 - 扫描件的目录页（没有文字层、没拆出条目）：看页面截图认条目（执行器已能收图）。认上下文用 rapidocr 检测的行框，不看图认条目。
 - 跟着 OCR 翻（`ocr_stream_dir`）时，后面才到的页上的正文标题拿不到定译（目录在前几页，条目照样有）。

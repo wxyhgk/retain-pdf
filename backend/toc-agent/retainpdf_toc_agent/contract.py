@@ -36,9 +36,20 @@ class Heading:
 
 
 @dataclass(frozen=True)
+class SymbolEntry:
+    """符号表的一条（归一化时按文字层拆出来的条目块，见流水线 ``ocr/document_schema/symbol_pages.py``，2026-11-29）。
+    要译的只是说明；符号、单位只给模型作参考。"""
+
+    id: str
+    description: str
+    symbol: str = ""
+    unit: str = ""
+
+
+@dataclass(frozen=True)
 class GlossaryTerm:
     source: str
     target: str
 
 
-__all__ = ["ChatResult", "GlossaryTerm", "Heading", "TocEntry"]
+__all__ = ["ChatResult", "GlossaryTerm", "Heading", "SymbolEntry", "TocEntry"]

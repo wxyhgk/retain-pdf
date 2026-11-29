@@ -96,6 +96,8 @@ STRUCTURE_ROLES = (
     "example_intro",
     "option_header",
     "option_description",
+    # 符号表按文字层拆出来的一条（只框说明，2026-11-29，ocr/document_schema/symbol_pages.py）
+    "symbol_entry",
 )
 
 

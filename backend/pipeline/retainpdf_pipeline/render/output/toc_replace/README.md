@@ -13,6 +13,13 @@
 - `page_ops.py`：擦字（文字层按字打细探针；扫描件在图上盖这一行周围的底色）和检查 R1–R9。
 - `text.py`：读字、找字体、量宽（PyMuPDF 读正文同一份字体文件）、切行、把条目译文剪成只剩标题。
 
+符号表条目（2026-11-29 用户定，`structure_role = symbol_entry`，归一化 `ocr/document_schema/symbol_pages.py`）走同一套：
+只擦说明的字（`symbol_entry_description_lines`），符号、分隔符（=、—、:）、单位（逗号后面的 m²、kg/m³……）、说明头尾的公式
+当章号页码那样留在原图、受保护；右边没有留下来的字时写到这一栏的右边（`symbol_entry_right_limit`）；说明折行的照原文分行；
+说明里夹着公式的条目保留原文。诊断 `toc_replace.roles` 按条目种类（`toc_entry` / `symbol_entry`）分开记各状态条数。
+`toc_mode = reflow` 时不做原位替换，符号表条目照普通块交给引擎，各自排在说明的框里（符号、单位不在框里，不擦）。
+文档里的块要按位置对：译文条目号是三位块号（`p001-b001`），文档块号是四位（`p001-b0001`），2026-11-29 起按块在本页的位置找。
+
 条目的拆分和每行标题的框来自归一化（`ocr/document_schema/toc_pages.py` 的 `toc_entry_title_lines`，R0）；
 认不清条目（作者行、双栏……）是认上下文的 agent（R2，`backend/toc-agent/`）的事，这里只照数据换字。
 
