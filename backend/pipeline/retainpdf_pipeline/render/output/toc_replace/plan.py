@@ -263,6 +263,8 @@ def _plan_entry(item: dict, md: dict, chars: list[Char], font, block_box: list[f
         mine = {id(c) for c in cs}
         end = cs[-1].x1
         right = [c.x0 for c in _row_neighbors(chars, mine, baseline, size) if c.x0 >= end - 0.01]
+        # 章号、标签、页码的框也算留下来的字（没有文字层的扫描件只有这些框）
+        right += [box[0] for box in entry.protected if box[0] >= end - 0.01 and box[1] < baseline and box[3] > baseline - 0.7 * size]
         right_obj = min(right) if right else None
         limit = right_obj - RIGHT_GAP_EM * size if right_obj is not None else max(block_box[2], end)
         specs.append({"x0": cs[0].x0, "baseline": baseline, "end": end, "limit": limit, "right_obj": right_obj})
@@ -380,9 +382,31 @@ def _scan_cover(cs: list[Char], chars: list[Char], title_ids: set[int], protecte
     return [round(value, 2) for value in rect]
 
 
+BOX_CHAR = "\u25a0"
+
+
+def _box_chars(entries: list[tuple[dict, dict]], chars: list[Char]) -> list[Char]:
+    """没有文字层的扫描件（R2 写 ``toc_entry_text_layer = none``：OCR 框行以后重建的条目）：页上读不出字，
+    按 ``toc_entry_title_lines`` 的框每行造一个看不见的「字」，后面照扫描件走（按框在图上盖底色再写）。
+    字号用框里记的（R2 按框高估，和文字层页同一口径），这里不再缩。"""
+    made: list[Char] = []
+    for _item, md in entries:
+        if str(md.get("toc_entry_text_layer") or "") != "none":
+            continue
+        for line in md.get("toc_entry_title_lines") or []:
+            box = _box(line.get("bbox")) if isinstance(line, dict) else None
+            if box is None or chars_in(chars, box):
+                continue
+            size = float(line.get("size") or 0) or (box[3] - box[1])
+            baseline = float(line.get("baseline") or 0) or box[3]
+            made.append(Char(c=BOX_CHAR, x0=box[0], y0=box[1], x1=box[2], y1=box[3], base=baseline, size=size, invisible=True))
+    return made
+
+
 def plan_page(page, page_index: int, entries: list[tuple[dict, dict]], held_ids: set[str], font, *, force_mode: str = "") -> PagePlan:
     """一页：定计划（page 只读）。entries = [(译文条目, metadata)]。force_mode：文字层擦了图上还有字时，整页按扫描件重定。"""
     chars = page_chars(page)
+    chars = chars + _box_chars(entries, chars)
     plans: list[tuple[EntryPlan, list[list[Char]]]] = []
     for item, md in entries:
         box = _box(item.get("bbox")) or [0.0, 0.0, float(page.rect.width), 0.0]
@@ -390,9 +414,9 @@ def plan_page(page, page_index: int, entries: list[tuple[dict, dict]], held_ids:
     title_chars = [c for _entry, line_chars in plans for cs in line_chars for c in cs]
     invisible = sum(1 for c in title_chars if c.invisible)
     # R2 标了文字层看得见、看不见的，按它（多数）；没标就看标题的字有多少是看不见的
-    layers = [entry.text_layer for entry, _ in plans if entry.text_layer in ("visible", "invisible")]
+    layers = [entry.text_layer for entry, _ in plans if entry.text_layer in ("visible", "invisible", "none")]
     if layers:
-        detected = "scan" if layers.count("invisible") * 2 > len(layers) else "text"
+        detected = "scan" if (layers.count("invisible") + layers.count("none")) * 2 > len(layers) else "text"
     else:
         detected = "scan" if title_chars and invisible >= len(title_chars) * SCAN_INVISIBLE_SHARE else "text"
     mode = force_mode or detected

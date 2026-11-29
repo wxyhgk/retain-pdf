@@ -549,6 +549,49 @@ def test_text_layer_field_decides_scan_or_text(tmp_path):
     assert text_plan.pages[0].mode == "text" and not any(e.covers for e in text_plan.pages[0].replaced())
 
 
+def test_image_only_page_uses_the_boxes_from_metadata(tmp_path):
+    """没有文字层的扫描件（R2 写 toc_entry_text_layer = none，条目按 OCR 框行重建）：页上一个字都读不出，
+    照 toc_entry_title_lines 的框在图上盖底色再写，字号用框里记的；页码那块图不动。"""
+    source, document_path, pages = _job(tmp_path, _toc_pdf(ROWS), TRANSLATIONS)
+    with fitz.open(source) as text_pdf:
+        image = text_pdf[0].get_pixmap(dpi=200)
+        scan = fitz.open()
+        page = scan.new_page(width=text_pdf[0].rect.width, height=text_pdf[0].rect.height)
+        page.insert_image(page.rect, pixmap=image)
+    image_only = tmp_path / "image-only.pdf"
+    scan.save(image_only)
+    with fitz.open(image_only) as check:
+        assert not check[0].get_text().strip()
+    document = json.loads(document_path.read_text(encoding="utf-8"))
+    for block in document["pages"][0]["blocks"]:
+        if block["structure_role"] == "toc_entry":
+            block["metadata"]["toc_entry_text_layer"] = "none"
+    document_path.write_text(json.dumps(document), encoding="utf-8")
+    plan = plan_toc_replace(pages, source_pdf_path=image_only, document_path=document_path, font_path=FONT)
+    assert plan.pages[0].mode == "scan"
+    methods = _entry(plan, "Methods")
+    assert methods.status == "placed" and methods.covers
+    title_line = _job_metadata_by_title(tmp_path, "Methods")["toc_entry_title_lines"][0]
+    assert methods.lines[0].size == pytest.approx(title_line["size"]) and methods.lines[0].baseline == pytest.approx(title_line["baseline"])
+    out, result = _apply(tmp_path, image_only, plan)
+    totals = result["totals"]
+    assert totals["R4_placed"] == 3 and totals["R2_cover_hits"] == 0 and totals["R1_ring_ink_strips"] == 0 and totals["R3_overlap_chars"] == 0
+    assert "方法" in _text(out)
+    page_box = _job_metadata_by_title(tmp_path, "Methods")["toc_entry_page_bbox"]
+    rect = methods.covers[0]["rect"]
+    with fitz.open(out) as doc:
+        assert page_ops.ink_ratio(doc[0], page_box) > 0.02  # 页码还在图上
+        assert page_ops.ink_ratio(doc[0], [methods.lines[0].x + methods.lines[0].width + 1, rect[1] + 0.5, rect[2] - 0.5, rect[3] - 0.5]) < 0.01
+    # 反例：没标 none 的同一页（读不出字、也没说没文字层）不动
+    for item in pages[0]:
+        item["metadata"].pop("toc_entry_text_layer", None)
+    for block in document["pages"][0]["blocks"]:
+        block.get("metadata", {}).pop("toc_entry_text_layer", None)
+    document_path.write_text(json.dumps(document), encoding="utf-8")
+    untouched = plan_toc_replace(pages, source_pdf_path=image_only, document_path=document_path, font_path=FONT)
+    assert all(entry.status == "kept_no_title" for entry in untouched.pages[0].entries)
+
+
 def test_reflow_is_the_default_and_plans_nothing(monkeypatch):
     from retainpdf_pipeline.foundation.config import layout
     from retainpdf_pipeline.render.render_plan import _plan_toc_replace
