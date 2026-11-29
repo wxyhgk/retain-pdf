@@ -197,7 +197,9 @@ def _link_ocr_images(source: Path, job_root: Path) -> None:
         except OSError:
             shutil.copy2(path, destination)
     staging.mkdir(parents=True, exist_ok=True)
-    os.replace(staging, target)
+    from retainpdf_base.io import replace_file
+
+    replace_file(staging, target)
 
 
 __all__ = ["prepare_translation_document"]
