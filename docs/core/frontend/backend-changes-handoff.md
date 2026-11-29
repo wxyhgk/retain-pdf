@@ -14,6 +14,8 @@
 
 ## AI 控制树第一期：改译文的确认卡片、「改译文前问我」（feat/ai-control-tree）
 
+> 前端已接（2026-11-29，`feat/ask-control-tree`，合进 main 的 923cacb21）：本机 agent 连桥带 `job_id` 和 `conversation_id`；确认卡片逐字比对旧译文和新译文；「记忆和设置」里加了「改译文前问我」。
+
 2026-11-29，只增不改，见 [AI 控制树](../../api/16-AI/03-AI控制树.md)，方案 [AI 控制树](../../ops/planning/reader-ask/20261129-AI控制树.md)、
 [用户定：AI 控制树](../../ops/planning/reader-ask/20261129-用户定：AI控制树.md)。第一期只有后端，三类 agent 还没换成新工具，下面几处等第二期 agent 换过来才会用到，可以先接。
 契约 `ask-conversations.v1` 的 `AskSettingsRecord`、`PatchAskSettingsInput` 加了 `confirm_agent_edits`（可选键，后端每次都回）。

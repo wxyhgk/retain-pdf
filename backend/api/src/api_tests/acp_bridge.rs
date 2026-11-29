@@ -205,3 +205,70 @@ async fn builtin_agent_handshake_with_a_book() {
     assert_eq!(status_of(bad), 400);
     server.abort();
 }
+
+/// AI 控制树（2026-11-29）：桥每接一条连接登记一个控制会话，令牌经 `RETAINPDF_CONTROL_SESSION` 交给 agent；拿它调 `/ai/control/*`
+/// 读的就是握手的书，连接断了作废。假的 Python 先把令牌写成一行，再回声。
+#[cfg(unix)]
+#[tokio::test]
+async fn every_connection_gets_a_control_session_bound_to_its_book() {
+    use std::os::unix::fs::PermissionsExt;
+    use crate::models::{CreateJobInput, JobSnapshot};
+
+    let (state, root) = state("control");
+    let python = root.join("token-python");
+    std::fs::write(&python, "#!/bin/sh\nprintf '{\"token\":\"%s\"}\\n' \"$RETAINPDF_CONTROL_SESSION\"\nexec cat\n").unwrap();
+    std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut config = (*state.config).clone();
+    config.python_bin = python.to_string_lossy().into_owned();
+    let state = build_state(Arc::new(config)).expect("build state");
+    let job = JobSnapshot::new("job-control-book".to_string(), CreateJobInput::default(), vec!["python".into()]);
+    state.db.save_job(&job).expect("save job");
+    let sessions = state.control_sessions.clone();
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let app = build_app(state);
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let url = format!("ws://{address}/api/v1/ai/agents/retainpdf/acp?model=claude-haiku-5-5&api_protocol=anthropic&credential_ref=cred_ask&api_key=test-key&job_id=job-control-book");
+    let (mut socket, _) = tokio_tungstenite::connect_async(url).await.expect("handshake");
+    let first = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next()).await.unwrap().unwrap().unwrap();
+    let Message::Text(text) = first else { panic!("expected text, got {first:?}") };
+    let token = serde_json::from_str::<Value>(&text).unwrap()["token"].as_str().unwrap().to_string();
+    assert!(token.starts_with("ctl-"), "{text}");
+    let session = sessions.get(&token).expect("registered");
+    assert_eq!((session.agent_id.as_str(), session.job_id.as_deref()), ("retainpdf", Some("job-control-book")));
+
+    let client = reqwest::Client::new();
+    let list = |token: String| {
+        let client = client.clone();
+        async move {
+            client
+                .post(format!("http://{address}/api/v1/ai/control/list"))
+                .header("X-API-Key", "test-key")
+                .header("X-RetainPDF-Control-Session", token)
+                .json(&json!({}))
+                .send()
+                .await
+                .unwrap()
+        }
+    };
+    let live = list(token.clone()).await;
+    assert_eq!(live.status().as_u16(), 200);
+    let body: Value = live.json().await.unwrap();
+    assert!(body["data"]["text"].as_str().unwrap().contains("/book/"), "{body}");
+
+    // 连接断了：令牌作废
+    socket.close(None).await.unwrap();
+    drop(socket);
+    let mut gone = false;
+    for _ in 0..50 {
+        if sessions.get(&token).is_none() {
+            gone = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(gone, "the token ends with the connection");
+    assert_eq!(list(token).await.status().as_u16(), 401);
+    server.abort();
+}
