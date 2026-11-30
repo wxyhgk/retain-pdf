@@ -8,6 +8,8 @@ crate::endpoints! {
     owner: jobs;
     /// 阅读页的区块位置（原文块和译文的对应）；阅读页提问的自带 agent 也从这里读书
     GET "/api/v1/jobs/:job_id/reader/regions" => reader::get_reader_regions, signed by(web, agent);
+    /// AI 回答里的出处（[[p012-b0003#2]]）查到的那几句原文、页上的框、整段译文
+    GET "/api/v1/jobs/:job_id/reader/citations" => reader::get_reader_citations, signed by(none);
     /// 阅读页的元信息（原文、译文 PDF 的页数和页面尺寸）
     GET "/api/v1/jobs/:job_id/reader/metadata" => reader::get_reader_metadata, signed by(web);
     /// rpr_fit 排的版面清单（HTML 页照它画；没有时 available: false 和补排的请求）

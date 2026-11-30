@@ -651,7 +651,7 @@ pub fn control_read_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input: 
                 Ok(regions) => regions,
                 Err(error) => return book_failed(&error, title),
             };
-            let book = Book::new(job_id, caller.document_id.as_deref(), &regions);
+            let book = Book::new(job_id, caller.document_id.as_deref(), &regions).with_sentences();
             if node.op == "book.overview" {
                 let text = book.overview();
                 let text = if text.is_empty() { "这本书还没有识别出文字（没有可读的块）。".to_string() } else { text };
@@ -768,7 +768,7 @@ pub fn control_invoke_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input
     let job_id = caller.job_id.as_deref().unwrap_or_default();
     let with_book = |work: &dyn Fn(&Book<'_>) -> ControlResultView| -> ControlResultView {
         match load_regions(deps, job_id) {
-            Ok(regions) => work(&Book::new(job_id, caller.document_id.as_deref(), &regions)),
+            Ok(regions) => work(&Book::new(job_id, caller.document_id.as_deref(), &regions).with_sentences()),
             Err(error) => book_failed(&error, title.clone()),
         }
     };
@@ -815,7 +815,7 @@ fn revise_request(deps: &LibraryDeps<'_>, caller: &ControlCaller, args: &Value, 
     // 先核对这一块在不在这本书里：不在就不打扰用户
     let page = match load_regions(deps, &job_id) {
         Ok(regions) => {
-            let book = Book::new(&job_id, caller.document_id.as_deref(), &regions);
+            let book = Book::new(&job_id, caller.document_id.as_deref(), &regions).with_sentences();
             if !book.has_item(&item_id) {
                 return fail(format!("这本书里没有块 {item_id}：用 read_pages 或 search_book 结果里方括号中的块编号。"));
             }

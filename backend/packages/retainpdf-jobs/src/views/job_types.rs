@@ -55,6 +55,66 @@ pub struct ReaderRegionsView {
     pub items: Vec<ReaderRegionItemView>,
 }
 
+/// `GET /jobs/:id/reader/citations?refs=p012-b0003%232,p013-b0001&v=sentences.v1` 的查询参数。
+#[derive(Debug, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ReaderCitationsQuery {
+    /// 逗号分隔的出处（`#` 要编码成 `%23`），最多 50 个。
+    pub refs: String,
+    /// 切句规则的版本，不写是当前的。
+    #[serde(default)]
+    pub v: Option<String>,
+}
+
+/// `GET /jobs/:id/reader/citations`：AI 回答里的出处（`[[p012-b0003#2]]`）查到的位置和字（2026-11-30）。
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct ReaderCitationsView {
+    /// 切句规则的版本（`sentences.v1`）。
+    pub version: String,
+    pub citations: Vec<ReaderCitationView>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct ReaderCitationView {
+    /// 请求里的那一个，原样。
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// 段号不存在、句号超了、写法不对是 false，下面的字段都没有。
+    pub found: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
+    /// 引的是第几句到第几句（从 1 起，含两端）；整段时是 `[1, 句数]`。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sentences: Option<[usize; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sentence_count: Option<usize>,
+    /// 原文页（从 1 起）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block_bbox: Option<Vec<f64>>,
+    /// 这几句盖到的框（原文页上，PDF 点、左上角原点）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sentence_boxes: Option<Vec<Vec<f64>>>,
+    /// `line`：按行框；`line_estimate`：有的行只占一截、按字数比例截的；`block`：拿不到行，给整块的框。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub box_precision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_text: Option<String>,
+    /// 这几句在 `source_text` 里的范围 `[start, end)`，按 UTF-16 码元（JS 字符串下标）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_range: Option<[usize; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sentence_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translated_text: Option<String>,
+    /// 译文按同一套规则切、句数和原文一样多时，对应那几句的范围（UTF-16）；对不齐是 null。
+    pub translated_range: Option<[usize; 2]>,
+    /// 译文页（从 1 起），没有译文时没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translated_page: Option<i64>,
+}
+
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct ReaderPageMetadataView {
     pub page: i64,

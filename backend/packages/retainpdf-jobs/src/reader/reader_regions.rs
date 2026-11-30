@@ -16,6 +16,7 @@ use artifacts::{
     has_translation_manifest, load_source_region_map, load_table_translations,
     load_translation_manifest_pages, SourceRegion,
 };
+pub(crate) use artifacts::{load_block_lines, BlockLines};
 pub(crate) use metadata::load_reader_metadata_view;
 use value_extract::{
     bbox_from_value, block_translated_text_from_item, canonical_item_id,

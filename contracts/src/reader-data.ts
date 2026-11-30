@@ -13,6 +13,7 @@ export type ReaderDataSchema =
   | LiveTranslationLayout
   | LiveTranslationPageSnapshot
   | MarkdownDocumentView
+  | ReaderCitationsView
   | ReaderLayoutPage
   | ReaderLayoutView
   | ReaderMetadataView
@@ -202,6 +203,73 @@ export interface MarkdownImageView {
   url: string;
   content_type: string;
   size_bytes: number | null;
+}
+export interface ReaderCitationsView {
+  /**
+   * 切句规则的版本，现在是 sentences.v1。
+   */
+  version: string;
+  citations: ReaderCitation[];
+}
+export interface ReaderCitation {
+  /**
+   * 请求里的那一个，原样。
+   */
+  ref: string;
+  /**
+   * 段号不存在、句号超了、写法不对是 false，这时除了 translated_range（null）别的字段都没有。
+   */
+  found: boolean;
+  item_id?: string;
+  /**
+   * 引的是第几句到第几句（从 1 起，含两端）；整段是 [1, 句数]。
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  sentences?: [number, number];
+  sentence_count?: number;
+  /**
+   * 原文页，从 1 起。
+   */
+  page?: number;
+  /**
+   * @minItems 4
+   * @maxItems 4
+   */
+  block_bbox?: [number, number, number, number];
+  /**
+   * 这几句盖到的框（原文页上，PDF 点、左上角原点）。
+   */
+  sentence_boxes?: [number, number, number, number][];
+  /**
+   * line 按行框；line_estimate 有的行只占一截、按字数比例截的；block 拿不到行，给整块的框。
+   */
+  box_precision?: "line" | "line_estimate" | "block";
+  /**
+   * 整段原文（去掉首尾空白）。
+   */
+  source_text?: string;
+  /**
+   * 这几句在 source_text 里的 [start, end)，按 UTF-16 码元（JS 字符串下标）。
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  source_range?: [number, number];
+  sentence_text?: string;
+  /**
+   * 整段译文（跨块段落有本块那份就用本块的）。
+   */
+  translated_text?: string;
+  /**
+   * 译文按同一套规则切、句数和原文一样多时对应那几句的 [start, end)（UTF-16）；整段引用是整段；对不齐、没有译文是 null。
+   */
+  translated_range: [number, number] | null;
+  /**
+   * 译文页，从 1 起。
+   */
+  translated_page?: number;
 }
 /**
  * rpr_layout_v1 的一页（引擎 src/output/pdf/layout.js），原样返回。坐标单位 pt，原点在页左上、y 向下。以后只加字段。
