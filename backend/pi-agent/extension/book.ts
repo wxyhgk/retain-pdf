@@ -38,6 +38,12 @@ const MAX_BACKGROUND_PAGE_CHARS = 4_000;
 export const BACKGROUND_WAIT_MS = 1_500;
 // 前端附在问题前面的字（frontend/packages/reader/src/ask/ask-context.ts 的 anchorPreamble；2026-11-26 以前在 acp-adapter.ts 的 anchorPromptBlocks）
 const TEXT_MARKERS = ["我选中的这段：", "这一块的原文：", "这一块的译文："];
+/** 控制模式下附带的上下文原文按句标 ⟨n⟩（切句位置取自后端 `reader/sentences`），后面接这一句（和控制树、Python 版一字一样，2026-11-30）。 */
+export const CITE_HINT =
+  "（回答里用到书的内容时，在那句话后面写出处：[[段号#句号]]，例如 [[p012-b0003#2]]——段号照抄方括号里的，" +
+  "句号是原文里 ⟨n⟩ 的 n；连着几句写 #2-4，整段只写段号，几处并排写。只引这里读到的段，不要编号。）";
+/** 这几种块整块引，不标句号。 */
+const WHOLE_BLOCK_KINDS = new Set(["公式", "表格", "图", "代码"]);
 export const PAGE_IMAGE_WIDTH = 1000;
 // 一张图最多多大（Anthropic 一张图 5 MB 封顶，base64 再大三分之一）
 export const MAX_IMAGE_BYTES = 3_500_000;
@@ -169,9 +175,29 @@ function translatedText(item: Item, seenGroups: Set<string>): string {
   return text;
 }
 
-function blockLines(item: Item, side: string, seenGroups: Set<string>, limit: number, marker = ""): string[] {
-  const lines = [`${marker}[${item.item_id}] ${kind(item)}`];
-  if (side === "both" || side === "source") lines.push(`原文：${clip(sourceText(item), limit) || "（无文字）"}`);
+/** 两句以上时每句前面标 ⟨n⟩；`spans` 是后端给的码点下标（不是 JS 的 UTF-16 下标）。位置和字对不上就不标。 */
+export function numberSentences(text: string, spans: number[][] | undefined): string {
+  if (!spans || spans.length < 2) return text;
+  const chars = Array.from(text);
+  const out: string[] = [];
+  let cursor = 0;
+  for (const [index, span] of spans.entries()) {
+    const [start, end] = [Number(span[0]), Number(span[1])];
+    if (!(cursor <= start && start <= end && end <= chars.length)) return text;
+    out.push(chars.slice(cursor, start).join(""), `⟨${index + 1}⟩`, chars.slice(start, end).join(""));
+    cursor = end;
+  }
+  out.push(chars.slice(cursor).join(""));
+  return out.join("");
+}
+
+function blockLines(item: Item, side: string, seenGroups: Set<string>, limit: number, marker = "", spans?: number[][]): string[] {
+  const name = kind(item);
+  const lines = [`${marker}[${item.item_id}] ${name}`];
+  if (side === "both" || side === "source") {
+    const source = spans && !WHOLE_BLOCK_KINDS.has(name) ? numberSentences(sourceText(item), spans) : sourceText(item);
+    lines.push(`原文：${clip(source, limit) || "（无文字）"}`);
+  }
   if (side === "both" || side === "translated") lines.push(`译文：${clip(translatedText(item, seenGroups), limit) || "（没有译文）"}`);
   return lines;
 }
@@ -255,6 +281,9 @@ export class BookTools {
   private loaded: Item[] | null = null;
   private index = new Map<string, number>();
   private overviewText: string | null = null;
+  /** 控制模式：附带的上下文原文按句标号（`useSentences` 打开；取不到切句位置就不标）。 */
+  sentences = false;
+  private spans = new Map<string, number[][]>();
 
   constructor(options: { jobId: string; documentId?: string; httpGet: HttpGet }) {
     if (!ID_RE.test(options.jobId || "")) throw new Error("job_id is not a valid id");
@@ -274,6 +303,7 @@ export class BookTools {
         const items = payload && typeof payload === "object" ? payload.data?.items : null;
         const list: Item[] = (Array.isArray(items) ? items : []).filter((item: unknown) => item && typeof item === "object");
         this.index = new Map(list.map((item, position) => [String(item.item_id), position]));
+        if (this.sentences) this.spans = await this.loadSpans();
         this.loaded = list;
         return list;
       })();
@@ -283,6 +313,30 @@ export class BookTools {
       });
     }
     return this.itemsPromise;
+  }
+
+  /** 控制模式（2026-11-30）：附带的上下文原文按句标 ⟨n⟩，后面教模型写出处。 */
+  useSentences(): void {
+    this.sentences = true;
+  }
+
+  private citeHint(): string {
+    return this.sentences ? `\n${CITE_HINT}` : "";
+  }
+
+  private async loadSpans(): Promise<Map<string, number[][]>> {
+    try {
+      const reply = await this.httpGet(`/api/v1/jobs/${this.jobId}/reader/sentences`, REGIONS_TIMEOUT_MS);
+      if (reply.status !== 200) return new Map();
+      const items = JSON.parse(decode(reply.body))?.data?.items;
+      return new Map(Object.entries(items && typeof items === "object" ? items : {}).filter(([, value]) => Array.isArray(value)) as [string, number[][]][]);
+    } catch {
+      return new Map();
+    }
+  }
+
+  private lines(item: Item, side: string, seen: Set<string>, limit: number, marker = ""): string[] {
+    return blockLines(item, side, seen, limit, marker, this.spans.get(String(item.item_id)));
   }
 
   /** 会话一开就在后台把书的块取好，第一问不用等（取不到就算了，用到时再报）。 */
@@ -331,7 +385,7 @@ export class BookTools {
     }
     const body = sections.filter(Boolean).join("\n\n");
     if (!body) return null;
-    return { text: `【RetainPDF 从书里取的背景（自动附上，页码是原文页码）】\n${body}\n【背景到此为止】`, images: [], info };
+    return { text: `【RetainPDF 从书里取的背景（自动附上，页码是原文页码）】\n${body}${this.citeHint()}\n【背景到此为止】`, images: [], info };
   }
 
   /** 不带字的问题先取好的上下文：提问的那一页（没有文字层附页图）、问题里写的页。认不出位置、也没写页码就是 null。 */
@@ -379,7 +433,7 @@ export class BookTools {
     }
     const body = sections.filter(Boolean).join("\n\n");
     if (!body) return null;
-    return { text: `【RetainPDF 从书里取的上下文（自动附上，页码是原文页码）】\n${body}\n【上下文到此为止】`, images, info };
+    return { text: `【RetainPDF 从书里取的上下文（自动附上，页码是原文页码）】\n${body}${this.citeHint()}\n【上下文到此为止】`, images, info };
   }
 
   /** 系统提示词里的「这本书」：页数和两级以内的目录。取不到书就是空串。 */
@@ -447,7 +501,7 @@ export class BookTools {
     for (const at of window) {
       const limit = at === position ? MAX_ANCHOR_CHARS : blockChars;
       lines.push("");
-      lines.push(...blockLines(items[at], "both", seen, limit, at === position ? "▶ " : ""));
+      lines.push(...this.lines(items[at], "both", seen, limit, at === position ? "▶ " : ""));
     }
     info.pages.push(page);
     info.blocks += window.length;
@@ -461,7 +515,7 @@ export class BookTools {
     const lines: string[] = [];
     for (const item of blocks) {
       lines.push("");
-      lines.push(...blockLines(item, side, seen, MAX_ANCHOR_CHARS));
+      lines.push(...this.lines(item, side, seen, MAX_ANCHOR_CHARS));
     }
     let text = lines.join("\n").trim();
     if (chars(text).length > budget) text = chars(text).slice(0, budget).join("") + "\n……（这一页后面截掉了）";

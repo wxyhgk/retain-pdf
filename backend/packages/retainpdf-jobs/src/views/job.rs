@@ -20,7 +20,7 @@ pub use types::{
     OcrAmbiguityResolutionView, OcrAmbiguityView, OcrJobSummaryView, LayoutDocxQuery, PagePreviewQuery,
     ReaderDocumentMetadataView, ReaderLayoutBackgroundView, ReaderLayoutFontView, ReaderLayoutGenerateView,
     ReaderLayoutPageEntryView, ReaderLayoutView, ReaderMetadataView, ReaderPageMetadataView, ReaderRegionBoxView,
-    ReaderCitationView, ReaderCitationsQuery, ReaderCitationsView, ReaderRegionItemView, ReaderRegionsView, RefineRetryRequest, RetryStageKind, RetryStageRequest,
+    ReaderCitationView, ReaderCitationsQuery, ReaderCitationsView, ReaderSentencesView, ReaderRegionItemView, ReaderRegionsView, RefineRetryRequest, RetryStageKind, RetryStageRequest,
     EscalatedItemView, LastRefineView, RetryStageSubmissionView, StageActionsView, StageRetryActionLinkView,
     StageRetryActionView, LAST_REFINE_ESCALATED_LIMIT,
     TranslationRequestRecoveryView, UpstreamWaitView,

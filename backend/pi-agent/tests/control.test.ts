@@ -61,8 +61,9 @@ test("the extension registers the control tools and forwards book tools when the
   const { calls, http } = fakeBackend();
   const tools: any[] = [];
   const pi = { on() { return () => {}; }, registerTool(tool: any) { tools.push(tool); } };
-  const book: any = { warm() {}, async run() { throw new Error("should go to the control tree"); } };
+  const book: any = { sentences: false, useSentences() { this.sentences = true; }, warm() {}, async run() { throw new Error("should go to the control tree"); } };
   retainpdfBook(pi, book, null, null, new ControlClient(http));
+  assert.ok(book.sentences, "控制模式下附带的上下文也按句标号");
   assert.deepEqual(tools.map((tool) => tool.name), ["read_pages", "search_book", "view_page", ...CONTROL_TOOLS]);
   await tools[0].execute("call-1", { pages: [1] });
   assert.equal(calls.at(-1)!.path, "/api/v1/ai/control/invoke");

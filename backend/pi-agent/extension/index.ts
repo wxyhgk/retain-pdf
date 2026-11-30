@@ -235,6 +235,8 @@ export default function retainpdfBook(
   memory: MemoryTools | null = makeMemoryTools(),
   control: ControlClient | null = makeControlClient(),
 ): void {
+  // 控制树读书的原文按句标号；附带的上下文也一样标，出处写法一致（2026-11-30）
+  if (control && book) book.useSentences();
   const guard = new RoundGuard([
     ...BOOK_TOOLS, ...(openui ? OPENUI_TOOLS : []), ...(memory ? MEMORY_TOOLS : []), ...(control ? CONTROL_TOOLS : []),
   ]);

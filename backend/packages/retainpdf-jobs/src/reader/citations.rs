@@ -10,7 +10,7 @@ use retainpdf_core::models::domain::JobSnapshot;
 
 use super::reader_regions::{load_block_lines, load_reader_regions_view, BlockLines};
 use super::sentences::{split_sentences, SENTENCES_VERSION};
-use crate::views::{ReaderCitationView, ReaderCitationsView, ReaderRegionItemView};
+use crate::views::{ReaderCitationView, ReaderCitationsView, ReaderRegionItemView, ReaderSentencesView};
 
 /// 一次最多查几个。
 pub const MAX_CITATIONS: usize = 50;
@@ -189,6 +189,20 @@ fn resolve(reference: &str, item: &ReaderRegionItemView, wanted: Option<(usize, 
         translated_text: (!translated.is_empty()).then_some(translated),
         translated_range,
     }
+}
+
+/// 每块原文的切句位置（两句以上的块），码点下标。
+pub(crate) fn load_reader_sentences_view(data_root: &Path, job: &JobSnapshot) -> Result<ReaderSentencesView, AppError> {
+    let regions = load_reader_regions_view(data_root, job)?;
+    let items = regions
+        .items
+        .iter()
+        .filter_map(|item| {
+            let spans = split_sentences(&source_of(item));
+            (spans.len() >= 2).then(|| (item.item_id.clone(), spans.into_iter().map(|(a, b)| [a, b]).collect()))
+        })
+        .collect();
+    Ok(ReaderSentencesView { version: SENTENCES_VERSION.to_string(), items })
 }
 
 /// 查一批出处。`version` 不写是当前的；别的版本 400（现在只有 v1）。

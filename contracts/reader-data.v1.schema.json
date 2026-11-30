@@ -44,6 +44,15 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/jobs/:job_id/reader/sentences",
+      "transport": "json",
+      "output": "ReaderSentencesView",
+      "rust_view": "ReaderSentencesView",
+      "ts_consumer": "@retainpdf/contracts/reader-data :: ReaderSentencesView",
+      "note": "每块原文的切句位置（2026-11-30）：给自带 agent、pi 在「材料先给」的上下文里标 ⟨n⟩，和控制树读书、查出处同一套切句。只给 agent 用（by agent），前端不用。"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/jobs/:job_id/reader/citations",
       "client_name": "getReaderCitations",
       "transport": "json",
@@ -268,6 +277,19 @@
       "properties": {
         "source": { "anyOf": [{ "$ref": "#/definitions/ReaderDocumentMetadata" }, { "type": "null" }] },
         "translated": { "anyOf": [{ "$ref": "#/definitions/ReaderDocumentMetadata" }, { "type": "null" }] }
+      }
+    },
+    "ReaderSentencesView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "items"],
+      "properties": {
+        "version": { "type": "string", "description": "切句规则的版本，现在是 sentences.v1。" },
+        "items": {
+          "type": "object",
+          "description": "块编号 → 每句在原文（reader/regions 的 source.text 去掉首尾空白）里的 [start, end)，按 Unicode 字符（码点）数；只列两句以上的块。",
+          "additionalProperties": { "type": "array", "items": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 } }
+        }
       }
     },
     "ReaderCitationsQuery": {

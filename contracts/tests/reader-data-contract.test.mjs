@@ -28,6 +28,7 @@ test("reader data schema publishes the complete independent read surfaces", () =
       "MarkdownDocumentView",
       "ReaderRegionsView",
       "ReaderMetadataView",
+      "ReaderSentencesView",
       "ReaderCitationsView",
       "ReaderLayoutView",
       "ReaderLayoutPage",
