@@ -10,7 +10,8 @@ export declare function citationBoxes(citation: ReaderCitation, size: {
     width: number;
     height: number;
 } | null): RegionFraction[];
-/** 缩略图画哪一块：整段和那几句的外框，太扁的上下多留一些，至少有几行高。 */
+/** 缩略图画哪一块：那几句的行，上下各多留两行看上下文，左右按整段的宽；不画整段（长段落会撑满屏，2026-11-30 真机）。
+ * 没有行框时退回整段的框，太扁的上下撑开到至少 minHeight。 */
 export declare function previewRegion(citation: ReaderCitation, size: {
     width: number;
     height: number;

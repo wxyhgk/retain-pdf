@@ -8,7 +8,7 @@ import { mockReaderCitations } from "../../src/platform/mock/reader-citations.ts
 
 const size = { width: 600, height: 800 };
 
-test("框换成比例：有行框用行框，没有用整块的；缩略图画整段的外框，太扁的上下撑开，再留边", () => {
+test("框换成比例：有行框用行框，没有用整块的；缩略图画那几行加上下两行、按整段的宽，太扁的撑开，再留边", () => {
   assert.deepEqual(toFraction([60, 80, 540, 120], size), { left: 0.1, top: 0.1, width: 0.8, height: 0.05 });
   const citation = { ref: "a", found: true, blockBox: [60, 400, 540, 410], sentenceBoxes: [[60, 400, 300, 405]] };
   assert.equal(citationBoxes(citation, size).length, 1);
@@ -16,7 +16,13 @@ test("框换成比例：有行框用行框，没有用整块的；缩略图画�
   assert.deepEqual(citationBoxes(citation, null), [], "不知道页多大就不画");
   const region = previewRegion(citation, size);
   assert.ok(region.height >= 0.06, "至少几行高");
-  assert.ok(region.left < 0.1 && region.left + region.width > 0.9);
+  assert.ok(region.left < 0.1 && region.left + region.width > 0.9, "左右按整段的宽");
+  // 长段落（2026-11-30 真机：摘要整段很高，浮卡撑满屏）：只画那几行，上下各多两行，不超出整段。
+  const tall = { ref: "b", found: true, blockBox: [80, 240, 280, 650], sentenceBoxes: [[190, 281, 276, 293], [85, 293, 276, 305]] };
+  const narrow = previewRegion(tall, size);
+  assert.ok(narrow.top * 800 > 240 && narrow.top * 800 < 270, `上面多留两行：${narrow.top * 800}`);
+  assert.ok((narrow.top + narrow.height) * 800 < 360, "不画整段（整段到 650）");
+  assert.ok(narrow.left * 600 < 85, "左右按整段的宽");
   const inside = boxInRegion({ left: region.left, top: region.top, width: region.width / 2, height: region.height }, region);
   assert.deepEqual(inside, { left: "0.00%", top: "0.00%", width: "50.00%", height: "100.00%" });
 });

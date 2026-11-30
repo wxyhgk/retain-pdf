@@ -3,6 +3,7 @@ import type { AskCitations } from "@retainpdf/ask";
 import type { ReaderAskPort } from "../../contracts/ask.js";
 import { type RegionFraction, type RegionPdfDocument } from "../../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../../shared/data/reader-regions.js";
+import type { JumpSource } from "../../shared/types/reader-jump.js";
 export type CitationFlash = {
     page: number;
     boxes: RegionFraction[];
@@ -15,13 +16,12 @@ export declare function ReaderCitationFlash({ flash, page, width, height }: {
     width: number;
     height: number;
 }): ReactElement | null;
-export declare function useReaderCitations({ port, jobId, regions, metadata, jumpToBlock, goToPage, pdf }: {
+export declare function useReaderCitations({ port, jobId, regions, metadata, goToPage, pdf }: {
     port: ReaderAskPort | null;
     jobId: string;
     regions: readonly ReaderRegion[];
     metadata: ReaderMetadata | null;
-    jumpToBlock: (itemId: string, pane?: "source" | "translated") => void;
-    goToPage: (page: number, pane?: "source" | "translated") => void;
+    goToPage: (page: number, pane?: "source" | "translated", source?: JumpSource) => void;
     pdf: RegionPdfDocument | null;
 }): {
     citations: AskCitations;
