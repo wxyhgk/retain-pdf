@@ -41,7 +41,7 @@ import {
   getMockJobMarkdown,
 } from "@/platform/mock/index.js";
 import { getMockReaderRegions } from "@/platform/mock/documents.js";
-import { mockLiveTranslationPort } from "@/platform/mock/live-translation.js";
+import { mockLiveTranslationPort, mockTranslationTracePort } from "@/platform/mock/live-translation.js";
 import { readerAskPort } from "../ask-port.js";
 import { API_PREFIX } from "@/platform/config/api-constants.js";
 import { isMockMode } from "@/platform/config/runtime.js";
@@ -141,7 +141,6 @@ async function fetchJobMarkdownRange(
     etag: resp.headers.get("ETag"),
   };
 }
-
 
 async function fetchReaderRegions(jobId: string, apiPrefix?: string) {
   if (isMockMode()) {
@@ -257,6 +256,7 @@ export const sessionDataPort: ReaderSessionDataPort = {
   translationEdit: translationEditPort,
   translationVersions: isMockMode() ? null : translationVersionsPort,
   ask: readerAskPort,
+  translationTrace: isMockMode() ? mockTranslationTracePort : null, // 翻译过程直播（11-30）：后端还没发过程事件，先只有演示脚本
   loadIssues: isMockMode() ? undefined : loadReaderIssues,
   // 包端口的入参是 typeof fetch（RequestInfo | URL），宿主 fetchProtected 只接收字符串 URL；
   // 包内调用方也只传字符串，与 app/reader/adapters/retainpdf.ts 的既有断言口径一致。

@@ -1,0 +1,424 @@
+/* 翻译过程直播（src/trace/，2026-11-30）：原文每一段的状态框、框上的小签和「这一段的经历」、出字、审校改字、
+ * 学到术语飘起来的小签、页角的步骤小环、书页区顶上的工序条。框本身不挡指针（照常选字），小签、小点、卡片能点。
+ * 两个过程色：交给模型、出字是蓝（--trace-live），审校是紫（--trace-review）。经典皮肤的 --accent 是墨黑，
+ * 画不出「正在动」的感觉，所以这里单独定，皮肤要换在自己的主题里写这两个变量。 */
+.reader-trace-layer,
+.reader-trace-hud {
+  --trace-live: var(--trace-accent, oklch(0.62 0.17 252));
+  --trace-review: var(--trace-review-accent, oklch(0.58 0.19 300));
+}
+
+.reader-trace-layer {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+}
+
+.reader-trace-block {
+  --trace-tone: var(--line);
+  position: absolute;
+  border: 1px dashed color-mix(in srgb, var(--trace-tone) 70%, transparent);
+  border-radius: var(--ui-radius-sm, 6px);
+  transition: border-color 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.reader-trace-block[data-state="skipped"] { --trace-tone: var(--muted); border-style: solid; opacity: 0.7; }
+.reader-trace-block[data-state="sent"],
+.reader-trace-block[data-state="drafting"] { --trace-tone: var(--trace-live); border-style: solid; }
+.reader-trace-block[data-state="translated"] { --trace-tone: var(--ok); border-style: solid; }
+.reader-trace-block[data-state="reviewing"] { --trace-tone: var(--trace-review); border-style: solid; }
+.reader-trace-block[data-state="retry"],
+.reader-trace-block[data-state="kept"] { --trace-tone: var(--danger); border-style: solid; }
+
+/* 交给模型：同一批的框一起扫过一道光。 */
+.reader-trace-block[data-state="sent"]::after,
+.reader-trace-block[data-state="reviewing"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--trace-tone) 22%, transparent) 50%, transparent 80%);
+  background-size: 250% 100%;
+  animation: reader-trace-sweep 1.4s linear infinite;
+}
+
+.reader-trace-block[data-state="drafting"] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--trace-live) 14%, transparent);
+}
+
+.reader-trace-block[data-state="retry"] {
+  animation: reader-trace-shake 420ms ease;
+}
+
+/* 落定：绿光一闪，框淡掉，换成排好版的译文。 */
+.reader-trace-block[data-state="done"] {
+  --trace-tone: var(--ok);
+  border-style: solid;
+  animation: reader-trace-land 1.6s ease forwards;
+}
+
+.reader-trace-draft {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 1px 3px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--reader-page-bg, var(--paper)) 94%, transparent);
+  color: var(--ink);
+  line-height: 1.45;
+  text-align: justify;
+}
+
+.reader-trace-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.12em;
+  background: var(--trace-live);
+  animation: reader-trace-caret 900ms steps(2) infinite;
+}
+
+.reader-trace-block[data-state="translated"] .reader-trace-caret,
+.reader-trace-block[data-state="reviewing"] .reader-trace-caret {
+  display: none;
+}
+
+.reader-trace-draft del {
+  color: var(--danger);
+  text-decoration-thickness: 1.5px;
+  animation: reader-trace-strike 600ms ease both;
+}
+
+.reader-trace-draft ins {
+  display: inline-block;
+  padding: 0 2px;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  text-decoration: none;
+  animation: reader-trace-rise 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 380ms both;
+}
+
+.reader-trace-reason {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  animation: reader-trace-rise 400ms ease 700ms both;
+}
+
+.reader-trace-tag {
+  position: absolute;
+  top: -9px;
+  left: -1px;
+  min-height: 0;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--trace-tone) 60%, transparent);
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--trace-tone) 14%, var(--paper));
+  color: color-mix(in srgb, var(--trace-tone) 75%, var(--ink));
+  font-size: var(--ui-text-xs, 11px);
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: var(--cursor-pointer, pointer);
+  animation: reader-trace-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reader-trace-doubt {
+  position: absolute;
+  top: 50%;
+  right: -12px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent);
+  pointer-events: auto;
+  animation: reader-trace-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reader-trace-card {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 6px;
+  width: min(300px, 80vw);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-md, 8px);
+  background: var(--paper);
+  box-shadow: var(--reader-float-card-shadow, 0 8px 24px var(--shadow-color));
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  pointer-events: auto;
+}
+
+.reader-trace-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.reader-trace-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--muted);
+}
+
+.reader-trace-timeline {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 1.5px solid var(--line);
+  list-style: none;
+}
+
+.reader-trace-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  gap: 6px;
+  line-height: 1.45;
+  animation: reader-trace-rise 260ms ease both;
+}
+
+.reader-trace-timeline li::before {
+  content: "";
+  position: absolute;
+  top: 0.45em;
+  left: -16.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--muted);
+}
+
+.reader-trace-timeline li[data-tone="send"]::before { background: var(--trace-live); }
+.reader-trace-timeline li[data-tone="ok"]::before,
+.reader-trace-timeline li[data-tone="done"]::before { background: var(--ok); }
+.reader-trace-timeline li[data-tone="term"]::before { background: var(--trace-live); }
+.reader-trace-timeline li[data-tone="edit"]::before { background: var(--trace-review); }
+.reader-trace-timeline li[data-tone="doubt"]::before { background: var(--warn); }
+.reader-trace-timeline li[data-tone="retry"]::before,
+.reader-trace-timeline li[data-tone="kept"]::before { background: var(--danger); }
+
+.reader-trace-when {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 学到术语、审校改字：在那一段右上角弹出来，往上飘、淡掉。 */
+.reader-trace-fx {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 8px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--trace-live) 16%, var(--paper));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--trace-live) 25%, transparent);
+  color: color-mix(in srgb, var(--trace-live) 80%, var(--ink));
+  font-size: var(--ui-text-xs, 11px);
+  white-space: nowrap;
+  transform: translate(-100%, -50%);
+  animation: reader-trace-float 2.6s ease forwards;
+}
+
+.reader-trace-fx[data-kind="edit"] {
+  background: color-mix(in srgb, var(--danger) 12%, var(--paper));
+  color: color-mix(in srgb, var(--danger) 75%, var(--ink));
+}
+
+/* 页角的小环：四段弧是读版面、翻译、审校、排版。 */
+.reader-trace-ring {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+
+.reader-trace-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.reader-trace-ring path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  transition: stroke 300ms ease;
+}
+
+.reader-trace-ring path[data-step="active"] {
+  stroke: var(--trace-live);
+  animation: reader-trace-blink 1s ease-in-out infinite;
+}
+
+.reader-trace-ring path[data-step="done"] { stroke: var(--ok); }
+
+.reader-trace-ring[data-complete="true"] {
+  color: var(--ok);
+  animation: reader-trace-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 工序条：书页区顶上居中。 */
+.reader-trace-hud {
+  position: fixed;
+  z-index: var(--z-hud);
+  display: grid;
+  gap: 2px;
+  max-width: min(720px, calc(100vw - 32px));
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-lg, 12px);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  box-shadow: var(--reader-float-card-shadow, 0 8px 24px var(--shadow-color));
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  transform: translateX(-50%);
+  animation: reader-trace-drop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reader-trace-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.reader-trace-pulse {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--trace-live);
+  animation: reader-trace-breathe 1.6s ease-in-out infinite;
+}
+
+.reader-trace-hud[data-finished="true"] .reader-trace-pulse {
+  background: var(--ok);
+  animation: none;
+}
+
+.reader-trace-stage {
+  overflow: hidden;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: reader-trace-rise 280ms ease both;
+}
+
+.reader-trace-meter {
+  flex: none;
+  overflow: hidden;
+  width: 72px;
+  height: 4px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--line);
+}
+
+.reader-trace-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--trace-live), var(--ok));
+  transition: width 500ms ease;
+}
+
+.reader-trace-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.reader-trace-count[data-kind="term"] { animation: reader-trace-bump 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.reader-trace-count[data-kind="doubt"] { color: color-mix(in srgb, var(--warn) 80%, var(--ink)); }
+.reader-trace-count[data-kind="retry"] { color: var(--danger); }
+
+.reader-trace-replay {
+  flex: none;
+  gap: 4px;
+}
+
+.reader-trace-thinking {
+  overflow: hidden;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: reader-trace-rise 360ms ease both;
+}
+
+@keyframes reader-trace-sweep { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+@keyframes reader-trace-shake { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+@keyframes reader-trace-land {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+  45% { box-shadow: 0 0 0 6px transparent; }
+  100% { opacity: 0; }
+}
+@keyframes reader-trace-caret { to { visibility: hidden; } }
+@keyframes reader-trace-strike { from { text-decoration-color: transparent; } }
+@keyframes reader-trace-rise { from { opacity: 0; transform: translateY(5px); } }
+@keyframes reader-trace-pop { from { opacity: 0; transform: scale(0.5); } }
+@keyframes reader-trace-float {
+  0% { opacity: 0; transform: translate(-100%, -20%) scale(0.7); }
+  15% { opacity: 1; transform: translate(-100%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-100%, -260%); }
+}
+@keyframes reader-trace-blink { 50% { opacity: 0.35; } }
+@keyframes reader-trace-breathe { 50% { transform: scale(1.5); opacity: 0.5; } }
+@keyframes reader-trace-bump { 40% { transform: scale(1.35); color: var(--trace-live); } }
+@keyframes reader-trace-drop { from { opacity: 0; transform: translate(-50%, -12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-trace-block,
+  .reader-trace-block::after,
+  .reader-trace-tag,
+  .reader-trace-doubt,
+  .reader-trace-fx,
+  .reader-trace-ring,
+  .reader-trace-ring path,
+  .reader-trace-hud,
+  .reader-trace-pulse,
+  .reader-trace-stage,
+  .reader-trace-count,
+  .reader-trace-thinking,
+  .reader-trace-timeline li,
+  .reader-trace-draft del,
+  .reader-trace-draft ins,
+  .reader-trace-reason,
+  .reader-trace-caret {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+  }
+
+  .reader-trace-block[data-state="done"] { opacity: 0; }
+}

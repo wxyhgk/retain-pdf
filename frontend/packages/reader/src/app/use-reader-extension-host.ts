@@ -90,6 +90,7 @@ export function useReaderExtensionHost(
     hoveredItemId: () => regionHover.get().itemId,
     goToPage: c.goToPage,
     sourceOnly: c.sourceOnly,
+    liveTranslating: c.liveTranslationAvailable,
     activePanel: assistantPanel,
     closePanel: closeAssistant,
     panelHost,
@@ -104,7 +105,7 @@ export function useReaderExtensionHost(
     translatedPane,
   }), [
     session.documentId, session.jobId, translationVersions, session.regions, session.readerMetadata, bookmarks, panes.hudNumPages,
-    c.viewStateKey, regionHover, c.goToPage, c.sourceOnly, assistantPanel, closeAssistant, visiblePdfMode, changeWorkspace,
+    c.viewStateKey, regionHover, c.goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, visiblePdfMode, changeWorkspace,
     jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane,
   ]);
   const { contributionStore, contributions, reserveRight } = table;
