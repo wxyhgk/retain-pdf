@@ -100,6 +100,25 @@ export function useReaderCitations({ port, jobId, regions, metadata, jumpToBlock
     sizes.current.clear();
   }, [jobId, pdf]);
 
+  /** 跳到那一块，原文栏那几句亮几秒。 */
+  const jump = useCallback((citation: ReaderCitation) => {
+    if (!citation.found || !citation.page) return;
+    if (citation.itemId) jumpToBlock(citation.itemId, "source");
+    else goToPage(citation.page, "source");
+    const page = citation.page;
+    void sizeOf(citation).then((size) => setFlash({ page, boxes: citationBoxes(citation, size), serial: Date.now() }));
+  }, [jumpToBlock, goToPage, sizeOf]);
+
+  /** 按段号跳（笔记里的出处角标：没在提问窗里查过的先查）。 */
+  const openRef = useCallback(async (ref: string) => {
+    let citation = records.current.get(ref);
+    if (!citation && lookup && jobId) {
+      [citation] = await lookup(jobId, [ref]).catch(() => []);
+      if (citation) records.current.set(ref, citation);
+    }
+    if (citation) jump(citation);
+  }, [lookup, jobId, jump]);
+
   const citations = useMemo<AskCitations | undefined>(() => (lookup && jobId ? {
     resolve: async (refs) => {
       const list = await lookup(jobId, refs);
@@ -108,17 +127,13 @@ export function useReaderCitations({ port, jobId, regions, metadata, jumpToBlock
     },
     open: (asked) => {
       const citation = records.current.get(asked.ref);
-      if (!citation?.page) return;
-      if (citation.itemId) jumpToBlock(citation.itemId, "source");
-      else goToPage(citation.page, "source");
-      const page = citation.page;
-      void sizeOf(citation).then((size) => setFlash({ page, boxes: citationBoxes(citation, size), serial: Date.now() }));
+      if (citation) jump(citation);
     },
     preview: pdf ? (asked) => {
       const citation = records.current.get(asked.ref);
       return citation?.page ? <CitationPreview pdf={pdf} citation={citation} sizeOf={sizeOf} /> : null;
     } : undefined,
-  } : undefined), [lookup, jobId, jumpToBlock, goToPage, pdf, sizeOf]);
+  } : undefined), [lookup, jobId, jump, pdf, sizeOf]);
 
-  return { citations, flash };
+  return { citations, flash, openRef: lookup && jobId ? openRef : null };
 }

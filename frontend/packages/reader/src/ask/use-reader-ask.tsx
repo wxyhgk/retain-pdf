@@ -385,7 +385,7 @@ export function useReaderAsk({
     void ask.openMain();
   }, [showing, closeAsk, ask.openMain]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), notes, showNote, backToConversation, citationFlash: cite.flash };
+  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), notes, showNote, backToConversation, citationFlash: cite.flash, openCitation: cite.openRef };
 }
 
 /** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */

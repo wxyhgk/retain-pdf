@@ -266,3 +266,18 @@
   .reader-note-card,
   .reader-note-saved { animation: none; transition: none; }
 }
+
+/* 从回答存下来的出处角标（2026-11-30）：点了跳到书页那一处。 */
+.reader-note-body .reader-note-cite {
+  margin: 0 1px;
+  padding: 0 3px;
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-note-body[data-cites="true"] .reader-note-cite {
+  cursor: var(--cursor-pointer, pointer);
+}

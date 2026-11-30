@@ -26,5 +26,6 @@ export declare function useReaderCitations({ port, jobId, regions, metadata, jum
 }): {
     citations: AskCitations;
     flash: CitationFlash;
+    openRef: (ref: string) => Promise<void>;
 };
 //# sourceMappingURL=use-reader-citations.d.ts.map

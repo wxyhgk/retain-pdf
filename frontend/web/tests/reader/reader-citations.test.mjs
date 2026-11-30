@@ -60,3 +60,23 @@ test("书页上那几句亮一下：只在那一页画，框按这一页画出�
     dom.window.close();
   }
 });
+
+test("笔记里的出处：[[…]] 画成按先后编号的角标，行内代码里的不动；后端字段换成阅读页的", async () => {
+  const { citeMarks } = await import("../../../packages/reader/src/ask/notes/ReaderNotePins.tsx");
+  const html = citeMarks("见[[p012-b0003#2]]和[[p013-b0001]]，又见[[p012-b0003#2]]；代码 `[[p1-b1]]`");
+  assert.equal((html.match(/<sup class="reader-note-cite"/g) || []).length, 3);
+  assert.match(html, /data-ref="p012-b0003#2"[^>]*>1<\/sup>和<sup[^>]*data-ref="p013-b0001"[^>]*>2</);
+  assert.match(html, /又见<sup[^>]*>1<\/sup>/, "同一处同一个号");
+  assert.match(html, /`\[\[p1-b1\]\]`/, "行内代码不换");
+  const { fromCitationRecord } = await import("../../src/features/reader/domain/reader-citations-port.ts");
+  assert.deepEqual(fromCitationRecord({
+    ref: "p1-b1#2", found: true, item_id: "p1-b1", sentences: [2, 2], sentence_count: 3, page: 1, block_bbox: [1, 2, 3, 4],
+    sentence_boxes: [[1, 2, 3, 3]], box_precision: "line", source_text: "A. B. C.", source_range: [3, 5], sentence_text: "B.",
+    translated_text: "甲。乙。丙。", translated_range: [2, 4], translated_page: 1,
+  }), {
+    ref: "p1-b1#2", found: true, itemId: "p1-b1", sentences: [2, 2], sentenceCount: 3, page: 1, blockBox: [1, 2, 3, 4],
+    sentenceBoxes: [[1, 2, 3, 3]], boxPrecision: "line", sourceText: "A. B. C.", sourceRange: [3, 5],
+    translatedText: "甲。乙。丙。", translatedRange: [2, 4], translatedPage: 1,
+  });
+  assert.equal(fromCitationRecord({ ref: "x", found: false, translated_range: null }).translatedRange, null);
+});

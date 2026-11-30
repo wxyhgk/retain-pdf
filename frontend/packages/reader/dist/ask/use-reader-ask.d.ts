@@ -65,6 +65,7 @@ export declare function useReaderAsk({ port, documentId, jobId, versionId, regio
     showNote: (note: ReaderNote) => void;
     backToConversation: (note: ReaderNote) => any;
     citationFlash: import("./citations/use-reader-citations.js").CitationFlash;
+    openCitation: (ref: string) => Promise<void>;
 };
 /** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
 export declare function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean;

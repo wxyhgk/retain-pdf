@@ -45,7 +45,7 @@ function ReaderAskExtension(): ReactElement | null {
     activePanel: api.activePanel,
     panelHost: api.panelHost,
   });
-  const { marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, notes, showNote, backToConversation, citationFlash } = ask;
+  const { marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, notes, showNote, backToConversation, citationFlash, openCitation } = ask;
   const hasNotes = notes.enabled;
   const contribution = useMemo<ReaderContribution>(() => (enabled ? {
     toolbarItems: [{
@@ -81,7 +81,7 @@ function ReaderAskExtension(): ReactElement | null {
           {/* 点了回答里的出处角标：原文栏那一页上那几句亮几秒。 */}
           {pane === "source" ? <ReaderCitationFlash flash={citationFlash} page={page} width={width} height={height} /> : null}
           {marks.length ? <ReaderAskMarks marks={marks} page={page} height={height} onOpen={onMark} /> : null}
-          {hasNotes ? <ReaderNotePins notes={notes} page={page} height={height} onBack={backToConversation} pane={pane} single={api.visibleMode !== "compare"} /> : null}
+          {hasNotes ? <ReaderNotePins notes={notes} page={page} height={height} onBack={backToConversation} onCite={openCitation} pane={pane} single={api.visibleMode !== "compare"} /> : null}
         </>
       )
       : undefined,
@@ -89,7 +89,7 @@ function ReaderAskExtension(): ReactElement | null {
     reserveRight,
     // 「截一块问」时占着书页上的指针：不出悬停框、不选字。
     takesPointer: cropping,
-  } : {}), [enabled, menuItems, marks, onMark, toggle, showing, reserveRight, cropping, toggleCrop, hasNotes, notes, showNote, backToConversation, api.visibleMode, citationFlash]);
+  } : {}), [enabled, menuItems, marks, onMark, toggle, showing, reserveRight, cropping, toggleCrop, hasNotes, notes, showNote, backToConversation, api.visibleMode, citationFlash, openCitation]);
   useReaderContribution(contribution);
   return <>{panel}{overlay}</>;
 }

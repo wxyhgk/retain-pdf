@@ -28,6 +28,7 @@ import { mockAskPort } from "@/platform/mock/ask-agent.js";
 import { askMemoriesPort, createAskConversationsPort } from "./ask-conversations-port.js";
 import { askGlossaryPort } from "./ask-glossary-port.js";
 import { readerNotesPort } from "./reader-notes-port.js";
+import { readerCitations } from "./reader-citations-port.js";
 
 export const BUILTIN_AGENT_ID = "retainpdf";
 export const PI_AGENT_ID = "retainpdf-pi";
@@ -308,6 +309,7 @@ function createRealAskPort(): ReaderAskPort {
     memories: askMemoriesPort,
     glossaries: askGlossaryPort,
     notes: readerNotesPort,
+    citations: readerCitations,
   };
 }
 
