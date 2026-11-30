@@ -73,6 +73,7 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
   const row = (node: ReaderTocNode, chapterId: string) => (
     <Button
       className="reader-toc-entry"
+      data-reader-peek=""
       data-depth={Math.min(node.depth, 3)}
       aria-current={node.id === current.nodeId ? "location" : undefined}
       disabled={!node.itemId && node.page === null}

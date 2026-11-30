@@ -1,0 +1,30 @@
+/* 足迹和按住看一眼（src/app/use-jump-journal.ts、use-hold-peek.tsx，2026-11-30）：按住时书页上方的一行、左栏「去过」每条下面的小字。 */
+.reader-peek-hint {
+  position: fixed;
+  z-index: var(--z-hud, 36);
+  top: 64px;
+  left: 50%;
+  padding: 5px 14px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--ink) 82%, transparent);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-color, var(--ink)) 22%, transparent);
+  color: var(--paper);
+  font-size: var(--ui-text-sm, 12px);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: reader-peek-hint-in 180ms ease-out;
+}
+
+@keyframes reader-peek-hint-in {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+}
+
+.reader-visited-meta {
+  display: block;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-peek-hint { animation: none; }
+}

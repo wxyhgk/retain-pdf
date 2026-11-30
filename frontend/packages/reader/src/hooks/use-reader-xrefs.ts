@@ -1,4 +1,5 @@
-// 书里的引用（「图 2.1」「式 (3.21)」）：悬停一会儿浮出预览，点了跳过去；Alt+← 回到跳之前读到的地方，Alt+→ 再跳回去。
+// 书里的引用（「图 2.1」「式 (3.21)」）：悬停一会儿浮出预览，点了跳过去；「回到第 N 页」回到跳之前读到的地方。
+// Alt+← / Alt+→ 2026-11-30 起归足迹（app/use-jump-journal）管，所有跳转都认，这里不再接按键。
 // 引用在文字层里认（shared/content/reader-xrefs.ts 的 renderXrefText 包了 span），这里在书页外壳上统一接事件。
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -34,11 +35,6 @@ export function stepXrefHistory(history: XrefHistory, here: PageScrollProgress, 
     ? { back: rest, forward: [...history.forward, here] }
     : { back: [...history.back, here], forward: rest };
   return { to, history: next };
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null;
-  return Boolean(element?.closest?.("input, textarea, select, [contenteditable='true'], [contenteditable='']"));
 }
 
 export function useReaderXrefs({
@@ -134,19 +130,6 @@ export function useReaderXrefs({
     setHistory(result.history);
     return true;
   }, [here]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.defaultPrevented) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      if (isTyping(event.target)) return;
-      const moved = step(event.key === "ArrowLeft" ? "back" : "forward");
-      // 只有真的走了才拦下（不然浏览器的 Alt+← 后退照旧）。
-      if (moved) event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [step]);
 
   return {
     preview,

@@ -23,6 +23,7 @@ import { SavedNoteChip, anchorOfContext, answerNoteAction, toNoteAnchor } from "
 import { useReaderNotes } from "./notes/use-reader-notes.js";
 import type { ReaderNote } from "../contracts/ask.js";
 
+import type { JumpSource } from "../shared/types/reader-jump.js";
 const ReaderAskPanel = lazy(() => import("./ReaderAskPanel.js"));
 
 type Legacy = { anchor: ReaderAskAnchor; messages: readonly ReaderAskMessage[]; mark: AskMark };
@@ -58,7 +59,7 @@ export function useReaderAsk({
   /** 悬停框现在认出的块。 */
   hoveredItemId: () => string | null;
   resetKey: string;
-  goToPage: (page: number, pane?: "source" | "translated") => void;
+  goToPage: (page: number, pane?: "source" | "translated", source?: JumpSource) => void;
   pageCount: number;
   /** 改这一块的译文（这本书现在不能改是 null）。 */
   editBlock: ((itemId: string, draft?: string) => void) | null;
@@ -260,7 +261,7 @@ export function useReaderAsk({
   }) : null), [notes.enabled, notes.create, pointOf, visibleMode, ask.view.conversation, ask.storedIdOf]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 翻到笔记那一页、打开它（「看一眼」、底栏列表点一条）。 */
   const showNote = useCallback((note: ReaderNote) => {
-    goToPage(note.anchor.page, note.anchor.pane);
+    goToPage(note.anchor.page, note.anchor.pane, "笔记");
     notes.setOpen({ id: note.id, editing: false });
     setSavedNote(null);
   }, [goToPage, notes.setOpen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -341,8 +342,8 @@ export function useReaderAsk({
         book={book}
         ask={ask}
         legacy={legacyView}
-        onShowSelection={({ page, pane }) => goToPage(page, pane)}
-        onJumpToPage={(page) => goToPage(page)}
+        onShowSelection={({ page, pane }) => goToPage(page, pane, "提问")}
+        onJumpToPage={(page) => goToPage(page, undefined, "提问")}
         pageCount={pageCount}
         onLayout={onLayout}
         dockTaken={activePanel !== null}

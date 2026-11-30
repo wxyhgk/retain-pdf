@@ -97,7 +97,7 @@ export function ReaderNotesList({ notes, onPick }: { notes: ReaderNotesState; on
     <ul className="reader-notes-list" aria-label="这本书的笔记">
       {notes.notes.map((note) => (
         <li key={note.id}>
-          <Button className="reader-notes-row" onClick={() => onPick(note)} title={noteTitle(note.body, 120)}>
+          <Button className="reader-notes-row" data-reader-peek="" onClick={() => onPick(note)} title={noteTitle(note.body, 120)}>
             <span className="reader-notes-page">{note.anchor.page}</span>
             <span className="reader-notes-title">{noteTitle(note.body)}</span>
           </Button>

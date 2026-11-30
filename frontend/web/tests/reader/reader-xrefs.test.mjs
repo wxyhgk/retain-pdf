@@ -1,4 +1,4 @@
-/** 书里的引用（「图 2.1」「式 (3.21)」）：从图注、\tag 认去处；文字层里包 <mark>；悬停预览；Alt+← / Alt+→ 前进后退。 */
+/** 书里的引用（「图 2.1」「式 (3.21)」）：从图注、\tag 认去处；文字层里包 <mark>；悬停预览；Alt+← / Alt+→ 前进后退（2026-11-30 起归足迹）。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -104,6 +104,9 @@ test("接线：引用是扩展，经贡献表的 textMarks 进书页文字层；
   const extension = readFileSync(new URL("../../../packages/reader/src/extensions/builtin/xrefs.tsx", import.meta.url), "utf8");
   assert.match(extension, /textMarks: index\.size \? \(text\) => xrefTextMarks\(text, index\) : undefined,/);
   const hook = readFileSync(new URL("../../../packages/reader/src/hooks/use-reader-xrefs.ts", import.meta.url), "utf8");
-  assert.match(hook, /if \(moved\) event\.preventDefault\(\);/);
+  // Alt+← / Alt+→ 2026-11-30 起归足迹（所有跳转都认），引用这边不再接按键。
+  assert.doesNotMatch(hook, /keydown/);
+  const journal = readFileSync(new URL("../../../packages/reader/src/app/use-jump-journal.ts", import.meta.url), "utf8");
+  assert.match(journal, /if \(step\(event\.key === "ArrowLeft" \? "back" : "forward"\)\) event\.preventDefault\(\);/);
   assert.match(hook, /getSelection\?\.\(\) \|\| ""\}`\.trim\(\)\) return;/);
 });

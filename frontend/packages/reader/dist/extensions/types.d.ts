@@ -8,6 +8,7 @@ import type { ReaderVersionOption } from "../contracts/session.js";
 import type { ReaderPaneId } from "../pdf/reader-dom-contract.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
+import type { JumpSource } from "../shared/types/reader-jump.js";
 /** 扩展能看到、能用的阅读页：正在读的书、书的块和目录、几个动作。阅读页状态变了就换一个新对象。 */
 export type ReaderApi = {
     documentId: string;
@@ -24,9 +25,10 @@ export type ReaderApi = {
     resetKey: string;
     /** 悬停框现在认出的块。 */
     hoveredItemId: () => string | null;
-    goToPage: (page: number, pane?: "source" | "translated") => void;
-    /** 跳到某一块（读到的位置记进阅读历史）。 */
-    jumpToBlock: (itemId: string, pane?: ReaderPaneId) => void;
+    /** 跳到某一页。用户点的跳转写上 source（从哪儿跳的），跳之前读到的地方记进足迹（Alt+← 回去、左栏「去过」）。 */
+    goToPage: (page: number, pane?: "source" | "translated", source?: JumpSource) => void;
+    /** 跳到某一块（读到的位置记进足迹）。 */
+    jumpToBlock: (itemId: string, pane?: ReaderPaneId, source?: JumpSource) => void;
     /** 现在读到第几页（读的时候才取，不跟着翻页重画扩展）。 */
     currentPage: () => number;
     /** 把这一块的译文变成编辑框（只开着原文时先切到对照）；draft 给了就先填进去（存之前还能改）。这本书现在不能改（没译文、在处理、拼出来的书）是 null；表格这类不能改的块什么都不做。 */

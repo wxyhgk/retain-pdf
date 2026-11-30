@@ -17,6 +17,10 @@ export function getReaderRegions(apiPrefix, args, options) {
 export function getReaderMetadata(apiPrefix, args, options) {
     return request({ apiPrefix, method: "GET", path: `jobs/${encodePathParam(args.job_id)}/reader/metadata`, options });
 }
+/** GET /api/v1/jobs/:job_id/reader/citations */
+export function getReaderCitations(apiPrefix, args, options) {
+    return request({ apiPrefix, method: "GET", path: `jobs/${encodePathParam(args.job_id)}/reader/citations`, query: args.query, options });
+}
 /** GET /api/v1/jobs/:job_id/reader/layout */
 export function getReaderLayout(apiPrefix, args, options) {
     return request({ apiPrefix, method: "GET", path: `jobs/${encodePathParam(args.job_id)}/reader/layout`, options });

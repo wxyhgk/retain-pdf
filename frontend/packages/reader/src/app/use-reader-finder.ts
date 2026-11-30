@@ -8,9 +8,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReaderFinderTab } from "../components/react-pdf/ReaderFinder.js";
 import { useFindShortcut } from "../hooks/use-find-shortcut.js";
 import type { ReaderReactController } from "../hooks/use-reader-react-controller.js";
+import type { JumpSource } from "../shared/types/reader-jump.js";
 
 const MEMORY_KEY = "retainpdf.reader.sidebar.v1";
-const TABS: readonly ReaderFinderTab[] = ["search", "bookmarks", "issues"];
+const TABS: readonly ReaderFinderTab[] = ["search", "bookmarks", "visited", "issues"];
 /** 窄于这个宽度左栏浮在书页上（占一栏书页就没地方了）。 */
 export const SIDEBAR_PIN_MIN_VIEWPORT = 900;
 
@@ -48,7 +49,8 @@ function useWideEnough(): boolean {
   return wide;
 }
 
-export function useReaderFinder(c: ReaderReactController) {
+/** mark：跳之前记足迹（app/use-jump-journal）。 */
+export function useReaderFinder(c: ReaderReactController, mark?: (source: JumpSource) => void) {
   const [memory] = useState(loadSidebarMemory);
   // 开着哪一页签，null 收着。一进来总是收着（2026-11-28 用户：默认不占左边，给书页留足宽度；点开关或 ⌘F 才展开）。
   const [finder, setFinderState] = useState<ReaderFinderTab | null>(null);
@@ -91,13 +93,15 @@ export function useReaderFinder(c: ReaderReactController) {
     if (!pinned) setFinderState(null);
   }, [pinned]);
   const jumpFromFinder = useCallback((itemId: string) => {
+    mark?.("搜索");
     c.jumpToAnchor({ block_id: itemId });
     closeAfterJump();
-  }, [c.jumpToAnchor, closeAfterJump]);
+  }, [c.jumpToAnchor, closeAfterJump, mark]);
   const jumpToPageFromFinder = useCallback((page: number) => {
+    mark?.("书签");
     c.goToPage(page);
     closeAfterJump();
-  }, [c.goToPage, closeAfterJump]);
+  }, [c.goToPage, closeAfterJump, mark]);
   return {
     finder, setFinder, toggleFinder, toggleSidebar, pinned,
     findQuery, setFindQuery, findTerm, findFocus, jumpFromFinder, jumpToPageFromFinder,

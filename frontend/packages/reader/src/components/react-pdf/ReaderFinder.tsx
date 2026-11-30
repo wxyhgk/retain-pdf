@@ -13,9 +13,9 @@ import { Button, Input } from "@retainpdf/ui";
 import { searchReaderRegions, stepFindHit } from "../../shared/content/reader-find.js";
 import { useReaderContext } from "./reader-context.js";
 
-export type ReaderFinderTab = "search" | "bookmarks" | "issues";
+export type ReaderFinderTab = "search" | "bookmarks" | "visited" | "issues";
 
-const TAB_TITLES: Record<ReaderFinderTab, string> = { search: "搜索", bookmarks: "书签", issues: "待改" };
+const TAB_TITLES: Record<ReaderFinderTab, string> = { search: "搜索", bookmarks: "书签", visited: "去过", issues: "待改" };
 
 const NO_REGIONS: never[] = [];
 
@@ -73,6 +73,7 @@ export function ReaderFinder({
   focusSignal = 0,
   pinned = false,
   bookmarkPane,
+  visitedPane,
   issuesPane,
   issueCount = 0,
 }: {
@@ -91,6 +92,8 @@ export function ReaderFinder({
   pinned?: boolean;
   /** 「书签」页签的内容（ReaderBookmarkList）；不给就没有这个页签。 */
   bookmarkPane?: ReactNode;
+  /** 「去过」页签（足迹，ReaderJumpList，2026-11-30）；没跳过就不给，没有这个页签。 */
+  visitedPane?: ReactNode;
   /** 「待处理」页签的内容（ReaderIssueList）；没有待处理时不给，就没有这个页签。 */
   issuesPane?: ReactNode;
   issueCount?: number;
@@ -136,7 +139,7 @@ export function ReaderFinder({
     onJump(hit.itemId);
   };
 
-  const tabs: ReaderFinderTab[] = ["search", ...(bookmarkPane ? ["bookmarks" as const] : []), ...(issuesPane ? ["issues" as const] : [])];
+  const tabs: ReaderFinderTab[] = ["search", ...(bookmarkPane ? ["bookmarks" as const] : []), ...(visitedPane ? ["visited" as const] : []), ...(issuesPane ? ["issues" as const] : [])];
   // 开着的页签没了（待改都改完了）：回到搜索。
   const shown: ReaderFinderTab = tabs.includes(tab) ? tab : "search";
 
@@ -155,7 +158,7 @@ export function ReaderFinder({
           <X size={16} strokeWidth={2.1} aria-hidden />
         </Button>
       </header>
-      {shown === "bookmarks" ? bookmarkPane : shown === "issues" ? issuesPane : null}
+      {shown === "bookmarks" ? bookmarkPane : shown === "visited" ? visitedPane : shown === "issues" ? issuesPane : null}
       {shown !== "search" ? null : (
         <>
           <div className="reader-finder-search">
@@ -193,7 +196,7 @@ export function ReaderFinder({
           <ol ref={list} className="reader-finder-list">
             {hits.map((hit, index) => (
               <li key={hit.itemId}>
-                <Button className="reader-finder-entry is-hit" aria-current={index === active ? "true" : undefined} onClick={() => goTo(index)}>
+                <Button className="reader-finder-entry is-hit" data-reader-peek="" aria-current={index === active ? "true" : undefined} onClick={() => goTo(index)}>
                   <span className="reader-finder-entry-text">
                     {hit.snippet.slice(0, hit.at)}
                     <mark>{hit.snippet.slice(hit.at, hit.at + hit.length)}</mark>
