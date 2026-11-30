@@ -134,7 +134,7 @@ GET    /api/v1/jobs/:job_id/progress/events  signed  jobs  by web
 GET    /api/v1/jobs/:job_id/progress/layout  signed  jobs  by web
 GET    /api/v1/jobs/:job_id/progress/pages/:page  signed  jobs  by web
 GET    /api/v1/jobs/:job_id/progress/stream  signed  jobs  by web
-GET    /api/v1/jobs/:job_id/reader/citations  signed  jobs  by none
+GET    /api/v1/jobs/:job_id/reader/citations  signed  jobs  by web
 GET    /api/v1/jobs/:job_id/reader/layout  signed  jobs  by web
 GET    /api/v1/jobs/:job_id/reader/layout/background  signed  jobs  by web
 GET    /api/v1/jobs/:job_id/reader/layout/fonts/:name  signed  jobs  by web
