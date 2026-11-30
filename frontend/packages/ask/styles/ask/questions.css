@@ -1,0 +1,96 @@
+/* agent 问用户的问题（src/window/ask-question.tsx，2026-11-30）：输入框上面一张卡片，选项是能点的按钮，「其他」自己写。 */
+.ask-question {
+  /* 输入框上面那一行是横排的（出处、带上……），问题卡片占满一整行。 */
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: var(--ui-radius-md, 8px);
+  background: color-mix(in srgb, var(--accent) 5%, var(--paper));
+  animation: ask-question-in 200ms ease-out;
+}
+
+.ask-question-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.ask-question-head svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+
+.ask-question-field {
+  display: grid;
+  gap: 6px;
+}
+
+.ask-question-label {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.ask-question-label strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ask-question-choices {
+  display: grid;
+  gap: 6px;
+}
+
+.ask-question-choice {
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+  width: 100%;
+  min-height: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ask-question-choice small {
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.ask-question-choice:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.ask-question-choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+
+.ask-question-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@keyframes ask-question-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-question { animation: none; }
+}

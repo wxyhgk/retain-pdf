@@ -17,7 +17,9 @@ export function retainpdfCapabilities(initialized) {
 export async function openAcpWebSocketSession(url, handlers, options = {}) {
     const app = client()
         .onNotification("session/update", ({ params }) => handlers.onUpdate(params.update))
-        .onRequest("session/request_permission", ({ params }) => handlers.onPermission(params));
+        .onRequest("session/request_permission", ({ params }) => handlers.onPermission(params))
+        // agent 问用户（表单，2026-11-30）：宿主没接就回「取消」。
+        .onRequest("elicitation/create", ({ params }) => (handlers.onElicitation ? handlers.onElicitation(params) : Promise.resolve({ action: "cancel" })));
     // protocols 要明确给空数组：SDK 不给时传 undefined，Chrome 会把它当成子协议 "undefined" 发出去，桥不回这个头，握手就断（2026-11-25 真机联调踩到）。
     // cookies 不用：认证走查询串。
     const connection = app.connect(createWebSocketStream(url, { protocols: [], cookies: "omit" }));
@@ -27,7 +29,8 @@ export async function openAcpWebSocketSession(url, handlers, options = {}) {
     try {
         const initialized = await agent.request("initialize", {
             protocolVersion: PROTOCOL_VERSION,
-            clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+            // 能答 agent 的表单问题才报 elicitation.form（OpenCode 的 question 工具看这个，不报就当用户关掉了）。
+            clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, ...(handlers.onElicitation ? { elicitation: { form: {} } } : {}) },
         });
         capabilities = retainpdfCapabilities(initialized);
     }

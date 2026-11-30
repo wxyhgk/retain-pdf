@@ -37,6 +37,7 @@ import { turnFooterItems, type AskSubagent, type AskToolCall, type AskTurn, type
 import type { AskContext } from "../contract.js";
 import { AskPageText } from "./AskPageLink.js";
 import { EditConfirm, EditDiff } from "./edit-diff.js";
+import { QuestionToolCard, toolQuestions } from "./question-tool.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
 import { BrandIcon, brandFor } from "./BrandIcon.js";
@@ -127,7 +128,11 @@ export function ToolCard(props: ToolCallMessagePartProps): ReactElement {
   const Icon = toolIcon(artifact.kind || "", title);
   const status = artifact.status || "pending";
   const output = artifact.output || "";
-  const summary = output.split("\n").find((line) => line.trim()) || "";
+  // agent 自己的「问用户」工具（OpenCode question、Claude Code AskUserQuestion）：画成「AI 想问你」，点选项当下一句发。
+  const questions = toolQuestions((props as { args?: unknown }).args, props.argsText);
+  if (questions) return <QuestionToolCard questions={questions} output={output} />;
+  // 摘要取第一行有字的（工具回 JSON 时第一行只是「{」）。
+  const summary = output.split("\n").find((line) => /[\p{L}\p{N}]/u.test(line)) || "";
   const where = artifact.locations?.length ? artifact.locations.join("、") : "";
   const args = props.argsText && props.argsText !== "{}" ? props.argsText : "";
   const detail = [output, where, args].filter(Boolean).join("\n\n");
@@ -149,7 +154,7 @@ export function ToolCard(props: ToolCallMessagePartProps): ReactElement {
 
 /** 工具分组的标题：用到的几种工具的图标、次数；正在跑的写它的标题。 */
 export function AskToolGroup({ group, children }: PropsWithChildren<{ group: ThreadGroupPart }>): ReactElement {
-  const parts = useAuiState((state) => state.message.parts) as readonly { type: string; artifact?: AskToolCall["artifact"]; toolName?: string }[];
+  const parts = useAuiState((state) => state.message.parts) as readonly { type: string; artifact?: AskToolCall["artifact"]; toolName?: string; args?: unknown; argsText?: string }[];
   const [open, setOpen] = useState(false);
   const tools = group.indices.map((index) => parts[index]).filter((part) => part?.type === "tool-call");
   const running = group.status.type === "running";
@@ -170,7 +175,8 @@ export function AskToolGroup({ group, children }: PropsWithChildren<{ group: Thr
     </span>
   );
   return (
-    <ToolGroupRoot variant="ghost" open={open || group.counts.requiresAction > 0} onOpenChange={setOpen}>
+    // 里面有 agent 问用户的问题：一直开着，问题不藏进「×N」里。
+    <ToolGroupRoot variant="ghost" open={open || group.counts.requiresAction > 0 || tools.some((part) => toolQuestions(part.args, part.argsText))} onOpenChange={setOpen}>
       <ToolGroupTrigger count={tools.length} active={running} label={label} />
       <ToolGroupContent>{children}</ToolGroupContent>
     </ToolGroupRoot>

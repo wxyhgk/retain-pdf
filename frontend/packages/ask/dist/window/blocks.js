@@ -9,6 +9,7 @@ import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
 import { AskPageText } from "./AskPageLink.js";
 import { EditConfirm, EditDiff } from "./edit-diff.js";
+import { QuestionToolCard, toolQuestions } from "./question-tool.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
 import { BrandIcon, brandFor } from "./BrandIcon.js";
@@ -75,7 +76,12 @@ export function ToolCard(props) {
     const Icon = toolIcon(artifact.kind || "", title);
     const status = artifact.status || "pending";
     const output = artifact.output || "";
-    const summary = output.split("\n").find((line) => line.trim()) || "";
+    // agent 自己的「问用户」工具（OpenCode question、Claude Code AskUserQuestion）：画成「AI 想问你」，点选项当下一句发。
+    const questions = toolQuestions(props.args, props.argsText);
+    if (questions)
+        return _jsx(QuestionToolCard, { questions: questions, output: output });
+    // 摘要取第一行有字的（工具回 JSON 时第一行只是「{」）。
+    const summary = output.split("\n").find((line) => /[\p{L}\p{N}]/u.test(line)) || "";
     const where = artifact.locations?.length ? artifact.locations.join("、") : "";
     const args = props.argsText && props.argsText !== "{}" ? props.argsText : "";
     const detail = [output, where, args].filter(Boolean).join("\n\n");
@@ -98,7 +104,7 @@ export function AskToolGroup({ group, children }) {
         return _jsx(_Fragment, { children: children });
     const text = current?.artifact?.title || current?.toolName || "";
     const label = (_jsxs("span", { className: "ask-toolgroup", title: `用了 ${tools.length} 个工具`, children: [kinds.map((Icon, index) => _jsx(Icon, { size: 13, "aria-hidden": true }, index)), text ? _jsx("span", { className: "ask-toolgroup-text", children: text }) : null, tools.length > 1 ? _jsxs("span", { className: "ask-toolgroup-count", children: ["\u00D7", tools.length] }) : null] }));
-    return (_jsxs(ToolGroupRoot, { variant: "ghost", open: open || group.counts.requiresAction > 0, onOpenChange: setOpen, children: [_jsx(ToolGroupTrigger, { count: tools.length, active: running, label: label }), _jsx(ToolGroupContent, { children: children })] }));
+    return (_jsxs(ToolGroupRoot, { variant: "ghost", open: open || group.counts.requiresAction > 0 || tools.some((part) => toolQuestions(part.args, part.argsText)), onOpenChange: setOpen, children: [_jsx(ToolGroupTrigger, { count: tools.length, active: running, label: label }), _jsx(ToolGroupContent, { children: children })] }));
 }
 const PLAN_STATUS = { pending: "pending", in_progress: "active", completed: "done" };
 /** 计划（ACP plan，整份替换）：assistant-ui 官方的 TodoList（每项状态图标、进度「1/3」、新项进场动画）。 */
