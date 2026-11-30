@@ -64,8 +64,8 @@ export function buildMockTraceScript(): { events: Scripted[]; commitAt: Map<numb
   const ids = (pageIdx: number, skip: Set<string> = new Set()) => pages[pageIdx].map((block) => block.itemId).filter((id) => !skip.has(id));
 
   pages.forEach((_, pageIdx) => {
-    add(OCR_START + pageIdx * 150, { kind: "page_step", page_idx: pageIdx, step: "ocr", phase: "start" });
-    add(OCR_START + 700 + pageIdx * 200, { kind: "page_step", page_idx: pageIdx, step: "ocr", phase: "end" });
+    add(OCR_START + pageIdx * 150, { type: "page_step", page_idx: pageIdx, step: "ocr", phase: "start" });
+    add(OCR_START + 700 + pageIdx * 200, { type: "page_step", page_idx: pageIdx, step: "ocr", phase: "end" });
   });
   let t = OCR_START + 700 + pages.length * 200 + 400;
 
@@ -74,11 +74,11 @@ export function buildMockTraceScript(): { events: Scripted[]; commitAt: Map<numb
     const range: [number, number] = [section.pages[0], section.pages[section.pages.length - 1]];
     const batch = `s${number}-translate`;
     const size = section.pages.reduce((sum, pageIdx) => sum + ids(pageIdx, MISSING).length, 0);
-    for (const pageIdx of section.pages) add(t, { kind: "page_step", page_idx: pageIdx, step: "translate", phase: "start" });
-    add(t, { kind: "thinking", page_idx: range[0], batch_id: batch, text: section.thinking[0] }, false);
+    for (const pageIdx of section.pages) add(t, { type: "page_step", page_idx: pageIdx, step: "translate", phase: "start" });
+    add(t, { type: "thinking", page_idx: range[0], batch_id: batch, text: section.thinking[0] }, false);
     t += 500;
     for (const pageIdx of section.pages) {
-      add(t, { kind: "batch_sent", page_idx: pageIdx, item_ids: ids(pageIdx, MISSING), batch_id: batch, page_range: range, section: number, role: "translator", batch_size: size });
+      add(t, { type: "batch_sent", page_idx: pageIdx, item_ids: ids(pageIdx, MISSING), batch_id: batch, page_range: range, section: number, role: "translator", batch_size: size });
     }
     t += 900;
     // 按段的顺序逐字出来。
@@ -88,71 +88,71 @@ export function buildMockTraceScript(): { events: Scripted[]; commitAt: Map<numb
         if (MISSING.has(block.itemId)) continue;
         const chars = [...draftOf(block)];
         for (let end = DRAFT_CHUNK; end < chars.length + DRAFT_CHUNK; end += DRAFT_CHUNK) {
-          add(t, { kind: "item_draft", page_idx: pageIdx, item_ids: [block.itemId], batch_id: batch, text_so_far: chars.slice(0, end).join("") }, false);
+          add(t, { type: "item_draft", page_idx: pageIdx, item_ids: [block.itemId], batch_id: batch, text_so_far: chars.slice(0, end).join("") }, false);
           t += DRAFT_TICK;
         }
         for (const [source, target, category] of TERMS[block.itemId] ?? []) {
           t += 250;
-          add(t, { kind: "term_learned", page_idx: pageIdx, item_ids: [block.itemId], source, target, category, status: "candidate", action: "add" });
+          add(t, { type: "term_learned", page_idx: pageIdx, item_ids: [block.itemId], source, target, category, status: "candidate", action: "add" });
         }
         if (DOUBT[block.itemId]) {
           t += 250;
-          add(t, { kind: "item_doubt", page_idx: pageIdx, item_ids: [block.itemId], source: "translator", reason: DOUBT[block.itemId] });
+          add(t, { type: "item_doubt", page_idx: pageIdx, item_ids: [block.itemId], source: "translator", reason: DOUBT[block.itemId] });
         }
         if (section.thinking[thought] && block.kind === "title") {
-          add(t, { kind: "thinking", page_idx: pageIdx, batch_id: batch, text: section.thinking[thought] }, false);
+          add(t, { type: "thinking", page_idx: pageIdx, batch_id: batch, text: section.thinking[thought] }, false);
           thought += 1;
         }
         t += 200;
       }
     }
-    if (section.thinking[thought]) add(t, { kind: "thinking", page_idx: range[0], batch_id: batch, text: section.thinking[thought] }, false);
+    if (section.thinking[thought]) add(t, { type: "thinking", page_idx: range[0], batch_id: batch, text: section.thinking[thought] }, false);
     for (const pageIdx of section.pages) {
       const missing = ids(pageIdx).filter((id) => MISSING.has(id));
-      add(t, { kind: "batch_done", page_idx: pageIdx, batch_id: batch, elapsed_ms: t - 1400, ok_ids: ids(pageIdx, MISSING), missing_ids: missing });
+      add(t, { type: "batch_done", page_idx: pageIdx, batch_id: batch, elapsed_ms: t - 1400, ok_ids: ids(pageIdx, MISSING), missing_ids: missing });
     }
     // 漏了的重交一次。
     for (const pageIdx of section.pages) {
       for (const block of pages[pageIdx].filter((entry) => MISSING.has(entry.itemId))) {
         t += 700;
-        add(t, { kind: "item_route", page_idx: pageIdx, item_ids: [block.itemId], route: "resubmit", reason: "整节交回来时这一段没有段号" });
+        add(t, { type: "item_route", page_idx: pageIdx, item_ids: [block.itemId], route: "resubmit", reason: "整节交回来时这一段没有段号" });
         t += 500;
-        add(t, { kind: "batch_sent", page_idx: pageIdx, item_ids: [block.itemId], batch_id: `${batch}-retry`, page_range: [pageIdx, pageIdx], section: number, role: "fallback", attempt_no: 2 });
+        add(t, { type: "batch_sent", page_idx: pageIdx, item_ids: [block.itemId], batch_id: `${batch}-retry`, page_range: [pageIdx, pageIdx], section: number, role: "fallback", attempt_no: 2 });
         t += 600;
         const chars = [...draftOf(block)];
         for (let end = DRAFT_CHUNK; end < chars.length + DRAFT_CHUNK; end += DRAFT_CHUNK) {
-          add(t, { kind: "item_draft", page_idx: pageIdx, item_ids: [block.itemId], batch_id: `${batch}-retry`, text_so_far: chars.slice(0, end).join("") }, false);
+          add(t, { type: "item_draft", page_idx: pageIdx, item_ids: [block.itemId], batch_id: `${batch}-retry`, text_so_far: chars.slice(0, end).join("") }, false);
           t += DRAFT_TICK;
         }
-        add(t, { kind: "batch_done", page_idx: pageIdx, batch_id: `${batch}-retry`, elapsed_ms: 1800, ok_ids: [block.itemId] });
+        add(t, { type: "batch_done", page_idx: pageIdx, batch_id: `${batch}-retry`, elapsed_ms: 1800, ok_ids: [block.itemId] });
       }
     }
     t += 500;
     for (const pageIdx of section.pages) {
-      add(t, { kind: "page_step", page_idx: pageIdx, step: "translate", phase: "end" });
-      add(t, { kind: "page_step", page_idx: pageIdx, step: "review", phase: "start" });
+      add(t, { type: "page_step", page_idx: pageIdx, step: "translate", phase: "end" });
+      add(t, { type: "page_step", page_idx: pageIdx, step: "review", phase: "start" });
     }
     // 审校：整节一次，改要改的那几处。
     const reviewBatch = `s${number}-review`;
-    add(t, { kind: "thinking", page_idx: range[0], batch_id: reviewBatch, text: section.review }, false);
+    add(t, { type: "thinking", page_idx: range[0], batch_id: reviewBatch, text: section.review }, false);
     const reviewSize = section.pages.reduce((sum, pageIdx) => sum + ids(pageIdx).length, 0);
-    for (const pageIdx of section.pages) add(t, { kind: "batch_sent", page_idx: pageIdx, item_ids: ids(pageIdx), batch_id: reviewBatch, page_range: range, section: number, role: "reviewer", batch_size: reviewSize });
+    for (const pageIdx of section.pages) add(t, { type: "batch_sent", page_idx: pageIdx, item_ids: ids(pageIdx), batch_id: reviewBatch, page_range: range, section: number, role: "reviewer", batch_size: reviewSize });
     t += 2200;
     for (const pageIdx of section.pages) {
       for (const block of pages[pageIdx]) {
         const review = REVIEW[block.itemId];
         if (!review) continue;
-        add(t, { kind: "review_change", page_idx: pageIdx, item_ids: [block.itemId], category: review.category, before: review.before, after: review.after, reason: review.reason, verdict: "must_fix" });
+        add(t, { type: "review_change", page_idx: pageIdx, item_ids: [block.itemId], category: review.category, before: review.before, after: review.after, reason: review.reason, verdict: "must_fix" });
         t += 1600;
       }
     }
-    for (const pageIdx of section.pages) add(t, { kind: "batch_done", page_idx: pageIdx, batch_id: reviewBatch, elapsed_ms: 2600, ok_ids: ids(pageIdx) });
+    for (const pageIdx of section.pages) add(t, { type: "batch_done", page_idx: pageIdx, batch_id: reviewBatch, elapsed_ms: 2600, ok_ids: ids(pageIdx) });
     t += 700;
     for (const pageIdx of section.pages) {
-      add(t, { kind: "page_step", page_idx: pageIdx, step: "review", phase: "end" });
-      add(t, { kind: "page_step", page_idx: pageIdx, step: "render", phase: "start" });
+      add(t, { type: "page_step", page_idx: pageIdx, step: "review", phase: "end" });
+      add(t, { type: "page_step", page_idx: pageIdx, step: "render", phase: "start" });
       t += 600;
-      add(t, { kind: "page_step", page_idx: pageIdx, step: "render", phase: "end" });
+      add(t, { type: "page_step", page_idx: pageIdx, step: "render", phase: "end" });
       commitAt.set(pageIdx, t - 150);
       t += 300;
     }

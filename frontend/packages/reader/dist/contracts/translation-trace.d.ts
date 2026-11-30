@@ -1,10 +1,10 @@
 /**
  * 翻译过程直播（2026-11-30，docs/ops/planning/translation-agent/20261130-翻译过程直播.md）：
  * 翻译时每一段、每一页在后端经历了什么。字段照后端给的草案 translation_trace.v1（还没进契约）：
- * 公共字段 seq、ts、engine、attempt、page_idx（从 0 起）、item_ids；kind 分十一种。
+ * 公共字段 seq、ts、engine、attempt、page_idx（从 0 起）、item_ids；type 分十一种（后端 SSE 是 event: translation_trace，payload 里 type 分种类）。
  * 出字（item_draft）、思考（thinking）、作废（batch_reset）只走实时推送不存库，没有 seq。
  * 一批跨几页时按页各发一条（同一个 batch_id，item_ids 只放那一页的），batch_size 写整批几段。
- * 草案里 item_route 的去向字段叫 kind，这里叫 route（kind 用来分事件）。
+ * item_route 的去向字段叫 route（草案里叫 kind，11-30 和后端定了改 route）。
  */
 export type ReaderTraceStep = "ocr" | "translate" | "review" | "render";
 export type ReaderTraceRole = "translator" | "reviewer" | "fallback";
@@ -19,17 +19,17 @@ type Common = {
     item_ids?: string[];
 };
 export type ReaderTraceEvent = Common & ({
-    kind: "page_step";
+    type: "page_step";
     step: ReaderTraceStep;
     phase: "start" | "end";
 } | {
-    kind: "items_skipped";
+    type: "items_skipped";
     items: {
         item_id: string;
         reason: string;
     }[];
 } | {
-    kind: "batch_sent";
+    type: "batch_sent";
     batch_id: string;
     page_range: [number, number];
     section?: number | null;
@@ -38,44 +38,44 @@ export type ReaderTraceEvent = Common & ({
     cached?: boolean;
     batch_size?: number;
 } | {
-    kind: "batch_done";
+    type: "batch_done";
     batch_id: string;
     elapsed_ms: number;
     ok_ids: string[];
     missing_ids?: string[];
     invalid_ids?: string[];
 } | {
-    kind: "item_route";
+    type: "item_route";
     route: ReaderTraceRoute;
     reason: string;
 } | {
-    kind: "term_learned";
+    type: "term_learned";
     source: string;
     target: string;
     category: string;
     status: "candidate" | "approved";
     action?: string;
 } | {
-    kind: "review_change";
+    type: "review_change";
     category: string;
     before: string;
     after: string;
     reason: string;
     verdict?: string;
 } | {
-    kind: "item_doubt";
+    type: "item_doubt";
     source: "translator" | "program";
     reason: string;
 } | {
-    kind: "batch_reset";
+    type: "batch_reset";
     batch_id: string;
     reason: string;
 } | {
-    kind: "item_draft";
+    type: "item_draft";
     batch_id: string;
     text_so_far: string;
 } | {
-    kind: "thinking";
+    type: "thinking";
     batch_id?: string;
     text: string;
 });

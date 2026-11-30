@@ -6440,7 +6440,7 @@ function mp({ port: e, documentId: t, resetKey: n, pointOf: r }) {
   }, [t]), u = _((d) => a((f) => f.filter((h) => h.key !== d)), []);
   return { marks: o, addRecords: c, removeMark: u };
 }
-const hp = Ja(() => import("./ReaderAskPanel-3juGOIjN.js"));
+const hp = Ja(() => import("./ReaderAskPanel-D_2jPPyr.js"));
 function pp({
   port: e,
   documentId: t,
@@ -7332,7 +7332,7 @@ function Zp(e) {
   const t = A(!1);
   return e && (t.current = !0), t.current;
 }
-const Qp = Ja(() => import("./ReaderMarkdownPanel-C3nLlcrw.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), hi = { id: "markdown", label: "Markdown", short: "MD", Icon: $l, needsJob: !0 };
+const Qp = Ja(() => import("./ReaderMarkdownPanel-Dcoav-kH.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), hi = { id: "markdown", label: "Markdown", short: "MD", Icon: $l, needsJob: !0 };
 function eg() {
   const e = Et(), t = e.activePanel === hi.id;
   if (!Zp(t)) return null;
@@ -7773,7 +7773,7 @@ function _g(e) {
 function Lg(e, t) {
   var s, i;
   const n = t.ts, r = t.page_idx, o = t.item_ids ?? [], a = e.started ? e : { ...e, started: !0 };
-  switch (t.kind) {
+  switch (t.type) {
     case "page_step": {
       const l = a.pages[r] ?? { steps: {}, items: {}, fx: [] };
       let c = {
@@ -12668,4 +12668,4 @@ export {
   iw as s,
   We as u
 };
-//# sourceMappingURL=ReaderApp-CDoZGto0.js.map
+//# sourceMappingURL=ReaderApp-AvK3yfDp.js.map

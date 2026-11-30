@@ -12,15 +12,15 @@ const run = (events) => events.reduce((state, event, index) => applyTrace(state,
 
 test("一批跨两页按页各发：每段记下和几段一起交；出字、审校改字、排版落定；页的步骤走到哪", () => {
   const state = run([
-    { kind: "page_step", page_idx: 0, step: "translate", phase: "start" },
-    { kind: "batch_sent", page_idx: 0, item_ids: ["a", "b"], batch_id: "s1", page_range: [0, 1], section: 1, role: "translator", batch_size: 3 },
-    { kind: "batch_sent", page_idx: 1, item_ids: ["c"], batch_id: "s1", page_range: [0, 1], section: 1, role: "translator", batch_size: 3 },
-    { kind: "item_draft", page_idx: 0, item_ids: ["a"], batch_id: "s1", text_so_far: "源文本逐行" },
-    { kind: "review_change", page_idx: 0, item_ids: ["a"], category: "style", before: "源文本", after: "原文", reason: "去翻译腔" },
-    { kind: "batch_done", page_idx: 1, batch_id: "s1", elapsed_ms: 2500, ok_ids: [], missing_ids: ["c"] },
-    { kind: "page_step", page_idx: 0, step: "translate", phase: "end" },
-    { kind: "page_step", page_idx: 0, step: "render", phase: "start" },
-    { kind: "page_step", page_idx: 0, step: "render", phase: "end" },
+    { type: "page_step", page_idx: 0, step: "translate", phase: "start" },
+    { type: "batch_sent", page_idx: 0, item_ids: ["a", "b"], batch_id: "s1", page_range: [0, 1], section: 1, role: "translator", batch_size: 3 },
+    { type: "batch_sent", page_idx: 1, item_ids: ["c"], batch_id: "s1", page_range: [0, 1], section: 1, role: "translator", batch_size: 3 },
+    { type: "item_draft", page_idx: 0, item_ids: ["a"], batch_id: "s1", text_so_far: "源文本逐行" },
+    { type: "review_change", page_idx: 0, item_ids: ["a"], category: "style", before: "源文本", after: "原文", reason: "去翻译腔" },
+    { type: "batch_done", page_idx: 1, batch_id: "s1", elapsed_ms: 2500, ok_ids: [], missing_ids: ["c"] },
+    { type: "page_step", page_idx: 0, step: "translate", phase: "end" },
+    { type: "page_step", page_idx: 0, step: "render", phase: "start" },
+    { type: "page_step", page_idx: 0, step: "render", phase: "end" },
   ]);
   const a = state.pages[0].items.a;
   assert.equal(a.history[0].text, "和 2 段一起交给模型（第 1 节）", "整批 3 段，按 batch_size 算");
@@ -40,13 +40,13 @@ test("一批跨两页按页各发：每段记下和几段一起交；出字、�
 
 test("不用翻、保留原文、拿不准、学到术语：各记一笔；保留原文的不算重交，排版时不改成落定", () => {
   const state = run([
-    { kind: "items_skipped", page_idx: 2, items: [{ item_id: "f", reason: "公式" }] },
-    { kind: "item_route", page_idx: 2, item_ids: ["k"], route: "keep_origin", reason: "三次都没翻成" },
-    { kind: "item_route", page_idx: 2, item_ids: ["r"], route: "resubmit", reason: "没有段号" },
-    { kind: "item_doubt", page_idx: 2, item_ids: ["r"], source: "translator", reason: "committed 不好译" },
-    { kind: "term_learned", page_idx: 2, item_ids: ["r"], source: "overlay", target: "实时叠加", category: "term", status: "candidate" },
-    { kind: "thinking", page_idx: 2, text: "先想一想" },
-    { kind: "page_step", page_idx: 2, step: "render", phase: "end" },
+    { type: "items_skipped", page_idx: 2, items: [{ item_id: "f", reason: "公式" }] },
+    { type: "item_route", page_idx: 2, item_ids: ["k"], route: "keep_origin", reason: "三次都没翻成" },
+    { type: "item_route", page_idx: 2, item_ids: ["r"], route: "resubmit", reason: "没有段号" },
+    { type: "item_doubt", page_idx: 2, item_ids: ["r"], source: "translator", reason: "committed 不好译" },
+    { type: "term_learned", page_idx: 2, item_ids: ["r"], source: "overlay", target: "实时叠加", category: "term", status: "candidate" },
+    { type: "thinking", page_idx: 2, text: "先想一想" },
+    { type: "page_step", page_idx: 2, step: "render", phase: "end" },
   ]);
   const items = state.pages[2].items;
   assert.equal(items.f.status, "skipped");
@@ -74,18 +74,18 @@ test("演示脚本：每一段最后都落定、译文和样例书一样；存�
   assert.ok(state.counts.terms >= 4 && state.counts.edits === 2 && state.counts.doubts === 1 && state.counts.retries === 1);
   const stored = events.map((entry) => entry.event).filter((event) => event.seq !== undefined);
   assert.deepEqual(stored.map((event) => event.seq), stored.map((_, index) => index + 1));
-  assert.ok(events.every(({ event }) => (event.kind === "item_draft" || event.kind === "thinking") === (event.seq === undefined)));
+  assert.ok(events.every(({ event }) => (event.type === "item_draft" || event.type === "thinking") === (event.seq === undefined)));
   assert.equal(commitAt.size, 4);
   const commits = mockTraceCommitTimes();
   assert.deepEqual(commits.map((entry) => entry.pageIdx), [0, 1, 2, 3]);
-  const lastRender = Math.max(...events.filter(({ event }) => event.kind === "page_step" && event.step === "render" && event.phase === "end").map((entry) => entry.at));
+  const lastRender = Math.max(...events.filter(({ event }) => event.type === "page_step" && event.step === "render" && event.phase === "end").map((entry) => entry.at));
   assert.ok(commits[3].at < lastRender, "提交比框落定早一点，叠上来的译文接得住");
 });
 
 test("回放：清空重来，按记下的顺序再放一遍，放完算翻完；回放的事件不再记一遍", async () => {
   const store = createTraceStore();
-  store.push({ kind: "batch_sent", ts: 0, page_idx: 0, item_ids: ["a"], batch_id: "b", page_range: [0, 0], role: "translator" });
-  store.push({ kind: "page_step", ts: 5000, page_idx: 0, step: "render", phase: "end" });
+  store.push({ type: "batch_sent", ts: 0, page_idx: 0, item_ids: ["a"], batch_id: "b", page_range: [0, 0], role: "translator" });
+  store.push({ type: "page_step", ts: 5000, page_idx: 0, step: "render", phase: "end" });
   store.finish();
   assert.equal(store.get().pages[0].items.a.status, "done");
   let ended = false;
@@ -117,9 +117,9 @@ test("书页层：原文每段一个框，按状态上色、出字盖在上面�
     const root = createRoot(document.getElementById("root"));
     await act(async () => root.render(React.createElement(TracePageLayer, { store, layoutPage, page: 1, width: 300 })));
     await act(async () => {
-      store.push({ kind: "batch_sent", ts: 0, page_idx: 0, item_ids: ["a", "b"], batch_id: "s", page_range: [0, 0], role: "translator" });
-      store.push({ kind: "item_draft", ts: 300, page_idx: 0, item_ids: ["a"], batch_id: "s", text_so_far: "译文" });
-      store.push({ kind: "item_doubt", ts: 600, page_idx: 0, item_ids: ["a"], source: "translator", reason: "拿不准" });
+      store.push({ type: "batch_sent", ts: 0, page_idx: 0, item_ids: ["a", "b"], batch_id: "s", page_range: [0, 0], role: "translator" });
+      store.push({ type: "item_draft", ts: 300, page_idx: 0, item_ids: ["a"], batch_id: "s", text_so_far: "译文" });
+      store.push({ type: "item_doubt", ts: 600, page_idx: 0, item_ids: ["a"], source: "translator", reason: "拿不准" });
       await new Promise((resolve) => setTimeout(resolve, 40));
     });
     const blocks = [...document.querySelectorAll(".reader-trace-block")];

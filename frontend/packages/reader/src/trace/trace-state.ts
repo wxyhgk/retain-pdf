@@ -92,7 +92,7 @@ export function applyTrace(state: TraceState, event: ReaderTraceEvent): TraceSta
   const page = event.page_idx;
   const ids = event.item_ids ?? [];
   const next: TraceState = state.started ? state : { ...state, started: true };
-  switch (event.kind) {
+  switch (event.type) {
     case "page_step": {
       const current = next.pages[page] ?? { steps: {}, items: {}, fx: [] };
       let out: TraceState = {
