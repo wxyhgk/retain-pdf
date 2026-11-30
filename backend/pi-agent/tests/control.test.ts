@@ -57,6 +57,27 @@ test("calls go to the control tree with the shortcut's operation and the turn's 
   assert.ok((await control.call("rm_rf", {})).isError);
 });
 
+test("with a control session the system prompt's book section comes from /book/overview", async () => {
+  const { calls, http } = fakeBackend({ "/api/v1/ai/control/read ": { status: 200, data: { text: "用户正在读的书共 10 页，识别出文字、能读的是第 1–2 页", is_error: false, summary: "10 页" } } });
+  const handlers: Record<string, (event: any) => Promise<unknown>> = {};
+  const pi = { on(name: string, handler: any) { handlers[name] = handler; return () => {}; }, registerTool() {} };
+  const book: any = { useSentences() {}, warm() {}, async overview() { return "本地拼的目录"; } };
+  retainpdfBook(pi, book, null, null, new ControlClient(http));
+  const event = { systemPromptOptions: { sections: {} as Record<string, string> } };
+  await handlers.before_agent_start(event);
+  await handlers.before_agent_start(event);
+  assert.equal(event.systemPromptOptions.sections.book, "用户正在读的书共 10 页，识别出文字、能读的是第 1–2 页");
+  assert.equal(calls.filter((call) => call.path === "/api/v1/ai/control/read").length, 1, "取一次留着");
+
+  // 控制树读不到：用本地拼的
+  const broken = fakeBackend({ "/api/v1/ai/control/read ": { status: 500, payload: {} } });
+  const brokenHandlers: Record<string, (event: any) => Promise<unknown>> = {};
+  retainpdfBook({ on(name: string, handler: any) { brokenHandlers[name] = handler; return () => {}; }, registerTool() {} }, book, null, null, new ControlClient(broken.http));
+  const fallback = { systemPromptOptions: { sections: {} as Record<string, string> } };
+  await brokenHandlers.before_agent_start(fallback);
+  assert.equal(fallback.systemPromptOptions.sections.book, "本地拼的目录");
+});
+
 test("the extension registers the control tools and forwards book tools when the bridge gave a token", async () => {
   const { calls, http } = fakeBackend();
   const tools: any[] = [];

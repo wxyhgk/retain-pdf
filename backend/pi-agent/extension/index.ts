@@ -319,11 +319,21 @@ export default function retainpdfBook(
     return { action: "transform", text: `${parts.join("\n\n")}\n\n${event.text}`, images: [...(context?.images ?? []), ...(event.images ?? [])] };
   });
 
+  let controlOverview: string | null = null;
+  const bookOverview = async (): Promise<string | null> => {
+    if (control && controlOverview === null) {
+      const result = await control.call("control_read", { path: "/book/overview" });
+      if (!result.isError && result.text.trim()) controlOverview = result.text;
+    }
+    return controlOverview ?? (book ? await book.overview() : null);
+  };
+
   // 系统提示词加两节：这本书的页数和目录、RetainPDF 记下的关于用户和这本书的事（放最后）
   pi.on("before_agent_start", async (event: { systemPromptOptions?: { sections?: Record<string, string> } }) => {
     const sections = event.systemPromptOptions?.sections;
     if (!sections) return undefined;
-    const overview = book ? await book.overview() : null;
+    // 有控制会话时取控制树的 /book/overview（知道原文 PDF 共几页、识别过哪几页，2026-11-30）；取不到用本地拼的
+    const overview = book ? await bookOverview() : null;
     if (overview) sections.book = overview;
     const memoryText = String((await memory?.context())?.memory_text ?? "").trim();
     if (memoryText) sections.memory = memoryText;

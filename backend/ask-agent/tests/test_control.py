@@ -80,7 +80,13 @@ def test_tools_come_from_the_control_tree_and_calls_go_there():
     # 卡片：读书的照旧用本地标题开卡片，结果里带回控制树的标题；「材料先给」照旧是 BookTools 的
     assert book.describe("read_pages", {"pages": [2]}) == ("本地标题 read_pages", "read")
     assert book.describe("control_list", {}) == ("看能做什么：/", "read")
-    assert book.overview() == "目录"
+    # 系统提示词里的「这本书」取控制树的 /book/overview（知道原文 PDF 共几页）；取一次留着
+    assert book.overview() == "好"
+    assert sum(1 for call in backend.calls if call[1] == "/api/v1/ai/control/read") == 1
+    assert book.overview() == "好" and sum(1 for call in backend.calls if call[1] == "/api/v1/ai/control/read") == 1
+    # 控制树读不到就用本地拼的
+    broken, _ = _tools(FakeBackend({("/api/v1/ai/control/read", None): (500, "application/json", b"{}")}), book=FakeBook(), memory=None)
+    assert broken.overview() == "目录"
     result = book.run("read_pages", {"pages": [2]})
     assert (result.text, result.summary, result.title, result.is_error) == ("=== 第 2 页（1 块）===", "第 2 页 1 块", "读第 2 页", False)
     method, path, body, _ = backend.calls[-1]

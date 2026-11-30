@@ -62,6 +62,8 @@ pub struct Book<'a> {
     items: Vec<&'a Value>,
     /// 原文按句标 `⟨n⟩`、结果后面接 [`CITE_HINT`]（控制树用；和 Python 对照的那份不开）。
     sentences: bool,
+    /// 原文 PDF 的页数（书的记录；控制树给）。比识别出文字的页多时，目录、状态、读页的报错都说清后面的页还没识别。
+    pdf_pages: Option<i64>,
 }
 
 impl<'a> Book<'a> {
@@ -71,7 +73,37 @@ impl<'a> Book<'a> {
             .and_then(Value::as_array)
             .map(|items| items.iter().filter(|item| item.is_object()).collect())
             .unwrap_or_default();
-        Self { job_id, document_id: document_id.filter(|id| !id.is_empty()), items, sentences: false }
+        Self { job_id, document_id: document_id.filter(|id| !id.is_empty()), items, sentences: false, pdf_pages: None }
+    }
+
+    /// 原文 PDF 有几页（书的记录里的）。
+    pub fn with_pdf_pages(mut self, pages: Option<i64>) -> Self {
+        self.pdf_pages = pages.filter(|pages| *pages > 0);
+        self
+    }
+
+    /// 原文 PDF 的页数比识别出文字的最后一页多时：`(PDF 页数, 识别过的页写成「1–2、5」)`。
+    pub fn unrecognized_pages(&self) -> Option<(i64, String)> {
+        let pdf = self.pdf_pages?;
+        let mut pages: Vec<i64> = self.items.iter().map(|item| source_page(item)).filter(|page| *page >= 1).collect();
+        pages.sort_unstable();
+        pages.dedup();
+        if pages.len() as i64 >= pdf {
+            return None;
+        }
+        let mut ranges = Vec::new();
+        let mut index = 0;
+        while index < pages.len() {
+            let start = pages[index];
+            let mut end = start;
+            while index + 1 < pages.len() && pages[index + 1] == end + 1 {
+                index += 1;
+                end = pages[index];
+            }
+            ranges.push(if start == end { start.to_string() } else { format!("{start}–{end}") });
+            index += 1;
+        }
+        Some((pdf, if ranges.is_empty() { "没有".into() } else { ranges.join("、") }))
     }
 
     /// 原文按句标号，读页、搜索的结果后面教 AI 怎么写出处。
@@ -95,6 +127,17 @@ impl<'a> Book<'a> {
 
     fn check_page(&self, page: i64) -> Result<(), String> {
         let count = self.page_count();
+        if let Some((pdf, recognized)) = self.unrecognized_pages() {
+            if page > pdf {
+                return Err(format!("没有第 {page} 页：这本书共 {pdf} 页。"));
+            }
+            if page > count || count == 0 {
+                return Err(format!(
+                    "第 {page} 页还没识别出文字：这本书共 {pdf} 页，识别过的是第 {recognized} 页。可以用 view_page 看这一页的原文图；要读文字得先翻译这一页。"
+                ));
+            }
+            return Ok(());
+        }
         if count == 0 {
             return Err("这本书还没有识别出文字（没有可读的块），可以用 view_page 看图。".into());
         }
@@ -139,7 +182,13 @@ impl<'a> Book<'a> {
                 headings = top;
             }
         }
-        let mut lines = vec![format!("用户正在读的书共 {count} 页（页码是原文 PDF 的页码）。")];
+        let mut lines = vec![match self.unrecognized_pages() {
+            Some((pdf, recognized)) => format!(
+                "用户正在读的书共 {pdf} 页（页码是原文 PDF 的页码），识别出文字、能读的是第 {recognized} 页；其余页还没识别，\
+                 没有文字也没有译文（用 view_page 能看原文图，要读文字得先翻译那几页）。不要说这本书只有这几页。"
+            ),
+            None => format!("用户正在读的书共 {count} 页（页码是原文 PDF 的页码）。"),
+        }];
         if !headings.is_empty() {
             lines.push("目录（标题 ｜ 译文 —— 第几页）：".into());
             for item in headings {
@@ -555,6 +604,24 @@ mod tests {
         assert!(read.text.ends_with(CITE_HINT));
         let found = book.search(&json!({"query": "particles"}));
         assert!(found.text.contains("⟨2⟩Particles do not.") && found.text.ends_with(CITE_HINT), "{}", found.text);
+    }
+
+    #[test]
+    fn a_book_recognized_only_in_part_says_so() {
+        let data = regions();
+        // 原文 PDF 10 页，识别出文字的是 1–2 页
+        let book = Book::new("job-1", Some("doc-1"), &data).with_pdf_pages(Some(10));
+        assert_eq!(book.unrecognized_pages(), Some((10, "1–2".to_string())));
+        let overview = book.overview();
+        assert!(overview.starts_with("用户正在读的书共 10 页（页码是原文 PDF 的页码），识别出文字、能读的是第 1–2 页；"), "{overview}");
+        assert!(overview.contains("不要说这本书只有这几页"));
+        let later = book.read_pages(&json!({"pages": [7]}));
+        assert!(later.is_error && later.text.contains("第 7 页还没识别出文字") && later.text.contains("view_page"), "{}", later.text);
+        assert!(book.read_pages(&json!({"pages": [11]})).text.contains("没有第 11 页：这本书共 10 页"));
+        assert!(!book.read_pages(&json!({"pages": [2]})).is_error);
+        // 全识别了、或者不知道 PDF 几页：照旧
+        assert_eq!(Book::new("job-1", None, &data).with_pdf_pages(Some(2)).unrecognized_pages(), None);
+        assert!(Book::new("job-1", None, &data).overview().starts_with("用户正在读的书共 2 页（页码是原文 PDF 的页码）。"));
     }
 
     #[test]
