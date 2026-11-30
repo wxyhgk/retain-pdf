@@ -41,7 +41,9 @@ const CONTROL_SESSION_HEADER: &str = "X-RetainPDF-Control-Session";
 /// 有控制会话时说明最前面加的一段（2026-11-29 用户定：书文件夹那句先留着）。
 const CONTROL_INSTRUCTIONS: &str = "这次会话正在读的书由 RetainPDF 定好了：读这本书用 read_pages、search_book（页码是原文 PDF 的页码），\
 公式、图表看不清用 view_page；记忆用 remember、search_memories。改译文用 control_invoke 调 book.revise_translation（会先问用户，\
-用户同意了才改）。别的能做什么用 control_list 看。";
+用户同意了才改）。别的能做什么用 control_list 看。\
+回答里用到书的内容时，在那句话后面写出处 [[段号#句号]]（段号是读书结果里方括号中的块编号，句号是原文里 ⟨n⟩ 的 n；连着几句写 #2-4，\
+整段写 [[段号]]），不要只写页码：阅读页会把出处画成能点开的角标。";
 const DEFAULT_PAGE_WIDTH: u64 = 1000;
 const MAX_PAGE_WIDTH: u64 = 1600;
 const MIN_PAGE_WIDTH: u64 = 240;

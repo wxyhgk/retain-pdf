@@ -13,6 +13,7 @@ use crate::settings::Settings;
 /// 这次交任务要的（命令行参数）；没给的照配置。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TranslateOptions {
+    /// `POST /jobs` 用；给书的入口时留空（不带 `source`）。
     pub upload_id: String,
     /// 只翻这些页（从 1 起、升序、不重复）；空是整本。
     pub pages: Vec<u32>,
@@ -140,12 +141,16 @@ pub fn translate_request(settings: &Settings, options: &TranslateOptions) -> Res
         translation_input.insert("tables".into(), json!("translate"));
     }
 
-    Ok(json!({
+    let mut request = json!({
         "workflow": if options.no_render { "translate" } else { "book" },
-        "source": { "upload_id": options.upload_id },
         "ocr": Value::Object(ocr),
         "translation": Value::Object(translation_input),
-    }))
+    });
+    // 给书的入口（`POST /documents/{书}/translate`）时不带 source：原文由书自己的上传提供。
+    if !options.upload_id.trim().is_empty() {
+        request["source"] = json!({ "upload_id": options.upload_id });
+    }
+    Ok(request)
 }
 
 #[cfg(test)]
@@ -228,6 +233,7 @@ mod tests {
         let request = translate_request(&settings, &TranslateOptions { no_render: true, ..Default::default() }).unwrap();
         assert_eq!(request["workflow"], "translate");
         assert!(request["ocr"].get("options").is_none());
+        assert!(request.get("source").is_none(), "没有 upload_id 就不带 source（书的入口）");
 
         let settings = settings_with(&[
             ("providers.deepseek.api_key", "sk-1"),

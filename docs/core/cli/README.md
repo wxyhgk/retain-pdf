@@ -61,7 +61,7 @@ paddle_token = "..."         # 每家一个键：<服务商>_token，例如 mine
 
 ```text
 retainpdf translate <PDF> [--pages 1-20] [--model …] [--ocr …] [--engine legacy|agent] [--tables] [--no-render]
-                    [--wait] [--timeout 秒] [--out <目录>] [--format pdf|bilingual|docx|md|zip]... [--no-watermark]
+                    [--wait] [--timeout 秒] [--out <目录>] [--format pdf|bilingual|docx|md|zip]... [--no-watermark] [--idempotency-key 钥匙]
                                     上传、按配置建翻译任务；默认交完就返回任务编号，--wait 等跑完，--out 跑完下载（要后端开着）
 retainpdf jobs list [--status …] [-q …] [--limit N] | show|wait|cancel|resume|failure <任务> | download <任务> [--format …] [--out …]
                                     列任务、看进度、等完成、取消、续跑（别名 retry）、看失败原因、下载结果（要后端开着）
@@ -96,13 +96,20 @@ retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由
 ## 交翻译、管任务、管书库：`retainpdf translate`、`jobs`、`books`、`notes`
 
 2026-11-30 起（方案 [命令行和接口给 AI 用](../../ops/planning/ai-data-access/20261130-命令行和接口给AI用.md) 第 1 步）。
-都经后端（`POST /uploads`、`POST /jobs`、`/jobs/{job_id}/…`），后端没开报「后端没开」。
+都经后端（`POST /uploads`、`POST /documents/{书}/translate`、`/jobs/{job_id}/…`），后端没开报「后端没开」。
 
-- **请求怎么拼**：`retainpdf-config` 的 `job_request::translate_request`，照 `~/.retainpdf/` 的生效配置：
+- **请求怎么拼**：`retainpdf-config` 的 `job_request::translate_request`，照 `~/.retainpdf/` 的生效配置（`upload_id` 留空时不带 `source`）：
   - 翻译：服务商的模型、地址、协议、思考深度、并发、批大小，API Key 内联（后端收下导入凭据库）；
   - OCR：服务商，token 内联，GLM-OCR 放 `ocr.options.credential`；
   - `--pages` 同时写 `ocr.page_ranges`（`1-5,8`）和 `translation.page_ranges`（`[1,2,3,4,5,8]`）。
   - 缺翻译 Key、要 token 的 OCR 缺 token 时，上传之前就报，说怎么配。
+- **经书的入口交**：上传以后走 `POST /documents/{书}/translate`（不是 `POST /jobs`），请求里不带 `source`（原文由书自己的上传提供）。
+  同一个 PDF 再传一次书编号不变，所以「同一本书、同样的参数」请求一模一样；这本书已经识别过的页还会复用 OCR。
+  页码混着复用 OCR 时会拆成几个任务，`--json` 多一个 `sibling_job_ids`，`--wait` 只等第一个。
+- **防重复交**：`--idempotency-key <钥匙>`（`jobs resume` 也有）放进 `Idempotency-Key` 请求头，后端 2026-11-24 就有的那一套
+  （[防重复提交](../../api/00-约定/06-防重复提交.md)）：24 小时内同一把钥匙、同样的请求回第一次的结果，不再建任务；请求不一样 409
+  `idempotency_key_reused`，还在处理 409 `idempotency_key_in_flight`。AI 重试同一件事时带同一把钥匙，换一件事换一把。
+  （方案第 1 步写的「`POST /jobs` 加 `Idempotency-Key`」后端早就有了，这一步只是命令行带上它。）
 - **不阻塞**：`translate` 默认交完就返回；`--wait`（或给了 `--out`）才等。
   - `jobs wait` 每 3 秒问一次 `GET /jobs/{job_id}`，进度行写到 stderr。
   - `--timeout` 到了还没完，退出码 3，任务照跑。

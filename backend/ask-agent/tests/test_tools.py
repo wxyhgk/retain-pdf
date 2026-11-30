@@ -199,3 +199,32 @@ def test_real_http_sends_the_key_and_reports_a_backend_that_is_down() -> None:
     assert make_book_tools(job_id="", document_id="", base_url=base, api_key="k") is None
     assert make_book_tools(job_id="job/../x", document_id="", base_url=base, api_key="k") is None
     assert make_book_tools(job_id="job-1", document_id="", base_url="ftp://x", api_key="k") is None
+
+
+def test_in_control_mode_the_prefetched_text_numbers_sentences_and_says_how_to_cite() -> None:
+    """控制模式（2026-11-30）：附带的上下文原文按后端给的切句位置标 ⟨n⟩，公式整块；后面接出处写法。取不到位置就不标。"""
+    from retainpdf_ask_agent.tools import CITE_HINT, number_sentences
+
+    items = [
+        _item("p002-b0001", 2, "Waves interfere. Particles do not.", "波会干涉。粒子不会。"),
+        _item("p002-b0003", 2, "a = b. C = d.", None, sub_type="display_formula"),
+    ]
+    spans = {"p002-b0001": [[0, 16], [17, 34]], "p002-b0003": [[0, 6], [7, 13]]}
+
+    def with_spans(path, timeout):
+        if path.endswith("/reader/sentences"):
+            return 200, "application/json", json.dumps({"code": 0, "data": {"version": "sentences.v1", "items": spans}}).encode()
+        return 200, "application/json", json.dumps({"code": 0, "data": {"items": items}}).encode()
+
+    tools = BookTools(job_id="job-1", http_get=with_spans)
+    tools.use_sentences()
+    page = tools.prefetch(["第 2 页讲了什么？"])
+    assert "原文：⟨1⟩Waves interfere. ⟨2⟩Particles do not." in page.text
+    assert "原文：a = b. C = d." in page.text, "公式整块引，不标"
+    assert "译文：波会干涉。粒子不会。" in page.text
+    assert page.text.endswith(f"{CITE_HINT}\n【上下文到此为止】")
+
+    plain, _ = _tools(items)
+    assert "⟨1⟩" not in plain.prefetch(["第 2 页讲了什么？"]).text and CITE_HINT not in plain.prefetch(["第 2 页讲了什么？"]).text
+    # 位置和字对不上（书刚改过）就不标
+    assert number_sentences("Short.", [[0, 3], [4, 99]]) == "Short."
