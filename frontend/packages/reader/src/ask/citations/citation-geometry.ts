@@ -15,24 +15,34 @@ export function citationBoxes(citation: ReaderCitation, size: { width: number; h
   return boxes.map((box) => toFraction(box, size));
 }
 
-/** 缩略图画哪一块：整段和那几句的外框，太扁的上下多留一些，至少有几行高。 */
+/** 缩略图画哪一块：那几句的行，上下各多留两行看上下文，左右按整段的宽；不画整段（长段落会撑满屏，2026-11-30 真机）。
+ * 没有行框时退回整段的框，太扁的上下撑开到至少 minHeight。 */
 export function previewRegion(citation: ReaderCitation, size: { width: number; height: number } | null, minHeight = 0.06): RegionFraction | null {
   if (!size?.width || !size.height) return null;
-  const boxes = [...(citation.blockBox ? [citation.blockBox] : []), ...(citation.sentenceBoxes ?? [])];
-  if (!boxes.length) return null;
-  const left = Math.min(...boxes.map((box) => box[0])) / size.width;
-  const right = Math.max(...boxes.map((box) => box[2])) / size.width;
-  let top = Math.min(...boxes.map((box) => box[1])) / size.height;
-  let bottom = Math.max(...boxes.map((box) => box[3])) / size.height;
+  const lines = citation.sentenceBoxes?.length ? citation.sentenceBoxes : citation.blockBox ? [citation.blockBox] : [];
+  if (!lines.length) return null;
+  const block = citation.blockBox;
+  const heights = lines.map((box) => box[3] - box[1]).sort((a, b) => a - b);
+  const lineHeight = citation.sentenceBoxes?.length ? heights[Math.floor(heights.length / 2)] : 0;
+  let top = Math.min(...lines.map((box) => box[1])) - lineHeight * 2;
+  let bottom = Math.max(...lines.map((box) => box[3])) + lineHeight * 2;
+  if (block) {
+    top = Math.max(top, block[1]);
+    bottom = Math.min(bottom, block[3]);
+  }
+  const left = Math.min(...lines.map((box) => box[0]), block?.[0] ?? Infinity);
+  const right = Math.max(...lines.map((box) => box[2]), block?.[2] ?? -Infinity);
+  top /= size.height;
+  bottom /= size.height;
   if (bottom - top < minHeight) {
     const grow = (minHeight - (bottom - top)) / 2;
     top = Math.max(0, top - grow);
     bottom = Math.min(1, bottom + grow);
   }
   const pad = 0.015;
-  const x0 = Math.max(0, left - pad);
+  const x0 = Math.max(0, left / size.width - pad);
   const y0 = Math.max(0, top - pad);
-  return { left: x0, top: y0, width: Math.min(1, right + pad) - x0, height: Math.min(1, bottom + pad) - y0 };
+  return { left: x0, top: y0, width: Math.min(1, right / size.width + pad) - x0, height: Math.min(1, bottom + pad) - y0 };
 }
 
 /** 框在缩略图里的位置（占缩略图的百分比）。 */

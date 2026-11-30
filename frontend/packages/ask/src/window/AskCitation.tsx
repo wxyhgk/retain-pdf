@@ -51,7 +51,8 @@ function Card({ citation, error, preview }: { citation: AskCitation | null; erro
         <span>{citationLabel(citation)}</span>
       </div>
       {preview ? <div className="ask-cite-preview">{preview}</div> : null}
-      {citation.sourceText ? <Clip className="ask-cite-source" label="原文" text={citation.sourceText} range={citation.sourceRange} /> : null}
+      {/* 有缩略图（书上那几句已经框出来）就不再列一遍原文。 */}
+      {citation.sourceText && !preview ? <Clip className="ask-cite-source" label="原文" text={citation.sourceText} range={citation.sourceRange} /> : null}
       {citation.translatedText ? <Clip className="ask-cite-translated" label="译文" text={citation.translatedText} range={citation.translatedRange} /> : null}
       <span className="ask-cite-hint">点角标跳到书页上这一处</span>
     </>
