@@ -1,10 +1,11 @@
 // 读书的工具（book.ts）：和 Python 版 backend/ask-agent/tests/test_tools.py 同一套书、同一批断言，两边改要一起改。
 // 后端是假的（换掉 httpGet，或一个本机 HTTP 服务）。跑法：node --test backend/pi-agent/tests/
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { test } from "node:test";
 
-import { BookTools, makeBookTools, splitPrompt } from "../extension/book.ts";
+import { BookTools, CITE_HINT, makeBookTools, numberSentences, splitPrompt } from "../extension/book.ts";
 import type { HttpGet, HttpReply } from "../extension/book.ts";
 
 type Item = Record<string, unknown>;
@@ -197,4 +198,27 @@ test("real http sends the key and reports a backend that is down", async () => {
   assert.equal(makeBookTools({ jobId: "", baseUrl: base, apiKey: "k" }), null);
   assert.equal(makeBookTools({ jobId: "job/../x", baseUrl: base, apiKey: "k" }), null);
   assert.equal(makeBookTools({ jobId: "job-1", baseUrl: "ftp://x", apiKey: "k" }), null);
+});
+
+test("in control mode the prefetched text numbers sentences and says how to cite (same as the Python version)", async () => {
+  const items: Item[] = [
+    item("p002-b0001", 2, "𝑥 waves interfere. Particles do not.", "波会干涉。粒子不会。"),
+    item("p002-b0003", 2, "a = b. C = d.", null, { subType: "display_formula" }),
+  ];
+  // 码点下标：𝑥 算一个字
+  const spans = { "p002-b0001": [[0, 18], [19, 36]], "p002-b0003": [[0, 6], [7, 13]] };
+  const httpGet: HttpGet = async (path) => {
+    const data = path.endsWith("/reader/sentences") ? { version: "sentences.v1", items: spans } : { items };
+    return { status: 200, contentType: "application/json", body: new TextEncoder().encode(JSON.stringify({ code: 0, data })) };
+  };
+  const book = new BookTools({ jobId: "job-1", httpGet });
+  book.useSentences();
+  const page = await book.prefetch(["第 2 页讲了什么？"]);
+  assert.ok(page!.text.includes("原文：⟨1⟩𝑥 waves interfere. ⟨2⟩Particles do not."), page!.text);
+  assert.ok(page!.text.includes("原文：a = b. C = d."), "公式整块引");
+  assert.ok(page!.text.endsWith(`${CITE_HINT}\n【上下文到此为止】`));
+  const python = readFileSync(new URL("../../ask-agent/retainpdf_ask_agent/tools.py", import.meta.url), "utf8");
+  const quoted = [...python.matchAll(/CITE_HINT = \(([\s\S]*?)\)\n/g)][0][1];
+  assert.equal(CITE_HINT, [...quoted.matchAll(/"([^"]*)"/g)].map((part) => part[1]).join(""), "和 Python 版一字一样");
+  assert.equal(numberSentences("Short.", [[0, 3], [4, 99]]), "Short.");
 });

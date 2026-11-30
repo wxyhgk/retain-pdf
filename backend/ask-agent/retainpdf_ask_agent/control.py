@@ -156,6 +156,9 @@ class ControlBook:
     def __init__(self, control: ControlClient, book: BookTools | None):
         self.control = control
         self.book = book
+        if book is not None:
+            # 控制树读书的原文按句标号；附带的上下文也一样标，出处写法一致（2026-11-30）
+            book.use_sentences()
         names = [*CONTROL_TOOLS, *(("read_pages", "search_book", "view_page") if book is not None else ())]
         self._specs = [_spec(tool) for tool in control.tools() or [] if tool.get("name") in names]
 

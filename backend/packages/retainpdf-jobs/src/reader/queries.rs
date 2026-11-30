@@ -1,5 +1,5 @@
 use retainpdf_api_base::error::AppError;
-use crate::views::{ReaderCitationsView, ReaderLayoutView, ReaderMetadataView, ReaderRegionsView};
+use crate::views::{ReaderCitationsView, ReaderSentencesView, ReaderLayoutView, ReaderMetadataView, ReaderRegionsView};
 
 use crate::reader::reader_regions::{
     load_reader_metadata_view, load_reader_regions_view,
@@ -36,6 +36,12 @@ impl JobQueries<'_> {
     pub fn reader_citations_view(&self, job_id: &str, refs: &[String], version: Option<&str>) -> Result<ReaderCitationsView, AppError> {
         let job = load_supported_job(self.db, self.data_root, job_id)?;
         crate::reader::citations::load_reader_citations_view(self.data_root, &job, refs, version)
+    }
+
+    /// 每块原文的切句位置（给 agent 在附带的上下文里标句号，2026-11-30）。
+    pub fn reader_sentences_view(&self, job_id: &str) -> Result<ReaderSentencesView, AppError> {
+        let job = load_supported_job(self.db, self.data_root, job_id)?;
+        crate::reader::citations::load_reader_sentences_view(self.data_root, &job)
     }
 
     pub fn reader_metadata_view(&self, job_id: &str) -> Result<ReaderMetadataView, AppError> {
