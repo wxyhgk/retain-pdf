@@ -278,3 +278,56 @@ mod tests {
         );
     }
 }
+
+/// 一块的逐行位置（查出处用，2026-11-30）：规范化文档里块的 `lines[]`，每行的框和字（`spans` 的字连起来）。
+pub(crate) struct BlockLines {
+    pub bbox: Vec<f64>,
+    pub lines: Vec<(Vec<f64>, String)>,
+}
+
+/// 只读要的那几块的行；规范化文档不在、读不了返回空（调用方退回整块的框）。
+pub(crate) fn load_block_lines(
+    data_root: &Path,
+    job: &JobSnapshot,
+    wanted: &std::collections::HashSet<String>,
+) -> HashMap<String, BlockLines> {
+    let mut found = HashMap::new();
+    let Some(path) = stored_path(job, data_root, StoredFile::NormalizedDocument) else {
+        return found;
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return found;
+    };
+    let Ok(payload) = serde_json::from_str::<Value>(&text) else {
+        return found;
+    };
+    for page in payload.get("pages").and_then(Value::as_array).into_iter().flatten() {
+        for block in page.get("blocks").and_then(Value::as_array).into_iter().flatten() {
+            let block_id = value_string(block.get("block_id"));
+            if !wanted.contains(&block_id) {
+                continue;
+            }
+            let Some(bbox) = bbox_from_value(block.get("bbox")) else { continue };
+            let lines = block
+                .get("lines")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|line| {
+                    let line_box = bbox_from_value(line.get("bbox"))?;
+                    let text: String = line
+                        .get("spans")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|span| span.get("text").and_then(Value::as_str))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    Some((line_box, text))
+                })
+                .collect();
+            found.insert(block_id, BlockLines { bbox, lines });
+        }
+    }
+    found
+}

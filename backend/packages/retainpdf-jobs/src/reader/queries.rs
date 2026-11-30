@@ -1,5 +1,5 @@
 use retainpdf_api_base::error::AppError;
-use crate::views::{ReaderLayoutView, ReaderMetadataView, ReaderRegionsView};
+use crate::views::{ReaderCitationsView, ReaderLayoutView, ReaderMetadataView, ReaderRegionsView};
 
 use crate::reader::reader_regions::{
     load_reader_metadata_view, load_reader_regions_view,
@@ -30,6 +30,12 @@ impl JobQueries<'_> {
         }
         let view = load_reader_regions_view_for(self.data_root, &job, &fingerprint)?;
         Ok((fingerprint, Some(view)))
+    }
+
+    /// AI 回答里的出处（`p012-b0003#2`）查到的原文、框、译文（2026-11-30）。
+    pub fn reader_citations_view(&self, job_id: &str, refs: &[String], version: Option<&str>) -> Result<ReaderCitationsView, AppError> {
+        let job = load_supported_job(self.db, self.data_root, job_id)?;
+        crate::reader::citations::load_reader_citations_view(self.data_root, &job, refs, version)
     }
 
     pub fn reader_metadata_view(&self, job_id: &str) -> Result<ReaderMetadataView, AppError> {

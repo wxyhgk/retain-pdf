@@ -6,14 +6,14 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 
 use crate::error::AppError;
-use crate::models::api::{ApiResponse, ReaderLayoutAsset, ReaderLayoutView,
+use crate::models::api::{ApiResponse, ReaderCitationsQuery, ReaderCitationsView, ReaderLayoutAsset, ReaderLayoutView,
     READER_LAYOUT_BACKFILL_QUEUED, READER_LAYOUT_NOT_KEPT, ReaderMetadataView, ReaderRegionsView};
 use crate::AppState;
 
 use crate::app::reader_layout_backfill;
 use crate::routes::common::{
     build_jobs_download_route_deps, build_jobs_query_route_deps, ok_json, request_base_url, run_job_query,
-    run_job_query_once, ApiPath,
+    run_job_query_once, ApiPath, ApiQuery,
 };
 use crate::routes::download_response::{file_download_response, markdown_document_response};
 use crate::routes::job_helpers::if_none_match_values;
@@ -44,6 +44,19 @@ pub async fn get_reader_regions(
     }
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
     Ok(response)
+}
+
+/// AI 回答里的出处查到的原文、框、译文（2026-11-30）：`refs` 逗号分隔，最多 50 个；查不到的 `found: false`，不报错。
+pub async fn get_reader_citations(
+    State(state): State<AppState>,
+    ApiPath(job_id): ApiPath<String>,
+    ApiQuery(query): ApiQuery<ReaderCitationsQuery>,
+) -> Result<Json<ApiResponse<ReaderCitationsView>>, AppError> {
+    let refs: Vec<String> = query.refs.split(',').map(str::trim).filter(|value| !value.is_empty()).map(str::to_string).collect();
+    let key = format!("reader-citations:{job_id}:{}:{}", query.v.as_deref().unwrap_or(""), refs.join(","));
+    let version = query.v;
+    let view = run_job_query(&state, key, move |jobs| jobs.reader_citations_view(&job_id, &refs, version.as_deref())).await?;
+    Ok(ok_json(view))
 }
 
 /// 一个区块（引用一段用）：和 `reader/regions` 的一项一样。

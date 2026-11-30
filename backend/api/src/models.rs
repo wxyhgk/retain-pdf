@@ -40,7 +40,7 @@ pub mod api {
         OcrAmbiguityResolutionView, OcrAmbiguityView, OcrJobSummaryView, PagePreviewQuery,
         ReaderDocumentMetadataView, ReaderLayoutBackgroundView, ReaderLayoutFontView, ReaderLayoutGenerateView,
     ReaderLayoutPageEntryView, ReaderLayoutView, ReaderMetadataView, ReaderPageMetadataView, ReaderRegionBoxView,
-        ReaderRegionItemView, ReaderRegionsView, RefineRetryRequest, RetryStageKind, RetryStageRequest,
+        ReaderCitationView, ReaderCitationsQuery, ReaderCitationsView, ReaderRegionItemView, ReaderRegionsView, RefineRetryRequest, RetryStageKind, RetryStageRequest,
         RetryStageSubmissionView, ReviseTranslationItemRequest, StageActionsView,
         StageRetryActionLinkView, StageRetryActionView, TranslationDebugIndexView,
         TranslationDebugItemView, TranslationDebugListItemView, TranslationDebugListView,

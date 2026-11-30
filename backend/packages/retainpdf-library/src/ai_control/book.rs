@@ -5,7 +5,12 @@
 //! 书的块是 `GET /jobs/{job_id}/reader/regions` 那一份（阅读页用的同一份），按 JSON 读，和 Python 读到的一模一样。
 //! 字数按字符算（Python 的 `len`）；不分大小写用 `to_lowercase`（Python 是 `casefold`，只有 ß 这类个别字母不同）。
 
+use retainpdf_jobs::number_sentences;
 use serde_json::Value;
+
+/// 控制树读书时接在读页、搜索结果后面的一句：出处怎么写（2026-11-30，「回答精确到句的出处」）。
+pub const CITE_HINT: &str = "（回答里用到书的内容时，在那句话后面写出处：[[段号#句号]]，例如 [[p012-b0003#2]]——段号照抄方括号里的，\
+句号是原文里 ⟨n⟩ 的 n；连着几句写 #2-4，整段只写段号，几处并排写。只引这里读到的段，不要编号。）";
 
 /// 页眉、页脚、页码：读页、搜索都跳过。
 const SKIP_SUB_TYPES: [&str; 5] = ["header", "footer", "page_header", "page_footer", "page_number"];
@@ -55,6 +60,8 @@ pub struct Book<'a> {
     job_id: &'a str,
     document_id: Option<&'a str>,
     items: Vec<&'a Value>,
+    /// 原文按句标 `⟨n⟩`、结果后面接 [`CITE_HINT`]（控制树用；和 Python 对照的那份不开）。
+    sentences: bool,
 }
 
 impl<'a> Book<'a> {
@@ -64,7 +71,22 @@ impl<'a> Book<'a> {
             .and_then(Value::as_array)
             .map(|items| items.iter().filter(|item| item.is_object()).collect())
             .unwrap_or_default();
-        Self { job_id, document_id: document_id.filter(|id| !id.is_empty()), items }
+        Self { job_id, document_id: document_id.filter(|id| !id.is_empty()), items, sentences: false }
+    }
+
+    /// 原文按句标号，读页、搜索的结果后面教 AI 怎么写出处。
+    pub fn with_sentences(mut self) -> Self {
+        self.sentences = true;
+        self
+    }
+
+    fn marked_source(&self, item: &Value) -> String {
+        let text = source_text(item);
+        if self.sentences && sentence_kind(item) {
+            number_sentences(&text)
+        } else {
+            text
+        }
     }
 
     pub fn page_count(&self) -> i64 {
@@ -92,7 +114,7 @@ impl<'a> Book<'a> {
         let mut lines: Vec<String> = Vec::new();
         for item in &blocks {
             lines.push(String::new());
-            lines.extend(block_lines(item, side, &mut seen, MAX_ANCHOR_CHARS, ""));
+            lines.extend(block_lines(item, &self.marked_source(item), side, &mut seen, MAX_ANCHOR_CHARS, ""));
         }
         let mut text = py_strip(&lines.join("\n")).to_string();
         if char_len(&text) > budget {
@@ -159,6 +181,9 @@ impl<'a> Book<'a> {
             parts.push(format!("=== 第 {page} 页（{count} 块）===\n{body}"));
             counts.push(format!("第 {page} 页 {count} 块"));
         }
+        if self.sentences {
+            parts.push(CITE_HINT.to_string());
+        }
         BookText::ok(parts.join("\n\n"), counts.join("，"))
     }
 
@@ -205,7 +230,8 @@ impl<'a> Book<'a> {
             };
             let mut entry = vec![format!("\n第 {} 页{section} [{}] {}", source_page(item), py_str(item.get("item_id")), kind(item))];
             if !source.is_empty() {
-                entry.push(format!("原文：{}", window(source, &terms, HIT_SOURCE_CHARS)));
+                let shown_source = if self.sentences { self.marked_source(item) } else { source.clone() };
+                entry.push(format!("原文：{}", window(&shown_source, &terms, HIT_SOURCE_CHARS)));
             }
             if !translated.is_empty() {
                 entry.push(format!("译文：{}", window(translated, &terms, HIT_TRANSLATED_CHARS)));
@@ -221,6 +247,9 @@ impl<'a> Book<'a> {
         if hits.len() > shown {
             let listed: Vec<String> = pages.iter().take(80).map(i64::to_string).collect();
             lines.push(format!("\n全部命中的页：{}{}", listed.join(", "), if pages.len() > 80 { " ……" } else { "" }));
+        }
+        if self.sentences {
+            lines.push(format!("\n{CITE_HINT}"));
         }
         BookText::ok(lines.join("\n"), format!("「{}」{} 处，{} 页", clip(&query, 40), hits.len(), pages.len()))
     }
@@ -360,6 +389,11 @@ fn level(item: &Value) -> i64 {
     }
 }
 
+/// 按句标号的块：正文类；公式、表格、图、代码整块引。
+fn sentence_kind(item: &Value) -> bool {
+    !matches!(kind(item).as_str(), "公式" | "表格" | "图" | "代码")
+}
+
 fn kind(item: &Value) -> String {
     let sub = sub_type(item);
     if HEADING_SUB_TYPES.contains(&sub) {
@@ -384,10 +418,10 @@ fn kind(item: &Value) -> String {
     name(sub).or_else(|| name(region)).unwrap_or("正文").to_string()
 }
 
-fn block_lines(item: &Value, side: &str, seen_groups: &mut Vec<String>, limit: usize, marker: &str) -> Vec<String> {
+fn block_lines(item: &Value, source: &str, side: &str, seen_groups: &mut Vec<String>, limit: usize, marker: &str) -> Vec<String> {
     let mut lines = vec![format!("{marker}[{}] {}", py_str(item.get("item_id")), kind(item))];
     if matches!(side, "both" | "source") {
-        let text = clip(&source_text(item), limit);
+        let text = clip(source, limit);
         lines.push(format!("原文：{}", if text.is_empty() { "（无文字）" } else { &text }));
     }
     if matches!(side, "both" | "translated") {
@@ -502,6 +536,25 @@ mod tests {
             {"item_id": "p002-b0001", "sub_type": "text", "continuation_group_id": "g1", "source": {"page": 2, "text": "First half"}, "translated": {"text": "整段译文", "page": 3}},
             {"item_id": "p002-b0002", "sub_type": "text", "continuation_group_id": "g1", "source": {"page": 2, "text": "second half"}, "translated": {"text": "整段译文", "page": 3}},
         ]})
+    }
+
+    #[test]
+    fn the_control_tree_numbers_sentences_and_says_how_to_cite() {
+        let data = json!({"items": [
+            {"item_id": "p001-b0001", "sub_type": "text", "source": {"page": 1, "text": "Waves interfere. Particles do not."}, "translated": {"text": "波会干涉。粒子不会。", "page": 1}},
+            {"item_id": "p001-b0002", "sub_type": "display_formula", "source": {"page": 1, "text": "a = b. C = d."}, "translated": {"text": "", "page": 1}},
+        ]});
+        let plain = Book::new("job-1", None, &data).read_pages(&json!({"pages": [1]}));
+        assert!(!plain.text.contains('⟨') && !plain.text.contains("[[段号"), "对照 Python 的那份不变");
+
+        let book = Book::new("job-1", None, &data).with_sentences();
+        let read = book.read_pages(&json!({"pages": [1]}));
+        assert!(read.text.contains("原文：⟨1⟩Waves interfere. ⟨2⟩Particles do not."), "{}", read.text);
+        assert!(read.text.contains("译文：波会干涉。粒子不会。"), "译文不标");
+        assert!(read.text.contains("原文：a = b. C = d."), "公式整块引");
+        assert!(read.text.ends_with(CITE_HINT));
+        let found = book.search(&json!({"query": "particles"}));
+        assert!(found.text.contains("⟨2⟩Particles do not.") && found.text.ends_with(CITE_HINT), "{}", found.text);
     }
 
     #[test]
