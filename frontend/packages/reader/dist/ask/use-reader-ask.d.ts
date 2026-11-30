@@ -6,6 +6,7 @@ import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import type { AskMark } from "./ReaderAskMarks.js";
 import type { ReaderNote } from "../contracts/ask.js";
+import type { JumpSource } from "../shared/types/reader-jump.js";
 export declare function useReaderAsk({ port, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, }: {
     port: ReaderAskPort | null;
     documentId: string;
@@ -17,7 +18,7 @@ export declare function useReaderAsk({ port, documentId, jobId, versionId, regio
     /** 悬停框现在认出的块。 */
     hoveredItemId: () => string | null;
     resetKey: string;
-    goToPage: (page: number, pane?: "source" | "translated") => void;
+    goToPage: (page: number, pane?: "source" | "translated", source?: JumpSource) => void;
     pageCount: number;
     /** 改这一块的译文（这本书现在不能改是 null）。 */
     editBlock: ((itemId: string, draft?: string) => void) | null;

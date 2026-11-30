@@ -62,6 +62,8 @@ export const READER_SHORTCUT_HELP: readonly ReaderShortcutHelpGroup[] = [
       { actions: ["prev-page"], keys: "K · ↑ · PgUp", desc: "上一页" },
       { actions: ["first-page", "last-page"], keys: "Home / End", desc: "首页 / 末页" },
       { actions: [], keys: "点底下的页码", desc: "输入页码跳转" },
+      { actions: [], keys: "Alt+← / Alt+→", desc: "回到跳之前读到的地方 / 再过去（目录、搜索、引用、页码……都认）" },
+      { actions: [], keys: "按住能跳的地方", desc: "看一眼那一处，松手回来（引用、AI 回答里的页码、目录、搜索结果、书签……）" },
     ],
   },
   {

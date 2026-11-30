@@ -58,6 +58,7 @@ export function useReaderExtensionHost(
     editBlock,
     translatedPane,
     panelHost = null,
+    goToPage,
   }: {
     translationVersions: ReaderTranslationVersions;
     bookmarks: readonly PdfOutlineNode[];
@@ -71,6 +72,8 @@ export function useReaderExtensionHost(
     editBlock: ReaderApi["editBlock"];
     translatedPane: ReaderApi["translatedPane"];
     panelHost?: HTMLElement | null;
+    /** 记足迹的跳页（app/use-jump-journal）；不给就是不记的 c.goToPage。 */
+    goToPage?: ReaderApi["goToPage"];
   },
 ) {
   const { session, panes } = c;
@@ -88,7 +91,7 @@ export function useReaderExtensionHost(
     pageCount: panes.hudNumPages || 0,
     resetKey: c.viewStateKey,
     hoveredItemId: () => regionHover.get().itemId,
-    goToPage: c.goToPage,
+    goToPage: goToPage ?? c.goToPage,
     sourceOnly: c.sourceOnly,
     liveTranslating: c.liveTranslationAvailable,
     activePanel: assistantPanel,
@@ -105,7 +108,7 @@ export function useReaderExtensionHost(
     translatedPane,
   }), [
     session.documentId, session.jobId, translationVersions, session.regions, session.readerMetadata, bookmarks, panes.hudNumPages,
-    c.viewStateKey, regionHover, c.goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, visiblePdfMode, changeWorkspace,
+    c.viewStateKey, regionHover, c.goToPage, goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, visiblePdfMode, changeWorkspace,
     jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane,
   ]);
   const { contributionStore, contributions, reserveRight } = table;

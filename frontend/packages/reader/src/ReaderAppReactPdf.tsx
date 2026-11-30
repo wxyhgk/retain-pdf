@@ -44,6 +44,9 @@ import { useReaderContributionTable, useReaderExtensionHost, useRightDockSlot } 
 import { useReaderBlockEditing } from "./app/use-reader-block-editing.js";
 import { useReaderTranslationVersions } from "./hooks/use-reader-version-compare.js";
 import { useReaderFinder } from "./app/use-reader-finder.js";
+import { useJumpJournal } from "./app/use-jump-journal.js";
+import { ReaderPeekHint, useHoldPeek } from "./app/use-hold-peek.js";
+import type { JumpSource } from "./shared/types/reader-jump.js";
 import { useReaderModePersistence } from "./app/use-reader-mode-persistence.js";
 import { useReaderPdfAssets } from "./app/use-reader-pdf-assets.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
@@ -58,6 +61,22 @@ export {
 export function ReaderAppReactPdf() {
   const c = useReaderReactController();
   const { boot, panes, session } = c;
+  // 足迹（2026-11-30）：用户点的跳转跳之前记下读到的地方，Alt+← 回去、左栏「去过」；按住能跳的地方看一眼，松手回来（app/use-hold-peek）。
+  const journal = useJumpJournal({ shellEl: c.shell.shellEl, pane: c.panes.primaryPane, resetKey: c.viewStateKey });
+  const { mark } = journal;
+  const peek = useHoldPeek(journal);
+  const goToPageFrom = useCallback((page: number, pane?: "source" | "translated", source: JumpSource = "跳转") => {
+    mark(source);
+    c.goToPage(page, pane);
+  }, [mark, c.goToPage]);
+  const jumpToBlockFrom = useCallback((itemId: string, pane?: "source" | "translated", source: JumpSource = "跳转") => {
+    mark(source);
+    c.jumpToAnchor({ block_id: itemId }, pane);
+  }, [mark, c.jumpToAnchor]);
+  const tocJumpPage = useCallback((page: number) => goToPageFrom(page, undefined, "目录"), [goToPageFrom]);
+  const tocJumpBlock = useCallback((itemId: string) => jumpToBlockFrom(itemId, undefined, "目录"), [jumpToBlockFrom]);
+  const hudJumpPage = useCallback((page: number) => goToPageFrom(page, undefined, "页码"), [goToPageFrom]);
+  const favoriteJump = useCallback((page: number, pane?: "source" | "translated") => goToPageFrom(page, pane, "收藏"), [goToPageFrom]);
   // 「开着哪个面板」的恢复 / 持久化整段在 use-reader-assistant-panel 里 ——
   // 那是 effect 顺序的事，只有真渲染才测得到，所以单独成 hook 好被真渲染。
   const assistant = useReaderAssistantPanel(c.viewStateKey);
@@ -71,7 +90,7 @@ export function ReaderAppReactPdf() {
   const { reserveRight } = table;
   const sideDocked = assistantOpen || reserveRight > 0;
   // 左栏（搜索 / 书签 / 待改，app/use-reader-finder）：开着、屏够宽时书页区左边也让出一栏。
-  const finderState = useReaderFinder(c);
+  const finderState = useReaderFinder(c, mark);
   const { finder, findTerm } = finderState;
   const leftDocked = Boolean(finder) && finderState.pinned;
   // 目录固定了（目录卡顶上的图钉；2026-11-28 顶栏的「目录」按钮去掉了）：屏够宽（和左栏同一条线，finderState.pinned）时是中间工作区最左边实占的一栏，窄屏只是卡片一直开着。
@@ -100,7 +119,7 @@ export function ReaderAppReactPdf() {
     onZoomChange: c.onZoomChange,
     currentPage: c.currentPage,
     numPages: panes.hudNumPages,
-    goToPage: c.goToPage,
+    goToPage: hudJumpPage,
     enabled: c.showHud,
   });
   const { latestLivePage, jumpToLatestLivePage, offerCompletion, setCompletionDismissedKey, sourcePaneAction } = useLiveTranslationControls(c, {
@@ -133,12 +152,14 @@ export function ReaderAppReactPdf() {
   // 外壳 Context：只装频繁下钻、且此前纯透传的值；currentPage/numPages 走 HUD
   // context，避免滚动带动整棵外壳重渲染。
   const [regionHover] = useState(createRegionHoverStore);
+  // 书页外壳 Context 里的跳到某一块（改译文时 Alt+↑/↓ 挪到上一段、下一段）：不是用户点的跳转，不记足迹。
   const jumpToBlock = useCallback((itemId: string) => c.jumpToAnchor({ block_id: itemId }), [c.jumpToAnchor]);
+  const issueJump = useCallback((itemId: string) => jumpToBlockFrom(itemId, undefined, "待改"), [jumpToBlockFrom]);
   // 待处理（没翻成、内容问题、版面放不下）：顶栏左栏开关的角标和左栏「待处理」页签用同一份；N / Shift+N 在里面监听。
-  const issueNav = useReaderIssueNav(c.sourceOnly ? "" : session.jobId, c.currentPage, jumpToBlock);
+  const issueNav = useReaderIssueNav(c.sourceOnly ? "" : session.jobId, c.currentPage, issueJump);
   // 右边停靠栏里放面板的元素（扩展从 api.panelHost 拿，用 createPortal 画进去）。
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
-  const jumpToBlockIn = useCallback((itemId: string, pane?: "source" | "translated") => c.jumpToAnchor({ block_id: itemId }, pane), [c.jumpToAnchor]);
+  const jumpToBlockIn = jumpToBlockFrom;
   // PDF 自带的书签、各栏读好的 PDF 和放大查看（app/use-reader-pdf-assets）。
   const { bookmarks, onPdfOutline, onPdfDocument, zoomItem, setZoomItem, zoomBlock, closeZoom, zoomDocuments } = useReaderPdfAssets(c);
   // 改译文（app/use-reader-block-editing）。
@@ -185,6 +206,7 @@ export function ReaderAppReactPdf() {
     editBlock: blockEdit.available && !blockEdit.blockedReason ? editBlock : null,
     translatedPane,
     panelHost,
+    goToPage: goToPageFrom,
   });
   const pointerTaken = Boolean(pointerTakenId);
   // 右键那一下各扩展给的菜单项（右键时算好，菜单开着时不再变）。
@@ -225,7 +247,7 @@ export function ReaderAppReactPdf() {
     sourceOnly: c.sourceOnly,
     sourceViewOnly,
     download: c.download,
-    goToPage: c.goToPage,
+    goToPage: favoriteJump,
     assistant: { select: selectAssistant, close: closeAssistant },
     docDark,
     toggleDocDark,
@@ -258,7 +280,7 @@ export function ReaderAppReactPdf() {
     c.sourceOnly,
     sourceViewOnly,
     c.download,
-    c.goToPage,
+    favoriteJump,
     selectAssistant,
     closeAssistant,
     docDark,
@@ -306,8 +328,8 @@ export function ReaderAppReactPdf() {
           {/* 壳层（2026-11-28）：根节点里只有中间工作区一行（左栏、书页区、右边停靠栏），不再拿 --reader-stage-* 去算谁让谁。
               顶栏、底栏 11-28 下午起都不占行，浮在书页区的顶上、底下（ReaderWorkspaceTabs、ReaderZoomHud 画在 .reader-stage 里）。 */}
           <div className="reader-workspace">
-            {tocDocked ? <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={c.goToPage} onJumpBlock={jumpToBlock} pinned docked onPinChange={setTocPinned} /> : null}
-            <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} />
+            {tocDocked ? <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={setTocPinned} /> : null}
+            <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
             <div className="reader-stage">
               {/* 浮在书页区顶上：左上一颗返回，正上方原文 / 对照 / 译文（2026-11-28 下午起不再是占一行的顶栏；用户：「左侧的返回按钮不要给书籍的标题」，书名不再画）。 */}
               <ReaderWorkspaceTabs
@@ -333,7 +355,7 @@ export function ReaderAppReactPdf() {
                 start={<ReaderCloseHome onBeforeClose={session.prepareClose} />}
               />
               {/* 目录：书页区左缘一排短横线，移上去出目录卡（照原型 reader-prototype.html）；固定成一栏时画在上面工作区最左边。 */}
-              {tocDocked ? null : <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={c.goToPage} onJumpBlock={jumpToBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
+              {tocDocked ? null : <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
               {/* 右缘竖条：AI 回答、Markdown、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
               <ReaderSideRail active={assistantPanel} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 收藏 · 提问」浮条。 */}
@@ -377,6 +399,7 @@ export function ReaderAppReactPdf() {
           <ReaderPageMenu menu={pageMenu} onClose={closePageMenu} actions={menuItems} sections={menuSections} />
           <ReaderExtensionOutlets extensions={BUILTIN_READER_EXTENSIONS} />
           <DownloadToastHost />
+          <ReaderPeekHint page={peek.peekingFrom} />
         </div>
       </ReaderProvider>
     </ReaderExtensionsProvider>

@@ -3,7 +3,7 @@ import { useState as c, useEffect as O, useCallback as ue, useMemo as G } from "
 import J, { AskHeadMenu as me, AskHeadMenuItem as Q, AskSpinner as re } from "@retainpdf/ask/window";
 import { CornerUpLeft as he, ChevronDown as fe, SquarePen as pe, History as ge, Check as ve, X as ie, BookPlus as ye, Pencil as be, Trash2 as Ce, BookmarkCheck as Ne } from "lucide-react";
 import { Button as E, Sheet as xe, Checkbox as ee, SegmentedControl as $e, Input as P, Select as Se } from "@retainpdf/ui";
-import { b as _e, c as te, s as Te, r as we, d as Ie, e as Ee } from "./ReaderApp-CqzL0Cxe.js";
+import { b as _e, c as te, s as Te, r as we, d as Ie, e as Ee } from "./ReaderApp-D3x7jPLV.js";
 const Me = 4e3;
 function A(e, n = Me) {
   const i = `${e || ""}`.trim();
@@ -485,4 +485,4 @@ function et({ port: e, jobId: n, bookTitle: i, book: s, ask: r, onShowSelection:
 export {
   et as default
 };
-//# sourceMappingURL=ReaderAskPanel-yq9OFWJT.js.map
+//# sourceMappingURL=ReaderAskPanel-u1e76Pmh.js.map

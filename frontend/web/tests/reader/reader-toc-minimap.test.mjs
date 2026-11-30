@@ -129,13 +129,13 @@ test("摆在书页区左缘、竖着居中；平时只有短横线，悬停 / �
   assert.match(entry, /@import "\.\/toc-minimap\.css" layer\(pages\);/);
   const app = readFileSync(new URL("../../../packages/reader/src/ReaderAppReactPdf.tsx", import.meta.url), "utf8");
   const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf("<ReaderCompareGrid"));
-  assert.match(stage, /\{tocDocked \? null : <ReaderTocMinimap bookmarks=\{bookmarks\} onJumpPage=\{c\.goToPage\} onJumpBlock=\{jumpToBlock\} pinned=\{tocPinned\} onPinChange=\{setTocPinned\} \/>\}/, "在书页区里（没固定成一栏时）");
+  assert.match(stage, /\{tocDocked \? null : <ReaderTocMinimap bookmarks=\{bookmarks\} onJumpPage=\{tocJumpPage\} onJumpBlock=\{tocJumpBlock\} pinned=\{tocPinned\} onPinChange=\{setTocPinned\} \/>\}/, "在书页区里（没固定成一栏时）");
   const workspace = app.slice(app.indexOf('<div className="reader-workspace">'), app.indexOf('<div className="reader-stage">'));
   assert.match(workspace, /\{tocDocked \? <ReaderTocMinimap [^>]*pinned docked onPinChange=\{setTocPinned\} \/> : null\}\s*<ReaderFinderArea/, "固定成一栏时在中间工作区最左边");
   assert.match(app, /const tocDocked = tocPinned && finderState\.pinned;/, "屏够宽才固定成一栏（和左栏同一条线）");
   assert.match(app, /compareFitsStage\(c\.shell\.shellWidth, sideDocked \|\| leftDocked \|\| tocDocked\)/, "固定的目录也算让位");
   const finder = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderFinder.tsx", import.meta.url), "utf8");
-  assert.match(finder, /const TAB_TITLES: Record<ReaderFinderTab, string> = \{ search: "搜索", bookmarks: "书签", issues: "待改" \};/, "左栏没有目录页签");
+  assert.match(finder, /const TAB_TITLES: Record<ReaderFinderTab, string> = \{ search: "搜索", bookmarks: "书签", visited: "去过", issues: "待改" \};/, "左栏没有目录页签（2026-11-30 加了「去过」）");
 });
 
 test("固定目录（2026-11-28）：卡片顶上的图钉（顶栏的「目录」按钮同一天去掉了）；浮着固定时卡片一直开着、按 Esc 收起；固定成一栏时不画短横线", async () => {

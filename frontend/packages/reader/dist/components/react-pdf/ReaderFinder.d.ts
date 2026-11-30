@@ -1,5 +1,5 @@
 import { type ReactElement, type ReactNode } from "react";
-export type ReaderFinderTab = "search" | "bookmarks" | "issues";
+export type ReaderFinderTab = "search" | "bookmarks" | "visited" | "issues";
 /** 顶栏左段的「搜索」（放大镜 + 待改几处的灰数字；2026-11-28 起两条栏只用图标，「搜索」两个字去掉）：开 / 收左栏，开的是上次那一页签。
  *  children 跟在后面（以前放「对比版本」，2026-11-20 挪进右下角的悬浮小球）。 */
 export declare function ReaderFinderToggles({ open, onToggle, issueCount, children, }: {
@@ -15,7 +15,7 @@ export declare function ReaderSearchToggle({ open, onToggle }: {
     onToggle: (tab: ReaderFinderTab) => void;
 }): ReactElement;
 /** 块从阅读页的 context 来，眼下的页（目录里标出在哪一节）从 HUD context 来。 */
-export declare function ReaderFinder({ tab, onTab, onClose, onJump, query, onQuery, term, focusSignal, pinned, bookmarkPane, issuesPane, issueCount, }: {
+export declare function ReaderFinder({ tab, onTab, onClose, onJump, query, onQuery, term, focusSignal, pinned, bookmarkPane, visitedPane, issuesPane, issueCount, }: {
     tab: ReaderFinderTab;
     onTab: (tab: ReaderFinderTab) => void;
     onClose: () => void;
@@ -31,6 +31,8 @@ export declare function ReaderFinder({ tab, onTab, onClose, onJump, query, onQue
     pinned?: boolean;
     /** 「书签」页签的内容（ReaderBookmarkList）；不给就没有这个页签。 */
     bookmarkPane?: ReactNode;
+    /** 「去过」页签（足迹，ReaderJumpList，2026-11-30）；没跳过就不给，没有这个页签。 */
+    visitedPane?: ReactNode;
     /** 「待处理」页签的内容（ReaderIssueList）；没有待处理时不给，就没有这个页签。 */
     issuesPane?: ReactNode;
     issueCount?: number;

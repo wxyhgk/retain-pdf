@@ -90,6 +90,7 @@ function ReaderFavoritesEntry({ scope }: { scope: string }) {
                 <li key={favorite.id}>
                   <Button
                     className="reader-favorites-jump"
+                    data-reader-peek=""
                     title={`翻到第 ${favorite.page} 页`}
                     onClick={() => {
                       goToPage?.(favorite.page, favorite.pane);
