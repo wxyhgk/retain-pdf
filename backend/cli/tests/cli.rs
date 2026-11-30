@@ -185,9 +185,11 @@ fn compact_backs_up_first_drops_one_jobs_events_and_needs_yes_in_scripts() {
 struct FakeBackend {
     base: String,
     requests: std::sync::Arc<std::sync::Mutex<Vec<(String, String, Vec<u8>)>>>,
+    /// 每个请求的请求头（原样，小写比较用）。
+    heads: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 }
 
-fn read_request(stream: &mut std::net::TcpStream) -> Option<(String, String, Vec<u8>)> {
+fn read_request(stream: &mut std::net::TcpStream) -> Option<(String, String, Vec<u8>, String)> {
     use std::io::Read;
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 8192];
@@ -216,7 +218,7 @@ fn read_request(stream: &mut std::net::TcpStream) -> Option<(String, String, Vec
         }
         body.extend_from_slice(&chunk[..read]);
     }
-    Some((method, path, body))
+    Some((method, path, body, head))
 }
 
 impl FakeBackend {
@@ -226,12 +228,15 @@ impl FakeBackend {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let requests = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heads = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let seen = requests.clone();
+        let seen_heads = heads.clone();
         std::thread::spawn(move || {
             let mut counts = std::collections::HashMap::<String, usize>::new();
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { continue };
-                let Some((method, path, body)) = read_request(&mut stream) else { continue };
+                let Some((method, path, body, head)) = read_request(&mut stream) else { continue };
+                seen_heads.lock().unwrap().push(head.to_ascii_lowercase());
                 let count = counts.entry(format!("{method} {path}")).or_insert(0);
                 *count += 1;
                 let (status, kind, reply) = route(&method, &path, *count);
@@ -244,7 +249,7 @@ impl FakeBackend {
                 let _ = stream.write_all(&reply);
             }
         });
-        Self { base, requests }
+        Self { base, requests, heads }
     }
 
     fn requests(&self) -> Vec<(String, String, Vec<u8>)> {
@@ -277,7 +282,7 @@ fn fake_jobs_backend() -> FakeBackend {
     FakeBackend::start(|method, path, count| match (method, path) {
         ("GET", "/health") => envelope(serde_json::json!({"status": "ok"})),
         ("POST", "/api/v1/uploads") => envelope(serde_json::json!({"upload_id": "up-1", "document_id": "doc-1", "page_count": 12})),
-        ("POST", "/api/v1/jobs") => envelope(serde_json::json!({"job_id": "job-1", "status": "queued"})),
+        ("POST", "/api/v1/documents/doc-1/translate") => envelope(serde_json::json!({"job_id": "job-1", "status": "queued"})),
         ("GET", "/api/v1/jobs/job-1") if count == 1 => envelope(serde_json::json!({
             "job_id": "job-1", "status": "running",
             "stage_snapshot": {"display_stage": "translation", "stage_detail": "正在翻译第 1 / 2 批", "progress": {"percent": 50.0}},
@@ -308,7 +313,7 @@ fn translate_uploads_submits_with_the_configured_keys_waits_and_downloads() {
 
     let result = sb.json(&[
         "translate", pdf.to_str().unwrap(), "--pages", "1-2", "--engine", "agent",
-        "--out", out.to_str().unwrap(), "--no-watermark", "--interval", "1",
+        "--out", out.to_str().unwrap(), "--no-watermark", "--interval", "1", "--idempotency-key", "agent-try-1",
     ]);
     assert_eq!(result["job_id"], "job-1");
     assert_eq!(result["document_id"], "doc-1");
@@ -321,9 +326,10 @@ fn translate_uploads_submits_with_the_configured_keys_waits_and_downloads() {
     let requests = backend.requests();
     let upload = requests.iter().find(|(m, p, _)| m == "POST" && p == "/api/v1/uploads").expect("上传了");
     assert!(String::from_utf8_lossy(&upload.2).contains("filename=\"paper.pdf\""));
-    let submit = requests.iter().find(|(m, p, _)| m == "POST" && p == "/api/v1/jobs").expect("建了任务");
+    let submit = requests.iter().find(|(m, p, _)| m == "POST" && p == "/api/v1/documents/doc-1/translate").expect("经书的入口建了任务");
     let body: Value = serde_json::from_slice(&submit.2).unwrap();
-    assert_eq!(body["source"]["upload_id"], "up-1");
+    assert!(body.get("source").is_none(), "书的入口不带 source：重跑时请求一样，钥匙才能重放");
+    assert!(backend.heads.lock().unwrap().iter().any(|head| head.contains("idempotency-key: agent-try-1")));
     assert_eq!(body["translation"]["api_key"], "sk-test-0000");
     assert_eq!(body["translation"]["engine"], "agent");
     assert_eq!(body["translation"]["page_ranges"], serde_json::json!([1, 2]));

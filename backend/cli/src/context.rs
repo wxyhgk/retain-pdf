@@ -207,6 +207,16 @@ impl Backend {
         unwrap_envelope(response)
     }
 
+    /// POST，带上 `Idempotency-Key`（给了的话；后端标了 `[idempotent]` 的接口认它，2026-11-24）。
+    pub fn post_idempotent(&self, path: &str, body: &Value, key: Option<&str>) -> Result<Value> {
+        let mut request = self.client.post(self.url(path)).header("X-API-Key", &self.runtime.api_key).json(body);
+        if let Some(key) = key {
+            request = request.header("Idempotency-Key", key);
+        }
+        let response = request.send().with_context(|| format!("连不上后端 {}", self.runtime.api_base))?;
+        unwrap_envelope(response)
+    }
+
     /// 上传一个 PDF（`POST /api/v1/uploads`），返回 `upload_id`、`document_id` 等。
     pub fn upload_pdf(&self, path: &Path) -> Result<Value> {
         let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("source.pdf").to_string();
