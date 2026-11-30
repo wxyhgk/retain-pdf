@@ -69,7 +69,7 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
       return;
     }
     setError("");
-    const note = await port.update(noteId, { body }).catch(fail);
+    const note = await port.update(book.current, noteId, { body }).catch(fail);
     setNotes((current) => sortNotes(current.map((entry) => (entry.id === note.id ? note : entry))));
     setOpen({ id: note.id, editing: false });
   }, [port, draft, create]);
@@ -82,7 +82,7 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     }
     if (!port) return;
     setError("");
-    await port.remove(noteId).catch(fail);
+    await port.remove(book.current, noteId).catch(fail);
     setNotes((current) => current.filter((entry) => entry.id !== noteId));
     setOpen((current) => (current?.id === noteId ? null : current));
   }, [port]);

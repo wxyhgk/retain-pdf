@@ -163,6 +163,7 @@ export type ReaderNote = {
 export type ReaderNotesPort = {
   list: (documentId: string) => Promise<ReaderNote[]>;
   create: (input: { documentId: string; anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"] }) => Promise<ReaderNote>;
-  update: (noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor }) => Promise<ReaderNote>;
-  remove: (noteId: string) => Promise<void>;
+  update: (documentId: string, noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor }) => Promise<ReaderNote>;
+  /** 删掉（后端是进回收站）。 */
+  remove: (documentId: string, noteId: string) => Promise<void>;
 };

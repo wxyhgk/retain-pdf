@@ -1,23 +1,9 @@
-// 阅读页笔记：后端记录 ↔ 阅读页的笔记（2026-11-29）。字段照后端 feat/notes-store 定的（契约 reader-notes.v1，还没合）：
-// note_id、document_id、pane、page、translation_version_id、item_id、point、selected_text、body、conversation_id、message_id、created_at、updated_at。
-// 接口合进来以后，端口照 @retainpdf/api 生成的函数接（GET / POST /documents/{id}/notes，PATCH / DELETE /documents/{id}/notes/{note_id}）。
+// 阅读页笔记：后端记录 ↔ 阅读页的笔记（契约 reader-notes.v1，2026-11-30 后端 #261 合进来）。
+// 用法见 docs/api/13-书库/06-阅读页笔记.md；改正文只发 body，挪位置才带位置字段（PATCH 给 null 是清掉）。
+import type { CreateNoteInput, NoteRecord, PatchNoteInput } from "@retainpdf/contracts/reader-notes";
 import type { ReaderNote, ReaderNoteAnchor } from "@retainpdf/reader/contracts";
 
-export type NoteRecord = {
-  note_id: string;
-  document_id: string;
-  pane: "source" | "translated";
-  page: number;
-  translation_version_id?: string | null;
-  item_id?: string | null;
-  point?: { x: number; y: number } | null;
-  selected_text?: string | null;
-  body: string;
-  conversation_id?: string | null;
-  message_id?: string | null;
-  created_at: string;
-  updated_at: string;
-};
+export type { NoteRecord };
 
 export function fromNoteRecord(record: NoteRecord): ReaderNote {
   return {
@@ -50,10 +36,17 @@ export function anchorBody(anchor: ReaderNoteAnchor) {
   };
 }
 
-export function createNoteBody(input: { anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"] }) {
+export function createNoteBody(input: { anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"] }): CreateNoteInput {
   return {
     ...anchorBody(input.anchor),
     body: input.body,
     ...(input.source ? { conversation_id: input.source.conversationId, message_id: input.source.messageId } : {}),
+  };
+}
+
+export function patchNoteBody(patch: { body?: string; anchor?: ReaderNoteAnchor }): PatchNoteInput {
+  return {
+    ...(patch.anchor ? anchorBody(patch.anchor) : {}),
+    ...(patch.body !== undefined ? { body: patch.body } : {}),
   };
 }

@@ -5739,14 +5739,14 @@ function Th({ port: e, documentId: t, resetKey: n }) {
       return;
     }
     u("");
-    const v = await e.update(w, { body: b }).catch(f);
+    const v = await e.update(d.current, w, { body: b }).catch(f);
     o((k) => Gn(k.map((I) => I.id === v.id ? v : I))), s({ id: v.id, editing: !1 });
   }, [e, i, m]), p = A(async (w) => {
     if (w === Xt) {
       l(null), s(null);
       return;
     }
-    e && (u(""), await e.remove(w).catch(f), o((b) => b.filter((v) => v.id !== w)), s((b) => (b == null ? void 0 : b.id) === w ? null : b));
+    e && (u(""), await e.remove(d.current, w).catch(f), o((b) => b.filter((v) => v.id !== w)), s((b) => (b == null ? void 0 : b.id) === w ? null : b));
   }, [e]), y = A((w) => {
     l(w), s({ id: Xt, editing: !0 });
   }, []), S = A(() => {
@@ -6440,7 +6440,7 @@ function rp({ port: e, documentId: t, resetKey: n, pointOf: r }) {
   }, [t]), u = A((d) => a((f) => f.filter((m) => m.key !== d)), []);
   return { marks: o, addRecords: c, removeMark: u };
 }
-const op = ja(() => import("./ReaderAskPanel-D0kIcYQ7.js"));
+const op = ja(() => import("./ReaderAskPanel-2EKT81B7.js"));
 function ap({
   port: e,
   documentId: t,
@@ -7332,7 +7332,7 @@ function jp(e) {
   const t = _(!1);
   return e && (t.current = !0), t.current;
 }
-const Up = ja(() => import("./ReaderMarkdownPanel-CjoIlWJ1.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), si = { id: "markdown", label: "Markdown", short: "MD", Icon: El, needsJob: !0 };
+const Up = ja(() => import("./ReaderMarkdownPanel-DkYDnAhq.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), si = { id: "markdown", label: "Markdown", short: "MD", Icon: El, needsJob: !0 };
 function Wp() {
   const e = Dt(), t = e.activePanel === si.id;
   if (!jp(t)) return null;
@@ -12268,4 +12268,4 @@ export {
   Ev as s,
   Ue as u
 };
-//# sourceMappingURL=ReaderApp-CgJeBCeT.js.map
+//# sourceMappingURL=ReaderApp-BLqq81EM.js.map

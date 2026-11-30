@@ -177,10 +177,11 @@ export type ReaderNotesPort = {
         body: string;
         source?: ReaderNote["source"];
     }) => Promise<ReaderNote>;
-    update: (noteId: string, patch: {
+    update: (documentId: string, noteId: string, patch: {
         body?: string;
         anchor?: ReaderNoteAnchor;
     }) => Promise<ReaderNote>;
-    remove: (noteId: string) => Promise<void>;
+    /** 删掉（后端是进回收站）。 */
+    remove: (documentId: string, noteId: string) => Promise<void>;
 };
 //# sourceMappingURL=ask.d.ts.map

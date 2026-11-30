@@ -2,6 +2,9 @@
 import * as generated from "./generated/reader-data.js";
 import { failWith, orOnStatus } from "./request.js";
 
+// 阅读页笔记（契约 reader-notes.v1，2026-11-30）：按书列、建、改、删（删是进回收站）。用法见 docs/api/13-书库/06-阅读页笔记.md。
+export { createReaderNote, deleteReaderNote, listReaderNotes, updateReaderNote } from "./generated/reader-notes.js";
+
 export async function fetchReaderRegions(jobId: string, apiPrefix?: string): Promise<any> {
   return orOnStatus(
     generated.getReaderRegions(apiPrefix, { job_id: jobId }, { onError: failWith("读取阅读区域失败，请稍后重试。") }),

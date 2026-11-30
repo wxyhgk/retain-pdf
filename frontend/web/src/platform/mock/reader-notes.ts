@@ -25,16 +25,16 @@ export const mockReaderNotes: ReaderNotesPort = {
     notes.push(note);
     return { ...note };
   },
-  update: async (noteId, patch) => {
-    const note = notes.find((entry) => entry.id === noteId);
+  update: async (documentId, noteId, patch) => {
+    const note = notes.find((entry) => entry.id === noteId && entry.documentId === documentId);
     if (!note) throw new Error("没有这条笔记");
     if (patch.body !== undefined) note.body = checkBody(patch.body);
     if (patch.anchor) note.anchor = { ...patch.anchor };
     note.updatedAt = now();
     return { ...note };
   },
-  remove: async (noteId) => {
-    const at = notes.findIndex((entry) => entry.id === noteId);
+  remove: async (documentId, noteId) => {
+    const at = notes.findIndex((entry) => entry.id === noteId && entry.documentId === documentId);
     if (at < 0) throw new Error("没有这条笔记");
     notes.splice(at, 1);
   },

@@ -6,7 +6,8 @@ import { JSDOM } from "jsdom";
 import { DRAFT_NOTE_ID, noteTitle, sortNotes } from "../../../packages/reader/src/ask/notes/use-reader-notes.ts";
 import { anchorOfContext, answerNoteAction, toNoteAnchor } from "../../../packages/reader/src/ask/notes/note-actions.tsx";
 import { mockReaderNotes } from "../../src/platform/mock/reader-notes.ts";
-import { createNoteBody, fromNoteRecord } from "../../src/features/reader/domain/reader-notes-record.ts";
+import { createNoteBody, fromNoteRecord, patchNoteBody } from "../../src/features/reader/domain/reader-notes-record.ts";
+import { noteFailure } from "../../src/features/reader/domain/reader-notes-port.ts";
 
 const note = (id, page, y, createdAt = "2026-11-29T00:00:00Z") => ({ id, documentId: "doc", anchor: { page, pane: "source", point: y === null ? null : { x: 0.5, y } }, body: id, createdAt, updatedAt: createdAt });
 
@@ -52,9 +53,10 @@ test("演示数据照后端规矩：正文不能空；按书列；改了更新�
   assert.equal(created.body, "记一笔");
   assert.ok((await mockReaderNotes.list("mock-doc")).some((entry) => entry.id === created.id));
   assert.equal((await mockReaderNotes.list("other-doc")).length, 0);
-  const changed = await mockReaderNotes.update(created.id, { body: "改过" });
+  const changed = await mockReaderNotes.update("mock-doc", created.id, { body: "改过" });
   assert.equal(changed.body, "改过");
-  await mockReaderNotes.remove(created.id);
+  await assert.rejects(mockReaderNotes.remove("other-doc", created.id), /没有这条/, "删要对上是哪本书");
+  await mockReaderNotes.remove("mock-doc", created.id);
   assert.ok(!(await mockReaderNotes.list("mock-doc")).some((entry) => entry.id === created.id));
 });
 
@@ -66,6 +68,19 @@ test("后端记录 ↔ 阅读页笔记（字段照 feat/notes-store）：版本�
   assert.deepEqual(createNoteBody({ anchor: mapped.anchor, body: "正文", source: { conversationId: "c1", messageId: "m1" } }), {
     pane: "translated", page: 9, translation_version_id: "v1", item_id: null, point: { x: 0.3, y: 0.6 }, selected_text: "", body: "正文", conversation_id: "c1", message_id: "m1",
   });
+});
+
+test("接后端（#261）：改正文只发 body，挪位置才带位置字段；满 2000 条、版本不对、不在了给一句中文", () => {
+  assert.deepEqual(patchNoteBody({ body: "改过" }), { body: "改过" }, "只改正文不动位置，免得把位置清掉");
+  assert.deepEqual(patchNoteBody({ anchor: { page: 3, pane: "source", itemId: null, point: null, selectedText: "" } }), {
+    pane: "source", page: 3, translation_version_id: null, item_id: null, point: null, selected_text: "",
+  });
+  const limit = noteFailure(409, { error: { message: "note limit", details: { reason: "note_limit", limit: 2000 } } });
+  assert.match(limit.message, /满 2000 条/);
+  assert.equal(limit.status, 409);
+  assert.match(noteFailure(400, { error: { details: { reason: "translation_version_not_in_document" } } }).message, /不是这本书的/);
+  assert.match(noteFailure(404, {}).message, /不在了/);
+  assert.equal(noteFailure(500, { message: "磁盘满了" }).message, "磁盘满了(500)");
 });
 
 test("便签和卡片：这一页的笔记画成右边白边的便签，点开看、改、删；右键记一笔那张开着改，存了换成真的", async () => {
