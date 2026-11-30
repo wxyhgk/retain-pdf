@@ -208,6 +208,10 @@ ROUTE_SERVICE_IMPORT_ALLOWLIST = {
     Path("src/routes/ask_conversations.rs"): (
         "crate::services::library",
     ),
+    # 阅读页笔记（2026-11-29，书库条目第 5c 步）
+    Path("src/routes/notes.rs"): (
+        "crate::services::library",
+    ),
     # AI 控制树（2026-11-29）：节点在书库的 ai_control，控制会话在 providers 的 acp::control
     Path("src/routes/ai_control.rs"): (
         "crate::services::library",

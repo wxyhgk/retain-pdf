@@ -27,6 +27,8 @@ mod ask_conversations;
 mod ask_memories;
 #[path = "db/ask_threads.rs"]
 mod ask_threads;
+#[path = "db/item_notes.rs"]
+mod item_notes;
 #[path = "db/backup.rs"]
 pub mod backup;
 #[path = "db/collections.rs"]
@@ -97,6 +99,7 @@ pub use ask_memories::{AskMemoryCreated, AskMemoryFilter, AskMemoryRecord, AskSe
 pub use ask_threads::{
     AskAnchorRecord, AskMessageRecord, AskPoint, AskThreadChanges, AskThreadCreated, AskThreadRecord, NewAskThread,
 };
+pub use item_notes::{NewNote, NoteChanges, NoteCreated, NotePoint, NoteRecord};
 pub use page_quota::{
     BillingSource, PageBalanceWouldGoNegative, PageChargeRecord, PageLedgerEntry, PageReservation,
 };

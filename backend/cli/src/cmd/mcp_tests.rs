@@ -376,3 +376,85 @@ mod openui {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// 有控制会话（2026-11-29，AI 控制树第二期）：工具照后端列，调用转给 `/ai/control/*`，带令牌；页图按结果里的地址取。
+struct ControlFake {
+    calls: RefCell<Vec<(String, String, Option<Value>, String)>>,
+}
+
+struct ControlHandle(Rc<ControlFake>);
+
+fn control_tools_reply() -> Value {
+    json!({"code": 0, "data": {"version": 1, "tools": [
+        {"name": "control_list", "description": "看能做什么", "input_schema": {"type": "object"}, "kind": "read", "read_only": true},
+        {"name": "control_invoke", "description": "调动作", "input_schema": {"type": "object"}, "kind": "other", "read_only": false},
+        {"name": "read_pages", "description": "读页", "input_schema": {"type": "object"}, "kind": "read", "invokes": "book.read_pages", "read_only": true},
+        {"name": "view_page", "description": "看页图", "input_schema": {"type": "object"}, "kind": "fetch", "invokes": "book.page_image", "read_only": true},
+    ]}})
+}
+
+impl Transport for ControlHandle {
+    fn json(&self, _method: &str, path: &str, _body: Option<&Value>) -> Result<(u16, Value)> {
+        panic!("without the control token: {path}")
+    }
+
+    fn bytes(&self, path: &str) -> Result<(u16, Vec<u8>)> {
+        self.0.calls.borrow_mut().push(("GET".into(), path.into(), None, String::new()));
+        Ok((200, b"jpeg".to_vec()))
+    }
+
+    fn control(&self, method: &str, path: &str, body: Option<&Value>, token: &str) -> Result<(u16, Value)> {
+        self.0.calls.borrow_mut().push((method.into(), path.into(), body.cloned(), token.into()));
+        Ok(match path {
+            "/api/v1/ai/control/tools" => (200, control_tools_reply()),
+            "/api/v1/ai/control/invoke" if body.unwrap()["id"] == "book.page_image" => (200, json!({"data": {
+                "text": "第 2 页原文的图（宽 1000 像素）。", "is_error": false,
+                "image": {"path": "/api/v1/documents/doc-1/files/pages/2.jpg?width=1000", "mime": "image/jpeg"}}})),
+            "/api/v1/ai/control/invoke" => (200, json!({"data": {"text": "=== 第 2 页（1 块）===", "is_error": false}})),
+            "/api/v1/ai/control/list" => (401, json!({"message": "control session required"})),
+            other => panic!("unexpected {other}"),
+        })
+    }
+}
+
+#[test]
+fn with_a_control_session_the_tools_come_from_the_control_tree() {
+    let fake = Rc::new(ControlFake { calls: RefCell::new(Vec::new()) });
+    let handle = fake.clone();
+    let server = Server::new(move || Ok(Box::new(ControlHandle(handle.clone())) as Box<dyn Transport>)).with_control(Some("ctl-1".into()));
+
+    let init = server.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#).unwrap();
+    let instructions = init["result"]["instructions"].as_str().unwrap();
+    assert!(instructions.starts_with("这次会话正在读的书由 RetainPDF 定好了"), "{instructions}");
+    assert!(!instructions.contains("revise_translation（job_id"), "the old revise tool is not offered");
+
+    let list = server.handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["control_list", "control_invoke", "read_pages", "view_page"]);
+    assert_eq!(tools[2]["inputSchema"], json!({"type": "object"}));
+    assert_eq!(tools[2]["annotations"]["readOnlyHint"], true);
+
+    // 快捷方式：invoke 它对的那个操作，参数原样给
+    let page = call(&server, "read_pages", json!({"pages": [2]}));
+    assert_eq!((text_of(&page).as_str(), page["isError"].as_bool()), ("=== 第 2 页（1 块）===", Some(false)));
+    // 页图：按结果里的地址取来，图在前
+    let image = call(&server, "view_page", json!({"page": 2}));
+    assert_eq!(image["content"][0]["type"], "image");
+    assert_eq!(image["content"][1]["text"], "第 2 页原文的图（宽 1000 像素）。");
+    // 令牌作废了：工具结果里说清楚
+    let gone = call(&server, "control_list", json!({}));
+    assert!(gone["isError"].as_bool().unwrap() && text_of(&gone).contains("HTTP 401"), "{gone}");
+    // 不在后端工具里的名字（以前的 revise_translation）不认
+    let unknown = server
+        .handle_line(r#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"revise_translation","arguments":{}}}"#)
+        .unwrap();
+    assert_eq!(unknown["error"]["code"], -32602);
+
+    let calls = fake.calls.borrow();
+    assert!(calls.iter().filter(|call| call.1.starts_with("/api/v1/ai/control")).all(|call| call.3 == "ctl-1"), "every control call carries the token");
+    assert_eq!(calls.iter().filter(|call| call.1 == "/api/v1/ai/control/tools").count(), 1, "the tool list is fetched once");
+    let invoke = calls.iter().find(|call| call.1 == "/api/v1/ai/control/invoke").unwrap();
+    assert_eq!(invoke.2, Some(json!({"id": "book.read_pages", "args": {"pages": [2]}})));
+    assert!(calls.iter().any(|call| call.0 == "GET" && call.1 == "/api/v1/documents/doc-1/files/pages/2.jpg?width=1000"));
+}

@@ -87,6 +87,8 @@ class ToolResult:
     summary: str = ""
     # 放进 ACP `tool_call_update` 的 `_meta.retainpdf` 的东西（2026-11-26：`remember` 的 `{"memory": {...}}`）
     meta: dict[str, Any] = field(default_factory=dict)
+    # 工具卡片的新标题（控制树算好的，2026-11-29：「改第 12 页的译文」）；空的不改
+    title: str = ""
 
 
 @dataclass

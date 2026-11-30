@@ -121,6 +121,8 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
          -- document_title_state、document_metadata_suggestions。夹具里没有书，删掉新表、按那时的样子补回空表，重跑的 v36 再拆。
          -- v30 的译文版本表指向书，一起撤掉，重跑的 v30 按 documents 再建。
          -- v37 的标签、条目关联、文件夹成员（成员是条目）也撤掉；回到 v13 时成员表是 collection_documents。
+         -- v48（2026-11-29）的笔记子表指向书和译文版本，先撤掉，重跑的 v48 再建。
+         DROP TABLE item_notes;
          DROP TABLE item_relations;
          DROP TABLE item_tags;
          DROP TABLE tags;

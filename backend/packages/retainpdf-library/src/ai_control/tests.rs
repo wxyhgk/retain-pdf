@@ -125,3 +125,16 @@ fn every_node_is_well_formed() {
         assert!(!node.confirm || node.access == Access::Write, "{}", node.path);
     }
 }
+
+/// 工具定义的快照 `tests/fixtures/ai_control/control_tools.json`（2026-11-29 第二期）：pi 的扩展在加载时就要注册工具、取不了后端，
+/// 照这份写死，`backend/pi-agent/tests/control.test.ts` 比对；改了定义 `UPDATE_CONTROL_TOOLS=1` 重新生成。
+#[test]
+fn the_control_tools_snapshot_is_up_to_date() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/ai_control/control_tools.json");
+    let got = format!("{}\n", serde_json::to_string_pretty(&control_tools_view()).unwrap());
+    if std::env::var_os("UPDATE_CONTROL_TOOLS").is_some() {
+        std::fs::write(path, &got).unwrap();
+        return;
+    }
+    assert_eq!(std::fs::read_to_string(path).unwrap_or_default(), got, "UPDATE_CONTROL_TOOLS=1 cargo test -p retainpdf-library control_tools_snapshot");
+}

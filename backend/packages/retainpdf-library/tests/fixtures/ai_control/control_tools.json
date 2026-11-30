@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "tools": [
+    {
+      "name": "control_list",
+      "description": "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）还是动作（用 control_invoke 按操作 ID 调，带参数说明）。常用的读书、记忆已经是单独的工具，不用先列。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "控制树里的绝对路径，从 / 开始（例如 /book、/book/overview）",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "read",
+      "read_only": true
+    },
+    {
+      "name": "control_read",
+      "description": "读控制树里一个状态节点的当前值（路径从 control_list 来，例如 /book/overview）。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "控制树里的绝对路径，从 / 开始（例如 /book、/book/overview）",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "kind": "read",
+      "read_only": true
+    },
+    {
+      "name": "control_invoke",
+      "description": "调控制树里的一个动作：id 是 control_list 给的操作 ID（例如 book.revise_translation），args 照它的参数说明给。改东西的动作默认先问用户，用户同意了才做。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "args": {
+            "description": "参数",
+            "type": "object"
+          },
+          "id": {
+            "description": "操作 ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "other",
+      "read_only": false
+    },
+    {
+      "name": "control_write",
+      "description": "改控制树里一个状态节点的值。现在没有 AI 能改的状态节点（设置由用户在 RetainPDF 里改），会回 not_writable。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "控制树里的绝对路径，从 / 开始（例如 /book、/book/overview）",
+            "type": "string"
+          },
+          "value": {}
+        },
+        "required": [
+          "path",
+          "value"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false
+    },
+    {
+      "name": "read_pages",
+      "description": "一次读书的几页（最多 5 页）：每页每一块的块编号、类型、原文和译文（按阅读顺序，页眉页脚页码不算）。页码是原文 PDF 的页码，从 1 开始（和阅读页显示的一样）。要读的页一次给全，别一页一页地调。side 只要原文（source）或只要译文（translated）时给，默认都要。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "pages": {
+            "description": "页码列表，从 1 开始",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "side": {
+            "description": "要原文、译文还是都要，默认 both",
+            "enum": [
+              "both",
+              "source",
+              "translated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "pages"
+        ],
+        "type": "object"
+      },
+      "kind": "read",
+      "invokes": "book.read_pages",
+      "read_only": true
+    },
+    {
+      "name": "search_book",
+      "description": "在整本书的原文和译文里找字（不分大小写；空格隔开的几个词都要出现在同一块里）。每条命中带页码、所在的节、整块原文和译文，一般够直接回答，不用再读页。不知道在哪页时用；一个词找不到再换原文或译文的说法试一次。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "最多回几条，默认 6",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "要找的字或词",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "kind": "search",
+      "invokes": "book.search",
+      "read_only": true
+    },
+    {
+      "name": "view_page",
+      "description": "看一页的图（JPEG）：只在公式、图、表的文字读不清，或者要核对排版时用；图很占篇幅。side=source 看原文页（默认），side=translated 看排好的译文页。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "description": "原文 PDF 的页码，从 1 开始",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "side": {
+            "description": "原文页还是译文页，默认 source",
+            "enum": [
+              "source",
+              "translated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "type": "object"
+      },
+      "kind": "fetch",
+      "invokes": "book.page_image",
+      "read_only": true
+    },
+    {
+      "name": "remember",
+      "description": "把关于用户或这本书的一件事记下来，以后的对话都能用（用户能看到「已记住」，也能撤销）。只记用户明说的偏好、背景、对回答的要求，和跟用户一起定下的术语译法、结论、读到哪；不记书的内容本身，不记密钥、密码和别的隐私。一条一件事，写成「用户……」或「这本书……」。和已有的记忆矛盾或要更新时，用 replaces 给旧记忆的编号（[mem-…]），不要再记一条重复的。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "类别，默认 other",
+            "enum": [
+              "preference",
+              "background",
+              "style",
+              "progress",
+              "term",
+              "conclusion",
+              "other"
+            ],
+            "type": "string"
+          },
+          "replaces": {
+            "description": "要替代的旧记忆编号（mem-…），可选",
+            "type": "string"
+          },
+          "scope": {
+            "description": "user：关于用户（偏好、背景、回答风格）；book：关于正在读的这本书（读到哪、术语、结论）",
+            "enum": [
+              "user",
+              "book"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "要记的一件事",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "kind": "other",
+      "invokes": "memories.remember",
+      "read_only": false
+    },
+    {
+      "name": "search_memories",
+      "description": "查之前记下的记忆（关于用户的、关于这本书的），系统提示词里没列全或要找某件事时用；scope=all 时也查以前对话的摘要（副对话的结论、压缩了的旧对话），想知道以前聊过什么也用它。空格隔开的几个词都要在同一条里；找不到换个说法再试一次。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "最多几条，默认 8",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "要找的字或词",
+            "type": "string"
+          },
+          "scope": {
+            "description": "查哪一层，默认 all（书层只查这本书）",
+            "enum": [
+              "user",
+              "book",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "kind": "search",
+      "invokes": "memories.search",
+      "read_only": true
+    }
+  ]
+}

@@ -198,6 +198,27 @@ impl Backend {
         Ok((status, response.json().unwrap_or(Value::Null)))
     }
 
+    /// 同 [`Self::call_raw`]，多带一个请求头（AI 控制树的控制会话令牌，2026-11-29）。
+    pub fn call_raw_with_header(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&Value>,
+        header: (&str, &str),
+    ) -> Result<(u16, Value)> {
+        let mut request = self
+            .client
+            .request(method, self.url(path))
+            .header("X-API-Key", &self.runtime.api_key)
+            .header(header.0, header.1);
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let response = request.send().with_context(|| format!("连不上后端 {}", self.runtime.api_base))?;
+        let status = response.status().as_u16();
+        Ok((status, response.json().unwrap_or(Value::Null)))
+    }
+
     /// GET 一个文件（页图之类），返回状态码和正文字节；失败时正文是 JSON 信封。
     pub fn get_bytes(&self, path: &str) -> Result<(u16, Vec<u8>)> {
         let response = self
