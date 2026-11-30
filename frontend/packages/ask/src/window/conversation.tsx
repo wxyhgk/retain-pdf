@@ -32,7 +32,7 @@ export type AskConversationUi = {
   /** 宿主事后查到的记忆（agent 不在工具卡片的 _meta 里报的，比如 RetainPDF + pi），按回答的消息编号。 */
   memories?: ReadonlyMap<string, readonly AskMemoryNotice[]>;
   /** 回答底下宿主加的动作（「改这段译文」）。 */
-  answerAction?: AskAnswerAction;
+  answerAction?: AskAnswerAction | readonly AskAnswerAction[];
   /** 窗口里正选着的回答里的字（answer-quote 盯着的那段）。 */
   answerSelection?: () => string;
   /** 已经带着出处时又选了一处：换成它还是再加上它。 */
@@ -178,23 +178,31 @@ export function MessageAfter(): ReactElement | null {
   );
 }
 
-/** 回答底下宿主加的动作：问题带着出处、宿主认这处才有。 */
+/** 回答底下宿主加的动作（可以几个：「改这段译文」「存成笔记」）：问题带着出处、宿主认这处才有。 */
 function AnswerAction({ text }: { text: string }): ReactElement | null {
   const { answerAction, answerSelection, contexts } = useContext(AskConversationContext);
   // 这条回答的问题：前一条（问和答一对一对挨着）。
   const question = useAuiState((state) => state.thread.messages[state.message.index - 1]);
-  if (!answerAction || !question || question.role !== "user") return null;
+  const actions = answerAction ? (Array.isArray(answerAction) ? answerAction : [answerAction]) as readonly AskAnswerAction[] : [];
+  if (!actions.length || !question || question.role !== "user") return null;
   const context = (question.metadata?.custom as { context?: AskMessageContext } | undefined)?.context || contexts.get(question.id);
-  if (!context || !answerAction.available(context)) return null;
+  if (!context) return null;
+  const shown = actions.filter((action) => action.available(context));
+  if (!shown.length) return null;
   return (
-    <Button
-      className="ask-icon ask-answer-action"
-      aria-label={answerAction.label}
-      title={answerAction.title}
-      onClick={() => answerAction.run(context, { text, selection: answerSelection?.() || "" })}
-    >
-      <SquarePen size={13} aria-hidden />
-    </Button>
+    <>
+      {shown.map((action) => (
+        <Button
+          key={action.label}
+          className="ask-icon ask-answer-action"
+          aria-label={action.label}
+          title={action.title}
+          onClick={() => action.run(context, { text, selection: answerSelection?.() || "", questionId: question.id })}
+        >
+          {action.icon ?? <SquarePen size={13} aria-hidden />}
+        </Button>
+      ))}
+    </>
   );
 }
 

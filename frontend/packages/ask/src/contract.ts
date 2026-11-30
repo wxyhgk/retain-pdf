@@ -1,6 +1,7 @@
 // @retainpdf/ask 的接口：宿主给什么、窗口回什么。只有类型，引它不会带进任何运行时代码。
 // 提问窗只说 ACP（Agent Client Protocol）；不认识「书」「阅读页」——问的是哪儿由宿主写成 AskContext 交进来。
 
+import type { ReactNode } from "react";
 import type {
   ContentBlock,
   RequestPermissionRequest,
@@ -119,8 +120,11 @@ export type AskAttachTool = {
 export type AskAnswerAction = {
   label: string;
   title: string;
+  /** 按钮上的图标；不给是一支笔（「改这段译文」）。 */
+  icon?: ReactNode;
   available: (context: AskMessageContext) => boolean;
-  run: (context: AskMessageContext, answer: { text: string; selection: string }) => void;
+  /** questionId：这条回答的问题在窗口里的消息编号（宿主拿去找库里的编号，「回到对话」用）。 */
+  run: (context: AskMessageContext, answer: { text: string; selection: string; questionId?: string }) => void;
 };
 
 /** 存下来的一条问答：问题，或者回答（带思考和用量）。宿主拿去存、下次原样交回来。 */

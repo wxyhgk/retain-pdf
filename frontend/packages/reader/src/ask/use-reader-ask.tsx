@@ -19,6 +19,9 @@ import { ReaderAskCrop, type AskCropResult } from "./ReaderAskCrop.js";
 import type { AskMark } from "./ReaderAskMarks.js";
 import { MAX_EXTRAS, useAskConversation } from "./use-ask-conversation.js";
 import { useAskMarks } from "./use-ask-marks.js";
+import { SavedNoteChip, anchorOfContext, answerNoteAction, toNoteAnchor } from "./notes/note-actions.js";
+import { useReaderNotes } from "./notes/use-reader-notes.js";
+import type { ReaderNote } from "../contracts/ask.js";
 
 const ReaderAskPanel = lazy(() => import("./ReaderAskPanel.js"));
 
@@ -80,6 +83,9 @@ export function useReaderAsk({
   }, [regions, metadata]);
   const marks = useAskMarks({ port, documentId, resetKey, pointOf });
   const ask = useAskConversation({ port, book, onAppended: marks.addRecords });
+  // 阅读页笔记（2026-11-29）：存库，钉在书页上；回答「存成笔记」、右键「在这里记一笔」。
+  const notes = useReaderNotes({ port: port?.notes ?? null, documentId, resetKey });
+  const [savedNote, setSavedNote] = useState<{ note: ReaderNote | null; error: string; serial: number } | null>(null);
   const [legacy, setLegacy] = useState<Legacy | null>(null);
 
   const anchorAt = useCallback(
@@ -222,12 +228,42 @@ export function useReaderAsk({
       }
       return;
     }
+    // 主对话里的「?」：滚到当时那一问（2026-11-29，以前只是打开主对话）。
+    await focusQuestion(mark.messageId);
+  }, [port, documentId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** 打开主对话、滚到这一问（库里的编号；没有就只打开）：书页上的「?」、笔记卡上的「回到对话」。 */
+  const focusQuestion = async (storedId?: string) => {
     setLegacy(null);
     await ask.openMain();
-    // 主对话里的「?」：滚到当时那一问（2026-11-29，以前只是打开主对话）。
-    const found = mark.messageId ? await ask.locate(mark.messageId) : null;
+    const found = storedId ? await ask.locate(storedId) : null;
     if (found) setFocus((current) => ({ id: found, serial: (current?.serial || 0) + 1 }));
-  }, [port, documentId, ask.openMain, ask.locate]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const focusRef = useRef(focusQuestion);
+  focusRef.current = focusQuestion;
+  const backToConversation = useCallback((note: ReaderNote) => void focusRef.current(note.source?.messageId), []);
+
+  // 回答底下「存成笔记」：钉在问的那一处、记下哪条对话哪一问；存好浮一句。
+  const noteAction = useMemo(() => (notes.enabled ? answerNoteAction({
+    anchorOf: (target) => anchorOfContext(target, pointOf, visibleMode === "translated" ? "translated" : "source"),
+    sourceOf: (questionId) => {
+      const conversationId = ask.view.conversation?.conversation_id;
+      const messageId = questionId ? ask.storedIdOf(questionId) : null;
+      return conversationId && messageId ? { conversationId, messageId } : null;
+    },
+    save: (anchor, body, source) => {
+      notes.create(anchor, body, source).then(
+        (note) => setSavedNote((current) => ({ note, error: "", serial: (current?.serial || 0) + 1 })),
+        (failure) => setSavedNote((current) => ({ note: null, error: failure instanceof Error ? failure.message : String(failure), serial: (current?.serial || 0) + 1 })),
+      );
+    },
+  }) : null), [notes.enabled, notes.create, pointOf, visibleMode, ask.view.conversation, ask.storedIdOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 翻到笔记那一页、打开它（「看一眼」、底栏列表点一条）。 */
+  const showNote = useCallback((note: ReaderNote) => {
+    goToPage(note.anchor.page, note.anchor.pane);
+    notes.setOpen({ id: note.id, editing: false });
+    setSavedNote(null);
+  }, [goToPage, notes.setOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 右键菜单里的「在这里提问 / 问这段」：右键那一下就记下问的是哪儿（选着书页上的字就问这段）。 */
   const menuItems = useCallback((context: ReaderMenuContext): ReaderMenuItem[] => {
@@ -248,8 +284,12 @@ export function useReaderAsk({
         setCropError("");
         setCropping(true);
       },
-    }] : [];
-  }, [port, anchorAt, openAsk]);
+    }, ...(notes.enabled ? [{
+      key: "note",
+      label: "在这里记一笔",
+      onSelect: () => notes.startDraft(toNoteAnchor(anchor, versionId)),
+    }] : [])] : [];
+  }, [port, anchorAt, openAsk, notes.enabled, notes.startDraft, versionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const legacyView = legacy ? {
     anchor: legacy.anchor,
@@ -314,15 +354,18 @@ export function useReaderAsk({
         reading={readingPage > 0 ? { page: readingPage, pane: visibleMode === "translated" ? "translated" : "source" } : null}
         contextOffer={contextOffer}
         focusMessage={focus}
+        extraAnswerActions={noteAction ? [noteAction] : undefined}
       />
     </Suspense>
   ) : null;
-  const overlay: ReactElement | null = cropping || cropError ? (
+  const clearSaved = useCallback(() => setSavedNote(null), []);
+  const overlay: ReactElement | null = cropping || cropError || savedNote ? (
     <>
       {cropping ? <ReaderAskCrop onDone={(result) => void onCrop(result)} onCancel={cancelCrop} /> : null}
       {cropError ? (
         <p className="reader-ask-crop-error" role="alert" onClick={() => setCropError("")}>截图没成：{cropError}</p>
       ) : null}
+      <SavedNoteChip saved={savedNote} onShow={showNote} onDone={clearSaved} />
     </>
   ) : null;
 
@@ -338,7 +381,7 @@ export function useReaderAsk({
     void ask.openMain();
   }, [showing, closeAsk, ask.openMain]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port) };
+  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), notes, showNote, backToConversation };
 }
 
 /** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */

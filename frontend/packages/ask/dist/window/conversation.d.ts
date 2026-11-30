@@ -32,7 +32,7 @@ export type AskConversationUi = {
     /** 宿主事后查到的记忆（agent 不在工具卡片的 _meta 里报的，比如 RetainPDF + pi），按回答的消息编号。 */
     memories?: ReadonlyMap<string, readonly AskMemoryNotice[]>;
     /** 回答底下宿主加的动作（「改这段译文」）。 */
-    answerAction?: AskAnswerAction;
+    answerAction?: AskAnswerAction | readonly AskAnswerAction[];
     /** 窗口里正选着的回答里的字（answer-quote 盯着的那段）。 */
     answerSelection?: () => string;
     /** 已经带着出处时又选了一处：换成它还是再加上它。 */

@@ -255,7 +255,8 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
     assert.deepEqual(forks, [{ id: undefined, text: "见第 12 页。" }], "回答底下的「深挖」");
     // 11-27：宿主加的动作（阅读页的「改这段译文」）：问题带着出处、宿主认这处才有；点了交回出处和回答。
     document.querySelector(".ask-answer-action").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
-    assert.deepEqual(actions, [{ page: 56, data: { retainpdf: { selection: { page: 56 } } }, text: "见第 12 页。", selection: "" }]);
+    assert.equal(typeof actions[0]?.questionId, "string", "交出这条回答的问题在窗口里的编号（存笔记记来源用，11-29）");
+    assert.deepEqual(actions.map(({ questionId, ...rest }) => rest), [{ page: 56, data: { retainpdf: { selection: { page: 56 } } }, text: "见第 12 页。", selection: "" }]);
 
     // 回答里选字 → 输入框上面「引用回答」→ 打字发出去：问题前面带「> 」引用，气泡里画成引用框。
     const answerText = document.querySelector('[data-role="assistant"] .aui-md-p').firstChild;
