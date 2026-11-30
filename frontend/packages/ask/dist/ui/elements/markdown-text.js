@@ -16,6 +16,9 @@ import { useCopyToClipboard } from "../hooks/use-copy-to-clipboard.js";
 import { cn } from "../lib/utils.js";
 import { pageFromHref, remarkPageCitations } from "../../window/page-citations.js";
 import { AskPageLink } from "../../window/AskPageLink.js";
+// 回答里的出处 [[段号#句号]] 换成角标（2026-11-30，../../window/answer-citations.ts、AskCitation.tsx）。
+import { citeFromHref, remarkAnswerCitations } from "../../window/answer-citations.js";
+import { AskCitationLink } from "../../window/AskCitation.js";
 import { OPENUI_COMPONENTS_BY_LANGUAGE } from "../../window/openui-fence.js";
 const isShallowEqual = (a, b) => a !== undefined &&
     b !== undefined &&
@@ -40,7 +43,7 @@ const MarkdownTextImpl = ({ components, componentsByLanguage, }) => {
             ...memoizeMarkdownComponents(stableComponents),
         };
     }, [stableComponents]);
-    return (_jsx(MarkdownTextPrimitive, { remarkPlugins: [remarkGfm, remarkMath, remarkPageCitations], rehypePlugins: [rehypeKatex], preprocess: normalizeMathDelimiters, className: "aui-md", components: markdownComponents, componentsByLanguage: stableComponentsByLanguage ?? OPENUI_COMPONENTS_BY_LANGUAGE, defer: true }));
+    return (_jsx(MarkdownTextPrimitive, { remarkPlugins: [remarkGfm, remarkMath, remarkAnswerCitations, remarkPageCitations], rehypePlugins: [rehypeKatex], preprocess: normalizeMathDelimiters, className: "aui-md", components: markdownComponents, componentsByLanguage: stableComponentsByLanguage ?? OPENUI_COMPONENTS_BY_LANGUAGE, defer: true }));
 };
 export const MarkdownText = memo(MarkdownTextImpl);
 const CodeHeader = ({ language, code }) => {
@@ -64,6 +67,9 @@ const defaultComponents = memoizeMarkdownComponents({
         const page = pageFromHref(props.href);
         if (page)
             return _jsx(AskPageLink, { page: page, children: props.children });
+        const cite = citeFromHref(props.href);
+        if (cite)
+            return _jsx(AskCitationLink, { citeRef: cite, children: props.children });
         return (_jsx("a", { className: cn("aui-md-a text-primary hover:text-primary/80 underline underline-offset-2", className), ...props }));
     },
     blockquote: ({ className, ...props }) => (_jsx("blockquote", { className: cn("aui-md-blockquote border-muted-foreground/30 text-muted-foreground my-3 border-s-2 ps-4", className), ...props })),

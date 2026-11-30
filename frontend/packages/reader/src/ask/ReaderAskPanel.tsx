@@ -2,7 +2,7 @@
  * 单独一块，第一次提问才加载。以前按书存的问答（只读）也用它看。 */
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import AskWindow, { AskSpinner } from "@retainpdf/ask/window";
-import type { AskAnswerAction, AskAttachTool, AskContextOffer, AskMessageContext } from "@retainpdf/ask";
+import type { AskAnswerAction, AskAttachTool, AskCitations, AskContextOffer, AskMessageContext } from "@retainpdf/ask";
 import { BookmarkCheck } from "lucide-react";
 import { Button } from "@retainpdf/ui";
 
@@ -43,6 +43,8 @@ export type ReaderAskPanelProps = {
   dockHost?: HTMLElement | null;
   /** 回答底下另外加的动作（「存成笔记」）。 */
   extraAnswerActions?: readonly AskAnswerAction[];
+  /** 回答里的出处（2026-11-30）：查、点了跳过去、浮卡缩略图。 */
+  citations?: AskCitations;
   /** 点书页上的「?」：滚到主对话里的那一问。 */
   focusMessage?: { id: string; serial: number } | null;
   /** 已经带着一段时又点了「提问」：换成新的这段，还是再加上它。 */
@@ -68,7 +70,7 @@ function SideBar({ ask }: { ask: AskState }): ReactElement | null {
   );
 }
 
-export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null, contextOffer = null, focusMessage = null, extraAnswerActions }: ReaderAskPanelProps): ReactElement {
+export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null, contextOffer = null, focusMessage = null, extraAnswerActions, citations }: ReaderAskPanelProps): ReactElement {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const conversation = ask.view.conversation;
   const bound = legacy ? null : conversation ? { id: conversation.conversation_id, documentId: book.documentId } : null;
@@ -119,6 +121,7 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
         onClose={legacy.onClose}
         onDelete={legacy.onDelete}
         onJumpToPage={onJumpToPage}
+        citations={citations}
         pageCount={pageCount}
         katexStylesheetUrl={katex}
         onLayout={onLayout}
@@ -170,6 +173,7 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       } : undefined}
       memories={ask.notices}
       onJumpToPage={onJumpToPage}
+      citations={citations}
       pageCount={pageCount}
       katexStylesheetUrl={katex}
       onLayout={onLayout}

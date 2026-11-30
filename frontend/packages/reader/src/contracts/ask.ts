@@ -40,6 +40,27 @@ export type ReaderAskPort = {
   glossaries?: ReaderAskGlossaryPort | null;
   /** 阅读页笔记（2026-11-29 用户定存库）：钉在书页一处的 Markdown，AI 回答「存成笔记」、右键「在这里记一笔」。宿主不给就没有笔记。 */
   notes?: ReaderNotesPort | null;
+  /** 回答里的出处 [[段号#句号]] 查到的那几句（2026-11-30，后端 reader/citations）。宿主不给就只画号、不能点。 */
+  citations?: ((jobId: string, refs: readonly string[]) => Promise<ReaderCitation[]>) | null;
+};
+
+/** 一处出处：段号、第几句到第几句、原文页上的框（PDF 点、左上角原点）、整段原文和译文里那几句的位置（JS 字符串下标）。查不到 found 是 false。 */
+export type ReaderCitation = {
+  ref: string;
+  found: boolean;
+  itemId?: string;
+  sentences?: [number, number];
+  sentenceCount?: number;
+  page?: number;
+  blockBox?: [number, number, number, number];
+  sentenceBoxes?: [number, number, number, number][];
+  /** line 按行框；line_estimate 有的行按字数比例截；block 只有整块的框。 */
+  boxPrecision?: "line" | "line_estimate" | "block";
+  sourceText?: string;
+  sourceRange?: [number, number];
+  translatedText?: string;
+  translatedRange?: [number, number] | null;
+  translatedPage?: number;
 };
 
 /** 用户自己的术语表（契约 glossaries.v1）：翻译时选了这张表才用上。 */

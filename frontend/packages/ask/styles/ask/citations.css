@@ -1,0 +1,105 @@
+/* 回答里的出处角标和悬停浮卡（src/window/AskCitation.tsx，2026-11-30）。 */
+.ask-cite {
+  display: inline-block;
+  min-width: 1.35em;
+  min-height: 0;
+  margin: 0 1px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: super;
+  cursor: var(--cursor-pointer, pointer);
+  transition: background-color 120ms ease, transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ask-cite:hover,
+.ask-cite[data-state="open"] {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  transform: translateY(-1px);
+}
+
+.ask-cite[data-static="true"] {
+  cursor: default;
+}
+
+.ask-cite-missing {
+  color: var(--muted);
+}
+
+.ask-cite-card {
+  z-index: var(--ask-z-popover, 60);
+  display: grid;
+  gap: 6px;
+  width: min(340px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-md, 8px);
+  background: var(--paper);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow-color, var(--ink)) 18%, transparent);
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 13px);
+  line-height: 1.6;
+  animation: ask-cite-in 160ms ease-out;
+}
+
+.ask-cite-head {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.ask-cite-head span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ask-cite-preview {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-sm, 4px);
+  background: var(--paper);
+}
+
+.ask-cite-source,
+.ask-cite-translated {
+  margin: 0;
+}
+
+.ask-cite-translated {
+  color: var(--muted);
+}
+
+.ask-cite-source mark,
+.ask-cite-translated mark {
+  padding: 0 1px;
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--warn) 30%, transparent);
+  color: inherit;
+}
+
+.ask-cite-hint,
+.ask-cite-wait {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+@keyframes ask-cite-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-cite,
+  .ask-cite-card {
+    animation: none;
+    transition: none;
+  }
+}

@@ -10,6 +10,7 @@ import type { ReaderContribution, ReaderExtension } from "../extensions/types.js
 import { ReaderAskMarks } from "./ReaderAskMarks.js";
 import { ReaderNotesList } from "./notes/note-actions.js";
 import { ReaderNotePins } from "./notes/ReaderNotePins.js";
+import { ReaderCitationFlash } from "./citations/use-reader-citations.js";
 import { useReaderAsk } from "./use-reader-ask.js";
 
 const SHORTCUTS = [{ keys: "选字 + ?", desc: "问选中的这段" }] as const;
@@ -44,7 +45,7 @@ function ReaderAskExtension(): ReactElement | null {
     activePanel: api.activePanel,
     panelHost: api.panelHost,
   });
-  const { marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, notes, showNote, backToConversation } = ask;
+  const { marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, notes, showNote, backToConversation, citationFlash } = ask;
   const hasNotes = notes.enabled;
   const contribution = useMemo<ReaderContribution>(() => (enabled ? {
     toolbarItems: [{
@@ -74,9 +75,11 @@ function ReaderAskExtension(): ReactElement | null {
     }] : [])],
     menuItems,
     // 左边白边的「?」、右边白边的笔记便签。
-    pageLayer: marks.length || notes.notes.length || notes.draft
-      ? ({ page, height, pane }) => (
+    pageLayer: marks.length || notes.notes.length || notes.draft || citationFlash
+      ? ({ page, width, height, pane }) => (
         <>
+          {/* 点了回答里的出处角标：原文栏那一页上那几句亮几秒。 */}
+          {pane === "source" ? <ReaderCitationFlash flash={citationFlash} page={page} width={width} height={height} /> : null}
           {marks.length ? <ReaderAskMarks marks={marks} page={page} height={height} onOpen={onMark} /> : null}
           {hasNotes ? <ReaderNotePins notes={notes} page={page} height={height} onBack={backToConversation} pane={pane} single={api.visibleMode !== "compare"} /> : null}
         </>
@@ -86,7 +89,7 @@ function ReaderAskExtension(): ReactElement | null {
     reserveRight,
     // 「截一块问」时占着书页上的指针：不出悬停框、不选字。
     takesPointer: cropping,
-  } : {}), [enabled, menuItems, marks, onMark, toggle, showing, reserveRight, cropping, toggleCrop, hasNotes, notes, showNote, backToConversation, api.visibleMode]);
+  } : {}), [enabled, menuItems, marks, onMark, toggle, showing, reserveRight, cropping, toggleCrop, hasNotes, notes, showNote, backToConversation, api.visibleMode, citationFlash]);
   useReaderContribution(contribution);
   return <>{panel}{overlay}</>;
 }

@@ -41,6 +41,7 @@ import { useKatexStylesheet } from "./katex-link.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
 import type { AskWindowMode } from "./AskHeader.js";
 import { AskPageContext, type AskPageJump } from "./AskPageLink.js";
+import { AskCitationContext, useCitationHost, type AskCitations } from "./AskCitation.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort, type AskConfigState } from "./AskModelPicker.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
@@ -115,6 +116,8 @@ export type AskWindowProps = {
   onDelete?: () => void;
   /** 回答里的页码点了跳到那一页。不给页码就不能点。 */
   onJumpToPage?: (page: number) => void;
+  /** 回答里的出处 [[段号#句号]]：查、点了跳过去、浮卡里的缩略图（2026-11-30）。不给就只画号。 */
+  citations?: AskCitations;
   /** 一共几页（越界的数字不当页码）；0 是不知道。 */
   pageCount?: number;
   /** KaTeX 样式表的地址（宿主自己托管字体）；不给就不插，公式靠宿主页面已有的样式。 */
@@ -139,7 +142,7 @@ export type AskWindowProps = {
 };
 
 export default function AskWindow(props: AskWindowProps): ReactElement {
-  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost } = props;
+  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost } = props;
   useKatexStylesheet(katexStylesheetUrl);
   const [agents, setAgents] = useState<AskAgent[] | null>(null);
   const [agentId, setAgentId] = useState("");
@@ -261,6 +264,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   // 宿主的「带上……」按钮、塞进来的附件（attach-tools.tsx）。
   const { attachUi, attachError } = useHostAttachments(runtime, attachTools, attachRequest);
   const pages = useMemo<AskPageJump | null>(() => (onJumpToPage ? { pageCount, jump: onJumpToPage } : null), [onJumpToPage, pageCount]);
+  const citationHost = useCitationHost(citations);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -310,7 +314,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
           onDelete={onDelete}
           onClose={onClose}
         />
-        <AskPageContext.Provider value={pages}>
+        <AskPageContext.Provider value={pages}><AskCitationContext.Provider value={citationHost}>
           {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
           {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
           <AskConversationContext.Provider value={conversationUi}>
@@ -343,7 +347,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
           </AskConversationContext.Provider>
           <SwitchNote note={switchNote.note} carried={runtime.thread.getState().messages.length > 0} />
           {footer}
-        </AskPageContext.Provider>
+        </AskCitationContext.Provider></AskPageContext.Provider>
       </section>
   );
 
