@@ -6,6 +6,7 @@ import { readerHtmlPageExtension } from "./builtin/html-page.js";
 import { readerInkExtension } from "./builtin/ink.js";
 import { readerMarkdownExtension } from "./builtin/markdown.js";
 import { readerXrefsExtension } from "./builtin/xrefs.js";
+import { readerTranslationTraceExtension } from "../trace/TranslationTraceExtension.js";
 import type { ReaderExtension } from "./types.js";
 
-export const BUILTIN_READER_EXTENSIONS: readonly ReaderExtension[] = [readerInkExtension, readerMarkdownExtension, readerCompareExtension, readerXrefsExtension, readerAskExtension, readerHtmlPageExtension];
+export const BUILTIN_READER_EXTENSIONS: readonly ReaderExtension[] = [readerInkExtension, readerMarkdownExtension, readerCompareExtension, readerXrefsExtension, readerAskExtension, readerTranslationTraceExtension, readerHtmlPageExtension];

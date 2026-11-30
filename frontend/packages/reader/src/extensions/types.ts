@@ -41,6 +41,8 @@ export type ReaderApi = {
   primaryPane: ReaderPaneId;
   /** 各栏读好的 PDF（画某一块的放大图、预览用）；还没读好是 null。 */
   pdfDocuments: { source: RegionPdfDocument | null; translated: RegionPdfDocument | null };
+  /** 书还在翻译、有实时译文（翻译过程直播据此连推送，2026-11-30）。 */
+  liveTranslating: boolean;
   /** 纯本地 PDF（没有任务）：要任务的功能（Markdown……）用不了。 */
   sourceOnly: boolean;
   /** 开着哪个面板（扩展定义里 panels 的 id），没开是 null。 */
