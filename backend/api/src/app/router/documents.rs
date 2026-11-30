@@ -1,7 +1,7 @@
 //! 书（文档）：一本 PDF 是一本书，同一本书的多个任务挂在它下面；书本身的文件；全文检索。
 
 use crate::app::AppState;
-use crate::routes::{ask_conversations, ask_threads, library_data, tags};
+use crate::routes::{ask_conversations, ask_threads, library_data, notes, tags};
 
 crate::endpoints! {
     state: AppState;
@@ -52,6 +52,14 @@ crate::endpoints! {
     PATCH "/api/v1/documents/:document_id/ask-threads/:thread_id" => ask_threads::patch_ask_thread_route, signed by(web);
     /// 删一次提问
     DELETE "/api/v1/documents/:document_id/ask-threads/:thread_id" => ask_threads::delete_ask_thread_route, signed by(web);
+    /// 这本书的阅读页笔记（按页、页内纵坐标排；回收站里的不列）
+    GET "/api/v1/documents/:document_id/notes" => notes::list_notes_route, signed by(web);
+    /// 记一条笔记（钉在书页的一处：页、原文 / 译文、块、页内位置、选中的字；从哪个对话存的）
+    POST "/api/v1/documents/:document_id/notes" => notes::create_note_route, signed by(web);
+    /// 改一条笔记的正文、位置
+    PATCH "/api/v1/documents/:document_id/notes/:note_id" => notes::patch_note_route, signed by(web);
+    /// 删一条笔记（进回收站）
+    DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web);
     /// 这本书上问过的地方：所有阅读页提问对话里属于这本书、有页码的问（画书页上的「?」；全局的对话没有归属，多用户下关闭）
     GET "/api/v1/documents/:document_id/ask-messages" => ask_conversations::document_ask_messages_route, closed by(none);
     /// 这本书的任务历史

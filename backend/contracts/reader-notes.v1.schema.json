@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retainpdf/contracts/reader-notes/v1",
+  "title": "阅读页笔记（reader notes）",
+  "description": "阅读页笔记（2026-11-29，书库条目模型第 5c 步，数据库 v48）：AI 回答底下「存成笔记」、右键「在这里记一笔」，笔记钉在书页的一处（页、原文 / 译文、块、页内位置、选中的字），正文 Markdown，记着从哪个对话存的。一条笔记是书库主表 library_items 的一行（item_type = note，挂在这本书的文献条目下面）加子表 item_notes 一行；删是进回收站（列表不再出现）；删书跟着删；不进多设备同步。生产者：backend/packages/retainpdf-library/src/notes.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_notes.rs（存取），backend/api/src/routes/notes.rs（处理函数）；backend/api/src/api_tests/notes.rs 钉键集合。消费者：@retainpdf/contracts/reader-notes，阅读页的笔记。成功响应包在 {code, message, data} 里，本契约描述 data 部分。四个端点都有 client_name（listReaderNotes、createReaderNote、updateReaderNote、deleteReaderNote），前端照它生成请求客户端。上限：一本书最多 2000 条（不算回收站里的，多了 409 note_limit），正文最多 20000 字、不能是空的，选中的字最多 4000 字；超了 400。方案 docs/ops/planning/database-redesign/20261129-书库条目第5c步：阅读页笔记.md，接口说明 docs/api/13-书库/ 下的「阅读页笔记」。",
+  "base_path": "/api/v1",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/documents/:document_id/notes",
+      "client_name": "listReaderNotes",
+      "transport": "json",
+      "output": "NoteListView",
+      "rust_view": "NoteListView",
+      "note": "这本书的笔记，按 page、point.y（没有位置的排在这一页最后）、created_at 排；回收站里的不列。不分页（一本书最多 2000 条）。没有这本书 404。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/:document_id/notes",
+      "client_name": "createReaderNote",
+      "transport": "json",
+      "input": "CreateNoteInput",
+      "output": "NoteRecord",
+      "rust_view": "NoteRecord",
+      "note": "记一条。没有这本书 404；书上已经有 2000 条 409，error.details.reason = note_limit、details.limit = 2000；translation_version_id 不是这本书的 400（reason translation_version_not_in_document）；conversation_id、message_id 不在库里当没给。"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/documents/:document_id/notes/:note_id",
+      "client_name": "updateReaderNote",
+      "transport": "json",
+      "input": "PatchNoteInput",
+      "output": "NoteRecord",
+      "rust_view": "NoteRecord",
+      "note": "改正文、位置：给了的才改，translation_version_id、item_id、point 给 null 是清掉。updated_at 换成现在。不在这本书上、在回收站里 404。"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/documents/:document_id/notes/:note_id",
+      "client_name": "deleteReaderNote",
+      "transport": "json",
+      "output": "NoteDeleteResultView",
+      "rust_view": "NoteDeleteResultView",
+      "note": "删一条：进回收站，列表、读、改都不再看到它。不在这本书上、已经删过 404。"
+    }
+  ],
+  "definitions": {
+    "NotePane": {
+      "type": "string",
+      "enum": [
+        "source",
+        "translated"
+      ],
+      "description": "钉在哪一栏：source 原文 / translated 译文。"
+    },
+    "NotePoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "description": "页内位置，占整页的比例（0–1），画便签用。",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "NoteRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "note_id",
+        "document_id",
+        "pane",
+        "page",
+        "translation_version_id",
+        "item_id",
+        "point",
+        "selected_text",
+        "body",
+        "conversation_id",
+        "message_id",
+        "created_at",
+        "updated_at"
+      ],
+      "description": "一条笔记。",
+      "properties": {
+        "note_id": {
+          "type": "string",
+          "description": "笔记编号（note-…），也是它在书库主表里的条目编号。"
+        },
+        "document_id": {
+          "type": "string",
+          "description": "哪本书。"
+        },
+        "pane": {
+          "$ref": "#/definitions/NotePane"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "第几页，从 1 起（原文 PDF 的页码）。"
+        },
+        "translation_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "钉在译文上时是哪一版译文；没有、版本删了是 null。"
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "那一块的块编号（p012-b0003）；没有是 null。"
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NotePoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "页内位置；没有是 null。"
+        },
+        "selected_text": {
+          "type": "string",
+          "description": "选中的字（存成笔记时选着的那段）；没选是空串。"
+        },
+        "body": {
+          "type": "string",
+          "description": "正文，Markdown。"
+        },
+        "conversation_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "从哪个对话存的；自己记的、对话删了是 null。"
+        },
+        "message_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "从哪条消息存的；自己记的、消息删了是 null。"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      }
+    },
+    "NoteListView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notes"
+      ],
+      "properties": {
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/NoteRecord"
+          }
+        }
+      }
+    },
+    "CreateNoteInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pane",
+        "page",
+        "body"
+      ],
+      "properties": {
+        "pane": {
+          "$ref": "#/definitions/NotePane"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "translation_version_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NotePoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selected_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "conversation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "PatchNoteInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "给了的才改；translation_version_id、item_id、point 给 null 是清掉。",
+      "properties": {
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "pane": {
+          "$ref": "#/definitions/NotePane"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "translation_version_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NotePoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selected_text": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "NoteDeleteResultView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "note_id",
+        "deleted"
+      ],
+      "properties": {
+        "note_id": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    }
+  }
+}

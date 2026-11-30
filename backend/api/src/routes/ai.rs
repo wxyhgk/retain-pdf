@@ -15,7 +15,7 @@ use crate::routes::common::{build_acp_config, run_job_query, websocket_origin_al
 use crate::services::providers::{
     agents_view, ask_job_id, attach_control_session, is_builtin_agent, prepare_agent, run_bridge_with_asks, AcpConnectQuery,
     AgentProcess, AgentsView, AskBook, BridgeOut, ControlKeep, ControlSession, PermissionAsk, SessionDefaults,
-    install_agent as start_agent_install, AgentView, InstallState, BUILTIN_AGENT_ID,
+    install_agent as start_agent_install, AgentView, InstallState,
 };
 use crate::AppState;
 

@@ -85,6 +85,10 @@
       "types": "./dist/reader-data.d.ts",
       "import": "./dist/reader-data.js"
     },
+    "./reader-notes": {
+      "types": "./dist/reader-notes.d.ts",
+      "import": "./dist/reader-notes.js"
+    },
     "./token-usage": {
       "types": "./dist/token-usage.d.ts",
       "import": "./dist/token-usage.js"
@@ -122,6 +126,7 @@
     "./ask-conversations.v1.schema.json": "./ask-conversations.v1.schema.json",
     "./ask-threads.v1.schema.json": "./ask-threads.v1.schema.json",
     "./reader-data.v1.schema.json": "./reader-data.v1.schema.json",
+    "./reader-notes.v1.schema.json": "./reader-notes.v1.schema.json",
     "./refine-report.v1.schema.json": "./refine-report.v1.schema.json",
     "./token-usage.v1.schema.json": "./token-usage.v1.schema.json",
     "./translation-providers.v1.schema.json": "./translation-providers.v1.schema.json",

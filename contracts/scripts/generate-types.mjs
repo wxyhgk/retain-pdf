@@ -103,6 +103,11 @@ const TARGETS = [
     rootName: "AskThreadsSchema",
   },
   {
+    input: "reader-notes.v1.schema.json",
+    output: "src/reader-notes.ts",
+    rootName: "ReaderNotesSchema",
+  },
+  {
     input: "provider-probes.v1.schema.json",
     output: "src/provider-probes.ts",
     rootName: "ProviderProbesSchema",
