@@ -16,7 +16,7 @@ anyhow = "1"
 base64 = "0.22"
 chrono = "0.4"
 clap = { version = "4.5", features = ["derive"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls"] }
 rpassword = "7"
 rusqlite = { version = "0.31", features = ["bundled"] }
 serde_json = "1"

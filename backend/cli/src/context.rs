@@ -28,6 +28,43 @@ pub enum BackendState {
     Unreachable(BackendRuntime),
 }
 
+/// 后端回的错（不是 2xx）：带 HTTP 状态和错误码，`--json` 时原样交给调用方。
+#[derive(Debug)]
+pub struct BackendError {
+    pub http_status: u16,
+    /// `error.code`（例如 `NOT_FOUND`）；后端没给时为空。
+    pub code: String,
+    /// `error.details.reason` 之类的细分（任务操作的 409 等），没有为空。
+    pub reason: String,
+    pub message: String,
+}
+
+impl std::fmt::Display for BackendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}(HTTP {})", self.message, self.http_status)
+    }
+}
+
+impl std::error::Error for BackendError {}
+
+/// 读信封：2xx 返回 `data`，否则变成 [`BackendError`]。
+fn unwrap_envelope(response: reqwest::blocking::Response) -> Result<Value> {
+    let status = response.status();
+    let value: Value = response.json().unwrap_or(Value::Null);
+    if !status.is_success() {
+        let text = |pointer: &str| value.pointer(pointer).and_then(Value::as_str).unwrap_or("").to_string();
+        let message = Some(text("/message")).filter(|m| !m.is_empty()).unwrap_or_else(|| text("/error/message"));
+        return Err(BackendError {
+            http_status: status.as_u16(),
+            code: text("/error/code"),
+            reason: text("/error/details/reason"),
+            message: if message.is_empty() { "后端返回了错误".to_string() } else { message },
+        }
+        .into());
+    }
+    Ok(value.get("data").cloned().unwrap_or(value))
+}
+
 pub struct Backend {
     pub runtime: BackendRuntime,
     client: reqwest::blocking::Client,
@@ -167,17 +204,44 @@ impl Backend {
             request = request.json(body);
         }
         let response = request.send().with_context(|| format!("连不上后端 {}", self.runtime.api_base))?;
-        let status = response.status();
-        let value: Value = response.json().unwrap_or(Value::Null);
-        if !status.is_success() {
-            let message = value
-                .get("message")
-                .and_then(Value::as_str)
-                .or_else(|| value.pointer("/error/message").and_then(Value::as_str))
-                .unwrap_or("后端返回了错误");
-            bail!("{message}(HTTP {})", status.as_u16());
+        unwrap_envelope(response)
+    }
+
+    /// 上传一个 PDF（`POST /api/v1/uploads`），返回 `upload_id`、`document_id` 等。
+    pub fn upload_pdf(&self, path: &Path) -> Result<Value> {
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("source.pdf").to_string();
+        let part = reqwest::blocking::multipart::Part::file(path)
+            .with_context(|| format!("读不了 {}", path.display()))?
+            .file_name(name)
+            .mime_str("application/pdf")?;
+        let form = reqwest::blocking::multipart::Form::new().part("file", part);
+        let response = self
+            .client
+            .post(self.url("/api/v1/uploads"))
+            .header("X-API-Key", &self.runtime.api_key)
+            .multipart(form)
+            .send()
+            .with_context(|| format!("连不上后端 {}", self.runtime.api_base))?;
+        unwrap_envelope(response)
+    }
+
+    /// 把一个文件下载到 `dest`（先写临时文件，完了再改名）。返回字节数；后端回错时照错误信封报。
+    pub fn download_to(&self, path: &str, dest: &Path) -> Result<u64> {
+        let mut response = self
+            .client
+            .get(self.url(path))
+            .header("X-API-Key", &self.runtime.api_key)
+            .send()
+            .with_context(|| format!("连不上后端 {}", self.runtime.api_base))?;
+        if !response.status().is_success() {
+            return unwrap_envelope(response).map(|_| 0);
         }
-        Ok(value.get("data").cloned().unwrap_or(value))
+        let partial = dest.with_extension("part");
+        let mut file = std::fs::File::create(&partial).with_context(|| format!("写不了 {}", partial.display()))?;
+        let bytes = response.copy_to(&mut file).with_context(|| format!("下载 {path} 中断"))?;
+        drop(file);
+        std::fs::rename(&partial, dest).with_context(|| format!("写不了 {}", dest.display()))?;
+        Ok(bytes)
     }
 
     /// 换一把密钥（`retainpdf mcp` 用 AI 专用密钥）。地址、超时都不变。

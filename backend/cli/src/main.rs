@@ -12,11 +12,11 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, mcp, setup, status, sync};
+use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, jobs, mcp, setup, status, sync};
 use crate::context::Ctx;
 
 #[derive(Parser)]
-#[command(name = "retainpdf", version, about = "RetainPDF 命令行:配置、状态、环境检查、备份、同步、书文件夹、MCP")]
+#[command(name = "retainpdf", version, about = "RetainPDF 命令行:翻译、任务、配置、状态、环境检查、备份、同步、书文件夹、MCP")]
 struct Cli {
     /// 输出 JSON(给脚本用)
     #[arg(long, global = true)]
@@ -36,6 +36,13 @@ enum Command {
     Config {
         #[command(subcommand)]
         action: config::ConfigCommand,
+    },
+    /// 翻译一个 PDF：上传、建任务；--wait 等它跑完，--out 跑完下载结果（要后端开着）
+    Translate(jobs::TranslateArgs),
+    /// 任务：列、看、等、取消、续跑、失败原因、下载结果（要后端开着）
+    Jobs {
+        #[command(subcommand)]
+        action: jobs::JobsCommand,
     },
     /// 后端、数据目录、书库、同步、备份的概况
     Status,
@@ -74,6 +81,8 @@ fn main() -> ExitCode {
     let outcome = Ctx::load(cli.json, cli.data).and_then(|ctx| match cli.command {
         Command::Setup => setup::run(&ctx),
         Command::Config { action } => config::run(&ctx, action),
+        Command::Translate(args) => jobs::translate(&ctx, args),
+        Command::Jobs { action } => jobs::run(&ctx, action),
         Command::Status => status::run(&ctx),
         Command::Doctor => doctor::run(&ctx),
         Command::Backup { action } => backup::run(&ctx, action),
@@ -87,7 +96,16 @@ fn main() -> ExitCode {
         Ok(code) => code,
         Err(error) => {
             if cli.json {
-                eprintln!("{}", serde_json::json!({ "ok": false, "error": format!("{error:#}") }));
+                let mut report = serde_json::json!({ "ok": false, "error": format!("{error:#}") });
+                // 后端回的错带上错误码，给脚本和 AI 分支用。
+                if let Some(backend) = error.downcast_ref::<context::BackendError>() {
+                    report["http_status"] = backend.http_status.into();
+                    report["code"] = backend.code.clone().into();
+                    if !backend.reason.is_empty() {
+                        report["reason"] = backend.reason.clone().into();
+                    }
+                }
+                eprintln!("{report}");
             } else {
                 eprintln!("错误:{error:#}");
             }

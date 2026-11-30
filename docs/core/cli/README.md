@@ -60,6 +60,11 @@ paddle_token = "..."         # 每家一个键：<服务商>_token，例如 mine
 ## 命令
 
 ```text
+retainpdf translate <PDF> [--pages 1-20] [--model …] [--ocr …] [--engine legacy|agent] [--tables] [--no-render]
+                    [--wait] [--timeout 秒] [--out <目录>] [--format pdf|bilingual|docx|md|zip]... [--no-watermark]
+                                    上传、按配置建翻译任务；默认交完就返回任务编号，--wait 等跑完，--out 跑完下载（要后端开着）
+retainpdf jobs list [--status …] [-q …] [--limit N] | show|wait|cancel|resume|failure <任务> | download <任务> [--format …] [--out …]
+                                    列任务、看进度、等完成、取消、续跑（别名 retry）、看失败原因、下载结果（要后端开着）
 retainpdf setup                     一问一答地配置翻译服务商、模型、并发、API Key、OCR；后端开着时当场检测
 retainpdf config show|get|set|unset|keys|path|edit
 retainpdf status                    后端、数据目录、书库、同步、备份的概况
@@ -81,6 +86,30 @@ retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由
 
 开发用、帮助里不列的：`retainpdf db-snapshot dump --db <库的副本> --out <文件>` 和 `retainpdf db-snapshot diff <前> <后> [--ignore …]`，
 数据库改表结构前后比对读出来的东西，见 [数据库贡献指南](../contributing/database.md)。
+
+## 交翻译、管任务：`retainpdf translate`、`retainpdf jobs`
+
+2026-11-30 起（方案 [命令行和接口给 AI 用](../../ops/planning/ai-data-access/20261130-命令行和接口给AI用.md) 第 1 步）。
+都经后端（`POST /uploads`、`POST /jobs`、`/jobs/{job_id}/…`），后端没开报「后端没开」。
+
+- **请求怎么拼**：`retainpdf-config` 的 `job_request::translate_request`，照 `~/.retainpdf/` 的生效配置：
+  - 翻译：服务商的模型、地址、协议、思考深度、并发、批大小，API Key 内联（后端收下导入凭据库）；
+  - OCR：服务商，token 内联，GLM-OCR 放 `ocr.options.credential`；
+  - `--pages` 同时写 `ocr.page_ranges`（`1-5,8`）和 `translation.page_ranges`（`[1,2,3,4,5,8]`）。
+  - 缺翻译 Key、要 token 的 OCR 缺 token 时，上传之前就报，说怎么配。
+- **不阻塞**：`translate` 默认交完就返回；`--wait`（或给了 `--out`）才等。
+  - `jobs wait` 每 3 秒问一次 `GET /jobs/{job_id}`，进度行写到 stderr。
+  - `--timeout` 到了还没完，退出码 3，任务照跑。
+- **退出码**：0 成功；1 出错（任务失败、取消也是 1）；2 检查不通过（`doctor`）；3 等到时限还没完。
+- **`--json`**：
+  - `jobs list`、`show`、`cancel`、`resume`、`failure` 输出后端接口的 `data` 原样（契约 `job-status.v1`、`job-actions.v1`、`job-reports.v1`）；
+  - `translate` 输出 `{job_id, document_id, upload_id, page_count, status}`，等了再加 `finished`、`job`（任务详情），下载了再加 `files`；
+  - `jobs wait` 输出 `{finished, job}`；
+  - `jobs download` 输出 `{job_id, files: [{format, path, bytes}]}`。
+  - 出错时 stderr 一行 `{ok: false, error, http_status?, code?, reason?}`，`code`、`reason` 是后端的 `error.code`、`error.details.reason`。
+  - 方案里写的单独契约 `cli-output.v1` 没做：输出就是后端的契约，另包的几层写在这里。
+- **下载**：文件名 `<任务编号>-<名字>`（`translated.pdf`、`side-by-side.pdf`、`translated.docx`、`ocr.md`、`all.zip`），先写 `.part` 再改名。
+  `--no-watermark` 对 PDF、Word 加 `?watermark=0`。
 
 ## MCP 服务：`retainpdf mcp`
 
