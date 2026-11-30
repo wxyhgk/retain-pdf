@@ -55,6 +55,17 @@ pub struct ReaderRegionsView {
     pub items: Vec<ReaderRegionItemView>,
 }
 
+/// `GET /jobs/:id/reader/sentences`：每块原文的切句位置（2026-11-30）。给自带 agent、pi 在「材料先给」的上下文里标 `⟨n⟩`，
+/// 和控制树读书、查出处用同一套切句（只有后端一份）。
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct ReaderSentencesView {
+    /// 切句规则的版本（`sentences.v1`）。
+    pub version: String,
+    /// 块编号 → 每句在原文（`reader/regions` 的 `source.text` 去掉首尾空白）里的 `[start, end)`，按 Unicode 字符（码点）数；
+    /// 只列两句以上的块。
+    pub items: std::collections::BTreeMap<String, Vec<[usize; 2]>>,
+}
+
 /// `GET /jobs/:id/reader/citations?refs=p012-b0003%232,p013-b0001&v=sentences.v1` 的查询参数。
 #[derive(Debug, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]

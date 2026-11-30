@@ -40,6 +40,11 @@ class FakeBackend:
 
 
 class FakeBook:
+    sentences = False
+
+    def use_sentences(self):
+        self.sentences = True
+
     def describe(self, name, arguments):
         return f"本地标题 {name}", "read"
 
@@ -65,7 +70,9 @@ def _tools(backend, book=None, memory=None):
 def test_tools_come_from_the_control_tree_and_calls_go_there():
     backend = FakeBackend({("/api/v1/ai/control/invoke", "book.read_pages"):
                            {"text": "=== 第 2 页（1 块）===", "is_error": False, "summary": "第 2 页 1 块", "title": "读第 2 页"}})
-    book, memory = _tools(backend, book=FakeBook(), memory=FakeMemory())
+    local = FakeBook()
+    book, memory = _tools(backend, book=local, memory=FakeMemory())
+    assert local.sentences, "控制模式下附带的上下文也按句标号"
     assert [spec["name"] for spec in book.specs()] == ["control_list", "control_read", "control_invoke", "control_write",
                                                          "read_pages", "search_book", "view_page"]
     assert book.specs()[4]["parameters"] == {"type": "object", "required": ["pages"]}

@@ -5,7 +5,7 @@
 /**
  * Endpoint input, query, and output DTOs published by reader-data.v1.schema.json.
  */
-export type ReaderDataSchema = JobFilesView | LiveTranslationCommitEvent | LiveTranslationLayout | LiveTranslationPageSnapshot | MarkdownDocumentView | ReaderCitationsQuery | ReaderCitationsView | ReaderLayoutPage | ReaderLayoutView | ReaderMetadataView | ReaderRegionsView;
+export type ReaderDataSchema = JobFilesView | LiveTranslationCommitEvent | LiveTranslationLayout | LiveTranslationPageSnapshot | MarkdownDocumentView | ReaderCitationsQuery | ReaderCitationsView | ReaderLayoutPage | ReaderLayoutView | ReaderMetadataView | ReaderRegionsView | ReaderSentencesView;
 export interface JobFilesView {
     job_id: string;
     /**
@@ -580,4 +580,16 @@ export interface ReaderRegionBox {
     unit: "pdf_point";
     origin: "top_left";
     text: string | null;
+}
+export interface ReaderSentencesView {
+    /**
+     * 切句规则的版本，现在是 sentences.v1。
+     */
+    version: string;
+    /**
+     * 块编号 → 每句在原文（reader/regions 的 source.text 去掉首尾空白）里的 [start, end)，按 Unicode 字符（码点）数；只列两句以上的块。
+     */
+    items: {
+        [k: string]: [number, number][];
+    };
 }

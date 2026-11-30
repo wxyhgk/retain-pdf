@@ -6,7 +6,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 
 use crate::error::AppError;
-use crate::models::api::{ApiResponse, ReaderCitationsQuery, ReaderCitationsView, ReaderLayoutAsset, ReaderLayoutView,
+use crate::models::api::{ApiResponse, ReaderCitationsQuery, ReaderCitationsView, ReaderSentencesView, ReaderLayoutAsset, ReaderLayoutView,
     READER_LAYOUT_BACKFILL_QUEUED, READER_LAYOUT_NOT_KEPT, ReaderMetadataView, ReaderRegionsView};
 use crate::AppState;
 
@@ -56,6 +56,15 @@ pub async fn get_reader_citations(
     let key = format!("reader-citations:{job_id}:{}:{}", query.v.as_deref().unwrap_or(""), refs.join(","));
     let version = query.v;
     let view = run_job_query(&state, key, move |jobs| jobs.reader_citations_view(&job_id, &refs, version.as_deref())).await?;
+    Ok(ok_json(view))
+}
+
+/// 每块原文的切句位置（自带 agent、pi 给附带的上下文标句号用，2026-11-30）。
+pub async fn get_reader_sentences(
+    State(state): State<AppState>,
+    ApiPath(job_id): ApiPath<String>,
+) -> Result<Json<ApiResponse<ReaderSentencesView>>, AppError> {
+    let view = run_job_query(&state, format!("reader-sentences:{job_id}"), move |jobs| jobs.reader_sentences_view(&job_id)).await?;
     Ok(ok_json(view))
 }
 

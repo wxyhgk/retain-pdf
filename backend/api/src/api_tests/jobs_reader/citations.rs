@@ -95,6 +95,13 @@ async fn citations_resolve_sentences_to_line_boxes_and_the_translation() {
     assert_eq!(encoded["data"]["citations"].as_array().unwrap().len(), 2);
     assert_eq!(encoded["data"]["citations"][0]["sentence_text"], "Particles do not.");
 
+    // agent 给附带的上下文标句号用的切句位置（码点下标）
+    let (status, sentences) = get("/api/v1/jobs/cite-job/reader/sentences").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_reader_view(&sentences["data"], "ReaderSentencesView", "sentences");
+    assert_eq!(sentences["data"]["version"], "sentences.v1");
+    assert_eq!(sentences["data"]["items"]["p001-b0001"], json!([[0, 25], [26, 43]]));
+
     let (status, _) = get("/api/v1/jobs/cite-job/reader/citations?refs=p001-b0001&v=sentences.v9").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let (status, _) = get("/api/v1/jobs/cite-job/reader/citations?refs=").await;

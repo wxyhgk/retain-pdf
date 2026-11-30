@@ -61,6 +61,11 @@ MAX_BACKGROUND_PAGE_CHARS = 4_000
 BACKGROUND_WAIT_SECS = 1.5
 # 前端附在问题前面的字（frontend/packages/reader/src/ask/ask-context.ts 的 anchorPreamble；2026-11-26 以前在 acp-adapter.ts 的 anchorPromptBlocks）
 TEXT_MARKERS = ("我选中的这段：", "这一块的原文：", "这一块的译文：")
+# 控制模式下附带的上下文原文按句标 ⟨n⟩（切句位置取自后端 `reader/sentences`，和控制树读书同一套），后面接这一句（和控制树的 CITE_HINT 一字一样）
+CITE_HINT = ("（回答里用到书的内容时，在那句话后面写出处：[[段号#句号]]，例如 [[p012-b0003#2]]——段号照抄方括号里的，"
+             "句号是原文里 ⟨n⟩ 的 n；连着几句写 #2-4，整段只写段号，几处并排写。只引这里读到的段，不要编号。）")
+# 这几种块整块引，不标句号（和控制树一样）
+WHOLE_BLOCK_KINDS = frozenset({"公式", "表格", "图", "代码"})
 PAGE_IMAGE_WIDTH = 1000
 # 一张图最多多大（Anthropic 一张图 5 MB 封顶，base64 再大三分之一）
 MAX_IMAGE_BYTES = 3_500_000
@@ -214,6 +219,16 @@ class BookTools:
         self._overview: str | None = None
         self._ready = threading.Event()
         self._warming = False
+        # 控制模式：附带的上下文原文按句标号（`use_sentences` 打开；取不到切句位置就不标）
+        self.sentences = False
+        self._spans: dict[str, list[list[int]]] = {}
+
+    def use_sentences(self) -> None:
+        """控制模式（2026-11-30）：附带的上下文原文按句标 ⟨n⟩，后面教模型写出处。"""
+        self.sentences = True
+
+    def _cite_hint(self) -> str:
+        return f"\n{CITE_HINT}" if self.sentences else ""
 
     # 给核心 ----------------------------------------------------------------
 
@@ -281,7 +296,7 @@ class BookTools:
         body = "\n\n".join(section for section in sections if section)
         if not body:
             return None
-        return Prefetch(text=f"【RetainPDF 从书里取的背景（自动附上，页码是原文页码）】\n{body}\n【背景到此为止】", info=info)
+        return Prefetch(text=f"【RetainPDF 从书里取的背景（自动附上，页码是原文页码）】\n{body}{self._cite_hint()}\n【背景到此为止】", info=info)
 
     def overview(self) -> str:
         """系统提示词里的「这本书」：页数和两级以内的目录。取不到书就是空串。"""
@@ -336,7 +351,7 @@ class BookTools:
         body = "\n\n".join(section for section in sections if section)
         if not body:
             return None
-        return Prefetch(text=f"【RetainPDF 从书里取的上下文（自动附上，页码是原文页码）】\n{body}\n【上下文到此为止】",
+        return Prefetch(text=f"【RetainPDF 从书里取的上下文（自动附上，页码是原文页码）】\n{body}{self._cite_hint()}\n【上下文到此为止】",
                         images=images, info=info)
 
     # 书的块 ----------------------------------------------------------------
@@ -351,7 +366,24 @@ class BookTools:
                 items = ((payload.get("data") or {}).get("items")) if isinstance(payload, dict) else None
                 self._items = [item for item in items or [] if isinstance(item, dict)]
                 self._index = {str(item.get("item_id")): index for index, item in enumerate(self._items)}
+                if self.sentences:
+                    self._spans = self._load_spans()
             return self._items
+
+    def _load_spans(self) -> dict[str, list[list[int]]]:
+        """每块原文的切句位置（码点下标）；取不到（后端太旧、出错）就不标句号。"""
+        try:
+            status, _, body = self.http_get(f"/api/v1/jobs/{self.job_id}/reader/sentences", REGIONS_TIMEOUT_SECS)
+            if status != 200:
+                return {}
+            payload = json.loads(body.decode("utf-8"))
+            items = ((payload.get("data") or {}).get("items")) if isinstance(payload, dict) else None
+            return {str(key): value for key, value in (items or {}).items() if isinstance(value, list)}
+        except (OSError, ValueError):
+            return {}
+
+    def _lines(self, item: dict[str, Any], side: str, seen: set[str], limit: int, marker: str = "") -> list[str]:
+        return _block_lines(item, side, seen, limit, marker, spans=self._spans.get(str(item.get("item_id"))))
 
     def page_count(self) -> int:
         return max((_source_page(item) for item in self.items()), default=0)
@@ -396,7 +428,7 @@ class BookTools:
             item = items[position]
             limit = MAX_ANCHOR_CHARS if position == index else block_chars
             lines.append("")
-            lines.extend(_block_lines(item, "both", seen, limit, marker="▶ " if position == index else ""))
+            lines.extend(self._lines(item, "both", seen, limit, marker="▶ " if position == index else ""))
         info["pages"].append(page)
         info["blocks"] += len(window)
         info["item_id"] = anchor.get("item_id")
@@ -408,7 +440,7 @@ class BookTools:
         lines: list[str] = []
         for item in blocks:
             lines.append("")
-            lines.extend(_block_lines(item, side, seen, MAX_ANCHOR_CHARS))
+            lines.extend(self._lines(item, side, seen, MAX_ANCHOR_CHARS))
         text = "\n".join(lines).strip()
         if len(text) > budget:
             text = text[:budget] + "\n……（这一页后面截掉了）"
@@ -627,10 +659,33 @@ def _kind(item: dict[str, Any]) -> str:
     return names.get(sub_type) or names.get(region) or "正文"
 
 
-def _block_lines(item: dict[str, Any], side: str, seen_groups: set[str], limit: int, marker: str = "") -> list[str]:
-    lines = [f"{marker}[{item.get('item_id')}] {_kind(item)}"]
+def number_sentences(text: str, spans: list[list[int]] | None) -> str:
+    """两句以上时每句前面标 ⟨n⟩（`spans` 是后端给的码点下标），和控制树的 `number_sentences` 出一样的字。"""
+    if not spans or len(spans) < 2:
+        return text
+    out: list[str] = []
+    cursor = 0
+    for number, span in enumerate(spans, start=1):
+        start, end = int(span[0]), int(span[1])
+        if not 0 <= cursor <= start <= end <= len(text):
+            return text  # 位置和字对不上（书刚改过）：不标
+        out.append(text[cursor:start])
+        out.append(f"⟨{number}⟩")
+        out.append(text[start:end])
+        cursor = end
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+def _block_lines(item: dict[str, Any], side: str, seen_groups: set[str], limit: int, marker: str = "",
+                 spans: list[list[int]] | None = None) -> list[str]:
+    kind = _kind(item)
+    lines = [f"{marker}[{item.get('item_id')}] {kind}"]
     if side in ("both", "source"):
-        lines.append(f"原文：{_clip(_source_text(item), limit) or '（无文字）'}")
+        source = _source_text(item)
+        if spans and kind not in WHOLE_BLOCK_KINDS:
+            source = number_sentences(source, spans)
+        lines.append(f"原文：{_clip(source, limit) or '（无文字）'}")
     if side in ("both", "translated"):
         lines.append(f"译文：{_clip(_translated_text(item, seen_groups), limit) or '（没有译文）'}")
     return lines
