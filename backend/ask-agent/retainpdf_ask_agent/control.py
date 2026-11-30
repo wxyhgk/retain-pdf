@@ -156,6 +156,7 @@ class ControlBook:
     def __init__(self, control: ControlClient, book: BookTools | None):
         self.control = control
         self.book = book
+        self._overview: str | None = None
         if book is not None:
             # 控制树读书的原文按句标号；附带的上下文也一样标，出处写法一致（2026-11-30）
             book.use_sentences()
@@ -174,8 +175,21 @@ class ControlBook:
     def run(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         return self.control.call(name, arguments)
 
+    def _control_overview(self) -> str:
+        """系统提示词里的「这本书」：取控制树的 /book/overview（知道原文 PDF 共几页、识别过哪几页，2026-11-30）；取不到用本地拼的。"""
+        if self._overview is None:
+            result = self.control.call("control_read", {"path": "/book/overview"})
+            if not result.is_error and result.text.strip():
+                self._overview = result.text
+            else:
+                return self.book.overview() if self.book is not None else ""
+        return self._overview
+
     def __getattr__(self, name: str) -> Any:
-        # warm、overview、prefetch、background、carries_text：书的材料照旧由 BookTools 取
+        # warm、prefetch、background、carries_text：书的材料照旧由 BookTools 取
+        # overview：有书时取控制树的（没书时和以前一样没有这个属性）
+        if name == "overview" and self.__dict__.get("book") is not None:
+            return self._control_overview
         if self.book is None or name.startswith("_"):
             raise AttributeError(name)
         return getattr(self.book, name)

@@ -651,17 +651,21 @@ pub fn control_read_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input: 
                 Ok(regions) => regions,
                 Err(error) => return book_failed(&error, title),
             };
-            let book = Book::new(job_id, caller.document_id.as_deref(), &regions).with_sentences();
+            let book = Book::new(job_id, caller.document_id.as_deref(), &regions).with_sentences().with_pdf_pages(pdf_pages(deps, caller));
             if node.op == "book.overview" {
                 let text = book.overview();
                 let text = if text.is_empty() { "这本书还没有识别出文字（没有可读的块）。".to_string() } else { text };
                 return ControlResultView { value: Some(json!({"pages": book.page_count(), "text": text})), ..ControlResultView::new(text.clone(), format!("{} 页", book.page_count()), title) };
             }
-            let status = book_status(&regions, book.page_count());
-            let text = format!(
+            let mut status = book_status(&regions, book.page_count());
+            let mut text = format!(
                 "这本书有文字的页 {} 页，{} 块，已有译文 {} 块。",
                 status["pages"], status["blocks"], status["translated_blocks"]
             );
+            if let Some((pdf, recognized)) = book.unrecognized_pages() {
+                status["pdf_pages"] = json!(pdf);
+                text.push_str(&format!("原文 PDF 共 {pdf} 页，识别过的是第 {recognized} 页，其余页还没识别。"));
+            }
             ControlResultView { value: Some(status), ..ControlResultView::new(text.clone(), text, title) }
         }
         "settings.memory" => {
@@ -688,6 +692,12 @@ fn book_status(regions: &Value, pages: i64) -> Value {
         })
         .count();
     json!({"pages": pages, "blocks": items.len(), "translated_blocks": translated})
+}
+
+/// 原文 PDF 的页数（书的记录）；没有书、读不到为 None。
+fn pdf_pages(deps: &LibraryDeps<'_>, caller: &ControlCaller) -> Option<i64> {
+    let document_id = caller.document_id.as_deref().filter(|id| !id.is_empty())?;
+    deps.db.get_document(document_id).ok().map(|document| i64::from(document.page_count))
 }
 
 /// 提问设置里「改译文前问我」：没存过、读不了都当开着。
@@ -768,7 +778,7 @@ pub fn control_invoke_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input
     let job_id = caller.job_id.as_deref().unwrap_or_default();
     let with_book = |work: &dyn Fn(&Book<'_>) -> ControlResultView| -> ControlResultView {
         match load_regions(deps, job_id) {
-            Ok(regions) => work(&Book::new(job_id, caller.document_id.as_deref(), &regions).with_sentences()),
+            Ok(regions) => work(&Book::new(job_id, caller.document_id.as_deref(), &regions).with_sentences().with_pdf_pages(pdf_pages(deps, caller))),
             Err(error) => book_failed(&error, title.clone()),
         }
     };
