@@ -14,6 +14,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use retainpdf_config::job_request::{parse_pages, translate_request, TranslateOptions};
 use serde_json::{json, Value};
 
+use crate::cmd::shared::{backend, checked_id, query_string, text};
 use crate::context::{Backend, Ctx};
 use crate::ui;
 
@@ -141,46 +142,8 @@ impl Format {
     }
 }
 
-fn backend(ctx: &Ctx) -> Result<&Backend> {
-    match ctx.writer()? {
-        Some(backend) => Ok(backend),
-        None => bail!("后端没开：先打开 RetainPDF 再试"),
-    }
-}
-
 fn job_path(job: &str) -> Result<String> {
-    let job = job.trim();
-    if job.is_empty() || !job.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_')) {
-        bail!("任务编号只有字母、数字、- 和 _：{job}");
-    }
-    Ok(format!("/api/v1/jobs/{job}"))
-}
-
-fn query_string(pairs: &[(&str, String)]) -> String {
-    let encoded: Vec<String> = pairs
-        .iter()
-        .filter(|(_, value)| !value.is_empty())
-        .map(|(key, value)| format!("{key}={}", percent_encode(value)))
-        .collect();
-    if encoded.is_empty() {
-        String::new()
-    } else {
-        format!("?{}", encoded.join("&"))
-    }
-}
-
-fn percent_encode(value: &str) -> String {
-    value
-        .bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (byte as char).to_string(),
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
-}
-
-fn text<'a>(value: &'a Value, pointer: &str) -> &'a str {
-    value.pointer(pointer).and_then(Value::as_str).unwrap_or("")
+    Ok(format!("/api/v1/jobs/{}", checked_id(job, "任务编号")?))
 }
 
 const DISPLAY_STAGES: &[(&str, &str)] = &[("ocr", "识别"), ("translation", "翻译"), ("render", "排版")];
@@ -512,9 +475,8 @@ mod tests {
     }
 
     #[test]
-    fn job_ids_and_queries_are_checked_and_encoded() {
+    fn job_paths_are_checked() {
         assert_eq!(job_path(" 20261130-ab12 ").unwrap(), "/api/v1/jobs/20261130-ab12");
         assert!(job_path("../etc").is_err());
-        assert_eq!(query_string(&[("limit", "20".into()), ("status", String::new()), ("q", "量子 力学".into())]), "?limit=20&q=%E9%87%8F%E5%AD%90%20%E5%8A%9B%E5%AD%A6");
     }
 }

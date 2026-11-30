@@ -75,6 +75,12 @@ retainpdf compact [--drop-events <任务编号>]... [--yes]
                                     给的已结束任务的进度事件现在就清掉、整库压缩并切到增量收缩模式
 retainpdf sync status|run|on|off|test
 retainpdf sync set --folder <文件夹> | --webdav <地址> --user <账号> [--password-stdin] [--device-name <名字>]
+retainpdf books list [-q …] [--status unread|reading|done] [--limit N] [--offset N] | show <书> | search <词> [--document <书>]
+retainpdf books rename <书> <书名> | mark <书> unread|reading|done | tag <书> [标签名]...
+                                    书库：列书、看一本、全文检索、改书名、阅读状态、标签（按名字，没有的新建；不给名字是全去掉）（要后端开着）
+retainpdf notes list <书> | add <书> <正文|-> --page N [--pane source|translated] [--item 块编号] [--quote 引文]
+                    | edit <书> <笔记> <正文|-> | rm <书> <笔记>
+                                    阅读页笔记：列、记、改、删（进回收站）；正文写 - 从标准输入读（要后端开着）
 retainpdf books export [--document <书编号>]...
                                     把书库导出成给 AI 读的 Markdown 文件夹（<数据目录>/books/），只有后端开着时能用；
                                     格式见 docs/api/13-书库/05-书文件夹.md
@@ -87,7 +93,7 @@ retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由
 开发用、帮助里不列的：`retainpdf db-snapshot dump --db <库的副本> --out <文件>` 和 `retainpdf db-snapshot diff <前> <后> [--ignore …]`，
 数据库改表结构前后比对读出来的东西，见 [数据库贡献指南](../contributing/database.md)。
 
-## 交翻译、管任务：`retainpdf translate`、`retainpdf jobs`
+## 交翻译、管任务、管书库：`retainpdf translate`、`jobs`、`books`、`notes`
 
 2026-11-30 起（方案 [命令行和接口给 AI 用](../../ops/planning/ai-data-access/20261130-命令行和接口给AI用.md) 第 1 步）。
 都经后端（`POST /uploads`、`POST /jobs`、`/jobs/{job_id}/…`），后端没开报「后端没开」。
@@ -108,6 +114,10 @@ retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由
   - `jobs download` 输出 `{job_id, files: [{format, path, bytes}]}`。
   - 出错时 stderr 一行 `{ok: false, error, http_status?, code?, reason?}`，`code`、`reason` 是后端的 `error.code`、`error.details.reason`。
   - 方案里写的单独契约 `cli-output.v1` 没做：输出就是后端的契约，另包的几层写在这里。
+- **书库、笔记**（`books list|show|search|rename|mark|tag`、`notes …`）：经 `/documents`、`/search`、`/tags`、`/documents/{书}/notes`，
+  `--json` 同样是后端的 `data` 原样（契约 `library-documents.v1`、`reader-notes.v1`）。删书不放进命令行（`DELETE /documents/{id}` 是连任务一起永久删，
+  在桌面版里做）。
+- **改设置**：用已有的 `retainpdf config set`（直接写 `~/.retainpdf/`，桌面版下次读设置就是新的），不另做 `settings` 命令。
 - **下载**：文件名 `<任务编号>-<名字>`（`translated.pdf`、`side-by-side.pdf`、`translated.docx`、`ocr.md`、`all.zip`），先写 `.part` 再改名。
   `--no-watermark` 对 PDF、Word 加 `?watermark=0`。
 

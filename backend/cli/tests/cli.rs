@@ -372,3 +372,48 @@ fn jobs_need_a_running_backend() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("后端没开"));
 }
+
+#[test]
+fn books_and_notes_write_through_the_backend() {
+    let sb = Sandbox::new();
+    let book = "a".repeat(64);
+    let book_path = format!("/api/v1/documents/{book}");
+    let routes_book = book_path.clone();
+    let backend = FakeBackend::start(move |method, path, _| {
+        let notes = format!("{routes_book}/notes");
+        match (method, path) {
+            ("GET", "/health") => envelope(serde_json::json!({"status": "ok"})),
+            ("PATCH", p) if p == routes_book => envelope(serde_json::json!({"document_id": "x", "title": "新书名", "reading_status": "done"})),
+            ("POST", "/api/v1/tags") => envelope(serde_json::json!({"tag_id": "tag-1", "name": "物理"})),
+            ("PUT", p) if p == format!("{routes_book}/tags") => envelope(serde_json::json!({"tags": [{"tag_id": "tag-1", "name": "物理"}]})),
+            ("POST", p) if p == notes => envelope(serde_json::json!({"note_id": "note-1", "page": 3})),
+            ("PATCH", p) if p == format!("{notes}/note-1") => envelope(serde_json::json!({"note_id": "note-1"})),
+            ("DELETE", p) if p == format!("{notes}/note-1") => envelope(serde_json::json!({"note_id": "note-1", "deleted": true})),
+            _ => not_found(&format!("no route {method} {path}")),
+        }
+    });
+    sb.point_at(&backend);
+
+    assert_eq!(sb.json(&["books", "rename", &book, " 新书名 "])["title"], "新书名");
+    assert_eq!(sb.json(&["books", "mark", &book, "done"])["reading_status"], "done");
+    assert_eq!(sb.run(&["books", "mark", &book, "later"]).status.code(), Some(1));
+    assert_eq!(sb.json(&["books", "tag", &book, "物理"])["tags"][0]["name"], "物理");
+    assert_eq!(sb.json(&["notes", "add", &book, "这里的推导跳了一步", "--page", "3", "--item", "p003-b0002"])["note_id"], "note-1");
+    assert_eq!(sb.json(&["notes", "edit", &book, "note-1", "补上了"])["note_id"], "note-1");
+    assert_eq!(sb.json(&["notes", "rm", &book, "note-1"])["deleted"], true);
+    assert_eq!(sb.run(&["notes", "add", &book, "  ", "--page", "1"]).status.code(), Some(1), "空正文不发");
+
+    let requests = backend.requests();
+    let body = |method: &str, path: &str| -> Value {
+        let (_, _, body) = requests.iter().find(|(m, p, _)| m == method && p == path).unwrap_or_else(|| panic!("{method} {path}"));
+        serde_json::from_slice(body).unwrap()
+    };
+    assert_eq!(body("PATCH", &book_path)["title"], "新书名");
+    assert_eq!(body("POST", "/api/v1/tags"), serde_json::json!({"name": "物理"}));
+    assert_eq!(body("PUT", &format!("{book_path}/tags")), serde_json::json!({"tag_ids": ["tag-1"]}));
+    assert_eq!(
+        body("POST", &format!("{book_path}/notes")),
+        serde_json::json!({"pane": "source", "page": 3, "body": "这里的推导跳了一步", "item_id": "p003-b0002"})
+    );
+    assert_eq!(body("PATCH", &format!("{book_path}/notes/note-1")), serde_json::json!({"body": "补上了"}));
+}
