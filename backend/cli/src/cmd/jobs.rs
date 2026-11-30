@@ -57,6 +57,9 @@ pub struct TranslateArgs {
     /// 下载的 PDF、Word 不带水印
     #[arg(long)]
     no_watermark: bool,
+    /// 防重复交：同一把钥匙 24 小时内再交（同一个 PDF、同样的参数）回第一次的任务，不再建（AI 重试时带上）
+    #[arg(long, value_name = "钥匙")]
+    idempotency_key: Option<String>,
 }
 
 #[derive(Args, Clone, Copy)]
@@ -94,7 +97,12 @@ pub enum JobsCommand {
     Cancel { job: String },
     /// 续跑失败或取消的任务（后端挑从哪一步接着来）
     #[command(alias = "retry")]
-    Resume { job: String },
+    Resume {
+        job: String,
+        /// 防重复续跑：同一把钥匙 24 小时内再来回第一次的结果
+        #[arg(long, value_name = "钥匙")]
+        idempotency_key: Option<String>,
+    },
     /// 任务为什么失败：分类、出在哪一步、建议
     Failure { job: String },
     /// 下载结果
@@ -285,8 +293,8 @@ pub fn translate(ctx: &Ctx, args: TranslateArgs) -> Result<ExitCode> {
         None => Vec::new(),
     };
     let settings = ctx.settings()?;
-    // 先拼一次（不带 upload_id），缺密钥在上传之前就报。
-    let mut options = TranslateOptions {
+    // 缺密钥在上传之前就报。
+    let options = TranslateOptions {
         upload_id: String::new(),
         pages,
         engine: args.engine.clone(),
@@ -295,16 +303,17 @@ pub fn translate(ctx: &Ctx, args: TranslateArgs) -> Result<ExitCode> {
         ocr_provider: args.ocr.clone(),
         no_render: args.no_render,
     };
-    translate_request(&settings, &options)?;
+    let request = translate_request(&settings, &options)?;
     let backend = backend(ctx)?;
 
     if !ctx.json {
         eprintln!("上传 {} …", args.pdf.display());
     }
     let upload = backend.upload_pdf(&args.pdf)?;
-    options.upload_id = text(&upload, "/upload_id").to_string();
-    let request = translate_request(&settings, &options)?;
-    let submitted = backend.post("/api/v1/jobs", Some(&request))?;
+    // 走书的入口：请求里没有每次上传都会变的 upload_id，同一把钥匙重跑能原样重放；这本书已经识别过的页还能复用 OCR。
+    let document_id = checked_id(text(&upload, "/document_id"), "书编号")?;
+    let submitted =
+        backend.post_idempotent(&format!("/api/v1/documents/{document_id}/translate"), &request, args.idempotency_key.as_deref())?;
     let job_id = text(&submitted, "/job_id").to_string();
     let mut result = json!({
         "job_id": job_id,
@@ -313,6 +322,10 @@ pub fn translate(ctx: &Ctx, args: TranslateArgs) -> Result<ExitCode> {
         "page_count": upload["page_count"],
         "status": submitted["status"],
     });
+    // 页码混着复用 OCR 时书的入口会拆成几个任务，下面只等第一个
+    if let Some(siblings) = submitted.get("sibling_job_ids").filter(|ids| ids.as_array().is_some_and(|ids| !ids.is_empty())) {
+        result["sibling_job_ids"] = siblings.clone();
+    }
     if !ctx.json {
         println!("已交      任务 {job_id}（{} 页）", upload["page_count"]);
     }
@@ -408,8 +421,8 @@ pub fn run(ctx: &Ctx, action: JobsCommand) -> Result<ExitCode> {
             }
             Ok(ExitCode::SUCCESS)
         }
-        JobsCommand::Resume { job } => {
-            let view = backend.post(&format!("{}/actions/resume", job_path(&job)?), Some(&json!({})))?;
+        JobsCommand::Resume { job, idempotency_key } => {
+            let view = backend.post_idempotent(&format!("{}/actions/resume", job_path(&job)?), &json!({}), idempotency_key.as_deref())?;
             if ctx.json {
                 ui::print_json(&view);
             } else {
