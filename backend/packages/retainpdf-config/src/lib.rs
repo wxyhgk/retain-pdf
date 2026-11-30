@@ -15,6 +15,7 @@
 
 pub mod exchange;
 pub mod home;
+pub mod job_request;
 pub mod keys;
 pub mod providers;
 pub mod settings;

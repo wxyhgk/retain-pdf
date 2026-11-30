@@ -4,6 +4,7 @@ pub mod compact;
 pub mod config;
 pub mod db_snapshot;
 pub mod doctor;
+pub mod jobs;
 pub mod mcp;
 pub mod setup;
 pub mod status;
