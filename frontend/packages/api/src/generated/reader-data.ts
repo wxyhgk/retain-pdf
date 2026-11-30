@@ -6,6 +6,8 @@ import type {
   LiveTranslationLayout,
   LiveTranslationPageSnapshot,
   MarkdownDocumentView,
+  ReaderCitationsQuery,
+  ReaderCitationsView,
   ReaderLayoutPage,
   ReaderLayoutView,
   ReaderMetadataView,
@@ -47,6 +49,15 @@ export function getReaderMetadata(
   options?: RequestOptions,
 ): Promise<ReaderMetadataView> {
   return request<ReaderMetadataView>({ apiPrefix, method: "GET", path: `jobs/${encodePathParam(args.job_id)}/reader/metadata`, options });
+}
+
+/** GET /api/v1/jobs/:job_id/reader/citations */
+export function getReaderCitations(
+  apiPrefix: string | undefined,
+  args: { job_id: string; query?: ReaderCitationsQuery },
+  options?: RequestOptions,
+): Promise<ReaderCitationsView> {
+  return request<ReaderCitationsView>({ apiPrefix, method: "GET", path: `jobs/${encodePathParam(args.job_id)}/reader/citations`, query: args.query, options });
 }
 
 /** GET /api/v1/jobs/:job_id/reader/layout */

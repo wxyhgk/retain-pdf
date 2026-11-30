@@ -45,11 +45,13 @@
     {
       "method": "GET",
       "path": "/api/v1/jobs/:job_id/reader/citations",
+      "client_name": "getReaderCitations",
       "transport": "json",
+      "query": "ReaderCitationsQuery",
       "output": "ReaderCitationsView",
       "rust_view": "ReaderCitationsView",
       "ts_consumer": "@retainpdf/contracts/reader-data :: ReaderCitationsView",
-      "note": "AI 回答里的出处（[[p012-b0003#2]]，2026-11-30）查到的那几句原文、页上的框、整段译文。查询参数 refs（逗号分隔，# 编成 %23，最多 50 个）、v（切句规则版本，不写是 sentences.v1）。查不到的 found=false，不报错。前端接的时候再加 client_name。"
+      "note": "AI 回答里的出处（[[p012-b0003#2]]，2026-11-30）查到的那几句原文、页上的框、整段译文。查询参数 refs（逗号分隔，# 编成 %23，最多 50 个）、v（切句规则版本，不写是 sentences.v1）。查不到的 found=false，不报错。"
     },
     {
       "method": "GET",
@@ -266,6 +268,16 @@
       "properties": {
         "source": { "anyOf": [{ "$ref": "#/definitions/ReaderDocumentMetadata" }, { "type": "null" }] },
         "translated": { "anyOf": [{ "$ref": "#/definitions/ReaderDocumentMetadata" }, { "type": "null" }] }
+      }
+    },
+    "ReaderCitationsQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["refs"],
+      "description": "不认识的参数 400。",
+      "properties": {
+        "refs": { "type": "string", "description": "逗号分隔的出处，最多 50 个：段号、段号#n、段号#a-b（按解码后的值用逗号切：# 编成 %23，逗号原样或 %2C 都行）。" },
+        "v": { "type": "string", "description": "切句规则的版本，不写是当前的 sentences.v1；别的值 400。" }
       }
     },
     "ReaderCitation": {

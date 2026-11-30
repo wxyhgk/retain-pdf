@@ -89,6 +89,12 @@ async fn citations_resolve_sentences_to_line_boxes_and_the_translation() {
     assert_eq!(data["citations"][2]["found"], false);
     assert_eq!(data["citations"][3]["found"], false, "句号超了");
 
+    // 前端用 URLSearchParams 拼：逗号编成 %2C，一样认
+    let (status, encoded) = get("/api/v1/jobs/cite-job/reader/citations?refs=p001-b0001%232%2Cp001-b0001").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(encoded["data"]["citations"].as_array().unwrap().len(), 2);
+    assert_eq!(encoded["data"]["citations"][0]["sentence_text"], "Particles do not.");
+
     let (status, _) = get("/api/v1/jobs/cite-job/reader/citations?refs=p001-b0001&v=sentences.v9").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let (status, _) = get("/api/v1/jobs/cite-job/reader/citations?refs=").await;

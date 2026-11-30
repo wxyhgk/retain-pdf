@@ -13,6 +13,7 @@ export type ReaderDataSchema =
   | LiveTranslationLayout
   | LiveTranslationPageSnapshot
   | MarkdownDocumentView
+  | ReaderCitationsQuery
   | ReaderCitationsView
   | ReaderLayoutPage
   | ReaderLayoutView
@@ -203,6 +204,19 @@ export interface MarkdownImageView {
   url: string;
   content_type: string;
   size_bytes: number | null;
+}
+/**
+ * 不认识的参数 400。
+ */
+export interface ReaderCitationsQuery {
+  /**
+   * 逗号分隔的出处，最多 50 个：段号、段号#n、段号#a-b（按解码后的值用逗号切：# 编成 %23，逗号原样或 %2C 都行）。
+   */
+  refs: string;
+  /**
+   * 切句规则的版本，不写是当前的 sentences.v1；别的值 400。
+   */
+  v?: string;
 }
 export interface ReaderCitationsView {
   /**
