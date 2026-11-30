@@ -7,6 +7,7 @@ import type { ReaderAskHandlers, ReaderAskPort, ReaderAskSession, ReaderAskThrea
 
 import { mockAskConversations, mockAskGlossaries, mockAskMemories } from "./ask-conversations.js";
 import { mockReaderNotes } from "./reader-notes.js";
+import { mockReaderCitations } from "./reader-citations.js";
 
 const AGENTS = [
   { id: "retainpdf", name: "RetainPDF 自带模型", description: "用设置里配好的模型", available: true, acceptsImages: true },
@@ -33,6 +34,8 @@ const ANSWER = [
   "$\\hat J_b$ 是库仑算符，$\\hat K_b$ 是交换算符。\n\n",
   "1. 先猜一组轨道；\n2. 用它们算出 $\\hat f$；\n3. 解本征方程得到新轨道，重复直到自洽。\n\n",
   "书里第 2、3 页也用到这个近似（见 p. 4）。\n\n",
+  "出处精确到句：样例书开头说论文只用少数几种语言写成[[mock-live-p0-b1#1]]，后面讲了译文怎么和原文逐行对照[[mock-live-p0-b2#1-2]]；",
+  "整段的说法见[[mock-live-p1-b1]]。写错的出处照普通字显示：[[p999-b0001#3]]。\n\n",
   "拖一下看迭代几次能量就稳住：\n\n",
   ...("```openui-lang\n" + MOCK_OPENUI_BLOCK + "\n```\n").split(/(?<=\n)/),
 ];
@@ -229,4 +232,5 @@ export const mockAskPort: ReaderAskPort = {
   memories: mockAskMemories,
   glossaries: mockAskGlossaries,
   notes: mockReaderNotes,
+  citations: mockReaderCitations,
 };

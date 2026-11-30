@@ -1,7 +1,7 @@
 /** 阅读页的提问窗：把主对话（use-ask-conversation）、下一问的出处、任务号、跳页、KaTeX 地址接到 @retainpdf/ask 的 AskWindow 上。
  * 单独一块，第一次提问才加载。以前按书存的问答（只读）也用它看。 */
 import { type ReactElement } from "react";
-import type { AskAnswerAction, AskAttachTool, AskContextOffer } from "@retainpdf/ask";
+import type { AskAnswerAction, AskAttachTool, AskCitations, AskContextOffer } from "@retainpdf/ask";
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
 import { type AskBook } from "./conversation-messages.js";
 import type { useAskConversation } from "./use-ask-conversation.js";
@@ -41,6 +41,8 @@ export type ReaderAskPanelProps = {
     dockHost?: HTMLElement | null;
     /** 回答底下另外加的动作（「存成笔记」）。 */
     extraAnswerActions?: readonly AskAnswerAction[];
+    /** 回答里的出处（2026-11-30）：查、点了跳过去、浮卡缩略图。 */
+    citations?: AskCitations;
     /** 点书页上的「?」：滚到主对话里的那一问。 */
     focusMessage?: {
         id: string;
@@ -61,6 +63,6 @@ export type ReaderAskPanelProps = {
         onDelete?: () => void;
     } | null;
 };
-export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading, contextOffer, focusMessage, extraAnswerActions }: ReaderAskPanelProps): ReactElement;
+export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading, contextOffer, focusMessage, extraAnswerActions, citations }: ReaderAskPanelProps): ReactElement;
 export {};
 //# sourceMappingURL=ReaderAskPanel.d.ts.map

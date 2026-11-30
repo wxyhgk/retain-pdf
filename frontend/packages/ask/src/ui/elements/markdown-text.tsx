@@ -26,6 +26,9 @@ import { useCopyToClipboard } from "../hooks/use-copy-to-clipboard.js";
 import { cn } from "../lib/utils.js";
 import { pageFromHref, remarkPageCitations } from "../../window/page-citations.js";
 import { AskPageLink } from "../../window/AskPageLink.js";
+// 回答里的出处 [[段号#句号]] 换成角标（2026-11-30，../../window/answer-citations.ts、AskCitation.tsx）。
+import { citeFromHref, remarkAnswerCitations } from "../../window/answer-citations.js";
+import { AskCitationLink } from "../../window/AskCitation.js";
 import { OPENUI_COMPONENTS_BY_LANGUAGE } from "../../window/openui-fence.js";
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
@@ -69,7 +72,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 
   return (
     <MarkdownTextPrimitive
-      remarkPlugins={[remarkGfm, remarkMath, remarkPageCitations]}
+      remarkPlugins={[remarkGfm, remarkMath, remarkAnswerCitations, remarkPageCitations]}
       rehypePlugins={[rehypeKatex]}
       preprocess={normalizeMathDelimiters}
       className="aui-md"
@@ -173,6 +176,8 @@ const defaultComponents = memoizeMarkdownComponents({
   a: ({ className, ...props }) => {
     const page = pageFromHref(props.href);
     if (page) return <AskPageLink page={page}>{props.children}</AskPageLink>;
+    const cite = citeFromHref(props.href);
+    if (cite) return <AskCitationLink citeRef={cite}>{props.children}</AskCitationLink>;
     return (
     <a
       className={cn(

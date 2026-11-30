@@ -14,6 +14,7 @@ import { type ReactElement, type ReactNode } from "react";
 import type { AskAnswerAction, AskAttachTool, AskContext, AskContextOffer, AskMemoryNotice, AskMessage, AskMessageContext, AskPort, AskTurnRecord } from "../contract.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
 import type { AskWindowMode } from "./AskHeader.js";
+import { type AskCitations } from "./AskCitation.js";
 import { type AskDockInsets } from "./use-window-layout.js";
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, ASK_SLOW_HINT_MS } from "./blocks.js";
 export type AskWindowProps = {
@@ -67,6 +68,8 @@ export type AskWindowProps = {
     onDelete?: () => void;
     /** 回答里的页码点了跳到那一页。不给页码就不能点。 */
     onJumpToPage?: (page: number) => void;
+    /** 回答里的出处 [[段号#句号]]：查、点了跳过去、浮卡里的缩略图（2026-11-30）。不给就只画号。 */
+    citations?: AskCitations;
     /** 一共几页（越界的数字不当页码）；0 是不知道。 */
     pageCount?: number;
     /** KaTeX 样式表的地址（宿主自己托管字体）；不给就不插，公式靠宿主页面已有的样式。 */

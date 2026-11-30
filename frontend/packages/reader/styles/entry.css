@@ -63,6 +63,7 @@
 @import "../../ask/styles/ask.css" layer(pages);
 @import "./ask-marks.css" layer(pages);
 @import "./ask-notes.css" layer(pages);
+@import "./ask-citations.css" layer(pages);
 @import "./ask-memory.css" layer(pages);
 /* 翻译过程直播（src/trace/，2026-11-30） */
 @import "./translation-trace.css" layer(pages);

@@ -1,0 +1,44 @@
+/* 回答里的出处（src/ask/citations/，2026-11-30）：浮卡里原文页那一块的缩略图（那几句框出来）、点了角标后书页上那几句亮几秒。 */
+.reader-cite-preview {
+  position: relative;
+  line-height: 0;
+}
+
+.reader-cite-preview canvas {
+  display: block;
+  width: 100%;
+}
+
+.reader-cite-preview-box {
+  position: absolute;
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--warn) 32%, transparent);
+  mix-blend-mode: multiply;
+}
+
+.reader-cite-flash {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+}
+
+.reader-cite-flash span {
+  position: absolute;
+  border-radius: var(--ui-radius-sm, 4px);
+  background: color-mix(in srgb, var(--warn) 32%, transparent);
+  mix-blend-mode: multiply;
+  animation: reader-cite-flash 4.2s ease forwards;
+}
+
+@keyframes reader-cite-flash {
+  0% { opacity: 0; transform: scale(1.04); }
+  8% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-cite-flash span { animation: reader-cite-fade 4.2s steps(1, end) forwards; }
+  @keyframes reader-cite-fade { to { opacity: 0; } }
+}
