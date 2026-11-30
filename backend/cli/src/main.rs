@@ -12,11 +12,11 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, jobs, mcp, setup, status, sync};
+use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, jobs, mcp, notes, setup, status, sync};
 use crate::context::Ctx;
 
 #[derive(Parser)]
-#[command(name = "retainpdf", version, about = "RetainPDF 命令行:翻译、任务、配置、状态、环境检查、备份、同步、书文件夹、MCP")]
+#[command(name = "retainpdf", version, about = "RetainPDF 命令行:翻译、任务、书库、笔记、配置、状态、环境检查、备份、同步、书文件夹、MCP")]
 struct Cli {
     /// 输出 JSON(给脚本用)
     #[arg(long, global = true)]
@@ -53,10 +53,15 @@ enum Command {
         #[command(subcommand)]
         action: backup::BackupCommand,
     },
-    /// 书文件夹：把书库导出成 Markdown，给 AI 直接读（要后端开着）
+    /// 书库：列书、看一本、全文检索、改书名和阅读状态、打标签；书文件夹导出（要后端开着）
     Books {
         #[command(subcommand)]
         action: books::BooksCommand,
+    },
+    /// 阅读页笔记：列、记、改、删（要后端开着）
+    Notes {
+        #[command(subcommand)]
+        action: notes::NotesCommand,
     },
     /// 给 AI agent 用的 MCP 服务（stdio，由 agent 起）：改译文、看页图。密钥用环境变量 RETAINPDF_AGENT_KEY，没有就用本机的
     Mcp,
@@ -87,6 +92,7 @@ fn main() -> ExitCode {
         Command::Doctor => doctor::run(&ctx),
         Command::Backup { action } => backup::run(&ctx, action),
         Command::Books { action } => books::run(&ctx, action),
+        Command::Notes { action } => notes::run(&ctx, action),
         Command::Mcp => mcp::run(&ctx, data),
         Command::Compact(args) => compact::run(&ctx, args),
         Command::Sync { action } => sync::run(&ctx, action),
