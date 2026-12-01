@@ -116,6 +116,7 @@ export function createAcpChatAdapter(options: AcpChatOptions) {
           onUpdate?.(update);
         },
         onPermission: (request) => options.permissions.add(request),
+        onElicitation: (request) => options.permissions.ask(request),
       },
     );
     // 用户选过的模型、思考强度：新会话再设一次（agent 不认的值跳过，设不上也不挡着发问）。

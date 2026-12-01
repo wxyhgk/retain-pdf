@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ContentBlock, RequestPermissionRequest, RequestPermissionResponse, SessionUpdate, StopReason } from "@agentclientprotocol/sdk";
+import type { ContentBlock, CreateElicitationRequest, CreateElicitationResponse, RequestPermissionRequest, RequestPermissionResponse, SessionUpdate, StopReason } from "@agentclientprotocol/sdk";
 /** 能用的 agent（RetainPDF 自带的、本机装了的 Claude Code / Codex / pi …）。 */
 export type AskAgent = {
     id: string;
@@ -18,6 +18,8 @@ export type AskHandlers = {
     onUpdate: (update: SessionUpdate) => void;
     /** agent 要许可（session/request_permission）：等用户点，返回选了哪个，或取消。 */
     onPermission: (request: RequestPermissionRequest) => Promise<RequestPermissionResponse>;
+    /** agent 问用户（ACP elicitation/create 表单）：等用户答。不给就不报这个能力，agent 不会这样问。 */
+    onElicitation?: (request: CreateElicitationRequest) => Promise<CreateElicitationResponse>;
 };
 export type AskPromptResult = {
     stopReason: StopReason;

@@ -1,4 +1,10 @@
-import type { RequestPermissionRequest, RequestPermissionResponse } from "@agentclientprotocol/sdk";
+import type { CreateElicitationRequest, CreateElicitationResponse, RequestPermissionRequest, RequestPermissionResponse } from "@agentclientprotocol/sdk";
+/** 等用户答的问题。 */
+export type PendingQuestion = {
+    id: string;
+    request: CreateElicitationRequest;
+    resolve: (response: CreateElicitationResponse) => void;
+};
 /** 等用户点的许可请求（按 toolCallId 认；窗口在那张工具卡片上画按钮）。 */
 export type PendingPermission = {
     request: RequestPermissionRequest;
@@ -6,9 +12,15 @@ export type PendingPermission = {
 };
 export declare class PermissionStore {
     private pending;
+    private questions;
+    private questionSeq;
     private listeners;
     private version;
     add(request: RequestPermissionRequest): Promise<RequestPermissionResponse>;
+    /** agent 问用户（表单）：等用户答。不是表单的（打开网址那种）直接回「不答」。 */
+    ask(request: CreateElicitationRequest): Promise<CreateElicitationResponse>;
+    /** 等着答的问题（先问的在前）。 */
+    pendingQuestions(): PendingQuestion[];
     get(toolCallId: string): PendingPermission | undefined;
     all(): PendingPermission[];
     /** 关窗 / 停下时，没回的都按取消回掉，agent 不会一直等。 */

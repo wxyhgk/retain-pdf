@@ -100,6 +100,41 @@ function openFakeSession(agentId: string, handlers: ReaderAskHandlers): ReaderAs
     async prompt(blocks) {
       const signal = { cancelled: false };
       current = signal;
+      // 演示 OpenCode 那样用自己的 question 工具问（ACP 下它当成用户关掉了，2026-11-30）：卡片画成「AI 想问你」，点选项当下一句发。
+      if (promptText(blocks).includes("选项问我")) {
+        const rawInput = { questions: [{ header: "想怎么解决", question: "这篇文章你说的「解决」具体指什么？", options: [{ label: "讲懂这篇文章", description: "讲清核心概念、公式和结论" }, { label: "总结要点", description: "提炼摘要、要点、方法框架" }] }] };
+        send({ sessionUpdate: "tool_call", toolCallId: "question-1", title: "question", kind: "other", status: "in_progress", rawInput });
+        send({ sessionUpdate: "tool_call_update", toolCallId: "question-1", status: "failed", content: [{ type: "content", content: { type: "text", text: "The user dismissed this question" } }] });
+        send({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "这篇文章我已经定位，正在确认你的具体需求。" } });
+        return { stopReason: "end_turn" };
+      }
+      // 演示 agent 反问（ACP elicitation/create 表单，2026-11-30）：问题里有「问问我」就先问想怎么看，答了照答案回一句。
+      if (promptText(blocks).includes("问问我") && handlers.onElicitation) {
+        const reply = await handlers.onElicitation({
+          sessionId: "mock",
+          mode: "form",
+          message: "这篇文章你想怎么看？",
+          requestedSchema: {
+            type: "object",
+            properties: {
+              q0: {
+                type: "string",
+                title: "想怎么解决",
+                description: "选一个，或者在「其他」里自己写",
+                oneOf: [
+                  { const: "讲懂这篇文章", title: "讲懂这篇文章", description: "讲清核心概念、公式和结论" },
+                  { const: "总结要点", title: "总结要点", description: "提炼摘要、要点、方法框架" },
+                ],
+              },
+            },
+            required: ["q0"],
+          },
+        });
+        const picked = reply.action === "accept" ? String((reply as { content?: Record<string, unknown> }).content?.q0 ?? "") : "";
+        const text = reply.action === "accept" ? `好的，按「${picked}」来。` : reply.action === "decline" ? "你没选，我先大概讲讲。" : "问题取消了。";
+        send({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+        return { stopReason: "end_turn" };
+      }
       const page = /第 (\d+) 页/.exec(promptText(blocks))?.[1] || "1";
       for (const piece of THOUGHT) {
         await wait(220, signal);
