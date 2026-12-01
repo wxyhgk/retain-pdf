@@ -8,12 +8,15 @@ use crate::config::OriginPolicyConfig;
 pub struct AuthRouteDeps<'a> {
     pub api_keys: &'a HashSet<String>,
     pub agent_keys: &'a HashSet<String>,
+    /// 后端自己发的那把（`auth/agent-key`），和 `agent_keys` 一样只能调标了 `agent` 的接口。
+    pub issued_agent_key: &'a crate::config::IssuedAgentKey,
 }
 
 pub fn build_auth_route_deps(state: &AppState) -> AuthRouteDeps<'_> {
     AuthRouteDeps {
         api_keys: &state.config.api_keys,
         agent_keys: &state.config.agent_keys,
+        issued_agent_key: &state.issued_agent_key,
     }
 }
 

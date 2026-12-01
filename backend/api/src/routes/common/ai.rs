@@ -18,7 +18,12 @@ pub fn build_acp_config(state: &AppState) -> AcpConfig {
         listens_on_loopback: config.listens_on_loopback(),
         data_root: config.data_root.clone(),
         python_bin: config.python_bin.clone(),
-        agent_keys: config.agent_keys.clone(),
+        // 交给 agent 的钥匙：配了 RUST_API_AGENT_KEYS 用它，没配用后端自己发的那把（2026-12-01）
+        agent_keys: if config.agent_keys.is_empty() {
+            state.issued_agent_key.current().into_iter().collect()
+        } else {
+            config.agent_keys.clone()
+        },
         api_keys: config.api_keys.clone(),
         backend_url: loopback_base_url(&config.bind_host, config.port),
         local_agents_flag: std::env::var("RUST_API_LOCAL_AGENTS").ok(),

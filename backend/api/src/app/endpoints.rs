@@ -81,7 +81,7 @@ pub enum User {
     Ops,
     /// 只有多用户网站版用（2026-10-16 商业版停了，代码冻结）。
     Multiuser,
-    /// AI agent：`retainpdf mcp` 的工具、拿 AI 专用密钥（`RUST_API_AGENT_KEYS`）的调用方（2026-11-25）。
+    /// AI agent：`retainpdf mcp` 的工具、命令行 `--agent`，拿 AI 专用密钥（后端自己发的 `<数据目录>/auth/agent-key`，或 `RUST_API_AGENT_KEYS`）的调用方（2026-11-25；自己发 2026-12-01）。
     /// 这一类**有运行时效果**：AI 专用密钥只能调登记了 `agent` 的接口，别的 403 `agent_key_not_allowed`
     /// （`auth::enforce_access`）。其余几类只是记录。
     Agent,

@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, jobs, mcp, notes, serve, setup, status, sync};
+use crate::cmd::{agent, backup, books, compact, config, db_snapshot, doctor, jobs, mcp, notes, serve, setup, status, sync};
 use crate::context::Ctx;
 
 #[derive(Parser)]
@@ -25,6 +25,9 @@ struct Cli {
     /// 数据目录(默认:配置里的,或桌面版的)
     #[arg(long, global = true, value_name = "目录")]
     data: Option<PathBuf>,
+    /// 给 AI 用：用 AI 专用密钥调后端（<数据目录>/auth/agent-key），只能做后端放给 AI 的事，不直接改数据目录
+    #[arg(long, global = true)]
+    agent: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -66,8 +69,13 @@ enum Command {
         #[command(subcommand)]
         action: notes::NotesCommand,
     },
-    /// 给 AI agent 用的 MCP 服务（stdio，由 agent 起）：改译文、看页图。密钥用环境变量 RETAINPDF_AGENT_KEY，没有就用本机的
+    /// 给 AI agent 用的 MCP 服务（stdio，由 agent 起）：改译文、看页图。用 AI 专用密钥（RETAINPDF_AGENT_KEY，没有就读 <数据目录>/auth/agent-key）
     Mcp,
+    /// 给 AI agent 用的东西：AI 专用密钥（agent key path|rotate）
+    Agent {
+        #[command(subcommand)]
+        action: agent::AgentCommand,
+    },
     /// 整理书库数据库、把空间还给磁盘（只在后端没开时用；先自动备份）
     Compact(compact::CompactArgs),
     /// 多设备同步
@@ -86,7 +94,7 @@ enum Command {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let data = cli.data.clone();
-    let outcome = Ctx::load(cli.json, cli.data).and_then(|ctx| match cli.command {
+    let outcome = Ctx::load_as(cli.json, cli.data, cli.agent).and_then(|ctx| match cli.command {
         Command::Setup => setup::run(&ctx),
         Command::Config { action } => config::run(&ctx, action),
         Command::Translate(args) => jobs::translate(&ctx, args),
@@ -98,6 +106,7 @@ fn main() -> ExitCode {
         Command::Books { action } => books::run(&ctx, action),
         Command::Notes { action } => notes::run(&ctx, action),
         Command::Mcp => mcp::run(&ctx, data),
+        Command::Agent { action } => agent::run(&ctx, action),
         Command::Compact(args) => compact::run(&ctx, args),
         Command::Sync { action } => sync::run(&ctx, action),
         Command::DbSnapshot { action } => db_snapshot::run(&ctx, action),

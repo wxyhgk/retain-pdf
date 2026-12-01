@@ -21,6 +21,8 @@ mod upload;
 pub use accounts::{AccountsConfig, DeploymentMode, PlatformModels, LOCAL_USERNAME, LOCAL_USER_ID};
 use auth::AuthRuntimeConfig;
 pub use auth::api_key_matches;
+// 后端自己发的 AI 专用密钥（2026-12-01），rust_api 照 `crate::config::IssuedAgentKey` 引。
+pub use crate::agent_key::IssuedAgentKey;
 pub use cleanup::CleanupConfig;
 pub use db::DbConfig;
 pub use job_runner::{JobRunnerConfig, DEFAULT_WORKER_MAX_RUNTIME_SECS, JOB_WORKER_THREAD_STACK_BYTES};

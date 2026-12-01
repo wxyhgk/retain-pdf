@@ -3,6 +3,9 @@
 //! 同一个数据目录同一时间只能有一个程序写:后端开着(`~/.retainpdf/run/backend.json` 记着、
 //! 进程在、数据目录相同、`/health` 应答)时,会改东西的命令都转给后端;后端没开时直接操作
 //! 数据目录;记录说开着却连不上时,会改东西的命令拒绝执行。
+//!
+//! `--agent`(2026-12-01):给 AI 用。调后端用 AI 专用密钥(环境变量 `RETAINPDF_AGENT_KEY`,没有就读数据目录的
+//! `auth/agent-key`,后端第一次启动时生成),只能调后端登记给 AI 的接口;后端没开时不直接改数据目录。
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -15,6 +18,10 @@ use retainpdf_data::db::Db;
 
 pub struct Ctx {
     pub json: bool,
+    /// `--agent`:用 AI 专用密钥调后端,不直接改数据目录。
+    pub agent: bool,
+    /// `--agent` 但找不到钥匙:调后端时再报(看状态之类不调后端的命令照常)。
+    missing_agent_key: bool,
     pub home: ConfigHome,
     pub data_dir: PathBuf,
     pub backend: BackendState,
@@ -95,8 +102,24 @@ fn same_dir(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// AI 专用密钥(给 `retainpdf mcp` 起的、桥传过来的)的环境变量。
+pub const AGENT_KEY_ENV: &str = "RETAINPDF_AGENT_KEY";
+
+/// AI 专用密钥:环境变量 `RETAINPDF_AGENT_KEY` 优先,没有就读数据目录的 `auth/agent-key`。都没有为 None。
+pub fn agent_key(data_dir: &Path) -> Result<Option<String>> {
+    if let Some(key) = std::env::var(AGENT_KEY_ENV).ok().map(|key| key.trim().to_string()).filter(|key| !key.is_empty()) {
+        return Ok(Some(key));
+    }
+    retainpdf_core::agent_key::read_agent_key(data_dir)
+}
+
 impl Ctx {
     pub fn load(json: bool, data: Option<PathBuf>) -> Result<Self> {
+        Self::load_as(json, data, false)
+    }
+
+    /// `agent` 为真时(`--agent`)后端用 AI 专用密钥调;没有这把钥匙就报错。
+    pub fn load_as(json: bool, data: Option<PathBuf>, agent: bool) -> Result<Self> {
         let home = ConfigHome::locate()?;
         let runtime = home.backend_runtime().unwrap_or(None);
         // 数据目录:--data > 配置(环境变量 / 文件)> 正在运行的后端用的 > 桌面版默认。
@@ -105,9 +128,16 @@ impl Ctx {
             .or(configured)
             .or_else(|| runtime.as_ref().map(|r| PathBuf::from(&r.data_dir)))
             .unwrap_or_else(default_data_dir);
+        let mut missing_agent_key = false;
         let backend = match runtime {
             Some(runtime) if same_dir(Path::new(&runtime.data_dir), &data_dir) => {
-                let backend = Backend::new(runtime.clone())?;
+                let mut backend = Backend::new(runtime.clone())?;
+                if agent {
+                    match agent_key(&data_dir)? {
+                        Some(key) => backend = backend.with_api_key(key)?,
+                        None => missing_agent_key = true,
+                    }
+                }
                 if backend.healthy() {
                     BackendState::Running(backend)
                 } else {
@@ -116,7 +146,7 @@ impl Ctx {
             }
             _ => BackendState::Stopped,
         };
-        Ok(Self { json, home, data_dir, backend })
+        Ok(Self { json, agent, missing_agent_key, home, data_dir, backend })
     }
 
     pub fn settings(&self) -> Result<Settings> {
@@ -129,6 +159,9 @@ impl Ctx {
 
     /// 直接打开数据库(会建表、补迁移)。只在后端没开时用来改东西。
     pub fn db(&self) -> Result<Db> {
+        if self.agent {
+            bail!("--agent 不直接改数据目录:这件事要用户自己来(不带 --agent),或者先开后端再经后端做");
+        }
         if !self.db_path().is_file() {
             bail!("{} 里还没有书库(数据库不存在)。先打开一次 RetainPDF,或用 --data 指定数据目录", self.data_dir.display());
         }
@@ -152,7 +185,14 @@ impl Ctx {
     /// 会改东西的命令:后端开着返回它,没开返回 None,连不上报错。
     pub fn writer(&self) -> Result<Option<&Backend>> {
         match &self.backend {
+            BackendState::Running(_) if self.missing_agent_key => bail!(
+                "{} 里还没有 AI 专用密钥:后端第一次启动时生成。请用户重启一次后端(retainpdf serve 或重开 RetainPDF)再试",
+                retainpdf_core::agent_key::agent_key_path(&self.data_dir).display()
+            ),
             BackendState::Running(backend) => Ok(Some(backend)),
+            BackendState::Stopped if self.agent => {
+                bail!("后端没开:--agent 只经后端做事。请用户打开 RetainPDF,或跑 retainpdf serve --detach")
+            }
             BackendState::Stopped => Ok(None),
             BackendState::Unreachable(runtime) => bail!(
                 "后端在运行(进程 {})但连不上 {}。等它启动完成再试,或者先退出 RetainPDF",

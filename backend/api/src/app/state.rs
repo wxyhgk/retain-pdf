@@ -34,6 +34,8 @@ pub struct AppState {
     pub(crate) reader_layout_backfill: Arc<std::sync::Mutex<super::reader_layout_backfill::ReaderLayoutBackfill>>,
     /// AI 控制树的控制会话（2026-11-29）：ACP 桥按连接登记，令牌交给 agent；只在内存里，连接断了作废。
     pub(crate) control_sessions: Arc<crate::services::providers::ControlSessions>,
+    /// 后端自己发的 AI 专用密钥（2026-12-01，数据目录 `auth/agent-key`）：单机模式启动时没有就生成，换了不用重启；多用户模式不发。
+    pub issued_agent_key: Arc<crate::config::IssuedAgentKey>,
 }
 
 pub fn build_state(config: Arc<AppConfig>) -> Result<AppState> {
@@ -82,8 +84,14 @@ pub fn build_state(config: Arc<AppConfig>) -> Result<AppState> {
     if let Some(admin) = accounts.bootstrap_admin().map_err(|error| anyhow::anyhow!("{error}"))? {
         info!("multi-user mode: created the first administrator `{admin}` from RETAIN_BOOTSTRAP_ADMIN_*");
     }
+    let issued_agent_key = if config.accounts.mode.is_multi() {
+        crate::config::IssuedAgentKey::disabled()
+    } else {
+        crate::config::IssuedAgentKey::load_or_create(&config.data_root)?
+    };
     let state = AppState {
         accounts,
+        issued_agent_key: Arc::new(issued_agent_key),
         uploads: Arc::new(UploadService::new(
             db.clone(),
             UploadServiceConfig {

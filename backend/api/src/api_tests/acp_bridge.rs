@@ -156,6 +156,8 @@ async fn builtin_agent_handshake_with_a_book() {
     config.python_bin = python.to_string_lossy().into_owned();
     config.port = 41999;
     let state = build_state(Arc::new(config)).expect("build state");
+    // 后端自己发的 AI 专用密钥（2026-12-01）：没配 RUST_API_AGENT_KEYS 时交给 agent 的是它，不是主密钥
+    let agent_key = state.issued_agent_key.current().expect("单机模式启动时发了 AI 专用密钥");
     let job = JobSnapshot::new("job-ask-book".to_string(), CreateJobInput::default(), vec!["python".into()]);
     state.db.save_job(&job).expect("save job");
 
@@ -181,8 +183,8 @@ async fn builtin_agent_handshake_with_a_book() {
     let env: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(env["job"], "job-ask-book");
     assert_eq!(env["url"], "http://127.0.0.1:41999");
-    // 测试配置没有 AI 专用密钥：用本机主密钥读书
-    assert_eq!(env["key"], "test-key");
+    // 测试配置没配 RUST_API_AGENT_KEYS：用后端自己发的那把读书
+    assert_eq!(env["key"], agent_key.as_str());
     socket.close(None).await.unwrap();
 
     // 不带 job_id：不给读书的东西；后端地址和密钥照给（记忆工具和取上下文不要书，2026-11-26）
@@ -191,7 +193,7 @@ async fn builtin_agent_handshake_with_a_book() {
     let Message::Text(text) = first else { panic!("expected text, got {first:?}") };
     assert_eq!(
         serde_json::from_str::<Value>(&text).unwrap(),
-        json!({"job": "", "doc": "", "url": "http://127.0.0.1:41999", "key": "test-key", "conversation": ""})
+        json!({"job": "", "doc": "", "url": "http://127.0.0.1:41999", "key": agent_key, "conversation": ""})
     );
     socket.close(None).await.unwrap();
 

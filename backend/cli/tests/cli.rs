@@ -31,6 +31,7 @@ impl Sandbox {
             .env("RETAINPDF_HOME", self.home())
             .env_remove("RETAINPDF_TRANSLATION_API_KEY")
             .env_remove("RETAINPDF_DATA_DIR")
+            .env_remove("RETAINPDF_AGENT_KEY")
             .output()
             .unwrap()
     }
@@ -422,4 +423,51 @@ fn books_and_notes_write_through_the_backend() {
         serde_json::json!({"pane": "source", "page": 3, "body": "这里的推导跳了一步", "item_id": "p003-b0002"})
     );
     assert_eq!(body("PATCH", &format!("{book_path}/notes/note-1")), serde_json::json!({"body": "补上了"}));
+}
+
+#[test]
+fn agent_flag_uses_the_issued_key_and_never_touches_the_data_directory() {
+    let sb = Sandbox::new();
+    let stderr = |out: &Output| String::from_utf8_lossy(&out.stderr).to_string();
+
+    // 后端没开：--agent 不直接改数据目录
+    let out = sb.run(&["--agent", "jobs", "list"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("--agent 只经后端"), "{}", stderr(&out));
+    sb.library();
+    let out = sb.run(&["--agent", "backup", "create"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("--agent"), "{}", stderr(&out));
+
+    let backend = FakeBackend::start(|method, path, _| match (method, path) {
+        ("GET", "/health") => envelope(serde_json::json!({"status": "ok"})),
+        ("GET", p) if p.starts_with("/api/v1/jobs") => envelope(serde_json::json!({"items": [], "total": 0})),
+        _ => not_found(&format!("no route {method} {path}")),
+    });
+    sb.point_at(&backend);
+
+    // 后端开着但还没发钥匙（旧后端）：调后端时说清楚；不调后端的照常
+    let out = sb.run(&["--agent", "jobs", "list"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("还没有 AI 专用密钥"), "{}", stderr(&out));
+    assert_eq!(sb.json(&["--agent", "agent", "key", "path"])["exists"], false);
+
+    // 用户换（第一次就是生成）一把；AI 自己不能换
+    assert_eq!(sb.json(&["agent", "key", "rotate"])["rotated"], true);
+    let out = sb.run(&["--agent", "agent", "key", "rotate"]);
+    assert_eq!(out.status.code(), Some(1));
+    let shown = sb.json(&["agent", "key", "path"]);
+    assert_eq!(shown["exists"], true);
+    let key = std::fs::read_to_string(sb.data().join("auth/agent-key")).unwrap().trim().to_string();
+    assert!(key.starts_with("rpa_"));
+    assert!(!serde_json::to_string(&shown).unwrap().contains(&key), "不打印钥匙");
+
+    // --agent 用这把钥匙；不带用 backend.json 的主密钥
+    sb.json(&["--agent", "jobs", "list"]);
+    sb.json(&["jobs", "list"]);
+    let heads = backend.heads.lock().unwrap().clone();
+    let jobs: Vec<&String> = heads.iter().filter(|head| head.starts_with("get /api/v1/jobs")).collect();
+    assert_eq!(jobs.len(), 2, "{heads:?}");
+    assert!(jobs[0].contains(&format!("x-api-key: {}", key.to_ascii_lowercase())), "{}", jobs[0]);
+    assert!(jobs[1].contains("x-api-key: local-key"), "{}", jobs[1]);
 }

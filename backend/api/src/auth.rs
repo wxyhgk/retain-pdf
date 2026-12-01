@@ -63,7 +63,7 @@ fn api_key_kind(deps: AuthRouteDeps<'_>, request: &Request<Body>) -> Option<KeyK
         .or(from_query.as_deref())
         .map(str::trim)
         .filter(|value| !value.is_empty())?;
-    if crate::config::api_key_matches(deps.agent_keys, key) {
+    if crate::config::api_key_matches(deps.agent_keys, key) || deps.issued_agent_key.matches(key) {
         Some(KeyKind::Agent)
     } else if crate::config::api_key_matches(deps.api_keys, key) {
         Some(KeyKind::Main)

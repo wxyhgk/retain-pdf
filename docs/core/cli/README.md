@@ -87,10 +87,11 @@ retainpdf books export [--document <书编号>]...
                                     把书库导出成给 AI 读的 Markdown 文件夹（<数据目录>/books/），只有后端开着时能用；
                                     格式见 docs/api/13-书库/05-书文件夹.md
 retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由 agent 当子进程起），见下面「MCP 服务」
+retainpdf agent key path|rotate     AI 专用密钥在哪（不打印钥匙）、换一把（旧的马上作废），见下面「给 AI 用：`--agent`」
 ```
 
 全局参数：`--json`（输出 JSON 给脚本）、`--data <目录>`（数据目录，默认依次取配置、正在运行的后端、
-桌面版的默认位置）。
+桌面版的默认位置）、`--agent`（给 AI 用，见下面）。
 
 开发用、帮助里不列的：`retainpdf db-snapshot dump --db <库的副本> --out <文件>` 和 `retainpdf db-snapshot diff <前> <后> [--ignore …]`，
 数据库改表结构前后比对读出来的东西，见 [数据库贡献指南](../contributing/database.md)。
@@ -129,6 +130,24 @@ retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由
 - **改设置**：用已有的 `retainpdf config set`（直接写 `~/.retainpdf/`，桌面版下次读设置就是新的），不另做 `settings` 命令。
 - **下载**：文件名 `<任务编号>-<名字>`（`translated.pdf`、`side-by-side.pdf`、`translated.docx`、`ocr.md`、`all.zip`），先写 `.part` 再改名。
   `--no-watermark` 对 PDF、Word 加 `?watermark=0`。
+
+## 给 AI 用：`--agent`、`retainpdf agent key`
+
+2026-12-01 起（方案第 3 步前半）。
+
+- **钥匙哪来**：后端（单机模式）第一次启动时生成一把 AI 专用密钥，存在 `<数据目录>/auth/agent-key`（目录 0700、文件 0600），
+  不进 `~/.retainpdf/credentials.toml`、不进 agent 的配置文件。后端的环境变量 `RUST_API_AGENT_KEYS` 照旧也认。
+- **`--agent`**：命令行用这把钥匙调后端（环境变量 `RETAINPDF_AGENT_KEY` 有值时用它）。
+  - 只能调后端登记给 AI 的接口（[接口目录](../../api/00-接口目录.md)「谁在用」写了 `agent` 的），别的回 403 `agent_key_not_allowed`；
+  - 后端没开时不直接改数据目录（`backup`、`compact`、`sync` 这类直接操作数据库的都拒），报「后端没开」，让用户开 RetainPDF 或 `retainpdf serve --detach`；
+  - 后端开着但还没有钥匙文件（后端是旧版本）：调后端时报「还没有 AI 专用密钥」，重启一次后端就有了。
+- **现在放给 AI 的**：任务列表、详情、取消、失败原因、下载结果；上传；书库的列书、看书、检索、改书名和阅读状态、标签；笔记的读写删（删是进回收站）；
+  以前就有的读书、页图、改译文、控制树、记忆。**交翻译（`POST /documents/{书}/translate`）和续跑（`POST /jobs/{job_id}/actions/resume`）要花钱，
+  等按页额度做好（第 3 步后半）再放**，现在 `retainpdf --agent translate` 回 403。删任务、删书、恢复备份、同步、管理员接口不给。
+- **`retainpdf agent key path`**：钥匙文件在哪、有没有（`--json` 是 `{path, exists}`），不打印钥匙。
+- **`retainpdf agent key rotate`**：换一把，旧的马上作废。后端每次认钥匙时看一眼文件（修改时间、长度、inode）变没变，变了重读，不用重启；
+  文件删了这把钥匙就没了，下次启动再生成。正在进行的阅读页提问对话拿的是旧钥匙，新开一次就好。带 `--agent` 时拒绝（要用户自己换）。
+- **不是安全边界**：能跑 shell 的 AI 和用户是同一个系统用户，读得到本机主密钥（`run/backend.json`）。这把钥匙是给守规矩的 AI 记账、收窄用的。
 
 ## 不开桌面版也起后端：`retainpdf serve`
 
@@ -174,8 +193,8 @@ stdio、每行一条 JSON-RPC 2.0 消息，不开端口；协议版本 2025-06-1
 | `revise_translation` | `job_id`、`item_id`（照抄锚点）、`new_text`、`expected_old_text`（读到的那句译文）、`reason` | `PATCH /jobs/{job_id}/translations/{item_id}`，`source: "agent"`，带 `expected_translated_text`。期间被改过（409 `text_mismatch`）、没过检查、任务在跑时不写，把原因和当前译文 / 问题清单写进结果 |
 | `view_page` | `side`：`source` 给 `document_id` + 书的页码 `page`；`translated` 给 `job_id` + 锚点的 `item_id`（按 `pNNN` 取页）或任务自己的页号 `page`；`width` 240～1600，默认 1000 | 取页图（JPEG），作为图片返回 |
 
-- **密钥**：环境变量 `RETAINPDF_AGENT_KEY`（AI 专用密钥，后端配 `RUST_API_AGENT_KEYS`）优先，没有就用 `run/backend.json` 里的
-  本机密钥。用 AI 专用密钥时只能调登记表里写了 `agent` 的接口，改译文只能记成 `agent`。
+- **密钥**：AI 专用密钥——环境变量 `RETAINPDF_AGENT_KEY`（阅读页提问时桥传的）优先，没有就读 `<数据目录>/auth/agent-key`（后端自己发的，2026-12-01）；
+  都没有（后端还是旧版本）才用 `run/backend.json` 里的本机密钥。用 AI 专用密钥时只能调登记表里写了 `agent` 的接口，改译文只能记成 `agent`。
 - **后端没开**：照样启动、照样列工具，调工具时回「RetainPDF 没开」；每次调工具都重新找后端，中途打开 RetainPDF 也能用上。
 - 改译文要用户确认：MCP 的工具注解标了不是只读；Claude Code 默认每次调都会问。桌面版 AI 面板对它弹确认（第 4 步）。
 - 接到 Claude Code：`claude mcp add retainpdf -- retainpdf mcp`，再在书文件夹里打开 Claude Code。
