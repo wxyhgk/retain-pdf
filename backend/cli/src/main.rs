@@ -5,6 +5,7 @@
 
 mod cmd;
 mod context;
+mod launch;
 mod ui;
 
 use std::path::PathBuf;
@@ -12,7 +13,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, jobs, mcp, notes, setup, status, sync};
+use crate::cmd::{backup, books, compact, config, db_snapshot, doctor, jobs, mcp, notes, serve, setup, status, sync};
 use crate::context::Ctx;
 
 #[derive(Parser)]
@@ -44,6 +45,8 @@ enum Command {
         #[command(subcommand)]
         action: jobs::JobsCommand,
     },
+    /// 不开桌面版也起后端：前台跑，或 --detach 转到后台；serve status|stop|logs
+    Serve(serve::ServeArgs),
     /// 后端、数据目录、书库、同步、备份的概况
     Status,
     /// 检查环境哪里不对
@@ -88,6 +91,7 @@ fn main() -> ExitCode {
         Command::Config { action } => config::run(&ctx, action),
         Command::Translate(args) => jobs::translate(&ctx, args),
         Command::Jobs { action } => jobs::run(&ctx, action),
+        Command::Serve(args) => serve::run(&ctx, args),
         Command::Status => status::run(&ctx),
         Command::Doctor => doctor::run(&ctx),
         Command::Backup { action } => backup::run(&ctx, action),
