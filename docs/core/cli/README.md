@@ -65,6 +65,8 @@ retainpdf translate <PDF> [--pages 1-20] [--model …] [--ocr …] [--engine leg
                                     上传、按配置建翻译任务；默认交完就返回任务编号，--wait 等跑完，--out 跑完下载（要后端开着）
 retainpdf jobs list [--status …] [-q …] [--limit N] | show|wait|cancel|resume|failure <任务> | download <任务> [--format …] [--out …]
                                     列任务、看进度、等完成、取消、续跑（别名 retry）、看失败原因、下载结果（要后端开着）
+retainpdf serve [--detach] [--port 41000] [--host 127.0.0.1] [--backend-root <目录>] | serve status|stop [--force]|logs [-f] [-n N]
+                                    不开桌面版也起后端：前台跑（Ctrl-C 停），或 --detach 转到后台（日志 <数据目录>/logs/serve.log）
 retainpdf setup                     一问一答地配置翻译服务商、模型、并发、API Key、OCR；后端开着时当场检测
 retainpdf config show|get|set|unset|keys|path|edit
 retainpdf status                    后端、数据目录、书库、同步、备份的概况
@@ -127,6 +129,37 @@ retainpdf mcp                       给 AI agent 用的 MCP 服务（stdio，由
 - **改设置**：用已有的 `retainpdf config set`（直接写 `~/.retainpdf/`，桌面版下次读设置就是新的），不另做 `settings` 命令。
 - **下载**：文件名 `<任务编号>-<名字>`（`translated.pdf`、`side-by-side.pdf`、`translated.docx`、`ocr.md`、`all.zip`），先写 `.part` 再改名。
   `--no-watermark` 对 PDF、Word 加 `?watermark=0`。
+
+## 不开桌面版也起后端：`retainpdf serve`
+
+2026-11-30 起（方案 [命令行和接口给 AI 用](../../ops/planning/ai-data-access/20261130-命令行和接口给AI用.md) 第 2 步）。
+
+- **认布局**（`backend/cli/src/launch.rs`）：
+  - **安装包**：命令行在桌面版的 `Resources/backend/bin/retainpdf`（「设置 → 更新 → 安装命令行工具」链出去的就是它），旁边是 `rust_api`、`retain-jobsd`、
+    `retainpdf-pipeline`，上一层有自带的 Python、Typst、字体、流水线脚本；Node 用桌面版自己的 Electron（`Contents/MacOS/RetainPDF`）。
+  - **源码检出**：命令行在 `target/<debug|release>/`，Python 是 `backend/.venv`（`UV_PROJECT_ENVIRONMENT` 能指别处），要先
+    `cargo build -p retainpdf-api -p retainpdf-runnerd`。
+  - `--backend-root` 直接指定（安装包的 `Resources/backend` 或源码的 `backend/`）。
+- **环境变量**照桌面版的 `frontend/desktop/src/main/backend-env.js`（安装包）和 `ops/development/dev_stack.py`（源码）拼，改一边对着改另一边；
+  `[backend]` 里的同时任务数、同步间隔、备份间隔作为默认值（环境变量里已经给了的不盖），同桌面版。任务在进程里跑（同桌面版，不起单独的 jobsd）。
+- **密钥和端口**：用桌面版的本机密钥 `retain-pdf-desktop` 和端口 41000 / 42000 / 41002（`--port` 换了，另两个跟着 +1000 / +2）。
+  默认只听本机；`--host` 给别的地址时要用环境变量 `RUST_API_KEYS` 给一把自己的（至少 16 个字符）。
+- **一个数据目录一个后端**：已经有后端在跑（`run/backend.json` 记着、`/health` 应答）就报出来，不起第二个；端口被占（多半是桌面版开着）也报。
+- **`--detach`**：自己一个进程组（关掉终端不带走它），日志追加到 `<数据目录>/logs/serve.log`，等后端写好运行记录、`/health` 应答再返回
+  （最多 180 秒；没起来就退出的，打出日志最后 30 行）。`--json` 输出 `{pid, api_base, data_dir, log, layout}`。
+- **`serve stop`**：有排队或在跑的任务时不停，除非 `--force`；发 SIGTERM（Windows 是 `taskkill /T`），最多等 90 秒，`--force` 到时还在就硬停。
+- **`serve status`**：在跑退出码 0，没在跑 3。
+- 和方案不同：方案写的是单独的 `retainpdf-launch` 包，先放在命令行里（`launch.rs`），桌面版要直接调时再说。
+
+### 桌面版接 `serve` 起的后端（交给前端）
+
+桌面版现在只在开发时（或设了 `RETAINPDF_DESKTOP_ALLOW_EXTERNAL_BACKEND=1`）复用已经开着的后端（`frontend/desktop/src/main/plugins/backend.js`
+的 `canReuseExistingBackend`）；打包版遇到 41000 被占会换端口另起一个，同一个数据目录就有两个后端在写。要做到「`serve` 起的后端，桌面版直接接上；
+从托盘退出只关界面、后端和任务接着跑」，前端改：
+
+- 打包版也复用：`~/.retainpdf/run/backend.json` 记着的后端进程在、数据目录和桌面版要用的相同、`/health` 应答、用 `retain-pdf-desktop` 调 `GET /jobs` 能过，
+  就直接用它（端口照记录里的 `api_base`），不另起；
+- 这种「接上的」后端退出桌面版时不停（`backend.js` 已经只停自己起的子进程）。
 
 ## MCP 服务：`retainpdf mcp`
 

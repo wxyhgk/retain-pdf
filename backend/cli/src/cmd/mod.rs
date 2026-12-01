@@ -7,6 +7,7 @@ pub mod doctor;
 pub mod jobs;
 pub mod mcp;
 pub mod notes;
+pub mod serve;
 pub mod setup;
 pub mod shared;
 pub mod status;
