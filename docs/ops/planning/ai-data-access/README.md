@@ -10,3 +10,4 @@ RetainPDF 自己的 AI 要加回来，先定 AI 怎么拿到书的数据。按�
 | 2026-11-25 | [retainpdf mcp](./20261125-retainpdf-mcp.md) | 第 3 步之三：命令行 stdio MCP 服务，两个工具 `revise_translation`（带旧译文、记成 agent）、`view_page`（原文页 / 译文页）；密钥 `RETAINPDF_AGENT_KEY` 优先 |
 | 2026-11-30 | [命令行和接口给 AI 用、后台运行](./20261130-命令行和接口给AI用.md) | 方案：AI 经命令行（`--json`、固定退出码）或 MCP 能交翻译、查进度、取结果、管任务、管书库、改设置；分五步——命令行包现有接口（加 `Idempotency-Key`）、`retainpdf serve` 不开桌面版也能跑、后端自己发 AI 密钥和按页额度（超了 `awaiting_approval` 等用户同意）、控制树认 AI 密钥并加任务和书库节点、`retainpdf agent install` 装 skills 和 MCP |
 | 2026-11-30 | [用户定：命令行和接口给 AI 用](./20261130-用户定：命令行和接口给AI用.md) | 四种后台运行都要（serve、交了不用守、关窗口接着跑、MCP 和 skills）；AI 四类事都能做；额度超了再问；skills 随命令行一键装；后端自己发 AI 密钥 |
+| 2026-12-02 | [用户定：AI 超额的任务挂起](./20261202-用户定：AI超额的任务挂起.md) | 不加 `awaiting_approval` 状态：任务照建、仍是 `queued`，加 `hold` 字段、调度跳过，同意接口清掉开跑；额度放 `config.toml` 的 `[agent]`（每天 200、单个 100），记账新表 `agent_submissions` |
