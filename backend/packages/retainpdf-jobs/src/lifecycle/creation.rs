@@ -1,3 +1,5 @@
+#[path = "creation/agent_quota.rs"]
+mod agent_quota;
 #[path = "creation/dev_defaults.rs"]
 mod dev_defaults;
 #[path = "creation/job_builders.rs"]
@@ -9,9 +11,12 @@ mod prepare;
 #[path = "creation/submit.rs"]
 mod submit;
 
+pub use agent_quota::{AgentQuota, HOLD_DAILY_PAGES, HOLD_JOB_MAX_PAGES};
+pub(crate) use agent_quota::{job_hold, job_holds};
 pub use dev_defaults::with_dev_translation_defaults;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use dev_defaults::{carry_dev_defaults_override, DevDefaultsGuard, DevTranslationDefaults};
-pub use submit::{reject_client_job_id, relaunch_in_place, submit_job, NewJob, RunFence};
+pub(crate) use submit::approve_held_job;
+pub use submit::{reject_client_job_id, relaunch_in_place, submit_job, NewJob, RunFence, JOB_NOT_HELD};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use job_builders::{build_ocr_job_snapshot, build_translation_job_snapshot};

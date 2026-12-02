@@ -49,6 +49,11 @@ provider = "paddle"
 # [backend]
 # data_dir = "~/RetainPDF"     # 不写用桌面版的默认位置
 # max_running_jobs = 2
+
+# [agent]
+# AI(用 AI 专用密钥,命令行 --agent / MCP)交翻译的页数额度,超了任务挂起等你同意;0 不限
+# daily_pages = 200
+# job_max_pages = 100
 "#;
 
 const CREDENTIALS_TEMPLATE: &str = r#"# RetainPDF 的接口密钥(明文,只有本人可读)。用 `retainpdf setup` 或

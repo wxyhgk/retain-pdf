@@ -169,6 +169,10 @@ impl ConfigHome {
                 "sync_interval_secs": settings.sync_interval_secs,
                 "backup_interval_hours": settings.backup_interval_hours,
             },
+            "agent": {
+                "daily_pages": settings.agent_daily_pages,
+                "job_max_pages": settings.agent_job_max_pages,
+            },
             "sources": sources,
         }))
     }

@@ -54,6 +54,7 @@
 - [阶段操作总览](06-阶段操作/01-stage-actions.md)：契约 `job-actions.v1`（能做哪些操作、续跑、取消、重试、OCR 歧义处理）
 - [阶段重试](06-阶段操作/02-retry-stage.md)
 - [续跑、取消与 OCR 歧义处理](06-阶段操作/03-续跑取消与OCR歧义.md)
+- [AI 交的任务：按页额度、挂起和同意](06-阶段操作/04-AI交的任务挂起和同意.md)（2026-12-02，`hold`、`POST …/actions/approve`）
 - [下载总览](07-产物下载/01-下载总览.md)
 - [失败结构](08-调试诊断/01-失败结构.md)：契约 `job-reports.v1`（失败原因、质量体检卡和清单、翻译诊断）
 - [Translation Debug API](08-调试诊断/02-translation-debug.md)

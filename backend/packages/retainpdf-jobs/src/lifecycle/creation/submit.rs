@@ -8,7 +8,7 @@
 //! 3. 数据目录所在磁盘剩余空间低于下限就 503（`reason` 是 `insufficient_storage`），排队任务已经满了就 429
 //!    （`reason` 是 `queue_full`），再按 workflow 校验参数、建任务；
 //! 4. 明文 key 导入凭据库换成引用，加使用锁，锁到落库之后；
-//! 5. 落库（多用户模式按页预扣）、归到书下、发射。
+//! 5. 落库（多用户模式按页预扣；AI 专用密钥交的按 AI 额度记账，超了挂起不发射，见 `agent_quota.rs`）、归到书下、发射。
 //!
 //! 续跑、重试阶段从源任务派生新任务（[`NewJob::derived_run_of`]）：源任务已经有一个排队中 / 运行中的派生任务时
 //! 409 `derived_job_active`（`error.details.active_job_id` 是那个任务），防双击、网络重试建出两个要花钱的任务。
@@ -321,9 +321,28 @@ fn persist_and_launch(
     let previous_pdf_move = matches!(persist, Persist::InPlace(_))
         .then(|| plan_previous_output_pdf_move(&mut job, deps.data_root, deps.output_root))
         .flatten();
+    // AI 交的新任务：算好页数、挂不挂，先记账再落库（挂起的任务一落库，别处拉起排队任务时就看得到它挂着）。
+    let agent_row = match (&deps.agent_quota, &persist) {
+        (Some(quota), Persist::New { .. }) => {
+            let row = super::agent_quota::plan(deps.db, quota, &job)?;
+            deps.db
+                .record_agent_submission(&row)
+                .map_err(|error| AppError::internal(format!("agent quota storage failed: {error:#}")))?;
+            Some(row)
+        }
+        _ => None,
+    };
+    let held = agent_row.as_ref().is_some_and(|row| row.hold_reason.is_some());
     // 预扣放在落库之前：余额不够就不留下任务行。原地重跑也经过这里（只重新渲染不计费，
     // 规则见 accounts::page_quota）。
-    let reserved = deps.page_quota && retainpdf_accounts::reserve_for_job(deps.db, &job)?;
+    let reserved = match deps.page_quota.then(|| retainpdf_accounts::reserve_for_job(deps.db, &job)) {
+        Some(Err(error)) => {
+            forget_agent_row(deps, agent_row.as_ref());
+            return Err(error);
+        }
+        Some(Ok(reserved)) => reserved,
+        None => false,
+    };
     // 落库同时把运行代次加一：此后上一次运行遗留的 driver（取消后还在收尾的、成功后还在善后的）
     // 写不进这一次运行的行，也占不住这一次的发射。
     let persisted = match persist {
@@ -363,6 +382,7 @@ fn persist_and_launch(
             if reserved {
                 retainpdf_accounts::release_for_job(deps.db, &job.job_id);
             }
+            forget_agent_row(deps, agent_row.as_ref());
             return Err(error);
         }
     }
@@ -376,9 +396,43 @@ fn persist_and_launch(
         }
     }
     link_new_job_to_document(deps.db, &job, derived_from, version);
+    if held {
+        tracing::info!("job {}: submitted by the agent key over its page quota; held until the user approves", job.job_id);
+    } else {
+        deps.runtime.launch(job.job_id.clone());
+    }
+    Ok(job)
+}
+
+/// 任务没建成：删掉先记的 AI 记账行（删不掉只是那一行留着，任务不在就不计入当天合计）。
+fn forget_agent_row(deps: &JobLaunchDeps<'_>, row: Option<&retainpdf_data::db::AgentSubmission>) {
+    if let Some(row) = row {
+        if let Err(error) = deps.db.forget_agent_submission(&row.job_id) {
+            tracing::warn!("job {}: could not drop the agent quota row: {error:#}", row.job_id);
+        }
+    }
+}
+
+/// 用户同意 AI 交的、挂着的任务开跑（`POST /jobs/{job_id}/actions/approve`）。只有排队中、挂着的才行：
+/// 别的请求先同意了、或者任务已经取消了，409 `job_not_held`。
+pub fn approve_held_job(deps: &JobLaunchDeps<'_>, job_id: &str) -> Result<JobSnapshot, AppError> {
+    let job = retainpdf_api_base::job_loading::load_job_or_404(deps.db, job_id)?;
+    let storage = |error: anyhow::Error| AppError::internal(format!("agent quota storage failed: {error:#}"));
+    if job.status != JobStatusKind::Queued
+        || !deps.db.approve_agent_submission(job_id, &retainpdf_core::models::domain::now_iso()).map_err(storage)?
+    {
+        return Err(AppError::conflict_because(
+            JOB_NOT_HELD,
+            format!("job {job_id} is not waiting for approval (it may have been approved or canceled already)"),
+        ));
+    }
+    tracing::info!("job {job_id}: the user approved the held agent submission");
     deps.runtime.launch(job.job_id.clone());
     Ok(job)
 }
+
+/// 同意一个没挂着的任务：409 的 `error.details.reason`。
+pub const JOB_NOT_HELD: &str = "job_not_held";
 
 /// 原地重跑的 CAS 没写进去。还在排队 / 在跑：别的请求先开跑了（`job_active`）；
 /// 又是终态但不是读到的那一次：读到的已经过期，刷新再试（`stale_resolution`）。

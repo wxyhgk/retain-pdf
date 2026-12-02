@@ -12,6 +12,7 @@ use crate::models::api::{
     ApiResponse, JobResumePlanView, JobSubmissionView, OcrAmbiguityResolutionRequest,
     OcrAmbiguityResolutionView, RetryStageRequest, RetryStageSubmissionView, StageActionsView,
 };
+use crate::auth::Principal;
 use crate::AppState;
 
 use crate::routes::common::{
@@ -32,13 +33,33 @@ pub async fn get_stage_actions(
 
 pub async fn resume_job(
     State(state): State<AppState>,
+    principal: Principal,
     ApiPath(job_id): ApiPath<String>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Json<ApiResponse<JobSubmissionView>>, AppError> {
     let overrides = parse_rerun_overrides(&body)?;
     run_state_blocking(&state, "job resume", move |state| {
-        resume_job_response(build_jobs_route_deps(state), &headers, &job_id, &overrides)
+        let mut deps = build_jobs_route_deps(state);
+        // AI 专用密钥续跑的：按页额度记账，超了挂起等用户同意（2026-12-02）
+        if principal.is_agent() {
+            deps.jobs = deps.jobs.submitted_by_agent(state.agent_limits.quota());
+        }
+        resume_job_response(deps, &headers, &job_id, &overrides)
+    })
+    .await
+}
+
+/// 同意 AI 交的、超了额度挂着的任务开跑（2026-12-02）。AI 专用密钥调不了（登记表里不写 `agent`）。
+pub async fn approve_job(
+    State(state): State<AppState>,
+    ApiPath(job_id): ApiPath<String>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<JobSubmissionView>>, AppError> {
+    run_state_blocking(&state, "job approve", move |state| {
+        let deps = build_jobs_route_deps(state);
+        let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+        Ok(ok_json(jobs_facade(deps).approve_submission(&base_url, &job_id)?))
     })
     .await
 }

@@ -199,7 +199,7 @@ async fn retry_resume_and_cancel_submissions_match_published_schema() {
     // 续跑（原地重渲染），请求体发 {}。
     let resumed = ok_data(&state, "POST", &uri("resume"), Some(json!({}))).await;
     assert_definition(&resumed, &contract, "JobSubmissionView", "resume");
-    assert_object_keys_allowing_absent(&resumed, &contract, "JobSubmissionView", "resume", &["sibling_job_ids"]);
+    assert_object_keys_allowing_absent(&resumed, &contract, "JobSubmissionView", "resume", &["sibling_job_ids", "hold"]);
     assert_eq!(object_keys(&resumed, "resume"), required_keys(&contract, "JobSubmissionView"), "没拆任务时没有 sibling_job_ids");
     assert_eq!(resumed["job_id"], job_id, "能原地重渲染时续跑的就是原任务");
     assert_exact(&resumed["stages"], &contract, "JobStagesView", "resume.stages");

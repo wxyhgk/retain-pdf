@@ -50,9 +50,8 @@ async fn agent_key_reaches_only_endpoints_registered_for_agent() {
         ("GET", "/api/v1/credentials"),
         ("DELETE", "/api/v1/documents/doc-x"),
         ("DELETE", "/api/v1/jobs/job-x"),
-        // 花钱的两条等按页额度（第 3 步后半）
-        ("POST", "/api/v1/documents/doc-x/translate"),
-        ("POST", "/api/v1/jobs/job-x/actions/resume"),
+        // 同意挂着的任务开跑是用户的事
+        ("POST", "/api/v1/jobs/job-x/actions/approve"),
     ] {
         let (status, body) = call(&state, AGENT_KEY, method, uri, Some(json!({}))).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{method} {uri}: {body}");
@@ -127,4 +126,49 @@ async fn agent_key_revisions_must_be_recorded_as_agent() {
     let (status, body) =
         call(&state, "test-key", "PATCH", uri, Some(json!({"translated_text": "译文", "source": "user"}))).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+}
+
+#[tokio::test]
+async fn agent_key_translations_go_through_the_page_quota_and_only_the_user_approves() {
+    let base = state_with_agent_key("quota");
+    // 种子书 12 页、每天 12 页：第一次照跑，第二次就挂起
+    let state = crate::AppState {
+        agent_limits: crate::app::AgentLimits::Fixed { daily_pages: 12, job_max_pages: 0 },
+        ..base
+    };
+    let document_id = crate::api_tests::library_data::seed_document(&state, b"agent-quota-book");
+    let request = json!({
+        "workflow": "book",
+        "ocr": {"provider": "paddle", "paddle_token": "paddle-test-token", "paddle_api_url": "https://paddle.example.com"},
+        "translation": {"api_key": "sk-test", "model": "deepseek-flash", "base_url": "https://api.deepseek.com/v1"}
+    });
+    let uri = format!("/api/v1/documents/{document_id}/translate");
+
+    let (status, first) = call(&state, AGENT_KEY, "POST", &uri, Some(request.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert!(first["data"].get("hold").is_none(), "{first}");
+
+    let (status, second) = call(&state, AGENT_KEY, "POST", &uri, Some(request.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{second}");
+    assert_eq!(second["data"]["status"], "queued");
+    assert_eq!(second["data"]["hold"]["reason"], "agent_daily_pages", "{second}");
+    let held = second["data"]["job_id"].as_str().unwrap().to_string();
+    let (_, detail) = call(&state, AGENT_KEY, "GET", &format!("/api/v1/jobs/{held}"), None).await;
+    assert_eq!((detail["data"]["hold"]["limit"].as_i64(), detail["data"]["hold"]["used_today"].as_i64()), (Some(12), Some(12)));
+
+    // 用户自己交的不受限、不挂
+    let (status, mine) = call(&state, "test-key", "POST", &uri, Some(request)).await;
+    assert_eq!(status, StatusCode::OK, "{mine}");
+    assert!(mine["data"].get("hold").is_none(), "{mine}");
+
+    // 同意：AI 密钥 403，主密钥放行；再同意 409 job_not_held
+    let approve = format!("/api/v1/jobs/{held}/actions/approve");
+    let (status, body) = call(&state, AGENT_KEY, "POST", &approve, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, body) = call(&state, "test-key", "POST", &approve, None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["data"].get("hold").is_none());
+    let (status, body) = call(&state, "test-key", "POST", &approve, None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["error"]["details"]["reason"], "job_not_held");
 }

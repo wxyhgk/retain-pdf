@@ -525,6 +525,7 @@ export interface JobListItemView {
   detail_path: string;
   detail_url: string;
   failure?: JobFailureBriefView;
+  hold?: JobHoldView;
 }
 /**
  * job_types.rs :: JobStageSnapshotView。前端 adaptJobStageSnapshot / buildStageSnapshot 消费全部字段；lane=main|background。
@@ -660,6 +661,31 @@ export interface JobFailureUpstream {
    * 服务商自己的错误码，原样（数字也写成字符串）：OpenAI error.code（没有时 error.type）、Anthropic error.details.error_code（没有时 error.type）、智谱业务码（1113）、DashScope code、Paddle errorCode / code、MinerU code（-60018）、GLM-OCR error.code。
    */
   code: string | null;
+}
+/**
+ * AI 交的、超了按页额度挂着等用户同意（2026-12-02）；没挂着整个键不出现
+ */
+export interface JobHoldView {
+  /**
+   * agent_job_max_pages：这个任务的页数超了单个任务的上限；agent_daily_pages：加上它当天合计超了
+   */
+  reason: "agent_job_max_pages" | "agent_daily_pages";
+  /**
+   * 这个任务按页算的页数
+   */
+  pages: number;
+  /**
+   * 超的那一项额度（~/.retainpdf/config.toml 的 agent.job_max_pages 或 agent.daily_pages）
+   */
+  limit: number;
+  /**
+   * 交的时候当天已经用了多少页（不含它）
+   */
+  used_today: number;
+  /**
+   * 按后端本地日期算的那一天，YYYY-MM-DD
+   */
+  local_date: string;
 }
 export interface JobListInvocationSummaryView {
   stage_spec_count: number;
@@ -928,6 +954,7 @@ export interface JobSubmissionView {
    * 同一次提交拆出来的其它任务（翻译复用 OCR、页不连续或超出覆盖时按连续段拆）。上面的字段描述第一个任务。只拆出一个任务时整个键不出现。
    */
   sibling_job_ids?: string[];
+  hold?: JobHoldView1;
 }
 export interface JobLinksView {
   self_path: string;
@@ -965,6 +992,31 @@ export interface ActionLinkView1 {
   method: string;
   path: string;
   url: string;
+}
+/**
+ * AI 交的、超了按页额度挂着等用户同意（2026-12-02）；没挂着整个键不出现
+ */
+export interface JobHoldView1 {
+  /**
+   * agent_job_max_pages：这个任务的页数超了单个任务的上限；agent_daily_pages：加上它当天合计超了
+   */
+  reason: "agent_job_max_pages" | "agent_daily_pages";
+  /**
+   * 这个任务按页算的页数
+   */
+  pages: number;
+  /**
+   * 超的那一项额度（~/.retainpdf/config.toml 的 agent.job_max_pages 或 agent.daily_pages）
+   */
+  limit: number;
+  /**
+   * 交的时候当天已经用了多少页（不含它）
+   */
+  used_today: number;
+  /**
+   * 按后端本地日期算的那一天，YYYY-MM-DD
+   */
+  local_date: string;
 }
 /**
  * retainpdf-jobs views/common.rs :: ListDocumentJobsQuery（deny_unknown_fields）。只认 limit、offset：书由地址给定，列表的其它筛选不认。

@@ -63,8 +63,8 @@ paddle_token = "..."         # 每家一个键：<服务商>_token，例如 mine
 retainpdf translate <PDF> [--pages 1-20] [--model …] [--ocr …] [--engine legacy|agent] [--tables] [--no-render]
                     [--wait] [--timeout 秒] [--out <目录>] [--format pdf|bilingual|docx|md|zip]... [--no-watermark] [--idempotency-key 钥匙]
                                     上传、按配置建翻译任务；默认交完就返回任务编号，--wait 等跑完，--out 跑完下载（要后端开着）
-retainpdf jobs list [--status …] [-q …] [--limit N] | show|wait|cancel|resume|failure <任务> | download <任务> [--format …] [--out …]
-                                    列任务、看进度、等完成、取消、续跑（别名 retry）、看失败原因、下载结果（要后端开着）
+retainpdf jobs list [--status …] [-q …] [--limit N] | show|wait|cancel|resume|failure|approve <任务> | download <任务> [--format …] [--out …]
+                                    列任务、看进度、等完成、取消、续跑（别名 retry）、看失败原因、同意 AI 交的挂起任务、下载结果（要后端开着）
 retainpdf serve [--detach] [--port 41000] [--host 127.0.0.1] [--backend-root <目录>] | serve status|stop [--force]|logs [-f] [-n N]
                                     不开桌面版也起后端：前台跑（Ctrl-C 停），或 --detach 转到后台（日志 <数据目录>/logs/serve.log）
 retainpdf setup                     一问一答地配置翻译服务商、模型、并发、API Key、OCR；后端开着时当场检测
@@ -116,7 +116,7 @@ retainpdf agent key path|rotate     AI 专用密钥在哪（不打印钥匙）�
 - **不阻塞**：`translate` 默认交完就返回；`--wait`（或给了 `--out`）才等。
   - `jobs wait` 每 3 秒问一次 `GET /jobs/{job_id}`，进度行写到 stderr。
   - `--timeout` 到了还没完，退出码 3，任务照跑。
-- **退出码**：0 成功；1 出错（任务失败、取消也是 1）；2 检查不通过（`doctor`）；3 等到时限还没完。
+- **退出码**：0 成功；1 出错（任务失败、取消也是 1）；2 检查不通过（`doctor`）；3 等到时限还没完；4 AI 交的任务超了页数额度、挂着等用户同意（2026-12-02）。
 - **`--json`**：
   - `jobs list`、`show`、`cancel`、`resume`、`failure` 输出后端接口的 `data` 原样（契约 `job-status.v1`、`job-actions.v1`、`job-reports.v1`）；
   - `translate` 输出 `{job_id, document_id, upload_id, page_count, status}`，等了再加 `finished`、`job`（任务详情），下载了再加 `files`；
@@ -142,8 +142,11 @@ retainpdf agent key path|rotate     AI 专用密钥在哪（不打印钥匙）�
   - 后端没开时不直接改数据目录（`backup`、`compact`、`sync` 这类直接操作数据库的都拒），报「后端没开」，让用户开 RetainPDF 或 `retainpdf serve --detach`；
   - 后端开着但还没有钥匙文件（后端是旧版本）：调后端时报「还没有 AI 专用密钥」，重启一次后端就有了。
 - **现在放给 AI 的**：任务列表、详情、取消、失败原因、下载结果；上传；书库的列书、看书、检索、改书名和阅读状态、标签；笔记的读写删（删是进回收站）；
-  以前就有的读书、页图、改译文、控制树、记忆。**交翻译（`POST /documents/{书}/translate`）和续跑（`POST /jobs/{job_id}/actions/resume`）要花钱，
-  等按页额度做好（第 3 步后半）再放**，现在 `retainpdf --agent translate` 回 403。删任务、删书、恢复备份、同步、管理员接口不给。
+  以前就有的读书、页图、改译文、控制树、记忆；交翻译和续跑（2026-12-02 起，按页额度，见下面）。删任务、删书、恢复备份、同步、管理员接口、同意挂起的任务不给。
+- **按页额度**（2026-12-02，[AI 交的任务](../../api/06-阶段操作/04-AI交的任务挂起和同意.md)）：`--agent` 交的翻译、续跑按页记账，
+  `agent.job_max_pages`（单个任务，默认 100）、`agent.daily_pages`（每天合计，默认 200）在 `~/.retainpdf/config.toml`，`retainpdf config set agent.daily_pages 300` 改，0 不限。
+  超了任务照建、挂着不开跑：`translate`（带 `--wait` 也不等）、`jobs resume`、`jobs wait` 退出码 **4**，`--json` 多一个 `hold`；
+  `jobs show`、`jobs list` 显示「挂起」和怎么同意。用户 `retainpdf jobs approve <任务>` 同意开跑（带 `--agent` 拒绝），不同意就 `jobs cancel`。
 - **`retainpdf agent key path`**：钥匙文件在哪、有没有（`--json` 是 `{path, exists}`），不打印钥匙。
 - **`retainpdf agent key rotate`**：换一把，旧的马上作废。后端每次认钥匙时看一眼文件（修改时间、长度、inode）变没变，变了重读，不用重启；
   文件删了这把钥匙就没了，下次启动再生成。正在进行的阅读页提问对话拿的是旧钥匙，新开一次就好。带 `--agent` 时拒绝（要用户自己换）。

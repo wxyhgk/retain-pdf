@@ -50,6 +50,10 @@ pub struct Settings {
     pub max_running_jobs: Option<u64>,
     pub sync_interval_secs: Option<u64>,
     pub backup_interval_hours: Option<u64>,
+    /// AI 专用密钥交的翻译每天合计几页(2026-12-02);None 用后端的默认 200,0 不限。
+    pub agent_daily_pages: Option<u64>,
+    /// AI 专用密钥交的单个翻译任务最多几页;None 用后端的默认 100,0 不限。
+    pub agent_job_max_pages: Option<u64>,
     /// 生效值从哪来:键 -> 来源。键见 [`Settings::EFFECTIVE_KEYS`]。
     pub sources: BTreeMap<String, Source>,
 }
@@ -210,6 +214,8 @@ impl Settings {
         let max_running_jobs = r.number("backend.max_running_jobs", "backend.max_running_jobs")?;
         let sync_interval_secs = r.number("backend.sync_interval_secs", "backend.sync_interval_secs")?;
         let backup_interval_hours = r.number("backend.backup_interval_hours", "backend.backup_interval_hours")?;
+        let agent_daily_pages = r.number("agent.daily_pages", "agent.daily_pages")?;
+        let agent_job_max_pages = r.number("agent.job_max_pages", "agent.job_max_pages")?;
         Ok(Self {
             translation,
             translation_batch_size,
@@ -222,6 +228,8 @@ impl Settings {
             max_running_jobs,
             sync_interval_secs,
             backup_interval_hours,
+            agent_daily_pages,
+            agent_job_max_pages,
             sources: r.sources,
         })
     }

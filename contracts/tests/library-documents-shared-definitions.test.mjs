@@ -29,6 +29,7 @@ const FROM_JOB_STATUS = [
   "JobActionsView",
   "JobFailureBriefView",
   "JobFailureUpstream",
+  "JobHoldView",
   "JobLinksView",
   "JobListInvocationSummaryView",
   "JobListItemView",

@@ -1,7 +1,18 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 48
+-- user_version 49
+
+TABLE agent_submissions
+  job_id TEXT PRIMARY KEY#1
+  pages INTEGER NOT NULL
+  local_date TEXT NOT NULL
+  submitted_at TEXT NOT NULL
+  hold_reason TEXT
+  hold_detail TEXT
+  approved_at TEXT
+  INDEX agent_submissions_local_date: CREATE INDEX agent_submissions_local_date ON agent_submissions(local_date)
+  PRIMARY KEY (job_id)
 
 TABLE artifacts
   job_id TEXT PRIMARY KEY#1
@@ -546,6 +557,7 @@ TABLE jobs
   INDEX idx_jobs_updated_at: CREATE INDEX idx_jobs_updated_at ON jobs(updated_at DESC)
   INDEX idx_jobs_upload_id: CREATE INDEX idx_jobs_upload_id ON jobs(upload_id)
   PRIMARY KEY (job_id)
+  TRIGGER agent_submissions_follow_job_delete: CREATE TRIGGER agent_submissions_follow_job_delete AFTER DELETE ON jobs BEGIN DELETE FROM agent_submissions WHERE job_id = OLD.job_id; END
   TRIGGER jobs_inherit_owner: CREATE TRIGGER jobs_inherit_owner AFTER INSERT ON jobs BEGIN UPDATE jobs SET owner_user_id = COALESCE( (SELECT u.owner_user_id FROM uploads u WHERE u.upload_id = NEW.upload_id), (SELECT p.owner_user_id FROM jobs p WHERE p.job_id = CASE WHEN json_valid(NEW.request_json) THEN json_extract(NEW.request_json, '$.source.artifact_job_id') END AND p.job_id <> NEW.job_id), owner_user_id) WHERE job_id = NEW.job_id AND owner_user_id = 'local'; END
   TRIGGER jobs_page_charge_refund: CREATE TRIGGER jobs_page_charge_refund AFTER UPDATE OF status ON jobs WHEN NEW.status IN ('failed', 'canceled') BEGIN INSERT INTO page_ledger (user_id, delta, kind, job_id, note, created_at) SELECT user_id, pages, 'refund', job_id, NEW.status, strftime('%Y-%m-%dT%H:%M:%SZ', 'now') FROM job_page_charges WHERE job_id = NEW.job_id AND status = 'reserved'; UPDATE job_page_charges SET status = 'refunded', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE job_id = NEW.job_id AND status = 'reserved'; END
   TRIGGER jobs_page_charge_refund_on_delete: CREATE TRIGGER jobs_page_charge_refund_on_delete AFTER DELETE ON jobs BEGIN INSERT INTO page_ledger (user_id, delta, kind, job_id, note, created_at) SELECT user_id, pages, 'refund', job_id, 'deleted', strftime('%Y-%m-%dT%H:%M:%SZ', 'now') FROM job_page_charges WHERE job_id = OLD.job_id AND status = 'reserved'; UPDATE job_page_charges SET status = 'refunded', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE job_id = OLD.job_id AND status = 'reserved'; END

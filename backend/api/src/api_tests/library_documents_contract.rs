@@ -377,7 +377,8 @@ async fn document_jobs_translate_and_ocr_views_match_published_schema() {
     )
     .await;
     assert_submission(&translated, &contract, "translate (split)");
-    assert_exact_object_keys(&translated, &contract, "JobSubmissionView", "translate (split)");
+    assert_object_keys_allowing_absent(&translated, &contract, "JobSubmissionView", "translate (split)", &["hold"]);
+    assert!(translated.get("sibling_job_ids").is_some());
     assert_eq!(translated["sibling_job_ids"].as_array().map(Vec::len), Some(1), "{translated}");
 
     let jobs = ok_data(&state, "GET", &format!("/api/v1/documents/{document_id}/jobs?limit=2"), None).await;
@@ -392,7 +393,7 @@ async fn document_jobs_translate_and_ocr_views_match_published_schema() {
     for (index, item) in items.iter().enumerate() {
         let path = format!("jobs.items[{index}]");
         assert_definition(item, &contract, "JobListItemView", &path);
-        assert_object_keys_allowing_absent(item, &contract, "JobListItemView", &path, &["failure"]);
+        assert_object_keys_allowing_absent(item, &contract, "JobListItemView", &path, &["failure", "hold"]);
         assert_exact_object_keys(&item["stages"], &contract, "JobStagesView", &format!("{path}.stages"));
     }
 }
@@ -400,7 +401,7 @@ async fn document_jobs_translate_and_ocr_views_match_published_schema() {
 /// `JobSubmissionView`：只有 `sibling_job_ids` 可以不出现；嵌套的阶段、链接、操作键集合都要对上。
 fn assert_submission(value: &Value, contract: &Value, path: &str) {
     assert_definition(value, contract, "JobSubmissionView", path);
-    assert_object_keys_allowing_absent(value, contract, "JobSubmissionView", path, &["sibling_job_ids"]);
+    assert_object_keys_allowing_absent(value, contract, "JobSubmissionView", path, &["sibling_job_ids", "hold"]);
     assert_exact_object_keys(&value["stages"], contract, "JobStagesView", &format!("{path}.stages"));
     for stage in ["ocr", "translation", "render"] {
         let stage_path = format!("{path}.stages.{stage}");

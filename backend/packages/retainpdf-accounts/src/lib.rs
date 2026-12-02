@@ -545,7 +545,7 @@ pub use api::{
     InviteDetailView, InviteView, NewInvite, PageQuotaView, UserListQuery, UserSortKey,
     UserStatusFilter,
 };
-pub use page_quota::{release_for_job, reserve_for_job};
+pub use page_quota::{billable_pages, release_for_job, reserve_for_job};
 pub use platform_settings::{PlatformSource, SavePlatformSettingsInput};
 pub use platform_settings::api::{
     PlatformSettingsApiDeps, PlatformSettingsView, PlatformTestView, TestPlatformInput,

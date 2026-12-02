@@ -98,6 +98,7 @@ export interface JobSubmissionView {
    * 同一次提交拆出来的其它任务；上面的字段描述第一个任务
    */
   sibling_job_ids?: string[];
+  hold?: JobHoldView;
 }
 export interface JobStagesView {
   ocr: JobStageRuntimeView;
@@ -153,6 +154,31 @@ export interface ActionLinkView {
   method: string;
   path: string;
   url: string;
+}
+/**
+ * AI 交的、超了按页额度挂着等用户同意（2026-12-02）；没挂着整个键不出现
+ */
+export interface JobHoldView {
+  /**
+   * agent_job_max_pages：这个任务的页数超了单个任务的上限；agent_daily_pages：加上它当天合计超了
+   */
+  reason: "agent_job_max_pages" | "agent_daily_pages";
+  /**
+   * 这个任务按页算的页数
+   */
+  pages: number;
+  /**
+   * 超的那一项额度（~/.retainpdf/config.toml 的 agent.job_max_pages 或 agent.daily_pages）
+   */
+  limit: number;
+  /**
+   * 交的时候当天已经用了多少页（不含它）
+   */
+  used_today: number;
+  /**
+   * 按后端本地日期算的那一天，YYYY-MM-DD
+   */
+  local_date: string;
 }
 /**
  * job_types.rs :: OcrAmbiguityResolutionRequest（deny_unknown_fields）。POST actions/resolve-ocr-ambiguity 的请求体。回执字段要哪几个看失败诊断里 ocr_ambiguity.receipt_fields，填了不在里面的字段 400；accept_duplicate_risk 时回执字段都不能填（填了 400）。

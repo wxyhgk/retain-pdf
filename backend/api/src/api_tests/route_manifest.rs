@@ -444,8 +444,12 @@ fn agent_key_endpoints_are_pinned() {
             "POST /api/v1/ai/control/write",
             "POST /api/v1/ai/memories",
             "POST /api/v1/documents/:document_id/notes",
-            // 2026-12-01 命令行 `--agent`：上传、取消。交翻译、续跑要花钱，等按页额度做好再放（第 3 步后半）
+            // 2026-12-02 交翻译：按页额度记账，超了挂起等用户同意（同意接口不给 AI）
+            "POST /api/v1/documents/:document_id/translate",
+            // 2026-12-01 命令行 `--agent`：上传、取消
             "POST /api/v1/jobs/:job_id/actions/cancel",
+            // 2026-12-02 续跑：和交翻译一样按额度
+            "POST /api/v1/jobs/:job_id/actions/resume",
             "POST /api/v1/tags",
             "POST /api/v1/uploads",
             // 改书名、阅读状态（PATCH 只认这两个字段）、打标签
@@ -460,9 +464,8 @@ fn agent_key_endpoints_are_pinned() {
     assert!(!crate::app::endpoints::agent_allowed("DELETE", "/api/v1/jobs/:job_id"));
     assert!(!crate::app::endpoints::agent_allowed("DELETE", "/api/v1/documents/:document_id"));
     assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/jobs"));
-    // 花钱的两条等额度
-    assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/documents/:document_id/translate"));
-    assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/jobs/:job_id/actions/resume"));
+    // 同意挂着的任务开跑是用户的事
+    assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/jobs/:job_id/actions/approve"));
 }
 
 #[test]

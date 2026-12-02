@@ -274,6 +274,7 @@ pub async fn delete_document_route(
 /// 请求体和 `POST /jobs` 一样先收成 JSON 再解析（同样的 `invalid job payload: …` 提示）。
 pub async fn translate_document_route(
     State(state): State<AppState>,
+    principal: Principal,
     headers: HeaderMap,
     ApiPath(document_id): ApiPath<String>,
     ApiJson(payload): ApiJson<Value>,
@@ -281,7 +282,11 @@ pub async fn translate_document_route(
     let request = DocumentJobRequest::from_api_value(payload)?;
     run_state_blocking(&state, "document translation", move |state| {
         let deps = build_library_route_deps(state);
-        let jobs = build_jobs_route_deps(state).jobs;
+        let mut jobs = build_jobs_route_deps(state).jobs;
+        // AI 专用密钥交的：按页额度记账，超了挂起等用户同意（2026-12-02）
+        if principal.is_agent() {
+            jobs = jobs.submitted_by_agent(state.agent_limits.quota());
+        }
         let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
         Ok(ok_json(translate_document_view(
             &deps.library,

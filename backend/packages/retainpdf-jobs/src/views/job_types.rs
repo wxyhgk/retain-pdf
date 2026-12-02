@@ -274,6 +274,9 @@ pub struct JobDetailView {
     pub invocation: Option<InvocationSummaryView>,
     pub translation_request_recovery: Option<TranslationRequestRecoveryView>,
     pub log_tail: Vec<String>,
+    /// AI 交的、超了额度挂着等用户同意（2026-12-02）；没挂着整个键不出现。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<crate::views::JobHoldView>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -768,6 +771,9 @@ pub struct JobListItemView {
     /// 失败时才有。成功/进行中的任务这个字段整个不出现。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<JobFailureBriefView>,
+    /// AI 交的、超了额度挂着等用户同意（2026-12-02）；没挂着整个键不出现。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<crate::views::JobHoldView>,
 }
 
 /// 列表里那份**精简**失败信息。

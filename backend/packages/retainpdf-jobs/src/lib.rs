@@ -60,6 +60,8 @@ pub use lifecycle::launcher::{JobLaunchDeps, VersionLink};
 pub use translations::user_edited_block_count;
 // 对外入口不许带 `runtime.job_id`：书库的建任务入口要在查书、查 OCR 之前先拒（先 400 再 404/409）。
 pub use lifecycle::creation::reject_client_job_id;
+// AI 交的任务按页额度（2026-12-02）
+pub use lifecycle::creation::{AgentQuota, HOLD_DAILY_PAGES, HOLD_JOB_MAX_PAGES, JOB_NOT_HELD};
 pub use lifecycle::managed_credential_gc::cleanup_deleted_job_credentials;
 pub use lifecycle::ocr_artifact_reuse::{reusable_ocr_coverage, validate_ocr_artifact_reuse};
 pub use lifecycle::validation::{
@@ -88,7 +90,7 @@ pub use views::{
     JobDeleteResultView, JobFailureDiagnosticView, JobFilesQuery, JobLinksView, JobListInvocationSummaryView,
     JobListItemView, JobListView, JobProgressView, JobResumePlanView,
     JobStageContractArtifactView, JobStageContractView, JobStageRuntimeView, JobStageSnapshotView, UpstreamWaitView,
-    JobStageStateView, JobStagesView, JobSubmissionView, JobTimestampsView,
+    JobHoldView, JobStageStateView, JobStagesView, JobSubmissionView, JobTimestampsView,
     LAST_REFINE_ESCALATED_LIMIT, LastRefineView, LayoutDocxQuery, ListDocumentJobsQuery,
     ListJobEventsQuery, ListJobEventsStart, ListJobsQuery, ListTranslationItemsQuery,
     LiveTranslationCommitEventView, LiveTranslationEventsQuery, LiveTranslationItemView,

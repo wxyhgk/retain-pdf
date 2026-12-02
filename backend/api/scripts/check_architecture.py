@@ -497,6 +497,8 @@ def check_jobs_route_deps_dedup(errors: list[str]) -> None:
             "retry_stage_response",
             "resolve_ocr_ambiguity",
             "resolve_ocr_ambiguity_response",
+            # 同意 AI 交的、超了额度挂着的任务开跑（2026-12-02）：要发射任务，用完整门面。
+            "approve_job",
         },
         # 边翻边看的版面和单页读的是运行中的状态，要完整门面。
         Path("src/routes/jobs/progress"): {
