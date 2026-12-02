@@ -285,7 +285,9 @@ fn registry_agents_are_detected_on_path_with_their_fixed_args_and_env() {
     assert_eq!(&ids[..5], ["retainpdf", "retainpdf-pi", "pi-acp", "qwen-code", "factory-droid"], "{ids:?}");
     assert_eq!(agents[3].launch.as_deref(), Some("qwen --acp --experimental-skills"));
     let first_missing = agents.iter().skip(2).position(|agent| !agent.available).unwrap() + 2;
-    assert_eq!(agents[first_missing].id, "claude-code");
+    // 没装的按推荐顺序，OpenCode 排第一（2026-12-02）
+    assert_eq!(agents[first_missing].id, "opencode");
+    assert_eq!(agents[first_missing + 1].id, "claude-code");
     assert!(agents[first_missing..].iter().all(|agent| !agent.available));
 }
 

@@ -27,7 +27,8 @@
       "transport": "json",
       "output": "AgentView",
       "rust_view": "AgentView",
-      "note": "2026-11-26 加：把本机 agent 装进后端自己的安装目录，后台装，马上返回这个 agent 现在的样子。开始装了或正在装回 202（install_status.state 是 installing），安装目录里已经是快照的版本回 200（installed）；之后轮询 GET /ai/agents 看 install_status。没有请求体。闸门同本机 agent：多用户、后端不只在本机监听、Host 不是本机地址或经过代理 403；不认识的 agent 404；自带的 400；后端不能代装（只有 uv 包、压缩包没 sha256、找不到 npm……）409，error.details.reason 是 agent_not_installable，message 是原因。调用方还没接（桌面版、阅读页的提问窗）。"
+      "client_name": "installAiAgent",
+      "note": "2026-11-26 加：把本机 agent 装进后端自己的安装目录，后台装，马上返回这个 agent 现在的样子。开始装了或正在装回 202（install_status.state 是 installing），安装目录里已经是快照的版本回 200（installed）；之后轮询 GET /ai/agents 看 install_status。没有请求体。闸门同本机 agent：多用户、后端不只在本机监听、Host 不是本机地址或经过代理 403；不认识的 agent 404；自带的 400；后端不能代装（只有 uv 包、压缩包没 sha256、找不到 npm……）409，error.details.reason 是 agent_not_installable，message 是原因。2026-12-02 起阅读页的提问窗调（没装但能代装的 agent 给「装上」按钮）。"
     }
   ],
   "definitions": {
