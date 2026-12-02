@@ -185,6 +185,7 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       attachRequest={attachRequest}
       contextOffer={contextOffer}
       focusMessage={focusMessage}
+      renewSession={ask.compacted}
     />
     {memories ? <ReaderMemoryPanel port={memories} glossaries={port.glossaries} documentId={book.documentId} open={memoryOpen} onOpenChange={setMemoryOpen} /> : null}
     </>

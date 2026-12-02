@@ -1,6 +1,18 @@
 // 宿主要窗口滚到某一条消息（阅读页：点书页上的「?」，滚到主对话里当时那一问，2026-11-29）：滚到中间，闪一下（data-ask-flash）。
-// 窗口可能刚换了一批消息（往前读了几页、重画），找不到就每帧再找，最多 1.5 秒。
+// 窗口可能刚换了一批消息（往前读了几页、重画），找不到就每帧再找，最多 1.5 秒。问题目录（question-index.tsx）点一问也走这里。
 import { useEffect, type RefObject } from "react";
+
+/** 找到就滚过去、闪一下，返回 true；还没画出来返回 false。 */
+export function scrollToMessage(root: HTMLElement | null, id: string): boolean {
+  const node = root?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+  if (!node) return false;
+  node.scrollIntoView({ block: "center", behavior: "smooth" });
+  node.removeAttribute("data-ask-flash");
+  void node.offsetWidth;
+  node.setAttribute("data-ask-flash", "");
+  window.setTimeout(() => node.removeAttribute("data-ask-flash"), 1800);
+  return true;
+}
 
 export function useFocusMessage(root: RefObject<HTMLElement | null>, focus: { id: string; serial: number } | null | undefined): void {
   const id = focus?.id;
@@ -8,24 +20,11 @@ export function useFocusMessage(root: RefObject<HTMLElement | null>, focus: { id
   useEffect(() => {
     if (!id) return;
     let frame = 0;
-    let flash = 0;
     const until = performance.now() + 1500;
     const find = () => {
-      const node = root.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
-      if (!node) {
-        if (performance.now() < until) frame = requestAnimationFrame(find);
-        return;
-      }
-      node.scrollIntoView({ block: "center", behavior: "smooth" });
-      node.removeAttribute("data-ask-flash");
-      void node.offsetWidth;
-      node.setAttribute("data-ask-flash", "");
-      flash = window.setTimeout(() => node.removeAttribute("data-ask-flash"), 1800);
+      if (!scrollToMessage(root.current, id) && performance.now() < until) frame = requestAnimationFrame(find);
     };
     frame = requestAnimationFrame(find);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(flash);
-    };
+    return () => cancelAnimationFrame(frame);
   }, [root, id, serial]);
 }

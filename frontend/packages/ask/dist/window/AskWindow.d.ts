@@ -80,6 +80,7 @@ export type AskWindowProps = {
         id: string;
         serial: number;
     } | null;
+    renewSession?: number;
     /** 输入框那一行宿主加的「带上……」按钮（阅读页：带上这一页的截图）。 */
     attachTools?: readonly AskAttachTool[];
     /** 宿主从外面塞进来的附件（框选截图）：id 变了就加进输入框。 */

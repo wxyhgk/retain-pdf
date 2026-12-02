@@ -1,7 +1,7 @@
 import { jsxs as _, jsx as g } from "react/jsx-runtime";
 import { useEffect as Y, useRef as T, useState as z, useMemo as $e } from "react";
 import { Search as Ee, ChevronUp as Le, ChevronDown as Ue, ListTree as Ne } from "lucide-react";
-import { f as be, l as he, m as se, g as oe, h as fe, u as De } from "./ReaderApp-BSWydkV-.js";
+import { f as be, l as he, m as se, g as oe, h as fe, u as De } from "./ReaderApp-DdsmobWk.js";
 import { e as me, m as xe, a as we } from "./markdown-math-B8jhIfTG.js";
 import { n as ze } from "./markdown-payload-kK3ewW_I.js";
 import { r as Pe, b as Te } from "./reader-blocks-DasBcCfQ.js";
@@ -801,4 +801,4 @@ export {
   Ve as isProtectedMarkdownAssetUrl,
   ge as startMarkdownImageLoading
 };
-//# sourceMappingURL=ReaderMarkdownPanel-DrXu8HeD.js.map
+//# sourceMappingURL=ReaderMarkdownPanel-jJNJOlH1.js.map

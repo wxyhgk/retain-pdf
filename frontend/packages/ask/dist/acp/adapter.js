@@ -44,6 +44,8 @@ export function createAcpChatAdapter(options) {
     let onUpdate = null;
     // 这个会话已经带过之前聊过什么（新会话的第一问带一次）。
     let sentHistory = false;
+    // 主对话压缩了（renew）：下一问换新会话，只带压缩后的前文（摘要 + 最近几轮），不再让 agent 自己攒着整段来回。
+    let renewing = false;
     // 最近答完的一轮：用了哪个出处、哪个会话、记下了哪些记忆（窗口交给宿主存）。
     let lastRun = { context: null, memoryIds: [] };
     // 对话里现在这条路上的消息编号（问 + 答）：这一问落在已有的位置上，就是改了那条问。
@@ -129,7 +131,7 @@ export function createAcpChatAdapter(options) {
             const lastIndex = messages.map((message) => message.role).lastIndexOf("user");
             const last = lastIndex >= 0 ? messages[lastIndex] : undefined;
             // 新开的、还没发过问的会话（换了模型马上重开的）第一问自己带前文，不用再关掉重开。
-            if (session && sentHistory && lastIndex !== sessionSeen) {
+            if (session && sentHistory && (lastIndex !== sessionSeen || renewing)) {
                 session.close();
                 session = null;
             }
@@ -187,6 +189,7 @@ export function createAcpChatAdapter(options) {
                     blocks.push({ type: "text", text: earlier.trim() });
             }
             sentHistory = true;
+            renewing = false;
             // 这一问的出处：agent 认结构化出处（_meta）就不写那段字。
             // 认结构化出处的 agent 从 _meta 读出处；只带页码的（没选字时的「第 N 页」，2026-11-29）没有 _meta，照写那段字。
             const preamble = context && !(current.capabilities?.selection && context.meta) ? `${context.preamble || ""}`.trim() : "";
@@ -316,6 +319,11 @@ export function createAcpChatAdapter(options) {
                 void ensureSession().catch(() => { });
             }
             return true;
+        },
+        /** 前文压缩过了（2026-12-02 长对话）：这个会话问过了的话，下一问关掉它、开新会话带压缩后的前文；正在答的这一轮不打断。 */
+        renew() {
+            if (sentHistory)
+                renewing = true;
         },
         /** 答最近一轮的会话的 sessionId（agent 没给就没有）。 */
         sessionId: () => answeredBy,

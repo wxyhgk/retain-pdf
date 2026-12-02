@@ -37,6 +37,7 @@ import { AskHeader } from "./AskHeader.js";
 import { AskAgentsContext, shortAgentName, type AskAgentsState } from "./agent-row.js";
 import { SwitchNote, useSwitchNote } from "./switch-note.js";
 import { useFocusMessage } from "./focus-message.js";
+import { AskQuestionIndex } from "./question-index.js";
 import { useKatexStylesheet } from "./katex-link.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
 import type { AskWindowMode } from "./AskHeader.js";
@@ -125,6 +126,7 @@ export type AskWindowProps = {
   /** 已经带着出处时宿主那边又选了一处（书页上新选的字）：输入框上面问换成它还是再加上它。 */
   contextOffer?: AskContextOffer | null;
   focusMessage?: { id: string; serial: number } | null; // 滚到这条、闪一下（宿主的「?」点进来），serial 变了再滚
+  renewSession?: number; // 变了：下一问换新会话、只带压缩后的前文（主对话压缩过了，2026-12-02 长对话）
   /** 输入框那一行宿主加的「带上……」按钮（阅读页：带上这一页的截图）。 */
   attachTools?: readonly AskAttachTool[];
   /** 宿主从外面塞进来的附件（框选截图）：id 变了就加进输入框。 */
@@ -189,6 +191,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
     [port, permissions],
   );
   useEffect(() => () => chat.close(), [chat]);
+  useEffect(() => { if (props.renewSession) chat.renew(); }, [chat, props.renewSession]);
   // 选了 agent 就提前开会话：不用先问一句，就能看到它有哪些模型、思考强度。
   useEffect(() => {
     setConfig([]);
@@ -307,7 +310,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
       <section className="ask-panel" role="dialog" aria-label="提问" data-mode={mode} data-hosted={hosted ? "true" : undefined} data-readonly={readOnly ? "1" : undefined} data-effort={effort?.on ? "on" : "off"} style={tint}>
         <AskHeader
           title={title}
-          actions={headerActions}
+          actions={<><AskQuestionIndex thread={runtime.thread} root={threadRoot} contexts={asked} earlier={earlier} />{headerActions}</>}
           menu={headerMenu}
           mode={mode}
           onMode={layout.changeMode}

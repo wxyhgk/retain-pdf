@@ -103,7 +103,7 @@ test("主对话接线：打开取主对话、读最近一页；每答完一轮�
   assert.match(hook, /if \(shownBook\.current === book\.documentId\) return;/, "换书清掉上一本的对话");
   assert.match(hook, /conversations\.messages\(conversation\.conversation_id, \{ limit: PAGE/);
   assert.match(hook, /conversations\.append\(conversation\.conversation_id, input\)/);
-  assert.match(hook, /if \(result\.compaction_due && conversation\.kind === "main"\) void conversations\.compact/);
+  assert.match(hook, /if \(result\.compaction_due && conversation\.kind === "main"\) \{\n      void conversations\.compact\(conversation\.conversation_id\)\.then\(\(\) => setCompacted\(\(count\) => count \+ 1\), \(\) => \{\}\);/, "压完了记一次，提问窗换新会话");
   assert.match(hook, /ask_conversation_not_open/);
   const wiring = readFileSync(new URL("../../../packages/reader/src/ask/use-reader-ask.tsx", import.meta.url), "utf8");
   // 11-27 起窗口开着时选字会带进下一问（带着一处时问「换成这段 / 再加一段」）；2026-11-28 用户：「取消开着 AI 时

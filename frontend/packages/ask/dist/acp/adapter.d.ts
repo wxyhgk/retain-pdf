@@ -157,6 +157,8 @@ export declare function createAcpChatAdapter(options: AcpChatOptions): {
     prepare(): Promise<void>;
     /** 改一个设置项：会话开着就马上设；没开就等下次开会话（getDesiredConfig 里有）。 */
     setConfig(configId: string, value: string | boolean): Promise<boolean>;
+    /** 前文压缩过了（2026-12-02 长对话）：这个会话问过了的话，下一问关掉它、开新会话带压缩后的前文；正在答的这一轮不打断。 */
+    renew(): void;
     /** 答最近一轮的会话的 sessionId（agent 没给就没有）。 */
     sessionId: () => string;
     /** 最近答完的一轮：用的出处、会话、这一轮记下的记忆编号。 */
