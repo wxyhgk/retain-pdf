@@ -15,6 +15,7 @@ import { FULL_PAGE, cropCanvasImage, regionImageName, renderRegionImage } from "
 import { projectReaderRegion, resolveReaderRegionHighlight, type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import { isEditableReaderBlock } from "../shared/data/block-edit.js";
 import { buildAskAnchor, selectedPageText } from "./anchor.js";
+import { focusAnchorWithin } from "./anchor-sentences.js";
 import { ReaderAskCrop, type AskCropResult } from "./ReaderAskCrop.js";
 import type { AskMark } from "./ReaderAskMarks.js";
 import { MAX_EXTRAS, useAskConversation } from "./use-ask-conversation.js";
@@ -119,7 +120,15 @@ export function useReaderAsk({
   const [focus, setFocus] = useState<{ id: string; serial: number } | null>(null);
   const live = useRef({ visible: ask.visible, pending: ask.pending, legacy });
   live.current = { visible: ask.visible, pending: ask.pending, legacy };
-  const openAsk = useCallback((anchor: ReaderAskAnchor) => {
+  // 先收窄到选的 / 点到的那几句（anchor-sentences，2026-12-02），再打开；连点几次只认最后一次。
+  const focusSerial = useRef(0);
+  const openAsk = useCallback((whole: ReaderAskAnchor) => {
+    const serial = ++focusSerial.current;
+    void focusAnchorWithin(whole, { citations: port?.citations, jobId, regions, metadata }).then((anchor) => {
+      if (serial === focusSerial.current) openFocused(anchor);
+    });
+  }, [port, jobId, regions, metadata, ask.ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openFocused = (anchor: ReaderAskAnchor) => {
     const { visible, pending, legacy: viewingLegacy } = live.current;
     if (visible && !viewingLegacy && pending && !sameSpot(pending, anchor)) {
       setOffer(anchor);
@@ -128,7 +137,7 @@ export function useReaderAsk({
     setOffer(null);
     setLegacy(null);
     ask.ask(anchor);
-  }, [ask.ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
   useEffect(() => {
     if (!ask.pending || !ask.visible) setOffer(null);
   }, [ask.pending, ask.visible]);
@@ -397,5 +406,6 @@ export function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean {
 /** 「换成这段 / 再加一段」那一行写的：第几页、选了多少字（没选字写那一块）。 */
 export function offerLabel(anchor: ReaderAskAnchor): string {
   const size = [...anchor.selection].length;
-  return `第 ${anchor.page} 页 · ${size ? `${size} 字` : "这一块"}`;
+  const range = anchor.sentences;
+  return `第 ${anchor.page} 页 · ${size ? `${size} 字` : range ? `第 ${range.from === range.to ? range.from : `${range.from}–${range.to}`} 句` : "这一块"}`;
 }

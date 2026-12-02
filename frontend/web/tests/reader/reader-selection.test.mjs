@@ -132,7 +132,9 @@ test("选字的那一层接在书页区里：复制换成收拾过的字、松�
 test("提问窗开着时选字不再悄悄带进提问（不听 selectionchange）；「换成这段 / 再加一段」只在用户自己点「提问 / 问这段 / ?」时问（11-29 接回）；提问取的字也是收拾过的", () => {
   const ask = read("src/ask/use-reader-ask.tsx");
   assert.doesNotMatch(ask.replace(/\/\/[^\n]*/g, ""), /selectionchange/, "又在听选字");
-  assert.match(ask, /const openAsk = useCallback\(\(anchor: ReaderAskAnchor\) => \{\n    const \{ visible, pending, legacy: viewingLegacy \} = live\.current;\n    if \(visible && !viewingLegacy && pending && !sameSpot\(pending, anchor\)\) \{\n      setOffer\(anchor\);/, "只在 openAsk（用户点的）里问");
+  // 12-02 起 openAsk 先收窄到那几句（anchor-sentences），再交给 openFocused。
+  assert.match(ask, /if \(serial === focusSerial\.current\) openFocused\(anchor\);/);
+  assert.match(ask, /const openFocused = \(anchor: ReaderAskAnchor\) => \{\n    const \{ visible, pending, legacy: viewingLegacy \} = live\.current;\n    if \(visible && !viewingLegacy && pending && !sameSpot\(pending, anchor\)\) \{\n      setOffer\(anchor\);/, "只在 openAsk（用户点的）里问");
   assert.equal((ask.match(/setOffer\(anchor\)/g) || []).length, 1, "别处不许塞 offer");
   // 2026-11-28 下午起和复制走同一份（pdf/page-selection.ts 的 selectionCleanText，HTML 页那两层也认）。
   assert.match(read("src/ask/anchor.ts"), /selectionCleanText\(selection\)/);

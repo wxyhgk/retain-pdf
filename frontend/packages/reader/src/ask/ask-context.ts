@@ -13,16 +13,32 @@ function clip(text: string, limit = QUOTE_LIMIT): string {
   return value.length > limit ? `${value.slice(0, limit)}…` : value;
 }
 
+/** 只带了几句时写明第几句（「这一块的原文」→「这一块原文的第 3–5 句（共 9 句）」）。 */
+function blockLabel(anchor: ReaderAskAnchor, side: "原文" | "译文"): string {
+  const range = anchor.sentences;
+  if (!range) return `这一块的${side}：`;
+  const which = range.from === range.to ? `第 ${range.from} 句` : `第 ${range.from}–${range.to} 句`;
+  return side === "原文" ? `这一块原文的${which}（共 ${range.count} 句，只带了这几句）：` : "这几句的译文：";
+}
+
+/** 块号；只带了几句时加上句号（和回答里的出处一个写法），告诉有读书工具的 agent 整块能自己去读。 */
+function blockRef(anchor: ReaderAskAnchor): string {
+  if (!anchor.itemId) return "";
+  const range = anchor.sentences;
+  if (!range) return `，块 ${anchor.itemId}`;
+  return `，块 ${anchor.itemId}#${range.from === range.to ? range.from : `${range.from}-${range.to}`}（整块要看就按块号 ${anchor.itemId} 去读）`;
+}
+
 /** 第一问前面的出处：一段文字，agent 不管有没有接书的工具都看得懂；带上任务号和块号，接了 retainpdf mcp 的 agent 能自己去读。 */
 export function anchorPreamble(anchor: ReaderAskAnchor, jobId: string, bookTitle = ""): string {
   const lines: string[] = [];
   const where = [`第 ${anchor.page} 页`, anchor.section ? `「${anchor.section}」` : ""].filter(Boolean).join("，");
   lines.push(`我在读${bookTitle ? `《${bookTitle}》` : "一本书"}，${where}（${anchor.pane === "source" ? "原文" : "译文"}栏）。`);
   if (anchor.selection) lines.push("", "我选中的这段：", clip(anchor.selection));
-  if (anchor.sourceText) lines.push("", "这一块的原文：", clip(anchor.sourceText));
-  if (anchor.translatedText) lines.push("", "这一块的译文：", clip(anchor.translatedText));
+  if (anchor.sourceText) lines.push("", blockLabel(anchor, "原文"), clip(anchor.sourceText));
+  if (anchor.translatedText) lines.push("", blockLabel(anchor, "译文"), clip(anchor.translatedText));
   if (!anchor.selection && !anchor.sourceText && !anchor.translatedText) lines.push("", "这一处没有认出文字（可能是扫描页、图或公式），可以去看这一页。");
-  lines.push("", `（RetainPDF 任务 ${jobId}${anchor.itemId ? `，块 ${anchor.itemId}` : ""}，第 ${anchor.page} 页）`);
+  lines.push("", `（RetainPDF 任务 ${jobId}${blockRef(anchor)}，第 ${anchor.page} 页）`);
   return lines.join("\n");
 }
 
@@ -48,17 +64,19 @@ export function extraPreamble(extras: readonly ReaderAskAnchor[]): string {
     const lines = [`另外一处（${index + 2}）：第 ${anchor.page} 页${anchor.section ? `，「${anchor.section}」` : ""}（${anchor.pane === "source" ? "原文" : "译文"}栏）。`];
     if (anchor.selection) lines.push("选中的这段：", clip(anchor.selection));
     else if (anchor.sourceText || anchor.translatedText) {
-      if (anchor.sourceText) lines.push("这一块的原文：", clip(anchor.sourceText));
-      if (anchor.translatedText) lines.push("这一块的译文：", clip(anchor.translatedText));
+      if (anchor.sourceText) lines.push(blockLabel(anchor, "原文"), clip(anchor.sourceText));
+      if (anchor.translatedText) lines.push(blockLabel(anchor, "译文"), clip(anchor.translatedText));
     }
-    if (anchor.itemId) lines.push(`（块 ${anchor.itemId}）`);
+    if (anchor.itemId) lines.push(`（${blockRef(anchor).slice(1)}）`);
     return lines.join("\n");
   }).join("\n\n");
 }
 
 /** selection 给了就放进这一问的 _meta.retainpdf.selection（自带 agent 认结构化出处，追加消息也存它）。extras 是另外带的几处。 */
 export function toAskContext(anchor: ReaderAskAnchor, jobId: string, bookTitle = "", selection?: AskSelectionInput, extras: readonly ReaderAskAnchor[] = []): AskContext {
-  const main = [`第 ${anchor.page} 页`, anchor.section].filter(Boolean).join(" · ");
+  const range = anchor.sentences;
+  const which = range ? `第 ${range.from === range.to ? range.from : `${range.from}–${range.to}`} 句` : "";
+  const main = [`第 ${anchor.page} 页`, anchor.section, which].filter(Boolean).join(" · ");
   return {
     page: anchor.page,
     label: [main, ...extras.map((extra) => (extra.page === anchor.page ? "同页另一段" : `第 ${extra.page} 页`))].join(" + "),
