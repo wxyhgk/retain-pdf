@@ -6687,7 +6687,7 @@ function Zp({ port: e, documentId: t, resetKey: n, pointOf: r }) {
   }, [t]), u = N((d) => a((f) => f.filter((g) => g.key !== d)), []);
   return { marks: o, addRecords: c, removeMark: u };
 }
-const Qp = ss(() => import("./ReaderAskPanel-DYYAYVMl.js"));
+const Qp = ss(() => import("./ReaderAskPanel-BJl0G2v8.js"));
 function eg({
   port: e,
   documentId: t,
@@ -7586,7 +7586,7 @@ function Og(e) {
   const t = _(!1);
   return e && (t.current = !0), t.current;
 }
-const Fg = ss(() => import("./ReaderMarkdownPanel-2CeoEHFR.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ri = { id: "markdown", label: "Markdown", short: "MD", Icon: Yl, needsJob: !0 };
+const Fg = ss(() => import("./ReaderMarkdownPanel-DGFj2hev.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ri = { id: "markdown", label: "Markdown", short: "MD", Icon: Yl, needsJob: !0 };
 function zg() {
   const e = Nt(), t = e.activePanel === Ri.id;
   if (!Og(t)) return null;
@@ -13090,4 +13090,4 @@ export {
   s0 as s,
   Ge as u
 };
-//# sourceMappingURL=ReaderApp-BpVsPLrB.js.map
+//# sourceMappingURL=ReaderApp-BtB6xxYq.js.map
