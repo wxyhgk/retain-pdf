@@ -425,7 +425,8 @@ fn with_a_control_session_the_tools_come_from_the_control_tree() {
 
     let init = server.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#).unwrap();
     let instructions = init["result"]["instructions"].as_str().unwrap();
-    assert!(instructions.starts_with("这次会话正在读的书由 RetainPDF 定好了"), "{instructions}");
+    assert!(instructions.starts_with("这次会话正在读的书由 RetainPDF 定好了，书的内容只用 RetainPDF 的读书工具读"), "{instructions}");
+    assert!(instructions.contains("/book/overview"), "{instructions}");
     assert!(!instructions.contains("revise_translation（job_id"), "the old revise tool is not offered");
 
     let list = server.handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
@@ -457,4 +458,22 @@ fn with_a_control_session_the_tools_come_from_the_control_tree() {
     let invoke = calls.iter().find(|call| call.1 == "/api/v1/ai/control/invoke").unwrap();
     assert_eq!(invoke.2, Some(json!({"id": "book.read_pages", "args": {"pages": [2]}})));
     assert!(calls.iter().any(|call| call.0 == "GET" && call.1 == "/api/v1/documents/doc-1/files/pages/2.jpg?width=1000"));
+}
+
+/// 书文件夹那段只在 `<数据目录>/books/` 真的有时才带（2026-12-02）：没有时 agent 照着去翻就扑空，还会翻到数据目录别处。
+#[test]
+fn the_books_folder_is_only_mentioned_when_it_exists() {
+    let init = |control: bool, books: bool| {
+        let server = Server::new(|| Err("offline".to_string()))
+            .with_control(control.then(|| "ctl-1".to_string()))
+            .with_books_folder(books);
+        let reply = server.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#).unwrap();
+        reply["result"]["instructions"].as_str().unwrap().to_string()
+    };
+    assert!(init(true, true).contains("<数据目录>/books/"));
+    let control_only = init(true, false);
+    assert!(!control_only.contains("books/") && control_only.contains("read_pages"), "{control_only}");
+    assert!(init(false, true).starts_with("RetainPDF 书库。书的原文和译文在书文件夹"));
+    let no_folder = init(false, false);
+    assert!(no_folder.contains("还没导出") && !no_folder.contains("grep"), "{no_folder}");
 }

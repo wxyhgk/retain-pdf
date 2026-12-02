@@ -32,7 +32,9 @@ export const CONTROL_TOOL_SPECS = [
     name: "control_list",
     label: "看能做什么",
     description: "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）"
-      + "还是动作（用 control_invoke 按操作 ID 调，带参数说明）。常用的读书、记忆已经是单独的工具，不用先列。",
+      + "还是动作（用 control_invoke 按操作 ID 调，带参数说明）。读书不用先列：读页用 read_pages、搜书用 search_book、看页图用 view_page，"
+      + "整本书的问题（评价、总结、讲讲这篇）先 control_read /book/overview 看页数和目录；记忆用 remember、search_memories。"
+      + "书的内容不在本机文件里，不要去翻文件和目录。",
     parameters: { type: "object", properties: { path: PATH }, additionalProperties: false },
   },
   {

@@ -39,8 +39,10 @@ pub const CONTROL_SESSION_ENV: &str = "RETAINPDF_CONTROL_SESSION";
 /// 调控制树时放令牌的请求头（和 retainpdf-providers 的 `CONTROL_SESSION_HEADER` 一样）。
 const CONTROL_SESSION_HEADER: &str = "X-RetainPDF-Control-Session";
 /// 有控制会话时说明最前面加的一段（2026-11-29 用户定：书文件夹那句先留着）。
-const CONTROL_INSTRUCTIONS: &str = "这次会话正在读的书由 RetainPDF 定好了：读这本书用 read_pages、search_book（页码是原文 PDF 的页码），\
-公式、图表看不清用 view_page；记忆用 remember、search_memories。改译文用 control_invoke 调 book.revise_translation（会先问用户，\
+const CONTROL_INSTRUCTIONS: &str = "这次会话正在读的书由 RetainPDF 定好了，书的内容只用 RetainPDF 的读书工具读，不要去翻本机的文件和目录\
+（工作目录里没有这本书）：读页用 read_pages、搜书用 search_book（页码是原文 PDF 的页码），公式、图表看不清用 view_page；\
+整本书的问题（评价、总结、讲讲这篇）先用 control_read 读 /book/overview（页数和目录），再照目录用 read_pages 读要用的那几页。\
+记忆用 remember、search_memories。改译文用 control_invoke 调 book.revise_translation（会先问用户，\
 用户同意了才改）。别的能做什么用 control_list 看。\
 回答里用到书的内容时，在那句话后面写出处 [[段号#句号]]（段号是读书结果里方括号中的块编号，句号是原文里 ⟨n⟩ 的 n；连着几句写 #2-4，\
 整段写 [[段号]]），不要只写页码：阅读页会把出处画成能点开的角标。";
@@ -54,9 +56,12 @@ text/ 下按章拆的 Markdown，原文和译文并排）里直接读、grep。�
     "要改译文用 revise_translation（job_id、item_id 照抄锚点，expected_old_text 填你读到的那句译文）；\
 要看排版、公式、图表用 view_page。改译文前先跟用户说清楚改哪里、为什么。"
 );
-/// 书文件夹那一段（有控制会话时只留它，后面讲 revise_translation 的那段不适用）。
-const FOLDER_NOTE: &str = "书的原文和译文也在书文件夹（<数据目录>/books/，每本书一个文件夹：library.md 是总目录，\
-text/ 下按章拆的 Markdown，原文和译文并排），导出过就能直接读、grep。";
+/// 没有控制会话、书文件夹也还没导出（2026-12-02）：本机文件里没有书，别让 agent 去找。
+const NO_FOLDER_INSTRUCTIONS: &str = "RetainPDF 书库。书文件夹（<数据目录>/books/）还没导出，本机文件里找不到书的内容，不要去翻；\
+请用户在 RetainPDF 里打开这本书提问，或者运行 retainpdf books export 导出书文件夹以后再读。要看排版、公式、图表用 view_page。";
+/// 书文件夹那一段（有控制会话、书文件夹也真的有时才带；后面讲 revise_translation 的那段不适用）。
+const FOLDER_NOTE: &str = "用户导出过的书也在书文件夹（<数据目录>/books/，每本书一个文件夹：library.md 是总目录，\
+text/ 下按章拆的 Markdown，原文和译文并排）。读这本书照样先用上面的读书工具；要跨几本书 grep 时再去那里读。";
 
 /// 发给后端的请求。正式运行是 HTTP（`context::Backend`），测试里换成假的。
 pub trait Transport {
@@ -105,7 +110,11 @@ fn connect(json: bool, data: Option<PathBuf>) -> std::result::Result<Box<dyn Tra
 pub fn run(ctx: &Ctx, data: Option<PathBuf>) -> Result<ExitCode> {
     let json = ctx.json;
     let control = std::env::var(CONTROL_SESSION_ENV).ok().map(|token| token.trim().to_string()).filter(|token| !token.is_empty());
-    let server = Server::new(move || connect(json, data.clone())).with_openui(OpenUi::from_env()).with_control(control);
+    let books_folder = ctx.data_dir.join("books").is_dir();
+    let server = Server::new(move || connect(json, data.clone()))
+        .with_openui(OpenUi::from_env())
+        .with_control(control)
+        .with_books_folder(books_folder);
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -130,6 +139,8 @@ pub struct Server<F> {
     control: Option<String>,
     /// 后端报的控制树工具（第一次列工具时取；取不到是 None，下次再取）。
     control_tools: std::cell::RefCell<Option<Vec<Value>>>,
+    /// 书文件夹（`<数据目录>/books/`）有没有：没有就不叫 agent 去那里读（2026-12-02）。
+    books_folder: bool,
 }
 
 impl<F> Server<F>
@@ -137,11 +148,16 @@ where
     F: Fn() -> std::result::Result<Box<dyn Transport>, String>,
 {
     pub fn new(connect: F) -> Self {
-        Self { connect, openui: None, control: None, control_tools: std::cell::RefCell::new(None) }
+        Self { connect, openui: None, control: None, control_tools: std::cell::RefCell::new(None), books_folder: true }
     }
 
     pub fn with_openui(mut self, openui: Option<OpenUi>) -> Self {
         self.openui = openui;
+        self
+    }
+
+    pub fn with_books_folder(mut self, exists: bool) -> Self {
+        self.books_folder = exists;
         self
     }
 
@@ -177,7 +193,7 @@ where
         };
         let params = message.get("params").cloned().unwrap_or(Value::Null);
         Some(match method {
-            "initialize" => result_reply(id, initialize(&params, self.openui.as_ref(), self.control.is_some())),
+            "initialize" => result_reply(id, initialize(&params, self.openui.as_ref(), self.control.is_some(), self.books_folder)),
             "ping" => result_reply(id, json!({})),
             "tools/list" => result_reply(id, json!({ "tools": self.tool_definitions() })),
             "tools/call" => match self.call_tool(&params) {
@@ -235,10 +251,15 @@ where
     }
 }
 
-fn initialize(params: &Value, openui: Option<&OpenUi>, control: bool) -> Value {
+fn initialize(params: &Value, openui: Option<&OpenUi>, control: bool, books_folder: bool) -> Value {
     let requested = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL_VERSION);
     let version = if KNOWN_PROTOCOL_VERSIONS.contains(&requested) { requested } else { PROTOCOL_VERSION };
-    let base = if control { format!("{CONTROL_INSTRUCTIONS}\n\n{FOLDER_NOTE}") } else { INSTRUCTIONS.to_string() };
+    let base = match (control, books_folder) {
+        (true, true) => format!("{CONTROL_INSTRUCTIONS}\n\n{FOLDER_NOTE}"),
+        (true, false) => CONTROL_INSTRUCTIONS.to_string(),
+        (false, true) => INSTRUCTIONS.to_string(),
+        (false, false) => NO_FOLDER_INSTRUCTIONS.to_string(),
+    };
     let instructions = match openui {
         Some(openui) => format!("{base}\n\n{}", openui.intro()),
         None => base,

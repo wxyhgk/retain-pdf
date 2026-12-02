@@ -92,6 +92,21 @@ fn lists_builtin_and_installed_local_agents() {
 
 #[cfg(unix)]
 #[test]
+fn without_a_books_folder_agents_start_in_an_empty_directory_not_the_data_root() {
+    // 2026-12-02：以前退回整个数据目录，agent 一上来去翻 secrets/、db/
+    let root = temp_root("no-books");
+    std::fs::remove_dir(root.0.join("books")).unwrap();
+    fake_command(&root.0, "gemini");
+    let config = config(&root.0);
+    let (process, defaults) = prepare_agent(&config, "gemini", &local_headers(), &AcpConnectQuery::default(), None).unwrap();
+    let empty = root.0.join(EMPTY_WORKSPACE_DIR);
+    assert_eq!(process.cwd.as_deref(), Some(empty.as_path()));
+    assert_eq!(defaults.cwd.as_deref(), Some(empty.as_path()));
+    assert!(empty.is_dir() && std::fs::read_dir(&empty).unwrap().next().is_none());
+}
+
+#[cfg(unix)]
+#[test]
 fn local_agent_handshake_is_gated_and_gets_the_mcp_server() {
     let root = temp_root("local");
     fake_command(&root.0, "gemini");

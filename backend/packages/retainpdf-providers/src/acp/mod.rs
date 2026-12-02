@@ -219,9 +219,25 @@ fn reading_key(config: &AcpConfig) -> Option<String> {
     first(&config.agent_keys).or_else(|| first(&config.api_keys))
 }
 
-fn books_dir(data_root: &Path) -> PathBuf {
+/// 书文件夹还没导出时 agent 的工作目录：数据目录下一个空目录（2026-12-02）。
+pub const EMPTY_WORKSPACE_DIR: &str = "ask-workspace";
+
+/// agent 的工作目录（三类 agent 一样）：导出过书文件夹就是它，没有就是一个空目录。
+/// 以前没有书文件夹时退回整个数据目录，agent 一上来去翻 `secrets/`、`db/`，不用读书工具（2026-12-02 前端报）。
+/// 不是安全边界：能跑 shell 的 agent 照样读得到别处，这里只是不把它领到数据目录里。
+fn agent_cwd(data_root: &Path) -> PathBuf {
     let books = data_root.join("books");
-    if books.is_dir() { books } else { data_root.to_path_buf() }
+    if books.is_dir() {
+        return books;
+    }
+    let empty = data_root.join(EMPTY_WORKSPACE_DIR);
+    match std::fs::create_dir_all(&empty) {
+        Ok(()) => empty,
+        Err(error) => {
+            tracing::warn!("acp bridge: cannot create {}: {error}; agents start in the temp dir", empty.display());
+            std::env::temp_dir()
+        }
+    }
 }
 
 fn session_defaults(config: &AcpConfig, cwd: &Path) -> SessionDefaults {
@@ -352,7 +368,7 @@ pub fn prepare_agent(
     query: &AcpConnectQuery,
     book: Option<&AskBook>,
 ) -> Result<(AgentProcess, SessionDefaults), AppError> {
-    let cwd = books_dir(&config.data_root);
+    let cwd = agent_cwd(&config.data_root);
     let process = if agent_id == BUILTIN_AGENT_ID {
         builtin_process(config, query, &cwd, book)?
     } else if agent_id == PI_AGENT_ID {
