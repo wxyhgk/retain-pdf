@@ -24,6 +24,14 @@ export type AskAgent = {
   reason?: string;
   /** 没装时的安装命令（标题栏插头图标里列出来，能复制）。 */
   install?: string;
+  /** 推荐的默认 agent（2026-12-02 用户：默认接 OpenCode，它自带免费模型）：没记过用哪个时先选它；一个能用的都没有时自动代装。 */
+  recommended?: boolean;
+  /** 名字后面的一句亮点（比如「免费模型」）。 */
+  tag?: string;
+  /** 没装、但宿主能代装（点「装上」，见 AskPort.installAgent）；installing 正在装，installError 上次没装上的原因。 */
+  installable?: boolean;
+  installing?: boolean;
+  installError?: string;
 };
 
 export type AskHandlers = {
@@ -98,6 +106,8 @@ export type AskPort = {
    * agent 自己会取前文（capabilities.conversation）时不调。不给就用窗口里看得到的前几轮拼。
    */
   conversationPreamble?: () => Promise<string>;
+  /** 代装一个没装的 agent（installable 的），装好了回新的列表，没装上 reject（消息是原因）。不给就只给安装命令。 */
+  installAgent?: (agentId: string) => Promise<AskAgent[]>;
 };
 
 /** 问题上方的小标签：这一问问的是哪儿（点了回到那一处）。 */

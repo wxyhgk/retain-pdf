@@ -6,6 +6,8 @@ export type ReaderAskHandlers = AskHandlers;
 export type ReaderAskSession = AskSession;
 export type ReaderAskPort = {
     listAgents: () => Promise<ReaderAskAgent[]>;
+    /** 代装没装的本机 agent（后端 POST ai/agents/:id/install，2026-12-02 接上），装好回新列表。见 @retainpdf/ask 的 AskPort.installAgent。 */
+    installAgent?: (agentId: string) => Promise<ReaderAskAgent[]>;
     /** 开一个会话（session/new）。jobId 给 agent 拿书的数据（retainpdf mcp）用。 */
     /** config：用户选过的设置（模型、思考强度……），见 @retainpdf/ask 的 AskPort。 */
     /** conversationId：主对话或副对话的编号，自带 agent 握手带上（自己取前文、记忆出处记它）。 */

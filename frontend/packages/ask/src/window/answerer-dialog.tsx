@@ -14,7 +14,7 @@ import { Button, Input } from "@retainpdf/ui";
 
 import type { AskConfigOption } from "../contract.js";
 import { AgentIcon, BrandIcon, brandFor } from "./BrandIcon.js";
-import { AgentRow, MissingAgents, shortAgentName, splitAgents, type AskAgentsState } from "./agent-row.js";
+import { AgentRow, MissingAgents, RecommendedInstall, shortAgentName, splitAgents, type AskAgentsState } from "./agent-row.js";
 
 type Pager = { go: (sub: boolean) => void; close: () => void };
 
@@ -146,6 +146,7 @@ export function AgentDialog({ who }: { who: AskAgentsState }): ReactElement | nu
           {ready.length ? (
             <AgentRow agents={ready} agentId={who.agentId} onAgent={(id) => { who.onAgent(id); close(); }} />
           ) : null}
+          <RecommendedInstall agents={missing} install={who.install} installingId={who.installingId} />
           {missing.length ? (
             <Button className="ask-answerer-item ask-answerer-more" onClick={() => go(true)}>
               <span className="ask-answerer-item-name">更多 agent</span>
@@ -155,7 +156,7 @@ export function AgentDialog({ who }: { who: AskAgentsState }): ReactElement | nu
           ) : null}
         </>
       )}
-      sub={<MissingAgents agents={missing} />}
+      sub={<MissingAgents agents={missing} install={who.install} installingId={who.installingId} />}
     />
   );
 }

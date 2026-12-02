@@ -13,7 +13,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button, Input } from "@retainpdf/ui";
 import { AgentIcon, BrandIcon, brandFor } from "./BrandIcon.js";
-import { AgentRow, MissingAgents, shortAgentName, splitAgents } from "./agent-row.js";
+import { AgentRow, MissingAgents, RecommendedInstall, shortAgentName, splitAgents } from "./agent-row.js";
 /** 两页左右滑的弹窗壳：第一页 main，第二页 sub（滑回第一页时第二页不清，免得滑的过程中先变空）。
  * 从按钮正上方长出来（Radix Popover，和思考按钮的竖滑块一样），不居中、不加遮罩：提问窗贴在右边时视线不用跳到屏幕中间，
  * 左边书页也不变暗（2026-11-29 改，以前是居中的 Dialog）。 */
@@ -76,7 +76,7 @@ export function AgentDialog({ who }) {
     // 只有图标，名字在悬停里（2026-11-29 用户：「减少文字」）。
     , { 
         // 只有图标，名字在悬停里（2026-11-29 用户：「减少文字」）。
-        trigger: { kind: "agent", icon: agent ? _jsx(AgentIcon, { id: agent.id, name: agent.name, size: 15 }) : _jsx(Bot, { size: 15, "aria-hidden": true }), label: agent ? "" : name, title: `ACP agent：${agent?.name || "没选"}` }, title: "ACP agent", subTitle: "\u66F4\u591A agent", main: ({ go, close }) => (_jsxs(_Fragment, { children: [ready.length ? (_jsx(AgentRow, { agents: ready, agentId: who.agentId, onAgent: (id) => { who.onAgent(id); close(); } })) : null, missing.length ? (_jsxs(Button, { className: "ask-answerer-item ask-answerer-more", onClick: () => go(true), children: [_jsx("span", { className: "ask-answerer-item-name", children: "\u66F4\u591A agent" }), _jsxs("small", { children: [missing.length, " \u4E2A\u8981\u5148\u88C5"] }), _jsx(ChevronRight, { size: 15, "aria-hidden": true })] })) : null] })), sub: _jsx(MissingAgents, { agents: missing }) }));
+        trigger: { kind: "agent", icon: agent ? _jsx(AgentIcon, { id: agent.id, name: agent.name, size: 15 }) : _jsx(Bot, { size: 15, "aria-hidden": true }), label: agent ? "" : name, title: `ACP agent：${agent?.name || "没选"}` }, title: "ACP agent", subTitle: "\u66F4\u591A agent", main: ({ go, close }) => (_jsxs(_Fragment, { children: [ready.length ? (_jsx(AgentRow, { agents: ready, agentId: who.agentId, onAgent: (id) => { who.onAgent(id); close(); } })) : null, _jsx(RecommendedInstall, { agents: missing, install: who.install, installingId: who.installingId }), missing.length ? (_jsxs(Button, { className: "ask-answerer-item ask-answerer-more", onClick: () => go(true), children: [_jsx("span", { className: "ask-answerer-item-name", children: "\u66F4\u591A agent" }), _jsxs("small", { children: [missing.length, " \u4E2A\u8981\u5148\u88C5"] }), _jsx(ChevronRight, { size: 15, "aria-hidden": true })] })) : null] })), sub: _jsx(MissingAgents, { agents: missing, install: who.install, installingId: who.installingId }) }));
 }
 /** 模型多（8 个以上）时第一页有搜索框：名字、值、组名里有就留下。 */
 export function filterModels(model, query) {
