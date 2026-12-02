@@ -36,6 +36,48 @@ pub struct AppState {
     pub(crate) control_sessions: Arc<crate::services::providers::ControlSessions>,
     /// 后端自己发的 AI 专用密钥（2026-12-01，数据目录 `auth/agent-key`）：单机模式启动时没有就生成，换了不用重启；多用户模式不发。
     pub issued_agent_key: Arc<crate::config::IssuedAgentKey>,
+    /// AI 专用密钥交翻译的页数额度从哪读（2026-12-02）。
+    pub(crate) agent_limits: AgentLimits,
+}
+
+/// AI 每天交的翻译页数合计、单个任务页数的默认上限（方案第 3 步，用户可在 `~/.retainpdf/config.toml` 的 `[agent]` 改）。
+pub const DEFAULT_AGENT_DAILY_PAGES: u32 = 200;
+pub const DEFAULT_AGENT_JOB_MAX_PAGES: u32 = 100;
+
+/// AI 交翻译的页数额度从哪读：平时每次交任务时读 `~/.retainpdf/config.toml`（改了不用重启）；测试给定值。
+#[derive(Clone, Debug)]
+pub(crate) enum AgentLimits {
+    ConfigHome,
+    #[cfg_attr(not(test), allow(dead_code))]
+    Fixed { daily_pages: u32, job_max_pages: u32 },
+}
+
+impl AgentLimits {
+    /// 这一次提交用的额度（日期是后端本地日期）。配置读不了就用默认值。
+    pub(crate) fn quota(&self) -> crate::services::jobs::AgentQuota {
+        let (daily_pages, job_max_pages) = match self {
+            Self::Fixed { daily_pages, job_max_pages } => (*daily_pages, *job_max_pages),
+            Self::ConfigHome => {
+                let settings = retainpdf_config::ConfigHome::locate().and_then(|home| home.settings());
+                let pick = |value: Option<u64>, default: u32| value.map_or(default, |value| u32::try_from(value).unwrap_or(u32::MAX));
+                match settings {
+                    Ok(settings) => (
+                        pick(settings.agent_daily_pages, DEFAULT_AGENT_DAILY_PAGES),
+                        pick(settings.agent_job_max_pages, DEFAULT_AGENT_JOB_MAX_PAGES),
+                    ),
+                    Err(error) => {
+                        tracing::warn!("could not read the agent page quota from ~/.retainpdf; using the defaults: {error:#}");
+                        (DEFAULT_AGENT_DAILY_PAGES, DEFAULT_AGENT_JOB_MAX_PAGES)
+                    }
+                }
+            }
+        };
+        crate::services::jobs::AgentQuota {
+            daily_pages,
+            job_max_pages,
+            local_date: chrono::Local::now().format("%Y-%m-%d").to_string(),
+        }
+    }
 }
 
 pub fn build_state(config: Arc<AppConfig>) -> Result<AppState> {
@@ -92,6 +134,7 @@ pub fn build_state(config: Arc<AppConfig>) -> Result<AppState> {
     let state = AppState {
         accounts,
         issued_agent_key: Arc::new(issued_agent_key),
+        agent_limits: AgentLimits::ConfigHome,
         uploads: Arc::new(UploadService::new(
             db.clone(),
             UploadServiceConfig {

@@ -439,6 +439,48 @@
             "type": "string"
           },
           "description": "同一次提交拆出来的其它任务；上面的字段描述第一个任务"
+        },
+        "hold": {
+          "$ref": "#/definitions/JobHoldView",
+          "description": "AI 交的、超了按页额度挂着等用户同意（2026-12-02）；没挂着整个键不出现"
+        }
+      }
+    },
+    "JobHoldView": {
+      "type": "object",
+      "description": "retainpdf-jobs views/common.rs :: JobHoldView —— AI 专用密钥交的任务超了按页额度，挂着等用户同意（2026-12-02）。状态仍是 queued，不会开跑；同意走 POST /api/v1/jobs/:job_id/actions/approve（AI 密钥调不了），不同意就取消。",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "pages",
+        "limit",
+        "used_today",
+        "local_date"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "agent_job_max_pages",
+            "agent_daily_pages"
+          ],
+          "description": "agent_job_max_pages：这个任务的页数超了单个任务的上限；agent_daily_pages：加上它当天合计超了"
+        },
+        "pages": {
+          "type": "integer",
+          "description": "这个任务按页算的页数"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "超的那一项额度（~/.retainpdf/config.toml 的 agent.job_max_pages 或 agent.daily_pages）"
+        },
+        "used_today": {
+          "type": "integer",
+          "description": "交的时候当天已经用了多少页（不含它）"
+        },
+        "local_date": {
+          "type": "string",
+          "description": "按后端本地日期算的那一天，YYYY-MM-DD"
         }
       }
     },

@@ -23,7 +23,15 @@ impl<'a> JobsFacade<'a> {
         status: JobStatusKind,
         workflow: WorkflowKind,
     ) -> JobSubmissionView {
-        build_submission_view(job, status, workflow, base_url)
+        let mut view = build_submission_view(job, status, workflow, base_url);
+        view.hold = crate::lifecycle::creation::job_hold(self.command.db, &job.job_id);
+        view
+    }
+
+    /// 这次提交是 AI 专用密钥发的：新任务按页额度记账，超了挂起不开跑（2026-12-02）。
+    pub fn submitted_by_agent(mut self, quota: crate::AgentQuota) -> Self {
+        self.command.submit.launcher.agent_quota = Some(quota);
+        self
     }
 }
 

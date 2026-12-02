@@ -128,6 +128,18 @@ pub fn describe_key(path: &str) -> Option<KeyInfo> {
         ["backend", "backup_interval_hours"] => {
             info(path, Store::Config, KeyKind::Int { min: 0, max: 720 }, "数据库自动备份的间隔(小时,0 关闭)")
         }
+        ["agent", "daily_pages"] => info(
+            path,
+            Store::Config,
+            KeyKind::Int { min: 0, max: 1_000_000 },
+            "AI 每天交的翻译页数合计上限,超了挂起等你同意(默认 200,0 不限)",
+        ),
+        ["agent", "job_max_pages"] => info(
+            path,
+            Store::Config,
+            KeyKind::Int { min: 0, max: 1_000_000 },
+            "AI 交的单个翻译任务最多几页,超了挂起等你同意(默认 100,0 不限)",
+        ),
         _ => return None,
     })
 }
@@ -161,6 +173,8 @@ pub fn known_keys() -> Vec<KeyInfo> {
         "backend.max_running_jobs",
         "backend.sync_interval_secs",
         "backend.backup_interval_hours",
+        "agent.daily_pages",
+        "agent.job_max_pages",
     ] {
         paths.push(path.into());
     }

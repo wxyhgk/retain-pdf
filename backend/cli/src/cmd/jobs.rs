@@ -20,6 +20,8 @@ use crate::ui;
 
 /// 还没完（`--wait`、`jobs wait` 等到时限）。
 pub const EXIT_NOT_FINISHED: u8 = 3;
+/// AI 交的任务超了按页额度、挂着等用户同意（2026-12-02）：不等它，交给用户 `retainpdf jobs approve`。
+pub const EXIT_NEEDS_APPROVAL: u8 = 4;
 
 #[derive(Args)]
 pub struct TranslateArgs {
@@ -95,6 +97,8 @@ pub enum JobsCommand {
     },
     /// 取消排队或在跑的任务
     Cancel { job: String },
+    /// 同意 AI 交的、超了页数额度挂着的任务开跑（要用户自己来，带 --agent 不行）
+    Approve { job: String },
     /// 续跑失败或取消的任务（后端挑从哪一步接着来）
     #[command(alias = "retry")]
     Resume {
@@ -160,6 +164,20 @@ fn stage_name(stage: &str) -> &str {
     DISPLAY_STAGES.iter().find(|(id, _)| *id == stage).map_or(stage, |(_, name)| *name)
 }
 
+/// 挂着等用户同意的说明（`hold`，2026-12-02）；没挂着为 None。
+fn hold_line(job: &Value) -> Option<String> {
+    let hold = job.get("hold").filter(|hold| hold.is_object())?;
+    let pages = hold["pages"].as_i64().unwrap_or(0);
+    let limit = hold["limit"].as_i64().unwrap_or(0);
+    Some(match text(hold, "/reason") {
+        "agent_job_max_pages" => format!("AI 交的这个任务 {pages} 页，超了单个任务 {limit} 页的额度，等你同意"),
+        _ => format!(
+            "AI 今天已经交了 {} 页，加上这个 {pages} 页超了每天 {limit} 页的额度，等你同意",
+            hold["used_today"].as_i64().unwrap_or(0)
+        ),
+    })
+}
+
 fn status_name(status: &str) -> &str {
     match status {
         "queued" => "排队",
@@ -178,6 +196,9 @@ fn finished(status: &str) -> bool {
 /// 一行说清任务在哪：`在跑  翻译 15.1%  正在翻译第 789 / 5216 批`。
 fn progress_line(job: &Value) -> String {
     let status = text(job, "/status");
+    if let Some(hold) = hold_line(job) {
+        return format!("挂起  {hold}");
+    }
     let mut line = status_name(status).to_string();
     if let Some(snapshot) = job.get("stage_snapshot").filter(|snapshot| snapshot.is_object()) {
         line.push_str("  ");
@@ -217,6 +238,9 @@ fn print_job(job: &Value) {
     if !note.is_empty() {
         println!("说明      {note}");
     }
+    if job.get("hold").is_some_and(Value::is_object) {
+        println!("同意开跑  retainpdf jobs approve {}（不同意就 retainpdf jobs cancel）", text(job, "/job_id"));
+    }
     if text(job, "/status") == "failed" {
         let suggestion = text(job, "/failure/suggestion");
         if !suggestion.is_empty() {
@@ -237,7 +261,8 @@ fn wait_for(ctx: &Ctx, backend: &Backend, job: &str, waiting: WaitArgs) -> Resul
             eprintln!("{line}");
             last_line = line;
         }
-        if finished(text(&detail, "/status")) {
+        // 挂着等用户同意的不死等（`exit_for` 回 4）
+        if finished(text(&detail, "/status")) || detail.get("hold").is_some_and(Value::is_object) {
             return Ok((detail, true));
         }
         if waiting.timeout > 0 && started.elapsed() >= Duration::from_secs(waiting.timeout) {
@@ -248,6 +273,9 @@ fn wait_for(ctx: &Ctx, backend: &Backend, job: &str, waiting: WaitArgs) -> Resul
 }
 
 fn exit_for(detail: &Value, done: bool) -> ExitCode {
+    if detail.get("hold").is_some_and(Value::is_object) {
+        return ExitCode::from(EXIT_NEEDS_APPROVAL);
+    }
     if !done {
         return ExitCode::from(EXIT_NOT_FINISHED);
     }
@@ -328,6 +356,17 @@ pub fn translate(ctx: &Ctx, args: TranslateArgs) -> Result<ExitCode> {
     }
     if !ctx.json {
         println!("已交      任务 {job_id}（{} 页）", upload["page_count"]);
+    }
+    // AI 交的超了页数额度：任务建了但挂着，不等，交给用户同意（退出码 4）
+    if let Some(hold) = submitted.get("hold").filter(|hold| hold.is_object()) {
+        result["hold"] = hold.clone();
+        if ctx.json {
+            ui::print_json(&result);
+        } else {
+            println!("挂起      {}", hold_line(&submitted).unwrap_or_default());
+            println!("请用户同意 retainpdf jobs approve {job_id}（不同意就 retainpdf jobs cancel {job_id}）");
+        }
+        return Ok(ExitCode::from(EXIT_NEEDS_APPROVAL));
     }
 
     let wait = args.wait || args.out.is_some();
@@ -423,6 +462,7 @@ pub fn run(ctx: &Ctx, action: JobsCommand) -> Result<ExitCode> {
         }
         JobsCommand::Resume { job, idempotency_key } => {
             let view = backend.post_idempotent(&format!("{}/actions/resume", job_path(&job)?), &json!({}), idempotency_key.as_deref())?;
+            let held = view.get("hold").is_some_and(Value::is_object);
             if ctx.json {
                 ui::print_json(&view);
             } else {
@@ -432,7 +472,26 @@ pub fn run(ctx: &Ctx, action: JobsCommand) -> Result<ExitCode> {
                 } else {
                     ui::ok(format!("续跑出新任务 {new_id}"));
                 }
-                println!("查进度    retainpdf jobs wait {new_id}");
+                match hold_line(&view) {
+                    Some(hold) => {
+                        println!("挂起      {hold}");
+                        println!("请用户同意 retainpdf jobs approve {new_id}");
+                    }
+                    None => println!("查进度    retainpdf jobs wait {new_id}"),
+                }
+            }
+            Ok(if held { ExitCode::from(EXIT_NEEDS_APPROVAL) } else { ExitCode::SUCCESS })
+        }
+        JobsCommand::Approve { job } => {
+            if ctx.agent {
+                bail!("AI 交的任务要用户自己同意（不带 --agent）");
+            }
+            let view = backend.post(&format!("{}/actions/approve", job_path(&job)?), None)?;
+            if ctx.json {
+                ui::print_json(&view);
+            } else {
+                ui::ok(format!("已同意，{} 开跑", text(&view, "/job_id")));
+                println!("查进度    retainpdf jobs wait {}", text(&view, "/job_id"));
             }
             Ok(ExitCode::SUCCESS)
         }

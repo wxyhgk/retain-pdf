@@ -23,6 +23,8 @@ pub struct JobLaunchDeps<'a> {
     pub min_free_disk_bytes: u64,
     /// 排队任务到这么多就不接新任务、不原地重跑（`RUST_API_MAX_QUEUED_JOBS`）；0 是不限。
     pub max_queued_jobs: u64,
+    /// 这次是 AI 专用密钥交的（2026-12-02）：新任务按页额度记账，超了挂起不发射（见 `creation/agent_quota.rs`）。
+    pub agent_quota: Option<crate::lifecycle::creation::AgentQuota>,
 }
 
 impl<'a> JobLaunchDeps<'a> {
@@ -41,6 +43,7 @@ impl<'a> JobLaunchDeps<'a> {
             page_quota: false,
             min_free_disk_bytes: 0,
             max_queued_jobs: 0,
+            agent_quota: None,
         }
     }
 

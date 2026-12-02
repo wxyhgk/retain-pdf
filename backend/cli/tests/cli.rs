@@ -471,3 +471,46 @@ fn agent_flag_uses_the_issued_key_and_never_touches_the_data_directory() {
     assert!(jobs[0].contains(&format!("x-api-key: {}", key.to_ascii_lowercase())), "{}", jobs[0]);
     assert!(jobs[1].contains("x-api-key: local-key"), "{}", jobs[1]);
 }
+
+#[test]
+fn held_agent_jobs_exit_with_4_and_only_the_user_approves_them() {
+    let sb = Sandbox::new();
+    let hold = serde_json::json!({"reason": "agent_daily_pages", "pages": 60, "limit": 100, "used_today": 60, "local_date": "2026-12-02"});
+    let held = hold.clone();
+    let backend = FakeBackend::start(move |method, path, _| match (method, path) {
+        ("GET", "/health") => envelope(serde_json::json!({"status": "ok"})),
+        ("POST", "/api/v1/uploads") => envelope(serde_json::json!({"upload_id": "up-1", "document_id": "doc-1", "page_count": 60})),
+        ("POST", "/api/v1/documents/doc-1/translate") => envelope(serde_json::json!({"job_id": "job-h", "status": "queued", "hold": held})),
+        ("GET", "/api/v1/jobs/job-h") => envelope(serde_json::json!({"job_id": "job-h", "status": "queued", "stage_snapshot": null, "hold": held})),
+        ("POST", "/api/v1/jobs/job-h/actions/approve") => envelope(serde_json::json!({"job_id": "job-h", "status": "queued"})),
+        _ => not_found(&format!("no route {method} {path}")),
+    });
+    sb.point_at(&backend);
+    for (key, value) in [("translation.provider", "deepseek"), ("providers.deepseek.api_key", "sk-test-0000"), ("ocr.provider", "paddle"), ("ocr.paddle_token", "pt-0000")] {
+        assert!(sb.run(&["config", "set", key, value]).status.success());
+    }
+    let pdf = sb.root.join("paper.pdf");
+    std::fs::write(&pdf, b"%PDF-1.4\n").unwrap();
+
+    // 交了、挂着：带 --wait 也不等，退出码 4，JSON 带 hold
+    let out = sb.run(&["--json", "translate", pdf.to_str().unwrap(), "--wait"]);
+    assert_eq!(out.status.code(), Some(4), "{}", String::from_utf8_lossy(&out.stderr));
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(result["job_id"], "job-h");
+    assert_eq!(result["hold"], hold);
+    assert!(!backend.requests().iter().any(|(m, p, _)| m == "GET" && p == "/api/v1/jobs/job-h"), "挂着的不轮询");
+
+    // 等挂着的任务：马上回 4；看详情说怎么同意
+    assert_eq!(sb.run(&["jobs", "wait", "job-h"]).status.code(), Some(4));
+    let shown = sb.run(&["jobs", "show", "job-h"]);
+    let shown = String::from_utf8_lossy(&shown.stdout);
+    assert!(shown.contains("超了每天 100 页的额度") && shown.contains("retainpdf jobs approve job-h"), "{shown}");
+
+    // 同意：AI 不行，用户可以
+    std::fs::create_dir_all(sb.data().join("auth")).unwrap();
+    std::fs::write(sb.data().join("auth/agent-key"), "rpa_test\n").unwrap();
+    assert_eq!(sb.run(&["--agent", "jobs", "approve", "job-h"]).status.code(), Some(1));
+    assert_eq!(sb.json(&["jobs", "approve", "job-h"])["job_id"], "job-h");
+    let approvals = backend.requests().iter().filter(|(m, p, _)| m == "POST" && p.ends_with("/actions/approve")).count();
+    assert_eq!(approvals, 1);
+}

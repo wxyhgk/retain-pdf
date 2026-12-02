@@ -117,6 +117,12 @@ impl Db {
                 SELECT 1 FROM jobs AS parent
                 WHERE jobs.job_id = parent.job_id || '-ocr'
               )
+            -- AI 交的超额任务挂着等用户同意（v49）：不是卡住了，不拉起来。
+              AND NOT EXISTS (
+                SELECT 1 FROM agent_submissions
+                WHERE agent_submissions.job_id = jobs.job_id
+                  AND agent_submissions.hold_reason IS NOT NULL
+              )
             ORDER BY jobs.updated_at, jobs.job_id
             "#,
         )?;

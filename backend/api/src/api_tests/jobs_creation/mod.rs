@@ -847,5 +847,6 @@ fn every_entry_rejects_server_owned_ocr_options() {
 }
 
 // 按页额度、平台设置接在建任务上的测试，共用上面的 `test_state`、`submit_context`。
+mod agent_quota;
 mod page_quota;
 mod platform;

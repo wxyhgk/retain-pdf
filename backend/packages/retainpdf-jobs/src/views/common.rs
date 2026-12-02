@@ -17,6 +17,25 @@ pub struct JobSubmissionView {
     /// `library::translate_plan`）。上面的字段描述第一个任务。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sibling_job_ids: Vec<String>,
+    /// AI 交的、超了额度挂着等用户同意（2026-12-02）；没挂着整个键不出现。见 [`JobHoldView`]。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<JobHoldView>,
+}
+
+/// AI 专用密钥交的任务超了按页额度，挂着等用户同意（2026-12-02，方案 `ai-data-access/20261202-用户定：AI超额的任务挂起.md`）。
+/// 状态仍是 `queued`，不会开跑（重启也不会）；同意走 `POST /jobs/{job_id}/actions/approve`（AI 密钥调不了），不同意就取消。
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct JobHoldView {
+    /// `agent_job_max_pages`（这个任务的页数超了单个任务的上限）/ `agent_daily_pages`（加上它当天合计超了）。
+    pub reason: String,
+    /// 这个任务按页算的页数（和多用户版按页计费同一个算法）。
+    pub pages: i64,
+    /// 超的那一项额度（`~/.retainpdf/config.toml` 的 `agent.job_max_pages` 或 `agent.daily_pages`）。
+    pub limit: i64,
+    /// 交的时候当天已经用了多少页（不含它）。
+    pub used_today: i64,
+    /// 按后端本地日期算的那一天，`YYYY-MM-DD`。
+    pub local_date: String,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]

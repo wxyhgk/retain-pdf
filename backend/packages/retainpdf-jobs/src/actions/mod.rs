@@ -1,5 +1,6 @@
 //! 操作：能做哪些操作、取消、整个重跑、重试某一阶段、续跑计划、OCR 结果不确定时的处理。
 
+mod approve;
 pub(crate) mod cancel;
 mod cancel_submission;
 pub(crate) mod ocr_ambiguity;

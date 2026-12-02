@@ -90,11 +90,18 @@ fn build_job_list_items(
         Default::default()
     };
     let mut summaries = SummaryCache::default();
+    // AI 交的、挂着等用户同意的（2026-12-02）：只看排队的，一次查完。
+    let queued: Vec<&str> = jobs
+        .iter()
+        .filter(|job| job.status == retainpdf_core::models::domain::JobStatusKind::Queued)
+        .map(|job| job.job_id.as_str())
+        .collect();
+    let mut holds = crate::lifecycle::creation::job_holds(db, &queued);
     jobs.iter()
         .map(|job| {
             let upload = job_upload_id(job).and_then(|id| uploads.get(id));
             let document_id = book_document_id(db, job, upload);
-            build_job_list_item_view(
+            let mut item = build_job_list_item_view(
                 data_root,
                 job,
                 base_url,
@@ -103,7 +110,9 @@ fn build_job_list_items(
                 &titles,
                 &mut summaries,
                 live_stages.get(&job.job_id),
-            )
+            );
+            item.hold = holds.remove(&job.job_id);
+            item
         })
         .collect()
 }
@@ -169,6 +178,8 @@ fn build_job_list_item_view(
         //
         // 这里给的是精简版（不含 traceback，列表 2 秒轮询一次）。
         failure: build_list_failure_brief(job),
+        // 列表一次查完再填（`build_job_list_items`）。
+        hold: None,
         source_artifact_job_id: job.source_job_id().map(str::to_string),
     }
 }

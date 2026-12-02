@@ -7,6 +7,8 @@ use rusqlite::Connection;
 
 #[path = "db/accounts.rs"]
 mod accounts;
+#[path = "db/agent_submissions.rs"]
+mod agent_submissions;
 #[path = "db/admin_users.rs"]
 mod admin_users;
 #[path = "db/invites.rs"]
@@ -83,6 +85,7 @@ mod usage_cache;
 mod uploads;
 
 pub use accounts::{username_key, UserRecord, UsernameTaken};
+pub use agent_submissions::AgentSubmission;
 pub use admin_users::{OwnerJobRow, UserListPage, UserListQuery, UserListRow, UserSortKey, UserStats, UserStatusFilter};
 pub use invites::{InviteRecord, InviteUnavailable, InviteUser};
 pub use ownership::OwnedKind;

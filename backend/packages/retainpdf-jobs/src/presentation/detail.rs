@@ -61,5 +61,6 @@ pub fn build_job_detail_view(
         invocation: summary.invocation,
         translation_request_recovery: load_translation_request_recovery_with_db(db, job, data_root),
         log_tail: failure.log_tail,
+        hold: crate::lifecycle::creation::job_hold(db, &job.job_id),
     }
 }

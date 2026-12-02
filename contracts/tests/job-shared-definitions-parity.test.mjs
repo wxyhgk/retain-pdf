@@ -39,6 +39,7 @@ test("job-actions copies of job-status definitions stay structurally identical",
   assertShared(jobActions, jobStatus, [
     "ActionLinkView",
     "JobActionsView",
+    "JobHoldView",
     "JobLinksView",
     "JobProgressView",
     "JobStageRuntimeView",
@@ -70,6 +71,7 @@ test("job-actions and library-documents copies (job submission and its links) st
   assertShared(jobActions, read("library-documents.v1.schema.json"), [
     "ActionLinkView",
     "JobActionsView",
+    "JobHoldView",
     "JobLinksView",
     "JobProgressView",
     "JobStageRuntimeView",
