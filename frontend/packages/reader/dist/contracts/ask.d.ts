@@ -162,6 +162,12 @@ export type ReaderAskAnchor = {
         x: number;
         y: number;
     } | null;
+    /** 原文、译文只带了这一块的第 from–to 句（共 count 句；2026-12-02 提问只带那几句）。没有就是整块。 */
+    sentences?: {
+        from: number;
+        to: number;
+        count: number;
+    };
 };
 /** 笔记钉在书上哪儿：页、栏（译文时带版本）、块（可空）、页内的点（占整页的比例，可空）、选的字（可空）。 */
 export type ReaderNoteAnchor = {
