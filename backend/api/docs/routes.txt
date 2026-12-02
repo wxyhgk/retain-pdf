@@ -26,7 +26,7 @@ POST   /api/v1/admin/users/:user_id/restore  admin  accounts  by multiuser
 POST   /api/v1/admin/users/:user_id/role  admin  accounts  by multiuser
 GET    /api/v1/ai/agents  signed  providers  by web
 GET    /api/v1/ai/agents/:agent_id/acp  signed  providers  by web
-POST   /api/v1/ai/agents/:agent_id/install  signed  providers  by none
+POST   /api/v1/ai/agents/:agent_id/install  signed  providers  by web
 GET    /api/v1/ai/ask-conversations  closed  library  by none
 POST   /api/v1/ai/ask-conversations  closed  library  by none
 DELETE /api/v1/ai/ask-conversations/:conversation_id  closed  library  by none

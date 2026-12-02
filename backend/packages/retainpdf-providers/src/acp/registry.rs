@@ -589,17 +589,22 @@ mod tests {
             assert_eq!(agent.registry_id, registry_id);
         }
         assert!(catalog.agents.iter().all(|agent| !overrides.hidden.contains_key(&agent.registry_id)));
-        // 默认装的不能是不列的，而且要有 npm 包（桌面版带 Node 装）；用户 2026-11-26 定了 pi 和 Claude Code
-        assert_eq!(catalog.default_install, ["pi-acp", "claude-acp"]);
+        // 默认装的不能是不列的，而且后端代装得了：有 npm 包（桌面版带 Node 装），或者各平台的压缩包都带 sha256。
+        // 用户 2026-11-26 定了 pi 和 Claude Code；2026-12-02 阅读页提问默认用 OpenCode（不登录就有免费模型），排第一个装
+        assert_eq!(catalog.default_install, ["opencode", "pi-acp", "claude-acp"]);
         for id in &catalog.default_install {
             let agent = catalog.agents.iter().find(|agent| &agent.registry_id == id).unwrap();
-            assert!(agent.npx.is_some() && agent.npx_bin.is_some(), "{id}");
+            let npm = agent.npx.is_some() && agent.npx_bin.is_some();
+            let archives = ["darwin-aarch64", "darwin-x86_64", "linux-x86_64", "windows-x86_64"]
+                .iter()
+                .all(|platform| agent.binary.get(*platform).is_some_and(|target| target.sha256.is_some()));
+            assert!(npm || archives, "{id}");
         }
         // 代装 pi-acp 时连 pi 一起装，版本钉住
         let pi = catalog.agents.iter().find(|agent| agent.registry_id == "pi-acp").unwrap();
         assert_eq!(pi.requires.as_ref().unwrap().spec(), "@earendil-works/pi-coding-agent@1.6.1");
-        // 推荐名单里 Gemini CLI 换成 Antigravity（2026-11-26），Gemini 照旧列出
-        assert_eq!(&overrides.featured[..3], ["claude-acp", "codex-acp", "antigravity-acp"]);
+        // 推荐名单里 Gemini CLI 换成 Antigravity（2026-11-26），Gemini 照旧列出；OpenCode 挪到第一个（2026-12-02）
+        assert_eq!(&overrides.featured[..4], ["opencode", "claude-acp", "codex-acp", "antigravity-acp"]);
         assert!(catalog.agents.iter().any(|agent| agent.id == "gemini" && agent.featured.is_none()));
         // 只有 npx 的都核过命令名（没核过的这个平台上列不出来）
         for agent in &catalog.agents {

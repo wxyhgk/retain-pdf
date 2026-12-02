@@ -432,7 +432,7 @@ fn install_agent_on(
 }
 
 /// 后端启动时：设了 `RUST_API_ACP_DEFAULT_INSTALL=1`（桌面版）、本机 agent 开着，就在后台把名单 `default_install`
-/// 里没装的装上（pi-acp 连 pi、Claude Code 的适配器）。不挡启动，失败只记日志和状态。
+/// 里没装的装上（OpenCode 的压缩包、pi-acp 连 pi、Claude Code 的适配器）。不挡启动，失败只记日志和状态。
 pub fn spawn_default_installs(config: AcpConfig, flag: Option<&str>) -> Option<tokio::task::JoinHandle<()>> {
     if !install::default_install_enabled(flag) {
         return None;
