@@ -99,3 +99,24 @@
   color: var(--muted);
   font-size: var(--ui-text-xs, 11px);
 }
+
+/* 问题目录（question-index.tsx）：第几问的号、问题一行、右边页码。 */
+.ask-index-n {
+  min-width: 1.6em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ask-index .ask-head-menu-text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ask-index-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--muted);
+}

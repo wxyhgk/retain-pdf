@@ -49,6 +49,8 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
   const [error, setError] = useState("");
   const [closingSide, setClosingSide] = useState<"idle" | "busy" | "failed">("idle");
   const [pending, setPendingState] = useState<ReaderAskAnchor | null>(null);
+  // 这次打开以来主对话压缩了几次（提问窗据此换新会话）。
+  const [compacted, setCompacted] = useState(0);
   // 同一问另外带的几处（「再加一段」，最多再加两处）；换了、清了下一问的出处就跟着清掉。
   const [extras, setExtras] = useState<readonly ReaderAskAnchor[]>([]);
   const setPending = useCallback((anchor: ReaderAskAnchor | null) => {
@@ -186,7 +188,10 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
       ? { ...state, conversation: result.conversation, records: [...state.records, ...result.messages] }
       : state));
     onAppended?.(result.messages);
-    if (result.compaction_due && conversation.kind === "main") void conversations.compact(conversation.conversation_id).catch(() => {});
+    // 压完了：本机 agent 的会话里还攒着压缩前的整段来回，下一问换新会话、只带压缩后的前文（2026-12-02 长对话）。
+    if (result.compaction_due && conversation.kind === "main") {
+      void conversations.compact(conversation.conversation_id).then(() => setCompacted((count) => count + 1), () => {});
+    }
   }, [conversations, memories, onAppended]);
 
   /**
@@ -288,6 +293,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     loading,
     error,
     pending,
+    compacted,
     setPending,
     extras,
     addExtra,

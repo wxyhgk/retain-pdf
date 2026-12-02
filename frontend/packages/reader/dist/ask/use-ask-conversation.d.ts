@@ -25,6 +25,7 @@ export declare function useAskConversation({ port, book, onAppended }: {
     loading: boolean;
     error: string;
     pending: ReaderAskAnchor;
+    compacted: number;
     setPending: (anchor: ReaderAskAnchor | null) => void;
     extras: readonly ReaderAskAnchor[];
     addExtra: (anchor: ReaderAskAnchor) => void;
