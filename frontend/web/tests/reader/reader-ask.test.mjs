@@ -268,3 +268,13 @@ test("对话菜单（2026-11-27）：「主对话 ▾」里开个新对话（先
     dom.window.close();
   }
 });
+
+test("出处和「第 N 页」都在最后一行叫 agent 先用读书工具、别翻本机文件（2026-12-02：换了个 harness，agent 先去读数据目录）", async () => {
+  const { BOOK_TOOLS_HINT, pageContext } = await import("../../../packages/reader/src/ask/ask-context.ts");
+  assert.match(BOOK_TOOLS_HINT, /read_pages[\s\S]*search_book[\s\S]*view_page[\s\S]*\/book\/overview[\s\S]*不用去翻本机的文件/);
+  for (const preamble of [anchorPreamble(ANCHOR, "job-1"), toAskContext(ANCHOR, "job-1").preamble, pageContext(7, "source", "job-1").preamble]) {
+    assert.equal(preamble.split("\n").at(-1), BOOK_TOOLS_HINT);
+    assert.match(preamble, /RetainPDF 任务 job-1/, "任务号照旧在");
+  }
+  assert.match(pageContext(7, "source", "job-1").preamble, /问的是整本书（评价、总结）就先看目录再挑几页读/);
+});

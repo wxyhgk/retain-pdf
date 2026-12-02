@@ -8,6 +8,13 @@ import type { ReaderAskAnchor, ReaderAskPort } from "../contracts/ask.js";
 
 const QUOTE_LIMIT = 4000;
 
+/**
+ * 出处最后一行（2026-12-02）：本机 agent 先用读书工具，别去翻本机文件。用户换了个把 MCP 工具藏在 execute / 工具搜索后面的 harness，
+ * 问「评价这篇工作」，agent 先读数据目录、仓库根目录，再一层层 control_list，就是不调 read_pages。工具名照 retainpdf mcp 的写。
+ */
+export const BOOK_TOOLS_HINT =
+  "有 RetainPDF 的读书工具就用它读这本书（read_pages 读几页、search_book 搜全书、view_page 看页面图；问整本书先用 control_read 读 /book/overview 看页数和目录），不用去翻本机的文件和文件夹。";
+
 function clip(text: string, limit = QUOTE_LIMIT): string {
   const value = `${text || ""}`.trim();
   return value.length > limit ? `${value.slice(0, limit)}…` : value;
@@ -39,6 +46,7 @@ export function anchorPreamble(anchor: ReaderAskAnchor, jobId: string, bookTitle
   if (anchor.translatedText) lines.push("", blockLabel(anchor, "译文"), clip(anchor.translatedText));
   if (!anchor.selection && !anchor.sourceText && !anchor.translatedText) lines.push("", "这一处没有认出文字（可能是扫描页、图或公式），可以去看这一页。");
   lines.push("", `（RetainPDF 任务 ${jobId}${blockRef(anchor)}，第 ${anchor.page} 页）`);
+  lines.push(BOOK_TOOLS_HINT);
   return lines.join("\n");
 }
 
@@ -51,9 +59,10 @@ export function pageContext(page: number, pane: "source" | "translated", jobId: 
     page,
     label: `第 ${page} 页`,
     preamble: [
-      `我在读${bookTitle ? `《${bookTitle}》` : "一本书"}，现在停在第 ${page} 页（${pane === "source" ? "原文" : "译文"}栏），没有选具体哪一段；问题要看这一页就去读它。`,
+      `我在读${bookTitle ? `《${bookTitle}》` : "一本书"}，现在停在第 ${page} 页（${pane === "source" ? "原文" : "译文"}栏），没有选具体哪一段；问题要看这一页就去读它，问的是整本书（评价、总结）就先看目录再挑几页读。`,
       "",
       `（RetainPDF 任务 ${jobId}，第 ${page} 页）`,
+      BOOK_TOOLS_HINT,
     ].join("\n"),
   };
 }
