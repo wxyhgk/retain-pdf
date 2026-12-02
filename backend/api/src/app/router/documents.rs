@@ -7,13 +7,13 @@ crate::endpoints! {
     state: AppState;
     owner: library;
     /// 书列表
-    GET "/api/v1/documents" => library_data::list_documents_route, signed by(web, agent);
+    GET "/api/v1/documents" => library_data::list_documents_route, signed by(web, cli, agent);
     /// 一本书
-    GET "/api/v1/documents/:document_id" => library_data::get_document_route, signed by(web, agent);
+    GET "/api/v1/documents/:document_id" => library_data::get_document_route, signed by(web, cli, agent);
     /// 改书的信息（书名、阅读状态）
-    PATCH "/api/v1/documents/:document_id" => library_data::patch_document_route, signed by(web);
+    PATCH "/api/v1/documents/:document_id" => library_data::patch_document_route, signed by(web, cli, agent);
     /// 设书的标签（设成正好这几个）
-    PUT "/api/v1/documents/:document_id/tags" => tags::set_document_tags_route, signed by(none);
+    PUT "/api/v1/documents/:document_id/tags" => tags::set_document_tags_route, signed by(cli, agent);
     /// 删除一本书和它的任务
     DELETE "/api/v1/documents/:document_id" => library_data::delete_document_route, signed by(web);
     /// 哪些页已经有译文
@@ -33,7 +33,7 @@ crate::endpoints! {
     /// 原文某一页的预览图
     GET "/api/v1/documents/:document_id/files/pages/:page" => library_data::document_page_file_route, signed by(agent);
     /// 翻译这本书（建翻译任务，能复用已有的 OCR）
-    POST "/api/v1/documents/:document_id/translate" => library_data::translate_document_route, signed by(web) [idempotent];
+    POST "/api/v1/documents/:document_id/translate" => library_data::translate_document_route, signed by(web, cli) [idempotent];
     /// 给这本书做 OCR
     POST "/api/v1/documents/:document_id/ocr" => library_data::ocr_document_route, signed by(web) [idempotent];
     /// 书的元信息建议（书名、作者……）
@@ -53,19 +53,19 @@ crate::endpoints! {
     /// 删一次提问
     DELETE "/api/v1/documents/:document_id/ask-threads/:thread_id" => ask_threads::delete_ask_thread_route, signed by(web);
     /// 这本书的阅读页笔记（按页、页内纵坐标排；回收站里的不列）
-    GET "/api/v1/documents/:document_id/notes" => notes::list_notes_route, signed by(web);
+    GET "/api/v1/documents/:document_id/notes" => notes::list_notes_route, signed by(web, cli, agent);
     /// 记一条笔记（钉在书页的一处：页、原文 / 译文、块、页内位置、选中的字；从哪个对话存的）
-    POST "/api/v1/documents/:document_id/notes" => notes::create_note_route, signed by(web);
+    POST "/api/v1/documents/:document_id/notes" => notes::create_note_route, signed by(web, cli, agent);
     /// 改一条笔记的正文、位置
-    PATCH "/api/v1/documents/:document_id/notes/:note_id" => notes::patch_note_route, signed by(web);
+    PATCH "/api/v1/documents/:document_id/notes/:note_id" => notes::patch_note_route, signed by(web, cli, agent);
     /// 删一条笔记（进回收站）
-    DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web);
+    DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web, cli, agent);
     /// 这本书上问过的地方：所有阅读页提问对话里属于这本书、有页码的问（画书页上的「?」；全局的对话没有归属，多用户下关闭）
     GET "/api/v1/documents/:document_id/ask-messages" => ask_conversations::document_ask_messages_route, closed by(none);
     /// 这本书的任务历史
     GET "/api/v1/documents/:document_id/jobs" => library_data::list_document_jobs_route, signed by(web);
     /// 全文检索
-    GET "/api/v1/search" => library_data::search_blocks_route, signed by(web, agent);
+    GET "/api/v1/search" => library_data::search_blocks_route, signed by(web, cli, agent);
     /// 把书库导出成给 AI 读的 Markdown 文件夹（`<数据目录>/books/`）；多用户版不开
     POST "/api/v1/book-folder/export" => library_data::export_book_folder_route, closed by(cli);
 }

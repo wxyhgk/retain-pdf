@@ -12,7 +12,8 @@
 //! `GET /ai/control/tools` 列（四个控制工具 + 快捷方式 read_pages、search_book、view_page、remember、search_memories），调用全转给
 //! `/ai/control/*`（带令牌，书由桥定），页图按结果里的地址取来一起给。没有令牌（用户自己在终端里起的）照旧是上面两个工具。
 //!
-//! 密钥：环境变量 `RETAINPDF_AGENT_KEY`（AI 专用密钥，后端 `RUST_API_AGENT_KEYS`）优先，没有就用 `backend.json` 里的主密钥。
+//! 密钥：AI 专用密钥——环境变量 `RETAINPDF_AGENT_KEY`（桥传的）优先，没有就读数据目录的 `auth/agent-key`（后端自己发的，2026-12-01）；
+//! 都没有（后端还没升级）才用 `backend.json` 里的主密钥。
 //! 后端没开时照样启动、照样列出工具，调工具时再找后端（用户中途打开 RetainPDF 也能用上）。
 //! stdout 只写协议消息；出错说明写进工具结果，日志写 stderr。
 
@@ -33,7 +34,6 @@ use openui::OpenUi;
 /// 这一版按 2025-06-18 写；客户端要的是下面认识的旧版本就回它要的。
 const PROTOCOL_VERSION: &str = "2025-06-18";
 const KNOWN_PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const AGENT_KEY_ENV: &str = "RETAINPDF_AGENT_KEY";
 /// 桥给的控制会话令牌（和 retainpdf-providers 的 `CONTROL_SESSION_ENV` 一样）。
 pub const CONTROL_SESSION_ENV: &str = "RETAINPDF_CONTROL_SESSION";
 /// 调控制树时放令牌的请求头（和 retainpdf-providers 的 `CONTROL_SESSION_HEADER` 一样）。
@@ -89,7 +89,8 @@ fn connect(json: bool, data: Option<PathBuf>) -> std::result::Result<Box<dyn Tra
     let ctx = Ctx::load(json, data).map_err(|error| format!("读不了 RetainPDF 的配置：{error:#}"))?;
     match ctx.backend {
         BackendState::Running(backend) => {
-            let backend = match std::env::var(AGENT_KEY_ENV).ok().map(|key| key.trim().to_string()).filter(|key| !key.is_empty()) {
+            let key = crate::context::agent_key(&ctx.data_dir).map_err(|error| format!("{error:#}"))?;
+            let backend = match key {
                 Some(key) => backend.with_api_key(key).map_err(|error| format!("{error:#}"))?,
                 None => backend,
             };

@@ -1,5 +1,5 @@
-//! AI 专用密钥（`RUST_API_AGENT_KEYS`，2026-11-25）：只能调接口登记表里 `by(…)` 写了 `agent` 的接口，
-//! 改译文只能 `source: "agent"`；主密钥照旧什么都能调。
+//! AI 专用密钥（`RUST_API_AGENT_KEYS`，2026-11-25；后端自己发的 `<数据目录>/auth/agent-key`，2026-12-01）：
+//! 只能调接口登记表里 `by(…)` 写了 `agent` 的接口，改译文只能 `source: "agent"`；主密钥照旧什么都能调。
 
 use std::sync::Arc;
 
@@ -39,18 +39,20 @@ async fn agent_key_reaches_only_endpoints_registered_for_agent() {
     let state = state_with_agent_key("scope");
 
     // 登记了 agent 的：放行（书库是空的，照样 200）。
-    for uri in ["/api/v1/documents", "/api/v1/search?q=oscillator"] {
+    for uri in ["/api/v1/documents", "/api/v1/search?q=oscillator", "/api/v1/jobs"] {
         let (status, body) = call(&state, AGENT_KEY, "GET", uri, None).await;
         assert_eq!(status, StatusCode::OK, "{uri}: {body}");
     }
 
     // 没登记 agent 的：403，带稳定原因；同一个地址换个没登记的方法也一样。
     for (method, uri) in [
-        ("GET", "/api/v1/jobs"),
         ("POST", "/api/v1/backups"),
         ("GET", "/api/v1/credentials"),
         ("DELETE", "/api/v1/documents/doc-x"),
-        ("PATCH", "/api/v1/documents/doc-x"),
+        ("DELETE", "/api/v1/jobs/job-x"),
+        // 花钱的两条等按页额度（第 3 步后半）
+        ("POST", "/api/v1/documents/doc-x/translate"),
+        ("POST", "/api/v1/jobs/job-x/actions/resume"),
     ] {
         let (status, body) = call(&state, AGENT_KEY, method, uri, Some(json!({}))).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{method} {uri}: {body}");
@@ -68,6 +70,42 @@ async fn agent_key_reaches_only_endpoints_registered_for_agent() {
     // 不在任何一边的 key 照旧 401。
     let (status, _) = call(&state, "wrong-key", "GET", "/api/v1/documents", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn the_backend_issues_its_own_agent_key_and_follows_rotation() {
+    let dirs = TestDirs::create(&format!("rust-api-agent-key-issued-{}", fastrand::u64(..)));
+    let state = build_state(Arc::new(dirs.config())).expect("build state");
+    let data_root = state.config.data_root.clone();
+    let key = retainpdf_core::agent_key::read_agent_key(&data_root).unwrap().expect("启动时生成了 auth/agent-key");
+
+    let (status, body) = call(&state, &key, "GET", "/api/v1/documents", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = call(&state, &key, "GET", "/api/v1/credentials", None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "后端发的钥匙也只能调标了 agent 的：{body}");
+    assert_eq!(body["error"]["details"]["reason"], "agent_key_not_allowed");
+
+    // 再起一次用同一把
+    let again = build_state(Arc::new(dirs.config())).expect("build state again");
+    assert_eq!(again.issued_agent_key.current().as_deref(), Some(key.as_str()));
+
+    // 换钥匙不用重启：旧的马上 401，新的能用
+    let rotated = retainpdf_core::agent_key::rotate_agent_key(&data_root).unwrap();
+    let (status, _) = call(&state, &key, "GET", "/api/v1/documents", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, body) = call(&state, &rotated, "GET", "/api/v1/documents", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    // 交给阅读页提问 agent 的也是这把（没配 RUST_API_AGENT_KEYS 时）
+    let acp = crate::routes::common::build_acp_config(&state);
+    assert_eq!(acp.agent_keys, [rotated.clone()].into_iter().collect());
+}
+
+#[tokio::test]
+async fn multi_user_mode_does_not_issue_an_agent_key() {
+    let state = crate::api_tests::accounts::multi_state("no-issued-agent-key");
+    assert_eq!(state.issued_agent_key.current(), None);
+    assert!(!retainpdf_core::agent_key::agent_key_path(&state.config.data_root).exists());
 }
 
 #[tokio::test]

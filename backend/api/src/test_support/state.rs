@@ -49,6 +49,7 @@ pub(crate) fn assemble_app_state(config: Arc<AppConfig>) -> AppState {
         download_generation: Arc::default(),
         reader_layout_backfill: Arc::default(),
         control_sessions: crate::services::providers::ControlSessions::new(),
+        issued_agent_key: Arc::new(crate::config::IssuedAgentKey::disabled()),
         query_execution: Arc::default(),
         canceled_jobs: Arc::new(RwLock::new(HashSet::new())),
         job_slots: Arc::new(Semaphore::new(1)),

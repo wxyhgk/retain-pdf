@@ -135,9 +135,9 @@ const LEGEND: &[&str] = &[
     "`closed` 对网站账号关闭、`public` 不需要登录。单机版里所有接口都能用。",
     "",
     "「负责」是业务逻辑所在的领域包（改它、删它找谁）；「谁在用」：`web` 前端页面、`desktop` 桌面壳主进程、`worker` Python 流水线、",
-    "`cli` 命令行、`ops` 运维和调试、`multiuser` 只有已停的多用户网站版、`agent` AI agent（`retainpdf mcp`）、`none` 还没有调用方。",
+    "`cli` 命令行、`ops` 运维和调试、`multiuser` 只有已停的多用户网站版、`agent` AI agent（`retainpdf mcp`、命令行 `--agent`）、`none` 还没有调用方。",
     "依据是代码里的调用和 rust_api 的按接口计数（`backend/api/src/app/route_usage.rs`，用 `ops/development/route_usage_report.py` 看）。",
-    "`agent` 有运行时效果：AI 专用密钥（`RUST_API_AGENT_KEYS`）只能调写了 `agent` 的接口，别的回 403 `agent_key_not_allowed`。",
+    "`agent` 有运行时效果：AI 专用密钥（后端自己发的 `<数据目录>/auth/agent-key`，或 `RUST_API_AGENT_KEYS`）只能调写了 `agent` 的接口，别的回 403 `agent_key_not_allowed`。",
 ];
 
 const GENERATED_NOTE: [&str; 2] = [
@@ -409,6 +409,8 @@ fn agent_key_endpoints_are_pinned() {
     assert_eq!(
         agent,
         [
+            // 2026-12-01 命令行 `--agent`：删笔记（进回收站）
+            "DELETE /api/v1/documents/:document_id/notes/:note_id",
             // 2026-11-26 自带 agent 开会话取上下文、记忆工具 remember / search_memories（改、删记忆和动对话是用户的事，不给）
             "GET /api/v1/ai/ask-conversations/:conversation_id/context",
             "GET /api/v1/ai/ask-settings",
@@ -418,27 +420,49 @@ fn agent_key_endpoints_are_pinned() {
             "GET /api/v1/documents",
             "GET /api/v1/documents/:document_id",
             "GET /api/v1/documents/:document_id/files/pages/:page",
+            // 2026-12-01 命令行 `--agent`：读写笔记（删是进回收站）
+            "GET /api/v1/documents/:document_id/notes",
+            // 2026-12-01 命令行 `--agent`：任务列表、详情、下载结果、失败原因
+            "GET /api/v1/jobs",
+            "GET /api/v1/jobs/:job_id",
+            "GET /api/v1/jobs/:job_id/files/output/*name",
             "GET /api/v1/jobs/:job_id/files/pages/:page",
             // 2026-11-25 阅读页提问的自带 agent 读书（读一页、找字、目录都从这份来）
             "GET /api/v1/jobs/:job_id/reader/regions",
             // 自带 agent、pi 给附带的上下文标句号（2026-11-30）
             "GET /api/v1/jobs/:job_id/reader/sentences",
+            "GET /api/v1/jobs/:job_id/reports/failure",
             "GET /api/v1/jobs/:job_id/translations/:item_id",
             "GET /api/v1/search",
+            "GET /api/v1/tags",
+            "PATCH /api/v1/documents/:document_id",
+            "PATCH /api/v1/documents/:document_id/notes/:note_id",
             "PATCH /api/v1/jobs/:job_id/translations/:item_id",
             "POST /api/v1/ai/control/invoke",
             "POST /api/v1/ai/control/list",
             "POST /api/v1/ai/control/read",
             "POST /api/v1/ai/control/write",
             "POST /api/v1/ai/memories",
+            "POST /api/v1/documents/:document_id/notes",
+            // 2026-12-01 命令行 `--agent`：上传、取消。交翻译、续跑要花钱，等按页额度做好再放（第 3 步后半）
+            "POST /api/v1/jobs/:job_id/actions/cancel",
+            "POST /api/v1/tags",
+            "POST /api/v1/uploads",
+            // 改书名、阅读状态（PATCH 只认这两个字段）、打标签
+            "PUT /api/v1/documents/:document_id/tags",
         ]
     );
     for line in &agent {
         let (method, path) = line.split_once(' ').unwrap();
         assert!(crate::app::endpoints::agent_allowed(method, path), "{line}");
     }
-    assert!(!crate::app::endpoints::agent_allowed("GET", "/api/v1/jobs"));
+    // 删任务、删书、建任务的通用入口、备份恢复、同步、管理员接口不给
+    assert!(!crate::app::endpoints::agent_allowed("DELETE", "/api/v1/jobs/:job_id"));
     assert!(!crate::app::endpoints::agent_allowed("DELETE", "/api/v1/documents/:document_id"));
+    assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/jobs"));
+    // 花钱的两条等额度
+    assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/documents/:document_id/translate"));
+    assert!(!crate::app::endpoints::agent_allowed("POST", "/api/v1/jobs/:job_id/actions/resume"));
 }
 
 #[test]

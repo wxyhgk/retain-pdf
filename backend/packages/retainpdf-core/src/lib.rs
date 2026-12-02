@@ -1,3 +1,4 @@
+pub mod agent_key;
 pub mod config;
 pub mod document_pages;
 pub mod job_failure;

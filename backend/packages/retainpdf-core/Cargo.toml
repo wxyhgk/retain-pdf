@@ -9,3 +9,4 @@ serde_json = "1"
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde", "clock"] }
 fastrand = "2"
+getrandom = "0.2"
