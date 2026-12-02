@@ -22,7 +22,8 @@ import { PermissionStore, createAcpChatAdapter } from "../acp/adapter.js";
 import { Thread } from "../ui/elements/thread.aui.js";
 import { AskImageAttachmentAdapter, AskPhaseContext, AskToolGroup, PermissionContext, PlanBlock, SubagentBlock, ToolCard, Waiting, makeMessageFooter, makeWelcome, } from "./blocks.js";
 import { AskHeader } from "./AskHeader.js";
-import { AskAgentsContext, shortAgentName } from "./agent-row.js";
+import { AskAgentsContext, InstallNote, shortAgentName } from "./agent-row.js";
+import { useAskAgents } from "./use-agents.js";
 import { SwitchNote, useSwitchNote } from "./switch-note.js";
 import { useFocusMessage } from "./focus-message.js";
 import { AskQuestionIndex } from "./question-index.js";
@@ -32,7 +33,7 @@ import { AskCitationContext, useCitationHost } from "./AskCitation.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort } from "./AskModelPicker.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
-import { loadWindowMemory, pickAgent, saveWindowMemory } from "./window-memory.js";
+import { saveWindowMemory } from "./window-memory.js";
 import { useWindowLayout } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
@@ -52,25 +53,12 @@ export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, ASK_SLOW_HINT_MS } from "./blocks
 export default function AskWindow(props) {
     const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost } = props;
     useKatexStylesheet(katexStylesheetUrl);
-    const [agents, setAgents] = useState(null);
-    const [agentId, setAgentId] = useState("");
-    const [loadError, setLoadError] = useState("");
+    // agent 列表、默认挑哪个、代装（use-agents.ts）。
+    const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
     const live = useRef({ agentId, context, onContextUsed, onRewrite });
     live.current = { agentId, context, onContextUsed, onRewrite };
     // 发出去的问题问的是哪儿（按消息编号；画问题上面的小标签）。
     const [asked, setAsked] = useState(() => new Map());
-    useEffect(() => {
-        let cancelled = false;
-        port.listAgents().then((list) => {
-            if (cancelled)
-                return;
-            setAgents(list);
-            setAgentId((current) => current || pickAgent(list, loadWindowMemory().agentId));
-        }, (error) => !cancelled && setLoadError(error instanceof Error ? error.message : String(error)));
-        return () => {
-            cancelled = true;
-        };
-    }, [port]);
     const permissions = useMemo(() => new PermissionStore(), []);
     // agent 的设置项（模型、思考强度……，ACP 的 configOptions）；用户选过的值按 agent 记在本机浏览器里，新会话再设一次。
     const [config, setConfig] = useState([]);
@@ -199,13 +187,15 @@ export default function AskWindow(props) {
         saveWindowMemory({ agentId: id });
     }, [agents]); // eslint-disable-line react-hooks/exhaustive-deps
     // 输入框那一行 ACP 按钮弹窗里的 agent（agent-row.tsx、answerer-dialog.tsx）。
-    const agentsUi = useMemo(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent } : null), [agents, agentId, chooseAgent]);
+    const installUi = useMemo(() => (port.installAgent ? { installingId: installing && !installing.error ? installing.id : "", install: (agent) => void install(agent).then((ok) => ok && chooseAgent(agent.id)) } : {}), [port, installing, install, chooseAgent]);
+    const agentsUi = useMemo(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent, ...installUi } : null), [agents, agentId, chooseAgent, installUi]);
     // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边；思考按钮自己按档位上色（thinking-dial.tsx）。
     // 2026-11-28 收口回黑白纸墨：聊天区正中的彩色模型水印、输入框大片发光、窗口边发光都去掉了。
     const effort = currentEffort(config);
     const tint = (effort ? { "--ask-effort-color": effort.color } : {});
     const hosted = mode === "dock" && Boolean(dockHost);
-    const panel = (_jsxs("section", { className: "ask-panel", role: "dialog", "aria-label": "\u63D0\u95EE", "data-mode": mode, "data-hosted": hosted ? "true" : undefined, "data-readonly": readOnly ? "1" : undefined, "data-effort": effort?.on ? "on" : "off", style: tint, children: [_jsx(AskHeader, { title: title, actions: _jsxs(_Fragment, { children: [_jsx(AskQuestionIndex, { thread: runtime.thread, root: threadRoot, contexts: asked, earlier: earlier }), headerActions] }), menu: headerMenu, mode: mode, onMode: layout.changeMode, onDelete: onDelete, onClose: onClose }), _jsx(AskPageContext.Provider, { value: pages, children: _jsxs(AskCitationContext.Provider, { value: citationHost, children: [loadError ? _jsxs("p", { className: "ask-error", children: ["\u5217\u4E0D\u51FA\u80FD\u7528\u7684 agent\uFF1A", loadError] }) : null, attachError ? _jsx("p", { className: "ask-error", role: "alert", children: attachError }) : null, _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: permissions, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), _jsxs("div", { className: "ask-thread", ref: threadRoot, children: [wideBlocks && mode !== "full" ? (_jsxs(Button, { className: "ask-wide-open", title: "\u6709\u516C\u5F0F\u6216\u8868\u683C\u592A\u5BBD\uFF0C\u8981\u6A2A\u7740\u6EDA\uFF1A\u653E\u5927\u7A97\u53E3\u770B", onClick: () => layout.changeMode("full"), children: [_jsx(Maximize2, { size: 12, "aria-hidden": true }), " \u653E\u5927\u770B"] })) : null, _jsx(Thread, { components: threadComponents, autoFocus: true })] })] }) }) }) }) }) }) }) }) }), _jsx(SwitchNote, { note: switchNote.note, carried: runtime.thread.getState().messages.length > 0 }), footer] }) })] }));
+    const panel = (_jsxs("section", { className: "ask-panel", role: "dialog", "aria-label": "\u63D0\u95EE", "data-mode": mode, "data-hosted": hosted ? "true" : undefined, "data-readonly": readOnly ? "1" : undefined, "data-effort": effort?.on ? "on" : "off", style: tint, children: [_jsx(AskHeader, { title: title, actions: _jsxs(_Fragment, { children: [_jsx(AskQuestionIndex, { thread: runtime.thread, root: threadRoot, contexts: asked, earlier: earlier }), headerActions] }), menu: headerMenu, mode: mode, onMode: layout.changeMode, onDelete: onDelete, onClose: onClose }), _jsx(AskPageContext.Provider, { value: pages, children: _jsxs(AskCitationContext.Provider, { value: citationHost, children: [loadError ? _jsxs("p", { className: "ask-error", children: ["\u5217\u4E0D\u51FA\u80FD\u7528\u7684 agent\uFF1A", loadError] }) : null, installing ? _jsx(InstallNote, { installing: installing, onRetry: () => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent)
+                                void install(agent); } }) : null, attachError ? _jsx("p", { className: "ask-error", role: "alert", children: attachError }) : null, _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: permissions, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), _jsxs("div", { className: "ask-thread", ref: threadRoot, children: [wideBlocks && mode !== "full" ? (_jsxs(Button, { className: "ask-wide-open", title: "\u6709\u516C\u5F0F\u6216\u8868\u683C\u592A\u5BBD\uFF0C\u8981\u6A2A\u7740\u6EDA\uFF1A\u653E\u5927\u7A97\u53E3\u770B", onClick: () => layout.changeMode("full"), children: [_jsx(Maximize2, { size: 12, "aria-hidden": true }), " \u653E\u5927\u770B"] })) : null, _jsx(Thread, { components: threadComponents, autoFocus: true })] })] }) }) }) }) }) }) }) }) }), _jsx(SwitchNote, { note: switchNote.note, carried: runtime.thread.getState().messages.length > 0 }), footer] }) })] }));
     // 贴右边、宿主给了停靠栏：画进去，是页面的一栏。
     if (hosted && dockHost) {
         return createPortal(_jsx(HostedDock, { width: rect.width, onResize: layout.resizeDock, children: panel }), dockHost);

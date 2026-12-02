@@ -1,9 +1,9 @@
-import { jsx as n, jsxs as u, Fragment as A } from "react/jsx-runtime";
+import { jsx as n, jsxs as u, Fragment as k } from "react/jsx-runtime";
 import { useState as d, useEffect as O, useCallback as fe, useMemo as q } from "react";
 import ee, { AskHeadMenu as he, AskHeadMenuItem as H, AskSpinner as ie } from "@retainpdf/ask/window";
 import { CornerUpLeft as pe, ChevronDown as ge, SquarePen as ve, History as ye, Check as be, X as le, BookPlus as $e, Pencil as Ce, Trash2 as Ne, BookmarkCheck as xe } from "lucide-react";
-import { Button as E, Sheet as Se, Checkbox as te, SegmentedControl as _e, Input as R, Select as Te } from "@retainpdf/ui";
-import { b as we, c as ne, s as Ie, r as Ee, d as Me, e as ke } from "./ReaderApp-DhjFtEOq.js";
+import { Button as A, Sheet as Se, Checkbox as te, SegmentedControl as _e, Input as R, Select as we } from "@retainpdf/ui";
+import { b as Te, c as ne, s as Ie, r as Ae, d as Ee, e as Me } from "./ReaderApp-BpVsPLrB.js";
 const ze = 4e3;
 function z(e, t = ze) {
   const s = `${e || ""}`.trim();
@@ -20,7 +20,7 @@ function ae(e) {
   const t = e.sentences;
   return t ? `，块 ${e.itemId}#${t.from === t.to ? t.from : `${t.from}-${t.to}`}（整块要看就按块号 ${e.itemId} 去读）` : `，块 ${e.itemId}`;
 }
-function Ae(e, t, s = "") {
+function ke(e, t, s = "") {
   const r = [], i = [`第 ${e.page} 页`, e.section ? `「${e.section}」` : ""].filter(Boolean).join("，");
   return r.push(`我在读${s ? `《${s}》` : "一本书"}，${i}（${e.pane === "source" ? "原文" : "译文"}栏）。`), e.selection && r.push("", "我选中的这段：", z(e.selection)), e.sourceText && r.push("", B(e, "原文"), z(e.sourceText)), e.translatedText && r.push("", B(e, "译文"), z(e.translatedText)), !e.selection && !e.sourceText && !e.translatedText && r.push("", "这一处没有认出文字（可能是扫描页、图或公式），可以去看这一页。"), r.push("", `（RetainPDF 任务 ${t}${ae(e)}，第 ${e.page} 页）`), r.join(`
 `);
@@ -57,7 +57,7 @@ function se(e, t, s = "", r, i = []) {
       translated: e.translatedText || void 0,
       prefer: e.pane === "translated" ? "translated" : "source"
     },
-    preamble: Ae(e, t, s),
+    preamble: ke(e, t, s),
     ...r ? { meta: { retainpdf: { selection: r } } } : {},
     ...i.length ? { extra: Re(i) } : {}
   };
@@ -67,6 +67,7 @@ function Pe(e, t, s) {
   return {
     listAgents: () => e.listAgents(),
     openSession: (i, l) => e.openSession({ ...i, jobId: t, ...s ? { conversationId: s.id } : {} }, l),
+    ...e.installAgent ? { installAgent: e.installAgent } : {},
     ...s && r ? { conversationPreamble: () => r.contextText(s.id, s.documentId) } : {}
   };
 }
@@ -82,7 +83,7 @@ function Be({ onArchive: e, close: t }) {
   return s ? /* @__PURE__ */ u("div", { className: "reader-ask-confirm", role: "group", "aria-label": "确认开新对话", children: [
     /* @__PURE__ */ n("span", { children: "现在这段收起来，开个新的？" }),
     /* @__PURE__ */ u(
-      E,
+      A,
       {
         className: "reader-ask-confirm-yes",
         disabled: i,
@@ -100,7 +101,7 @@ function Be({ onArchive: e, close: t }) {
         ]
       }
     ),
-    /* @__PURE__ */ n(E, { className: "reader-ask-confirm-no", onClick: () => r(!1), children: "算了" })
+    /* @__PURE__ */ n(A, { className: "reader-ask-confirm-no", onClick: () => r(!1), children: "算了" })
   ] }) : /* @__PURE__ */ n(
     H,
     {
@@ -152,11 +153,11 @@ function Fe({ ask: e, canArchive: t, canList: s }) {
       className: "reader-ask-conversations",
       title: `${p}：开个新对话、看以前的对话`,
       onOpenChange: i,
-      label: /* @__PURE__ */ u(A, { children: [
+      label: /* @__PURE__ */ u(k, { children: [
         /* @__PURE__ */ n("span", { className: "reader-ask-crumb", children: p }),
         /* @__PURE__ */ n(ge, { size: 12, "aria-hidden": !0 })
       ] }),
-      children: (c) => /* @__PURE__ */ u(A, { children: [
+      children: (c) => /* @__PURE__ */ u(k, { children: [
         h ? /* @__PURE__ */ n(
           H,
           {
@@ -194,8 +195,8 @@ function We({ memory: e, port: t, onDone: s }) {
     let m = !1;
     return t.list().then(
       (y) => {
-        var T;
-        m || (c(y), x(((T = y.find((M) => M.name === Q)) == null ? void 0 : T.id) || D));
+        var w;
+        m || (c(y), x(((w = y.find((E) => E.name === Q)) == null ? void 0 : w.id) || D));
       },
       () => !m && c([])
     ), () => {
@@ -221,7 +222,7 @@ function We({ memory: e, port: t, onDone: s }) {
       /* @__PURE__ */ n(R, { size: "sm", value: p, onChange: (m) => h(m.target.value), "aria-label": "译法", placeholder: "译法" })
     ] }),
     /* @__PURE__ */ u("div", { className: "reader-memory-glossary-pair", children: [
-      /* @__PURE__ */ u(Te, { size: "sm", value: g, onChange: (m) => x(m.target.value), "aria-label": "加进哪张术语表", disabled: o === null, children: [
+      /* @__PURE__ */ u(we, { size: "sm", value: g, onChange: (m) => x(m.target.value), "aria-label": "加进哪张术语表", disabled: o === null, children: [
         /* @__PURE__ */ u("option", { value: D, children: [
           "新建一张「",
           Q,
@@ -234,8 +235,8 @@ function We({ memory: e, port: t, onDone: s }) {
           " 条）"
         ] }, m.id))
       ] }),
-      /* @__PURE__ */ n(E, { type: "submit", variant: "secondary", size: "sm", disabled: $ || !i.trim() || !p.trim() || o === null, children: "加进去" }),
-      /* @__PURE__ */ n(E, { className: "reader-memory-icon", type: "button", "aria-label": "不加了", title: "不加了", onClick: () => s(""), children: /* @__PURE__ */ n(le, { size: 13, "aria-hidden": !0 }) })
+      /* @__PURE__ */ n(A, { type: "submit", variant: "secondary", size: "sm", disabled: $ || !i.trim() || !p.trim() || o === null, children: "加进去" }),
+      /* @__PURE__ */ n(A, { className: "reader-memory-icon", type: "button", "aria-label": "不加了", title: "不加了", onClick: () => s(""), children: /* @__PURE__ */ n(le, { size: 13, "aria-hidden": !0 }) })
     ] }),
     S ? /* @__PURE__ */ n("p", { className: "reader-memory-note", "data-tone": "error", children: S }) : null
   ] });
@@ -267,13 +268,13 @@ function He({ memory: e, port: t, glossaries: s, onChanged: r }) {
       },
       children: [
         /* @__PURE__ */ n(R, { size: "sm", value: g, maxLength: 500, onChange: (v) => x(v.target.value), "aria-label": "改这条记忆", autoFocus: !0 }),
-        /* @__PURE__ */ n(E, { className: "reader-memory-icon", type: "submit", "aria-label": "存", title: "存", disabled: $ || !g.trim(), children: /* @__PURE__ */ n(be, { size: 13, "aria-hidden": !0 }) }),
-        /* @__PURE__ */ n(E, { className: "reader-memory-icon", type: "button", "aria-label": "不改了", title: "不改了", onClick: () => {
+        /* @__PURE__ */ n(A, { className: "reader-memory-icon", type: "submit", "aria-label": "存", title: "存", disabled: $ || !g.trim(), children: /* @__PURE__ */ n(be, { size: 13, "aria-hidden": !0 }) }),
+        /* @__PURE__ */ n(A, { className: "reader-memory-icon", type: "button", "aria-label": "不改了", title: "不改了", onClick: () => {
           x(e.text), l(!1);
         }, children: /* @__PURE__ */ n(le, { size: 13, "aria-hidden": !0 }) })
       ]
     }
-  ) : /* @__PURE__ */ u(A, { children: [
+  ) : /* @__PURE__ */ u(k, { children: [
     /* @__PURE__ */ n("p", { className: "reader-memory-text", children: e.text }),
     /* @__PURE__ */ u("div", { className: "reader-memory-meta", children: [
       /* @__PURE__ */ n("span", { children: Qe[e.category] || e.category }),
@@ -285,11 +286,11 @@ function He({ memory: e, port: t, glossaries: s, onChanged: r }) {
         " 页"
       ] }) : null,
       /* @__PURE__ */ n("span", { className: "reader-memory-gap" }),
-      s && qe(e) ? /* @__PURE__ */ n(E, { className: "reader-memory-icon", "aria-label": "加进术语表", title: "加进术语表：以后翻译选这张表，就按这个译法译", onClick: () => {
+      s && qe(e) ? /* @__PURE__ */ n(A, { className: "reader-memory-icon", "aria-label": "加进术语表", title: "加进术语表：以后翻译选这张表，就按这个译法译", onClick: () => {
         c(""), h((v) => !v);
       }, children: /* @__PURE__ */ n($e, { size: 12, "aria-hidden": !0 }) }) : null,
-      /* @__PURE__ */ n(E, { className: "reader-memory-icon", "aria-label": "改", title: "改", onClick: () => l(!0), children: /* @__PURE__ */ n(Ce, { size: 12, "aria-hidden": !0 }) }),
-      /* @__PURE__ */ n(E, { className: "reader-memory-icon", "aria-label": "删", title: "删（它替代的旧条会恢复）", disabled: $, onClick: () => void S(() => t.remove(e.memory_id)), children: /* @__PURE__ */ n(Ne, { size: 12, "aria-hidden": !0 }) })
+      /* @__PURE__ */ n(A, { className: "reader-memory-icon", "aria-label": "改", title: "改", onClick: () => l(!0), children: /* @__PURE__ */ n(Ce, { size: 12, "aria-hidden": !0 }) }),
+      /* @__PURE__ */ n(A, { className: "reader-memory-icon", "aria-label": "删", title: "删（它替代的旧条会恢复）", disabled: $, onClick: () => void S(() => t.remove(e.memory_id)), children: /* @__PURE__ */ n(Ne, { size: 12, "aria-hidden": !0 }) })
     ] }),
     p && s ? /* @__PURE__ */ n(We, { memory: e, port: s, onDone: (v) => {
       h(!1), c(v);
@@ -298,20 +299,20 @@ function He({ memory: e, port: t, glossaries: s, onChanged: r }) {
   ] }) });
 }
 function Ke({ port: e, glossaries: t, documentId: s, open: r, onOpenChange: i }) {
-  const [l, p] = d("user"), [h, o] = d(""), [c, g] = d(null), [x, $] = d(null), [N, S] = d(null), [v, C] = d(""), [m, y] = d(""), T = l === "book" && s, M = fe(async () => {
+  const [l, p] = d("user"), [h, o] = d(""), [c, g] = d(null), [x, $] = d(null), [N, S] = d(null), [v, C] = d(""), [m, y] = d(""), w = l === "book" && s, E = fe(async () => {
     if (l === "book" && !s) return g([]);
     try {
-      const a = await e.list({ scope: l, ...T ? { document_id: s } : {}, ...h.trim() ? { q: h.trim() } : {}, limit: 200 });
+      const a = await e.list({ scope: l, ...w ? { document_id: s } : {}, ...h.trim() ? { q: h.trim() } : {}, limit: 200 });
       g(a), y("");
     } catch (a) {
       y(a instanceof Error ? a.message : String(a));
     }
-  }, [e, l, T, s, h]);
+  }, [e, l, w, s, h]);
   O(() => {
     if (!r) return;
-    const a = setTimeout(() => void M(), h ? 250 : 0);
+    const a = setTimeout(() => void E(), h ? 250 : 0);
     return () => clearTimeout(a);
-  }, [r, M, h]), O(() => {
+  }, [r, E, h]), O(() => {
     r && e.settings().then((a) => {
       $(a.memory_enabled), S(typeof a.confirm_agent_edits == "boolean" ? a.confirm_agent_edits : null);
     }, () => $(null));
@@ -320,7 +321,7 @@ function Ke({ port: e, glossaries: t, documentId: s, open: r, onOpenChange: i })
     const a = v.trim();
     if (a)
       try {
-        await e.create({ scope: l, text: a, ...T ? { document_id: s } : {} }), C(""), await M();
+        await e.create({ scope: l, text: a, ...w ? { document_id: s } : {} }), C(""), await E();
       } catch (f) {
         y(f instanceof Error ? f.message : String(f));
       }
@@ -339,7 +340,7 @@ function Ke({ port: e, glossaries: t, documentId: s, open: r, onOpenChange: i })
       }
     ),
     x === !1 ? /* @__PURE__ */ n("p", { className: "reader-memory-note", children: "关着：AI 现在用不到这些记忆，也不会记新的。已经记下的照样能看、改、删。" }) : null,
-    e.setConfirmEdits && N !== null ? /* @__PURE__ */ u(A, { children: [
+    e.setConfirmEdits && N !== null ? /* @__PURE__ */ u(k, { children: [
       /* @__PURE__ */ n(
         te,
         {
@@ -372,30 +373,30 @@ function Ke({ port: e, glossaries: t, documentId: s, open: r, onOpenChange: i })
       a.preventDefault(), L();
     }, children: [
       /* @__PURE__ */ n(R, { size: "sm", placeholder: l === "user" ? "加一条关于你的，比如「先给结论」" : "加一条这本书的，比如术语怎么译", value: v, maxLength: 500, onChange: (a) => C(a.target.value), "aria-label": "加一条记忆" }),
-      /* @__PURE__ */ n(E, { type: "submit", variant: "secondary", size: "sm", disabled: !v.trim(), children: "记下" })
+      /* @__PURE__ */ n(A, { type: "submit", variant: "secondary", size: "sm", disabled: !v.trim(), children: "记下" })
     ] }),
     m ? /* @__PURE__ */ n("p", { className: "reader-memory-note", "data-tone": "error", children: m }) : null,
-    c === null ? null : c.length ? /* @__PURE__ */ n("ul", { className: "reader-memory-list", children: c.map((a) => /* @__PURE__ */ n(He, { memory: a, port: e, glossaries: t, onChanged: () => void M() }, `${a.memory_id}:${a.updated_at}`)) }) : /* @__PURE__ */ n("p", { className: "reader-memory-note", children: h ? "没搜到。" : l === "user" ? "还没有关于你的记忆。AI 在对话里记下的、你自己加的都在这里。" : "这本书还没有记忆。" })
+    c === null ? null : c.length ? /* @__PURE__ */ n("ul", { className: "reader-memory-list", children: c.map((a) => /* @__PURE__ */ n(He, { memory: a, port: e, glossaries: t, onChanged: () => void E() }, `${a.memory_id}:${a.updated_at}`)) }) : /* @__PURE__ */ n("p", { className: "reader-memory-note", children: h ? "没搜到。" : l === "user" ? "还没有关于你的记忆。AI 在对话里记下的、你自己加的都在这里。" : "这本书还没有记忆。" })
   ] }) });
 }
 function Ye({ ask: e }) {
   const t = e.view.conversation;
   return (t == null ? void 0 : t.kind) !== "side" ? null : t.status !== "open" ? /* @__PURE__ */ n("p", { className: "reader-ask-side-bar", "data-state": "closed", children: "这个副对话已经结束，结论在主对话里；接着问会重新打开它。" }) : /* @__PURE__ */ u("div", { className: "reader-ask-side-bar", "data-state": e.closingSide, children: [
     /* @__PURE__ */ n("span", { children: e.closingSide === "busy" ? "正在把这段来回总结成结论……" : e.closingSide === "failed" ? "结论没写成（模型出错或没配模型）。" : "聊完了？结论会带回主对话。" }),
-    /* @__PURE__ */ u(E, { className: "reader-ask-side-close", onClick: () => void e.closeSide(), disabled: e.closingSide === "busy", children: [
+    /* @__PURE__ */ u(A, { className: "reader-ask-side-close", onClick: () => void e.closeSide(), disabled: e.closingSide === "busy", children: [
       e.closingSide === "busy" ? /* @__PURE__ */ n(ie, {}) : null,
       e.closingSide === "failed" ? "再试一次" : "结束，带回结论"
     ] })
   ] });
 }
-function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection: l, onJumpToPage: p, pageCount: h, legacy: o, onLayout: c, dockTaken: g, dockHost: x, onEditBlock: $, canEditBlock: N, attachTools: S, attachRequest: v, reading: C = null, contextOffer: m = null, focusMessage: y = null, extraAnswerActions: T, citations: M }) {
+function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection: l, onJumpToPage: p, pageCount: h, legacy: o, onLayout: c, dockTaken: g, dockHost: x, onEditBlock: $, canEditBlock: N, attachTools: S, attachRequest: v, reading: C = null, contextOffer: m = null, focusMessage: y = null, extraAnswerActions: w, citations: E }) {
   var Z;
-  const [L, a] = d(!1), f = i.view.conversation, _ = o ? null : f ? { id: f.conversation_id, documentId: r.documentId } : null, P = q(() => Pe(e, t, _), [e, t, _ == null ? void 0 : _.id, _ == null ? void 0 : _.documentId]), k = o ? null : i.pending, K = i.extras, [F, Y] = d(0);
+  const [L, a] = d(!1), f = i.view.conversation, _ = o ? null : f ? { id: f.conversation_id, documentId: r.documentId } : null, P = q(() => Pe(e, t, _), [e, t, _ == null ? void 0 : _.id, _ == null ? void 0 : _.documentId]), M = o ? null : i.pending, K = i.extras, [F, Y] = d(0);
   O(() => {
     F && (C == null ? void 0 : C.page) !== F && Y(0);
   }, [C == null ? void 0 : C.page]);
-  const w = !o && C && C.page !== F ? C : null, de = q(() => k ? se(k, t, s, we(k, r), K) : w ? Oe(w.page, w.pane, t, s) : null, [k, t, s, r, K, w == null ? void 0 : w.page, w == null ? void 0 : w.pane]), ue = l ? (I) => {
-    const b = ke(I);
+  const T = !o && C && C.page !== F ? C : null, de = q(() => M ? se(M, t, s, Te(M, r), K) : T ? Oe(T.page, T.pane, t, s) : null, [M, t, s, r, K, T == null ? void 0 : T.page, T == null ? void 0 : T.pane]), ue = l ? (I) => {
+    const b = Me(I);
     !b || b.document_id && r.documentId && b.document_id !== r.documentId || l({ page: b.page, pane: b.pane === "source" ? "source" : "translated" });
   } : void 0, U = r.documentId, j = q(() => $ ? {
     label: "改这段译文",
@@ -408,7 +409,7 @@ function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection:
       const J = ne(I, U);
       J && $(J, Ie(b));
     }
-  } : void 0, [$, N, U]), X = Ee() || void 0;
+  } : void 0, [$, N, U]), X = Ae() || void 0;
   if (o)
     return /* @__PURE__ */ n(
       ee,
@@ -425,7 +426,7 @@ function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection:
         onClose: o.onClose,
         onDelete: o.onDelete,
         onJumpToPage: p,
-        citations: M,
+        citations: E,
         pageCount: h,
         katexStylesheetUrl: X,
         onLayout: c,
@@ -436,17 +437,17 @@ function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection:
       `legacy:${o.anchor.page}:${o.messages.length}`
     );
   const V = (f == null ? void 0 : f.kind) === "main" && f.status !== "archived", me = (f == null ? void 0 : f.kind) === "main" && f.status === "archived", G = e.memories ?? null;
-  return /* @__PURE__ */ u(A, { children: [
+  return /* @__PURE__ */ u(k, { children: [
     /* @__PURE__ */ n(
       ee,
       {
         port: P,
         context: de,
         onContextUsed: () => {
-          k && i.setPending(null);
+          M && i.setPending(null);
         },
         onContextClear: () => {
-          k ? i.setPending(null) : w && Y(w.page);
+          M ? i.setPending(null) : T && Y(T.page);
         },
         onClose: i.close,
         readOnly: me,
@@ -458,7 +459,7 @@ function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection:
           icon: /* @__PURE__ */ n(xe, { size: 14, "aria-hidden": !0 }),
           onSelect: () => a(!0)
         }] : void 0,
-        footer: /* @__PURE__ */ u(A, { children: [
+        footer: /* @__PURE__ */ u(k, { children: [
           i.error ? /* @__PURE__ */ n("p", { className: "reader-ask-error", children: i.error }) : null,
           /* @__PURE__ */ n(Ye, { ask: i })
         ] }),
@@ -471,22 +472,23 @@ function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection:
         onForgetMemory: i.forgetMemory,
         onRewrite: i.persistent ? async (I) => {
           const b = await i.rewrite(I);
-          return b ? se(Me(b), t, s, { ...b, item_ids: b.item_ids || [] }) : null;
+          return b ? se(Ee(b), t, s, { ...b, item_ids: b.item_ids || [] }) : null;
         } : void 0,
         memories: i.notices,
         onJumpToPage: p,
-        citations: M,
+        citations: E,
         pageCount: h,
         katexStylesheetUrl: X,
         onLayout: c,
         dockTaken: g,
         dockInsets: re,
         dockHost: x,
-        answerAction: T != null && T.length ? [...j ? [j] : [], ...T] : j,
+        answerAction: w != null && w.length ? [...j ? [j] : [], ...w] : j,
         attachTools: S,
         attachRequest: v,
         contextOffer: m,
-        focusMessage: y
+        focusMessage: y,
+        renewSession: i.compacted
       },
       i.view.key
     ),
@@ -496,4 +498,4 @@ function nt({ port: e, jobId: t, bookTitle: s, book: r, ask: i, onShowSelection:
 export {
   nt as default
 };
-//# sourceMappingURL=ReaderAskPanel-DUhyCC8K.js.map
+//# sourceMappingURL=ReaderAskPanel-DYYAYVMl.js.map
