@@ -34,7 +34,8 @@ import {
   makeWelcome,
 } from "./blocks.js";
 import { AskHeader } from "./AskHeader.js";
-import { AskAgentsContext, shortAgentName, type AskAgentsState } from "./agent-row.js";
+import { AskAgentsContext, InstallNote, shortAgentName, type AskAgentsState } from "./agent-row.js";
+import { useAskAgents } from "./use-agents.js";
 import { SwitchNote, useSwitchNote } from "./switch-note.js";
 import { useFocusMessage } from "./focus-message.js";
 import { AskQuestionIndex } from "./question-index.js";
@@ -46,7 +47,7 @@ import { AskCitationContext, useCitationHost, type AskCitations } from "./AskCit
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort, type AskConfigState } from "./AskModelPicker.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
-import { loadWindowMemory, pickAgent, saveWindowMemory } from "./window-memory.js";
+import { saveWindowMemory } from "./window-memory.js";
 import { useWindowLayout, type AskDockInsets } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
@@ -146,28 +147,12 @@ export type AskWindowProps = {
 export default function AskWindow(props: AskWindowProps): ReactElement {
   const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost } = props;
   useKatexStylesheet(katexStylesheetUrl);
-  const [agents, setAgents] = useState<AskAgent[] | null>(null);
-  const [agentId, setAgentId] = useState("");
-  const [loadError, setLoadError] = useState("");
+  // agent 列表、默认挑哪个、代装（use-agents.ts）。
+  const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
   const live = useRef({ agentId, context, onContextUsed, onRewrite });
   live.current = { agentId, context, onContextUsed, onRewrite };
   // 发出去的问题问的是哪儿（按消息编号；画问题上面的小标签）。
   const [asked, setAsked] = useState<ReadonlyMap<string, AskMessageContext>>(() => new Map());
-
-  useEffect(() => {
-    let cancelled = false;
-    port.listAgents().then(
-      (list) => {
-        if (cancelled) return;
-        setAgents(list);
-        setAgentId((current) => current || pickAgent(list, loadWindowMemory().agentId));
-      },
-      (error) => !cancelled && setLoadError(error instanceof Error ? error.message : String(error)),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [port]);
 
   const permissions = useMemo(() => new PermissionStore(), []);
   // agent 的设置项（模型、思考强度……，ACP 的 configOptions）；用户选过的值按 agent 记在本机浏览器里，新会话再设一次。
@@ -299,7 +284,8 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
     saveWindowMemory({ agentId: id });
   }, [agents]); // eslint-disable-line react-hooks/exhaustive-deps
   // 输入框那一行 ACP 按钮弹窗里的 agent（agent-row.tsx、answerer-dialog.tsx）。
-  const agentsUi = useMemo<AskAgentsState | null>(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent } : null), [agents, agentId, chooseAgent]);
+  const installUi = useMemo(() => (port.installAgent ? { installingId: installing && !installing.error ? installing.id : "", install: (agent: AskAgent) => void install(agent).then((ok) => ok && chooseAgent(agent.id)) } : {}), [port, installing, install, chooseAgent]);
+  const agentsUi = useMemo<AskAgentsState | null>(() => (agents?.length ? { agents, agentId, onAgent: chooseAgent, ...installUi } : null), [agents, agentId, chooseAgent, installUi]);
   // 思考强度（ask.css 读 --ask-effort-color、data-effort）：开着时输入框一圈细边；思考按钮自己按档位上色（thinking-dial.tsx）。
   // 2026-11-28 收口回黑白纸墨：聊天区正中的彩色模型水印、输入框大片发光、窗口边发光都去掉了。
   const effort = currentEffort(config);
@@ -319,6 +305,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
         />
         <AskPageContext.Provider value={pages}><AskCitationContext.Provider value={citationHost}>
           {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
+          {installing ? <InstallNote installing={installing} onRetry={() => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent) void install(agent); }} /> : null}
           {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
           <AskConversationContext.Provider value={conversationUi}>
           <PermissionContext.Provider value={permissions}>

@@ -7773,10 +7773,14 @@ function Zp({ port: e, documentId: t, resetKey: n, pointOf: r }) {
   return { marks: o, addRecords: c, removeMark: u };
 }
 <<<<<<<< HEAD:frontend/packages/reader/dist/ReaderApp-DhjFtEOq.js
+<<<<<<<< HEAD:frontend/packages/reader/dist/ReaderApp-DhjFtEOq.js
 const Qp = ss(() => import("./ReaderAskPanel-DUhyCC8K.js"));
 function eg({
 ========
 const zp = Qa(() => import("./ReaderAskPanel-DHXo00c4.js"));
+========
+const zp = Qa(() => import("./ReaderAskPanel-B8735t6G.js"));
+>>>>>>>> feat/ask-opencode-default:frontend/packages/reader/dist/ReaderApp-BffbMb01.js
 function Fp({
 >>>>>>>> feat/ask-long-conversation:frontend/packages/reader/dist/ReaderApp-DdsmobWk.js
   port: e,
@@ -8931,6 +8935,7 @@ function Og(e) {
   return e && (t.current = !0), t.current;
 }
 <<<<<<<< HEAD:frontend/packages/reader/dist/ReaderApp-DhjFtEOq.js
+<<<<<<<< HEAD:frontend/packages/reader/dist/ReaderApp-DhjFtEOq.js
 const Fg = ss(() => import("./ReaderMarkdownPanel-WrOsSG87.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ri = { id: "markdown", label: "Markdown", short: "MD", Icon: Yl, needsJob: !0 };
 function zg() {
   const e = Nt(), t = e.activePanel === Ri.id;
@@ -8939,6 +8944,9 @@ function zg() {
   return e.panelHost ? Ms(r, e.panelHost) : r;
 ========
 const Tg = Qa(() => import("./ReaderMarkdownPanel-jJNJOlH1.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), wi = { id: "markdown", label: "Markdown", short: "MD", Icon: Vl, needsJob: !0 };
+========
+const Tg = Qa(() => import("./ReaderMarkdownPanel-B0SOoQ9Z.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), wi = { id: "markdown", label: "Markdown", short: "MD", Icon: Vl, needsJob: !0 };
+>>>>>>>> feat/ask-opencode-default:frontend/packages/reader/dist/ReaderApp-BffbMb01.js
 function Eg() {
   const e = xt(), t = e.activePanel === wi.id;
   if (!kg(t)) return null;
@@ -14995,7 +15003,11 @@ export {
   Ge as u
 };
 <<<<<<<< HEAD:frontend/packages/reader/dist/ReaderApp-DhjFtEOq.js
+<<<<<<<< HEAD:frontend/packages/reader/dist/ReaderApp-DhjFtEOq.js
 //# sourceMappingURL=ReaderApp-DhjFtEOq.js.map
 ========
 //# sourceMappingURL=ReaderApp-DdsmobWk.js.map
 >>>>>>>> feat/ask-long-conversation:frontend/packages/reader/dist/ReaderApp-DdsmobWk.js
+========
+//# sourceMappingURL=ReaderApp-BffbMb01.js.map
+>>>>>>>> feat/ask-opencode-default:frontend/packages/reader/dist/ReaderApp-BffbMb01.js

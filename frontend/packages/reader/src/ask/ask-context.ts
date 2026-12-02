@@ -101,6 +101,7 @@ export function bindAskPort(port: ReaderAskPort, jobId: string, conversation?: {
   return {
     listAgents: () => port.listAgents(),
     openSession: (options, handlers) => port.openSession({ ...options, jobId, ...(conversation ? { conversationId: conversation.id } : {}) }, handlers),
+    ...(port.installAgent ? { installAgent: port.installAgent } : {}),
     ...(conversation && conversations ? { conversationPreamble: () => conversations.contextText(conversation.id, conversation.documentId) } : {}),
   };
 }

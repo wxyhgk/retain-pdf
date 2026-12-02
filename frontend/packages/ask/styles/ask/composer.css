@@ -686,3 +686,51 @@
 @media (prefers-reduced-motion: reduce) {
   .ask-switch-note { animation: none; }
 }
+
+/* 代装（2026-12-02）：「装上」小按钮；推荐的没装时第一页那一行（不是按钮，按钮在行里）；正在装、没装上那一行字。 */
+.ask-answerer-install-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--line, color-mix(in srgb, var(--ink) 14%, transparent));
+  border-radius: var(--ui-radius-sm, 4px);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--ui-text-xs, 11px);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.ask-answerer-install-go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+
+.ask-answerer-install-go:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ask-answerer-install > .ask-answerer-install-go {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.ask-answerer-recommend,
+.ask-answerer-recommend:hover {
+  background: transparent;
+  cursor: default;
+}
+
+.ask-install-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 13px);
+  line-height: 1.6;
+}

@@ -2,9 +2,17 @@
 // 连 agent 是 WebSocket（GET /api/v1/ai/agents/:agent_id/acp），不经这里：web 宿主用 ACP SDK 直接连（features/reader/domain/ask-port.ts）。
 import { listAiAgents as generatedListAiAgents } from "./generated/ai-agents.js";
 import * as threads from "./generated/ask-threads.js";
+import { encodePathParam, request } from "./request.js";
 /** GET /api/v1/ai/agents：自带的排第一，后面是本机 agent（装了没有、怎么装、为什么用不了）。 */
 export function listAiAgents(apiPrefix, options) {
     return generatedListAiAgents(apiPrefix, {}, options);
+}
+/**
+ * POST /api/v1/ai/agents/:agent_id/install（后端 2026-11-26 加）：把本机 agent 装进后端自己的目录，后台装，马上回这一项
+ * （正在装 202、已经装好 200）；之后轮询列表看 install_status。契约的 endpoints 还没登记这条，先手写（2026-12-02）。
+ */
+export function installAiAgent(apiPrefix, agentId, options) {
+    return request({ apiPrefix, method: "POST", path: `ai/agents/${encodePathParam(agentId)}/install`, options });
 }
 /** 这本书问过的地方（最近改过的在前，不带问答正文）。 */
 export function listAskThreads(apiPrefix, documentId, options) {

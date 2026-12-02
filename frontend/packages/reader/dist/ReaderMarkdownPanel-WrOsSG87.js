@@ -2,10 +2,14 @@ import { jsxs as _, jsx as g } from "react/jsx-runtime";
 import { useEffect as Y, useRef as T, useState as z, useMemo as $e } from "react";
 import { Search as Ee, ChevronUp as Le, ChevronDown as Ue, ListTree as Ne } from "lucide-react";
 <<<<<<<< HEAD:frontend/packages/reader/dist/ReaderMarkdownPanel-WrOsSG87.js
+<<<<<<<< HEAD:frontend/packages/reader/dist/ReaderMarkdownPanel-WrOsSG87.js
 import { f as be, l as he, m as se, g as oe, h as fe, u as De } from "./ReaderApp-DhjFtEOq.js";
 ========
 import { f as be, l as he, m as se, g as oe, h as fe, u as De } from "./ReaderApp-DdsmobWk.js";
 >>>>>>>> feat/ask-long-conversation:frontend/packages/reader/dist/ReaderMarkdownPanel-jJNJOlH1.js
+========
+import { f as be, l as he, m as se, g as oe, h as fe, u as De } from "./ReaderApp-BffbMb01.js";
+>>>>>>>> feat/ask-opencode-default:frontend/packages/reader/dist/ReaderMarkdownPanel-B0SOoQ9Z.js
 import { e as me, m as xe, a as we } from "./markdown-math-B8jhIfTG.js";
 import { n as ze } from "./markdown-payload-kK3ewW_I.js";
 import { r as Pe, b as Te } from "./reader-blocks-DasBcCfQ.js";
@@ -806,7 +810,11 @@ export {
   ge as startMarkdownImageLoading
 };
 <<<<<<<< HEAD:frontend/packages/reader/dist/ReaderMarkdownPanel-WrOsSG87.js
+<<<<<<<< HEAD:frontend/packages/reader/dist/ReaderMarkdownPanel-WrOsSG87.js
 //# sourceMappingURL=ReaderMarkdownPanel-WrOsSG87.js.map
 ========
 //# sourceMappingURL=ReaderMarkdownPanel-jJNJOlH1.js.map
 >>>>>>>> feat/ask-long-conversation:frontend/packages/reader/dist/ReaderMarkdownPanel-jJNJOlH1.js
+========
+//# sourceMappingURL=ReaderMarkdownPanel-B0SOoQ9Z.js.map
+>>>>>>>> feat/ask-opencode-default:frontend/packages/reader/dist/ReaderMarkdownPanel-B0SOoQ9Z.js

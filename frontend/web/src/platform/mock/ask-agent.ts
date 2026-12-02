@@ -3,17 +3,26 @@
 // 真的 ACP 桥见 docs/ops/planning/reader-ask/；桥好了以后宿主换成 WebSocket 那个端口。
 
 import type { ContentBlock, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { ReaderAskHandlers, ReaderAskPort, ReaderAskSession, ReaderAskThread, ReaderAskThreadsPort } from "@retainpdf/reader/contracts";
+import type { ReaderAskAgent, ReaderAskHandlers, ReaderAskPort, ReaderAskSession, ReaderAskThread, ReaderAskThreadsPort } from "@retainpdf/reader/contracts";
 
 import { mockAskConversations, mockAskGlossaries, mockAskMemories } from "./ask-conversations.js";
 import { mockReaderNotes } from "./reader-notes.js";
 import { mockReaderCitations } from "./reader-citations.js";
 
-const AGENTS = [
+const AGENTS: ReaderAskAgent[] = [
   { id: "retainpdf", name: "RetainPDF 自带模型", description: "用设置里配好的模型", available: true, acceptsImages: true },
   { id: "claude-code", name: "Claude Code", description: "本机的 Claude Code（ACP）", available: true },
   { id: "codex", name: "Codex", description: "本机的 Codex（ACP）", available: false, reason: "演示模式：没有装 codex-acp", install: "npm install -g @agentclientprotocol/codex-acp" },
+  // 2026-12-02：推荐的 OpenCode 没装、能代装；演示里点「装上」2 秒后就装好（只在这次打开里）。
+  { id: "opencode", name: "OpenCode", description: "本机的 OpenCode（ACP），自带免费模型", available: false, reason: "演示模式：还没装", recommended: true, tag: "免费模型", installable: true },
 ];
+let mockAgents: ReaderAskAgent[] = AGENTS;
+
+async function mockInstall(agentId: string): Promise<ReaderAskAgent[]> {
+  await new Promise((done) => setTimeout(done, 2000));
+  mockAgents = mockAgents.map((agent) => (agent.id === agentId ? { ...agent, available: true, reason: "", installable: false } : agent));
+  return mockAgents;
+}
 
 /** 演示回答里的互动块（OpenUI Lang）：拖滑块改迭代次数，看能量怎么收敛。测试里用组件库的解析器检查它没错（tests/ask/ask-openui.test.mjs）。 */
 export const MOCK_OPENUI_BLOCK = String.raw`root = Col([title, formula, slider, chart, last], 3)
@@ -260,7 +269,8 @@ const mockThreads: ReaderAskThreadsPort = {
 };
 
 export const mockAskPort: ReaderAskPort = {
-  listAgents: async () => AGENTS,
+  listAgents: async () => mockAgents,
+  installAgent: mockInstall,
   openSession: async ({ agentId }, handlers) => openFakeSession(agentId, handlers),
   threads: mockThreads,
   conversations: mockAskConversations,

@@ -53,8 +53,9 @@ export function fitRect(rect: AskWindowRect, viewport: { width: number; height: 
   return { x, y, width, height };
 }
 
-/** 列表里挑默认的 agent：上次用的（还能用的话），不然第一个能用的。 */
-export function pickAgent(agents: readonly { id: string; available?: boolean }[], remembered: string | undefined): string {
+/** 列表里挑默认的 agent：上次用的（还能用的话），不然推荐的（2026-12-02 起是 OpenCode，有免费模型），再不然第一个能用的。 */
+export function pickAgent(agents: readonly { id: string; available?: boolean; recommended?: boolean }[], remembered: string | undefined): string {
   const usable = agents.filter((agent) => agent.available !== false);
-  return (remembered && usable.some((agent) => agent.id === remembered) ? remembered : usable[0]?.id) || "";
+  if (remembered && usable.some((agent) => agent.id === remembered)) return remembered;
+  return (usable.find((agent) => agent.recommended) || usable[0])?.id || "";
 }
