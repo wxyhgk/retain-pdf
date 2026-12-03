@@ -25,7 +25,7 @@ export function readingFocusY(
 
 /**
  * Pick best page element under focus line from a list of [data-reader-page] elements.
- * Focus rule: last page with size>=8 whose top <= focusY+1; else first below / last above.
+ * Focus rule: last page with size>=8 whose top <= focusY+1 (pages sharing a top — a two-page row — resolve to the first one); else first below / last above.
  */
 export function pickPageAtFocus(
   pages: HTMLElement[],
@@ -43,7 +43,8 @@ export function pickPageAtFocus(
     if (rect.height < 8 || rect.width < 8) {
       continue;
     }
-    if (rect.top <= focusY + 1 && rect.top >= bestTop) {
+    // 同一高度（差 1px 以内）的几页是双页的一行：认先排的那页（左边、页码小），不让后面那页把它顶掉。
+    if (rect.top <= focusY + 1 && (best === null || rect.top > bestTop + 1)) {
       best = el;
       bestTop = rect.top;
     }
