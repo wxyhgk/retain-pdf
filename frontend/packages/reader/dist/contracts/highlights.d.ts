@@ -1,0 +1,31 @@
+/** 一条矩形：x、y、w、h 都是这一页宽高的比例（0–1）。 */
+export type ReaderHighlightRect = {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+};
+/** 现在只有黄色；先写成枚举，以后加颜色不改结构。 */
+export type ReaderHighlightColor = "yellow";
+export type ReaderHighlight = {
+    id: string;
+    page: number;
+    pane: "source" | "translated";
+    /** 划在译文上时是哪一版译文；没有是 null（换了版本就不画别的版本的）。 */
+    versionId: string | null;
+    /** 选区开头那一块的块编号；没有是 null。 */
+    itemId: string | null;
+    rects: ReaderHighlightRect[];
+    /** 选中的字（收拾过断行）。 */
+    text: string;
+    color: ReaderHighlightColor;
+    createdAt: string;
+};
+export type ReaderHighlightInput = Omit<ReaderHighlight, "id" | "createdAt">;
+/** 按书列、划、删。错误照抛（Error 的 message 是给用户看的话）。 */
+export type ReaderHighlightsPort = {
+    list: (documentId: string) => Promise<ReaderHighlight[]>;
+    create: (documentId: string, input: ReaderHighlightInput) => Promise<ReaderHighlight>;
+    remove: (documentId: string, highlightId: string) => Promise<void>;
+};
+//# sourceMappingURL=highlights.d.ts.map
