@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn the_token_goes_to_the_process_and_the_mcp_server() {
-        let mut process = AgentProcess { program: "/bin/true".into(), args: vec![], env: vec![], cwd: None, scratch_dir: None };
+        let mut process = AgentProcess { program: "/bin/true".into(), args: vec![], env: vec![], env_remove: vec![], cwd: None, scratch_dir: None };
         let mut defaults = SessionDefaults {
             mcp_server: Some(json!({"name": "retainpdf", "command": "/x/retainpdf", "args": ["mcp"], "env": [{"name": "A", "value": "1"}]})),
             ..Default::default()
