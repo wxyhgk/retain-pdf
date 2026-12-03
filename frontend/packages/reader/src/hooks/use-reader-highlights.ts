@@ -60,6 +60,8 @@ export function useReaderHighlights(port: ReaderHighlightsPort | null, documentI
     try {
       await port.remove(documentId, highlightId);
     } catch (failure) {
+      // 后端说这条已经没了（别处删的）：本来就是要删它，不放回去、不报错。
+      if ((failure as { missing?: string })?.missing === "highlight") return;
       if (removed) setHighlights((current) => [...current, removed!]);
       setError(messageOf(failure));
     }
