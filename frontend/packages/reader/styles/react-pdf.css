@@ -508,6 +508,21 @@
   min-width: 100%;
 }
 
+/* 双页（原文 / 译文，PdfDocumentPane 的 spread）：页列表换成两列网格，页槽还是一页一个（不包行，
+   找页的 closest('[data-reader-page]') 不受影响）。一行两页顶部对齐（当前页认同一高度里页码小的那页）；
+   行高是两页里高的那页，页间距照旧是页槽的底边距。cover：第 1 页放右边那一列，和纸书一样。 */
+.reader-react-pdf-wrap[data-reader-spread] .reader-react-pdf-document {
+  display: grid;
+  grid-template-columns: repeat(2, var(--reader-spread-page-width, 480px));
+  column-gap: var(--reader-spread-gap, 16px);
+  align-items: start;
+  justify-content: center;
+}
+
+.reader-react-pdf-wrap[data-reader-spread="cover"] .reader-react-pdf-document > :first-child {
+  grid-column: 2;
+}
+
 .reader-react-pdf-page {
   box-shadow: 0 8px 28px color-mix(in srgb, var(--shadow-color) 10%, transparent);
   background: var(--paper);

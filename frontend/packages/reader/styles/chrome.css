@@ -314,6 +314,27 @@
   cursor: default;
 }
 
+/* 双页开关（原文 / 译文时排在页签最后，ReaderWorkspaceTabs）：和页签隔一道细线；开着是浅底，不和「当前模式」的黑底混。 */
+.reader-spread-toggle {
+  margin-left: 4px;
+  position: relative;
+}
+
+.reader-spread-toggle::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.reader-spread-toggle.is-on {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
 /* 「下载」按钮 + 点开的菜单（原文 / 对照 / 译文 PDF）。<details> 实现，见
    ReaderDownloadActions.tsx。 */
 .reader-download-actions {

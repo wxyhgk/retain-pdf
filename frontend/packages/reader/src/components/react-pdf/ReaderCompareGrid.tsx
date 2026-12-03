@@ -17,6 +17,7 @@ import {
 } from "../../shared/data/reader-regions.js";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
 import type { ReaderPaneComposition } from "../../app/pane-composition.js";
+import type { ReaderSpread } from "../../shared/state/reader-spread.js";
 import { useReaderContext } from "./reader-context.js";
 import { ReaderPaneScrollbars } from "./ReaderPaneScrollbars.js";
 import { VersionWatermarks } from "./ReaderVersionCompare.js";
@@ -31,6 +32,8 @@ export type ReaderCompareGridProps = {
   bindShell?: (node: HTMLDivElement | null) => void;
   shellEl?: HTMLElement | null;
   userZoom?: number;
+  /** 双页（见 shared/state/reader-spread）；缺省从 context 取。 */
+  spread?: ReaderSpread;
   compareMode?: boolean;
   /** 阅读区全宽（shell），用于 zoom% 相对整屏计算 */
   shellWidth?: number;
@@ -169,6 +172,8 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
   const bindShell = props.bindShell ?? ctx?.bindShell;
   const shellEl = props.shellEl ?? ctx?.shellEl ?? null;
   const userZoom = props.userZoom ?? ctx?.userZoom ?? READER_ZOOM_DEFAULT;
+  // 双页只在单栏（原文 / 译文）里排；对照时 controller 已经给 off，这里再挡一道。
+  const spread: ReaderSpread = compareMode ? "off" : props.spread ?? ctx?.spread ?? "off";
   const shellWidth = props.shellWidth ?? ctx?.shellWidth ?? 0;
   const rowHeights = props.rowHeights ?? ctx?.rowHeights;
   const mountSource = props.mountSource ?? ctx?.mountSource ?? false;
@@ -225,7 +230,8 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
     ? resolveReaderPageWidthBasis(
       shellWidth,
       // 对照时两栏分书页区，按书页区算（50% = 一栏）；单栏才按两倍算（50% = 铺满剩下的那一栏）。
-      (markdownSplit || assistantSplit) && !presentation.compareMode,
+      // 双页同对照：50% 是一页占书页区一半，两页正好铺满。
+      (markdownSplit || assistantSplit) && !presentation.compareMode && spread === "off",
       typeof document === "undefined" ? shellWidth * 2 : document.documentElement.clientWidth,
     )
     : null;
@@ -256,6 +262,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             visible={presentation.showSource}
             scrollRoot={shellEl}
             pageWidthOverride={pageWidthBasis}
+            spread={spread}
             rowHeights={presentation.compareMode ? rowHeights : undefined}
             onMetrics={onMetrics}
             emptyLabel={
@@ -306,6 +313,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             visible={presentation.showTranslated}
             scrollRoot={shellEl}
             pageWidthOverride={pageWidthBasis}
+            spread={spread}
             rowHeights={presentation.compareMode ? rowHeights : undefined}
             onMetrics={onMetrics}
             emptyLabel="暂无译文 PDF"
