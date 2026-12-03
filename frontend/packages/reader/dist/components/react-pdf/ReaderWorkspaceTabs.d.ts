@@ -28,12 +28,6 @@ export type ReaderWorkspaceTabsProps = {
     start?: ReactNode;
     /** 「对照」后面紧跟的东西（对比版本的 ▾，ReaderBarTools place="compare"；只有一份译文时没有）。 */
     compareExtra?: ReactNode;
-    /** 双页开关（2026-12-03）：只在原文、译文时画在页签最后；fits=false 是阅读区太窄，开着也照单页排。 */
-    spread?: {
-        on: boolean;
-        fits: boolean;
-        onToggle: () => void;
-    } | null;
 };
 export declare function liveTranslationStatusCopy(state: LiveTranslationState): string;
 export declare function isReaderWorkspaceDisabled(input: {

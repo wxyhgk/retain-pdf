@@ -342,7 +342,6 @@ export function ReaderAppReactPdf() {
                 sourceViewOnly={sourceViewOnly}
                 onModeChange={changeWorkspace}
                 compareExtra={<ReaderBarTools place="compare" />}
-                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", onToggle: c.toggleSpread }}
                 liveTranslation={liveToggles.topBarPill ? {
                   visible: liveTranslationVisible,
                   state: c.liveTranslation,
@@ -375,6 +374,7 @@ export function ReaderAppReactPdf() {
                 startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
                 toolsSlot={<ReaderBarTools place="bottom" />}
+                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: c.toggleSpread }}
               />
             </div>
             {/* 右边停靠栏：Markdown 面板开着、或提问窗贴右边时实占一栏，扩展把面板画进 .reader-dock-body（api.panelHost）。

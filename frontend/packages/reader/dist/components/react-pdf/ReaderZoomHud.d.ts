@@ -20,6 +20,14 @@ export type ReaderZoomHudProps = {
     leftSlot?: ReactNode;
     /** 右边快捷键前面（阅读页：ReaderBarTools place="bottom"，画笔 ▾、截图）。 */
     toolsSlot?: ReactNode;
+    /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
+    spread?: ReaderHudSpread | null;
+};
+export type ReaderHudSpread = {
+    on: boolean;
+    fits: boolean;
+    available: boolean;
+    onToggle: () => void;
 };
 export declare function ReaderZoomHud(props: ReaderZoomHudProps): import("react").JSX.Element;
 //# sourceMappingURL=ReaderZoomHud.d.ts.map
