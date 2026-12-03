@@ -57,6 +57,7 @@ mod library_lookup_errors;
 mod library_paging;
 mod live_translation;
 mod model_requests;
+mod highlights;
 mod notes;
 mod not_ready;
 mod origin_checks;

@@ -1,6 +1,6 @@
 import { Fragment, useRef, type ReactElement, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { ArrowDownToLine, CheckCircle2, Columns2, FileText, Languages, Radio } from "lucide-react";
+import { ArrowDownToLine, BookOpen, CheckCircle2, Columns2, FileText, Languages, Radio } from "lucide-react";
 import { BAR_ICON } from "./bar-icon.js";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
 import { useReaderContext } from "./reader-context.js";
@@ -40,7 +40,14 @@ export type ReaderWorkspaceTabsProps = {
   start?: ReactNode;
   /** 「对照」后面紧跟的东西（对比版本的 ▾，ReaderBarTools place="compare"；只有一份译文时没有）。 */
   compareExtra?: ReactNode;
+  /** 双页开关（2026-12-03）：只在原文、译文时画在页签最后；fits=false 是阅读区太窄，开着也照单页排。 */
+  spread?: { on: boolean; fits: boolean; onToggle: () => void } | null;
 };
+
+function spreadTitle(on: boolean, fits: boolean): string {
+  if (!on) return "双页（S）";
+  return fits ? "双页：开着（S 关）" : "双页：开着，阅读区太窄，先照单页排（S 关）";
+}
 
 export function liveTranslationStatusCopy(state: LiveTranslationState): string {
   if (state.connection === "live") {
@@ -126,6 +133,17 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
               </Fragment>
             );
           })}
+          {props.spread && mode !== "compare" ? (
+            <Button
+              className={`reader-workspace-tab reader-spread-toggle${props.spread.on ? " is-on" : ""}`}
+              aria-pressed={props.spread.on}
+              aria-label="双页"
+              title={spreadTitle(props.spread.on, props.spread.fits)}
+              onClick={props.spread.onToggle}
+            >
+              <BookOpen {...BAR_ICON} aria-hidden />
+            </Button>
+          ) : null}
         </div>
         {liveTranslation ? (
           <div className="reader-live-strip">
