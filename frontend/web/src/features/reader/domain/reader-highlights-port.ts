@@ -1,6 +1,7 @@
-// 阅读页高亮接后端（2026-12-03，用户定存数据库）：按书列、划、删。请求先手写（@retainpdf/api/reader），契约起名后换生成的。
+// 阅读页高亮接后端（2026-12-03，用户定存数据库）：按书列、划、删，请求是契约 reader-highlights.v1 生成的（@retainpdf/api/reader）。
 // 满了（409 highlight_limit）、译文版本不是这本书的（400）给一句中文，别的用后端回的话。
-import { createReaderHighlight, deleteReaderHighlight, listReaderHighlights, type HighlightRecord } from "@retainpdf/api/reader";
+import { createReaderHighlight, deleteReaderHighlight, listReaderHighlights } from "@retainpdf/api/reader";
+import type { HighlightRecord } from "@retainpdf/contracts/reader-highlights";
 import type { ReaderHighlight, ReaderHighlightsPort } from "@retainpdf/reader/contracts";
 
 import { API_PREFIX } from "@/platform/config/api-constants.js";
@@ -41,18 +42,21 @@ export function fromHighlightRecord(record: HighlightRecord): ReaderHighlight {
 const options = { onError: highlightFailure };
 
 export const readerHighlightsPort: ReaderHighlightsPort = {
-  list: async (documentId) => ((await listReaderHighlights(API_PREFIX, documentId, options)).highlights || []).map(fromHighlightRecord),
-  create: async (documentId, input) => fromHighlightRecord(await createReaderHighlight(API_PREFIX, documentId, {
-    pane: input.pane,
-    page: input.page,
-    translation_version_id: input.versionId,
-    item_id: input.itemId,
-    rects: input.rects,
-    text: input.text,
-    color: input.color,
+  list: async (documentId) => ((await listReaderHighlights(API_PREFIX, { document_id: documentId }, options)).highlights || []).map(fromHighlightRecord),
+  create: async (documentId, input) => fromHighlightRecord(await createReaderHighlight(API_PREFIX, {
+    document_id: documentId,
+    body: {
+      pane: input.pane,
+      page: input.page,
+      translation_version_id: input.versionId,
+      item_id: input.itemId,
+      rects: input.rects,
+      text: input.text,
+      color: input.color,
+    },
   }, options)),
   remove: async (documentId, highlightId) => {
-    await deleteReaderHighlight(API_PREFIX, documentId, highlightId, options);
+    await deleteReaderHighlight(API_PREFIX, { document_id: documentId, highlight_id: highlightId }, options);
   },
 };
 
