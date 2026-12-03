@@ -354,6 +354,7 @@ fn builtin_process(
         program: PathBuf::from(&config.python_bin),
         args: vec!["-m".into(), registry::BUILTIN_AGENT_MODULE.into()],
         env,
+        env_remove: vec![],
         cwd: Some(cwd.to_path_buf()),
         scratch_dir: None,
     })
@@ -383,12 +384,26 @@ pub fn prepare_agent(
         let launch = registry::resolve_local_agent(agent_id, &config.lookup())
             .expect("is_local_agent checked")
             .map_err(AppError::not_found)?;
-        AgentProcess { program: launch.program, args: launch.args, env: launch.env, cwd: Some(cwd.clone()), scratch_dir: None }
+        let env_remove = hidden_env_for(agent_id, std::env::vars_os().map(|(key, _)| key));
+        AgentProcess { program: launch.program, args: launch.args, env: launch.env, env_remove, cwd: Some(cwd.clone()), scratch_dir: None }
     } else {
         return Err(AppError::not_found(format!("unknown agent {agent_id:?}")));
     };
     Ok((process, session_defaults(config, &cwd)))
 }
+
+/// 本机 agent 起的时候不继承的环境变量（2026-12-03 用户定）。OpenCode 见到 `CLOUDFLARE_API_TOKEN` 就把 Cloudflare AI Gateway
+/// 的模型列进选择器，可它还要账户、网关编号，没配全一选就报「CloudflareAIGateway.configure requires accountId」；后端从开发者的
+/// shell 继承到这个变量时，用户在提问窗里会以为那是免费模型。去掉 `CLOUDFLARE_*` 后列表里只剩 OpenCode 真能用的（免费的 `opencode/…`、
+/// 用户在 OpenCode 里登录过的）。别的 agent 照旧全继承。
+fn hidden_env_for(agent_id: &str, keys: impl Iterator<Item = std::ffi::OsString>) -> Vec<String> {
+    if registry::registry_id_of(agent_id).as_deref() != Some(OPENCODE_REGISTRY_ID) {
+        return Vec::new();
+    }
+    keys.filter_map(|key| key.into_string().ok()).filter(|key| key.starts_with("CLOUDFLARE_")).collect()
+}
+
+const OPENCODE_REGISTRY_ID: &str = "opencode";
 
 /// 本机 agent 的闸门（整个后端 + 这次握手），`retainpdf-pi` 和代装也走它。
 fn check_local_gate(config: &AcpConfig, headers: &HeaderMap) -> Result<(), AppError> {
