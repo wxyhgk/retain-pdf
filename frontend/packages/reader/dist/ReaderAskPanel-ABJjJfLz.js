@@ -3,7 +3,7 @@ import { useState as d, useEffect as O, useCallback as he, useMemo as q } from "
 import ee, { AskHeadMenu as pe, AskHeadMenuItem as K, AskSpinner as ie } from "@retainpdf/ask/window";
 import { CornerUpLeft as ge, ChevronDown as ve, SquarePen as ye, History as be, Check as $e, X as le, BookPlus as Ce, Pencil as Ne, Trash2 as xe, BookmarkCheck as _e } from "lucide-react";
 import { Button as A, Sheet as Se, Checkbox as te, SegmentedControl as we, Input as R, Select as Te } from "@retainpdf/ui";
-import { b as Ie, c as ne, s as Ae, r as Ee, d as ke, e as Me } from "./ReaderApp-BtB6xxYq.js";
+import { b as Ie, c as ne, s as Ae, r as Ee, d as ke, e as Me } from "./ReaderApp-BzxQJNwp.js";
 const ze = 4e3, ae = "有 RetainPDF 的读书工具就用它读这本书（read_pages 读几页、search_book 搜全书、view_page 看页面图；问整本书先用 control_read 读 /book/overview 看页数和目录），不用去翻本机的文件和文件夹。";
 function M(e, t = ze) {
   const r = `${e || ""}`.trim();
@@ -499,4 +499,4 @@ function st({ port: e, jobId: t, bookTitle: r, book: s, ask: i, onShowSelection:
 export {
   st as default
 };
-//# sourceMappingURL=ReaderAskPanel-BJl0G2v8.js.map
+//# sourceMappingURL=ReaderAskPanel-ABJjJfLz.js.map
