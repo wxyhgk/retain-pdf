@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "retainpdf/contracts/reader-highlights/v1",
   "title": "阅读页选中高亮（reader highlights）",
-  "description": "阅读页选中高亮（2026-12-03，数据库 v50）：阅读页选中一段字点「高亮」，划在原文或译文的那一页上（这一页上的框、选中的字、颜色）。一条高亮是书库主表 library_items 的一行（item_type = annotation，挂在这本书的文献条目下面）加子表 item_annotations 一行（annotation_type = highlight）；删是进回收站（列表不再出现）；删书跟着删；不进多设备同步。生产者：backend/packages/retainpdf-library/src/highlights.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_annotations.rs（存取），backend/api/src/routes/highlights.rs（处理函数）；backend/api/src/api_tests/highlights.rs 钉键集合。消费者：@retainpdf/contracts/reader-highlights，阅读页的高亮。成功响应包在 {code, message, data} 里，本契约描述 data 部分。上限：一本书最多 5000 条（不算回收站里的，多了 409 highlight_limit），一条 1–200 个框，选中的字不能是空的、最多 4000 字；超了 400。方案 docs/ops/planning/reader-redesign/20261203-选中高亮.md（前端）、20261203-选中高亮-后端.md，接口说明 docs/api/13-书库/ 下的「阅读页选中高亮」。",
+  "description": "阅读页选中高亮（2026-12-03，数据库 v50）：阅读页选中一段字点「高亮」，划在原文或译文的那一页上（这一页上的框、选中的字、颜色）。一条高亮是书库主表 library_items 的一行（item_type = annotation，挂在这本书的文献条目下面）加子表 item_annotations 一行（annotation_type = highlight）；删是进回收站（列表不再出现）；删书跟着删；不进多设备同步。生产者：backend/packages/retainpdf-library/src/highlights.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_annotations.rs（存取），backend/api/src/routes/highlights.rs（处理函数）；backend/api/src/api_tests/highlights.rs 钉键集合。消费者：@retainpdf/contracts/reader-highlights，阅读页的高亮。三个端点都有 client_name（listReaderHighlights、createReaderHighlight、deleteReaderHighlight），前端照它生成请求客户端。成功响应包在 {code, message, data} 里，本契约描述 data 部分。上限：一本书最多 5000 条（不算回收站里的，多了 409 highlight_limit），一条 1–200 个框，选中的字不能是空的、最多 4000 字；超了 400。方案 docs/ops/planning/reader-redesign/20261203-选中高亮.md（前端）、20261203-选中高亮-后端.md，接口说明 docs/api/13-书库/ 下的「阅读页选中高亮」。",
   "base_path": "/api/v1",
   "endpoints": [
     {
       "method": "GET",
       "path": "/api/v1/documents/:document_id/highlights",
+      "client_name": "listReaderHighlights",
       "transport": "json",
       "output": "HighlightListView",
       "rust_view": "HighlightListView",
@@ -16,6 +17,7 @@
     {
       "method": "POST",
       "path": "/api/v1/documents/:document_id/highlights",
+      "client_name": "createReaderHighlight",
       "transport": "json",
       "input": "CreateHighlightInput",
       "output": "HighlightRecord",
@@ -25,6 +27,7 @@
     {
       "method": "DELETE",
       "path": "/api/v1/documents/:document_id/highlights/:highlight_id",
+      "client_name": "deleteReaderHighlight",
       "transport": "json",
       "output": "HighlightDeleteResultView",
       "rust_view": "HighlightDeleteResultView",
