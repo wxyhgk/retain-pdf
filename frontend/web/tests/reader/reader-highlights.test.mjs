@@ -49,12 +49,17 @@ test("这一页画哪几条：栏要对上；译文上的只画正在读的那�
   assert.equal(findSameHighlight(list, 3, "source", "Ionic"), null);
 });
 
-test("后端的一条 → 阅读页的高亮；满了、版本不对、没了给中文", () => {
+test("后端的一条 → 阅读页的高亮；满了、版本不对、三种 404（旧后端没接口、书不在、高亮没了）各给中文", () => {
   const record = { highlight_id: "hl-1", document_id: "doc-1", pane: "translated", page: 5, translation_version_id: "v1", item_id: "p005-b0002", rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }], text: "离子电导", color: "yellow", created_at: "2026-12-03T01:00:00Z" };
   assert.deepEqual(fromHighlightRecord(record), { id: "hl-1", page: 5, pane: "translated", versionId: "v1", itemId: "p005-b0002", rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }], text: "离子电导", color: "yellow", createdAt: "2026-12-03T01:00:00Z" });
   assert.match(highlightFailure(409, { error: { details: { reason: "highlight_limit" } } }).message, /满 5000 条/);
   assert.match(highlightFailure(400, { error: { details: { reason: "translation_version_not_in_document" } } }).message, /换到原文上/);
   assert.match(highlightFailure(404, {}).message, /不在了/);
+  const oldBackend = highlightFailure(404, { code: 40400, message: "route not found", error: { code: "NOT_FOUND", http_status: 404, details: {} } });
+  assert.match(oldBackend.message, /后端版本太旧/, "旧后端没有高亮接口，不该说「这条高亮不在了」");
+  assert.equal(oldBackend.missing, "route");
+  assert.match(highlightFailure(404, { message: "document not found: doc-1" }).message, /不在书库/);
+  assert.equal(highlightFailure(404, { message: "highlight not found on document doc-1: hl-1" }).missing, "highlight");
   assert.equal(highlightFailure(500, { message: "炸了" }).status, 500);
 });
 

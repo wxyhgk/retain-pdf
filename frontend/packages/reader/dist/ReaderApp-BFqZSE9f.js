@@ -6687,7 +6687,7 @@ function rg({ port: e, documentId: t, resetKey: n, pointOf: r }) {
   }, [t]), u = N((d) => a((f) => f.filter((g) => g.key !== d)), []);
   return { marks: o, addRecords: c, removeMark: u };
 }
-const og = fs(() => import("./ReaderAskPanel-ABJjJfLz.js"));
+const og = fs(() => import("./ReaderAskPanel-VJ1XBls4.js"));
 function ag({
   port: e,
   documentId: t,
@@ -7545,6 +7545,7 @@ function Fg(e, t) {
     try {
       await e.remove(t, c);
     } catch (d) {
+      if ((d == null ? void 0 : d.missing) === "highlight") return;
       u && r((f) => [...f, u]), a(lr(d));
     }
   }, [e, t]);
@@ -8125,7 +8126,7 @@ function yy(e) {
   const t = A(!1);
   return e && (t.current = !0), t.current;
 }
-const by = fs(() => import("./ReaderMarkdownPanel-C199MYDZ.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Hi = { id: "markdown", label: "Markdown", short: "MD", Icon: rc, needsJob: !0 };
+const by = fs(() => import("./ReaderMarkdownPanel-BqXEzH9g.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Hi = { id: "markdown", label: "Markdown", short: "MD", Icon: rc, needsJob: !0 };
 function vy() {
   const e = St(), t = e.activePanel === Hi.id;
   if (!yy(t)) return null;
@@ -13300,4 +13301,4 @@ export {
   k0 as s,
   Ye as u
 };
-//# sourceMappingURL=ReaderApp-BzxQJNwp.js.map
+//# sourceMappingURL=ReaderApp-BFqZSE9f.js.map
