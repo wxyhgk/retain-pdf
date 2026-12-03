@@ -15,7 +15,7 @@ import {
   useState,
 } from "react";
 import { Document } from "react-pdf";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   cloneProtectedPdfFileForWorker,
   useProtectedPdfFile,
@@ -48,6 +48,7 @@ import {
   type ReaderRegion,
 } from "../shared/data/reader-regions.js";
 import { liveTranslationPageMissing, type LiveTranslationState } from "../shared/data/live-translation-state.js";
+import type { ReaderSpread } from "../shared/state/reader-spread.js";
 
 const OVERSCAN = 5;
 /** Pre-warm/active band: same root margin the old per-slot observer used. */
@@ -97,6 +98,8 @@ type PdfDocumentPaneProps = {
    * 页绘制宽 = pageWidthFromShell(此值, userZoom)，不随单栏/半栏变化。
    */
   pageWidthOverride?: number | null;
+  /** 双页：一行两页（cover 第 1 页单独靠右）；off / 不给是一行一页。DOM 不变，只是页列表换成两列的网格。 */
+  spread?: ReaderSpread;
   /** 对照行高同步 */
   rowHeights?: PageRowHeights;
   onMetrics?: () => void;
@@ -133,6 +136,7 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
       emptyLabel = "暂无 PDF",
       scrollRoot = null,
       pageWidthOverride = null,
+      spread = "off",
       rowHeights,
       onMetrics,
       onLoadSuccess,
@@ -531,14 +535,16 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
         return new Set(Array.from({ length: end }, (_, i) => i + 1));
       }
       const s = new Set<number>();
+      // 双页一行两页：前后多挂一倍，还是前后各 5 行。
+      const overscan = spread === "off" ? OVERSCAN : OVERSCAN * 2;
       for (const v of nearPages) {
-        for (let d = -OVERSCAN; d <= OVERSCAN; d++) {
+        for (let d = -overscan; d <= overscan; d++) {
           const n = v + d;
           if (n >= 1 && n <= numPages) s.add(n);
         }
       }
       return s;
-    }, [numPages, pageNumbers, scrollRoot, visible, nearPages]);
+    }, [numPages, pageNumbers, scrollRoot, visible, nearPages, spread]);
 
     const showEmpty = !url || Boolean(fetchError) || Boolean(docError);
     const emptyText = !url
@@ -576,7 +582,11 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
           </div>
         ) : null}
         {documentFile && !fetchError ? (
-          <div className="reader-viewer-wrap reader-react-pdf-wrap">
+          <div
+            className="reader-viewer-wrap reader-react-pdf-wrap"
+            data-reader-spread={spread === "off" ? undefined : spread}
+            style={spread === "off" ? undefined : ({ "--reader-spread-page-width": `${pageWidth}px` } as CSSProperties)}
+          >
             <Document
               key={documentIdentity}
               file={documentFile}

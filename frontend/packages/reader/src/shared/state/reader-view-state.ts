@@ -1,6 +1,7 @@
 // Reader 的轻量本地恢复状态。这里只保存视图偏好，不保存文档内容或凭据。
 
 import type { PageScrollProgress } from "../types/reader-scroll.js";
+import { normalizeReaderSpread, type ReaderSpread } from "./reader-spread.js";
 
 export type StoredReaderPaneContent = "source" | "translated" | "markdown" | "ai";
 
@@ -21,12 +22,14 @@ export type ReaderViewState = {
   anchor?: PageScrollProgress;
   zoom?: number;
   mode?: StoredReaderMode;
+  /** 双页阅读（只在原文 / 译文里起作用）；没有当关。 */
+  spread?: ReaderSpread;
   splitLayout?: StoredReaderSplitLayout | null;
   assistantPanel?: ReaderAssistantPanel | null;
   updatedAt: number;
 };
 
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "splitLayout" | "assistantPanel">>;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
@@ -117,6 +120,7 @@ export function normalizeReaderViewState(value: unknown): ReaderViewState | null
   const anchor = normalizeAnchor(raw.anchor);
   const zoom = Number(raw.zoom);
   const mode = normalizeReaderMode(raw.mode);
+  const spread = normalizeReaderSpread(raw.spread);
   const splitLayout = normalizeSplitLayout(raw.splitLayout);
   const assistantPanel = normalizeAssistantPanel(raw.assistantPanel);
   return {
@@ -124,6 +128,7 @@ export function normalizeReaderViewState(value: unknown): ReaderViewState | null
     ...(anchor ? { anchor } : {}),
     ...(Number.isFinite(zoom) ? { zoom: Math.max(0.25, Math.min(1, zoom)) } : {}),
     ...(mode !== undefined ? { mode } : {}),
+    ...(spread !== undefined ? { spread } : {}),
     ...(splitLayout !== undefined ? { splitLayout } : {}),
     ...(assistantPanel !== undefined ? { assistantPanel } : {}),
     updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0,

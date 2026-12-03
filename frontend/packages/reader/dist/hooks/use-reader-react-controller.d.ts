@@ -1,4 +1,5 @@
 import { type RefObject } from "react";
+import { type ReaderSpread } from "../shared/state/reader-spread.js";
 import type { PageRowHeights } from "../pdf/usePageRowSync.js";
 import type { ReaderMode, ReaderSessionState } from "./use-reader-session.js";
 import type { ProtectedPdfFile } from "../pdf/useProtectedPdfFile.js";
@@ -30,6 +31,10 @@ export type ReaderReactController = {
     mode: ReaderMode;
     userZoom: number;
     onZoomChange: (zoom: number) => void;
+    /** 双页：用户选的、眼前真的按哪种排（对照、窄了是 off）、开关。 */
+    spread: ReaderSpread;
+    layoutSpread: ReaderSpread;
+    toggleSpread: () => void;
     shell: {
         bindShell: (node: HTMLDivElement | null) => void;
         shellEl: HTMLElement | null;
