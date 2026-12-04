@@ -5,6 +5,12 @@ export declare function toFraction([x0, y0, x1, y1]: Box, size: {
     width: number;
     height: number;
 }): RegionFraction;
+/** 点了出处跳到哪一栏、哪一页（2026-12-04）：只看译文时原文栏不在屏幕上，跳译文栏（译文那一页，后端没给就按原文页号）；
+ * 原文、对照跳原文栏。查不到、没页号的是 null。 */
+export declare function citationTarget(citation: Pick<ReaderCitation, "found" | "page" | "translatedPage">, visibleMode: "source" | "compare" | "translated"): {
+    pane: "source" | "translated";
+    page: number;
+} | null;
 /** 那几句的框（没有行框就用整块的框）。 */
 export declare function citationBoxes(citation: ReaderCitation, size: {
     width: number;
