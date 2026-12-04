@@ -140,7 +140,7 @@ pub fn open_subscription_order(
         (translation, ocr) => {
             // 凭据库写不进：这单马上退掉
             let problem = translation.as_ref().err().or_else(|| ocr.as_ref().and_then(|ocr| ocr.as_ref().err())).map(ToString::to_string);
-            tracing::warn!(target: "subscription", "cannot store order {} credential: {problem:?}", opened.order_id);
+            tracing::warn!("cannot store order {} credential: {problem:?}", opened.order_id);
             let refs: Vec<String> = translation.iter().chain(ocr.iter().flatten()).cloned().collect();
             let _ = delete_owned_credentials(data_root, &refs, OWNER);
             close_now(&device.relay_url, &device.device_token, &opened.order_id);
@@ -194,11 +194,11 @@ pub fn record_subscription_order(
 pub fn abandon_subscription_order(data_root: &Path, order: &SubscriptionOrder) {
     let refs = [order.translation_credential_ref.clone(), order.ocr_credential_ref.clone()];
     if let Err(error) = delete_owned_credentials(data_root, &refs, OWNER) {
-        tracing::warn!(target: "subscription", "cannot remove credentials of abandoned order {}: {error}", order.order_id);
+        tracing::warn!("cannot remove credentials of abandoned order {}: {error}", order.order_id);
     }
     match load_device(data_root) {
         Ok(Some(device)) => close_now(&order.relay_url, &device.device_token, &order.order_id),
-        _ => tracing::warn!(target: "subscription", "cannot cancel abandoned order {}: device not activated", order.order_id),
+        _ => tracing::warn!("cannot cancel abandoned order {}: device not activated", order.order_id),
     }
 }
 
@@ -206,7 +206,7 @@ fn close_now(relay_url: &str, device_token: &str, order_id: &str) {
     let (relay_url, token, order) = (relay_url.to_string(), device_token.to_string(), order_id.to_string());
     let result = block_on(async move { RelayClient::new(&relay_url).close_order(&token, &order, None).await });
     if let Err(error) = result {
-        tracing::warn!(target: "subscription", "cannot cancel subscription order {order_id}: {error:?}");
+        tracing::warn!("cannot cancel subscription order {order_id}: {error:?}");
     }
 }
 
@@ -242,7 +242,7 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
             continue;
         }
         let Some(record) = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<OrderRecord>(&text).ok()) else {
-            tracing::warn!(target: "subscription", "unreadable subscription order record {}", path.display());
+            tracing::warn!("unreadable subscription order record {}", path.display());
             continue;
         };
         let Some(decision) = decide(db, &record) else { continue };
@@ -258,7 +258,6 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
         match RelayClient::new(&record.relay_url).close_order(&device.device_token, &record.order_id, decision).await {
             Ok((charged, refunded)) => {
                 tracing::info!(
-                    target: "subscription",
                     "subscription order {} for job {} closed: charged {charged}, refunded {refunded}",
                     record.order_id,
                     record.job_id
@@ -268,11 +267,11 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
             }
             // 中转说这单已经不开着了（超时被收、后台处理过）、或这台设备被解绑了：不用再结
             Err(RelayError::Api { status: 404 | 409 | 401, code, .. }) => {
-                tracing::warn!(target: "subscription", "subscription order {} not closable ({code}); forgetting it", record.order_id);
+                tracing::warn!("subscription order {} not closable ({code}); forgetting it", record.order_id);
                 forget(data_root, &path, &record);
             }
             Err(error) => {
-                tracing::warn!(target: "subscription", "cannot close subscription order {} yet: {error:?}", record.order_id);
+                tracing::warn!("cannot close subscription order {} yet: {error:?}", record.order_id);
             }
         }
     }
@@ -291,7 +290,7 @@ pub fn spawn_subscription_settler(db: Db, data_root: PathBuf) {
 
 fn forget(data_root: &Path, path: &Path, record: &OrderRecord) {
     if let Err(error) = delete_owned_credentials(data_root, &record.credential_refs, OWNER) {
-        tracing::warn!(target: "subscription", "cannot remove credentials of order {}: {error}", record.order_id);
+        tracing::warn!("cannot remove credentials of order {}: {error}", record.order_id);
     }
     let _ = std::fs::remove_file(path);
 }
@@ -327,7 +326,7 @@ fn order_error(error: RelayError) -> AppError {
             AppError::bad_gateway_because("relay_error", format!("RetainPDF subscription: {code}: {message}"))
         }
         RelayError::Unreachable(detail) => {
-            tracing::warn!(target: "subscription", "subscription relay unreachable: {detail}");
+            tracing::warn!("subscription relay unreachable: {detail}");
             AppError::bad_gateway_because("relay_unreachable", "cannot reach the RetainPDF subscription service")
         }
     }

@@ -159,7 +159,7 @@ fn view(
 fn problem(error: &RelayError) -> SubscriptionProblem {
     let (code, message) = match error {
         RelayError::Unreachable(detail) => {
-            tracing::warn!(target: "subscription", "subscription relay unreachable: {detail}");
+            tracing::warn!("subscription relay unreachable: {detail}");
             ("relay_unreachable", "cannot reach the RetainPDF subscription service".to_string())
         }
         RelayError::Api { status: 401, .. } => (
@@ -174,7 +174,7 @@ fn problem(error: &RelayError) -> SubscriptionProblem {
 fn relay_failure(error: &RelayError) -> AppError {
     match error {
         RelayError::Unreachable(detail) => {
-            tracing::warn!(target: "subscription", "subscription relay unreachable: {detail}");
+            tracing::warn!("subscription relay unreachable: {detail}");
             AppError::bad_gateway_because("relay_unreachable", "cannot reach the RetainPDF subscription service")
         }
         RelayError::Api { code, message, .. } => {
