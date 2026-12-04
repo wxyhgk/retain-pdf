@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retainpdf/contracts/subscription/v1",
+  "title": "RetainPDF 订阅（Subscription）",
+  "description": "RetainPDF 订阅（按页卖翻译，方案 docs/ops/planning/translation-subscription/）在桌面版后端这一头的账号接口 `/api/v1/subscription`：查状态和剩余页额度、用邀请码激活这台设备、在本机解绑。中转服务地址来自后端的环境变量 `RUST_API_SUBSCRIPTION_RELAY_URL`（桌面版发版时设），没设时 `available` 是 false、激活回 503 `subscription_unavailable`。设备令牌只存在后端本机的 `secrets/subscription.json`，任何接口都不回。生产者：backend/packages/retainpdf-providers/src/subscription/（类型和逻辑），backend/api/src/routes/subscription.rs（处理函数）；backend/api/src/api_tests/subscription_contract.rs 钉键集合和请求字段。成功响应包在 {code, message, data} 里，本契约描述 data 部分。admin（单机模式就是本机用户）。失败时 `error.details.reason` 是小写的稳定原因。",
+  "base_path": "/api/v1",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/subscription",
+      "transport": "json",
+      "output": "SubscriptionView",
+      "rust_view": "SubscriptionView",
+      "note": "激活过就去中转查一次档位和额度；中转连不上、设备被后台解绑时照样 200，`account` 为 null、原因在 `error`。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/subscription/activate",
+      "transport": "json",
+      "input": "ActivateSubscriptionInput",
+      "output": "SubscriptionView",
+      "rust_view": "SubscriptionView",
+      "note": "邀请码不对或被停用 400 `invalid_invite`；邀请码已经绑在别的设备上 409 `invite_already_bound`；这台设备已经激活过 409 `subscription_already_activated`（先 DELETE 再激活）；没配中转 503 `subscription_unavailable`；中转连不上 502 `relay_unreachable`，中转回别的错 502 `relay_error`。成功后设备令牌存本机，返回里再查一次额度。"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/subscription",
+      "transport": "json",
+      "output": "SubscriptionView",
+      "rust_view": "SubscriptionView",
+      "note": "删掉本机存的设备令牌（没激活也回 200）。中转那边这个邀请码还绑着这台设备：换设备要找后台解绑。"
+    }
+  ],
+  "definitions": {
+    "SubscriptionView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "activated",
+        "device_name",
+        "activated_at",
+        "account",
+        "error"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean",
+          "description": "这个版本能不能用订阅（后端设了中转地址）。"
+        },
+        "activated": {
+          "type": "boolean",
+          "description": "这台设备激活过（后端本机存着设备令牌）。"
+        },
+        "device_name": {
+          "type": "string",
+          "description": "激活时报给中转的设备名；没激活是空字符串。"
+        },
+        "activated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "激活时间（RFC 3339）；没激活是 null。"
+        },
+        "account": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SubscriptionAccount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "中转报的档位和额度；没激活、或这次没查到（看 `error`）是 null。"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SubscriptionProblem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "这次查额度没成的原因；查到了是 null。"
+        }
+      }
+    },
+    "SubscriptionAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan",
+        "period_ends_at",
+        "credits_total",
+        "credits_left"
+      ],
+      "properties": {
+        "plan": {
+          "type": "string",
+          "description": "档位：`basic`（¥9.9 / 400 页额度）、`standard`（¥29.9 / 1200）、`pro`（¥59.9 / 2400）；没有生效的这一期是空字符串。以后可能加值。"
+        },
+        "period_ends_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "这一期到哪天（RFC 3339）；没有生效的这一期是 null。当期没用完的页额度到期清零。"
+        },
+        "credits_total": {
+          "type": "integer",
+          "description": "这一期一共多少页额度（含后台加的）。普通翻译 1 页扣 1，agent 翻译 1 页扣 3。"
+        },
+        "credits_left": {
+          "type": "integer",
+          "description": "这一期还剩多少页额度（已经开单预扣的不算在内）。"
+        }
+      }
+    },
+    "SubscriptionProblem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "`relay_unreachable`（连不上订阅服务）、`device_revoked`（这台设备被后台解绑或账号停用，要重新激活）、`relay_error`（订阅服务回了别的错）。以后可能加值。"
+        },
+        "message": {
+          "type": "string",
+          "description": "给人看的一句英文说明。"
+        }
+      }
+    },
+    "ActivateSubscriptionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invite_code"
+      ],
+      "properties": {
+        "invite_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "后台发的邀请码（前后空格会去掉）。"
+        },
+        "device_name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "给后台看的设备名；不给或空字符串用本机主机名。"
+        }
+      }
+    }
+  }
+}
