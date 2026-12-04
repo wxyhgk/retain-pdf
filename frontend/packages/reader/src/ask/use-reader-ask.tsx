@@ -89,7 +89,7 @@ export function useReaderAsk({
   // 阅读页笔记（2026-11-29）：存库，钉在书页上；回答「存成笔记」、右键「在这里记一笔」。
   const notes = useReaderNotes({ port: port?.notes ?? null, documentId, resetKey });
   // 回答里的出处 [[段号#句号]]：角标、浮卡、点了跳过去高亮那几句（2026-11-30）。
-  const cite = useReaderCitations({ port, jobId, regions, metadata, goToPage, pdf: pdfDocuments.source });
+  const cite = useReaderCitations({ port, jobId, regions, metadata, goToPage, pdf: pdfDocuments.source, visibleMode });
   const [savedNote, setSavedNote] = useState<{ note: ReaderNote | null; error: string; serial: number } | null>(null);
   const [legacy, setLegacy] = useState<Legacy | null>(null);
 

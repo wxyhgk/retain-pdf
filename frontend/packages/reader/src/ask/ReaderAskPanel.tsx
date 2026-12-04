@@ -147,7 +147,8 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       }}
       onClose={ask.close}
       readOnly={archived}
-      title={<ReaderAskConversationMenu ask={ask} canArchive={main} canList={Boolean(port.conversations?.archived)} />}
+      title={<ReaderAskConversationMenu ask={ask} canList={Boolean(port.conversations?.archived)} />}
+      onNewConversation={main && ask.persistent ? ask.archiveMain : undefined}
       headerMenu={memories ? [{
         key: "memory",
         label: "记忆和设置",

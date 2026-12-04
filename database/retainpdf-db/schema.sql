@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 49
+-- user_version 50
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -298,6 +298,25 @@ TABLE invite_codes
   PRIMARY KEY (invite_id)
   UNIQUE (code)
 
+TABLE item_annotations
+  item_id TEXT PRIMARY KEY#1
+  file_id TEXT NOT NULL
+  annotation_type TEXT NOT NULL
+  color TEXT NOT NULL
+  pane TEXT NOT NULL
+  page INTEGER NOT NULL
+  translation_version_id TEXT
+  block_id TEXT
+  rects_json TEXT NOT NULL
+  sort_y REAL NOT NULL
+  quote_exact TEXT NOT NULL DEFAULT ''
+  FOREIGN KEY (file_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE CASCADE
+  FOREIGN KEY (item_id) REFERENCES library_items(item_id) ON UPDATE NO ACTION ON DELETE CASCADE
+  FOREIGN KEY (translation_version_id) REFERENCES translation_versions(version_id) ON UPDATE NO ACTION ON DELETE SET NULL
+  INDEX idx_item_annotations_file: CREATE INDEX idx_item_annotations_file ON item_annotations(file_id, page, sort_y)
+  PRIMARY KEY (item_id)
+  TRIGGER item_annotations_remove_item: CREATE TRIGGER item_annotations_remove_item AFTER DELETE ON item_annotations BEGIN DELETE FROM library_items WHERE item_id = OLD.item_id AND item_type = 'annotation'; END
+
 TABLE item_creators
   item_id TEXT NOT NULL PRIMARY KEY#1
   position INTEGER NOT NULL PRIMARY KEY#2
@@ -582,9 +601,9 @@ TABLE library_items
   INDEX idx_library_items_parent: CREATE INDEX idx_library_items_parent ON library_items(parent_item_id) WHERE parent_item_id IS NOT NULL
   PRIMARY KEY (item_id)
   TRIGGER library_items_inherit_owner: CREATE TRIGGER library_items_inherit_owner AFTER INSERT ON library_items BEGIN UPDATE library_items SET owner_user_id = COALESCE( (SELECT u.owner_user_id FROM uploads u WHERE u.content_hash = NEW.item_id ORDER BY u.uploaded_at LIMIT 1), owner_user_id ) WHERE item_id = NEW.item_id AND owner_user_id = 'local'; END
-  TRIGGER sync_dirty_library_items_delete: CREATE TRIGGER sync_dirty_library_items_delete AFTER DELETE ON library_items WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) AND OLD.item_type <> 'note' BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', OLD.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
-  TRIGGER sync_dirty_library_items_insert: CREATE TRIGGER sync_dirty_library_items_insert AFTER INSERT ON library_items WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) AND NEW.item_type <> 'note' BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', NEW.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
-  TRIGGER sync_dirty_library_items_update: CREATE TRIGGER sync_dirty_library_items_update AFTER UPDATE ON library_items WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) AND NEW.item_type <> 'note' BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', NEW.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
+  TRIGGER sync_dirty_library_items_delete: CREATE TRIGGER sync_dirty_library_items_delete AFTER DELETE ON library_items WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) AND OLD.item_type NOT IN ('note', 'annotation') BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', OLD.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
+  TRIGGER sync_dirty_library_items_insert: CREATE TRIGGER sync_dirty_library_items_insert AFTER INSERT ON library_items WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) AND NEW.item_type NOT IN ('note', 'annotation') BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', NEW.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
+  TRIGGER sync_dirty_library_items_update: CREATE TRIGGER sync_dirty_library_items_update AFTER UPDATE ON library_items WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) AND NEW.item_type NOT IN ('note', 'annotation') BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', NEW.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
 
 TABLE model_operations
   job_id TEXT NOT NULL PRIMARY KEY#1

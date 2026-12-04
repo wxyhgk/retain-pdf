@@ -16,9 +16,10 @@ import { Button } from "@retainpdf/ui";
 
 import type { ReaderMenuContext, ReaderMenuItem } from "../../extensions/types.js";
 import { useReaderFavorites } from "../../hooks/use-reader-favorites.js";
-import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_PDF_PANE_CLASS, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
-import { SELECTABLE_LAYER, selectionCleanText, selectionLayerOf } from "../../pdf/page-selection.js";
-import { formulaRunAt, mergeSelectionRects, type FormulaToken, type SelectionRect } from "../../shared/content/selection-text.js";
+import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
+import { selectionCleanText, selectionLayerOf } from "../../pdf/page-selection.js";
+import { selectionBands } from "../../pdf/selection-bands.js";
+import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-text.js";
 import { addReaderFavorite, findReaderFavorite, readReaderFavorites } from "../../shared/state/reader-favorites.js";
 
 /** pdf.js 的文字层：行内公式整个选只在这一层认（HTML 页照版面画的那层里公式本来就是一整个）。 */
@@ -154,52 +155,6 @@ export function snapSelectionToFormulas(selection: Selection | null): boolean {
   selection.removeAllRanges();
   selection.addRange(next);
   return true;
-}
-
-// —— 自己画选区 ——
-
-/** 选区在书页文字层里的部分，按行收成色带（屏幕坐标）；每个字框先裁到它那一栏露出来的范围里（对照时栏可能左右滚着）。 */
-function selectionBands(selection: Selection | null): SelectionRect[] {
-  if (!selection || selection.isCollapsed || !selection.rangeCount) return [];
-  const range = selection.getRangeAt(0);
-  const common = range.commonAncestorContainer;
-  const nodes: Text[] = common.nodeType === 3 ? [common as Text] : (() => {
-    const out: Text[] = [];
-    const walker = document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (range.intersectsNode(node)) out.push(node as Text);
-    return out;
-  })();
-  const rects: SelectionRect[] = [];
-  const clips = new Map<Element, DOMRect>();
-  for (const node of nodes) {
-    const layer = node.parentElement?.closest(SELECTABLE_LAYER);
-    if (!layer) continue;
-    const pane = layer.closest(`.${READER_PDF_PANE_CLASS}`) ?? layer;
-    let clip = clips.get(pane);
-    if (!clip) {
-      clip = pane.getBoundingClientRect();
-      clips.set(pane, clip);
-    }
-    const part = document.createRange();
-    part.selectNodeContents(node);
-    if (node === range.startContainer) part.setStart(node, range.startOffset);
-    if (node === range.endContainer) part.setEnd(node, range.endOffset);
-    // 只有空格的那几段（pdf.js 把行尾的空格也放成一段，宽度常常拉到栏外）不画：色带只盖字。
-    if (!part.toString().trim()) continue;
-    for (const rect of part.getClientRects()) {
-      const left = Math.max(rect.left, clip.left);
-      const right = Math.min(rect.right, clip.right);
-      if (right - left > 0.5) rects.push({ left, top: rect.top, right, bottom: rect.bottom });
-    }
-  }
-  // HTML 页照版面画的那层里，公式是一个嵌套的 SVG（没有字）：选区碰到它就整个算进色带。
-  const scope = common.nodeType === 1 ? (common as Element) : common.parentElement;
-  for (const math of scope?.querySelectorAll<SVGElement>(".reader-layout-page svg.reader-layout-math") ?? []) {
-    if (!range.intersectsNode(math)) continue;
-    const rect = math.getBoundingClientRect();
-    if (rect.width > 0.5) rects.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
-  }
-  return mergeSelectionRects(rects);
 }
 
 type Bar = { left: number; top: number; text: string; page: number; pane: "source" | "translated"; actions: ReaderMenuItem[] };
@@ -395,21 +350,23 @@ function ReaderSelectionBar({ bar, scope, onDone, ref }: {
           <span>{saved ? "已收藏" : "收藏"}</span>
         </Button>
       ) : null}
-      {bar.actions.map((action) => (
-        <Button
-          key={action.key}
-
-          className="reader-selection-action"
-          title={action.hint ? `${action.label}（${action.hint}）` : action.label}
-          onClick={() => {
-            onDone();
-            action.onSelect();
-          }}
-        >
-          <MessageCircle size={14} strokeWidth={1.75} aria-hidden />
-          <span>{action.inSelectionBar}</span>
-        </Button>
-      ))}
+      {bar.actions.map((action) => {
+        const Icon = action.icon ?? MessageCircle;
+        return (
+          <Button
+            key={action.key}
+            className="reader-selection-action"
+            title={action.hint ? `${action.label}（${action.hint}）` : action.label}
+            onClick={() => {
+              onDone();
+              action.onSelect();
+            }}
+          >
+            <Icon size={14} strokeWidth={1.75} aria-hidden />
+            <span>{action.inSelectionBar}</span>
+          </Button>
+        );
+      })}
     </div>
   );
 }

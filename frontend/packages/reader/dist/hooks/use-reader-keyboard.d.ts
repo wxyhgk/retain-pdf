@@ -1,4 +1,5 @@
 import type { ReaderMode } from "./use-reader-session.js";
+import { type ReaderSpread } from "../shared/state/reader-spread.js";
 export type ReaderKeyboardApi = {
     mode: ReaderMode;
     sourceOnly: boolean;
@@ -10,6 +11,10 @@ export type ReaderKeyboardApi = {
     goToPage: (page: number) => void;
     /** 「深色文档」开关（D）；不给就不拦这个键。 */
     toggleDocDark?: () => void;
+    /** 眼前按几页一行排：双页时翻页键一次走一行。 */
+    spread?: ReaderSpread;
+    /** 「双页」开关（S）；不给、或在对照里就不拦这个键。 */
+    toggleSpread?: () => void;
     enabled?: boolean;
 };
 /** 焦点落在阅读辅助面板（Markdown / AI / 批注 / 终端…）里时，全局快捷键一律不处理。

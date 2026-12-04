@@ -9,7 +9,7 @@ export declare const READER_SCROLL_FOCUS_PX = 56;
 export declare function readingFocusY(root: HTMLElement, readingOffsetPx?: number): number;
 /**
  * Pick best page element under focus line from a list of [data-reader-page] elements.
- * Focus rule: last page with size>=8 whose top <= focusY+1; else first below / last above.
+ * Focus rule: last page with size>=8 whose top <= focusY+1 (pages sharing a top — a two-page row — resolve to the first one); else first below / last above.
  */
 export declare function pickPageAtFocus(pages: HTMLElement[], focusY: number): {
     el: HTMLElement;

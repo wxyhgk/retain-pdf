@@ -256,6 +256,11 @@ pub(super) const MIGRATIONS: &[Migration] = &[
         name: "agent_submissions",
         sql: include_str!("v49_agent_submissions.sql"),
     },
+    Migration {
+        version: 50,
+        name: "item_annotations",
+        sql: include_str!("v50_item_annotations.sql"),
+    },
 ];
 
 #[cfg(test)]
