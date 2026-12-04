@@ -42,6 +42,10 @@ export interface OcrInput {
     model_version?: string;
     paddle_token?: string;
     paddle_api_url?: string;
+    /**
+     * GLM-OCR 的接口地址，只有后端填（订阅的任务指向中转）；客户端给的值建任务时清掉。
+     */
+    glm_api_url?: string;
     paddle_model?: string;
     is_ocr?: boolean;
     disable_formula?: boolean;
@@ -112,6 +116,10 @@ export interface TranslationInput {
     refine_max_tokens?: number;
     api_key?: string;
     credential_ref?: string;
+    /**
+     * 走「RetainPDF 订阅」（2026-12-04）：后端建任务时向中转开单（预扣页额度），把翻译和 OCR 的地址、凭证、模型都换成中转的，这里给的 key、模型、地址、复核模型、执行器连接、OCR 设置都不用。设备没激活 409 subscription_not_activated，页额度不够 402 insufficient_credits。见 docs/api/17-订阅/。
+     */
+    subscription?: boolean;
     model?: string;
     base_url?: string;
     /**

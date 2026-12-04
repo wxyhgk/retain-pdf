@@ -122,6 +122,7 @@ async fn invite_order_relay_and_settle() {
     assert_eq!(status, StatusCode::OK, "{order}");
     assert_eq!((order["credits_reserved"].as_i64(), order["token_budget"].as_i64()), (Some(10), Some(300_000)));
     assert_eq!(order["endpoints"]["translation"]["base_url"], "https://relay.example.com:8443/relay/anthropic/v1");
+    assert_eq!(order["endpoints"]["translation"]["model"], "claude-haiku-5-5");
     let order_id = order["order_id"].as_str().unwrap().to_string();
     let order_token = order["order_token"].as_str().unwrap().to_string();
     assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 390);

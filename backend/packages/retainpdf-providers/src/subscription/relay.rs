@@ -17,6 +17,34 @@ pub struct RelayAccount {
     pub credits_left: i64,
 }
 
+/// 中转开单回的（只取用得到的）。
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct RelayOrder {
+    pub(super) order_id: String,
+    pub(super) order_token: String,
+    pub(super) credits_reserved: i64,
+    pub(super) endpoints: RelayEndpoints,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct RelayEndpoints {
+    pub(super) translation: RelayTranslationEndpoint,
+    pub(super) ocr: RelayOcrEndpoint,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct RelayTranslationEndpoint {
+    pub(super) protocol: String,
+    pub(super) base_url: String,
+    #[serde(default)]
+    pub(super) model: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct RelayOcrEndpoint {
+    pub(super) url: String,
+}
+
 #[derive(Debug)]
 pub(super) enum RelayError {
     /// 连不上、超时、回的不是 JSON。
@@ -53,6 +81,32 @@ impl RelayClient {
     pub(super) async fn me(&self, device_token: &str) -> Result<RelayAccount, RelayError> {
         let body = self.send(self.http.get(self.url("/v1/me")).bearer_auth(device_token)).await?;
         serde_json::from_value(body).map_err(|error| RelayError::Unreachable(format!("unexpected /v1/me reply: {error}")))
+    }
+
+    /// 开单：`mode` 是 `classic` / `agent` / `ocr`。
+    pub(super) async fn open_order(&self, device_token: &str, mode: &str, pages: i64, job_ref: &str) -> Result<RelayOrder, RelayError> {
+        let body = self
+            .send(self.http.post(self.url("/v1/orders")).bearer_auth(device_token).json(&json!({
+                "mode": mode,
+                "pages": pages,
+                "job_ref": job_ref,
+            })))
+            .await?;
+        serde_json::from_value(body).map_err(|error| RelayError::Unreachable(format!("unexpected /v1/orders reply: {error}")))
+    }
+
+    /// 结算（`translated_pages` 是这单按页算的页数）或取消（`None`，中转按用量折算）。回 (扣了, 退了)。
+    pub(super) async fn close_order(&self, device_token: &str, order_id: &str, translated_pages: Option<i64>) -> Result<(i64, i64), RelayError> {
+        let request = match translated_pages {
+            Some(pages) => self
+                .http
+                .post(self.url(&format!("/v1/orders/{order_id}/settle")))
+                .json(&json!({ "translated_pages": pages })),
+            None => self.http.post(self.url(&format!("/v1/orders/{order_id}/cancel"))),
+        };
+        let body = self.send(request.bearer_auth(device_token)).await?;
+        let int = |key: &str| body.get(key).and_then(Value::as_i64).unwrap_or(0);
+        Ok((int("credits_charged"), int("credits_refunded")))
     }
 
     fn url(&self, path: &str) -> String {
