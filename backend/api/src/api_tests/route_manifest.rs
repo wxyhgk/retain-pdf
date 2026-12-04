@@ -114,6 +114,7 @@ const SECTIONS: &[(&str, &str, &str)] = &[
     ("router::ai", "24-AI", "AI：阅读页提问的 agent 和 ACP 桥"),
     ("router::ask_conversations", "25-AI-对话和记忆", "AI：阅读页提问的主对话、副对话和记忆"),
     ("router::ai_control", "26-AI-控制树", "AI：控制树（三类 agent 共用的工具）"),
+    ("router::subscription", "27-订阅", "RetainPDF 订阅（按页卖翻译）：激活、额度"),
 ];
 
 /// 这个路由文件归哪一组（`SECTIONS` 里的下标）。没登记返回 None。

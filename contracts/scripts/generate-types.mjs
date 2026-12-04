@@ -108,6 +108,11 @@ const TARGETS = [
     rootName: "ReaderNotesSchema",
   },
   {
+    input: "subscription.v1.schema.json",
+    output: "src/subscription.ts",
+    rootName: "SubscriptionSchema",
+  },
+  {
     input: "provider-probes.v1.schema.json",
     output: "src/provider-probes.ts",
     rootName: "ProviderProbesSchema",
