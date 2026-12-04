@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import type { ReaderSpread } from "../../shared/state/reader-spread.js";
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../../pdf/RegionCanvas.js";
 import type { ReaderTextMark } from "../../shared/content/reader-text-marks.js";
@@ -18,6 +19,8 @@ export type ReaderContextValue = {
     shellEl: HTMLElement | null;
     shellWidth: number;
     userZoom: number;
+    /** 眼前按几页一行排：off 单页；cover / pairs 双页（只在原文、译文里，见 shared/state/reader-spread）。 */
+    spread?: ReaderSpread;
     onZoomChange: (zoom: number) => void;
     rowHeights: PageRowHeights;
     mountSource: boolean;

@@ -425,6 +425,7 @@ pub(super) fn pi_process(
         program: install.pi_acp,
         args: install.pi_acp_args,
         env,
+        env_remove: vec![],
         cwd: Some(cwd.to_path_buf()),
         scratch_dir: Some(agent_dir),
     })
