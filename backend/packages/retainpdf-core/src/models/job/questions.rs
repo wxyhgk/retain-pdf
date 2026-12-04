@@ -92,6 +92,16 @@ impl JobRecord {
     // --- 翻译 ---
 
     /// 翻译用的模型名（原样）。
+    /// 走「RetainPDF 订阅」（中转开单、按页扣额度）。
+    pub fn uses_subscription(&self) -> bool {
+        self.request_payload.translation.subscription
+    }
+
+    /// 后端给这个任务定的 GLM-OCR 接口地址（订阅的任务指向中转）；没定是 None。
+    pub fn glm_ocr_api_url(&self) -> Option<&str> {
+        non_empty(&self.request_payload.ocr.glm_api_url)
+    }
+
     pub fn translation_model(&self) -> &str {
         &self.request_payload.translation.model
     }

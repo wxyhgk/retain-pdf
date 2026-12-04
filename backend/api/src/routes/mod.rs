@@ -9,6 +9,7 @@ pub mod admin_users;
 pub mod collections;
 pub mod common;
 pub mod credentials;
+pub mod subscription;
 pub(crate) mod download_response;
 pub mod fonts;
 pub mod runtime_assets;

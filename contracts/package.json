@@ -77,6 +77,10 @@
       "types": "./dist/provider-error-codes.d.ts",
       "import": "./dist/provider-error-codes.js"
     },
+    "./subscription": {
+      "types": "./dist/subscription.d.ts",
+      "import": "./dist/subscription.js"
+    },
     "./provider-probes": {
       "types": "./dist/provider-probes.d.ts",
       "import": "./dist/provider-probes.js"
@@ -122,6 +126,7 @@
     "./platform-settings.v1.schema.json": "./platform-settings.v1.schema.json",
     "./provider-error-codes.v1.schema.json": "./provider-error-codes.v1.schema.json",
     "./provider-probes.v1.schema.json": "./provider-probes.v1.schema.json",
+    "./subscription.v1.schema.json": "./subscription.v1.schema.json",
     "./ai-agents.v1.schema.json": "./ai-agents.v1.schema.json",
     "./ask-conversations.v1.schema.json": "./ask-conversations.v1.schema.json",
     "./ask-threads.v1.schema.json": "./ask-threads.v1.schema.json",
