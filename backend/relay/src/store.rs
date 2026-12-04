@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS orders (
     device_id TEXT NOT NULL REFERENCES devices(device_id),
     period_id TEXT NOT NULL REFERENCES periods(period_id),
     token_hash TEXT NOT NULL UNIQUE,
-    mode TEXT NOT NULL CHECK (mode IN ('classic', 'agent')),
+    mode TEXT NOT NULL CHECK (mode IN ('classic', 'agent', 'ocr')),
     pages INTEGER NOT NULL,
     credits_reserved INTEGER NOT NULL,
     token_budget INTEGER NOT NULL,
@@ -429,7 +429,7 @@ impl Store {
             if open >= MAX_OPEN_ORDERS {
                 return Ok(OpenOrder::TooManyOpen);
             }
-            let needed = pages * mode.multiplier();
+            let needed = mode.credits(pages);
             let left = balance(&tx, &period)?;
             if needed > left {
                 return Ok(OpenOrder::Insufficient { needed, left });
@@ -513,7 +513,7 @@ impl Store {
     /// 结算：按实际译成的页扣，剩下的退回（OCR 看到的页数封顶）。
     pub fn settle_order(&self, account_id: &str, order_id: &str, translated_pages: i64, now: DateTime<Utc>) -> Result<CloseOrder> {
         self.close_order(account_id, order_id, now, "settled", |order| {
-            billing::settle(order.credits_reserved, order.mode.multiplier(), translated_pages, order.ocr_pages)
+            billing::settle(order.credits_reserved, order.mode, translated_pages, order.ocr_pages)
         }, Some(translated_pages))
     }
 
@@ -576,7 +576,7 @@ impl Store {
 /// 按这单已用的 token 收：每页上限按开单时的 `token_budget / 页数`。
 fn charge_by_tokens(order: &Order) -> Settlement {
     let per_page = (order.token_budget / order.pages.max(1)).max(1);
-    billing::expire(order.credits_reserved, order.mode.multiplier(), order.tokens_used, per_page)
+    billing::expire(order.credits_reserved, order.mode, order.tokens_used, per_page, order.ocr_pages)
 }
 
 /// 从 `start` 起连着建 `months` 期，每期 30 天、各发一次这一档的页额度（当月没用完清零：余额只算本期的流水）。

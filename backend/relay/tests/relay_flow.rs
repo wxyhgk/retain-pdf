@@ -188,6 +188,20 @@ async fn invite_order_relay_and_settle() {
     assert_eq!((cancelled["credits_charged"].as_i64(), cancelled["credits_refunded"].as_i64()), (Some(0), Some(6)));
     assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 393);
 
+    // 只做 OCR：4 页预扣 2（每 3 页 1 个，向上取整）；这单调不了翻译，只能调 GLM-OCR；做完按 4 页扣 2
+    let (status, _, ocr_order) = call(&router, "POST", "/v1/orders", &device, Some(json!({"mode": "ocr", "pages": 4}))).await;
+    assert_eq!(status, StatusCode::OK, "{ocr_order}");
+    assert_eq!(ocr_order["credits_reserved"], 2);
+    let ocr_bearer = format!("Bearer {}", ocr_order["order_token"].as_str().unwrap());
+    let (status, _, _) = call(&router, "POST", "/relay/openai/v1/chat/completions", &[("authorization", ocr_bearer.as_str())], Some(json!({"messages": []}))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _, _) = call(&router, "POST", "/relay/glm/api/paas/v4/layout_parsing", &[("authorization", ocr_bearer.as_str())], Some(json!({"model": "x", "file": "data:application/pdf;base64,AA=="}))).await;
+    assert_eq!(status, StatusCode::OK);
+    let ocr_id = ocr_order["order_id"].as_str().unwrap();
+    let (_, _, settled) = call(&router, "POST", &format!("/v1/orders/{ocr_id}/settle"), &device, Some(json!({"translated_pages": 4}))).await;
+    assert_eq!((settled["credits_charged"].as_i64(), settled["credits_refunded"].as_i64()), (Some(2), Some(0)));
+    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 391);
+
     // key 不外泄：上游报错里回显的 key 去掉，上游的响应头不带回去
     store.set_route(&route("classic", "anthropic", format!("http://{upstream}/bad"), "claude-haiku-5-5", "RELAY_TEST_ANTHROPIC_KEY", 30_000)).unwrap();
     let (_, _, bad_order) = call(&router, "POST", "/v1/orders", &device, Some(json!({"mode": "classic", "pages": 1}))).await;
@@ -205,7 +219,7 @@ async fn invite_order_relay_and_settle() {
 
     // 超时没结算：按已用 token 收（这单没用 token，全退）
     assert_eq!(store.expire_orders(Utc::now() + Duration::hours(25)).unwrap(), 1);
-    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 393);
+    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 391);
 
     // 解绑设备以后旧的设备令牌不能用；没带、乱带凭证都是 401
     store.unbind_devices(&account, Utc::now()).unwrap();
