@@ -1,11 +1,12 @@
 // 提问窗标题栏左边的对话菜单（2026-11-27）：用户心里的东西是「对话」——现在这段、开个新的、以前的——不是「归档」这个动作。
 // 以前标题栏上是面包屑 + 「以前的对话」图标 + 「归档」图标（点了先确认），现在收成一个「主对话 ▾」：
 // - 按钮上写现在看的是哪段：主对话 / 副对话 · 标题 / 以前的对话 · 日期；
-// - 点开：不在主对话时最上面「回主对话」；在主对话时「开个新对话」（这段收进「以前的对话」，记忆不受影响；点了先问一句，11-27 用户要的二次确认）；
-//   下面列这本书以前的对话，点了只读地看。
+// - 点开：不在主对话时最上面「回主对话」；中间列这本书以前的对话，点了只读地看；
+//   在主对话时最下面「开个新对话」（这段收进「以前的对话」，记忆不受影响），点了直接开。
+//   12-04 用户：「把新增对话放在底部……新增对话还有提示，这个不好」「二次确认去掉」——从最上面挪到最下面、
+//   去掉底下那行小字和 11-27 加的「现在这段收起来，开个新的？」。
 import { useEffect, useState, type ReactElement } from "react";
 import { ChevronDown, CornerUpLeft, History, SquarePen } from "lucide-react";
-import { Button } from "@retainpdf/ui";
 import { AskHeadMenu, AskHeadMenuItem, AskSpinner } from "@retainpdf/ask/window";
 
 import type { AskConversationRecord } from "@retainpdf/api/ai";
@@ -27,23 +28,12 @@ export function conversationLabel(conversation: AskConversationRecord | null | u
 }
 
 function NewConversation({ onArchive, close }: { onArchive: () => Promise<void>; close: () => void }): ReactElement {
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!confirming) {
-    return (
-      <AskHeadMenuItem
-        icon={<SquarePen size={14} aria-hidden />}
-        label="开个新对话"
-        hint="现在这段收进下面「以前的对话」，还能看；AI 记住的不受影响"
-        onClick={() => setConfirming(true)}
-      />
-    );
-  }
   return (
-    <div className="reader-ask-confirm" role="group" aria-label="确认开新对话">
-      <span>现在这段收起来，开个新的？</span>
-      <Button
-        className="reader-ask-confirm-yes"
+    <div className="reader-ask-new-conversation">
+      <AskHeadMenuItem
+        icon={busy ? <AskSpinner /> : <SquarePen size={14} aria-hidden />}
+        label="开个新对话"
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -52,14 +42,9 @@ function NewConversation({ onArchive, close }: { onArchive: () => Promise<void>;
             close();
           } finally {
             setBusy(false);
-            setConfirming(false);
           }
         }}
-      >
-        {busy ? <AskSpinner /> : null}
-        开新的
-      </Button>
-      <Button className="reader-ask-confirm-no" onClick={() => setConfirming(false)}>算了</Button>
+      />
     </div>
   );
 }
@@ -126,8 +111,8 @@ export function ReaderAskConversationMenu({ ask, canArchive, canList }: { ask: A
               onClick={() => { close(); void ask.backToMain(); }}
             />
           ) : null}
-          {inMain && canArchive ? <NewConversation onArchive={ask.archiveMain} close={close} /> : null}
           {canList ? <PastConversations ask={ask} open={open} close={close} /> : null}
+          {inMain && canArchive ? <NewConversation onArchive={ask.archiveMain} close={close} /> : null}
         </>
       )}
     </AskHeadMenu>

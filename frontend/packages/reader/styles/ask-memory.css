@@ -120,37 +120,6 @@
   white-space: nowrap;
 }
 
-.reader-ask-confirm {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 8px;
-  color: var(--ink);
-  font-size: var(--ui-text-xs, 11px);
-}
-
-.reader-ask-confirm > span {
-  flex: 1 1 auto;
-}
-
-.reader-ask-confirm-yes,
-.reader-ask-confirm-no {
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-sm, 6px);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--ui-text-xs, 11px);
-  cursor: var(--cursor-pointer, pointer);
-}
-
-.reader-ask-confirm-yes {
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
-  color: var(--accent);
-}
-
 .reader-ask-history {
   display: grid;
   gap: 2px;
@@ -160,6 +129,19 @@
 }
 
 .reader-ask-history:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* 「开个新对话」在菜单最下面（12-04），和上面「以前的对话」隔一道线；菜单里只有它时不画线。 */
+.reader-ask-new-conversation {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.reader-ask-new-conversation:first-child {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;

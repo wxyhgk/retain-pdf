@@ -1,4 +1,5 @@
 import type { PageScrollProgress } from "../types/reader-scroll.js";
+import { type ReaderSpread } from "./reader-spread.js";
 export type StoredReaderPaneContent = "source" | "translated" | "markdown" | "ai";
 export type StoredReaderSplitLayout = {
     left: StoredReaderPaneContent;
@@ -11,11 +12,13 @@ export type ReaderViewState = {
     anchor?: PageScrollProgress;
     zoom?: number;
     mode?: StoredReaderMode;
+    /** 双页阅读（只在原文 / 译文里起作用）；没有当关。 */
+    spread?: ReaderSpread;
     splitLayout?: StoredReaderSplitLayout | null;
     assistantPanel?: ReaderAssistantPanel | null;
     updatedAt: number;
 };
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "splitLayout" | "assistantPanel">>;
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 export declare function readerViewStateScope({ documentId, jobId, }: {
     documentId?: unknown;

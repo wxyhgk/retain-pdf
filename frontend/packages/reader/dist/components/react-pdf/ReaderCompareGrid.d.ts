@@ -5,12 +5,15 @@ import type { PageRowHeights } from "../../pdf/usePageRowSync.js";
 import { type ReaderMetadata, type ReaderRegion } from "../../shared/data/reader-regions.js";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
 import type { ReaderPaneComposition } from "../../app/pane-composition.js";
+import type { ReaderSpread } from "../../shared/state/reader-spread.js";
 export type ReaderCompareGridProps = {
     mode?: string;
     /** 以下 controller 透传值缺省时从 reader context 取 */
     bindShell?: (node: HTMLDivElement | null) => void;
     shellEl?: HTMLElement | null;
     userZoom?: number;
+    /** 双页（见 shared/state/reader-spread）；缺省从 context 取。 */
+    spread?: ReaderSpread;
     compareMode?: boolean;
     /** 阅读区全宽（shell），用于 zoom% 相对整屏计算 */
     shellWidth?: number;

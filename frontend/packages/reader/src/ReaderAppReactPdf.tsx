@@ -120,6 +120,8 @@ export function ReaderAppReactPdf() {
     currentPage: c.currentPage,
     numPages: panes.hudNumPages,
     goToPage: hudJumpPage,
+    spread: c.layoutSpread,
+    toggleSpread: c.toggleSpread,
     enabled: c.showHud,
   });
   const { latestLivePage, jumpToLatestLivePage, offerCompletion, setCompletionDismissedKey, sourcePaneAction } = useLiveTranslationControls(c, {
@@ -217,6 +219,7 @@ export function ReaderAppReactPdf() {
     shellWidth: c.shell.shellWidth,
     userZoom: c.userZoom,
     onZoomChange: c.onZoomChange,
+    spread: c.layoutSpread,
     rowHeights: c.rowHeights,
     mountSource: c.panes.mountSource,
     mountTranslated: c.panes.mountTranslated,
@@ -255,6 +258,7 @@ export function ReaderAppReactPdf() {
     c.shell,
     c.userZoom,
     c.onZoomChange,
+    c.layoutSpread,
     c.rowHeights,
     c.panes,
     c.sessionFiles,
@@ -370,6 +374,7 @@ export function ReaderAppReactPdf() {
                 startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
                 toolsSlot={<ReaderBarTools place="bottom" />}
+                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: c.toggleSpread }}
               />
             </div>
             {/* 右边停靠栏：Markdown 面板开着、或提问窗贴右边时实占一栏，扩展把面板画进 .reader-dock-body（api.panelHost）。
