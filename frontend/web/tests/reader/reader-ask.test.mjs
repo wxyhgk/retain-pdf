@@ -193,7 +193,7 @@ test("同一问带几处（11-27）：第一处进 _meta 和出处，另外几�
   assert.equal(MAX_EXTRAS, 2, "一问最多三处");
 });
 
-test("归档（11-27）：先确认；「以前的对话」列这本书归档了的主对话，点了只读地看，「主对话」回到现在这条", async () => {
+test("归档（11-27；12-04 点了直接开）：「以前的对话」列这本书归档了的主对话，点了只读地看，「主对话」回到现在这条", async () => {
   const { mockAskConversations } = await import("../../src/platform/mock/ask-conversations.ts");
   const first = await mockAskConversations.main("doc-archive-test");
   await mockAskConversations.archive(first.conversation_id);
@@ -203,8 +203,8 @@ test("归档（11-27）：先确认；「以前的对话」列这本书归档了
   assert.deepEqual(archived.map((record) => record.conversation_id), [first.conversation_id]);
   assert.deepEqual(await mockAskConversations.archived("doc-other"), [], "别的书的不列");
   const panel = readFileSync(new URL("../../../packages/reader/src/ask/ReaderAskPanel.tsx", import.meta.url), "utf8");
-  // 2026-11-27 起「归档」「以前的对话」收进标题栏左边的对话菜单（ReaderAskConversationMenu，下面一条测试真画出来）。
-  assert.match(panel, /<ReaderAskConversationMenu ask=\{ask\} canArchive=\{main\}/);
+  // 「以前的对话」在标题栏左边的对话菜单（ReaderAskConversationMenu，下面一条测试真画出来）；开个新对话 12-04 挪到输入框那一排。
+  assert.match(panel, /<ReaderAskConversationMenu ask=\{ask\} canList=/);
   assert.match(panel, /readOnly=\{archived\}/, "归档了的只能看");
   const hook = readFileSync(new URL("../../../packages/reader/src/ask/use-ask-conversation.ts", import.meta.url), "utf8");
   assert.match(hook, /await load\(record, viewRef\.current\.main\);/, "看归档的时，面包屑的「主对话」还是现在这条");
@@ -213,7 +213,7 @@ test("归档（11-27）：先确认；「以前的对话」列这本书归档了
   assert.match(host, /listAskConversations\(API_PREFIX, \{ kind: "main", status: "archived"/);
 });
 
-test("对话菜单（2026-11-27）：「主对话 ▾」里列以前的对话（点了只读看）、最下面开个新对话（点了直接开、没有小字）；看着以前的 / 副对话时有「回主对话」", async () => {
+test("对话菜单（2026-11-27；12-04 收拾）：「主对话 ▾」只管看以前的对话（点了只读看）；没有以前的、也不在别处时只是一行字；开个新对话不在这里（在输入框那一排）", async () => {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const keys = ["window", "document", "navigator", "HTMLElement", "HTMLDetailsElement", "Element", "Node", "Event", "MouseEvent", "KeyboardEvent", "PointerEvent"];
@@ -227,39 +227,41 @@ test("对话菜单（2026-11-27）：「主对话 ▾」里列以前的对话（
     const { ReaderAskConversationMenu, conversationLabel } = await import("../../../packages/reader/src/ask/ReaderAskConversationMenu.tsx");
     const calls = [];
     const old = { conversation_id: "c-old", kind: "main", status: "archived", title: "主对话", updated_at: "2026-11-20T10:00:00Z", message_count: 12 };
-    const ask = (conversation) => ({
+    const ask = (conversation, archived = [old]) => ({
       persistent: true,
-      view: { conversation },
-      listArchived: async () => [old],
+      view: { conversation, key: conversation.conversation_id },
+      listArchived: async () => archived,
       viewArchived: async (record) => calls.push(["view", record.conversation_id]),
-      archiveMain: async () => { calls.push(["archive"]); },
       backToMain: async () => calls.push(["back"]),
     });
+    const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     assert.equal(conversationLabel({ kind: "main", status: "open" }), "主对话");
     assert.equal(conversationLabel({ kind: "side", status: "open", title: "Fock 算符" }), "副对话 · Fock 算符");
     assert.equal(conversationLabel(old), "以前的对话 · 2026-11-20");
+    const now = { conversation_id: "c-now", kind: "main", status: "open" };
     const root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(React.createElement(ReaderAskConversationMenu, { ask: ask({ conversation_id: "c-now", kind: "main", status: "open" }), canArchive: true, canList: true })));
+    await act(async () => root.render(React.createElement(ReaderAskConversationMenu, { ask: ask(now, []), canList: true })));
+    await flush();
+    assert.equal(document.querySelector(".reader-ask-conversations"), null, "没有以前的对话：不出下拉");
+    assert.equal(document.querySelector(".reader-ask-crumb").textContent, "主对话");
+    await act(async () => root.render(React.createElement(ReaderAskConversationMenu, { ask: { ...ask(now), view: { conversation: now, key: "c-now-2" } }, canList: true })));
+    await flush();
     const details = document.querySelector(".reader-ask-conversations");
-    assert.match(details.querySelector("summary").textContent, /主对话/);
+    assert.ok(details, "有以前的对话才出下拉");
     await act(async () => { details.open = true; details.dispatchEvent(new dom.window.Event("toggle")); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     const body = document.querySelector(".ask-head-menu-body");
-    assert.match(body.textContent, /开个新对话/);
     assert.match(body.textContent, /2026-11-20.*12 条/, "以前的对话列出来");
-    assert.doesNotMatch(body.textContent, /回主对话/, "在主对话里不出「回主对话」");
-    assert.ok(body.querySelector(".reader-ask-history + .reader-ask-new-conversation:last-child"), "12-04：「开个新对话」在最下面、以前的对话下面");
-    assert.doesNotMatch(body.querySelector(".reader-ask-new-conversation").textContent, /收进|记住/, "12-04：不带底下那行小字");
-    const newButton = [...body.querySelectorAll("button")].find((button) => /开个新对话/.test(button.textContent));
-    await act(async () => newButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-    assert.equal(document.querySelector(".reader-ask-confirm"), null, "12-04 用户：「二次确认去掉」");
-    assert.deepEqual(calls, [["archive"]]);
-    await act(async () => root.render(React.createElement(ReaderAskConversationMenu, { ask: ask(old), canArchive: false, canList: true })));
-    await act(async () => { details.open = true; details.dispatchEvent(new dom.window.Event("toggle")); });
-    assert.match(document.querySelector(".reader-ask-conversations summary").textContent, /以前的对话 · 2026-11-20/);
+    assert.doesNotMatch(body.textContent, /回主对话|开个新对话|还没有以前的对话/, "在主对话里只有以前的对话");
+    const item = [...body.querySelectorAll("button")].find((button) => /2026-11-20/.test(button.textContent));
+    await act(async () => item.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+    assert.deepEqual(calls, [["view", "c-old"]]);
+    await act(async () => root.render(React.createElement(ReaderAskConversationMenu, { ask: ask(old), canList: true })));
+    await flush();
+    const again = document.querySelector(".reader-ask-conversations");
+    await act(async () => { again.open = true; again.dispatchEvent(new dom.window.Event("toggle")); });
+    assert.match(again.querySelector("summary").textContent, /以前的对话 · 2026-11-20/);
     const back = [...document.querySelectorAll(".ask-head-menu-body button")].find((button) => /回主对话/.test(button.textContent));
     assert.ok(back, "看着以前的对话：有「回主对话」");
-    assert.doesNotMatch(document.querySelector(".ask-head-menu-body").textContent, /开个新对话/);
     await act(async () => back.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     assert.deepEqual(calls.at(-1), ["back"]);
     await act(async () => root.unmount());
@@ -267,6 +269,11 @@ test("对话菜单（2026-11-27）：「主对话 ▾」里列以前的对话（
     for (const [key, value] of Object.entries(previous)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
     dom.window.close();
   }
+});
+
+test("提问面板（12-04）：开个新对话交给 AskWindow 的 onNewConversation（在主对话里才给）", () => {
+  const panel = readFileSync(new URL("../../../packages/reader/src/ask/ReaderAskPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /onNewConversation=\{main && ask\.persistent \? ask\.archiveMain : undefined\}/);
 });
 
 test("出处和「第 N 页」都在最后一行叫 agent 先用读书工具、别翻本机文件（2026-12-02：换了个 harness，agent 先去读数据目录）", async () => {

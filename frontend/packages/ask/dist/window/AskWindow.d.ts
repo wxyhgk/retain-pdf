@@ -101,5 +101,7 @@ export type AskWindowProps = {
     dockInsets?: AskDockInsets;
     /** 宿主的停靠栏（阅读页 .reader-dock 里那一格）：贴右边时窗口画进去，是页面的一栏而不是浮窗；不给就照旧浮在右边。 */
     dockHost?: HTMLElement | null;
+    /** 输入框那一排最右边的「开个新对话」（2026-12-04 从阅读页标题栏菜单挪下来）：宿主收起现在这段、换个新的。不给就没有。 */
+    onNewConversation?: () => Promise<void> | void;
 };
 export default function AskWindow(props: AskWindowProps): ReactElement;
