@@ -16,7 +16,7 @@
 | `GET` | `/v1/me` | 设备令牌 | 档位、本期到哪天、本期页额度、剩余 |
 | `POST` | `/v1/orders` | 设备令牌 | 开单 `{mode: classic\|agent, pages, job_ref?}`，预扣 `页数 × 1 或 3`；额度不够 `402`；同时最多 3 单 |
 | `POST` | `/v1/orders/{id}/settle` | 设备令牌 | `{translated_pages}`：按 `min(预扣, 计费页 × 倍数)` 扣，计费页不超过中转看到的 OCR 页数 |
-| `POST` | `/v1/orders/{id}/cancel` | 设备令牌 | 预扣全退 |
+| `POST` | `/v1/orders/{id}/cancel` | 设备令牌 | 任务失败或取消：按这单已用 token 折成页扣（和超时同一个算法、不超过预扣），其余退回；没用 token 的全退（2026-12-04 起，以前全退） |
 | `POST` | `/relay/anthropic/v1/messages` | 单的凭证（`x-api-key`） | 转到这一档的 Anthropic 连接 |
 | `POST` | `/relay/openai/v1/chat/completions`、`/relay/openai/v1/responses` | 单的凭证（`Bearer`） | 转到这一档的 OpenAI 协议连接 |
 | `POST` | `/relay/glm/api/paas/v4/layout_parsing` | 单的凭证（`Bearer`） | 转到 GLM-OCR；OCR 页数到了这单的页数就拒绝 |

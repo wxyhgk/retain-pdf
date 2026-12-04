@@ -517,9 +517,9 @@ impl Store {
         }, Some(translated_pages))
     }
 
-    /// 取消：整单没做成，预扣全退。
+    /// 取消（任务失败或用户取消）：按已用 token 折成页扣，其余退回；没用 token 的全退（2026-12-04 用户定，以前是全退）。
     pub fn cancel_order(&self, account_id: &str, order_id: &str, now: DateTime<Utc>) -> Result<CloseOrder> {
-        self.close_order(account_id, order_id, now, "cancelled", |order| billing::settle(order.credits_reserved, 1, 0, 0), None)
+        self.close_order(account_id, order_id, now, "cancelled", charge_by_tokens, None)
     }
 
     fn close_order(
@@ -565,14 +565,18 @@ impl Store {
                 rows.collect::<rusqlite::Result<Vec<_>>>()?
             };
             for order in &orders {
-                let per_page = (order.token_budget / order.pages.max(1)).max(1);
-                let settled = billing::expire(order.credits_reserved, order.mode.multiplier(), order.tokens_used, per_page);
-                finish_order(&tx, order, "expired", &settled, None, now)?;
+                finish_order(&tx, order, "expired", &charge_by_tokens(order), None, now)?;
             }
             tx.commit()?;
             Ok(orders.len())
         })
     }
+}
+
+/// 按这单已用的 token 收：每页上限按开单时的 `token_budget / 页数`。
+fn charge_by_tokens(order: &Order) -> Settlement {
+    let per_page = (order.token_budget / order.pages.max(1)).max(1);
+    billing::expire(order.credits_reserved, order.mode.multiplier(), order.tokens_used, per_page)
 }
 
 /// 从 `start` 起连着建 `months` 期，每期 30 天、各发一次这一档的页额度（当月没用完清零：余额只算本期的流水）。

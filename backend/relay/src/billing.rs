@@ -1,6 +1,7 @@
 //! 页额度怎么算（2026-11-27 用户定，见 docs/ops/planning/translation-subscription/20261127-按页卖翻译的订阅.md）：
 //! 统一「页额度」，普通翻译 1 页扣 1、agent 翻译 1 页扣 3；开单按页数预扣，结算按实际译成的页扣、剩下的退回；
-//! 中转自己看到的 OCR 页数封顶客户端报的页数；超时没结算的按已用 token 折成页。这里只有算数，没有库。
+//! 中转自己看到的 OCR 页数封顶客户端报的页数；超时没结算的、失败或取消的单按已用 token 折成页（2026-12-04 用户定：取消不再全退，
+//! 免得译完再调「取消」白用）。这里只有算数，没有库。
 
 use serde::{Deserialize, Serialize};
 
@@ -65,7 +66,8 @@ pub fn settle(reserved: i64, multiplier: i64, translated_pages: i64, ocr_pages: 
     Settlement { charged, refunded: reserved.max(0) - charged, billed_pages, anomaly }
 }
 
-/// 超时没结算：已用 token 除以每页平常用量（每页上限的三分之一）折成页、向上取整，再按倍数扣，不超过预扣。
+/// 按已用 token 收（超时没结算、失败或取消）：已用 token 除以每页平常用量（每页上限的三分之一）折成页、向上取整，再按倍数扣，
+/// 不超过预扣；一个 token 都没用的全退。
 pub fn expire(reserved: i64, multiplier: i64, tokens_used: i64, per_page_token_cap: i64) -> Settlement {
     let typical = (per_page_token_cap / 3).max(1);
     let pages = if tokens_used <= 0 { 0 } else { (tokens_used + typical - 1) / typical };
@@ -112,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn expired_orders_are_charged_by_tokens_used() {
+    fn expired_and_cancelled_orders_are_charged_by_tokens_used() {
         // 每页上限 30000 → 平常 10000/页；用了 25000 → 3 页；普通扣 3
         assert_eq!(expire(10, 1, 25_000, 30_000).charged, 3);
         // agent 扣 9，但不超过预扣

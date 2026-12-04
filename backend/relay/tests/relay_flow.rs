@@ -176,11 +176,17 @@ async fn invite_order_relay_and_settle() {
     let (status, _, budget) = call(&router, "POST", "/relay/openai/v1/chat/completions", &[("authorization", agent_bearer.as_str())], Some(json!({"messages": []}))).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(budget["error"]["code"], "order_token_budget_exceeded");
-    // 取消：预扣全退
+    // 取消：按已用 token 折页扣（2026-12-04 起，以前全退）。用了 70500 token、每页平常 20000 → 4 页 × 3，不超过预扣的 3
     let agent_id = agent["order_id"].as_str().unwrap();
     let (_, _, cancelled) = call(&router, "POST", &format!("/v1/orders/{agent_id}/cancel"), &device, None).await;
-    assert_eq!(cancelled["credits_refunded"], 3);
-    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 396);
+    assert_eq!((cancelled["credits_charged"].as_i64(), cancelled["credits_refunded"].as_i64()), (Some(3), Some(0)));
+    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 393);
+    // 一个 token 都没用就取消：全退
+    let (_, _, unused) = call(&router, "POST", "/v1/orders", &device, Some(json!({"mode": "agent", "pages": 2}))).await;
+    let unused_id = unused["order_id"].as_str().unwrap();
+    let (_, _, cancelled) = call(&router, "POST", &format!("/v1/orders/{unused_id}/cancel"), &device, None).await;
+    assert_eq!((cancelled["credits_charged"].as_i64(), cancelled["credits_refunded"].as_i64()), (Some(0), Some(6)));
+    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 393);
 
     // key 不外泄：上游报错里回显的 key 去掉，上游的响应头不带回去
     store.set_route(&route("classic", "anthropic", format!("http://{upstream}/bad"), "claude-haiku-5-5", "RELAY_TEST_ANTHROPIC_KEY", 30_000)).unwrap();
@@ -199,7 +205,7 @@ async fn invite_order_relay_and_settle() {
 
     // 超时没结算：按已用 token 收（这单没用 token，全退）
     assert_eq!(store.expire_orders(Utc::now() + Duration::hours(25)).unwrap(), 1);
-    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 396);
+    assert_eq!(call(&router, "GET", "/v1/me", &device, None).await.2["credits_left"], 393);
 
     // 解绑设备以后旧的设备令牌不能用；没带、乱带凭证都是 401
     store.unbind_devices(&account, Utc::now()).unwrap();
