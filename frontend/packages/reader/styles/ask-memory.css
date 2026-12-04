@@ -165,6 +165,19 @@
   border-top: 0;
 }
 
+/* 「开个新对话」在菜单最下面（12-04），和上面「以前的对话」隔一道线；菜单里只有它时不画线。 */
+.reader-ask-new-conversation {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.reader-ask-new-conversation:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .reader-ask-history-head {
   display: flex;
   align-items: center;

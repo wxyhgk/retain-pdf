@@ -213,7 +213,7 @@ test("归档（11-27）：先确认；「以前的对话」列这本书归档了
   assert.match(host, /listAskConversations\(API_PREFIX, \{ kind: "main", status: "archived"/);
 });
 
-test("对话菜单（2026-11-27）：「主对话 ▾」里开个新对话（先问一句）、列以前的对话（点了只读看）；看着以前的 / 副对话时有「回主对话」", async () => {
+test("对话菜单（2026-11-27）：「主对话 ▾」里列以前的对话（点了只读看）、最下面开个新对话（先问一句、没有小字）；看着以前的 / 副对话时有「回主对话」", async () => {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const keys = ["window", "document", "navigator", "HTMLElement", "HTMLDetailsElement", "Element", "Node", "Event", "MouseEvent", "KeyboardEvent", "PointerEvent"];
@@ -248,6 +248,8 @@ test("对话菜单（2026-11-27）：「主对话 ▾」里开个新对话（先
     assert.match(body.textContent, /开个新对话/);
     assert.match(body.textContent, /2026-11-20.*12 条/, "以前的对话列出来");
     assert.doesNotMatch(body.textContent, /回主对话/, "在主对话里不出「回主对话」");
+    assert.ok(body.querySelector(".reader-ask-history + .reader-ask-new-conversation:last-child"), "12-04：「开个新对话」在最下面、以前的对话下面");
+    assert.doesNotMatch(body.querySelector(".reader-ask-new-conversation").textContent, /收进|记住/, "12-04：不带底下那行小字");
     const newButton = [...body.querySelectorAll("button")].find((button) => /开个新对话/.test(button.textContent));
     await act(async () => newButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     assert.deepEqual(calls, [], "先问一句，不直接开");
