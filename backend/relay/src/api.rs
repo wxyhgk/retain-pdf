@@ -78,7 +78,7 @@ pub async fn open_order(State(state): State<AppState>, headers: HeaderMap, Json(
         Err(response) => return response,
     };
     let Some(mode) = Mode::parse(input.mode.trim()) else {
-        return error(StatusCode::BAD_REQUEST, "invalid_request_error", "mode must be classic or agent");
+        return error(StatusCode::BAD_REQUEST, "invalid_request_error", "mode must be classic, agent or ocr");
     };
     if !(1..=MAX_ORDER_PAGES).contains(&input.pages) {
         return error(StatusCode::BAD_REQUEST, "invalid_request_error", &format!("pages must be 1-{MAX_ORDER_PAGES}"));
