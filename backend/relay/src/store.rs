@@ -163,6 +163,8 @@ pub struct OpenedOrder {
     pub expires_at: String,
     /// 这一档翻译走哪个协议（客户端按它选转发地址）。
     pub protocol: String,
+    /// 这一档配的模型（转发时一律换成它；告诉客户端是为了按模型选参数，2026-12-04）。
+    pub model: String,
 }
 
 pub enum Activation {
@@ -461,6 +463,7 @@ impl Store {
                 token_budget: budget,
                 expires_at: now_text(expires_at),
                 protocol: route.protocol,
+                model: route.model.clone(),
             }))
         })
     }

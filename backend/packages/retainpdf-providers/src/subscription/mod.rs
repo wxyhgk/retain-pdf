@@ -7,6 +7,7 @@
 //! - 设备令牌只存本机 `<数据目录>/secrets/subscription.json`（权限 600，和凭据库同一个目录），不回给前端、不进日志。
 //! - 中转报的错只转述错误码和一句话；令牌、中转的响应头不往外带。
 
+mod orders;
 mod relay;
 mod store;
 
@@ -18,6 +19,10 @@ use std::path::Path;
 use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
+pub use orders::{
+    abandon_subscription_order, open_subscription_order, record_subscription_order, settle_subscription_orders,
+    spawn_subscription_settler, SubscriptionOrder, SubscriptionOrderMode, SubscriptionSettleRule,
+};
 pub use relay::RelayAccount;
 use relay::{RelayClient, RelayError};
 use store::{load_device, remove_device, save_device, StoredDevice};
@@ -154,7 +159,7 @@ fn view(
 fn problem(error: &RelayError) -> SubscriptionProblem {
     let (code, message) = match error {
         RelayError::Unreachable(detail) => {
-            tracing::warn!(target: "subscription", "subscription relay unreachable: {detail}");
+            tracing::warn!("subscription relay unreachable: {detail}");
             ("relay_unreachable", "cannot reach the RetainPDF subscription service".to_string())
         }
         RelayError::Api { status: 401, .. } => (
@@ -169,7 +174,7 @@ fn problem(error: &RelayError) -> SubscriptionProblem {
 fn relay_failure(error: &RelayError) -> AppError {
     match error {
         RelayError::Unreachable(detail) => {
-            tracing::warn!(target: "subscription", "subscription relay unreachable: {detail}");
+            tracing::warn!("subscription relay unreachable: {detail}");
             AppError::bad_gateway_because("relay_unreachable", "cannot reach the RetainPDF subscription service")
         }
         RelayError::Api { code, message, .. } => {

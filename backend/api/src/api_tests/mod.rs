@@ -10,6 +10,7 @@ mod invites;
 mod credentials;
 mod credentials_contract;
 mod subscription_contract;
+mod subscription_jobs;
 mod document_metadata;
 mod editorial_events;
 mod file_responses;

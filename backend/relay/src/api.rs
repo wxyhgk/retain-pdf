@@ -93,7 +93,7 @@ pub async fn open_order(State(state): State<AppState>, headers: HeaderMap, Json(
             };
             let mut body = serde_json::to_value(&opened).unwrap_or_default();
             body["endpoints"] = json!({
-                "translation": { "protocol": opened.protocol, "base_url": translation },
+                "translation": { "protocol": opened.protocol, "base_url": translation, "model": opened.model },
                 "ocr": { "url": format!("{base}/relay/glm/api/paas/v4/layout_parsing") },
             });
             Json(body).into_response()

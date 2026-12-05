@@ -58,3 +58,5 @@ retainpdf-ingest = { path = "../packages/retainpdf-ingest", features = ["test-fi
 retainpdf-jobs = { path = "../packages/retainpdf-jobs", features = ["test-fixtures"] }
 flate2 = "1"
 tower = { version = "0.5", features = ["util"] }
+# 订阅任务的端到端测试在本机回环端口起真的中转服务（不调任何模型）
+retainpdf-relay = { path = "../relay" }

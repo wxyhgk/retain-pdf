@@ -57,6 +57,8 @@ pub use provider_probe::{
 };
 pub use subscription::{
     activate_subscription, deactivate_subscription, subscription_relay_url_from_env, subscription_status,
+    abandon_subscription_order, open_subscription_order, record_subscription_order, settle_subscription_orders,
+    spawn_subscription_settler, SubscriptionOrder, SubscriptionOrderMode, SubscriptionSettleRule,
     ActivateSubscriptionInput, RelayAccount, SubscriptionProblem, SubscriptionView, RELAY_URL_ENV as SUBSCRIPTION_RELAY_URL_ENV,
 };
 pub use upstream_limits::{classify_upstream_limit, upstream_error_code, UpstreamLimit, UpstreamLimitKind};

@@ -117,6 +117,11 @@ async fn serve_with_shutdown(
         );
     }
 
+    // RetainPDF 订阅：后台每隔一会儿把任务已经结束的单去中转结算或取消（第一遍马上跑，接上崩溃前没结的）。单测不开。
+    if !cfg!(test) {
+        crate::services::providers::spawn_subscription_settler(state.db.as_ref().clone(), state.config.data_root.clone());
+    }
+
     let sync_service = state.sync.clone();
     let backup_service = state.backup.clone();
     let app = build_app(state.clone());

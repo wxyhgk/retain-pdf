@@ -19,6 +19,10 @@ pub struct OcrInput {
     pub paddle_token: String,
     #[serde(default)]
     pub paddle_api_url: String,
+    /// GLM-OCR 的接口地址，只有后端填（「RetainPDF 订阅」的任务指向中转，2026-12-04）；客户端给的值建任务时清掉。
+    /// 空的时候用后端环境变量 `RETAIN_GLM_OCR_API_URL` 或智谱官方地址。
+    #[serde(default)]
+    pub glm_api_url: String,
     #[serde(default = "default_paddle_model")]
     pub paddle_model: String,
     #[serde(default)]
@@ -56,6 +60,7 @@ impl Default for OcrInput {
             model_version: default_model_version(),
             paddle_token: String::new(),
             paddle_api_url: String::new(),
+            glm_api_url: String::new(),
             paddle_model: default_paddle_model(),
             is_ocr: false,
             disable_formula: false,

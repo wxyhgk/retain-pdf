@@ -176,6 +176,13 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
     // 建任务目录、落库之前：磁盘快满了、排队的已经满了就不接新任务（已经在跑的不管）。
     ensure_free_space(deps.launcher.data_root, deps.launcher.min_free_disk_bytes, "create a job")?;
     ensure_queue_room(&deps.launcher)?;
+    // 「RetainPDF 订阅」：校验参数之前开单、换掉翻译和 OCR 设置；后面哪一步失败，这单在 drop 时取消。
+    let subscription_order = super::subscription::open_for_input(
+        deps.launcher.db,
+        deps.snapshot.config.data_root,
+        deps.launcher.platform.is_some(),
+        &mut input,
+    )?;
 
     let job = if ocr_only {
         build_ocr_job_snapshot(&deps.snapshot, &input, None)?
@@ -195,6 +202,9 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
         )?,
         Some(recovery) => persist_ocr_recovery(&deps.launcher, job, recovery)?,
     };
+    if let Some(order) = subscription_order {
+        order.record(deps.launcher.db, &job.job_id);
+    }
     if let Some(document_id) = document_id {
         if deps.launcher.db.document_id_for_job(&job.job_id)?.as_deref() != Some(document_id) {
             return Err(AppError::internal(format!(
@@ -251,7 +261,14 @@ pub fn relaunch_in_place(
     let _no_restore = deps.db.hold_off_restore().map_err(restore_in_progress)?;
     ensure_free_space(deps.data_root, deps.min_free_disk_bytes, "rerun this job")?;
     ensure_queue_room(deps)?;
-    persist_and_launch(deps, job, None, Persist::InPlace(read_as), VersionLink::Auto)
+    // 「RetainPDF 订阅」的任务续跑、精修另开一单（成功按这次用量结）；落库没成这单在 drop 时取消。
+    let mut job = job;
+    let subscription_order = super::subscription::open_for_relaunch(deps.db, deps.data_root, &mut job)?;
+    let job = persist_and_launch(deps, job, None, Persist::InPlace(read_as), VersionLink::Auto)?;
+    if let Some(order) = subscription_order {
+        order.record(deps.db, &job.job_id);
+    }
+    Ok(job)
 }
 
 /// 409 `derived_job_active`，`error.details.active_job_id` 是在跑的那个派生任务。
