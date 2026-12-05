@@ -189,6 +189,10 @@ ROUTE_SERVICE_IMPORT_ALLOWLIST = {
     Path("src/routes/credentials.rs"): (
         "crate::services::providers",
     ),
+    # RetainPDF 订阅的账号（激活、额度、本机解绑；逻辑在 providers 的 subscription，2026-12-04）
+    Path("src/routes/subscription.rs"): (
+        "crate::services::providers",
+    ),
     # Library thick routes migrate to library_api in PR2–PR5; allowlist is
     # ready so partial moves do not require revisiting this file each PR.
     Path("src/routes/library_data.rs"): (

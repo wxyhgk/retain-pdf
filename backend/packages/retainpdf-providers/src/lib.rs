@@ -12,6 +12,7 @@ mod model_requests_api;
 mod pricing;
 mod provider_api;
 mod provider_probe;
+mod subscription;
 mod upstream_limits;
 
 // 门面：领域外只能用这里导出的东西，子模块都是私有的（见 BOUNDARIES.md「Domain Facades」）。
@@ -53,5 +54,9 @@ pub use provider_api::{
 pub use provider_probe::{
     validate_deepseek_token_view, validate_mineru_token_view, validate_paddle_token_view,
     validate_provider_base_url, PrivateTargets, ProbePolicy,
+};
+pub use subscription::{
+    activate_subscription, deactivate_subscription, subscription_relay_url_from_env, subscription_status,
+    ActivateSubscriptionInput, RelayAccount, SubscriptionProblem, SubscriptionView, RELAY_URL_ENV as SUBSCRIPTION_RELAY_URL_ENV,
 };
 pub use upstream_limits::{classify_upstream_limit, upstream_error_code, UpstreamLimit, UpstreamLimitKind};

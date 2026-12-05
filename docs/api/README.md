@@ -78,6 +78,7 @@
 - [阅读页提问](16-AI/01-阅读页提问.md)：`/ai/agents` 列 agent、`/ai/agents/{id}/acp` 的 ACP 桥（WebSocket），契约 `ai-agents.v1`；问答记录 `/documents/{document_id}/ask-threads`，契约 `ask-threads.v1`（2026-11-26 起只读保留）
 - [主对话和记忆](16-AI/02-主对话和记忆.md)：`/ai/ask-conversations` 全局主对话、副对话、只追加的消息（每条带书和结构化出处）、开新会话的上下文；`/ai/memories` 记忆；契约 `ask-conversations.v1`（2026-11-26）
 - [AI 控制树](16-AI/03-AI控制树.md)：`/ai/control/{tools,list,read,write,invoke}`，三类 agent 共用的工具（读书、记忆、改译文），要带 ACP 桥给的控制会话令牌；改译文默认经桥问用户（2026-11-29）
+- [RetainPDF 订阅：账号](17-订阅/01-订阅账号.md)：`/subscription` 激活这台设备、查档位和剩余页额度、本机解绑，契约 `subscription.v1`（2026-12-04；选订阅提交翻译后面加）
 - [服务商密钥校验的细节](08-调试诊断/05-服务商校验.md)：请求体、各家 `status` 取值；契约 `provider-probes.v1`
 - 登录状态 `GET /auth/session`：契约 `auth-session.v1`；上传 `POST /uploads` 的返回：契约 `uploads.v1`（2026-11-24）
 

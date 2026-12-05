@@ -14,7 +14,7 @@ const generatedOcrProviders = readFileSync(resolve("src/ocr-providers.ts"), "utf
 const generatedGlossaries = readFileSync(resolve("src/glossaries.ts"), "utf8");
 const generatedReaderData = readFileSync(resolve("src/reader-data.ts"), "utf8");
 const generatedSettings = Object.fromEntries(
-  ["credentials", "provider-probes", "platform-settings", "auth-session", "uploads"].map((name) => [name, readFileSync(resolve(`src/${name}.ts`), "utf8")]),
+  ["credentials", "provider-probes", "platform-settings", "auth-session", "uploads", "subscription"].map((name) => [name, readFileSync(resolve(`src/${name}.ts`), "utf8")]),
 );
 const RAW_SCHEMA_EXPORTS = [
   "./ai-agents.v1.schema.json",
@@ -41,6 +41,7 @@ const RAW_SCHEMA_EXPORTS = [
   "./reader-highlights.v1.schema.json",
   "./reader-notes.v1.schema.json",
   "./refine-report.v1.schema.json",
+  "./subscription.v1.schema.json",
   "./token-usage.v1.schema.json",
   "./translation-providers.v1.schema.json",
   "./translation-revisions.v1.schema.json",
@@ -60,6 +61,7 @@ test("package exposes only explicit DTO and raw schema subpaths", () => {
       "./auth-session",
       "./platform-settings",
       "./provider-probes",
+      "./subscription",
       "./credentials",
       "./glossaries",
       "./job-actions",
@@ -268,6 +270,8 @@ test("generated glossaries DTO entry exposes the glossary types", () => {
 
 // 设置类第 2 批剩下的组（2026-11-24）：每份契约生成的 DTO 里有这些类型。
 const SETTINGS_TYPES = {
+  // RetainPDF 订阅的账号（2026-12-04）
+  subscription: ["SubscriptionView", "SubscriptionAccount", "SubscriptionProblem", "ActivateSubscriptionInput"],
   credentials: [
     "CredentialMetadataView",
     "CredentialListView",

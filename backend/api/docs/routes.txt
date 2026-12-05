@@ -168,6 +168,9 @@ POST   /api/v1/providers/translation/models  admin  providers  by web
 GET    /api/v1/runtime-assets  signed  platform  by none
 POST   /api/v1/runtime-assets/download  admin  platform  by none
 GET    /api/v1/search  signed  library  by web,cli,agent
+DELETE /api/v1/subscription  admin  providers  by none
+GET    /api/v1/subscription  admin  providers  by none
+POST   /api/v1/subscription/activate  admin  providers  by none
 GET    /api/v1/sync  admin  platform  by web,cli
 PUT    /api/v1/sync  admin  platform  by web,cli
 POST   /api/v1/sync/run  admin  platform  by web,cli
