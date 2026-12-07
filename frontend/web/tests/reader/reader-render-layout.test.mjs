@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { layoutColor, normalizeRenderLayout } from "../../../packages/reader/src/shared/data/render-layout.ts";
+import { layoutColor, layoutMathBox, normalizeRenderLayout } from "../../../packages/reader/src/shared/data/render-layout.ts";
 import { LayoutPageLayer, parseMathSvg } from "../../../packages/reader/src/pdf/LayoutPageLayer.tsx";
 import { renderLayoutFontFamily } from "../../../packages/reader/src/hooks/use-render-layout.ts";
 
@@ -63,17 +63,24 @@ test("一页一个 SVG：viewBox 是版面的 pt，先画盖原字的块，字�
   assert.ok(html.indexOf("<rect") < html.indexOf("<g"), "盖原字的块要先画");
 });
 
-test("公式：MathJax 的 SVG 拆成 viewBox 和里面那层，套进版面的盒子（宽 w、高 h + 深 d，按字号的 em；盒子底边在基线下 d）", () => {
+test("公式：MathJax 的 SVG 拆成 viewBox 和里面那层，套进版面的盒子（宽 w、总高 h（含 d），按字号的 em；顶在基线上 h - d、底边在基线下 d）", () => {
   assert.deepEqual(parseMathSvg('<mjx-container class="MathJax"><svg style="vertical-align: 0" viewBox="0 -750 1200 950" width="2ex"><g fill="currentColor"><path d="M0 0"/></g></svg></mjx-container>'), {
     viewBox: "0 -750 1200 950",
     inner: '<g fill="currentColor"><path d="M0 0"/></g>',
   });
   assert.equal(parseMathSvg("<span>没有 svg</span>"), null);
   assert.equal(parseMathSvg(null), null);
+  // 2026-12-07：h 是总高（含基线以下的 d）。任务 20261207142815-8b1e89 第 1 页 p001-b0007 的 e^{2}/4\pi\varepsilon_0 r_{ij}：
+  // h 1.128、d 0.294，以前高画成 h + d 拉长了 26%。
+  const box = layoutMathBox({ w: 2, h: 1.128, d: 0.294 }, 100, 10);
+  assert.ok(Math.abs(box.height - 11.28) < 1e-9, `总高 h：${box.height}`);
+  assert.ok(Math.abs(box.y - (100 - 8.34)) < 1e-9, `顶在基线上 h - d：${box.y}`);
+  assert.ok(Math.abs(box.y + box.height - 102.94) < 1e-9, "底边在基线下 d");
+  assert.equal(box.width, 20);
+  assert.deepEqual(layoutMathBox({ w: 1, h: 0.7, d: 0 }, 50, 10), { y: 43, width: 10, height: 7 }, "没有下伸的照旧");
   const layer = read("src/pdf/LayoutPageLayer.tsx");
-  assert.match(layer, /y=\{line\.baseline - item\.h \* size\}/);
-  assert.match(layer, /width=\{Math\.max\(0\.01, item\.w \* size\)\}/);
-  assert.match(layer, /height=\{Math\.max\(0\.01, \(item\.h \+ item\.d\) \* size\)\}/);
+  assert.match(layer, /const box = layoutMathBox\(item, line\.baseline, block\.fontSize\);/);
+  assert.match(layer, /y=\{box\.y\}\s*width=\{box\.width\}\s*height=\{box\.height\}/);
   // 引擎按非行间公式画（maths.get(tex, false)），这里也一样。
   assert.match(layer, /renderTexToSvg\(tex, false\)/);
 });
