@@ -1,4 +1,5 @@
 import type { ReaderAskPort } from "./ask.js";
+import type { ReaderHighlightsPort } from "./highlights.js";
 import type { ReaderTranslationTracePort } from "./translation-trace.js";
 import type { ReaderMetadata, ReaderRegion } from "../shared/data/reader-regions.js";
 
@@ -86,6 +87,8 @@ export type ReaderSessionDataPort = {
   ask?: ReaderAskPort | null;
   /** 翻译过程直播（每一段、每一页在后端经历什么，2026-11-30）。宿主不提供时没有。 */
   translationTrace?: ReaderTranslationTracePort | null;
+  /** 选中高亮（2026-12-03，存数据库）：浮条上的「高亮」、书页上的黄色。宿主不提供时没有高亮。 */
+  highlights?: ReaderHighlightsPort | null;
   /** 这本书的几份译文（顶栏「对比版本」）。宿主不提供时没有这个按钮。 */
   translationVersions?: ReaderTranslationVersionsPort | null;
   /** 这次任务里要人看一眼的段落（底栏「待处理」）：没翻成的、质检挑出问题的。宿主不提供时没有这个按钮。 */

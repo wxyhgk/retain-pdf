@@ -55,13 +55,15 @@ import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfte
 import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./answer-quote.js";
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
 import { useTurns } from "./use-turns.js";
+import { NewConversationButton, NewConversationContext } from "./new-conversation.js";
 
-/** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度）。 */
+/** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度），最右边（发送左边）开个新对话。 */
 function ComposerExtra(): ReactElement {
   return (
     <>
       <AttachTools />
       <AskAgentSettings />
+      <NewConversationButton />
     </>
   );
 }
@@ -142,10 +144,12 @@ export type AskWindowProps = {
   dockInsets?: AskDockInsets;
   /** 宿主的停靠栏（阅读页 .reader-dock 里那一格）：贴右边时窗口画进去，是页面的一栏而不是浮窗；不给就照旧浮在右边。 */
   dockHost?: HTMLElement | null;
+  /** 输入框那一排最右边的「开个新对话」（2026-12-04 从阅读页标题栏菜单挪下来）：宿主收起现在这段、换个新的。不给就没有。 */
+  onNewConversation?: () => Promise<void> | void;
 };
 
 export default function AskWindow(props: AskWindowProps): ReactElement {
-  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost } = props;
+  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost, onNewConversation } = props;
   useKatexStylesheet(katexStylesheetUrl);
   // agent 列表、默认挑哪个、代装（use-agents.ts）。
   const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
@@ -314,6 +318,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
             <AskConfigContext.Provider value={configState}>
             <AskAgentsContext.Provider value={agentsUi}>
             <AttachToolsContext.Provider value={attachUi}>
+            <NewConversationContext.Provider value={readOnly ? null : onNewConversation ?? null}>
             <AnswerQuoteProvider value={answerQuote.ui}>
             <AssistantRuntimeProvider runtime={runtime}>
               <PlanDataUI />
@@ -328,6 +333,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
               </div>
             </AssistantRuntimeProvider>
             </AnswerQuoteProvider>
+            </NewConversationContext.Provider>
             </AttachToolsContext.Provider>
             </AskAgentsContext.Provider>
             </AskConfigContext.Provider>

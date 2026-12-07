@@ -11,3 +11,5 @@ export async function fetchReaderRegions(jobId, apiPrefix) {
 export async function fetchReaderMetadata(jobId, apiPrefix) {
     return orOnStatus(generated.getReaderMetadata(apiPrefix, { job_id: jobId }, { onError: failWith("读取阅读元数据失败，请稍后重试。") }), 404, null);
 }
+// 阅读页选中高亮（契约 reader-highlights.v1，2026-12-03）：按书列、划、删（删是进回收站）；一本书最多 5000 条（409 highlight_limit）。
+export { createReaderHighlight, deleteReaderHighlight, listReaderHighlights } from "./generated/reader-highlights.js";

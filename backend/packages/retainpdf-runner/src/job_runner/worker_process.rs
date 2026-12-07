@@ -192,6 +192,10 @@ pub(super) fn spawn_worker_process(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut runtime_secrets = apply_job_credentials(&mut command, config.data_root, job)?;
+    // 后端给这个任务定了 GLM-OCR 地址（「RetainPDF 订阅」的任务指向中转，2026-12-04）就盖过后端自己的环境变量。
+    if let Some(url) = job.glm_ocr_api_url() {
+        command.env("RETAIN_GLM_OCR_API_URL", url);
+    }
     // Never inherit another worker's capability or select Rust by ambient env.
     for name in [
         "RETAIN_MODEL_CAPABILITY",

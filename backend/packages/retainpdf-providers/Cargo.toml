@@ -30,3 +30,6 @@ tracing = "0.1"
 url = "2"
 zip = { version = "0.6", default-features = false, features = ["deflate"] }
 
+[dev-dependencies]
+# 订阅的测试在本机回环端口起真的中转服务走激活、查额度（不调任何模型）
+retainpdf-relay = { path = "../../relay" }

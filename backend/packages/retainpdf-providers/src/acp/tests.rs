@@ -748,3 +748,14 @@ fn pi_sessions_are_removed_by_their_header_id_only() {
     assert_eq!(remove_pi_sessions(&root.0.join("none"), &["s-3".to_string()]), PiSessionsRemoved::default());
     assert_eq!(remove_pi_sessions(&root.0, &[]), PiSessionsRemoved::default());
 }
+
+#[test]
+fn opencode_does_not_inherit_cloudflare_variables() {
+    // 2026-12-03：后端从 shell 继承了 CLOUDFLARE_API_TOKEN，OpenCode 就把 Cloudflare AI Gateway 的模型列出来，一选就报缺 accountId
+    let keys = || ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "PATH", "HOME", "MY_CLOUDFLARE_NOTE"].map(std::ffi::OsString::from).into_iter();
+    assert_eq!(hidden_env_for("opencode", keys()), ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]);
+    // 别的 agent 照旧全继承；不认识的 id 也不动
+    for other in ["claude-code", "claude-acp", "codex", "pi-acp", "no-such-agent"] {
+        assert!(hidden_env_for(other, keys()).is_empty(), "{other}");
+    }
+}

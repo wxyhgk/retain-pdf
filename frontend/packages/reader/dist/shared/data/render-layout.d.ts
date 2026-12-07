@@ -3,7 +3,8 @@ export type RenderLayoutCover = {
     rect: [number, number, number, number];
     fill: [number, number, number];
 };
-/** 字簇：font 是清单 fonts[].key（2026-11-28 以后排的版面才有）；公式：svg 是后端存的那份 MathJax 输出（同上）。 */
+/** 字簇：font 是清单 fonts[].key（2026-11-28 以后排的版面才有）；公式：svg 是后端存的那份 MathJax 输出（同上）。
+ * 公式的 w、h、d 按字号的 em：h 是总高（含基线以下的 d），d 是基线以下那段（2026-12-07 后端更正文档，以前写成「基线以上 h」）。 */
 export type RenderLayoutItem = {
     x: number;
     t: string;
@@ -17,6 +18,17 @@ export type RenderLayoutItem = {
     h: number;
     d: number;
     svg?: string;
+};
+/** 公式盒子在页上的位置（pt）：顶在基线上 h - d，总高 h，底边在基线下 d。
+ * 2026-12-07：以前把 h 当基线以上、高画成 h + d，有下伸的公式（d > 0）被竖着拉长 d/h（e²/4πε₀rᵢⱼ 拉长 26%）。 */
+export declare function layoutMathBox(item: {
+    w: number;
+    h: number;
+    d: number;
+}, baseline: number, size: number): {
+    y: number;
+    width: number;
+    height: number;
 };
 export type RenderLayoutLine = {
     text: string;
