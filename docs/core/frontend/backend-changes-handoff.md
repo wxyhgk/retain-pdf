@@ -12,6 +12,18 @@
 
 ---
 
+## 阅读页版面里公式的高：`h` 是总高（fix/reader-layout-math-height）
+
+2026-12-07，数据没改，改的是文档写错的那句，见 [阅读接口](../../api/12-阅读/01-阅读接口.md)。版面页里公式
+`{x, tex, display, w, h, d, svg}` 的 `h` 一直是**总高**（排版引擎 MathJax 量的 `heightEm`，含基线以下的 `d`），
+文档以前写成「基线以上 `h`、以下 `d`」，HTML 译文栏照它画，带下标、分式的行内公式被竖着拉长 `(h + d) / h` 倍
+（例：`e^{2}/4\pi \varepsilon_{0} r_{ij}`，`h` 1.128、`d` 0.294，拉长 26%）。译文 PDF 是对的。旧任务的版面也是同一个意思，前端改了就都好。
+
+| 文件 | 现在 | 要改成 |
+|---|---|---|
+| `frontend/packages/reader/src/pdf/LayoutPageLayer.tsx`（画公式那段约第 238 行，文件头第 4 行的注释同） | `y = baseline - h * size`，`height = (h + d) * size` | `y = baseline - (h - d) * size`，`height = h * size`（底边仍在基线下 `d`） |
+| 别处把公式 `h` 当基线以上用的（行高、碰撞，如果有） | 基线以上按 `h` | 基线以上是 `h - d` |
+
 ## RetainPDF 订阅：订阅任务（feat/subscription-jobs）
 
 2026-12-04，只增不改，见 [RetainPDF 订阅](../../api/17-订阅/01-订阅账号.md#选订阅提交任务)。契约 `create-job.v1`（`library-documents.v1` 抄的那份同步改了）的
