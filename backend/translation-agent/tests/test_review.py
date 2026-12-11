@@ -159,3 +159,23 @@ def test_the_reviewer_decides_after_its_reason_and_withdrawn_tickets_are_not_app
     results = _results()
     report = review_page(TranslationAgent(model="fake", transport=Model({"issues": [_ticket(must_fix=True)]})), _page(), results)
     assert len(report["applied"]) == 1 and "所需数据是原来的一百倍" in results["p1"].translation
+
+
+def test_a_dropped_question_is_pointed_out_to_the_reviewer() -> None:
+    """2026-12-11《量子化学》第 3 页：一段开头的问句整句没译，句数只少一个，审校也没发现。"""
+    from retainpdf_translation_agent.review import page_flags
+
+    source = "How do we get the energy of the atom? It seems natural to take the sum of the orbital energies, but this is wrong."
+    page = PageInput(page_label="3", blocks=[BlockInput("p1", "paragraph", source, True)])
+    dropped = {"p1": BlockResult("p1", "看来很自然的做法是取各轨道能之和，但这是错误的。", [], 1, "ok")}
+    assert any("How do we get the energy" in flag for flag in page_flags(page, dropped)["p1"])
+    kept = {"p1": BlockResult("p1", "如何求得原子的能量？看来很自然的做法是取各轨道能之和，但这是错误的。", [], 1, "ok")}
+    assert page_flags(page, kept) == {}
+
+
+def test_page_review_sends_the_flags_along(tmp_path: Path) -> None:
+    source = "How do we get the energy of the atom? It seems natural to take the sum of the orbital energies."
+    page = PageInput(page_label="3", blocks=[BlockInput("p1", "paragraph", source, True)])
+    model = Model({"translations": [{"id": "p1", "translation": "看来很自然的做法是取各轨道能之和。"}]}, {"issues": []})
+    DocumentRun(TranslationAgent(model="fake", transport=model), tmp_path, review="tickets").run([page])
+    assert "How do we get" in json.loads(model.bodies[1]["messages"][0]["content"])["blocks"][0]["flags"][0]
