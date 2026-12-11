@@ -52,6 +52,17 @@ def test_formulas_that_start_with_a_number_are_not_prices() -> None:
     assert escape_currency("from $12.59 to $17") == "from \\$12.59 to \\$17"
 
 
+def test_formulas_with_spaces_inside_are_not_prices() -> None:
+    """2026-12-11《量子化学》第 19 页："取 $2 L+1$ 个值" 的前一个 `$` 被转义，后面的公式全错了位，整段退回英文。"""
+    for text in ("取 $2 L+1$ 个值，从 $-L$ 到 $+L$", "有 $3 N-6$ 个振动", "一个 $1 s$ 电子"):
+        assert escape_currency(text) == text
+    assert escape_currency("US$5 to US$10") == "US\\$5 to US\\$10"
+    assert escape_currency("从$5到$10") == "从\\$5到\\$10"
+    for text in ("（$\\left( R^{2}=\\right. $0.986)（图4C$i$）", "$a$$b$，$$x=1$$ 3 个"):  # 收尾的 `$` 后面紧跟数字
+        assert escape_currency(text) == text
+    assert escape_currency("about $5 - $10 or $7") == "about \\$5 - \\$10 or \\$7"
+
+
 def test_fullwidth_citation_brackets_count_as_the_citation() -> None:
     """11-22 一篇论文：模型把 "[8,14,23]" 写成 "［8,14,23］"，判成引用丢了，5 段两次重翻后整段退回原文。"""
     source = "Photonic computing is efficient [8,14,23] and fast [15], see [2-3]."
