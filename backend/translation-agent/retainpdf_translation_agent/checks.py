@@ -6,6 +6,7 @@ import re
 from collections import Counter
 
 from retainpdf_translation_agent.memory import find_terms
+from retainpdf_translation_agent.memory import fold_dashes
 
 # 独立公式 `$$ … $$`（接续组夹着的）整个算一个。`\$` 是字面的美元符（货币，见 CURRENCY_RE），不算公式边界
 FORMULA_RE = re.compile(r"(?<!\\)\$\$[^$]+\$\$|(?<!\\)\$[^$]+(?<!\\)\$")
@@ -56,14 +57,18 @@ SHORT_SOURCE = 40  # 原文不到这么多字符（去掉公式等）不查"太�
 #    译文里成对的直引号换成中文引号（normalize_translation）
 # 10：2026-11-20 三个以上作者的引注（"Petriglieri, Ashford, and Wrzesniewski 2019."）也算只有引注
 # 11：2026-11-22 数字开头的公式（"$1 / r^{2}$"）不当价格转义；全角的引用编号（"［8，14］"）换回半角再查
-CHECKS_VERSION = "translation-agent-checks-11"
+# 12：2026-12-11 换回原文公式时，只差句末标点、间距写法的当同一个公式，不再换回去（"M_S" → "M_S."）；公式里的句末标点后面紧跟中文标点的
+#    去掉；"$2 L+1$" 不当价格转义；核素、光谱项左上角的数字（"$ ^{21} $ Sc"）不当引用角标（agent_flow）
+CHECKS_VERSION = "translation-agent-checks-12"
 
 
 # `$` 加数字后面到下一个 `$` 之间像公式（"$1 / r^{2}$"、"$1/\epsilon_0$"、"$2e$"），就不是价格（"$12.59 to $17"）：
-# 去掉 LaTeX 命令后没有英文词，并且有公式符号或者中间不隔空格
+# 去掉 LaTeX 命令后没有英文词，并且有公式符号，或者收尾的 `$` 前面不是空格（"$2 L+1$"；价格到下一个价格之间总要隔空格："$5 to $10"）
 _FORMULA_INSIDE_RE = re.compile(r"[\^_{}\\=<>/]")
 _LATEX_COMMAND_RE = re.compile(r"\\[A-Za-z]+")
 _WORD_INSIDE_RE = re.compile(r"[A-Za-z]{3,}")
+# 两个字母的介词、货币前缀："$5 to US$10" 里收尾的 `$` 前面也不是空格，但不是公式
+_PRICE_WORD_RE = re.compile(r"\b(?:to|or|an|in|at|of|on|by|up|is|as|US|HK|NT|CA|AU|NZ|SG)\b")
 _UNESCAPED_DOLLAR_RE = re.compile(r"(?<!\\)\$")
 
 
@@ -75,12 +80,15 @@ def dollars_balanced(text: str) -> bool:
 
 def _opens_formula(text: str, start: int) -> bool:
     close = _UNESCAPED_DOLLAR_RE.search(text, start + 1)
-    if close is None:
+    if close is None or re.match(r"[A-Za-z]", text[start - 1 : start]):  # "US$5"
         return False
     inside = text[start + 1 : close.start()]
     if _WORD_INSIDE_RE.search(_LATEX_COMMAND_RE.sub(" ", inside)):
         return False
-    return bool(_FORMULA_INSIDE_RE.search(inside)) or not re.search(r"\s", inside)
+    if _FORMULA_INSIDE_RE.search(inside):
+        return True
+    # 2026-12-11：《量子化学》"取 $2 L+1$ 个值" 被当成价格转义，后面整段的 `$` 都错了位，排版只好退回英文
+    return not inside[-1:].isspace() and not CJK_RE.search(inside) and not _PRICE_WORD_RE.search(inside)
 
 
 def escape_currency(text: str) -> str:
@@ -88,7 +96,27 @@ def escape_currency(text: str) -> str:
 
     数字开头的公式（"$1 / r^{2}$"）不动：11-21《电磁学》32 块以前被当成价格转义，`$` 不成对，整段退回原文。
     """
-    return CURRENCY_RE.sub(lambda m: m.group(0) if _opens_formula(text, m.start()) else "\\$", text)
+    out: list[str] = []
+    last = 0
+    closing = ""  # 正在公式里：等着收尾的 `$` 或 `$$`
+    for match in re.finditer(r"(?<!\\)\$", text):
+        position = match.start()
+        if position < last:
+            continue
+        if closing:
+            # 收尾的 `$` 后面紧跟数字也不是价格（OCR 的 "$ \\left( R^{2}=\\right. $0.986)"）
+            if text.startswith(closing, position):
+                out.append(text[last : position + len(closing)])
+                last, closing = position + len(closing), ""
+            continue
+        if CURRENCY_RE.match(text, position) and not _opens_formula(text, position):
+            out.append(text[last:position] + "\\$")
+            last = position + 1
+            continue
+        closing = "$$" if text.startswith("$$", position) else "$"
+        out.append(text[last : position + len(closing)])
+        last = position + len(closing)
+    return "".join(out) + text[last:]
 
 
 # 引用编号写成全角（"［8，14，23］"）：模型按中文体例换了括号和逗号，换回半角，免得当成引用丢了（11-22 一篇论文 5 段整段退回原文）
@@ -161,10 +189,39 @@ def normalize_quotes(text: str) -> str:
 
 
 def normalize_translation(translation: str | None) -> str | None:
-    """模型交回的译文统一收拾一遍（按节、逐页都走）：价格的 `$` 转义、直引号换中文引号、全角的引用编号换回半角。"""
+    """模型交回的译文统一收拾一遍（按节、逐页都走）：价格的 `$` 转义、直引号换中文引号、全角的引用编号换回半角、
+    公式里多出来的句末标点去掉。"""
     if not translation:
         return translation
-    return normalize_citations(normalize_quotes(escape_currency(translation)))
+    return drop_doubled_punctuation(normalize_citations(normalize_quotes(escape_currency(translation))))
+
+
+_CJK_PUNCT_AFTER_RE = re.compile(r"\s*[，。；：、！？）］】」』”’]")
+
+
+def _without_tail_punctuation(inside: str) -> str:
+    r"""公式里面的话去掉末尾的一个句读（`\,`、`\;` 是间距命令，`...`、`. . .` 是省略号，都不算）；没有就原样返回。"""
+    stripped = inside.rstrip()
+    if stripped[-1:] not in tuple(".,;:，。；：、") or stripped[-2:-1] == "\\" or re.search(r"\.\s*\.$", stripped):
+        return inside
+    return stripped[:-1].rstrip() or inside
+
+
+def drop_doubled_punctuation(text: str) -> str:
+    """OCR 常把句号、逗号框进公式（"$ M_{S}. $"）；译文在公式后面又有中文标点的，公式里那个去掉，不然排出来是「M_S.。」。
+    独立公式 `$$ … $$` 不动；后面没有中文标点的也不动（那个标点可能就是这句话唯一的句号）。"""
+    out: list[str] = []
+    last = 0
+    for match in FORMULA_RE.finditer(text):
+        formula = match.group(0)
+        if not formula.startswith("$$") and _CJK_PUNCT_AFTER_RE.match(text, match.end()):
+            inside = formula[1:-1]
+            trimmed = _without_tail_punctuation(inside)
+            if trimmed != inside:
+                formula = f"${trimmed}{' ' if inside[:1].isspace() else ''}$"
+        out.append(text[last : match.start()] + formula)
+        last = match.end()
+    return "".join(out) + text[last:]
 
 
 def visible_length(text: str) -> int:
@@ -174,8 +231,16 @@ def visible_length(text: str) -> int:
 
 
 def _formula_key(formula: str) -> str:
-    """公式比较用的写法：去掉 `$` 和全部空白。"""
-    return re.sub(r"\s+", "", formula.strip()[1:-1])
+    """公式比较用的写法：去掉 `$`、空白、间距命令、末尾的句读，`\\left`、`\\right` 和同义命令（`\\ne`、`\\le`……）统一。
+    只差这些的是同一个公式，怎么写都行。"""
+    return _squash_formula(_without_tail_punctuation(formula.strip()[1:-1]))
+
+
+def _squash_formula(inside: str) -> str:
+    inside = re.sub(r"\\(?:left|right)(?![A-Za-z])|\\(?:quad|qquad)(?![A-Za-z])|\\[,;:! ]|~", "", inside)
+    inside = re.sub(r"\\(ne|le|ge)q(?![A-Za-z])", r"\\\1", inside)
+    inside = re.sub(r"\\(?:rightarrow)(?![A-Za-z])", r"\\to", inside)
+    return re.sub(r"\s+", "", inside)
 
 
 def restore_formulas(source: str, translation: str | None) -> tuple[str | None, list[str]]:
@@ -183,6 +248,9 @@ def restore_formulas(source: str, translation: str | None) -> tuple[str | None, 
 
     只换"原文有、译文没有"和"译文有、原文没有"里相似度 ≥ 0.85 的一对，一对一。返回（新译文，换回了哪些原文公式）。
     公式改成别的意思（相似度低）的不动（公式不再判对错，见 check_block）。
+
+    模型改得对的也不换回去：只差句末标点、间距写法的（`_formula_key`，OCR 把句号框进了公式、模型挪了出来）；把公式后面的字并进公式的
+    （"$ ^{2} $ S" → "$^{2}S$"）；原文括号不成对、模型补齐了的。2026-12-11：一本量子化学 70 处换回去以后成了「M_S.，」。
     """
     if not translation:
         return translation, []
@@ -199,15 +267,25 @@ def restore_formulas(source: str, translation: str | None) -> tuple[str | None, 
     out_keys = Counter(_formula_key(f) for f in out)
     lost = [f for f in src if (src_keys - out_keys)[_formula_key(f)] > 0]
     added = [f for f in out if (out_keys - src_keys)[_formula_key(f)] > 0]
+    plain_source = _squash_formula(source.replace("$", ""))  # 模型重新划了公式的边界（并进后面的字、挪出去几个字），去掉 `$` 以后原文里就有
     restored: list[str] = []
     for formula in added:
         key = _formula_key(formula)
         best = max(lost, key=lambda f: SequenceMatcher(None, key, _formula_key(f)).ratio(), default=None)
         if best is not None and SequenceMatcher(None, key, _formula_key(best)).ratio() >= 0.85:
+            best_key = _formula_key(best)
+            regrouped = (best_key in key or key in best_key) and key in plain_source
+            if regrouped or (_brackets_balanced(key) and not _brackets_balanced(best_key)):
+                lost.remove(best)
+                continue
             translation = translation.replace(formula, best, 1)
             lost.remove(best)
             restored.append(best)
-    return translation, restored
+    return drop_doubled_punctuation(translation), restored
+
+
+def _brackets_balanced(key: str) -> bool:
+    return all(key.count(a) == key.count(b) for a, b in ("()", "[]", "{}"))
 
 
 def _strip_protected(text: str) -> str:
@@ -294,13 +372,13 @@ def check_terms(source: str, translation: str | None, terms: list[dict], excepti
     for term in find_terms(plain_source, terms):
         if term["source"].lower() in exceptions or term.get("status") not in ("approved", "locked"):
             continue
-        if term["category"] == "keep" and term["source"] not in translation:
+        if term["category"] == "keep" and fold_dashes(term["source"]) not in fold_dashes(translation):
             issues.append(_issue("keep_original_lost", "error", f"“{term['source']}”要原样保留，不要翻译"))
         elif term["category"] == "abbr" and term["source"] not in translation:
             issues.append(_issue("abbr_lost", "warn", f"缩写“{term['source']}”在译文里没有了"))
         elif term["category"] == "name" and term["target"] not in translation:
             issues.append(_issue("name_mismatch", "error", f"人名“{term['source']}”统一译作“{term['target']}”（术语表 {term['id']}）"))
-        elif term["category"] == "term" and term["target"] not in translation:
+        elif term["category"] == "term" and fold_dashes(term["target"]) not in fold_dashes(translation):
             # 只记警告不重翻：实测重翻代价大，而且定错的译法会被逼着照抄；交给一致性检查和审校
             issues.append(
                 _issue(
@@ -347,6 +425,7 @@ NEG_ZH = ("不", "没", "无", "未", "非", "别", "勿", "莫", "否", "毫", 
 NEG_ZH_RE = re.compile(r"不|没|无|未|非|别|勿|莫|否|毫|难以|鲜|罕|拒绝|缺|失败")
 SENT_EN_RE = re.compile(r"[.!?](?:[\"'”’)\]]*)\s+(?=[\"'“‘(]*[A-Z])")
 SENT_ZH_RE = re.compile(r"[。！？]")
+QUESTION_EN_RE = re.compile(r"[^.?!]*\?(?=[\s\"'”’)\]]|$)")
 
 
 def _doubt_count(text: str) -> int:
@@ -371,6 +450,10 @@ def meaning_flags(source: str, translation: str | None) -> list[str]:
     zh_sentences = len(SENT_ZH_RE.findall(translation))
     if src_sentences >= 3 and zh_sentences <= src_sentences - 2:
         flags.append(f"原文 {src_sentences} 句，译文只有 {zh_sentences} 句，看看有没有漏掉的句子、分句")
+    questions = [q.strip() for q in QUESTION_EN_RE.findall(plain)]
+    if len(questions) > len(re.findall(r"[？?]", translation)):
+        # 2026-12-11：一段开头的问句「How do we get the energy of the atom …?」整句没译，句子只少一个、上面按句数查不出
+        flags.append(f"原文有 {len(questions)} 个问句（{questions[0][:80]}），译文里的问号没那么多，看看有没有漏掉")
     lost = [i["message"] for i in check_block(source, translation) if i["code"] == "number_lost"]
     if lost:
         flags.append(lost[0])

@@ -5,6 +5,8 @@
   别的章只给作参考（实测：第 2 章定的 token = 词元 被强制用到第 3 章的 access token 上，把"访问令牌"改坏了）。
 - 作用域是章：空表示全书。同一个词在某一章意思不同（同词异义），译者在交卷时声明例外；同一章里同一个例外译法
   报了两次，就加一条只管这一章的审定术语。两种译法打架记一张歧义单，不自动统一，等术语专员或人来定。
+- 用户术语表最优先（`origin="user"`，2026-12-11）：通读员、译者对同一个词给的别的译法一律不收（不管类别、章节、状态），只记歧义单。
+  其次是带连字符的人名（`origin="name"`，`names.py`）：必须保留英文，含着它、却把它译成中文的术语（哈特里-福克算符）也不收。
 - 表的每次变动都升版本、记原因（`changes`），旧版本由调用方存成快照；每块译文记下用到的术语和版本（`used_terms`），
   术语改了能反查回去。
 """
@@ -28,12 +30,22 @@ APPROVED = "approved"
 LOCKED = "locked"
 BINDING = (APPROVED, LOCKED)
 
+ORIGIN_USER = "user"  # 用户术语表里的：谁给的译法都不能盖过它
+ORIGIN_NAME = "name"  # 程序认出的带连字符的人名：必须保留英文，只让用户术语表改
+
 PROMOTE_AFTER = 2  # 同一译法报了这么多次（不同的块）才升成审定
 QUOTE_CHARS = 200
 
 
+DASH_RE = re.compile("[\u2010\u2011\u2012\u2013]")  # 连字符的几种写法和 en dash："Hartree–Fock" 和 "Hartree-Fock" 是一个词
+
+
+def fold_dashes(text: str) -> str:
+    return DASH_RE.sub("-", text)
+
+
 def _key(source: str) -> str:
-    return " ".join(source.split()).lower()
+    return fold_dashes(" ".join(source.split()).lower())
 
 
 def same_term(a: str, b: str) -> bool:
@@ -59,6 +71,7 @@ class Term:
     version: int = 0  # 这一条最后一次变动时表的版本
     note: str = ""
     chapters: list[str] = field(default_factory=list)  # 报过、用过它的章；空 = 不按章限（用户给的、程序加的）
+    origin: str = ""  # 谁定的：user 用户术语表、name 带连字符的人名；空 = 通读员、译者、程序抓的缩写
     zh_full: str = ""  # 缩写的中文全称（"TSA" → "运输安全管理局"），按节翻时译者报上来的第一个；全书第一次写"中文全称（缩写）"
 
     @property
@@ -96,8 +109,8 @@ class Term:
 
 
 def term_pattern(source: str, category: str) -> re.Pattern:
-    """按词边界找；术语不分大小写、允许复数，专名和缩写区分大小写。"""
-    words = r"\s+".join(re.escape(w) for w in source.split())
+    """按词边界找；术语不分大小写、允许复数，专名和缩写区分大小写。连字符和 en dash 算一样。"""
+    words = r"\s+".join(re.escape(fold_dashes(w)).replace("\\-", "[-\u2010-\u2013]") for w in source.split())
     if category == TERM:
         return re.compile(rf"(?<![\w-]){words}(?:s|es)?(?![\w-])", re.IGNORECASE)
     return re.compile(rf"(?<![\w-]){words}(?![\w-])")
@@ -158,6 +171,24 @@ class Glossary:
                 best = term
         return best
 
+    def pinned(self) -> list[Term]:
+        """谁给的译法都不能盖过的：用户术语表的、带连字符的人名。"""
+        return [t for t in self.terms.values() if t.origin and t.binding]
+
+    def overruled_by(self, source: str, target: str) -> Term | None:
+        """`source → target` 这个译法该让着哪一条：用户术语表里有同一个词；或者 source 里含着必须保留英文的词、译法里却没有它。"""
+        for term in self.terms.values():
+            if not term.origin:
+                continue
+            if term.origin == ORIGIN_USER and same_term(term.source, source):
+                return term
+            if term.category == KEEP and fold_dashes(term.source) not in fold_dashes(target):
+                pattern = term_pattern(term.source, KEEP).pattern
+                # 候选词组是小写的（"hartree-fock operator"），人名不分大小写找；用户的保留条目可能是小写的单位（hartree），照原样找
+                if re.search(pattern, source, re.IGNORECASE if term.origin == ORIGIN_NAME else 0):
+                    return term
+        return None
+
     def lookup(self, text: str, chapter: str) -> list[Term]:
         """`text` 里出现、适用于这一章的术语（同一个词只取最该用的那条）。"""
         applicable: dict[str, Term] = {}
@@ -192,22 +223,42 @@ class Glossary:
         page: str = "",
         quote: str = "",
         note: str = "",
+        origin: str = "",
     ) -> Term:
-        """直接加一条（用户给的术语、程序抓的缩写和专名）。同一个词同一作用域已经有了就覆盖译法。"""
+        """直接加一条（用户给的术语、程序抓的缩写和专名）。同一个词同一作用域已经有了就覆盖译法；
+        和用户术语表、带连字符的人名打架的不加，返回该让着的那条（缩写不管：它只管首次写全称，和译法不冲突）。"""
         if category not in CATEGORIES:
             raise ValueError(f"unknown term category {category!r}")
+        if origin != ORIGIN_USER and category != ABBR:
+            winner = self.overruled_by(source, target)
+            if winner is not None:
+                return winner
         scope = list(scope or [])
         for term in self.terms.values():
             if same_term(term.source, source) and term.scope == scope and term.category == category:
                 if term.status == LOCKED and status != LOCKED:
                     return term
                 term.target, term.status, term.note = target, status, note or term.note
+                term.origin = origin or term.origin
                 self._bump(term, "update", reason)
                 return term
-        term = Term(self._new_id(category), source, target, category, scope, status, {"page": page, "quote": quote}, note=note)
+        term = Term(self._new_id(category), source, target, category, scope, status, {"page": page, "quote": quote}, note=note, origin=origin)
         self.terms[term.id] = term
         self._bump(term, "add", reason)
         return term
+
+    def keep_names(self, names: list[str], *, reason: str = "带连字符的人名保留英文") -> list[Term]:
+        """登记带连字符的人名（保留英文）；用户术语表里有的听用户的。之前收进来、和它打架的译法（不是用户给的）去掉。"""
+        added: list[Term] = []
+        for name in names:
+            term = self.add(name, name, category=KEEP, status=APPROVED, reason=reason, origin=ORIGIN_NAME)
+            if term.origin == ORIGIN_NAME:
+                added.append(term)
+        for term in list(self.terms.values()):
+            if not term.origin and term.category != ABBR and self.overruled_by(term.source, term.target) is not None:
+                self._bump(term, "drop", reason)
+                del self.terms[term.id]
+        return added
 
     def revise(self, term_id: str, target: str, *, reason: str) -> Term:
         """改一条已有术语的译法（术语专员或人）。锁定的也能改，因为只有人或术语专员调这个。"""
@@ -223,6 +274,12 @@ class Glossary:
             category = TERM
         if category == KEEP:
             target = source
+        winner = self.overruled_by(source, target)
+        if winner is not None:
+            if same_term(winner.source, source) and winner.target == target:
+                return "agreed"
+            self._ticket(winner, target, block_id, page, quote, "和用户术语表不同" if winner.origin == ORIGIN_USER else "带连字符的人名要保留英文")
+            return "conflict"
         current = self.find(source, chapter, category=category)
         if current is not None and current.binding:
             if current.target == target:
@@ -256,6 +313,10 @@ class Glossary:
 
     def declare_exception(self, source: str, used: str, *, block_id: str, page: str, chapter: str, quote: str, reason: str) -> str:
         """译者声明：这一处意思不同，没照用定好的译法。同一章同一个例外译法报够两次，加一条只管这一章的审定术语。"""
+        winner = self.overruled_by(source, used)
+        if winner is not None:
+            self._ticket(winner, used, block_id, page, quote, f"声明例外：{reason}")
+            return "conflict"  # 用户术语表、带连字符的人名不因为译者的例外改掉，这一处由人看
         general = self.find(source, chapter, category=TERM)
         if general is not None and general.scope == [chapter] and chapter:
             return self._vote(general, used, block_id, page, quote, chapter)
@@ -380,8 +441,9 @@ def glossary_from_csv(text: str, *, reason: str = "用户术语表") -> Glossary
     return glossary_from_entries(entries, reason=reason)
 
 
-def glossary_from_entries(entries, *, reason: str = "用户术语表") -> Glossary:
-    """产品术语表的条目（`{"source", "target", "note", "level"}`，正式流程任务里的术语表快照就是这个形状）→ 术语表。"""
+def glossary_from_entries(entries, *, reason: str = "用户术语表", book_note: str = "") -> Glossary:
+    """产品术语表的条目（`{"source", "target", "note", "level"}`，正式流程任务里的术语表快照就是这个形状）→ 术语表。
+    `book_note`：备注是这句的不是用户给的（符号表 agent 定的译名，底座并在一起交过来），不享有用户术语表的优先级。"""
     glossary = Glossary()
     for entry in entries:
         get = entry.get if isinstance(entry, dict) else (lambda name, default="", _e=entry: getattr(_e, name, default))
@@ -393,5 +455,7 @@ def glossary_from_entries(entries, *, reason: str = "用户术语表") -> Glossa
             target = source
         if not target:
             continue
-        glossary.add(source, target, category=category, status=status, reason=reason, note=str(get("note", "") or "").strip())
+        note = str(get("note", "") or "").strip()
+        origin = "" if book_note and note == book_note else ORIGIN_USER
+        glossary.add(source, target, category=category, status=status, reason=reason if origin else note, note=note, origin=origin)
     return glossary

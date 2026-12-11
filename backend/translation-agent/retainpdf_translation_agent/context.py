@@ -68,8 +68,8 @@ def build_context(
     text = "\n".join(b.text for b in page.blocks if b.translate)
     found = glossary.lookup(text, page.chapter)
     used_abbreviations = used_abbreviations or set()
-    # 审定、锁定的排前面：预算不够时先砍候选
-    terms = sorted((t for t in found if t.category == TERM), key=lambda t: (not t.binds(page.chapter), t.source.lower()))
+    # 用户术语表的、审定的排前面：预算不够时先砍候选
+    terms = sorted((t for t in found if t.category == TERM), key=lambda t: (not t.origin, not t.binds(page.chapter), t.source.lower()))
     keep = [t for t in found if t.category == KEEP]
     abbreviations = [t for t in found if t.category == ABBR]
     people = [t for t in found if t.category == NAME]
@@ -92,7 +92,9 @@ def build_context(
         {"id": t.id, "source": t.source, "target": t.target, "category": NAME, "status": t.status, "first_use": t.source not in used_abbreviations}
         for t in people
     ]
-    names, cut = _fit(abbr_items + name_items + [t.for_context(page.chapter) for t in keep], limits["names"])
+    # 用户术语表的、带连字符的人名排最前：预算不够先砍别的
+    pinned = [t.for_context(page.chapter) for t in keep if t.origin]
+    names, cut = _fit(pinned + abbr_items + name_items + [t.for_context(page.chapter) for t in keep if not t.origin], limits["names"])
     if cut:
         truncated["names"] = cut
     neighbor_items = [

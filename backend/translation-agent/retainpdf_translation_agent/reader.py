@@ -11,6 +11,8 @@
    成为"已定好的译文"，逐页翻时不再翻。
 
 人名规则（用户 10-30 定）：理工论文、技术文档保留原文；人文、通俗书全书第一次写"中文译名（原文）"，之后用中文译名。
+2026-12-11 用户定：理工教科书也保留英文；**带连字符的人名必须保留英文**（Hartree–Fock 方法、Born–Oppenheimer 近似），不只靠提示词，
+程序认出来登记成保留原文（`names.py`）。用户术语表最优先：表里有的词，通读员定的别的译法不收，标题译文和表不符的不定下来。
 """
 
 from __future__ import annotations
@@ -23,21 +25,30 @@ from dataclasses import field
 
 from retainpdf_translation_agent.checks import _strip_protected
 from retainpdf_translation_agent.contract import PageInput
+from retainpdf_translation_agent.memory import ORIGIN_USER
+from retainpdf_translation_agent.memory import find_terms
 from retainpdf_translation_agent.memory import quote_around
+from retainpdf_translation_agent.names import hyphenated_names
 
 MAX_CANDIDATES = 120
 MAX_HEADINGS = 200
+MAX_USER_TERMS = 200  # 用户术语表里随通读请求带上的条数（只带原文里出现的）
 SAMPLE_CHARS = 6000
 GENRES = ["science_paper", "textbook", "technical_manual", "humanities", "popular_book", "other"]
 
 READER_PROMPT = """你是学术翻译团队的通读员兼术语专员。正式逐页翻译（英译中）之前，你先通读整篇，把全文要统一的东西定下来。
 你会收到：全部标题和目录条目（带 id）、全书开头的样张、程序从全文挑出来的候选词组（带出现次数和原文例句）。
+可能还有 glossary（用户给的术语表）和 hyphenated_names（程序认出的带连字符的人名）。glossary 最优先：headings、style 的示范译文
+都照它的译法，表里有的词不要再收进 terms；和下面的规则冲突时听 glossary 的。
 
 交回：
 1. genre：体裁（science_paper 理工论文、textbook 教科书、technical_manual 技术手册、humanities 人文社科、popular_book 通俗读物、other）；
    domain：领域，一句话。
-2. name_policy：人名怎么处理。理工论文、技术手册用 keep（保留原文）；人文社科、通俗读物用 transliterate
-   （全书第一次写"中文译名（原文）"，之后只写中文译名）。教科书看内容：历史人物、学者名字常见的用 transliterate。
+2. name_policy：人名怎么处理。理工论文、技术手册、理工科教科书用 keep（保留英文）；人文社科（包括这类教科书）、通俗读物用
+   transliterate（全书第一次写"中文译名（原文）"，之后只写中文译名）。
+   keep 的书里，用人名命名的方法、定理、函数，人名也保留英文（Slater 行列式、Hartree 乘积、Clebsch–Gordan 系数）；
+   hyphenated_names 里的**一律保留英文**，terms、headings、style 里都不许写成中文（Hartree–Fock 方法，不写"哈特里-福克方法"）。
+   中文教材里早已固定、几乎没人写英文的照旧用中文（薛定谔方程、泡利不相容原理、库仑、哈密顿量、高斯函数）。
 3. style：给译者的文风说明，用中文写，300 字以内：人称（作者用 we / I 怎么译）、正式程度、语气（口语、严谨、幽默、措辞保留的程度）、
    称呼读者用"你"还是"您"、编号体例（章节、图表、公式的写法），再给 1–2 句最能代表作者口吻的原文和你的示范译文。
    提到原文的词时要写清楚**中文怎么译**（例如"probably、it seems 这类保留语气要译出来：大概、看起来"），不要让译者保留英文原词；
@@ -146,7 +157,12 @@ class Reading:
 
     def style_text(self) -> str:
         """放进每页上下文包的文风说明：体裁、人名规则、通读员写的说明。"""
-        policy = "人名全书第一次写“中文译名（原文）”，之后只写中文译名" if self.name_policy == "transliterate" else "人名保留原文"
+        policy = (
+            "人名全书第一次写“中文译名（原文）”，之后只写中文译名"
+            if self.name_policy == "transliterate"
+            else "人名保留英文，用人名命名的方法、定理也是（Slater 行列式），带连字符的人名一律英文（Hartree–Fock 方法、Born–Oppenheimer 近似）；"
+            "中文里早已固定的照旧（薛定谔方程、泡利不相容原理、哈密顿量）；术语表里给了译法的以术语表为准"
+        )
         return f"体裁：{self.genre}（{self.domain}）。{policy}。{self.style}".strip()
 
 
@@ -156,6 +172,20 @@ def _sentences(pages: list[PageInput]):
             if block.cls in HEADING_CLASSES:
                 continue
             yield page.chapter, block.text
+
+
+def book_names(pages: list[PageInput]) -> list[str]:
+    """正文（不看标题、公式）里带连字符的人名。"""
+    return hyphenated_names(_strip_protected(text) for _, text in _sentences(pages))
+
+
+def _user_terms(glossary, pages: list[PageInput]) -> list[dict]:
+    """用户术语表里这份原文用得上的条目，给通读员看。"""
+    terms = [t for t in glossary.pinned() if t.origin == ORIGIN_USER] if glossary is not None else []
+    if not terms:
+        return []
+    text = "\n".join(block.text for page in pages for block in page.blocks if block.translate)
+    return [{"source": t.source, "target": t.target} for t in find_terms(text, terms)][:MAX_USER_TERMS]
 
 
 def candidate_phrases(pages: list[PageInput], *, limit: int = MAX_CANDIDATES) -> list[dict]:
@@ -304,8 +334,8 @@ def sample_text(pages: list[PageInput], limit: int = SAMPLE_CHARS) -> str:
     return "\n\n".join(out[:-1] if out and out[-1] == "……" else out)
 
 
-def read_document(agent, pages: list[PageInput], *, document: dict | None = None) -> Reading:
-    """通读整篇，交回 `Reading`。候选、标题太多时分几次请求，体裁和文风取第一次的。"""
+def read_document(agent, pages: list[PageInput], *, document: dict | None = None, glossary=None) -> Reading:
+    """通读整篇，交回 `Reading`。候选、标题太多时分几次请求，体裁和文风取第一次的。`glossary`：里面的用户术语随请求交给通读员照用。"""
     from retainpdf_translation_agent.agent import ROLE_READER
 
     candidates = candidate_phrases(pages)
@@ -317,6 +347,9 @@ def read_document(agent, pages: list[PageInput], *, document: dict | None = None
     same_text = {key: [record["id"] for record in records] for key, records in groups.items()}
     headings = [next((r for r in records if r["class"] != "toc_entry"), records[0]) for records in groups.values()]
     sample = sample_text(pages)
+    user_terms = _user_terms(glossary, pages)
+    taken = {same_text_key(t["source"]) for t in user_terms}
+    names = [name for name in book_names(pages) if same_text_key(name) not in taken]
     reading = Reading(candidates=len(candidates))
     batches = max(1, -(-len(headings) // MAX_HEADINGS))
     for index in range(batches):
@@ -324,6 +357,10 @@ def read_document(agent, pages: list[PageInput], *, document: dict | None = None
             "document": document or (pages[0].document if pages else {}),
             "headings": headings[index * MAX_HEADINGS : (index + 1) * MAX_HEADINGS],
         }
+        if user_terms:
+            payload["glossary"] = user_terms
+        if names:
+            payload["hyphenated_names"] = names
         if index == 0:
             payload.update(sample=sample, candidates=candidates)
         else:
@@ -348,17 +385,21 @@ def read_document(agent, pages: list[PageInput], *, document: dict | None = None
 def apply_reading(reading: Reading, glossary, pages: list[PageInput]) -> list[PageInput]:
     """把通读结果登记进术语表（审定，按章的只管那几章），标题和目录条目的译法变成"已定好的译文"，返回改过的页。
 
+    用户术语表和带连字符的人名排在前面：和它们打架的译法不收，标题译文不照它们的也不定（目录 agent 给的定译只查要保留英文的）。
     目录条目和它指向的标题原文一样时，直接用标题的译文（一字不差）。标题译文过不了校验（丢了编号、公式）的不定，留给逐页翻。
     """
     from dataclasses import replace
 
     from retainpdf_translation_agent.checks import check_block
+    from retainpdf_translation_agent.checks import check_terms
     from retainpdf_translation_agent.memory import ABBR
     from retainpdf_translation_agent.memory import KEEP
     from retainpdf_translation_agent.memory import NAME
     from retainpdf_translation_agent.memory import TERM
 
     chapters = {p.chapter for p in pages if p.chapter}
+    if reading.name_policy != "transliterate":
+        glossary.keep_names(book_names(pages))
     for item in reading.terms:
         source = str(item["source"]).strip()
         # 译法里不许带括号说明："参考（标注）" → "参考"
@@ -375,6 +416,17 @@ def apply_reading(reading: Reading, glossary, pages: list[PageInput]) -> list[Pa
         scope = [c for c in item.get("chapters") or [] if c in chapters]
         glossary.add(source, target, category=category, status="approved", scope=scope, reason="翻译前通读", note=str(item.get("note") or "")[:120])
 
+    pinned = [t.for_context() for t in glossary.pinned()]
+    pages = [
+        replace(page, blocks=[
+            replace(b, fixed_translation=None)
+            if b.fixed_translation is not None
+            and any(i["code"] == "keep_original_lost" for i in check_terms(b.text, b.fixed_translation, pinned))
+            else b
+            for b in page.blocks
+        ])
+        for page in pages
+    ]
     blocks = {b.id: b for p in pages for b in p.blocks}
     title_keys = _title_keys(reading.title_source) if reading.book_title else set()
     # 书名不进术语表：术语匹配不分大小写，书名是普通词组（"The Gift"）时会把正文里的 the gift 也锁成书名译法
@@ -385,7 +437,8 @@ def apply_reading(reading: Reading, glossary, pages: list[PageInput]) -> list[Pa
             translation = reading.book_title  # 书名做标题时和书名译名一字不差
         # 标题丢了编号也不行（"1 The Ledger" 译成"账簿"）
         if block is not None and not any(i["severity"] == "error" or i["code"] == "number_lost" for i in check_block(block.text, translation)):
-            fixed[block_id] = translation
+            if not check_terms(block.text, translation, pinned):
+                fixed[block_id] = translation
     for block in blocks.values():
         target = blocks.get(block.relations.get("toc_target", "")) if block.cls == "toc_entry" else None
         if target is not None and target.id in fixed and " ".join(target.text.split()) == " ".join(block.text.split()):
