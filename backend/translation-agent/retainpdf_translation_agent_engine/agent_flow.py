@@ -67,6 +67,7 @@ from retainpdf_translation.llm.shared.upstream_resilience import REGION_FAILURE_
 from retainpdf_translation.llm.shared.usage_ledger import record_model_usage
 from retainpdf_translation.services.policy import TranslationPolicyConfig
 from retainpdf_translation_agent_engine.agent_openai import make_openai_transport
+from retainpdf_translation.workflow.fixed_translations import BOOK_TERM_NOTE
 from retainpdf_translation.workflow.prepare import prepare_book_payloads
 from retainpdf_translation.workflow.page_policies import build_page_summaries
 from retainpdf_translation.workflow.pages import save_pages
@@ -833,7 +834,7 @@ def translate_book_with_agent(
     run = DocumentRun(
         agent,
         state_dir / RUN_DIR,
-        glossary=glossary_from_entries(glossary_entries or []),
+        glossary=glossary_from_entries(glossary_entries or [], book_note=BOOK_TERM_NOTE),
         read_first=True,
         review=True,
         structure=structure,

@@ -59,7 +59,8 @@ BREAK = "[[BREAK]]"
 BREAK_RE = re.compile(r"\s*\[\[BREAK\]\]\s*")
 DEFAULT_MODEL = "claude-haiku-5-5"
 # 23：2026-11-20 通读员交书名译名（book_title），原文相同的标题只问一次
-PROMPT_VERSION = "translation-agent-23"
+# 24：2026-12-11 用户术语表最优先；理工书人名保留英文，带连字符的人名由程序登记成保留原文
+PROMPT_VERSION = "translation-agent-24"
 # 角色：现在有译者（初译、重翻）和修订（按改稿要求改写）；没在 `models` 里指定的角色用默认模型
 ROLE_TRANSLATOR = "translator"
 ROLE_REVISER = "reviser"
@@ -86,7 +87,8 @@ SYSTEM_PROMPT = """你是学术文档的翻译 agent，把英文 PDF 翻成简�
    也不要改成行内公式；公式前后的文字照原文顺序译。
 6. 按类别把握语气：标题简洁；图注、表题保留"图 1""表 1"这样的编号；目录条目只翻标题，编号和页码不动；
    列表项保留 (1) 这类序号；脚注开头的编号原样保留（原文 "11 On the …" 就写 "11 关于……"，不要写成"注1"）；作者、机构一般不在要翻的块里。有 translation 字段的块是已经定好的译文（标题、目录），只作参考，不要交回。
-7. 术语前后一致。专名：context 的 names 给了中文译名的照用（first_use=true 时写"中文译名（原文）"），keep 里的原样保留；
+7. 术语前后一致。专名：context 的 names 给了中文译名的照用（first_use=true 时写"中文译名（原文）"），keep 里的原样保留
+   （带连字符的人名连着方法、定理的名字也一样：Hartree–Fock 方法、Born–Oppenheimer 近似，不写成中文）；
    都没登记的：软件、数据集、期刊、机构名保留原文，人名按 style 里的人名规则（没有规则就保留原文）。
 8. 译文要通顺、简练，长度和原文相当，不要加解释、注释或括号里的原文（第一次出现的缩写、人名按第 10 条括注原文）。
    贴着作者的写法和语气：作者用"we"就译"我们"；作者说得有保留（may、might、suggest、appear to）就保留这份保留，
@@ -615,7 +617,7 @@ class TranslationAgent:
             for item in _first_uses(page).get(block.id, []):
                 if not text:
                     continue
-                if item["kind"] == "abbr" and not re.search(rf"[\u4e00-\u9fff]\s*[（(][^（()）]*{re.escape(item['source'])}[^（()）]*[)）]", text):
+                if item["kind"] == "abbr" and not re.search(rf"(?:[\u4e00-\u9fff]|{_KEPT_NAME})\s*[（(][^（()）]*{re.escape(item['source'])}[^（()）]*[)）]", text):
                     issues.append(
                         {"code": "abbr_first_use", "severity": "error", "message": f"全书第一次用到缩写 {item['source']}，要写成“中文全称（{item['source']}）”"}
                     )
@@ -875,6 +877,10 @@ def _tool_input(part: dict) -> dict:
                 decoded = []
             fixed[key] = decoded if isinstance(decoded, list) else []
     return fixed
+
+
+# 全称本身就是保留英文的人名："Hartree–Fock（HF）"也算写了全称
+_KEPT_NAME = "[A-Z][^\\W\\d_]+(?:[-\u2010-\u2013][A-Z][^\\W\\d_]+)+"
 
 
 def _first_uses(page: PageInput) -> dict[str, list[dict]]:

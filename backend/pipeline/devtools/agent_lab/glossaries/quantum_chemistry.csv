@@ -28,8 +28,8 @@ Slater determinant,Slater 行列式,,preferred,case_insensitive
 atomic units,原子单位,,canonical,case_insensitive
 bohr,bohr,长度的原子单位，保留原文,preserve,exact
 hartree,hartree,能量的原子单位，保留原文,preserve,exact
-Born–Oppenheimer approximation,玻恩-奥本海默近似,,canonical,case_insensitive
-Born-Oppenheimer approximation,玻恩-奥本海默近似,,canonical,case_insensitive
+Born–Oppenheimer approximation,Born–Oppenheimer 近似,,canonical,case_insensitive
+Born-Oppenheimer approximation,Born–Oppenheimer 近似,,canonical,case_insensitive
 adiabatic approximation,绝热近似,,canonical,case_insensitive
 nuclear repulsion,核间排斥,,preferred,case_insensitive
 internuclear repulsion,核间排斥,,preferred,case_insensitive
@@ -68,8 +68,8 @@ force-constant matrix,力常数矩阵,,canonical,case_insensitive
 Hessian,Hessian,常写“Hessian 矩阵”；也有“黑塞矩阵”的译法，本表保留 Hessian,preferred,case_insensitive
 Hessian matrix,Hessian 矩阵,,preferred,case_insensitive
 second derivative,二阶导数,,canonical,case_insensitive
-Newton–Raphson,牛顿-拉弗森,“牛顿-拉弗森法”“牛顿-拉弗森步”,canonical,case_insensitive
-Newton-Raphson,牛顿-拉弗森,,canonical,case_insensitive
+Newton–Raphson,Newton–Raphson,方法名保留原文（“Newton–Raphson 法”“Newton–Raphson 步”）,preserve,exact
+Newton-Raphson,Newton-Raphson,方法名保留原文,preserve,exact
 quasi-Newton,拟牛顿,“拟牛顿法”“拟牛顿更新”,canonical,case_insensitive
 BFGS,BFGS,Broyden–Fletcher–Goldfarb–Shanno 更新，保留原文,preserve,exact
 steepest descent,最速下降,“最速下降法”“最速下降方向”,canonical,case_insensitive
