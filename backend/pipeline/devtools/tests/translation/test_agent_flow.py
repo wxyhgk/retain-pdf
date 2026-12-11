@@ -526,6 +526,15 @@ def test_prices_are_escaped_and_spaced_superscripts_become_footnote_marks() -> N
     assert marks == {"11": "$ ^{1 1} $"}
 
 
+
+def test_a_number_before_an_element_or_term_symbol_is_not_a_citation() -> None:
+    """2026-12-11《量子化学》："a $ ^{2} $ S term" 被换成 {{fn:2}}，译文排成「²  ²S」。"""
+    for source in ("we get a $ ^{2} $ S term", "of, say, $ ^{21} $ Sc is", "the $ ^{87} $Rb ground state", "liquid $ ^{4} $ He flows", "the $ ^{13} $ C NMR"):
+        assert agent_flow._agent_text({"text": source, "source_text": source}, "paragraph") == (source, {}), source
+    for source in ("the wavefunction. $ ^{3} $ He showed", "a known effect $ ^{40} $ and", "as shown, $ ^{5} $ In this", "see Smith $ ^{3,4} $ P"):
+        assert "{{fn:" in agent_flow._agent_text({"text": source, "source_text": source}, "paragraph")[0], source
+
+
 def test_running_headers_and_the_back_index_keep_the_original(tmp_path: Path) -> None:
     """页眉 "[170] NOTES" 被 OCR 认成标题、通读定成「[170] 注释」；书后的索引被逐条翻成中文（页码是英文版的、排序全乱）。"""
     import fitz

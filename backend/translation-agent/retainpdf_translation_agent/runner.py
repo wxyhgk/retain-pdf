@@ -51,6 +51,7 @@ from retainpdf_translation_agent.reader import apply_reading
 from retainpdf_translation_agent.section import plan_sections
 from retainpdf_translation_agent.section import translate_section
 from retainpdf_translation_agent.reader import read_document
+from retainpdf_translation_agent.review import page_flags
 from retainpdf_translation_agent.review import review_page
 from retainpdf_translation_agent.review import reviewable
 from retainpdf_translation_agent.rewrite import REWRITE_GENRES
@@ -284,7 +285,7 @@ class DocumentRun:
                         elif self.review == "rewrite":
                             review_report = rewrite_page(self.agent, units, unit_results, genre=genre)
                         else:
-                            review_report = review_page(self.agent, units, unit_results)
+                            review_report = review_page(self.agent, units, unit_results, hints=page_flags(units, unit_results))
                     except StopRun as stop:
                         self._log_calls(page, key, context, calls_before)
                         self._stopped(page, key, stop, done, len(pages))

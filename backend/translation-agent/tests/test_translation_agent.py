@@ -352,6 +352,33 @@ def test_a_citation_after_a_full_stop_stays_with_its_sentence() -> None:
     assert split_by_ratio(text, [20, 13])[0].endswith("。$ ^{26,27} $")
 
 
+def test_a_formula_the_model_corrected_is_not_put_back() -> None:
+    """2026-12-11《量子化学》：OCR 把句号框进公式，模型挪了出来，程序又换回去，35 段 70 处排成「M_S.，」。"""
+    from retainpdf_translation_agent.checks import restore_formulas
+
+    for source, translation in (
+        ("number be $ M_{S}. $ The only value", "量子数为 $M_{S}$，唯一的值"),  # 句末标点
+        ("the term $ J_{1 s 1 s}; $ each", "得到 $J_{1s1s}$；每个"),
+        ("states $ \\left| j m \\right\\rangle $ are", "态 $|jm\\rangle$ 是"),  # 间距、\left \right
+        ("with $ a\\neq0 $ here", "其中 $a \\ne 0$ 时"),  # 同义命令
+        ("we get a $ ^{2} $ S term", "得到 $^{2}S$ 项"),  # 把公式后面的字并了进来
+        ("range ( $ D=2 \\pi / q_{\\mathrm{max}}). $", "范围（$D=2 \\pi / q_{\\mathrm{max}}$）"),  # 原文多半个括号
+    ):
+        assert restore_formulas(source, translation) == (translation, []), source
+    # 真改了内容的照旧换回去，哪怕改成的样子原文别处也有
+    source = "at $ 1 0^{1 0^{1 0 0 0 0 0}} $ points, not $ 1 0^{1 0^{1 0 0 0 0}} $ points"
+    assert restore_formulas(source, "在 $10^{10^{10000}}$ 个点，不是 $10^{10^{10000}}$ 个")[1] == ["$ 1 0^{1 0^{1 0 0 0 0 0}} $"]
+
+
+def test_punctuation_inside_a_formula_is_dropped_before_chinese_punctuation() -> None:
+    from retainpdf_translation_agent.checks import normalize_translation
+
+    assert normalize_translation("记为 $ M_{S}. $，则 $2 p_{x}, $、$ x; $。") == "记为 $ M_{S} $，则 $2 p_{x}$、$ x $。"
+    # 后面没有中文标点的、省略号、间距命令、独立公式都不动
+    for text in ("得 $ J_{1}. $ 每个", "取 $ 1, 2, ... $。", "取 $ 1, 2, . . . $。", "记 $x\\,$。", "$$ x=1. $$。", "$.$。"):
+        assert normalize_translation(text) == text
+
+
 def test_split_by_ratio_never_cuts_formulas_marks_or_words() -> None:
     from retainpdf_translation_agent.breaks import move_leading_punctuation
     from retainpdf_translation_agent.breaks import split_by_ratio
