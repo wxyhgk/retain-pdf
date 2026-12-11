@@ -6,6 +6,7 @@ import re
 from collections import Counter
 
 from retainpdf_translation_agent.memory import find_terms
+from retainpdf_translation_agent.memory import fold_dashes
 
 # 独立公式 `$$ … $$`（接续组夹着的）整个算一个。`\$` 是字面的美元符（货币，见 CURRENCY_RE），不算公式边界
 FORMULA_RE = re.compile(r"(?<!\\)\$\$[^$]+\$\$|(?<!\\)\$[^$]+(?<!\\)\$")
@@ -371,13 +372,13 @@ def check_terms(source: str, translation: str | None, terms: list[dict], excepti
     for term in find_terms(plain_source, terms):
         if term["source"].lower() in exceptions or term.get("status") not in ("approved", "locked"):
             continue
-        if term["category"] == "keep" and term["source"] not in translation:
+        if term["category"] == "keep" and fold_dashes(term["source"]) not in fold_dashes(translation):
             issues.append(_issue("keep_original_lost", "error", f"“{term['source']}”要原样保留，不要翻译"))
         elif term["category"] == "abbr" and term["source"] not in translation:
             issues.append(_issue("abbr_lost", "warn", f"缩写“{term['source']}”在译文里没有了"))
         elif term["category"] == "name" and term["target"] not in translation:
             issues.append(_issue("name_mismatch", "error", f"人名“{term['source']}”统一译作“{term['target']}”（术语表 {term['id']}）"))
-        elif term["category"] == "term" and term["target"] not in translation:
+        elif term["category"] == "term" and fold_dashes(term["target"]) not in fold_dashes(translation):
             # 只记警告不重翻：实测重翻代价大，而且定错的译法会被逼着照抄；交给一致性检查和审校
             issues.append(
                 _issue(

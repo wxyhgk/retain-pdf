@@ -131,6 +131,8 @@ def page_flags(page: PageInput, results: dict[str, BlockResult]) -> dict[str, li
     blocks = reviewable(page, results)
     for block in blocks:
         reasons = meaning_flags(block.text, results[block.id].translation)
+        # 重翻过一次还把要保留英文的人名译成中文的，点名让审校改
+        reasons += [i["message"] for i in results[block.id].issues if i["code"] == "keep_original_lost"]
         if reasons:
             flags[block.id] = reasons
     for key, reason in short_outliers([(b.id, b.text, results[b.id].translation or "") for b in blocks]).items():

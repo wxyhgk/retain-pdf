@@ -205,7 +205,7 @@ class DocumentRun:
                 calls_before = len(self.agent.calls)
                 self._event("reading_started")
                 try:
-                    self.reading = read_document(self.agent, pages)
+                    self.reading = read_document(self.agent, pages, glossary=glossary)
                 except StopRun as stop:
                     self._stopped(PageInput(page_label="", blocks=[]), "read", stop, done, len(pages))
                     return RunOutcome(STOPPED, stop.reason, {}, glossary, 0, len(pages), stop_message=str(stop)[:300])
@@ -221,7 +221,8 @@ class DocumentRun:
                 self._save_glossary(glossary, before)
                 self._write_json(self._path("glossary", "read.done"), {"version": glossary.version})
             else:
-                pages = apply_reading(self.reading, Glossary(), pages)  # 术语已经登记过，只要标题的已定译文
+                # 术语已经登记过，只要标题的已定译文（拿一份副本：标题照不照用户术语表要查）
+                pages = apply_reading(self.reading, Glossary.from_dict(glossary.to_dict()), pages)
             if not self.style:
                 self.style = self.reading.style_text()
             self.agent.narrative = self.reading.genre in REWRITE_GENRES
