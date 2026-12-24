@@ -1,0 +1,5 @@
+// 装到真机要签名：在旁边建一个 Local.xcconfig（不进 git），写一行 DEVELOPMENT_TEAM = 你的团队编号。
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+RETAINPDF_BUNDLE_ID = com.wxyhgk.retainpdf.mobile
+#include? "Local.xcconfig"
