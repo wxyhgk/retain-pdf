@@ -82,6 +82,10 @@
   状态 active / superseded / deleted，出处的对话、消息删了置空）和它的全文索引 `ask_memories_fts`（trigram，三个触发器维护），
   以及 v41 的一行设置表 `ask_settings`（「让 AI 使用记忆」总开关，没有这一行就是默认开）。开着的主对话不能删（先归档）。全局数据，没有归属列，
   接口多用户下关闭；不同步。比对工具导出 `ask_conversation`（连同全部消息）、`ask_memory` 两类。
+- 后端托管的问答会话（v51，见 [后端托管的问答会话](../../ops/planning/reader-ask/20261224-后端托管的问答会话.md)，`db/ask_live.rs`）：`ask_conversation_messages`
+  加 `status`（`streaming` 是正在答的，不是定稿：上下文跳过，同步也该跳过；以前的都是 `complete`）、`blocks_json`、`error_json`，回答只在 `streaming` 时
+  改得动；`ask_agent_sessions` 一个对话在一个 agent 那边的会话编号、听到第几条、用户选的设置项；`ask_agent_processes` 开着的 agent 进程
+  （pid 加启动时间，后端被强杀后下次启动照着清）。后两张是这台机器自己的，不同步，比对工具不导出。
 - `db/documents/*`：文档、搜索、回填和文档行读取。（AI 对话、AI 计算、AI 改写文档和收藏的表、模块 2026-11-20 删了，v31）
 - `db/pipeline/*`：pipeline attempt、dispatch、stage、unit、event 与事务写入；读取和迁移写入不得重新揉回一个大文件。
 

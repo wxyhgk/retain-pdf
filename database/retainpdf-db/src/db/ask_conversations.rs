@@ -63,6 +63,13 @@ pub struct AskConversationMessageRecord {
     pub session_id: Option<String>,
     /// 一问带的另外几处出处（v46，整理过的 JSON 对象，按顺序）；第一处在 `selection`。没有是空数组。
     pub extra_selections: Vec<serde_json::Value>,
+    /// 写完没有（v51）：`streaming` 正在答 / `complete` / `cancelled` 停掉的 / `failed` / `interrupted` 后端停了，答到一半。
+    /// 问、以前的消息、前端自己追加的都是 `complete`。
+    pub status: String,
+    /// 回答的内容按出现的顺序（正文、思考、工具调用、计划……，v51）；没有是 None。
+    pub blocks: Option<serde_json::Value>,
+    /// 没答完的原因 `{reason, message}`（v51）。
+    pub error: Option<serde_json::Value>,
 }
 
 /// 要追加的一条消息（调用方校验过）。`memory_ids`：这条回答里记下的记忆，出处还空着的补上这条消息。
@@ -170,7 +177,7 @@ const CONVERSATION_COLUMNS: &str = "c.conversation_id, c.kind, c.parent_id, c.fo
 
 const MESSAGE_COLUMNS: &str = "message_id, conversation_id, seq, role, text, thought, usage_json, agent_id, side_conversation_id,
      document_id, job_id, version_id, pane, page, selection_json, client_message_id, created_at, superseded_at, edited_from, session_id,
-     extra_selections_json";
+     extra_selections_json, status, blocks_json, error_json";
 
 fn row_to_conversation(row: &rusqlite::Row<'_>) -> rusqlite::Result<AskConversationRecord> {
     Ok(AskConversationRecord {
@@ -220,6 +227,9 @@ fn row_to_message(row: &rusqlite::Row<'_>) -> rusqlite::Result<AskConversationMe
             Some(serde_json::Value::Array(items)) => items,
             _ => Vec::new(),
         },
+        status: row.get(21)?,
+        blocks: json_column(row.get(22)?),
+        error: json_column(row.get(23)?),
     })
 }
 
@@ -233,7 +243,7 @@ pub(crate) fn load_conversation(conn: &Connection, conversation_id: &str) -> Res
         .optional()?)
 }
 
-fn load_message(conn: &Connection, message_id: &str) -> Result<Option<AskConversationMessageRecord>> {
+pub(crate) fn load_message(conn: &Connection, message_id: &str) -> Result<Option<AskConversationMessageRecord>> {
     Ok(conn
         .query_row(
             &format!("SELECT {MESSAGE_COLUMNS} FROM ask_conversation_messages WHERE message_id = ?1"),
@@ -255,7 +265,7 @@ fn is_unique_violation(error: &rusqlite::Error) -> bool {
 }
 
 /// 追加一条（在调用方的事务里）：`client_message_id` 已经有了就回原来那条，不再插。书没了（删书和追加撞上）当没有书。
-fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConversationMessage) -> Result<AskConversationMessageRecord> {
+pub(crate) fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConversationMessage) -> Result<AskConversationMessageRecord> {
     if let Some(client_id) = message.client_message_id.as_deref() {
         let existing: Option<String> = conn
             .query_row(
@@ -324,7 +334,7 @@ fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConv
     load_message(conn, &message_id)?.context("load inserted ask message")
 }
 
-fn touch(conn: &Connection, conversation_id: &str) -> Result<()> {
+pub(crate) fn touch(conn: &Connection, conversation_id: &str) -> Result<()> {
     conn.execute(
         "UPDATE ask_conversations SET updated_at = ?1 WHERE conversation_id = ?2",
         params![now_iso(), conversation_id],
