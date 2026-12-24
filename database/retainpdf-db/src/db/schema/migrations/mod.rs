@@ -263,8 +263,13 @@ pub(super) const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 51,
+        name: "ask_live_turns",
+        sql: include_str!("v51_ask_live_turns.sql"),
+    },
+    Migration {
+        version: 52,
         name: "sync_notes_and_ask",
-        sql: include_str!("v51_sync_notes_and_ask.sql"),
+        sql: include_str!("v52_sync_notes_and_ask.sql"),
     },
 ];
 

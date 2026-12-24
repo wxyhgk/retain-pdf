@@ -18,6 +18,7 @@ mod bridge;
 mod control;
 mod gate;
 mod install;
+pub(crate) mod live;
 mod openui;
 mod pi;
 mod registry;
@@ -369,25 +370,42 @@ pub fn prepare_agent(
     query: &AcpConnectQuery,
     book: Option<&AskBook>,
 ) -> Result<(AgentProcess, SessionDefaults), AppError> {
+    check_agent_access(config, agent_id, headers)?;
+    agent_process(config, agent_id, query, book)
+}
+
+/// 这个请求能不能用这个 agent：不认识 404；起本机进程的（`retainpdf-pi` 起的也是本机装的 pi-acp、pi）要过闸门，不然 403。
+pub(crate) fn check_agent_access(config: &AcpConfig, agent_id: &str, headers: &HeaderMap) -> Result<(), AppError> {
+    if agent_id == BUILTIN_AGENT_ID {
+        return Ok(());
+    }
+    if agent_id != PI_AGENT_ID && !registry::is_local_agent(agent_id) {
+        return Err(AppError::not_found(format!("unknown agent {agent_id:?}")));
+    }
+    check_local_gate(config, headers)
+}
+
+/// 起哪个进程、会话开在哪儿。不查闸门：调用方先过 [`check_agent_access`]。
+pub(crate) fn agent_process(
+    config: &AcpConfig,
+    agent_id: &str,
+    query: &AcpConnectQuery,
+    book: Option<&AskBook>,
+) -> Result<(AgentProcess, SessionDefaults), AppError> {
     let cwd = agent_cwd(&config.data_root);
     let process = if agent_id == BUILTIN_AGENT_ID {
         builtin_process(config, query, &cwd, book)?
     } else if agent_id == PI_AGENT_ID {
-        // pi 起的是本机装的 pi-acp、pi：和本机 agent 同一道闸门
-        check_local_gate(config, headers)?;
         let process = pi::pi_process(config, query, &cwd, book)?;
         // pi-acp 不把 mcpServers 交给 pi，书由扩展自己读，不补 retainpdf mcp
         // pi-acp 报的选模型那一项去掉（模型是设置里存的连接），思考档位照转
         return Ok((process, SessionDefaults { cwd: Some(cwd), mcp_server: None, hide_model_option: true }));
-    } else if registry::is_local_agent(agent_id) {
-        check_local_gate(config, headers)?;
+    } else {
         let launch = registry::resolve_local_agent(agent_id, &config.lookup())
-            .expect("is_local_agent checked")
+            .ok_or_else(|| AppError::not_found(format!("unknown agent {agent_id:?}")))?
             .map_err(AppError::not_found)?;
         let env_remove = hidden_env_for(agent_id, std::env::vars_os().map(|(key, _)| key));
         AgentProcess { program: launch.program, args: launch.args, env: launch.env, env_remove, cwd: Some(cwd.clone()), scratch_dir: None }
-    } else {
-        return Err(AppError::not_found(format!("unknown agent {agent_id:?}")));
     };
     Ok((process, session_defaults(config, &cwd)))
 }

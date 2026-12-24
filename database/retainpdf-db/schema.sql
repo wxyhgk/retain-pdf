@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 51
+-- user_version 52
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -23,6 +23,28 @@ TABLE artifacts
   TRIGGER sync_dirty_artifacts_delete: CREATE TRIGGER sync_dirty_artifacts_delete AFTER DELETE ON artifacts WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('job', OLD.job_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
   TRIGGER sync_dirty_artifacts_insert: CREATE TRIGGER sync_dirty_artifacts_insert AFTER INSERT ON artifacts WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('job', NEW.job_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
   TRIGGER sync_dirty_artifacts_update: CREATE TRIGGER sync_dirty_artifacts_update AFTER UPDATE ON artifacts WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('job', NEW.job_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
+
+TABLE ask_agent_processes
+  run_id TEXT PRIMARY KEY#1
+  pid INTEGER NOT NULL
+  identity TEXT
+  agent_id TEXT NOT NULL
+  conversation_id TEXT NOT NULL
+  started_at TEXT NOT NULL
+  PRIMARY KEY (run_id)
+
+TABLE ask_agent_sessions
+  conversation_id TEXT NOT NULL PRIMARY KEY#1
+  agent_id TEXT NOT NULL PRIMARY KEY#2
+  session_id TEXT
+  config_json TEXT NOT NULL DEFAULT '{}'
+  options_json TEXT
+  options_key TEXT NOT NULL DEFAULT ''
+  updated_at TEXT NOT NULL
+  heard TEXT
+  FOREIGN KEY (conversation_id) REFERENCES ask_conversations(conversation_id) ON UPDATE NO ACTION ON DELETE CASCADE
+  INDEX idx_ask_agent_sessions_agent: CREATE INDEX idx_ask_agent_sessions_agent ON ask_agent_sessions(agent_id, updated_at)
+  PRIMARY KEY (conversation_id, agent_id)
 
 TABLE ask_compactions
   compaction_id TEXT PRIMARY KEY#1
@@ -59,6 +81,9 @@ TABLE ask_conversation_messages
   edited_from TEXT
   session_id TEXT
   extra_selections_json TEXT
+  status TEXT NOT NULL DEFAULT 'complete'
+  blocks_json TEXT
+  error_json TEXT
   order_key TEXT
   FOREIGN KEY (conversation_id) REFERENCES ask_conversations(conversation_id) ON UPDATE NO ACTION ON DELETE CASCADE
   FOREIGN KEY (document_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE SET NULL
@@ -66,6 +91,7 @@ TABLE ask_conversation_messages
   INDEX idx_ask_conversation_messages_document: CREATE INDEX idx_ask_conversation_messages_document ON ask_conversation_messages(document_id, page) WHERE document_id IS NOT NULL
   INDEX idx_ask_conversation_messages_order: CREATE INDEX idx_ask_conversation_messages_order ON ask_conversation_messages(conversation_id, order_key, message_id)
   INDEX idx_ask_conversation_messages_session: CREATE INDEX idx_ask_conversation_messages_session ON ask_conversation_messages(session_id) WHERE session_id IS NOT NULL
+  INDEX idx_ask_conversation_messages_streaming: CREATE INDEX idx_ask_conversation_messages_streaming ON ask_conversation_messages(conversation_id) WHERE status = 'streaming'
   PRIMARY KEY (message_id)
   TRIGGER sync_dirty_ask_conversation_messages_insert: CREATE TRIGGER sync_dirty_ask_conversation_messages_insert AFTER INSERT ON ask_conversation_messages WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('ask_message', NEW.message_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
   TRIGGER sync_dirty_ask_conversation_messages_update: CREATE TRIGGER sync_dirty_ask_conversation_messages_update AFTER UPDATE ON ask_conversation_messages WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('ask_message', NEW.message_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END

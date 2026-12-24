@@ -2,6 +2,7 @@
 use axum::http::{header, HeaderMap};
 
 use crate::app::AppState;
+use crate::config::{AppConfig, IssuedAgentKey};
 use crate::error::AppError;
 use crate::models::api::AskModelConnectionInput;
 use crate::services::providers::{
@@ -12,7 +13,11 @@ use crate::services::providers::{
 use super::request_origin_is_allowed;
 
 pub fn build_acp_config(state: &AppState) -> AcpConfig {
-    let config = &state.config;
+    acp_config(&state.config, &state.issued_agent_key)
+}
+
+/// 同 [`build_acp_config`]，不要整个 `AppState`：问答会话每次起 agent 时现取一份（AI 专用密钥可能换过）。
+pub fn acp_config(config: &AppConfig, issued_agent_key: &IssuedAgentKey) -> AcpConfig {
     AcpConfig {
         multi_user: config.accounts.mode.is_multi(),
         listens_on_loopback: config.listens_on_loopback(),
@@ -20,7 +25,7 @@ pub fn build_acp_config(state: &AppState) -> AcpConfig {
         python_bin: config.python_bin.clone(),
         // 交给 agent 的钥匙：配了 RUST_API_AGENT_KEYS 用它，没配用后端自己发的那把（2026-12-01）
         agent_keys: if config.agent_keys.is_empty() {
-            state.issued_agent_key.current().into_iter().collect()
+            issued_agent_key.current().into_iter().collect()
         } else {
             config.agent_keys.clone()
         },

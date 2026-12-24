@@ -8,6 +8,7 @@ description = "服务商：凭据库、模型调用、服务商连通性和额�
 retainpdf-api-base = { path = "../retainpdf-api-base" }
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
+retainpdf-proc = { path = "../retainpdf-proc" }
 anyhow = "1"
 base64 = "0.22"
 axum = "0.7"

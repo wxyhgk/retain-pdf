@@ -1,4 +1,4 @@
--- v51：阅读页的笔记、高亮、AI 对话、消息、记忆进多设备同步（2026-12-24，
+-- v52：阅读页的笔记、高亮、AI 对话、消息、记忆进多设备同步（2026-12-24，
 -- 方案 docs/ops/planning/reader-ask/20261224-笔记高亮对话和记忆进多设备同步.md）。机制见 `db/sync.rs` 开头。
 --
 -- 1. 消息的排序键 `order_key`：`<毫秒 13 位>-<一轮的编号>-<轮里第几条 4 位>`。两台设备离线各自追加，`seq` 会撞，
@@ -12,9 +12,16 @@
 --    也不算它自己被删。
 -- 5. 以前 `document` 的登记把笔记、高亮的条目也当成一本书发了出去（触发器跳过了它们，整库登记没跳过）：清掉这些记账；
 --    别的设备收到过的，留下的空条目一并删掉。
+--
+-- 6. agent 会话「听到哪儿」（v51 的 `ask_agent_sessions`，只在本机）从「第几条」换成内容的指纹 `heard`：别的设备的消息会插到前面、
+--    `seq` 会变，按第几条判断不出它没听全。以前记的作废，下一问新开一个、带上前文。
 
 ALTER TABLE ask_conversation_messages ADD COLUMN order_key TEXT;
-CREATE TEMP TABLE ask_order_v51 AS
+ALTER TABLE ask_agent_sessions DROP COLUMN heard_seq;
+ALTER TABLE ask_agent_sessions DROP COLUMN superseded_count;
+ALTER TABLE ask_agent_sessions DROP COLUMN compaction_id;
+ALTER TABLE ask_agent_sessions ADD COLUMN heard TEXT;
+CREATE TEMP TABLE ask_order_v52 AS
 WITH turned AS (
     SELECT message_id, conversation_id, seq,
            COALESCE(CAST(strftime('%s', created_at) AS INTEGER), 0) * 1000 AS ms,
@@ -33,12 +40,12 @@ SELECT message_id, turn_id, turn_index,
        -- 严格递增：同一秒里的几轮、时间倒着走的，都比前一轮大
        turn + MAX(turn_ms - turn) OVER (PARTITION BY conversation_id ORDER BY seq ROWS UNBOUNDED PRECEDING) AS stamp
 FROM turns;
-CREATE INDEX temp.ask_order_v51_message ON ask_order_v51(message_id);
+CREATE INDEX temp.ask_order_v52_message ON ask_order_v52(message_id);
 UPDATE ask_conversation_messages SET order_key = (
-    SELECT printf('%013d-%s-%04d', o.stamp, o.turn_id, o.turn_index) FROM ask_order_v51 o
+    SELECT printf('%013d-%s-%04d', o.stamp, o.turn_id, o.turn_index) FROM ask_order_v52 o
     WHERE o.message_id = ask_conversation_messages.message_id
 );
-DROP TABLE ask_order_v51;
+DROP TABLE ask_order_v52;
 CREATE INDEX idx_ask_conversation_messages_order ON ask_conversation_messages(conversation_id, order_key, message_id);
 
 ALTER TABLE sync_pending ADD COLUMN parent_kind TEXT;
@@ -322,19 +329,19 @@ BEGIN
 END;
 
 -- 以前当成书发出去的笔记、高亮：记账全清掉（这几张表里种类是 document、内容却是笔记或高亮的）。
-CREATE TEMP TABLE sync_leaked_v51 AS
+CREATE TEMP TABLE sync_leaked_v52 AS
 SELECT item_id AS entity_key FROM library_items WHERE item_type IN ('note', 'annotation')
 UNION
 SELECT entity_key FROM sync_entities
 WHERE kind = 'document' AND deleted = 0 AND json_valid(base_json)
   AND json_extract(base_json, '$.library_items[0].item_type') IN ('note', 'annotation');
-DELETE FROM sync_dirty WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v51);
-DELETE FROM sync_entities WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v51);
-DELETE FROM sync_entity_files WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v51);
-DELETE FROM sync_own_records WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v51);
+DELETE FROM sync_dirty WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v52);
+DELETE FROM sync_entities WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v52);
+DELETE FROM sync_entity_files WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v52);
+DELETE FROM sync_own_records WHERE kind = 'document' AND entity_key IN (SELECT entity_key FROM sync_leaked_v52);
 DELETE FROM sync_pending WHERE kind = 'document' AND json_valid(record_json)
     AND json_extract(record_json, '$.rows.library_items[0].item_type') IN ('note', 'annotation');
-DROP TABLE sync_leaked_v51;
+DROP TABLE sync_leaked_v52;
 -- 收到过的空条目（只有主表一行，没有正文、位置）：没有任何地方显示它们。
 DELETE FROM library_items WHERE item_type = 'note' AND item_id NOT IN (SELECT item_id FROM item_notes);
 DELETE FROM library_items WHERE item_type = 'annotation' AND item_id NOT IN (SELECT item_id FROM item_annotations);

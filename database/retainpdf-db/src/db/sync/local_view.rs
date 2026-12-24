@@ -1,4 +1,4 @@
-//! 笔记、高亮、对话、消息、记忆写进本机时,和「照抄别的设备那一行」不一样的地方(v51)。
+//! 笔记、高亮、对话、消息、记忆写进本机时,和「照抄别的设备那一行」不一样的地方(v52)。
 //!
 //! 同步的内容(`sync_entities` 里记的)各设备最后都一样;本机的表是从它算出来的,算法只看内容、不看到达先后:
 //!
@@ -9,7 +9,7 @@
 //!   顺序看到,最后都留下同一个。
 //! - **指向本机没有的行**(译文版本不同步、对话或消息还没到、已经删了):那一列置空,原来指向谁记在 `sync_missing_refs`;
 //!   发出去时照记着的发,目标到了补上。书不在本机的主对话先按归档写入(和删书时一样),书来了再打开。
-//! - **上级没了**(对话删了,它的消息;书删了,它的笔记):留在等待区,不算「还在等」,上级回来就写入。
+//! - **上级没了**(对话删了,它的消息;书删了,它的笔记):留在等待区,不算「还在等」,上级回来就写入。本机正在往对话里答的时候,别处的删除先等答完。
 
 use anyhow::Result;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -347,6 +347,34 @@ impl Db {
             "document" => row_exists(&conn, "item_files", "file_id", &parent.1),
             _ => row_exists(&conn, "ask_conversations", "conversation_id", &parent.1),
         }
+    }
+
+    /// 这个对话(或它的副对话)里,本机有没有正在答的一条。
+    pub fn sync_is_answering(&self, conversation_id: &str) -> Result<bool> {
+        let conn = self.connect()?;
+        Ok(conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM ask_conversation_messages m JOIN ask_conversations c ON c.conversation_id = m.conversation_id
+                 WHERE m.status = 'streaming' AND (c.conversation_id = ?1 OR c.parent_id = ?1))",
+            params![conversation_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// 表结构现在是第几版。
+    pub fn sync_schema_version(&self) -> Result<i64> {
+        Ok(self.connect()?.query_row("PRAGMA user_version", [], |row| row.get(0))?)
+    }
+
+    /// 记过账、没删、本机也没有改动要发的这一种的编号。
+    pub fn sync_settled_keys(&self, kind: &str) -> Result<Vec<String>> {
+        let conn = self.connect()?;
+        let mut stmt = conn.prepare(
+            "SELECT entity_key FROM sync_entities e WHERE kind = ?1 AND deleted = 0 AND digest <> ''
+               AND NOT EXISTS (SELECT 1 FROM sync_dirty d WHERE d.kind = e.kind AND d.entity_key = e.entity_key)
+             ORDER BY entity_key",
+        )?;
+        let rows = stmt.query_map(params![kind], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// 跟着上级没了的内容(本机自己的改动还没处理的除外)。还没发出去过的不留。

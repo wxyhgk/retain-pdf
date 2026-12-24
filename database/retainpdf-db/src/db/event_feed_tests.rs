@@ -124,7 +124,11 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
          -- v37 的标签、条目关联、文件夹成员（成员是条目）也撤掉；回到 v13 时成员表是 collection_documents。
          -- v48（2026-11-29）的笔记子表指向书和译文版本，先撤掉，重跑的 v48 再建。
          -- v50（2026-12-03）的高亮子表同样指向书和译文版本，先撤掉，重跑的 v50 再建。
-         -- v51（2026-12-24）给消息加了排序键，撤掉，重跑的 v51 再加。
+         -- v52（2026-12-24）给消息加了排序键、换了 agent 会话的几列，撤掉，重跑的 v52 再改。
+         ALTER TABLE ask_agent_sessions DROP COLUMN heard;
+         ALTER TABLE ask_agent_sessions ADD COLUMN heard_seq INTEGER NOT NULL DEFAULT 0;
+         ALTER TABLE ask_agent_sessions ADD COLUMN superseded_count INTEGER NOT NULL DEFAULT 0;
+         ALTER TABLE ask_agent_sessions ADD COLUMN compaction_id TEXT;
          DROP INDEX idx_ask_conversation_messages_order;
          ALTER TABLE ask_conversation_messages DROP COLUMN order_key;
          DROP TABLE item_notes;

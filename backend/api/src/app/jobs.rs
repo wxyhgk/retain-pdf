@@ -85,13 +85,20 @@ pub(super) fn start_driverless_sweeper(state: &AppState) -> Option<tokio::task::
 /// `recover_jobs_after_database_restore`）。远端模式 driver 在 jobsd 里，壳不碰：恢复时 pid
 /// 已经清掉，jobsd 的运行期巡检（每 30 秒）会接手，不会误杀进程。
 pub(super) fn install_restore_recovery(state: &AppState) {
+    // 备份里带回来的「正在答」的回答没人接着写，标成没答完（现在真在答的不动）
+    let ask_sessions = state.ask_sessions.clone();
     if state.config.jobs_service.is_remote() {
+        state.backup.set_after_restore(Arc::new(move || {
+            ask_sessions.interrupt_unfinished();
+            Ok(0)
+        }));
         return;
     }
     let deps = build_process_runtime_deps(state);
-    state
-        .backup
-        .set_after_restore(Arc::new(move || recover_jobs_after_database_restore(&deps)));
+    state.backup.set_after_restore(Arc::new(move || {
+        ask_sessions.interrupt_unfinished();
+        recover_jobs_after_database_restore(&deps)
+    }));
 }
 
 fn build_process_runtime_deps(state: &AppState) -> ProcessRuntimeDeps {

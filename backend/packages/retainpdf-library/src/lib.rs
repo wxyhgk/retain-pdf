@@ -8,6 +8,7 @@ mod api;
 mod ai_control;
 mod ask_compactions;
 mod ask_conversations;
+mod ask_live;
 mod ask_memories;
 mod ask_threads;
 mod ask_views;
@@ -57,6 +58,10 @@ pub use ask_conversations::{
     delete_ask_conversation_view, document_ask_messages_view, ensure_book_main_ask_conversation_view, ensure_main_ask_conversation_view,
     get_ask_conversation_view,
     list_ask_conversations_view, list_ask_messages_view, patch_ask_conversation_view, supersede_ask_messages_view,
+};
+pub use ask_live::{
+    checked_ask_prompt, AnswerAskRequestInput, AskLiveStore, AskPromptInput, AskSessionConnectionInput, OpenAskSessionInput, ResumeAskSessionInput,
+    SetAskConfigInput,
 };
 pub use ask_memories::{
     create_ask_memory_view, delete_ask_memory_view, get_ask_memory_view, get_ask_settings_view, list_ask_memories_view,

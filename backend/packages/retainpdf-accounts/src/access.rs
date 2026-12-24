@@ -62,6 +62,8 @@ pub fn classify_param(name: &str) -> ParamClass {
         // conversation_id、memory_id：阅读页提问的对话和记忆（/ai/ask-conversations/:conversation_id、/ai/memories/:memory_id），
         // 全局的用户数据没有归属列，只出现在多用户下关闭的路由里（2026-11-26）；message_id 是对话里的一条消息（改后重问）
         "conversation_id" | "memory_id" | "message_id" => ParamClass::Nested,
+        // session_id、prompt_id、request_id：后端托管的问答会话（/ai/ask-sessions/…，2026-12-24），同样只在多用户下关闭的路由里
+        "session_id" | "prompt_id" | "request_id" => ParamClass::Nested,
         _ => ParamClass::Unknown,
     }
 }

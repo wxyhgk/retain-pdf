@@ -1,0 +1,2143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retainpdf/contracts/ask-sessions/v1",
+  "title": "后端托管的问答会话（ask sessions）",
+  "description": "阅读页提问（2026-12-24）：后端自己当 ACP 客户端、持有会话的正本，网页只是看的人，随时能断能接、能开几个窗口。生产者：backend/packages/retainpdf-providers/src/acp/live/（会话、事件），backend/packages/retainpdf-library/src/ask_live.rs（提问的校验、存取），backend/api/src/routes/ask_sessions.rs（处理函数）；backend/api/src/api_tests/ask_sessions.rs 起真后端、假 agent 测，钉键集合。消费者：@retainpdf/contracts/ask-sessions，阅读页的问答窗（还没接：client_name 等前端接时连同生成客户端一起加）。旧的 WebSocket 桥（ai-agents.v1 的 /ai/agents/:agent_id/acp）照旧能用。多用户模式下关闭；AI 专用密钥不能调。成功响应包在 {code, message, data} 里，本契约描述 data 部分。详见 docs/api/16-AI/04-后端托管的问答会话.md。",
+  "base_path": "/api/v1",
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/ask-sessions",
+      "transport": "json",
+      "input": "OpenAskSessionInput",
+      "output": "AskSessionSnapshot",
+      "rust_view": "AskSessionSnapshot",
+      "note": "打开一个对话的会话；已经有活的就返回它（幂等）。不起 agent：提问时才起。对话、任务、agent 不在 404；本机 agent 过不了闸门 403。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/ask-sessions",
+      "transport": "json",
+      "output": "AskSessionListView",
+      "rust_view": "AskSessionListView",
+      "note": "现在有哪些活的会话，新的在前。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/ask-sessions/:session_id",
+      "transport": "json",
+      "output": "AskSessionSnapshot",
+      "rust_view": "AskSessionSnapshot",
+      "note": "快照。会话关了、后端重启过 404：再打开一次。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/ask-sessions/:session_id/events",
+      "transport": "sse",
+      "query": "AskEventsQuery",
+      "output": "AskSessionEvent",
+      "rust_view": "EventEnvelope",
+      "note": "事件流：从 after 往后补，再接着推；15 秒一次保活。补不全发一条 event: reset（AskResetEvent）就结束。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/ask-sessions/:session_id/prompts",
+      "transport": "json",
+      "input": "AskPromptInput",
+      "output": "PromptAccepted",
+      "rust_view": "PromptAccepted",
+      "note": "提问；正在答就排队（最多 20 条，满了 409 ask_queue_full）。对话不是 open 409 ask_conversation_not_open；agent 连着退出 409 ask_agent_crash_loop。请求体最大 24 MB。"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai/ask-sessions/:session_id/prompts/:prompt_id",
+      "transport": "json",
+      "output": "AskSessionSnapshot",
+      "rust_view": "AskSessionSnapshot",
+      "note": "撤回还在排队的；已经发出去 409 ask_prompt_already_sent；没有 404。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/ask-sessions/:session_id/cancel",
+      "transport": "json",
+      "output": "AskSessionCancelView",
+      "rust_view": "AskSessionCancelView",
+      "note": "停掉当前这轮，没有请求体；没答的请求马上按「已取消」答掉，最多 10 秒这轮一定结束。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/ask-sessions/:session_id/resume",
+      "transport": "json",
+      "input": "ResumeAskSessionInput",
+      "output": "AskSessionSnapshot",
+      "rust_view": "AskSessionSnapshot",
+      "note": "停住的队列接着发；agent_blocked 以后再试。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/ask-sessions/:session_id/requests/:request_id",
+      "transport": "json",
+      "input": "AnswerAskRequestInput",
+      "output": "AskRequestResolution",
+      "rust_view": "RequestResolution",
+      "note": "回答请求；先答的算数，后答的 409 ask_request_already_answered，details.resolution 是谁怎么答的；没有 404。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/ask-sessions/:session_id/config",
+      "transport": "json",
+      "input": "SetAskConfigInput",
+      "output": "AskSessionConfigView",
+      "rust_view": "AskSessionConfigView",
+      "note": "改设置项。没起 agent 时记着，起的时候设；没有这一项、不收这个值 400；agent 不认 502 ask_config_rejected，没回应 502 ask_config_timeout，中途没了 502 ask_agent_gone。"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai/ask-sessions/:session_id",
+      "transport": "json",
+      "output": "AskSessionClosedView",
+      "rust_view": "AskSessionClosedView",
+      "note": "关掉：在答的标 cancelled 存好，结束 agent；对话记录留着。"
+    }
+  ],
+  "definitions": {
+    "AskSessionState": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "starting",
+        "ready",
+        "running",
+        "closed"
+      ],
+      "description": "idle：agent 没起（提问时才起）；starting：在起 agent、开会话；ready：agent 开着，没在答；running：正在答一轮；closed：会话没了，要接着聊再打开一次。"
+    },
+    "AskTurnPhase": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "asking",
+        "cancelling"
+      ],
+      "description": "starting：在连 agent，问还没发出去；asking：问发出去了；cancelling：用户按了停止，等 agent 收尾（最多 10 秒）。"
+    },
+    "AskTurnStatus": {
+      "type": "string",
+      "enum": [
+        "streaming",
+        "complete",
+        "cancelled",
+        "failed",
+        "interrupted"
+      ],
+      "description": "和消息的 status 一样：streaming 正在答；complete 答完；cancelled 停掉；failed 出错；interrupted 后端停了，答到一半。"
+    },
+    "AskToolStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "in_progress",
+        "completed",
+        "failed"
+      ]
+    },
+    "AskTurnError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "message"
+      ],
+      "description": "没答完的原因。",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "稳定的代码：auth_required 没登录、auth_expired 登录过期或密钥失效、billing 余额额度套餐、rate_limited 限流或过载、context_overflow 上下文超限、agent_error agent 报的别的错、agent_exited 进程没了、agent_start_failed 起不来、agent_timeout 起来了不回应、message_too_large 一条消息太大、resume_failed 接不上原来的会话、image_unsupported 不收图、interrupted 后端停了。以后会加，不认识的当 agent_error。"
+        },
+        "message": {
+          "type": "string",
+          "description": "给人看的一句话，已去掉堆栈、遮掉密钥、截断。"
+        }
+      }
+    },
+    "AskToolLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "description": "工具动到的位置。",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AskToolText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "工具输出的一段文字（最多 64 KB，长的截断）。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "text"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "AskToolDiff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "path",
+        "old_text",
+        "new_text"
+      ],
+      "description": "改了什么；AI 改译文的确认卡片里 path 是块编号，两段是旧、新译文。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "diff"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "old_text": {
+          "type": "string"
+        },
+        "new_text": {
+          "type": "string"
+        }
+      }
+    },
+    "AskToolContent": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/AskToolText"
+        },
+        {
+          "$ref": "#/definitions/AskToolDiff"
+        }
+      ],
+      "description": "工具卡片上的内容。"
+    },
+    "AskTextBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "正文（Markdown）。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "text"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "AskThoughtBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text",
+        "started_at",
+        "ended_at"
+      ],
+      "description": "思考。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "thought"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "ended_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "还在想是 null。"
+        }
+      }
+    },
+    "AskToolCallBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "tool_call_id",
+        "name",
+        "title",
+        "kind",
+        "status",
+        "locations",
+        "input",
+        "output",
+        "content",
+        "started_at",
+        "ended_at"
+      ],
+      "description": "一次工具调用。一轮结束以后 status 不会还是 pending、in_progress。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "tool_call"
+          ]
+        },
+        "tool_call_id": {
+          "type": "string",
+          "description": "待答的权限请求按它找到这张卡片。"
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "read / edit / delete / move / search / execute / think / fetch / other……agent 给的原样。"
+        },
+        "status": {
+          "$ref": "#/definitions/AskToolStatus"
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskToolLocation"
+          }
+        },
+        "input": {
+          "description": "参数，agent 给的原样；没有 null；写成 JSON 超过 64 KB 的换成 {\"truncated\": true}。"
+        },
+        "output": {
+          "description": "原始结果，同 input。"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskToolContent"
+          }
+        },
+        "memory": {
+          "type": "object",
+          "description": "「已记住」：自带 agent 的 remember 记下的那条（同 ask-conversations.v1 的 AcpMemoryNotice）；不是就没有这个键。"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "ended_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "AskPlanEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "content",
+        "priority",
+        "status"
+      ],
+      "description": "计划的一条。",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "high / medium / low。"
+        },
+        "status": {
+          "type": "string",
+          "description": "pending / in_progress / completed。"
+        }
+      }
+    },
+    "AskPlanBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "entries"
+      ],
+      "description": "计划：整份替换，留在第一次出现的位置。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "plan"
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskPlanEntry"
+          }
+        }
+      }
+    },
+    "AskSubagentBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "title",
+        "description",
+        "state"
+      ],
+      "description": "子 agent。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "subagent"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "description": "running，或 agent 给的别的；一轮结束时还在跑的变成 completed / stopped。"
+        }
+      }
+    },
+    "AskBlock": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/AskTextBlock"
+        },
+        {
+          "$ref": "#/definitions/AskThoughtBlock"
+        },
+        {
+          "$ref": "#/definitions/AskToolCallBlock"
+        },
+        {
+          "$ref": "#/definitions/AskPlanBlock"
+        },
+        {
+          "$ref": "#/definitions/AskSubagentBlock"
+        }
+      ],
+      "description": "回答的一块，按出现的顺序。消息的 blocks（ask-conversations.v1）存的也是它。"
+    },
+    "AskTurnView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt_id",
+        "client_message_id",
+        "user_message_id",
+        "answer_message_id",
+        "text",
+        "phase",
+        "status",
+        "stop_reason",
+        "error",
+        "blocks",
+        "usage",
+        "started_at",
+        "finished_at",
+        "last_activity_at"
+      ],
+      "description": "一轮：一问一答。",
+      "properties": {
+        "prompt_id": {
+          "type": "string"
+        },
+        "client_message_id": {
+          "type": "string"
+        },
+        "user_message_id": {
+          "type": "string",
+          "description": "库里那条问。"
+        },
+        "answer_message_id": {
+          "type": "string",
+          "description": "库里那条回答（正在答时 status 是 streaming）。"
+        },
+        "text": {
+          "type": "string",
+          "description": "用户问的话。"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskTurnPhase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "结束以后 null。"
+        },
+        "status": {
+          "$ref": "#/definitions/AskTurnStatus"
+        },
+        "stop_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "agent 说的结束原因：end_turn、max_tokens、max_turn_requests、refusal、cancelled；没答完 null。"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskTurnError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskBlock"
+          }
+        },
+        "usage": {
+          "type": "object",
+          "description": "这一轮的用量（不是会话累计），键和消息的 usage 一样：inputTokens、outputTokens、cachedInputTokens、cacheWriteTokens、reasoningTokens、totalTokens、model、thinking、contextUsed、contextSize、cost；结束时另有 elapsedMs、firstTokenMs、thoughtMs。没有的不带。"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_activity_at": {
+          "type": "string",
+          "description": "agent 最近一次有动静的时间；很久没动静时界面自己提示，后端不杀。"
+        }
+      }
+    },
+    "AskRequestKind": {
+      "type": "string",
+      "enum": [
+        "permission",
+        "question"
+      ],
+      "description": "permission 要许可，在 options 里选；question 反问用户，按 schema 填表。"
+    },
+    "AskRequestOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "option_id",
+        "name",
+        "kind"
+      ],
+      "description": "要许可的一个选项。",
+      "properties": {
+        "option_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "allow_once / allow_always / reject_once / reject_always。"
+        }
+      }
+    },
+    "AskRequestView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "kind",
+        "tool_call_id",
+        "message",
+        "options",
+        "schema",
+        "created_at"
+      ],
+      "description": "等用户答的一件事。窗口都关了也留着，接上还能答。",
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/AskRequestKind"
+        },
+        "tool_call_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "按钮画在这张工具卡片上；反问的可能是 null。"
+        },
+        "message": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskRequestOption"
+          },
+          "description": "反问的是空的。"
+        },
+        "schema": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "反问的表单（JSON Schema）；要许可的 null。"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "AskRequestResolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "by",
+        "option_id",
+        "action",
+        "client_id",
+        "resolved_at"
+      ],
+      "description": "一个请求最后怎么答的。",
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "user",
+            "cancelled",
+            "expired"
+          ],
+          "description": "user 用户答的；cancelled 这一轮停掉或结束了，按「已取消」答掉；expired 问的那边不等了。"
+        },
+        "option_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "反问：accept / decline / cancel。"
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "哪个窗口答的（答的时候带的）。"
+        },
+        "resolved_at": {
+          "type": "string"
+        }
+      }
+    },
+    "AskQueuedPrompt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt_id",
+        "client_message_id",
+        "text",
+        "created_at"
+      ],
+      "description": "排队的一问（只在内存里，后端停了就没了）。",
+      "properties": {
+        "prompt_id": {
+          "type": "string"
+        },
+        "client_message_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "AskConfigChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "name"
+      ],
+      "description": "一个可选值。",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string",
+          "description": "分了组的，组名。"
+        }
+      }
+    },
+    "AskConfigOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "type",
+        "current_value",
+        "options"
+      ],
+      "description": "agent 的一个设置项（ACP session config option，分组摊平了）。",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "description": "model / mode / thought_level……"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "select",
+            "boolean"
+          ]
+        },
+        "current_value": {
+          "type": [
+            "string",
+            "boolean"
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskConfigChoice"
+          },
+          "description": "boolean 的是空的。"
+        }
+      }
+    },
+    "AskContextUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "used",
+        "size",
+        "cost"
+      ],
+      "description": "上下文占用（整个会话的）。agent 没给过的是 null；后来没再给的留着上次的。",
+      "properties": {
+        "used": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "size": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "{amount, currency}。"
+        }
+      }
+    },
+    "AskNotice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "description": "告诉用户一声的事，没拦着答。",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "config_not_restored 以前选的设置没能恢复；session_recreated agent 那边原来的会话没了，已新开一个带上前文；compaction_due 前文太长，该压缩了（POST /ai/ask-conversations/…/compactions）；answer_truncated 回答太长，后面的没留；answer_not_saved 回答没能存进数据库；queue_stopped 排队的发不出去。以后会加。"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "AskSessionSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "conversation_id",
+        "agent_id",
+        "job_id",
+        "seq",
+        "state",
+        "turn",
+        "requests",
+        "queue",
+        "queue_paused",
+        "agent_blocked",
+        "config_options",
+        "context",
+        "notices",
+        "created_at"
+      ],
+      "description": "会话快照。按事件拼出来的状态和它完全一样。",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "live- 开头。只在这次后端运行里有效。"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "agent_id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "这份快照包含到第几个事件：拿它当 after 订阅，不缺不重。"
+        },
+        "state": {
+          "$ref": "#/definitions/AskSessionState"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskTurnView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "正在答的这轮；没在答时是最近答完的那轮；还没问过 null。"
+        },
+        "requests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskRequestView"
+          }
+        },
+        "queue": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskQueuedPrompt"
+          }
+        },
+        "queue_paused": {
+          "type": "boolean",
+          "description": "上一轮停掉、失败了，排队的先不发。"
+        },
+        "agent_blocked": {
+          "type": "boolean",
+          "description": "agent 短时间连着退出，不再自动起；POST …/resume 再试。"
+        },
+        "config_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskConfigOption"
+          },
+          "description": "从没起过这个 agent 时是空的。"
+        },
+        "context": {
+          "$ref": "#/definitions/AskContextUsage"
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskNotice"
+          },
+          "description": "最近的提示，开始新的一轮时清空。"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "AskSessionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "conversation_id",
+        "agent_id",
+        "job_id",
+        "state",
+        "seq",
+        "pending_requests",
+        "queued",
+        "watchers",
+        "created_at"
+      ],
+      "description": "列表里的一个会话。",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "agent_id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/definitions/AskSessionState"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending_requests": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "等用户答的有几个。"
+        },
+        "queued": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "watchers": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "现在几个窗口在看事件流。"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "AskSessionListView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessions"
+      ],
+      "description": "GET /ai/ask-sessions。",
+      "properties": {
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskSessionSummary"
+          }
+        }
+      }
+    },
+    "AskStateChangedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "state"
+      ],
+      "description": "会话状态换了。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "state_changed"
+          ]
+        },
+        "state": {
+          "$ref": "#/definitions/AskSessionState"
+        }
+      }
+    },
+    "AskAgentChangedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "agent_id",
+        "job_id"
+      ],
+      "description": "换了 agent 或书：context 清成都是 null，agent_blocked 清成 false。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "agent_changed"
+          ]
+        },
+        "agent_id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "AskTurnStartedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "turn"
+      ],
+      "description": "开始一轮：turn 换成它，notices 清空。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "turn_started"
+          ]
+        },
+        "turn": {
+          "$ref": "#/definitions/AskTurnView"
+        }
+      }
+    },
+    "AskTurnPhaseEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "phase"
+      ],
+      "description": "turn.phase 换掉。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "turn_phase"
+          ]
+        },
+        "phase": {
+          "$ref": "#/definitions/AskTurnPhase"
+        }
+      }
+    },
+    "AskBlockAddedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "index",
+        "block"
+      ],
+      "description": "turn.blocks 最后加一块。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "block_added"
+          ]
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "回答里第几块，从 0 起。"
+        },
+        "block": {
+          "$ref": "#/definitions/AskBlock"
+        }
+      }
+    },
+    "AskBlockDeltaEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "index",
+        "text"
+      ],
+      "description": "第 index 块（正文、思考）的 text 后面接一段。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "block_delta"
+          ]
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "回答里第几块，从 0 起。"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "AskBlockUpdatedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "index",
+        "block"
+      ],
+      "description": "第 index 块整块换成新的。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "block_updated"
+          ]
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "回答里第几块，从 0 起。"
+        },
+        "block": {
+          "$ref": "#/definitions/AskBlock"
+        }
+      }
+    },
+    "AskUsageUpdatedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "usage"
+      ],
+      "description": "turn.usage 整份换。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "usage_updated"
+          ]
+        },
+        "usage": {
+          "type": "object"
+        }
+      }
+    },
+    "AskContextUpdatedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "context"
+      ],
+      "description": "context 整份换。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "context_updated"
+          ]
+        },
+        "context": {
+          "$ref": "#/definitions/AskContextUsage"
+        }
+      }
+    },
+    "AskRequestOpenedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "request"
+      ],
+      "description": "requests 最后加一个。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "request_opened"
+          ]
+        },
+        "request": {
+          "$ref": "#/definitions/AskRequestView"
+        }
+      }
+    },
+    "AskRequestResolvedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "resolution"
+      ],
+      "description": "从 requests 里去掉这一个。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "request_resolved"
+          ]
+        },
+        "resolution": {
+          "$ref": "#/definitions/AskRequestResolution"
+        }
+      }
+    },
+    "AskQueueChangedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "queue",
+        "paused"
+      ],
+      "description": "queue、queue_paused 整份换。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "queue_changed"
+          ]
+        },
+        "queue": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskQueuedPrompt"
+          }
+        },
+        "paused": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AskConfigChangedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "config_options"
+      ],
+      "description": "config_options 整份换。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "config_changed"
+          ]
+        },
+        "config_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskConfigOption"
+          }
+        }
+      }
+    },
+    "AskTurnFinishedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "status",
+        "stop_reason",
+        "error"
+      ],
+      "description": "这一轮结束，库里已经存好：turn.phase 变 null，status、stop_reason、error 换掉，finished_at 是事件的 at。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "turn_finished"
+          ]
+        },
+        "status": {
+          "$ref": "#/definitions/AskTurnStatus"
+        },
+        "stop_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskTurnError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AskAgentBlockedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "blocked"
+      ],
+      "description": "agent_blocked 换掉。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "agent_blocked"
+          ]
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AskNoticeEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "notice"
+      ],
+      "description": "notices 最后加一条，最多留 10 条。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "notice"
+          ]
+        },
+        "notice": {
+          "$ref": "#/definitions/AskNotice"
+        }
+      }
+    },
+    "AskClosedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "at",
+        "type",
+        "reason"
+      ],
+      "description": "会话没了，state 变 closed，流到此为止。",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从 1 起，每次加一。"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339，毫秒。"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "closed"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "closed 用户关的；idle 空闲太久；shutdown 后端停机；deleted 对话删了；failed 后端内部出错。"
+        }
+      }
+    },
+    "AskSessionEvent": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/AskStateChangedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskAgentChangedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskTurnStartedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskTurnPhaseEvent"
+        },
+        {
+          "$ref": "#/definitions/AskBlockAddedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskBlockDeltaEvent"
+        },
+        {
+          "$ref": "#/definitions/AskBlockUpdatedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskUsageUpdatedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskContextUpdatedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskRequestOpenedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskRequestResolvedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskQueueChangedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskConfigChangedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskTurnFinishedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskAgentBlockedEvent"
+        },
+        {
+          "$ref": "#/definitions/AskNoticeEvent"
+        },
+        {
+          "$ref": "#/definitions/AskClosedEvent"
+        }
+      ],
+      "description": "事件流里的一条（SSE 的 data）：event: 和 type 一样，id: 是 seq。seq 连续；每来一条先把快照的 seq 换成它的。block_*、usage_updated、request_opened 时另把 turn.last_activity_at 换成事件的 at。不认识的 type 跳过。"
+    },
+    "AskResetEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq"
+      ],
+      "description": "补不全（落后太多，或 after 比现在还大）：重取快照，从它的 seq 再订阅；流到此为止。没有 id，seq 是现在到第几个。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "reset"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AskEventsQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "description": "GET …/events 的查询参数。",
+      "properties": {
+        "after": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "从第几个事件之后开始，一般是快照的 seq；不给从头。请求头 Last-Event-ID 更大时用它。"
+        }
+      }
+    },
+    "AskSessionConnectionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "credential_ref"
+      ],
+      "description": "自带 agent（retainpdf、retainpdf-pi）用哪条模型：和 ACP 桥的握手同一套字段，密钥只给凭据库里的编号。",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "api_protocol": {
+          "type": "string",
+          "description": "openai（默认）/ openai_responses / anthropic。"
+        },
+        "thinking": {
+          "type": "string"
+        },
+        "credential_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "OpenAskSessionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conversation_id",
+        "agent_id"
+      ],
+      "description": "打开一个对话的会话。",
+      "properties": {
+        "conversation_id": {
+          "type": "string",
+          "description": "/ai/ask-conversations 的编号；不在 404。"
+        },
+        "agent_id": {
+          "type": "string",
+          "description": "/ai/agents 里的 id；不认识 404，本机 agent 过不了闸门 403。"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "阅读页正在读的任务（merged-… 也行）：agent 读的就是这本书；不在 404。"
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskSessionConnectionInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "自带 agent 要给；本机 agent 不看。"
+        },
+        "switch": {
+          "type": "boolean",
+          "description": "已经有活的会话时，换成这里写的 agent、书、模型（会话编号不变，别的窗口收到 agent_changed）；正在答 409 ask_session_busy。不给就原样返回那个活的。"
+        }
+      }
+    },
+    "AskPromptTextBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "一段文字。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "text"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "AskPromptImageBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "mime_type",
+        "data"
+      ],
+      "description": "一张图；不入库。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "image"
+          ]
+        },
+        "mime_type": {
+          "type": "string",
+          "description": "image/png、image/jpeg、image/webp、image/gif。"
+        },
+        "data": {
+          "type": "string",
+          "description": "base64，不带 data: 前缀。"
+        }
+      }
+    },
+    "AskPane": {
+      "type": "string",
+      "enum": [
+        "source",
+        "translated"
+      ],
+      "description": "source 原文栏 / translated 译文栏。"
+    },
+    "AskSelectionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page"
+      ],
+      "description": "结构化出处（请求里的）：这一问问的是哪儿。和 ACP session/prompt 的 _meta.retainpdf.selection 同一个写法。只有 page 必填；编号类字段 1–200 个字母、数字、-_.:；空串当没给。pane 不认识、page 出范围 400；几段字超长截断。",
+      "properties": {
+        "document_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "书（item_files.file_id）。"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "阅读页正在读的任务（merged-… 也行）。"
+        },
+        "translation_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "译文版本编号；读原文、没有版本时 null。"
+        },
+        "pane": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskPane"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "description": "第几页（从 1 起）。"
+        },
+        "item_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "description": "选区落在哪几块（前端按选区换算；后端不碰坐标）。空的、重复的去掉。"
+        },
+        "selected_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "选中的字；超过 4000 字截断。"
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "所在章节；超过 200 字截断。"
+        },
+        "source_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "那一块的原文；超过 8000 字截断。"
+        },
+        "translated_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "那一块的译文；超过 8000 字截断。"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "选区前面几个字（换版本、重翻后重新定位）；超过 200 字截断。"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "选区后面几个字；超过 200 字截断。"
+        }
+      }
+    },
+    "AskPromptInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "client_message_id",
+        "text"
+      ],
+      "description": "提问。出处那几个字段和追加消息（ask-conversations.v1 的 AskConversationMessageInput）一样，跟着问存。",
+      "properties": {
+        "client_message_id": {
+          "type": "string",
+          "description": "幂等号，1–128 字：同一个对话里重发的不会再问，回原来那一问。"
+        },
+        "text": {
+          "type": "string",
+          "description": "用户问的话，存进消息的就是它（最多 50000 字）；只贴了图可以是空的。"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/AskPromptTextBlock"
+              },
+              {
+                "$ref": "#/definitions/AskPromptImageBlock"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "description": "发给 agent 的内容（附的上下文、问题、图），按顺序，最多 20 块；不给就只发 text。之前聊过什么不用带，后端自己带。"
+        },
+        "preamble": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "给不认结构化出处的 agent 看的那段出处；认的、又带了 meta，就不发。"
+        },
+        "meta": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "原样当 ACP 的 _meta 交给 agent：{\"retainpdf\": {\"selection\": …}}。"
+        },
+        "document_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "这一问属于哪本书；不给取 selection.document_id。"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AskSelectionInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extra_selections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskSelectionInput"
+          },
+          "maxItems": 4
+        },
+        "edited_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "改后重问：被改的那条问，要先 POST …/messages/{它}/supersede 作废。"
+        }
+      }
+    },
+    "PromptAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt_id",
+        "state",
+        "duplicate",
+        "user_message_id",
+        "answer_message_id"
+      ],
+      "description": "收下了一问。开始答或排上队是 202；早就交过的 200。",
+      "properties": {
+        "prompt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "撤回用；早就答完、会话里已经没有它的 null。"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "running",
+            "queued",
+            "finished"
+          ],
+          "description": "running 在答；queued 排队；finished 早就答完了（重发的）。"
+        },
+        "duplicate": {
+          "type": "boolean",
+          "description": "这个 client_message_id 以前交过，这次没有再问。"
+        },
+        "user_message_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "还在排队的 null。"
+        },
+        "answer_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "AskSessionCancelView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cancelling"
+      ],
+      "description": "停掉当前这轮。",
+      "properties": {
+        "cancelling": {
+          "type": "boolean",
+          "description": "在停了，结果看 turn_finished；false 是本来就没在答。"
+        }
+      }
+    },
+    "ResumeAskSessionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "description": "可以不带请求体。",
+      "properties": {
+        "fresh": {
+          "type": "boolean",
+          "description": "下一问让 agent 新开会话、带上前文，不接它原来的那个（接不上原来的会话 resume_failed 时用）。"
+        }
+      }
+    },
+    "AnswerAskRequestInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "description": "要许可的给 option_id，或 action: \"cancel\"；反问的给 action（accept 时带 content）。",
+      "properties": {
+        "option_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "accept / decline / cancel。"
+        },
+        "content": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "按 schema 填的表。"
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "窗口自己起的名字，最长 128 字：后答的窗口据此知道是谁答的。"
+        }
+      }
+    },
+    "SetAskConfigInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_id",
+        "value"
+      ],
+      "description": "改一个设置项。",
+      "properties": {
+        "config_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "string",
+            "boolean"
+          ]
+        }
+      }
+    },
+    "AskSessionConfigView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_options"
+      ],
+      "description": "改完以后整份设置项。",
+      "properties": {
+        "config_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AskConfigOption"
+          }
+        }
+      }
+    },
+    "AskSessionClosedView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "closed"
+      ],
+      "description": "关掉了。",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "closed": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

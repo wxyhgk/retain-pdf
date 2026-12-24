@@ -129,6 +129,14 @@ impl ControlSessions {
         self.len() == 0
     }
 
+    /// 测试用：现在唯一的那个令牌。
+    #[cfg(test)]
+    pub fn only_token(&self) -> String {
+        let entries = self.lock();
+        assert_eq!(entries.len(), 1);
+        entries.keys().next().unwrap().clone()
+    }
+
     /// 经这条连接的桥问用户；连接断了、没人回、超时都当没同意。
     pub async fn ask(&self, token: &str, title: String, item_id: String, old_text: String, new_text: String) -> PermissionAnswer {
         let Some(sender) = self.lock().get(token.trim()).map(|entry| entry.asks.clone()) else {

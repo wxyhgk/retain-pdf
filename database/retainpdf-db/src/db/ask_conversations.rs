@@ -64,6 +64,13 @@ pub struct AskConversationMessageRecord {
     pub session_id: Option<String>,
     /// 一问带的另外几处出处（v46，整理过的 JSON 对象，按顺序）；第一处在 `selection`。没有是空数组。
     pub extra_selections: Vec<serde_json::Value>,
+    /// 写完没有（v51）：`streaming` 正在答 / `complete` / `cancelled` 停掉的 / `failed` / `interrupted` 后端停了，答到一半。
+    /// 问、以前的消息、前端自己追加的都是 `complete`。
+    pub status: String,
+    /// 回答的内容按出现的顺序（正文、思考、工具调用、计划……，v51）；没有是 None。
+    pub blocks: Option<serde_json::Value>,
+    /// 没答完的原因 `{reason, message}`（v51）。
+    pub error: Option<serde_json::Value>,
 }
 
 /// 要追加的一条消息（调用方校验过）。`memory_ids`：这条回答里记下的记忆，出处还空着的补上这条消息。
@@ -171,7 +178,7 @@ const CONVERSATION_COLUMNS: &str = "c.conversation_id, c.kind, c.parent_id, c.fo
 
 const MESSAGE_COLUMNS: &str = "message_id, conversation_id, seq, role, text, thought, usage_json, agent_id, side_conversation_id,
      document_id, job_id, version_id, pane, page, selection_json, client_message_id, created_at, superseded_at, edited_from, session_id,
-     extra_selections_json";
+     extra_selections_json, status, blocks_json, error_json";
 
 fn row_to_conversation(row: &rusqlite::Row<'_>) -> rusqlite::Result<AskConversationRecord> {
     Ok(AskConversationRecord {
@@ -221,6 +228,9 @@ fn row_to_message(row: &rusqlite::Row<'_>) -> rusqlite::Result<AskConversationMe
             Some(serde_json::Value::Array(items)) => items,
             _ => Vec::new(),
         },
+        status: row.get(21)?,
+        blocks: json_column(row.get(22)?),
+        error: json_column(row.get(23)?),
     })
 }
 
@@ -234,7 +244,7 @@ pub(crate) fn load_conversation(conn: &Connection, conversation_id: &str) -> Res
         .optional()?)
 }
 
-fn load_message(conn: &Connection, message_id: &str) -> Result<Option<AskConversationMessageRecord>> {
+pub(crate) fn load_message(conn: &Connection, message_id: &str) -> Result<Option<AskConversationMessageRecord>> {
     Ok(conn
         .query_row(
             &format!("SELECT {MESSAGE_COLUMNS} FROM ask_conversation_messages WHERE message_id = ?1"),
@@ -255,12 +265,12 @@ fn is_unique_violation(error: &rusqlite::Error) -> bool {
     matches!(error, rusqlite::Error::SqliteFailure(code, _) if code.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
 }
 
-/// 新消息的排序键（v51）：`<毫秒 13 位>-<一轮的编号>-<轮里第几条 4 位>`，按字符串比就是先后。多设备同步以后各设备按它排出
+/// 新消息的排序键（v52）：`<毫秒 13 位>-<一轮的编号>-<轮里第几条 4 位>`，按字符串比就是先后。多设备同步以后各设备按它排出
 /// 同样的顺序，`seq` 只在本机有效。
 ///
 /// - 毫秒取「现在」和「上一条的毫秒 + 1」里大的：别的设备时钟快，看到它的消息以后再问的照样排在后面。
 /// - 答（`assistant`）接着前面那条问的一轮，共用前两段，所以别的设备的消息插不到问和答中间。问、副对话的结论卡片各起一轮。
-///   以后问先落库、答后落库时，答要接的是它自己那条问（中间可能同步进来别的设备的消息），把那条问的键当 `previous` 传进来。
+///   后端托管的会话（`begin_ask_turn`）在同一个事务里落下问和空的回答，之后只改那条回答的内容，键不变。
 fn next_order_key(role: &str, previous: Option<(&str, &str)>) -> String {
     let parts = previous.and_then(|(role, key)| {
         let (turn, index) = key.rsplit_once('-')?;
@@ -277,7 +287,7 @@ fn next_order_key(role: &str, previous: Option<(&str, &str)>) -> String {
 }
 
 /// 追加一条（在调用方的事务里）：`client_message_id` 已经有了就回原来那条，不再插。书没了（删书和追加撞上）当没有书。
-fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConversationMessage) -> Result<AskConversationMessageRecord> {
+pub(crate) fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConversationMessage) -> Result<AskConversationMessageRecord> {
     if let Some(client_id) = message.client_message_id.as_deref() {
         let existing: Option<String> = conn
             .query_row(
@@ -370,9 +380,11 @@ fn new_main_conversation_id(conn: &Connection, document_id: Option<&str>) -> Res
     Ok(format!("{prefix}{:04}", used + 1))
 }
 
-fn touch(conn: &Connection, conversation_id: &str) -> Result<()> {
+/// 对话用过了。副对话的主对话也算用过：主对话在别的设备上删掉以后，只要还有人在它的副对话里聊，整个都留着。
+pub(crate) fn touch(conn: &Connection, conversation_id: &str) -> Result<()> {
     conn.execute(
-        "UPDATE ask_conversations SET updated_at = ?1 WHERE conversation_id = ?2",
+        "UPDATE ask_conversations SET updated_at = ?1
+         WHERE conversation_id = ?2 OR conversation_id = (SELECT parent_id FROM ask_conversations WHERE conversation_id = ?2)",
         params![now_iso(), conversation_id],
     )?;
     Ok(())

@@ -30,7 +30,7 @@ pub use jobs::stop_owned_workers_after_shutdown;
 pub use server::{run_servers, run_servers_with_shutdown, spawn_servers, RunningServers};
 pub use state::{build_state, AppState};
 #[cfg(test)]
-pub(crate) use state::{AgentLimits, DEFAULT_AGENT_DAILY_PAGES, DEFAULT_AGENT_JOB_MAX_PAGES};
+pub(crate) use state::{build_ask_sessions, AgentLimits, DEFAULT_AGENT_DAILY_PAGES, DEFAULT_AGENT_JOB_MAX_PAGES};
 
 pub fn build_model_requests_api_from_state(
     state: &AppState,

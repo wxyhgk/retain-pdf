@@ -1,4 +1,4 @@
-//! v51 的迁移、触发器和主对话编号。几台设备之间的行为在 `retainpdf-data` 的 `sync/reading_tests.rs`。
+//! v52 的迁移、触发器和主对话编号。几台设备之间的行为在 `retainpdf-data` 的 `sync/reading_tests.rs`。
 
 use rusqlite::{params, Connection};
 

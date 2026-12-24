@@ -44,6 +44,8 @@ const STATE_STATES_READ_AT: &str = "states_read_at";
 const STATE_BASE_PREFIX: &str = "base:";
 /// 已经写进同步文件夹的设备说明(设备号 + 名字),没变就不再写。
 const STATE_DEVICE_WRITTEN: &str = "device_written";
+/// 上次同步时的表结构版本。
+const STATE_SCHEMA: &str = "schema_version";
 /// 一段改动记录最多放多少条。
 const SEGMENT_RECORDS: usize = 200;
 /// 一个文件包大约多大就收尾(单个文件更大时自成一包)。
@@ -245,8 +247,8 @@ fn is_kind_name(kind: &str) -> bool {
 /// 还没结束的:任务在排队或运行。
 /// 不发,结束后会再发;本机这一条还没结束时,收到别的设备的版本也先不覆盖。
 ///
-/// 以后回答边答边存(消息带「进行中」状态)时,在这里加一条 `"ask_message"`:正在答的那条先不发,答完改状态时触发器会再记一次;
-/// 问已经答不答都是完整的,照常发。现在一轮答完才写库,用不着。
+/// 正在答的消息(`streaming`,边答边存)也算:答完、停掉、出错、后端停了答到一半(`interrupted`)都是定稿,改状态时触发器会再记一次。
+/// 问是完整的,照常先发。
 fn in_progress(kind: &str, rows: &SyncRows) -> bool {
     let root = |table: &str, column: &str| {
         rows.get(table)
@@ -264,6 +266,7 @@ fn in_progress(kind: &str, rows: &SyncRows) -> bool {
             let status = if status.is_empty() { root("jobs", "status_json").trim_matches('"').to_string() } else { status };
             !matches!(status.as_str(), "succeeded" | "failed" | "canceled")
         }
+        "ask_message" => root("ask_conversation_messages", "status") == "streaming",
         _ => false,
     }
 }
@@ -556,6 +559,7 @@ impl SyncEngine {
         let result = (|| -> Result<DeviceState> {
             // 先看各设备停用了哪些包(导出时不再往里引用)、整理到了哪一段(读时跳过)。
             let states = self.device_states()?;
+            self.reapply_after_upgrade()?;
             self.db.sync_resolve_missing_refs()?;
             if let Some(joining) = &joining {
                 self.import(&device, &states, &mut hlc, &mut report, Some(joining))?;
@@ -763,7 +767,11 @@ impl SyncEngine {
             return Ok(None);
         }
         let state = self.db.sync_entity_state(&item.kind, &item.key)?;
-        let Some(rows) = self.local_rows(&item.kind, &item.key)? else {
+        let rows = match &state {
+            Some(state) if !state.deleted => self.local_content(&item.kind, &item.key, state)?,
+            _ => self.local_rows(&item.kind, &item.key)?,
+        };
+        let Some(rows) = rows else {
             // 删除:只有别的设备知道它(发过或收到过)才需要告诉它们。消息只跟着对话删,发对话的删除就够了:
             // 别的设备在那之后又接着聊的话,整个对话连同以前的消息一起回来。
             if item.kind == "ask_message" || state.as_ref().map_or(true, |s| s.deleted) {
@@ -786,7 +794,9 @@ impl SyncEngine {
         }
         let live = state.as_ref().filter(|s| !s.deleted);
         let (files, complete) = self.manifest(&item.kind, &item.key, &rows, live.map_or(&[], |s| s.files.as_slice()))?;
-        if live.is_some_and(|s| Some(&s.digest) == digest_of(Some(&rows), &files).ok().as_ref()) {
+        // 对话用过一次就算新的,哪怕这一行一个字没变(时间只记到秒):它得比别处在这之前的删除新。
+        let used = item.kind == "ask_conversation";
+        if !used && live.is_some_and(|s| Some(&s.digest) == digest_of(Some(&rows), &files).ok().as_ref()) {
             return Ok(None);
         }
         let version = match (live, &state) {
@@ -804,10 +814,10 @@ impl SyncEngine {
                     })
                     .map(|(field, _)| field)
                     .collect();
-                if changed.is_empty() && !s.digest.is_empty() {
+                if changed.is_empty() && !s.digest.is_empty() && !used {
                     return Ok(None); // 只是记的大小不一样
                 }
-                if changed.is_empty() {
+                if changed.is_empty() && s.digest.is_empty() {
                     // 加入同步时记的账,原样发出去。
                     Version::new(&item.kind, rows, files, &known, &s.clock)
                 } else {
@@ -937,6 +947,30 @@ impl SyncEngine {
         self.retry_pending(hlc, report, joining)
     }
 
+    /// 升级以后表里多了列:以前收到过、那时没有地方放的(记账里都留着),现在写进去。要在发之前做,不然空着的列会当成本机的改动
+    /// 发出去,盖掉别的设备上的。
+    fn reapply_after_upgrade(&self) -> Result<()> {
+        let version = self.db.sync_schema_version()?.to_string();
+        let last = self.db.sync_state_get(STATE_SCHEMA)?;
+        if last.as_ref() == Some(&version) {
+            return Ok(());
+        }
+        for kind in SYNC_KINDS.iter().filter(|kind| last.is_some() && keeps_deleted_content(kind)) {
+            for key in self.db.sync_settled_keys(kind)? {
+                let (Some(state), Some(rows)) = (self.db.sync_entity_state(kind, &key)?, self.local_rows(kind, &key)?) else { continue };
+                let Some(known) = recorded_content(kind, &state) else { continue };
+                let local = fields(kind, &rows, &[]);
+                if fields(kind, &known.rows, &[]).iter().all(|(field, value)| local.get(field).map_or(true, |own| own == value)) {
+                    continue;
+                }
+                let known = Version::new(kind, known.rows, known.files, &known.clocks, &state.clock);
+                let books = Books::of(Some(&known), false, false)?;
+                self.db.sync_apply_entity(&books.update(kind, &key, &state.clock, false), Some(&self.localized(&known.rows)))?;
+            }
+        }
+        self.db.sync_state_set(STATE_SCHEMA, &version)
+    }
+
     /// 上级删了、跟着没了的内容挪进等待区(见 `retainpdf_db` 的 `sync::local_view`)。
     fn bury_orphans(&self) -> Result<()> {
         for orphan in self.db.sync_orphans()? {
@@ -1060,6 +1094,23 @@ impl SyncEngine {
         Ok(self.db.sync_entity_state(kind, key)?.and_then(|state| recorded_content(kind, &state)))
     }
 
+    /// 本机表里现在的内容,加上记账里有、这个版本的表里没有的列(新版本的设备发来的):接着合并、再发出去时都不能丢。
+    fn local_content(&self, kind: &str, key: &str, state: &SyncEntityState) -> Result<Option<SyncRows>> {
+        let Some(mut rows) = self.local_rows(kind, key)? else { return Ok(None) };
+        if keeps_deleted_content(kind) {
+            let known: SyncRows = serde_json::from_str(&state.base_json).unwrap_or_default();
+            for (table, list) in &mut rows {
+                let (Some(row), Some(known)) = (list.first_mut(), known.get(table).and_then(|list| list.first())) else { continue };
+                for (column, value) in known {
+                    if !row.contains_key(column) {
+                        row.insert(column.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        Ok(Some(rows))
+    }
+
     /// 本机这一份:记过账的照账,从没记过账、正在加入的配上时钟。
     fn local(&self, record: &ChangeRecord, joining: Option<&Joining>) -> Result<Local> {
         let kind = record.kind.as_str();
@@ -1084,7 +1135,7 @@ impl SyncEngine {
             return Ok(Local { content, tombstone: Some(state.clock), files: state.files, ..Local::default() });
         }
         let content = self
-            .local_rows(kind, &record.key)?
+            .local_content(kind, &record.key, &state)?
             .map(|rows| Version::new(kind, rows, entries_of(&state.files), &parse_clocks(&state.clocks_json), &state.clock));
         Ok(Local { content, unsent: state.digest.is_empty(), files: state.files, ..Local::default() })
     }
@@ -1097,6 +1148,10 @@ impl SyncEngine {
             .is_some_and(|rows| in_progress(kind, &rows))
         {
             return Ok(Considered::Parked(format!("{kind} is still running on this device"), None));
+        }
+        // 正在往这个对话(或它的副对话)里答:删掉的话答完就没处存了。答完会改对话,比这次删除新,整个对话留下来。
+        if record.deleted && kind == "ask_conversation" && self.db.sync_is_answering(&record.key)? {
+            return Ok(Considered::Parked("an answer is still being written on this device".into(), None));
         }
         let mut local = self.local(record, joining)?;
         // 本机还有没发出去的改动(这一轮导出之后才改的):下一轮先导出再合并。加入时还没记过账的不等,现在就并。

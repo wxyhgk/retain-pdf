@@ -8,7 +8,7 @@
 use retainpdf_api_base::error::AppError;
 use retainpdf_data::db::{
     AskConversationChanges, AskConversationFilter, AskConversationMessageRecord, AskConversationRecord, AskConversationUpdated,
-    AskConversationDeleted, AskMemoryFilter, AskMemoryRecord, AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, NewAskConversationMessage,
+    AskConversationDeleted, AskMemoryFilter, Db, AskMemoryRecord, AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, NewAskConversationMessage,
     NewAskSideConversation,
 };
 
@@ -149,7 +149,7 @@ fn checked_usage(usage: &Option<serde_json::Value>, index: usize) -> Result<Opti
     }
 }
 
-fn checked_message(message: &AskConversationMessageInput, index: usize) -> Result<NewAskConversationMessage, AppError> {
+pub(crate) fn checked_message(message: &AskConversationMessageInput, index: usize) -> Result<NewAskConversationMessage, AppError> {
     if !matches!(message.role.as_str(), "user" | "assistant") {
         return Err(AppError::bad_request(format!("messages[{index}].role must be user or assistant")));
     }
@@ -260,8 +260,8 @@ fn not_found(conversation_id: &str) -> AppError {
     AppError::not_found(format!("ask conversation not found: {conversation_id}"))
 }
 
-fn conversation_or_404(deps: &LibraryDeps<'_>, conversation_id: &str) -> Result<AskConversationRecord, AppError> {
-    deps.db.get_ask_conversation(conversation_id)?.ok_or_else(|| not_found(conversation_id))
+pub(crate) fn conversation_or_404(db: &Db, conversation_id: &str) -> Result<AskConversationRecord, AppError> {
+    db.get_ask_conversation(conversation_id)?.ok_or_else(|| not_found(conversation_id))
 }
 
 fn document_or_404(deps: &LibraryDeps<'_>, document_id: &str) -> Result<(), AppError> {
@@ -348,7 +348,7 @@ pub fn create_side_ask_conversation_view(
 }
 
 pub fn get_ask_conversation_view(deps: &LibraryDeps<'_>, conversation_id: &str) -> Result<AskConversationRecord, AppError> {
-    conversation_or_404(deps, conversation_id)
+    conversation_or_404(deps.db, conversation_id)
 }
 
 pub fn patch_ask_conversation_view(
@@ -406,7 +406,7 @@ pub fn close_ask_conversation_view(
     }
     let generated = match (given, &payload.summarize_with) {
         (None, Some(connection)) => {
-            let conversation = conversation_or_404(deps, conversation_id)?;
+            let conversation = conversation_or_404(deps.db, conversation_id)?;
             if conversation.kind != "side" {
                 return Err(AppError::bad_request("only side conversations can be closed"));
             }
@@ -430,7 +430,7 @@ pub fn list_ask_messages_view(
     conversation_id: &str,
     query: &ListAskMessagesQuery,
 ) -> Result<AskMessagePageView, AppError> {
-    conversation_or_404(deps, conversation_id)?;
+    conversation_or_404(deps.db, conversation_id)?;
     let limit = query.limit.unwrap_or(DEFAULT_PAGE_LIMIT);
     if !(1..=MAX_PAGE_LIMIT).contains(&limit) {
         return Err(AppError::bad_request(format!("limit must be between 1 and {MAX_PAGE_LIMIT}")));
@@ -470,9 +470,9 @@ pub fn append_ask_messages_view(
         .collect::<Result<Vec<_>, _>>()?;
     match deps.db.append_ask_conversation_messages(conversation_id, &messages, MAX_MESSAGES_PER_CONVERSATION)? {
         AskMessagesAppended::Appended(messages) => Ok(AppendAskMessagesView {
-            conversation: conversation_or_404(deps, conversation_id)?,
+            conversation: conversation_or_404(deps.db, conversation_id)?,
             messages,
-            compaction_due: compaction_due(deps, conversation_id)?,
+            compaction_due: compaction_due(deps.db, conversation_id)?,
         }),
         AskMessagesAppended::NotFound => Err(not_found(conversation_id)),
         AskMessagesAppended::NotOpen => Err(AppError::conflict_because(
@@ -632,29 +632,43 @@ fn history_text(parent: Option<&AskContextParentView>, messages: &[AskConversati
 }
 
 pub fn ask_context_view(deps: &LibraryDeps<'_>, conversation_id: &str, query: &AskContextQuery) -> Result<AskContextView, AppError> {
-    let conversation = conversation_or_404(deps, conversation_id)?;
+    ask_context(deps.db, conversation_id, query)
+}
+
+/// 开新会话的上下文。正在答的那一轮（后端托管的会话：问先落库、回答边答边存）不算前文——agent 正是为了答它才来取的。
+pub(crate) fn ask_context(db: &Db, conversation_id: &str, query: &AskContextQuery) -> Result<AskContextView, AppError> {
+    let conversation = conversation_or_404(db, conversation_id)?;
     let turns = query.recent_turns.unwrap_or(DEFAULT_RECENT_TURNS);
     if !(1..=MAX_RECENT_TURNS).contains(&turns) {
         return Err(AppError::bad_request(format!("recent_turns must be between 1 and {MAX_RECENT_TURNS}")));
     }
     let document_id = checked_id(query.document_id.as_deref(), "document_id")?;
     // 压过的：给生效的那份摘要 + 它之后的最近几轮（被替代的那些不再当前文交出去，原文还在库里）
-    let compaction = latest_compaction(deps, conversation_id)?;
+    let compaction = latest_compaction(db, conversation_id)?;
     let covered = compaction.as_ref().map(|record| record.covers_to_seq).unwrap_or(0);
+    // 正在答的那一轮从它的问起都不算：后面要是有，是答的时候别的设备同步进来的，下一问再带
+    let answering = db.streaming_ask_answers()?.into_iter().filter(|answer| answer.conversation_id == conversation_id).map(|answer| answer.seq - 1).max();
     // 作废的（改过的问和它之后的，v43）不当前文
-    let fetched: Vec<_> = deps
-        .db
-        .list_live_ask_conversation_messages(conversation_id, None, turns * 2)?
-        .into_iter()
-        .filter(|message| message.seq > covered)
-        .collect();
+    let mut fetched = db.list_live_ask_conversation_messages(conversation_id, answering, turns * 2 + 2)?;
+    fetched.retain(|message| message.seq > covered);
+    let before = fetched.len();
+    // 没答出字来的（失败、一开始就停掉的）没有可带的
+    fetched.retain(|message| message.role != "assistant" || !message.text.trim().is_empty());
+    let left_out = (before - fetched.len()) as i64;
+    let extra = fetched.len().saturating_sub(turns as usize * 2);
+    fetched.drain(..extra);
     let messages = recent_messages(fetched, MAX_RECENT_CHARS).0;
-    let omitted_messages = (deps.db.count_live_ask_messages_after(conversation_id, covered)? - messages.len() as i64).max(0);
+    let not_yet = match answering {
+        Some(question) => db.count_live_ask_messages_after(conversation_id, question - 1)?,
+        None => 0,
+    };
+    let omitted_messages =
+        (db.count_live_ask_messages_after(conversation_id, covered)? - not_yet - left_out - messages.len() as i64).max(0);
     // 副对话：带主对话到分叉那条为止的最近几轮
     let parent = match (&conversation.parent_id, &conversation.forked_from_message_id) {
-        (Some(parent_id), Some(fork_id)) => match deps.db.get_ask_conversation_message(fork_id)? {
+        (Some(parent_id), Some(fork_id)) => match db.get_ask_conversation_message(fork_id)? {
             Some(fork) => {
-                let before = deps.db.list_live_ask_conversation_messages(parent_id, Some(fork.seq + 1), turns * 2)?;
+                let before = db.list_live_ask_conversation_messages(parent_id, Some(fork.seq + 1), turns * 2)?;
                 Some(AskContextParentView { conversation_id: parent_id.clone(), messages: recent_messages(before, MAX_RECENT_CHARS / 2).0 })
             }
             None => None,
@@ -662,16 +676,16 @@ pub fn ask_context_view(deps: &LibraryDeps<'_>, conversation_id: &str, query: &A
         _ => None,
     };
     // 「让 AI 使用记忆」关着：不带记忆（已经记下的都留着）
-    let memory_enabled = deps.db.ask_settings()?.memory_enabled;
+    let memory_enabled = db.ask_settings()?.memory_enabled;
     let user = if memory_enabled {
-        deps.db.list_ask_memories(&AskMemoryFilter { scope: Some("user"), limit: 500, ..Default::default() })?
+        db.list_ask_memories(&AskMemoryFilter { scope: Some("user"), limit: 500, ..Default::default() })?
     } else {
         Vec::new()
     };
     let (user, user_omitted) = memories_within(user, MAX_USER_MEMORY_CHARS);
     let (book, book_omitted) = match document_id.as_deref().filter(|_| memory_enabled) {
         Some(document_id) => {
-            let book = deps.db.list_ask_memories(&AskMemoryFilter {
+            let book = db.list_ask_memories(&AskMemoryFilter {
                 scope: Some("book"),
                 document_id: Some(document_id),
                 limit: 500,
@@ -833,6 +847,9 @@ mod tests {
             edited_from: None,
             session_id: None,
             extra_selections: vec![],
+            status: "complete".into(),
+            blocks: None,
+            error: None,
         }
     }
 

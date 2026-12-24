@@ -10,8 +10,8 @@ use super::store::SYNC_FORMAT_VERSION;
 use super::tests::{eager, setup, Device};
 use super::SyncEngine;
 use crate::db::{
-    AskCompactionInserted, AskConversationChanges, AskConversationDeleted, AskConversationFilter, AskMemoryCreated,
-    AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, HighlightCreated, HighlightRect,
+    AskAnswerSave, AskCompactionInserted, AskConversationChanges, AskConversationDeleted, AskConversationFilter, AskMemoryCreated,
+    AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, AskTurnBegun, HighlightCreated, HighlightRect,
     NewAskCompaction, NewAskConversationMessage, NewAskMemory, NewAskSideConversation, NewHighlight, NewNote, NoteChanges,
     NoteCreated, NotePoint,
 };
@@ -176,6 +176,7 @@ fn reading(device: &Device) -> Vec<String> {
          FROM ask_conversations",
         "SELECT 'message ' || conversation_id || '|' || printf('%05d', seq) || '|' || message_id || '|' || role || '|' || text
              || '|' || COALESCE(superseded_at, '') || '|' || COALESCE(document_id, '') || '|' || COALESCE(side_conversation_id, '')
+             || '|' || status || '|' || COALESCE(blocks_json, '') || '|' || COALESCE(error_json, '')
          FROM ask_conversation_messages",
         "SELECT 'memory ' || memory_id || '|' || status || '|' || text || '|' || COALESCE(superseded_by, '') || '|' || COALESCE(deleted_at, '')
              || '|' || COALESCE(source_message_id, '')
@@ -608,6 +609,28 @@ fn a_deleted_conversation_comes_back_whole_only_if_it_was_used_after_the_delete(
     }
 }
 
+/// 时间只记到秒:同一秒里先发出去、别处删掉、又接着聊,对话那一行一个字没变,也要算在删除之后用过。
+#[test]
+fn a_conversation_used_again_within_the_same_second_still_outlives_the_delete() {
+    let (base, _folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let main = a.main_of(None);
+    a.ask(&main, None, "1");
+    settle(&[a, b]);
+    a.archive(&main);
+    a.delete_conversation(&main);
+    pause();
+    let same_second = b.text("SELECT updated_at FROM ask_conversations WHERE conversation_id = ?1", &main).unwrap();
+    b.ask(&main, None, "2");
+    b.conn().execute("UPDATE ask_conversations SET updated_at = ?1", params![same_second]).unwrap();
+    settle(&[a, b]);
+    for device in [a, b] {
+        assert_eq!(device.texts(&main), ["1?", "1!", "2?", "2!"]);
+    }
+    assert_same(&[a, b], "same second");
+    fs::remove_dir_all(base).unwrap();
+}
+
 /// 只删副对话,主对话和它的结论卡片留着。
 #[test]
 fn deleting_a_side_conversation_leaves_its_card() {
@@ -670,11 +693,226 @@ impl Device {
 fn folder_text(folder: &Path) -> String {
     let mut out = String::new();
     for device in fs::read_dir(folder.join("devices")).unwrap() {
-        for segment in fs::read_dir(device.unwrap().path().join("changes")).unwrap() {
+        for segment in fs::read_dir(device.unwrap().path().join("changes")).into_iter().flatten() {
             out.push_str(&fs::read_to_string(segment.unwrap().path()).unwrap());
         }
     }
     out
+}
+
+// ---------------------------------------------------------------- 后端托管的会话:问先落库,回答边答边存
+
+impl Device {
+    /// 开始一轮,返回(问, 回答)的编号。回答是 `streaming`。
+    fn begin(&self, conversation: &str, text: &str) -> (String, String) {
+        let question = NewAskConversationMessage { role: "user".into(), text: format!("{text}?"), ..Default::default() };
+        match self.db.begin_ask_turn(conversation, "agent", &question, 1000).unwrap() {
+            AskTurnBegun::Begun { user, answer, .. } => (user.message_id, answer.message_id),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn save(&self, answer: &str, text: &str, status: &str) -> bool {
+        let save = AskAnswerSave {
+            text: text.into(),
+            status: status.into(),
+            blocks: Some(serde_json::json!([{"type": "text", "text": text}])),
+            error: (status != "complete" && status != "streaming").then(|| serde_json::json!({"reason": status, "message": "没答完"})),
+            session_id: Some("s-local".into()),
+            ..Default::default()
+        };
+        self.db.save_ask_answer(answer, &save).unwrap()
+    }
+
+    fn message(&self, id: &str) -> Option<crate::db::AskConversationMessageRecord> {
+        self.db.get_ask_conversation_message(id).unwrap()
+    }
+}
+
+/// 问先发;正在答的不发;答完、停掉、出错、后端停了答到一半都是定稿,连状态、内容块、原因一起发。
+#[test]
+fn an_answer_is_sent_once_it_is_settled_with_its_status_blocks_and_error() {
+    let (base, folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let main = a.main_of(None);
+    for status in ["complete", "cancelled", "failed", "interrupted"] {
+        let (question, answer) = a.begin(&main, status);
+        assert!(a.save(&answer, "答到", "streaming"));
+        settle(&[a, b]);
+        assert!(b.message(&question).is_some(), "the question goes first");
+        assert!(b.message(&answer).is_none(), "half an answer is not sent");
+        assert!(!folder_text(&folder).contains("答到\""));
+        // b 看到了问、还没看到答就接着问
+        b.ask(&main, None, &format!("{status} meanwhile"));
+        assert!(a.save(&answer, &format!("{status}!"), status));
+        settle(&[a, b]);
+        let (ours, theirs) = (a.message(&answer).unwrap(), b.message(&answer).unwrap());
+        assert_eq!((theirs.status.as_str(), &theirs.blocks, &theirs.error), (status, &ours.blocks, &ours.error));
+        assert_eq!(theirs.session_id, None);
+        assert_eq!(theirs.seq, b.message(&question).unwrap().seq + 1, "the answer follows its question");
+    }
+    assert_same(&[a, b], "settled answers");
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 正在答的时候,别的设备的消息插进来、把对话归档、把对话删掉:这边照样答完、存好、发出去;归档的还能接着问。
+#[test]
+fn an_answer_in_progress_survives_whatever_other_devices_do_to_the_conversation() {
+    for what in ["insert", "archive", "delete", "delete main of a side"] {
+        let (base, _folder, devices) = with_book(&["a", "b"]);
+        let (a, b) = (&devices[0], &devices[1]);
+        let main = a.main_of(Some(BOOK));
+        a.ask(&main, Some(BOOK), "1");
+        let conversation = if what == "delete main of a side" {
+            let new = NewAskSideConversation { parent_id: &main, forked_from_message_id: None, title: "", document_id: None };
+            let AskSideCreated::Created(side) = a.db.create_side_ask_conversation(&new).unwrap() else { panic!("side") };
+            side.conversation_id
+        } else {
+            main.clone()
+        };
+        settle(&[a, b]);
+        if what == "insert" {
+            b.ask(&main, Some(BOOK), "from b");
+        }
+        pause();
+        let (question, answer) = a.begin(&conversation, "2");
+        assert!(a.save(&answer, "答到", "streaming"));
+        a.sync();
+        pause();
+        match what {
+            "insert" => {}
+            "archive" => b.archive(&main),
+            _ => {
+                b.archive(&main);
+                b.delete_conversation(&main);
+            }
+        }
+        for device in [b, a, b, a] {
+            device.sync();
+        }
+        assert!(a.save(&answer, "还在答", "streaming"), "{what}");
+        assert!(a.save(&answer, "2!", "complete"), "{what}");
+        settle(&[a, b]);
+        for device in [a, b] {
+            assert_eq!(device.message(&question).unwrap().seq + 1, device.message(&answer).unwrap().seq, "{what}");
+            assert_eq!(device.message(&answer).unwrap().text, "2!", "{what}");
+        }
+        match what {
+            "insert" => assert_eq!(a.texts(&main), ["1?", "1!", "from b?", "from b!", "2?", "2!"]),
+            "archive" => {
+                assert_eq!(b.db.get_ask_conversation(&main).unwrap().unwrap().status, "archived");
+                let (_, more) = a.begin(&main, "3");
+                assert!(a.save(&more, "3!", "complete"));
+                settle(&[a, b]);
+                // 用户自己在这台设备上归档的照旧不收
+                b.archive(&main);
+                let refused = b.db.begin_ask_turn(&main, "agent", &NewAskConversationMessage { role: "user".into(), ..Default::default() }, 10);
+                assert!(matches!(refused.unwrap(), AskTurnBegun::NotOpen));
+                settle(&[b, a]);
+            }
+            _ => assert_eq!(a.texts(&main)[..2], ["1?", "1!"], "{what}: 整个对话回来"),
+        }
+        assert_same(&[a, b], what);
+        fs::remove_dir_all(base).unwrap();
+    }
+}
+
+/// agent 会话、进程只在本机。收到别的设备的消息、别处作废了问,本机记着的会话就没听全。
+#[test]
+fn agent_sessions_stay_here_and_go_stale_when_messages_arrive() {
+    let (base, folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let main = a.main_of(None);
+    // 问一轮、答完、记下 agent 听到了哪儿;返回开始时能不能接着用原来的会话
+    let turn = |device: &Device, text: &str| -> bool {
+        let question = NewAskConversationMessage { role: "user".into(), text: format!("{text}?"), ..Default::default() };
+        let AskTurnBegun::Begun { answer, heard, .. } = device.db.begin_ask_turn(&main, "agent", &question, 1000).unwrap() else { panic!() };
+        let current = device.db.ask_agent_session_is_current(&main, "agent", &heard.before).unwrap();
+        device.db.remember_ask_agent_session(&main, "agent", Some("agent-session-1"), &heard.after).unwrap();
+        assert!(device.save(&answer.message_id, &format!("{text}!"), "complete"));
+        current
+    };
+    assert!(!turn(a, "1"));
+    assert!(turn(a, "2"));
+    settle(&[a, b]);
+    assert_eq!(b.count("SELECT COUNT(*) FROM ask_agent_sessions"), 0);
+    assert!(!folder_text(&folder).contains("agent-session-1"));
+    assert!(turn(a, "3"), "同步本身不影响");
+    // b 离线问的(没看到 3)插在中间:a 的会话里没有它
+    b.ask(&main, None, "from b");
+    pause();
+    assert!(turn(a, "4"));
+    settle(&[b, a]);
+    assert!(!turn(a, "5"));
+    assert!(turn(a, "6"));
+    settle(&[a, b]);
+    // b 把一条旧的问作废了:a 的会话还记得它
+    let last = a.db.list_ask_conversation_messages(&main, None, 2).unwrap()[0].message_id.clone();
+    b.db.supersede_ask_messages_from(&main, &last).unwrap();
+    settle(&[b, a]);
+    assert!(!turn(a, "7"));
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 对方的版本没有这几列:它发来的不会把本机的清空;它改过再发回来,别处的还在;它升级以后,以前收到的补上,不会用空的盖掉别处的。
+#[test]
+fn columns_the_other_version_does_not_have_are_not_lost() {
+    let (base, _folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let main = a.main_of(None);
+    b.sync();
+    for column in ["blocks_json", "error_json"] {
+        b.conn().execute_batch(&format!("ALTER TABLE ask_conversation_messages DROP COLUMN {column}")).unwrap();
+    }
+    let (question, answer) = a.begin(&main, "1");
+    assert!(a.save(&answer, "1!", "failed"));
+    let sent = a.message(&answer).unwrap();
+    settle(&[a, b]);
+    let superseded = "UPDATE ask_conversation_messages SET superseded_at = '2026-12-24T00:00:00Z' WHERE message_id = ?1";
+    b.conn().execute(superseded, params![answer]).unwrap();
+    settle(&[b, a]);
+    let back = a.message(&answer).unwrap();
+    assert!(back.superseded_at.is_some());
+    assert_eq!((back.blocks, back.error), (sent.blocks.clone(), sent.error.clone()));
+
+    // b 升级:列回来了,是空的
+    for column in ["blocks_json", "error_json"] {
+        b.conn().execute_batch(&format!("ALTER TABLE ask_conversation_messages ADD COLUMN {column} TEXT")).unwrap();
+    }
+    b.db.sync_state_set("schema_version", "50").unwrap();
+    settle(&[b, a]);
+    b.conn().execute("UPDATE ask_conversation_messages SET superseded_at = '2026-12-25T00:00:00Z' WHERE message_id = ?1", params![answer]).unwrap();
+    settle(&[b, a]);
+    for device in [a, b] {
+        let message = device.message(&answer).unwrap();
+        assert_eq!((message.blocks, message.error), (sent.blocks.clone(), sent.error.clone()));
+        assert_eq!(message.superseded_at.as_deref(), Some("2026-12-25T00:00:00Z"));
+        assert!(device.message(&question).is_some());
+    }
+    assert_same(&[a, b], "columns");
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 备份的那一刻正在答:恢复出来的半截算没答完,不盖掉别的设备上答完的那份。
+#[test]
+fn a_restored_half_answer_does_not_replace_the_finished_one() {
+    let (base, _folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let main = a.main_of(None);
+    let (_, answer) = a.begin(&main, "1");
+    assert!(a.save(&answer, "答到", "streaming"));
+    let backup = a.db.create_backup(crate::db::backup::KIND_MANUAL).unwrap();
+    assert!(a.save(&answer, "1!", "complete"));
+    settle(&[a, b]);
+    assert_eq!(a.db.restore_backup(&backup.id).unwrap(), Ok(()));
+    assert_eq!(a.message(&answer).unwrap().status, "interrupted");
+    settle(&[a, b]);
+    for device in [a, b] {
+        let message = device.message(&answer).unwrap();
+        assert_eq!((message.text.as_str(), message.status.as_str()), ("1!", "complete"));
+    }
+    assert_same(&[a, b], "restored half answer");
+    fs::remove_dir_all(base).unwrap();
 }
 
 // ---------------------------------------------------------------- 记忆
@@ -903,7 +1141,7 @@ fn changes_from_several_devices_waiting_for_the_same_note_are_all_kept() {
 fn take_out(folder: &Path, kind: &str) -> Vec<(std::path::PathBuf, String)> {
     let mut taken = Vec::new();
     for device in fs::read_dir(folder.join("devices")).unwrap() {
-        for segment in fs::read_dir(device.unwrap().path().join("changes")).unwrap() {
+        for segment in fs::read_dir(device.unwrap().path().join("changes")).into_iter().flatten() {
             let path = segment.unwrap().path();
             let before = fs::read_to_string(&path).unwrap();
             let mut lines: Vec<&str> = before.lines().filter(|line| !line.contains(&format!("\"kind\":\"{kind}\""))).collect();
@@ -1066,6 +1304,14 @@ fn reading_content_converges_whatever_happens() {
                 pause();
             }
         }
+        for device in &devices {
+            // 答到一半的都答完(后端停了再起来时也会定下来)
+            let mut unfinished = device.db.streaming_ask_answers().unwrap();
+            for answer in unfinished.drain(..) {
+                let question = device.db.list_ask_conversation_messages(&answer.conversation_id, Some(answer.seq), 1).unwrap()[0].text.clone();
+                assert!(device.save(&answer.message_id, &question.replace('?', "!"), "interrupted"));
+            }
+        }
         let late = Device::new(&base, "late", &folder);
         let mut all: Vec<&Device> = devices.iter().collect();
         all.push(&late);
@@ -1086,7 +1332,7 @@ fn random_step(device: &Device, rng: &mut fastrand::Rng, step: usize) {
     const NOTES: &str = "SELECT item_id FROM library_items WHERE item_type = 'note' AND deleted_at IS NULL ORDER BY 1";
     const OPEN: &str = "SELECT conversation_id FROM ask_conversations WHERE status = 'open' ORDER BY 1";
     let book = pick(rng, device, "SELECT file_id FROM item_files ORDER BY 1");
-    match rng.u8(..22) {
+    match rng.u8(..24) {
         0 | 1 if book.is_some() => {
             device.note(&book.unwrap(), &format!("n{step}"));
         }
@@ -1136,7 +1382,11 @@ fn random_step(device: &Device, rng: &mut fastrand::Rng, step: usize) {
             }
         }
         13 => {
-            if let Some(id) = pick(rng, device, "SELECT conversation_id FROM ask_conversations WHERE kind = 'side' OR status = 'archived' ORDER BY 1") {
+            // 正在答的不删:用户在本机删掉它,没答完的那条就是没了,别处剩一条没有回答的问
+            const DELETABLE: &str = "SELECT conversation_id FROM ask_conversations c WHERE (kind = 'side' OR status = 'archived')
+                AND NOT EXISTS (SELECT 1 FROM ask_conversation_messages m JOIN ask_conversations o ON o.conversation_id = m.conversation_id
+                    WHERE m.status = 'streaming' AND (o.conversation_id = c.conversation_id OR o.parent_id = c.conversation_id)) ORDER BY 1";
+            if let Some(id) = pick(rng, device, DELETABLE) {
                 device.delete_conversation(&id);
             }
         }
@@ -1159,6 +1409,23 @@ fn random_step(device: &Device, rng: &mut fastrand::Rng, step: usize) {
             }
         }
         17 if step % 5 == 0 && device.count("SELECT COUNT(*) FROM item_files") > 1 => device.remove_book(OTHER_BOOK),
+        19 => {
+            // 后端托管的会话:有正在答的就答完它,没有就开始一轮
+            match pick(rng, device, "SELECT message_id FROM ask_conversation_messages WHERE status = 'streaming' ORDER BY 1") {
+                Some(answer) => {
+                    let question = device
+                        .text("SELECT q.text FROM ask_conversation_messages a JOIN ask_conversation_messages q
+                                   ON q.conversation_id = a.conversation_id AND q.seq = a.seq - 1 WHERE a.message_id = ?1", &answer)
+                        .unwrap();
+                    assert!(device.save(&answer, &question.replace('?', "!"), ["complete", "interrupted"][rng.usize(..2)]));
+                }
+                None => {
+                    if let Some(id) = pick(rng, device, OPEN) {
+                        device.begin(&id, &format!("live{step}"));
+                    }
+                }
+            }
+        }
         18 if device.count("SELECT COUNT(*) FROM item_files") == 1 => device.shelf(OTHER_BOOK),
         _ => {
             device.sync();

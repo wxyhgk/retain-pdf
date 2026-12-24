@@ -8,6 +8,7 @@ const EXPECTED_DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const EXPECTED_SCHEMAS = [
   "ai-agents.v1.schema.json",
   "ask-conversations.v1.schema.json",
+  "ask-sessions.v1.schema.json",
   "ask-threads.v1.schema.json",
   "auth-session.v1.schema.json",
   "create-job.v1.schema.json",
