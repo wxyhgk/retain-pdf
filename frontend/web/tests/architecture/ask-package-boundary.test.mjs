@@ -8,7 +8,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -84,6 +84,7 @@ test("提问窗包里自己写的文件不超过 380 行（照搬的 src/ui/ 不
 // 就把窗口里几千个节点重算一遍，滚动一下卡 1–2 秒（贴右边时整页重排，最长一帧 5 秒）。拿掉以后 ~80ms。
 test("打出来的 CSS（dist/css/ 每一份）里没有「:has() 祖先下面所有元素」这种规则（翻书时会把提问窗整棵树重算）", () => {
   const cssDir = fileURLToPath(new URL("../../dist/css/", import.meta.url));
+  assert.ok(existsSync(cssDir), "dist/css 还没构建 —— 先跑 `npm run build:web`");
   const bad = readdirSync(cssDir).filter((name) => name.endsWith(".css")).flatMap((name) => {
     const css = readFileSync(join(cssDir, name), "utf8");
     return [...css.matchAll(/[^{}]*:has\([^{}]*\)\s*\*\)?[^{}]*\{/g)].map((match) => `${name}: ${match[0].trim().slice(0, 140)}`);

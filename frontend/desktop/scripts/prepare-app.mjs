@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { spawnSync } from "child_process";
+import { execFileSync, spawnSync } from "child_process";
 import { fileURLToPath } from "url";
 import {
   pruneBundledMacPythonRuntime,
@@ -615,7 +615,6 @@ const desktopFrontendRuntimeEntries = new Set([
   "index.html",
   "detail.html",
   "reader.html",
-  "styles.css",
   "dist",
   "src",
   "decor",
@@ -705,6 +704,9 @@ function rewriteDesktopFrontendRuntimeImports() {
 }
 
 rewriteDesktopFrontendRuntimeImports();
+
+// 仓库里的 HTML 不带 ?v=，写在拷出来的这份上：应用更新后内置浏览器不会拿旧的 JS、CSS。
+execFileSync(process.execPath, [path.join(frontendRoot, "scripts", "stamp-cache-version.mjs"), outputFrontendRoot], { stdio: "inherit" });
 
 const desktopRuntimeConfig = `window.__FRONT_RUNTIME_CONFIG__ = {
   apiBase: "http://127.0.0.1:41000",
