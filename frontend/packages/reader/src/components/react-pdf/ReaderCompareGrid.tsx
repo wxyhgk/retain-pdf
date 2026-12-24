@@ -1,6 +1,8 @@
 import { useCallback, useState, useSyncExternalStore, type ReactElement } from "react";
 import type { ReactNode } from "react";
-import { PdfDocumentPane } from "../../pdf/PdfDocumentPane.js";
+import { Button } from "@retainpdf/ui";
+import { PdfDocumentPane, type ReaderMissingPart } from "../../pdf/PdfDocumentPane.js";
+import type { ReaderPaneId } from "../../pdf/reader-dom-contract.js";
 import type { ProtectedPdfFile } from "../../pdf/useProtectedPdfFile.js";
 import type { PageRowHeights } from "../../pdf/usePageRowSync.js";
 import { READER_ZOOM_DEFAULT } from "../../pdf/reader-zoom.js";
@@ -240,7 +242,16 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
   // 对照时两栏横向一起滚（滚一栏另一栏跟着），两边看的始终是同一块。
   usePaneHorizontalSync(shellEl, presentation.compareMode);
 
+  // 大 PDF 有几段没取到：两栏合成一条提示，「重试」一起补取；没露出来的那栏不提。
+  const [missingParts, setMissingParts] = useState<Partial<Record<ReaderPaneId, ReaderMissingPart | null>>>({});
+  const onMissingPart = useCallback((pane: ReaderPaneId, missing: ReaderMissingPart | null) => {
+    setMissingParts((parts) => ({ ...parts, [pane]: missing }));
+  }, []);
+  const missing = [presentation.showSource && missingParts.source, presentation.showTranslated && missingParts.translated]
+    .filter((part): part is ReaderMissingPart => Boolean(part));
+
   return (
+    <>
     <div
       ref={bindShell}
       className={READER_SCROLL_SHELL_CLASS}
@@ -274,6 +285,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             // 「对比版本」把左栏换成另一份译文时不读它的书签。
             onOutline={compareVersion ? undefined : onPdfOutline}
             onDocument={compareVersion ? undefined : onPdfDocument}
+            onMissingPart={onMissingPart}
             activeRegion={activeRegion}
             regions={compareVersion?.regions ?? regions}
             readerMetadata={readerMetadata}
@@ -321,6 +333,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             // 译文栏挂的是原文 PDF 时，书签、放大查看不拿它当译文 PDF。
             onOutline={translatedLayout ? undefined : onPdfOutline}
             onDocument={translatedLayout ? undefined : onPdfDocument}
+            onMissingPart={onMissingPart}
             activeRegion={activeRegion}
             regions={regions}
             readerMetadata={readerMetadata}
@@ -336,5 +349,12 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
       <ReaderPaneScrollbars shellEl={shellEl} />
       {compareVersion ? <VersionWatermarks shellEl={shellEl} left={compareVersion.left} right={compareVersion.right} /> : null}
     </div>
+    {missing.length ? (
+      <div className="reader-pdf-missing" role="alert">
+        <span>{missing.every((part) => part.opened) ? "这本书有一部分没读到，有的页会是空的" : "这本书没读到，可能是连接断了"}</span>
+        <Button variant="ghost" size="sm" onClick={() => missing.forEach((part) => part.retry())}>重试</Button>
+      </div>
+    ) : null}
+    </>
   );
 }

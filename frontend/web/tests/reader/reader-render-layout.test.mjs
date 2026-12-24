@@ -222,7 +222,7 @@ test("接口地址补全、底图用书页同一份 pdf.js（2026-11-28 实测�
   const bg = read("src/pdf/layout-background.ts");
   assert.match(bg, /import \{ pdfjs \} from "react-pdf";/);
   assert.match(bg, /loadProtectedPdfFile\(resolveResourceUrl\(url\), undefined, \{ signal \}\)/);
-  assert.match(bg, /range: createPdfRangeTransport\(file\.ranged\)/, "大底图没按段取");
+  assert.match(bg, /range: createPdfRangeTransport\(file\.ranged, \{ onFailure:/, "大底图没按段取");
   assert.doesNotMatch(read("src/extensions/builtin/html-page.tsx"), /loadPdfDocument/, "又用回另一份 pdf.js");
 });
 

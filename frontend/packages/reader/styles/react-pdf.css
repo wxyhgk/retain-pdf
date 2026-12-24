@@ -612,6 +612,27 @@
   color: transparent !important;
 }
 
+/* 大 PDF 有一段没取到：浮在书页上方一条，带「重试」（PdfDocumentPane）。 */
+.reader-pdf-missing {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  padding: 4px 6px 4px 14px;
+  border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink, #171719) 9%, transparent)));
+  border-radius: var(--reader-chrome-radius, var(--shape-radius-control, 999px));
+  color: var(--ink, #171719);
+  background: var(--paper, #fff);
+  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, 0 10px 28px color-mix(in srgb, var(--shadow-color, #111) 9%, transparent)));
+  font-size: var(--ui-text-sm);
+}
+
 .reader-react-pdf-empty,
 .reader-react-pdf-loading {
   display: grid;

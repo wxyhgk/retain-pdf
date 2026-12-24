@@ -465,9 +465,57 @@ test("大 PDF（RANGED_PDF_MIN_BYTES 以上、认 Range）不整份下：看了�
 
 test("按段取的大 PDF 交给 pdf.js：每次挂载新建 transport；只取要的页，不在后台取完", () => {
   const pane = readFileSync(new URL("../../../../frontend/packages/reader/src/pdf/PdfDocumentPane.tsx", import.meta.url), "utf8");
-  assert.match(pane, /if \("ranged" in own\) return \{ range: createPdfRangeTransport\(own\.ranged\) \};/);
+  assert.match(pane, /createPdfRangeTransport\(own\.ranged, \{\s*onFailure: \(\) => setRangeFailure\(/, "取不到时没告诉界面");
+  assert.match(pane, /setRangeFailure\(null\); missingPart\.retry\(\); \}/, "「重试」没去补取");
   assert.match(pane, /disableAutoFetch: true,/);
   assert.match(pane, /rangeChunkSize: READER_PDF_RANGE_CHUNK,/);
+});
+
+test("大 PDF 有一段取不到：自己再试，几次都不行只报一次；重试只补没取到的那几段；文档关掉就不再试、不再报", async () => {
+  const { createPdfRangeTransport } = await import("../../../packages/reader/src/pdf/pdf-range-transport.ts");
+  // 等到条件成立，不靠固定的等待时间：机器忙的时候定时器会晚很多。
+  const until = async (check) => {
+    for (let i = 0; i < 2000 && !check(); i += 1) await new Promise((done) => setTimeout(done, 5));
+    assert.ok(check(), "等不到");
+  };
+  const make = (fetchRange, retryDelays = [1, 1]) => {
+    const failures = [];
+    const received = [];
+    const transport = createPdfRangeTransport({ url: "x", length: 100, fetchRange }, { onFailure: (error) => failures.push(error.message), retryDelays });
+    transport.addRangeListener((begin) => received.push(begin));
+    return { transport, failures, received };
+  };
+
+  let flaky = 0;
+  const once = make(async () => { flaky += 1; if (flaky < 3) throw new Error("断了"); return new Uint8Array(1); });
+  once.transport.requestDataRange(0, 10);
+  await until(() => once.received.length === 1);
+  assert.deepEqual([once.received, once.failures, flaky], [[0], [], 3], "抖一下自己好了，不打扰用户");
+
+  let down = true;
+  const calls = [];
+  const lost = make(async (begin) => { calls.push(begin); if (down && begin !== 20) throw new Error("断了"); return new Uint8Array(1); });
+  for (const begin of [0, 10, 20]) lost.transport.requestDataRange(begin, begin + 10);
+  await until(() => calls.filter((begin) => begin !== 20).length === 6 && lost.failures.length === 1 && lost.received.length === 1);
+  assert.deepEqual([lost.received, lost.failures], [[20], ["断了"]], "两段都没取到也只报一次");
+  calls.length = 0;
+  lost.transport.retry();
+  await until(() => calls.length === 6 && lost.failures.length === 2);
+  assert.equal(lost.failures.length, 2, "重试后还不行要再报");
+  down = false;
+  calls.length = 0;
+  lost.transport.retry();
+  await until(() => lost.received.length === 3);
+  assert.deepEqual([calls, lost.received], [[0, 10], [20, 0, 10]], "只补没取到的");
+
+  let closedTries = 0;
+  const closed = make(async () => { closedTries += 1; throw new Error("断了"); }, [10, 10]);
+  closed.transport.requestDataRange(0, 10);
+  closed.transport.abort();
+  await until(() => closedTries >= 1);
+  await new Promise((done) => setTimeout(done, 60));
+  assert.equal(closedTries, 1, "关掉以后还在试");
+  assert.deepEqual(closed.failures, []);
 });
 
 test("loadProtectedPdfFile throws on non-ok response", async () => {

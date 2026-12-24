@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronDown, ChevronUp, History } from "lucide-react";
 import { Button, IconButton, Input, Textarea } from "@retainpdf/ui";
 import type { ReaderRegion } from "../shared/data/reader-regions.js";
+import { isComposingKey } from "../shared/composing-key.js";
 import { editableBlockIds, inlineEditLayout, revisionTime } from "../shared/data/block-edit.js";
 import type { ReaderBlockEdit } from "../hooks/use-reader-block-edit.js";
 import { useBlockEditor } from "../components/react-pdf/use-block-editor.js";
@@ -187,6 +188,7 @@ export function ReaderInlineBlockEditor({
             disabled={busy || Boolean(blocked) || !loaded}
             onChange={(event) => editor.setReason(event.target.value)}
             onKeyDown={(event) => {
+              if (isComposingKey(event.nativeEvent)) return;
               if (event.key === "Enter") {
                 event.preventDefault();
                 if (!unchanged) void save();

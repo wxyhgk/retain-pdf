@@ -10,6 +10,7 @@
 - [服务端工程审查（2026-10 起）](./backend-review/README.md)
 - [翻译拆包记录（2026-10 起）](./translation-package/README.md)
 - [前端迁移计划与审计](./frontend-migration/README.md)
+- [前端工程方式整理（2026-12 起）](./frontend-engineering/README.md)
 - [前端请求函数生成（2026-10 起）](./api-client-codegen/README.md)
 - [桌面壳主进程用 Cordis 试点（2026-10）](./desktop-cordis-pilot/README.md)
 - [笔记、知识库、翻译一体化设想（2026-10，未开工）](./studio-workbench/README.md)

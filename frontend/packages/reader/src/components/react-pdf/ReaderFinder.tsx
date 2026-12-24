@@ -11,6 +11,7 @@ import { BAR_ICON } from "./bar-icon.js";
 import { Button, Input } from "@retainpdf/ui";
 
 import { searchReaderRegions, stepFindHit } from "../../shared/content/reader-find.js";
+import { isComposingKey } from "../../shared/composing-key.js";
 import { useReaderContext } from "./reader-context.js";
 
 export type ReaderFinderTab = "search" | "bookmarks" | "visited" | "issues";
@@ -172,7 +173,9 @@ export function ReaderFinder({
               value={query}
               onChange={(event) => onQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") {
+                if (isComposingKey(event.nativeEvent)) {
+                  // 输入法在选字：回车、Esc 是给它的，不跳、不收。
+                } else if (event.key === "Enter") {
                   event.preventDefault();
                   goTo(stepFindHit(active, hits.length, event.shiftKey));
                 } else if (event.key === "Escape") {
