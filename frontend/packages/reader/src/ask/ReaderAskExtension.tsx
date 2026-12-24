@@ -78,8 +78,8 @@ function ReaderAskExtension(): ReactElement | null {
     pageLayer: marks.length || notes.notes.length || notes.draft || citationFlash
       ? ({ page, width, height, pane }) => (
         <>
-          {/* 点了回答里的出处角标：原文栏那一页上那几句亮几秒。 */}
-          {pane === "source" ? <ReaderCitationFlash flash={citationFlash} page={page} width={width} height={height} /> : null}
+          {/* 点了回答里的出处角标：原文栏那一页上那几句亮几秒（只看译文时是译文栏整段）。 */}
+          <ReaderCitationFlash flash={citationFlash} page={page} pane={pane} width={width} height={height} />
           {marks.length ? <ReaderAskMarks marks={marks} page={page} height={height} onOpen={onMark} /> : null}
           {hasNotes ? <ReaderNotePins notes={notes} page={page} height={height} onBack={backToConversation} onCite={openCitation} pane={pane} single={api.visibleMode !== "compare"} /> : null}
         </>

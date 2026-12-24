@@ -19,6 +19,8 @@ from __future__ import annotations
 import re
 
 from retainpdf_translation_agent.checks import check_block
+from retainpdf_translation_agent.checks import meaning_flags
+from retainpdf_translation_agent.checks import short_outliers
 from retainpdf_translation_agent.checks import status_of
 from retainpdf_translation_agent.checks import style_signals
 from retainpdf_translation_agent.context import context_terms
@@ -120,6 +122,22 @@ def reviewable(page: PageInput, results: dict[str, BlockResult]) -> list:
         ):
             out.append(block)
     return out
+
+
+def page_flags(page: PageInput, results: dict[str, BlockResult]) -> dict[str, list[str]]:
+    """逐页审校的意思闸门：程序逐块对照原文标出可疑处（推测、否定、句子、问句、数字个数对不上，译文比同页别的块短不少），
+    随块交给审校当提示。和按节翻的 `section.section_flags` 同一套标记。"""
+    flags: dict[str, list[str]] = {}
+    blocks = reviewable(page, results)
+    for block in blocks:
+        reasons = meaning_flags(block.text, results[block.id].translation)
+        # 重翻过一次还把要保留英文的人名译成中文的，点名让审校改
+        reasons += [i["message"] for i in results[block.id].issues if i["code"] == "keep_original_lost"]
+        if reasons:
+            flags[block.id] = reasons
+    for key, reason in short_outliers([(b.id, b.text, results[b.id].translation or "") for b in blocks]).items():
+        flags.setdefault(key, []).append(reason)
+    return flags
 
 
 def review_page(

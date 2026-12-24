@@ -20,8 +20,9 @@ python3 ops/development/dev_stack.py
 ## 前端
 
 ```bash
-cd /path/to/retain-pdf/frontend
-python3 -m http.server 40001 --bind 0.0.0.0
+cd /path/to/retain-pdf
+npm ci && npm run build:web   # 构建产物不进 git，第一次、拉了新代码后都要跑
+python3 frontend/web/scripts/serve_static.py --host 0.0.0.0 --port 40001 --root frontend/web
 ```
 
 前端 API base 规则：

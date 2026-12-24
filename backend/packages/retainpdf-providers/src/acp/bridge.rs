@@ -38,6 +38,8 @@ pub struct AgentProcess {
     pub args: Vec<String>,
     /// 加在继承来的环境变量上（本机 agent 要 PATH、HOME 和它自己的登录状态）。
     pub env: Vec<(String, String)>,
+    /// 不让它继承的环境变量（先去掉再加 `env`）。OpenCode 去掉 `CLOUDFLARE_*`，见 [`super::hidden_env_for`]。
+    pub env_remove: Vec<String>,
     pub cwd: Option<PathBuf>,
     /// 这次连接专用的临时目录（`retainpdf-pi` 的私有 pi 配置目录）：连接结束时删掉。
     pub scratch_dir: Option<PathBuf>,
@@ -376,6 +378,9 @@ pub async fn run_bridge_with_asks(
 ) {
     let _scratch = ScratchDir(process.scratch_dir.clone());
     let mut command = Command::new(&process.program);
+    for key in &process.env_remove {
+        command.env_remove(key);
+    }
     command
         .args(&process.args)
         .envs(process.env.iter().map(|(key, value)| (key.as_str(), value.as_str())))
@@ -629,7 +634,7 @@ mod tests {
     async fn the_pi_filter_answers_refused_requests_itself() {
         let (to_bridge, incoming) = mpsc::channel(8);
         let (outgoing, mut from_bridge) = mpsc::channel(8);
-        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], cwd: None, scratch_dir: None };
+        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], env_remove: vec![], cwd: None, scratch_dir: None };
         let defaults = SessionDefaults { hide_model_option: true, ..SessionDefaults::default() };
         let task = tokio::spawn(run_bridge(process, defaults, incoming, outgoing));
         // cat 把改模型的请求原样回来就说明转过去了；桥自己回的是错误
@@ -692,7 +697,7 @@ mod tests {
         let (to_bridge, incoming) = mpsc::channel(8);
         let (outgoing, mut from_bridge) = mpsc::channel(8);
         let (asks_tx, asks) = mpsc::channel(8);
-        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], cwd: None, scratch_dir: None };
+        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], env_remove: vec![], cwd: None, scratch_dir: None };
         let task = tokio::spawn(run_bridge_with_asks(process, SessionDefaults::default(), incoming, outgoing, Some(asks)));
         to_bridge.send(r#"{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"s9","prompt":[]}}"#.into()).await.unwrap();
         let BridgeOut::Text(_echo) = from_bridge.recv().await.unwrap() else { panic!("expected text") };
@@ -720,7 +725,7 @@ mod tests {
         // cat 当回声 agent：发进去什么就原样回来，正好看到桥改过的 session/new
         let (to_bridge, incoming) = mpsc::channel(8);
         let (outgoing, mut from_bridge) = mpsc::channel(8);
-        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], cwd: None, scratch_dir: None };
+        let process = AgentProcess { program: "/bin/cat".into(), args: vec![], env: vec![], env_remove: vec![], cwd: None, scratch_dir: None };
         let task = tokio::spawn(run_bridge(process, defaults(), incoming, outgoing));
         to_bridge.send(r#"{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"","mcpServers":[]}}"#.into()).await.unwrap();
         let BridgeOut::Text(echo) = from_bridge.recv().await.unwrap() else { panic!("expected text") };
@@ -741,6 +746,7 @@ mod tests {
             program: "/bin/sh".into(),
             args: vec!["-c".into(), "echo '{\"jsonrpc\":\"2.0\",\"method\":\"hello\"}'; echo 'No module named retainpdf_ask_agent' >&2; exit 3".into()],
             env: vec![],
+            env_remove: vec![],
             cwd: None,
             scratch_dir: None,
         };
@@ -752,6 +758,27 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn env_remove_keeps_variables_from_the_agent() {
+        // 后端自己的环境里有 HOME：去掉以后 agent 看不到（sh 会自己补 PATH，所以不拿它试）；env 里加的照样到
+        let (_to_bridge, incoming) = mpsc::channel(8);
+        let (outgoing, mut from_bridge) = mpsc::channel(8);
+        let process = AgentProcess {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), "echo \"{\\\"home\\\":\\\"${HOME:-none}\\\",\\\"added\\\":\\\"$ADDED\\\"}\"".into()],
+            env: vec![("ADDED".into(), "yes".into())],
+            env_remove: vec!["HOME".into()],
+            cwd: None,
+            scratch_dir: None,
+        };
+        let task = tokio::spawn(run_bridge(process, SessionDefaults::default(), incoming, outgoing));
+        let BridgeOut::Text(line) = from_bridge.recv().await.unwrap() else { panic!("expected text") };
+        let seen: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!((seen["home"].as_str(), seen["added"].as_str()), (Some("none"), Some("yes")));
+        tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
+    }
+
     #[tokio::test]
     async fn the_scratch_dir_is_removed_when_the_connection_ends() {
         let dir = std::env::temp_dir().join(format!("retainpdf-acp-scratch-{}-{}", std::process::id(), fastrand::u64(..)));
@@ -759,7 +786,7 @@ mod tests {
         std::fs::write(dir.join("agent").join("models.json"), "{}").unwrap();
         let (_to_bridge, incoming) = mpsc::channel(8);
         let (outgoing, mut from_bridge) = mpsc::channel(8);
-        let process = AgentProcess { program: "/nonexistent/agent".into(), args: vec![], env: vec![], cwd: None, scratch_dir: Some(dir.clone()) };
+        let process = AgentProcess { program: "/nonexistent/agent".into(), args: vec![], env: vec![], env_remove: vec![], cwd: None, scratch_dir: Some(dir.clone()) };
         run_bridge(process, SessionDefaults::default(), incoming, outgoing).await;
         assert!(matches!(from_bridge.recv().await.unwrap(), BridgeOut::Close { .. }));
         assert!(!dir.exists());
@@ -769,7 +796,7 @@ mod tests {
     async fn missing_program_closes_right_away() {
         let (_to_bridge, incoming) = mpsc::channel(8);
         let (outgoing, mut from_bridge) = mpsc::channel(8);
-        let process = AgentProcess { program: "/nonexistent/agent".into(), args: vec![], env: vec![], cwd: None, scratch_dir: None };
+        let process = AgentProcess { program: "/nonexistent/agent".into(), args: vec![], env: vec![], env_remove: vec![], cwd: None, scratch_dir: None };
         run_bridge(process, SessionDefaults::default(), incoming, outgoing).await;
         assert!(matches!(from_bridge.recv().await.unwrap(), BridgeOut::Close { code: CLOSE_AGENT_ENDED, reason } if reason.contains("起不来")));
     }

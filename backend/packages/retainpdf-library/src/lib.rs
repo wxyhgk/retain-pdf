@@ -21,6 +21,7 @@ mod library_refresh;
 mod media;
 mod merge;
 mod metadata_suggestions;
+mod highlights;
 mod notes;
 mod ocr;
 mod reading;
@@ -45,10 +46,10 @@ pub use api::{
     TranslationVersionView, TranslationVersionsQuery, TranslationVersionsView,
 };
 pub use ai_control::{
-    audit as audit_ai_control, control_invoke_view, control_list_view, control_read_view, control_revise_rejected,
+    audit as audit_ai_control, control_bind_book, control_invoke_view, control_uses_book, control_list_view, control_read_view, control_revise_rejected,
     control_revise_result, control_tools_view, control_write_view, ControlCaller, ControlImageView, ControlInvoke,
     ControlInvokeInput, ControlPathInput, ControlResultView, ControlReviseRequest, ControlToolView, ControlToolsView,
-    ControlTurnInput, ControlWriteInput,
+    ControlToolsQuery, ControlTurnInput, ControlWriteInput,
 };
 pub use ask_compactions::{create_ask_compaction_view, list_ask_compactions_view, AskSummarizer};
 pub use ask_conversations::{
@@ -81,6 +82,12 @@ pub use book_export::export_book_folder;
 pub use book_export::FolderRefreshReport;
 pub use library_refresh::{spawn_library_refresh, LibraryRefreshDeps, LibraryRefreshReport, LibraryRefresher};
 pub use media::{open_document_file, DocumentFile};
+pub use highlights::{
+    create_highlight_view, delete_highlight_view, list_highlights_view, CreateHighlightInput, HighlightDeleteResultView,
+    HighlightListView, HighlightRectInput, MAX_HIGHLIGHTS_PER_DOCUMENT,
+};
+/// 高亮的记录就是接口返回的形状。
+pub use retainpdf_data::db::{HighlightRect, HighlightRecord};
 pub use notes::{
     create_note_view, delete_note_view, list_notes_view, patch_note_view, CreateNoteInput, NoteDeleteResultView, NoteListView,
     NotePointInput, PatchNoteInput,

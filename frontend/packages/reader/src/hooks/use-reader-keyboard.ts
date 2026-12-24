@@ -8,7 +8,7 @@ import {
   readerViewportWidth,
   stepReaderZoom,
 } from "../pdf/reader-zoom.js";
-import { clampPageNumber } from "../pdf/scroll-to-page.js";
+import { stepSpreadPage, type ReaderSpread } from "../shared/state/reader-spread.js";
 import { matchReaderKeyBinding } from "./reader-keyboard-map.js";
 
 export type ReaderKeyboardApi = {
@@ -22,6 +22,10 @@ export type ReaderKeyboardApi = {
   goToPage: (page: number) => void;
   /** 「深色文档」开关（D）；不给就不拦这个键。 */
   toggleDocDark?: () => void;
+  /** 眼前按几页一行排：双页时翻页键一次走一行。 */
+  spread?: ReaderSpread;
+  /** 「双页」开关（S）；不给、或在对照里就不拦这个键。 */
+  toggleSpread?: () => void;
   enabled?: boolean;
 };
 
@@ -77,6 +81,8 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
     numPages,
     goToPage,
     toggleDocDark,
+    spread = "off",
+    toggleSpread,
     enabled = true,
   } = api;
 
@@ -109,6 +115,13 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
         return;
       }
 
+      if (binding.action === "spread") {
+        if (!toggleSpread || mode === "compare" || event.repeat) return;
+        event.preventDefault();
+        toggleSpread();
+        return;
+      }
+
       if (binding.action === "doc-dark") {
         if (!toggleDocDark || event.repeat) return;
         event.preventDefault();
@@ -133,10 +146,10 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
           onZoomChange(defaultZoomForMode(mode, readerViewportWidth()));
           return;
         case "next-page":
-          goToPage(clampPageNumber(currentPage + 1, numPages));
+          goToPage(stepSpreadPage(currentPage, 1, spread, numPages));
           return;
         case "prev-page":
-          goToPage(clampPageNumber(currentPage - 1, numPages));
+          goToPage(stepSpreadPage(currentPage, -1, spread, numPages));
           return;
         case "first-page":
           goToPage(1);
@@ -160,5 +173,7 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
     numPages,
     goToPage,
     toggleDocDark,
+    spread,
+    toggleSpread,
   ]);
 }

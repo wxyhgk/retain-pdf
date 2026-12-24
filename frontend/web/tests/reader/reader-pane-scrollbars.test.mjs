@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readBuiltCss } from "../helpers/built-css.mjs";
 import {
   paneScrollDelta,
   paneScrollThumb,
@@ -37,7 +38,7 @@ test("接线：对照网格挂了滚动条，样式贴底、不占高度", () =>
   assert.match(grid, /<ReaderPaneScrollbars shellEl=\{shellEl\} \/>/);
   const css = readFileSync(new URL("../../../../frontend/packages/reader/styles/react-pdf.css", import.meta.url), "utf8");
   assert.match(css, /\.reader-pane-scrollbars \{\s*position: sticky;\s*bottom: 0;[\s\S]*?height: 0;/);
-  const built = readFileSync(new URL("../../dist/css/reader.css", import.meta.url), "utf8");
+  const built = readBuiltCss("reader.css");
   assert.match(built, /reader-pane-scrollbar-thumb/);
 });
 

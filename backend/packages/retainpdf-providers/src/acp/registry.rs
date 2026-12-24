@@ -430,6 +430,11 @@ pub(super) fn resolve_local_agent_and_requirement(
     })
 }
 
+/// 对外 id 或登记表 id 对应的登记表 id（`claude-code` 是 `claude-acp`）；不认识、这个平台起不了是 None。
+pub(super) fn registry_id_of(id: &str) -> Option<String> {
+    find_agent(catalog(), id, &current_platform()).map(|agent| agent.registry_id.clone())
+}
+
 pub fn is_local_agent(id: &str) -> bool {
     find_agent(catalog(), id, &current_platform()).is_some()
 }

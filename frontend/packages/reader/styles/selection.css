@@ -99,3 +99,51 @@
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* 高亮（extensions/builtin/highlights.tsx，2026-12-03）：每页一层，按行的黄色色带，不接鼠标、不挡选字；
+ * 浅色书页用 multiply 叠在字下面的样子（字照旧清楚），深色书页不叠色、淡一点。点在高亮上的浮条和选字浮条一个样子，固定定位。 */
+.reader-highlight-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.reader-highlight {
+  position: absolute;
+  border-radius: var(--ui-radius-xs, 2px);
+  background: rgba(255, 212, 0, 0.42);
+  mix-blend-mode: multiply;
+}
+
+:root[data-reader-doc="dark"] .reader-highlight {
+  background: rgba(255, 214, 10, 0.26);
+  mix-blend-mode: normal;
+}
+
+.reader-highlight-bar {
+  position: fixed;
+  z-index: var(--ask-z-popover, 60);
+}
+
+.reader-highlight-error {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  z-index: var(--ask-z-popover, 60);
+  padding: 6px 12px;
+  border-radius: var(--ui-radius-md, 8px);
+  background: var(--paper);
+  box-shadow: var(--reader-chrome-bar-shadow, 0 2px 10px color-mix(in srgb, var(--ink) 8%, transparent));
+  color: var(--danger, #c0392b);
+  font-size: var(--ui-text-sm, 12px);
+  transform: translateX(-50%);
+}
+
+@media print {
+  .reader-highlight-bar,
+  .reader-highlight-error {
+    display: none;
+  }
+}

@@ -37,7 +37,7 @@ COPY frontend/packages/domain/ ./frontend/packages/domain/
 COPY contracts/ ./contracts/
 COPY frontend/web/ ./frontend/web/
 WORKDIR /app/frontend/web
-RUN npm run build && \
+RUN npm run build && npm run stamp:assets && \
   : > ./runtime-config.local.js
 
 FROM nginx:1.27-alpine

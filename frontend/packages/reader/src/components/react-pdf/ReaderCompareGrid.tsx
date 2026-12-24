@@ -1,6 +1,8 @@
 import { useCallback, useState, useSyncExternalStore, type ReactElement } from "react";
 import type { ReactNode } from "react";
-import { PdfDocumentPane } from "../../pdf/PdfDocumentPane.js";
+import { Button } from "@retainpdf/ui";
+import { PdfDocumentPane, type ReaderMissingPart } from "../../pdf/PdfDocumentPane.js";
+import type { ReaderPaneId } from "../../pdf/reader-dom-contract.js";
 import type { ProtectedPdfFile } from "../../pdf/useProtectedPdfFile.js";
 import type { PageRowHeights } from "../../pdf/usePageRowSync.js";
 import { READER_ZOOM_DEFAULT } from "../../pdf/reader-zoom.js";
@@ -17,6 +19,7 @@ import {
 } from "../../shared/data/reader-regions.js";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
 import type { ReaderPaneComposition } from "../../app/pane-composition.js";
+import type { ReaderSpread } from "../../shared/state/reader-spread.js";
 import { useReaderContext } from "./reader-context.js";
 import { ReaderPaneScrollbars } from "./ReaderPaneScrollbars.js";
 import { VersionWatermarks } from "./ReaderVersionCompare.js";
@@ -31,6 +34,8 @@ export type ReaderCompareGridProps = {
   bindShell?: (node: HTMLDivElement | null) => void;
   shellEl?: HTMLElement | null;
   userZoom?: number;
+  /** 双页（见 shared/state/reader-spread）；缺省从 context 取。 */
+  spread?: ReaderSpread;
   compareMode?: boolean;
   /** 阅读区全宽（shell），用于 zoom% 相对整屏计算 */
   shellWidth?: number;
@@ -169,6 +174,8 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
   const bindShell = props.bindShell ?? ctx?.bindShell;
   const shellEl = props.shellEl ?? ctx?.shellEl ?? null;
   const userZoom = props.userZoom ?? ctx?.userZoom ?? READER_ZOOM_DEFAULT;
+  // 双页只在单栏（原文 / 译文）里排；对照时 controller 已经给 off，这里再挡一道。
+  const spread: ReaderSpread = compareMode ? "off" : props.spread ?? ctx?.spread ?? "off";
   const shellWidth = props.shellWidth ?? ctx?.shellWidth ?? 0;
   const rowHeights = props.rowHeights ?? ctx?.rowHeights;
   const mountSource = props.mountSource ?? ctx?.mountSource ?? false;
@@ -225,7 +232,8 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
     ? resolveReaderPageWidthBasis(
       shellWidth,
       // 对照时两栏分书页区，按书页区算（50% = 一栏）；单栏才按两倍算（50% = 铺满剩下的那一栏）。
-      (markdownSplit || assistantSplit) && !presentation.compareMode,
+      // 双页同对照：50% 是一页占书页区一半，两页正好铺满。
+      (markdownSplit || assistantSplit) && !presentation.compareMode && spread === "off",
       typeof document === "undefined" ? shellWidth * 2 : document.documentElement.clientWidth,
     )
     : null;
@@ -234,7 +242,16 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
   // 对照时两栏横向一起滚（滚一栏另一栏跟着），两边看的始终是同一块。
   usePaneHorizontalSync(shellEl, presentation.compareMode);
 
+  // 大 PDF 有几段没取到：两栏合成一条提示，「重试」一起补取；没露出来的那栏不提。
+  const [missingParts, setMissingParts] = useState<Partial<Record<ReaderPaneId, ReaderMissingPart | null>>>({});
+  const onMissingPart = useCallback((pane: ReaderPaneId, missing: ReaderMissingPart | null) => {
+    setMissingParts((parts) => ({ ...parts, [pane]: missing }));
+  }, []);
+  const missing = [presentation.showSource && missingParts.source, presentation.showTranslated && missingParts.translated]
+    .filter((part): part is ReaderMissingPart => Boolean(part));
+
   return (
+    <>
     <div
       ref={bindShell}
       className={READER_SCROLL_SHELL_CLASS}
@@ -256,6 +273,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             visible={presentation.showSource}
             scrollRoot={shellEl}
             pageWidthOverride={pageWidthBasis}
+            spread={spread}
             rowHeights={presentation.compareMode ? rowHeights : undefined}
             onMetrics={onMetrics}
             emptyLabel={
@@ -267,6 +285,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             // 「对比版本」把左栏换成另一份译文时不读它的书签。
             onOutline={compareVersion ? undefined : onPdfOutline}
             onDocument={compareVersion ? undefined : onPdfDocument}
+            onMissingPart={onMissingPart}
             activeRegion={activeRegion}
             regions={compareVersion?.regions ?? regions}
             readerMetadata={readerMetadata}
@@ -306,6 +325,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             visible={presentation.showTranslated}
             scrollRoot={shellEl}
             pageWidthOverride={pageWidthBasis}
+            spread={spread}
             rowHeights={presentation.compareMode ? rowHeights : undefined}
             onMetrics={onMetrics}
             emptyLabel="暂无译文 PDF"
@@ -313,6 +333,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
             // 译文栏挂的是原文 PDF 时，书签、放大查看不拿它当译文 PDF。
             onOutline={translatedLayout ? undefined : onPdfOutline}
             onDocument={translatedLayout ? undefined : onPdfDocument}
+            onMissingPart={onMissingPart}
             activeRegion={activeRegion}
             regions={regions}
             readerMetadata={readerMetadata}
@@ -328,5 +349,12 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
       <ReaderPaneScrollbars shellEl={shellEl} />
       {compareVersion ? <VersionWatermarks shellEl={shellEl} left={compareVersion.left} right={compareVersion.right} /> : null}
     </div>
+    {missing.length ? (
+      <div className="reader-pdf-missing" role="alert">
+        <span>{missing.every((part) => part.opened) ? "这本书有一部分没读到，有的页会是空的" : "这本书没读到，可能是连接断了"}</span>
+        <Button variant="ghost" size="sm" onClick={() => missing.forEach((part) => part.retry())}>重试</Button>
+      </div>
+    ) : null}
+    </>
   );
 }

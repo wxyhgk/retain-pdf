@@ -81,6 +81,6 @@ jobs:
       - name: Check tracked generated files are up to date
         run: |
           git diff --exit-code -- \
-            frontend/web/styles.css \
+            frontend/web \
             frontend/desktop/build/icons \
             frontend/desktop/package.json

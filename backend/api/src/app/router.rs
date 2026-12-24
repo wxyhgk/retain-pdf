@@ -16,6 +16,7 @@ mod ai_control;
 mod ask_conversations;
 mod collections;
 mod credentials;
+mod subscription;
 mod documents;
 mod fonts;
 mod runtime_assets;
@@ -39,6 +40,7 @@ pub(crate) fn registered_endpoints() -> Vec<crate::app::endpoints::Endpoint> {
         ai_control::ENDPOINTS,
         ask_conversations::ENDPOINTS,
         credentials::ENDPOINTS,
+        subscription::ENDPOINTS,
         providers::ENDPOINTS,
         ingestion::ENDPOINTS,
     ];
@@ -133,6 +135,7 @@ fn authenticated_api_routes(state: &AppState) -> Router<AppState> {
         .merge(ai_control::routes())
         .merge(ask_conversations::routes())
         .merge(credentials::routes())
+        .merge(subscription::routes())
         .merge(ingestion::routes())
         .merge(glossaries::routes())
         .merge(sync::routes())

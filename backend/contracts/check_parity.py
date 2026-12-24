@@ -32,6 +32,7 @@ CONTRACT_NAMES = (
     "provider-error-codes.v1.schema.json",
     "refine-report.v1.schema.json",
     "reader-data.v1.schema.json",
+    "reader-highlights.v1.schema.json",
     "reader-notes.v1.schema.json",
     "token-usage.v1.schema.json",
     "translation-revisions.v1.schema.json",

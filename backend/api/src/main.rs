@@ -118,9 +118,11 @@ mod tests {
     }
 
     /// rust_api 依赖的每个 `retainpdf-*` 包都要在默认日志过滤里，否则它的 info 日志看不到。
+    /// 只看 `[dev-dependencies]` 之前：只给测试用的包（比如起中转服务的 `retainpdf-relay`）不进 rust_api。
     #[test]
     fn default_log_filter_covers_every_retainpdf_dependency() {
         let manifest = include_str!("../Cargo.toml");
+        let manifest = manifest.split("[dev-dependencies]").next().unwrap_or(manifest);
         let directives: Vec<&str> = DEFAULT_LOG_FILTER.split(',').collect();
         let missing: Vec<String> = manifest
             .lines()

@@ -1,7 +1,7 @@
 //! 书（文档）：一本 PDF 是一本书，同一本书的多个任务挂在它下面；书本身的文件；全文检索。
 
 use crate::app::AppState;
-use crate::routes::{ask_conversations, ask_threads, library_data, notes, tags};
+use crate::routes::{ask_conversations, ask_threads, highlights, library_data, notes, tags};
 
 crate::endpoints! {
     state: AppState;
@@ -60,6 +60,12 @@ crate::endpoints! {
     PATCH "/api/v1/documents/:document_id/notes/:note_id" => notes::patch_note_route, signed by(web, cli, agent);
     /// 删一条笔记（进回收站）
     DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web, cli, agent);
+    /// 这本书的选中高亮（按页、第一个框的纵坐标排；回收站里的不列）
+    GET "/api/v1/documents/:document_id/highlights" => highlights::list_highlights_route, signed by(web);
+    /// 划一条高亮（原文 / 译文、页、这一页上的框、选中的字、颜色）
+    POST "/api/v1/documents/:document_id/highlights" => highlights::create_highlight_route, signed by(web);
+    /// 删一条高亮（进回收站）
+    DELETE "/api/v1/documents/:document_id/highlights/:highlight_id" => highlights::delete_highlight_route, signed by(web);
     /// 这本书上问过的地方：所有阅读页提问对话里属于这本书、有页码的问（画书页上的「?」；全局的对话没有归属，多用户下关闭）
     GET "/api/v1/documents/:document_id/ask-messages" => ask_conversations::document_ask_messages_route, closed by(none);
     /// 这本书的任务历史

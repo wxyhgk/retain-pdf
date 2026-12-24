@@ -4,17 +4,21 @@
 //   index  → dist/css/home.css
 //   detail → dist/css/detail.css
 //   reader → dist/css/reader.css
-// （styles.css 仅为 home 兼容副本，一般不再被 HTML 引用。）
 //
 // 正解:构建产物后,按每个资源的内容哈希写 ?v=<hash>——内容不变 → URL 不变
 // (正常命中缓存),内容一变 → URL 变(强制回源)。
+//
+// 只在发布时跑(2026-12-24):Docker 镜像里、桌面拷出来的那份上。仓库里的 HTML 不带 ?v=，本机
+// serve_static.py 对 HTML 和产物都要求浏览器重新确认，用不着；每次构建都改 HTML 的话工作区总是脏的。
+//
+//   node scripts/stamp-cache-version.mjs [网页根目录，默认 frontend/web]
 
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FRONTEND_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const FRONTEND_ROOT = process.argv[2] ? resolve(process.argv[2]) : dirname(dirname(fileURLToPath(import.meta.url)));
 
 // 每页 HTML 引用的资源(相对 frontend 根),stamp 会把这些 href/src 上的 ?v=
 // 改写成对应文件的内容哈希。
@@ -51,7 +55,7 @@ for (const page of PAGES) {
   for (const asset of page.assets) {
     const assetPath = join(FRONTEND_ROOT, asset);
     if (!existsSync(assetPath)) {
-      continue;
+      throw new Error(`[stamp-cache-version] ${page.html} 要的 ${asset} 不在，先构建网页`);
     }
     htmlText = stampAssetRef(htmlText, asset, contentHash(assetPath));
   }

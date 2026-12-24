@@ -1,75 +1,127 @@
 //! AI 控制树（2026-11-29）：`/ai/control/{tools,list,read,write,invoke}`。逻辑在书库领域的 `ai_control`（节点、读书、记忆、审计），
 //! 控制会话在服务商领域的 `acp::control`（桥按连接登记）；这里只认令牌、接两头，改译文时经桥问用户、再调任务领域改译文。
 //! 方案 docs/ops/planning/reader-ask/20261129-AI控制树.md。
+//!
+//! 没带控制会话令牌的（终端里的 agent 拿 AI 专用密钥或本机密钥直接调，2026-12-03）：不绑书，书的节点按参数里的
+//! `document_id` 找阅读任务（和 `GET /documents/:id/reading` 同一套）；要确认的动作不经桥问（agent 自己调工具前问用户）。
+//! 方案 docs/ops/planning/ai-data-access/20261130-命令行和接口给AI用.md 第 4 步。
 
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
 
+use crate::auth::Principal;
 use crate::error::AppError;
 use crate::models::api::{ApiResponse, PatchAskSettingsInput, ReviseTranslationItemRequest, TranslationRevisionSource};
-use crate::routes::common::{build_jobs_route_deps, jobs_facade, ok_json, request_base_url, run_library_blocking, ApiJson};
+use crate::routes::common::{
+    build_jobs_route_deps, build_library_route_deps, jobs_facade, ok_json, request_base_url, run_library_blocking, ApiJson, ApiQuery,
+};
 use crate::services::library::{
-    control_invoke_view, control_list_view, control_read_view, control_revise_rejected, control_revise_result, control_tools_view,
-    control_write_view, patch_ask_settings_view, ControlCaller, ControlInvoke, ControlInvokeInput, ControlPathInput,
-    ControlResultView, ControlReviseRequest, ControlToolsView, ControlWriteInput,
+    control_bind_book, control_invoke_view, control_list_view, control_read_view, control_revise_rejected, control_revise_result,
+    control_tools_view, control_uses_book, control_write_view, document_reading, patch_ask_settings_view, ControlCaller, ControlInvoke,
+    ControlInvokeInput, ControlPathInput, ControlResultView, ControlReviseRequest, ControlToolsQuery, ControlToolsView, ControlWriteInput,
 };
 use crate::services::providers::{ControlSession, PermissionAnswer, CONTROL_SESSION_HEADER};
 use crate::AppState;
 
 type Reply<T> = Result<Json<ApiResponse<T>>, AppError>;
 
-/// 请求头里的控制会话令牌 → 这次会话（作废了、没带是 401）。
-fn caller(state: &AppState, headers: &HeaderMap) -> Result<(String, ControlCaller), AppError> {
+/// 请求头里的控制会话令牌 → 这次会话（带了但作废了是 401）。没带：终端里的 agent，不绑书（`unbound`）。
+fn caller(state: &AppState, headers: &HeaderMap, principal: &Principal) -> Result<(Option<String>, ControlCaller), AppError> {
     let token = headers.get(CONTROL_SESSION_HEADER).and_then(|value| value.to_str().ok()).unwrap_or("").trim().to_string();
+    if token.is_empty() {
+        let agent_id = if principal.is_agent() { "agent" } else { "terminal" };
+        return Ok((None, ControlCaller { agent_id: agent_id.into(), unbound: true, ..ControlCaller::default() }));
+    }
     let session: ControlSession = state.control_sessions.get(&token).ok_or_else(|| {
         AppError::unauthorized(
-            "control session required: send the RETAINPDF_CONTROL_SESSION token the ACP bridge gave the agent in the X-RetainPDF-Control-Session header (it ends with the connection)",
+            "control session expired: the RETAINPDF_CONTROL_SESSION token the ACP bridge gave the agent ends with the connection; leave the X-RetainPDF-Control-Session header out to call without a session",
         )
     })?;
     Ok((
-        token,
+        Some(token),
         ControlCaller {
             agent_id: session.agent_id,
             job_id: session.job_id,
             document_id: session.document_id,
             conversation_id: session.conversation_id,
+            unbound: false,
         },
     ))
 }
 
-/// GET /api/v1/ai/control/tools —— 给 agent 注册的工具：四个控制工具 + 快捷方式（不要会话：定义和会话无关）。
-pub async fn tools_route() -> Reply<ControlToolsView> {
-    Ok(ok_json(control_tools_view()))
+/// 终端里的调用：用书的节点按参数里的 `document_id` 找阅读任务填进 `caller`；找不到这本书回给模型的话。
+async fn bind_book(state: &AppState, caller: &mut ControlCaller, id_or_path: &str, document_id: Option<&str>) -> Option<ControlResultView> {
+    let document_id = document_id.map(str::trim).filter(|id| !id.is_empty())?;
+    if !caller.unbound || !control_uses_book(id_or_path) {
+        return None;
+    }
+    let deps = build_library_route_deps(state);
+    let reading = document_reading(&deps.library, document_id, None).await.map(|view| view.job_id);
+    control_bind_book(caller, document_id, reading)
 }
 
-pub async fn list_route(State(state): State<AppState>, headers: HeaderMap, ApiJson(input): ApiJson<ControlPathInput>) -> Reply<ControlResultView> {
-    let (_, caller) = caller(&state, &headers)?;
+/// GET /api/v1/ai/control/tools —— 给 agent 注册的工具：四个控制工具 + 快捷方式（不要会话：定义和会话无关）。
+/// `?session=none`：终端里的 agent 那套（书的快捷方式带 `document_id`，另有 `list_books`）。
+pub async fn tools_route(ApiQuery(query): ApiQuery<ControlToolsQuery>) -> Reply<ControlToolsView> {
+    Ok(ok_json(control_tools_view(query.unbound())))
+}
+
+pub async fn list_route(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    ApiJson(input): ApiJson<ControlPathInput>,
+) -> Reply<ControlResultView> {
+    let (_, caller) = caller(&state, &headers, &principal)?;
     Ok(ok_json(control_list_view(&caller, &input)))
 }
 
-pub async fn read_route(State(state): State<AppState>, headers: HeaderMap, ApiJson(input): ApiJson<ControlPathInput>) -> Reply<ControlResultView> {
-    let (_, caller) = caller(&state, &headers)?;
+pub async fn read_route(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    ApiJson(input): ApiJson<ControlPathInput>,
+) -> Reply<ControlResultView> {
+    let (_, mut caller) = caller(&state, &headers, &principal)?;
+    let path = input.path.clone().unwrap_or_default();
+    if let Some(view) = bind_book(&state, &mut caller, &path, input.document_id.as_deref()).await {
+        return Ok(ok_json(view));
+    }
     Ok(ok_json(run_library_blocking(&state, move |library| Ok(control_read_view(library, &caller, &input))).await?))
 }
 
-pub async fn write_route(State(state): State<AppState>, headers: HeaderMap, ApiJson(input): ApiJson<ControlWriteInput>) -> Reply<ControlResultView> {
-    let (_, caller) = caller(&state, &headers)?;
+pub async fn write_route(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    ApiJson(input): ApiJson<ControlWriteInput>,
+) -> Reply<ControlResultView> {
+    let (_, caller) = caller(&state, &headers, &principal)?;
     Ok(ok_json(control_write_view(&caller, &input)))
 }
 
-pub async fn invoke_route(State(state): State<AppState>, headers: HeaderMap, ApiJson(input): ApiJson<ControlInvokeInput>) -> Reply<ControlResultView> {
-    let (token, caller) = caller(&state, &headers)?;
+pub async fn invoke_route(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    ApiJson(input): ApiJson<ControlInvokeInput>,
+) -> Reply<ControlResultView> {
+    let (token, mut caller) = caller(&state, &headers, &principal)?;
+    let document_id = input.args.get("document_id").and_then(serde_json::Value::as_str).map(str::to_string);
+    if let Some(view) = bind_book(&state, &mut caller, &input.id, document_id.as_deref()).await {
+        return Ok(ok_json(view));
+    }
     let call = caller.clone();
     let outcome = run_library_blocking(&state, move |library| Ok(control_invoke_view(library, &call, &input))).await?;
     let request = match outcome {
         ControlInvoke::Done(view) => return Ok(ok_json(view)),
         ControlInvoke::Confirm(request) => request,
     };
-    if request.ask_user {
+    if let (true, Some(token)) = (request.ask_user, token.as_deref()) {
         let answer = state
             .control_sessions
-            .ask(&token, request.title.clone(), request.item_id.clone(), request.expected_old_text.clone(), request.new_text.clone())
+            .ask(token, request.title.clone(), request.item_id.clone(), request.expected_old_text.clone(), request.new_text.clone())
             .await;
         match answer {
             PermissionAnswer::Reject => {

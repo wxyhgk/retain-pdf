@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retainpdf/contracts/reader-highlights/v1",
+  "title": "阅读页选中高亮（reader highlights）",
+  "description": "阅读页选中高亮（2026-12-03，数据库 v50）：阅读页选中一段字点「高亮」，划在原文或译文的那一页上（这一页上的框、选中的字、颜色）。一条高亮是书库主表 library_items 的一行（item_type = annotation，挂在这本书的文献条目下面）加子表 item_annotations 一行（annotation_type = highlight）；删是进回收站（列表不再出现）；删书跟着删；不进多设备同步。生产者：backend/packages/retainpdf-library/src/highlights.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_annotations.rs（存取），backend/api/src/routes/highlights.rs（处理函数）；backend/api/src/api_tests/highlights.rs 钉键集合。消费者：@retainpdf/contracts/reader-highlights，阅读页的高亮。三个端点都有 client_name（listReaderHighlights、createReaderHighlight、deleteReaderHighlight），前端照它生成请求客户端。成功响应包在 {code, message, data} 里，本契约描述 data 部分。上限：一本书最多 5000 条（不算回收站里的，多了 409 highlight_limit），一条 1–200 个框，选中的字不能是空的、最多 4000 字；超了 400。方案 docs/ops/planning/reader-redesign/20261203-选中高亮.md（前端）、20261203-选中高亮-后端.md，接口说明 docs/api/13-书库/ 下的「阅读页选中高亮」。",
+  "base_path": "/api/v1",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/documents/:document_id/highlights",
+      "client_name": "listReaderHighlights",
+      "transport": "json",
+      "output": "HighlightListView",
+      "rust_view": "HighlightListView",
+      "note": "这本书的高亮，按 page、第一个框的 y、created_at 排；回收站里的不列。不分页（一本书最多 5000 条）。没有这本书 404。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/:document_id/highlights",
+      "client_name": "createReaderHighlight",
+      "transport": "json",
+      "input": "CreateHighlightInput",
+      "output": "HighlightRecord",
+      "rust_view": "HighlightRecord",
+      "note": "划一条。没有这本书 404；书上已经有 5000 条 409，error.details.reason = highlight_limit、details.limit = 5000；translation_version_id 不是这本书的 400（reason translation_version_not_in_document）；color 不给是 yellow。"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/documents/:document_id/highlights/:highlight_id",
+      "client_name": "deleteReaderHighlight",
+      "transport": "json",
+      "output": "HighlightDeleteResultView",
+      "rust_view": "HighlightDeleteResultView",
+      "note": "删一条：进回收站，列表不再看到它。不在这本书上、已经删过 404。"
+    }
+  ],
+  "definitions": {
+    "HighlightPane": {
+      "type": "string",
+      "enum": [
+        "source",
+        "translated"
+      ],
+      "description": "划在哪一栏：source 原文 / translated 译文。"
+    },
+    "HighlightColor": {
+      "type": "string",
+      "enum": [
+        "yellow"
+      ],
+      "description": "颜色；现在只有 yellow，以后加颜色只往这里加。"
+    },
+    "HighlightRect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "description": "这一页上的一个框，都是这一页宽高的比例（0–1）。",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "HighlightRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "highlight_id",
+        "document_id",
+        "pane",
+        "page",
+        "translation_version_id",
+        "item_id",
+        "rects",
+        "text",
+        "color",
+        "created_at"
+      ],
+      "description": "一条高亮。",
+      "properties": {
+        "highlight_id": {
+          "type": "string",
+          "description": "高亮编号（hl-…），也是它在书库主表里的条目编号。"
+        },
+        "document_id": {
+          "type": "string",
+          "description": "哪本书。"
+        },
+        "pane": {
+          "$ref": "#/definitions/HighlightPane"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "第几页，从 1 起（原文 PDF 的页码）。"
+        },
+        "translation_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "划在译文上时是哪一版译文；没有、版本删了是 null。"
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "选区开头那一块的块编号（p012-b0003）；没有是 null。"
+        },
+        "rects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HighlightRect"
+          },
+          "description": "这一页上的框，1–200 个（后端校验，超了 400）。"
+        },
+        "text": {
+          "type": "string",
+          "description": "选中的字。"
+        },
+        "color": {
+          "$ref": "#/definitions/HighlightColor"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "HighlightListView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "highlights"
+      ],
+      "properties": {
+        "highlights": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HighlightRecord"
+          }
+        }
+      }
+    },
+    "CreateHighlightInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pane",
+        "page",
+        "rects",
+        "text"
+      ],
+      "properties": {
+        "pane": {
+          "$ref": "#/definitions/HighlightPane"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HighlightRect"
+          },
+          "description": "这一页上的框，1–200 个（后端校验，超了 400）。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "translation_version_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HighlightColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "HighlightDeleteResultView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "highlight_id",
+        "deleted"
+      ],
+      "properties": {
+        "highlight_id": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    }
+  }
+}

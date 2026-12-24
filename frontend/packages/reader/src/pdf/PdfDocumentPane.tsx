@@ -15,7 +15,7 @@ import {
   useState,
 } from "react";
 import { Document } from "react-pdf";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   cloneProtectedPdfFileForWorker,
   useProtectedPdfFile,
@@ -48,6 +48,7 @@ import {
   type ReaderRegion,
 } from "../shared/data/reader-regions.js";
 import { liveTranslationPageMissing, type LiveTranslationState } from "../shared/data/live-translation-state.js";
+import type { ReaderSpread } from "../shared/state/reader-spread.js";
 
 const OVERSCAN = 5;
 /** Pre-warm/active band: same root margin the old per-slot observer used. */
@@ -84,6 +85,9 @@ function readerDevicePixelRatio(): number {
   return Math.max(1, Math.min(dpr, 2));
 }
 
+/** 大 PDF 有几段没取到：书打开了没有、怎么补取。 */
+export type ReaderMissingPart = { opened: boolean; retry: () => void };
+
 type PdfDocumentPaneProps = {
   pane: ReaderPaneId;
   url?: string;
@@ -97,6 +101,8 @@ type PdfDocumentPaneProps = {
    * 页绘制宽 = pageWidthFromShell(此值, userZoom)，不随单栏/半栏变化。
    */
   pageWidthOverride?: number | null;
+  /** 双页：一行两页（cover 第 1 页单独靠右）；off / 不给是一行一页。DOM 不变，只是页列表换成两列的网格。 */
+  spread?: ReaderSpread;
   /** 对照行高同步 */
   rowHeights?: PageRowHeights;
   onMetrics?: () => void;
@@ -105,6 +111,8 @@ type PdfDocumentPaneProps = {
   onOutline?: (outline: PdfOutlineNode[], pane: ReaderPaneId) => void;
   /** PDF 读好了（pdf.js 的文档对象）：放大查看要拿它重新画一块。 */
   onDocument?: (pdf: RegionPdfDocument, pane: ReaderPaneId) => void;
+  /** 大 PDF 有几段没取到（null 是好了、换了书）。 */
+  onMissingPart?: (pane: ReaderPaneId, missing: ReaderMissingPart | null) => void;
   onLoadError?: (error: Error, pane: ReaderPaneId) => void;
   onNumPagesChange?: (numPages: number, pane: ReaderPaneId) => void;
   activeRegion?: ReaderRegion | null;
@@ -133,11 +141,13 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
       emptyLabel = "暂无 PDF",
       scrollRoot = null,
       pageWidthOverride = null,
+      spread = "off",
       rowHeights,
       onMetrics,
       onLoadSuccess,
       onOutline,
       onDocument,
+      onMissingPart,
       onLoadError,
       onNumPagesChange,
       activeRegion = null,
@@ -160,13 +170,28 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
     const activeDocumentIdentityRef = useRef(documentIdentity);
     activeDocumentIdentityRef.current = documentIdentity;
     // 一般的：每个 Document 一份字节副本（pdf.js 会把它转移给 worker）；按段取的大文件：每个 Document 一个新的取段 transport。
+    // 有一段几次都没取到：说清楚、给「重试」（只补取没到的那几段）。记着是哪一份文档的，换了书旧的不算。
+    const [rangeFailure, setRangeFailure] = useState<{ identity: string; retry: () => void } | null>(null);
     const documentFile = useMemo(() => {
       const own = cloneProtectedPdfFileForWorker(file);
       if (!own) return null;
-      if ("ranged" in own) return { range: createPdfRangeTransport(own.ranged) };
+      if ("ranged" in own) {
+        const range = createPdfRangeTransport(own.ranged, {
+          onFailure: () => setRangeFailure({ identity: documentIdentity, retry: range.retry }),
+        });
+        return { range };
+      }
       return own;
     }, [file, url]);
+    const missingPart = rangeFailure?.identity === documentIdentity ? rangeFailure : null;
     const [numPages, setNumPages] = useState(0);
+    const opened = numPages > 0;
+    // 提示由 ReaderCompareGrid 画（两栏合成一条，浮在书页区上方不跟着滚）。
+    useEffect(() => {
+      if (!missingPart || !onMissingPart) return undefined;
+      onMissingPart(pane, { opened, retry: () => { setRangeFailure(null); missingPart.retry(); } });
+      return () => onMissingPart(pane, null);
+    }, [missingPart, onMissingPart, opened, pane]);
     const [docError, setDocError] = useState("");
     const [paneEl, setPaneEl] = useState<HTMLElement | null>(null);
     const [paneWidth, setPaneWidth] = useState(480);
@@ -531,14 +556,16 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
         return new Set(Array.from({ length: end }, (_, i) => i + 1));
       }
       const s = new Set<number>();
+      // 双页一行两页：前后多挂一倍，还是前后各 5 行。
+      const overscan = spread === "off" ? OVERSCAN : OVERSCAN * 2;
       for (const v of nearPages) {
-        for (let d = -OVERSCAN; d <= OVERSCAN; d++) {
+        for (let d = -overscan; d <= overscan; d++) {
           const n = v + d;
           if (n >= 1 && n <= numPages) s.add(n);
         }
       }
       return s;
-    }, [numPages, pageNumbers, scrollRoot, visible, nearPages]);
+    }, [numPages, pageNumbers, scrollRoot, visible, nearPages, spread]);
 
     const showEmpty = !url || Boolean(fetchError) || Boolean(docError);
     const emptyText = !url
@@ -576,7 +603,11 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
           </div>
         ) : null}
         {documentFile && !fetchError ? (
-          <div className="reader-viewer-wrap reader-react-pdf-wrap">
+          <div
+            className="reader-viewer-wrap reader-react-pdf-wrap"
+            data-reader-spread={spread === "off" ? undefined : spread}
+            style={spread === "off" ? undefined : ({ "--reader-spread-page-width": `${pageWidth}px` } as CSSProperties)}
+          >
             <Document
               key={documentIdentity}
               file={documentFile}

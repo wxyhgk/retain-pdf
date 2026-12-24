@@ -1,5 +1,6 @@
-//! AI 控制树（2026-11-29）：`/ai/control/*` 走真接口。没有控制会话 401；会话绑的书就是 `/book`，参数里写别的书不认；
+//! AI 控制树（2026-11-29）：`/ai/control/*` 走真接口。控制会话作废了 401；会话绑的书就是 `/book`，参数里写别的书不认；
 //! 改译文默认经桥问用户（这里直接接控制会话的确认通道当浏览器），不同意不写，「以后都不用问」关掉提问设置里的确认。
+//! 不带控制会话（终端里的 agent 拿 AI 专用密钥直接调，2026-12-03）：不绑书，书的节点按参数里的 `document_id` 找。
 
 use std::fs;
 
@@ -80,7 +81,7 @@ async fn data(state: &crate::AppState, uri: &str, token: &str, body: Value) -> V
 }
 
 #[tokio::test]
-async fn tools_are_public_but_the_tree_needs_a_live_control_session() {
+async fn tools_are_public_and_a_dead_control_session_is_refused() {
     let state = test_state("ai-control-session");
     let (status, tools) = call(&state, "GET", "/api/v1/ai/control/tools", None, None).await;
     assert_eq!(status, StatusCode::OK);
@@ -88,16 +89,14 @@ async fn tools_are_public_but_the_tree_needs_a_live_control_session() {
     assert_eq!(names, ["control_list", "control_read", "control_invoke", "control_write", "read_pages", "search_book", "view_page", "remember", "search_memories"]);
     assert_eq!(tools["data"]["tools"][4]["invokes"], "book.read_pages");
 
-    for token in [None, Some("ctl-made-up")] {
-        let (status, _) = call(&state, "POST", "/api/v1/ai/control/list", token, Some(json!({}))).await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED);
-    }
+    let (status, _) = call(&state, "POST", "/api/v1/ai/control/list", Some("ctl-made-up"), Some(json!({}))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
     let registration = state.control_sessions.register(ControlSession { agent_id: "claude-code".into(), ..Default::default() });
     let token = registration.token.clone();
     let root = data(&state, "/api/v1/ai/control/list", &token, json!({})).await;
     // 没有书的会话：没有 /book
     let paths: Vec<&str> = root["value"].as_array().unwrap().iter().map(|entry| entry["path"].as_str().unwrap()).collect();
-    assert_eq!(paths, ["/memories", "/settings"]);
+    assert_eq!(paths, ["/library", "/memories", "/settings"]);
     let confirm = data(&state, "/api/v1/ai/control/read", &token, json!({"path": "/settings/confirm-edits"})).await;
     assert_eq!(confirm["value"], json!({"confirm_agent_edits": true}));
     let write = data(&state, "/api/v1/ai/control/write", &token, json!({"path": "/settings/confirm-edits", "value": false})).await;
@@ -193,4 +192,57 @@ async fn revising_a_translation_asks_the_user_first() {
     assert_eq!(lines.iter().map(|line| line["outcome"].as_str().unwrap()).collect::<Vec<_>>()[..2], ["invalid_input", "rejected"]);
     assert!(lines.iter().all(|line| line["op"] == "book.revise_translation" && line["agent_id"] == "claude-code"));
     assert!(!audit.contains("薛定谔"));
+}
+
+/// 终端里的 agent（2026-12-03）：AI 专用密钥、不带控制会话。工具要 `?session=none` 那套；书库节点直接用；
+/// 书的节点按 `document_id` 找阅读任务，没给、没这本书、这本书还没有能读的内容都说清楚。
+#[tokio::test]
+async fn a_terminal_agent_uses_the_tree_with_the_agent_key_and_a_document_id() {
+    let state = test_state("ai-control-terminal");
+    let key = state.issued_agent_key.current().expect("单机模式发了 AI 专用密钥");
+    let document_id = crate::api_tests::library_data::seed_document(&state, b"control-terminal-book");
+    let send = |method: &'static str, uri: &'static str, body: Option<Value>| {
+        let (state, key) = (state.clone(), key.clone());
+        async move {
+            let mut request = Request::builder().method(method).uri(uri).header("X-API-Key", key);
+            if body.is_some() {
+                request = request.header("content-type", "application/json");
+            }
+            let body = body.map(|body| Body::from(body.to_string())).unwrap_or_else(Body::empty);
+            let response = build_app(state).oneshot(request.body(body).unwrap()).await.unwrap();
+            let status = response.status();
+            let payload = read_json(response).await;
+            assert_eq!(status, StatusCode::OK, "{uri}: {payload}");
+            payload["data"].clone()
+        }
+    };
+
+    let tools = send("GET", "/api/v1/ai/control/tools?session=none", None).await;
+    let tool = |name: &str| tools["tools"].as_array().unwrap().iter().find(|tool| tool["name"] == name).cloned().unwrap_or(Value::Null);
+    assert_eq!(tool("list_books")["invokes"], "library.list_books");
+    assert_eq!(tool("read_pages")["input_schema"]["required"][0], "document_id");
+
+    let root = send("POST", "/api/v1/ai/control/list", Some(json!({}))).await;
+    let paths: Vec<&str> = root["value"].as_array().unwrap().iter().map(|entry| entry["path"].as_str().unwrap()).collect();
+    assert_eq!(paths, ["/book", "/library", "/memories", "/settings"]);
+
+    let books = send("POST", "/api/v1/ai/control/invoke", Some(json!({"id": "list_books", "args": {}}))).await;
+    assert_eq!(books["value"]["books"][0]["document_id"], document_id.as_str(), "{books}");
+    let shown = send("POST", "/api/v1/ai/control/invoke", Some(json!({"id": "library.get_book", "args": {"document_id": document_id}}))).await;
+    assert!(shown["text"].as_str().unwrap().contains(&format!("- document_id：{document_id}")), "{shown}");
+
+    let no_book = send("POST", "/api/v1/ai/control/invoke", Some(json!({"id": "read_pages", "args": {"pages": [1]}}))).await;
+    assert_eq!(no_book["code"], "invalid_input");
+    let unknown = send("POST", "/api/v1/ai/control/invoke", Some(json!({"id": "read_pages", "args": {"document_id": "doc-nope", "pages": [1]}}))).await;
+    assert_eq!(unknown["code"], "invalid_input");
+    assert!(unknown["text"].as_str().unwrap().contains("书库里没有"), "{unknown}");
+    // 这本书只有上传、没有任务：没有能读的内容
+    let unread = send("POST", "/api/v1/ai/control/read", Some(json!({"path": "/book/overview", "document_id": document_id}))).await;
+    assert_eq!(unread["code"], "unavailable", "{unread}");
+
+    let renamed = send("POST", "/api/v1/ai/control/invoke", Some(json!({"id": "library.update_book", "args": {"document_id": document_id, "title": "终端改的书名"}}))).await;
+    assert_eq!(renamed["is_error"], false, "{renamed}");
+    assert_eq!(state.db.get_document(&document_id).unwrap().title, "终端改的书名");
+    let audit = fs::read_to_string(state.config.data_root.join("ai/control-audit.jsonl")).unwrap();
+    assert!(audit.contains("\"agent_id\":\"agent\"") && audit.contains("library.update_book"), "{audit}");
 }

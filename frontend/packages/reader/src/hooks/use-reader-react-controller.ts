@@ -5,6 +5,8 @@ import { useReaderSession } from "./use-reader-session.js";
 import { useReaderShell } from "./use-reader-shell.js";
 import { useReaderPaneModel } from "./use-reader-pane-model.js";
 import { useReaderZoom } from "./use-reader-zoom.js";
+import { useReaderSpread } from "./use-reader-spread.js";
+import { effectiveSpread, type ReaderSpread } from "../shared/state/reader-spread.js";
 import { useReaderWheelZoom } from "./use-reader-wheel-zoom.js";
 import { useReaderModeNavigation } from "./use-reader-mode-navigation.js";
 import { useCurrentPage } from "../pdf/useCurrentPage.js";
@@ -75,6 +77,10 @@ export type ReaderReactController = {
   mode: ReaderMode;
   userZoom: number;
   onZoomChange: (zoom: number) => void;
+  /** 双页：用户选的、眼前真的按哪种排（对照、窄了是 off）、开关。 */
+  spread: ReaderSpread;
+  layoutSpread: ReaderSpread;
+  toggleSpread: () => void;
   shell: {
     bindShell: (node: HTMLDivElement | null) => void;
     shellEl: HTMLElement | null;
@@ -192,17 +198,25 @@ export function useReaderReactController(): ReaderReactController {
     { userZoom, shellWidth, identityKey: readerContentKey },
   );
 
+  // 双页开关前先记下读到哪（beginModeSwitch 在下面才有，先放进 ref）；开关、窄了退单页都换「模式:spread」这个键，锚点照换模式那样滚回去。
+  const beginSwitchRef = useRef<(() => unknown) | null>(null);
+  const { spread, toggleSpread } = useReaderSpread(viewStateKey, () => beginSwitchRef.current?.());
+  const layoutSpread = effectiveSpread(spread, panes.compareMode, shellWidth);
+  const layoutKey = layoutSpread === "off" ? session.mode : `${session.mode}:${layoutSpread}`;
+
   const {
     beginModeSwitch,
     goToPage: goToPageWithTotal,
     repinIfRestoring,
   } = useReadingAnchor(shellRef, {
     primaryPane: panes.primaryPane,
-    mode: session.mode,
+    mode: layoutKey,
     enabled: !session.boot.loading,
     persistenceKey: viewStateKey,
     restoreReady: panes.primaryNumPages > 0,
   });
+
+  beginSwitchRef.current = beginModeSwitch;
 
   useEffect(() => {
     repinIfRestoring();
@@ -219,7 +233,7 @@ export function useReaderReactController(): ReaderReactController {
     shellRef,
     panes.primaryNumPages,
     !session.boot.loading,
-    `${session.mode}-${userZoom}-${panes.metricsTick}`,
+    `${layoutKey}-${userZoom}-${panes.metricsTick}`,
     panes.primaryPane,
   );
 
@@ -331,6 +345,9 @@ export function useReaderReactController(): ReaderReactController {
     mode: session.mode,
     userZoom,
     onZoomChange,
+    spread,
+    layoutSpread,
+    toggleSpread,
     shell: shellMemo,
     panes,
     sessionFiles: sessionFilesMemo,
@@ -345,7 +362,7 @@ export function useReaderReactController(): ReaderReactController {
     liveTranslation,
     liveTranslationAvailable,
     revisedBlocks,
-  }), [session, shellMemo, panes, sessionFilesMemo, rowHeights, goToPage, activeRegion, jumpToAnchor, setModeKeepingPage, showHud, userZoom, onZoomChange, viewStateKey, liveTranslation, liveTranslationAvailable, revisedBlocks]);
+  }), [session, shellMemo, panes, sessionFilesMemo, rowHeights, goToPage, activeRegion, jumpToAnchor, setModeKeepingPage, showHud, userZoom, onZoomChange, spread, layoutSpread, toggleSpread, viewStateKey, liveTranslation, liveTranslationAvailable, revisedBlocks]);
 
   return useMemo(() => ({
     ...stablePart,

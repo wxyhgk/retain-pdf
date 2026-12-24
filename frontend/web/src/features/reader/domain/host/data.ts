@@ -29,11 +29,9 @@ import type { ReaderLiveTranslationPort, ReaderPdfPort, ReaderSessionDataPort, R
 import { normalizeReaderMetadata, normalizeReaderRegions } from "@retainpdf/reader/runtime/data";
 import { translationEditPort } from "../translation-edit-port.js";
 import { translationVersionsPort } from "../translation-versions-port.js";
+import { hostReaderHighlightsPort } from "../reader-highlights-port.js";
 import { loadReaderIssues } from "../reader-issues-port.js";
-import type {
-  MarkdownRangeResult,
-  MarkdownSourceDescriptor,
-} from "@retainpdf/reader/runtime/data";
+import type { MarkdownRangeResult, MarkdownSourceDescriptor } from "@retainpdf/reader/runtime/data";
 import {
   fetchMockProtected,
   getMockJobArtifactsManifest,
@@ -255,6 +253,7 @@ export const sessionDataPort: ReaderSessionDataPort = {
     fetchJobData(jobId, API_PREFIX, "revisions", { groupBy: "reader_item_id", limit: 1000 }),
   translationEdit: translationEditPort,
   translationVersions: isMockMode() ? null : translationVersionsPort,
+  highlights: hostReaderHighlightsPort(), // 选中高亮（12-03，存数据库；演示模式用内存里的）
   ask: readerAskPort,
   translationTrace: isMockMode() ? mockTranslationTracePort : null, // 翻译过程直播（11-30）：后端还没发过程事件，先只有演示脚本
   loadIssues: isMockMode() ? undefined : loadReaderIssues,

@@ -8,6 +8,17 @@ export function toFraction([x0, y0, x1, y1]: Box, size: { width: number; height:
   return { left: x0 / size.width, top: y0 / size.height, width: (x1 - x0) / size.width, height: (y1 - y0) / size.height };
 }
 
+/** 点了出处跳到哪一栏、哪一页（2026-12-04）：只看译文时原文栏不在屏幕上，跳译文栏（译文那一页，后端没给就按原文页号）；
+ * 原文、对照跳原文栏。查不到、没页号的是 null。 */
+export function citationTarget(
+  citation: Pick<ReaderCitation, "found" | "page" | "translatedPage">,
+  visibleMode: "source" | "compare" | "translated",
+): { pane: "source" | "translated"; page: number } | null {
+  if (!citation.found || !citation.page) return null;
+  if (visibleMode === "translated") return { pane: "translated", page: citation.translatedPage || citation.page };
+  return { pane: "source", page: citation.page };
+}
+
 /** 那几句的框（没有行框就用整块的框）。 */
 export function citationBoxes(citation: ReaderCitation, size: { width: number; height: number } | null): RegionFraction[] {
   if (!size?.width || !size.height) return [];

@@ -27,3 +27,7 @@ uploads
 downloads
 desktop_app/src-tauri/target
 test*.pdf
+# 前端构建产物在镜像里现建，本机那份不带进去
+frontend/web/dist
+frontend/packages/*/dist
+contracts/dist

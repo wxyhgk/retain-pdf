@@ -1,13 +1,15 @@
 // 回答里的出处接到阅读页上（2026-11-30，后端 #264）：查（宿主端口 citations）、点了跳到那一块并把那几句在书页上高亮几秒、
 // 浮卡里画原文页那一块的缩略图（那几句框出来）。
+// 2026-12-04（用户：「ai 回答的时候点击上标的不能跳转」）：只看译文时原文栏不在屏幕上，以前照样跳原文栏、亮原文页，什么都看不到；
+// 改成跳译文栏那一页、亮整段（译文按段重排，那几句在译文页上的行对不上原文的行框）。
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { AskCitation, AskCitations } from "@retainpdf/ask";
 
 import type { ReaderCitation, ReaderAskPort } from "../../contracts/ask.js";
 import { RegionCanvas, type RegionFraction, type RegionPdfDocument } from "../../pdf/RegionCanvas.js";
-import { resolveReaderRegionHighlight, type ReaderMetadata, type ReaderRegion } from "../../shared/data/reader-regions.js";
+import { projectReaderRegion, resolveReaderRegionHighlight, type ReaderMetadata, type ReaderRegion } from "../../shared/data/reader-regions.js";
 import type { JumpSource } from "../../shared/types/reader-jump.js";
-import { boxInRegion, citationBoxes, previewRegion } from "./citation-geometry.js";
+import { boxInRegion, citationBoxes, citationTarget, previewRegion, toFraction } from "./citation-geometry.js";
 
 /** 书页上高亮多久（毫秒）。 */
 const FLASH_MS = 4200;
@@ -15,7 +17,8 @@ const PREVIEW_WIDTH = 314;
 /** 缩略图每 PDF 点画几像素。 */
 const PREVIEW_SCALE = 1.1;
 
-export type CitationFlash = { page: number; boxes: RegionFraction[]; serial: number };
+/** pane：亮在哪一栏（没写是原文栏）。 */
+export type CitationFlash = { pane?: "source" | "translated"; page: number; boxes: RegionFraction[]; serial: number };
 
 function toAsk(citation: ReaderCitation): AskCitation {
   return {
@@ -52,10 +55,10 @@ function CitationPreview({ pdf, citation, sizeOf }: { pdf: RegionPdfDocument; ci
   );
 }
 
-/** 书页上那几句的高亮（原文栏，那一页）。 */
-export function ReaderCitationFlash({ flash, page, width, height }: { flash: CitationFlash | null; page: number; width: number; height: number }): ReactElement | null {
+/** 书页上那几句的高亮（跳过去的那一栏、那一页）。 */
+export function ReaderCitationFlash({ flash, page, pane = "source", width, height }: { flash: CitationFlash | null; page: number; pane?: "source" | "compare" | "translated"; width: number; height: number }): ReactElement | null {
   const host = useRef<HTMLDivElement | null>(null);
-  const here = Boolean(flash && flash.page === page);
+  const here = Boolean(flash && flash.page === page && (flash.pane ?? "source") === pane);
   // 亮起来时把那几句滚到屏幕中间（长页、放大了看时那几句可能不在眼前）。
   useEffect(() => {
     if (!here) return;
@@ -73,13 +76,15 @@ export function ReaderCitationFlash({ flash, page, width, height }: { flash: Cit
   );
 }
 
-export function useReaderCitations({ port, jobId, regions, metadata, goToPage, pdf }: {
+export function useReaderCitations({ port, jobId, regions, metadata, goToPage, pdf, visibleMode = "source" }: {
   port: ReaderAskPort | null;
   jobId: string;
   regions: readonly ReaderRegion[];
   metadata: ReaderMetadata | null;
   goToPage: (page: number, pane?: "source" | "translated", source?: JumpSource) => void;
   pdf: RegionPdfDocument | null;
+  /** 阅读页现在看的是原文、对照还是译文：只看译文时跳译文栏。 */
+  visibleMode?: "source" | "compare" | "translated";
 }) {
   const records = useRef(new Map<string, ReaderCitation>());
   const [flash, setFlash] = useState<CitationFlash | null>(null);
@@ -92,6 +97,14 @@ export function useReaderCitations({ port, jobId, regions, metadata, goToPage, p
     return resolveReaderRegionHighlight(region, metadata, "source")?.pageSize
       ?? metadata?.source?.pages.find((entry) => entry.page === citation.page)
       ?? null;
+  };
+  /** 译文栏那一页上整段的框（占整页的比例）：先看段落数据，没有就按原文那一块的框（译文页照原文页的版面排）。 */
+  const translatedBoxes = useRef<(citation: ReaderCitation, page: number) => RegionFraction[] | null>(() => null);
+  translatedBoxes.current = (citation: ReaderCitation, page: number) => {
+    const region = citation.itemId ? regions.find((entry) => entry.itemId === citation.itemId) : null;
+    const highlight = resolveReaderRegionHighlight(region, metadata, "translated");
+    const rect = highlight && highlight.box.page === page ? projectReaderRegion(highlight, 1, 1) : null;
+    return rect ? [rect] : null;
   };
   const sizeOf = useCallback(async (citation: ReaderCitation): Promise<PageSize | null> => {
     const direct = known.current(citation);
@@ -113,14 +126,22 @@ export function useReaderCitations({ port, jobId, regions, metadata, goToPage, p
     sizes.current.clear();
   }, [jobId, pdf]);
 
-  /** 跳到那一块，原文栏那几句亮几秒。 */
+  /** 跳到那一块：原文栏那几句亮几秒；只看译文时译文栏整段亮几秒。 */
   const jump = useCallback((citation: ReaderCitation) => {
-    if (!citation.found || !citation.page) return;
+    const target = citationTarget(citation, visibleMode);
+    if (!target) return;
+    const { pane, page } = target;
     // 只翻到那一页，再把亮起来的那几句滚到屏幕中间（ReaderCitationFlash）；不用 jumpToBlock，免得整段也框成橙色，盖过句子的高亮。
-    goToPage(citation.page, "source", "出处");
-    const page = citation.page;
-    void sizeOf(citation).then((size) => setFlash({ page, boxes: citationBoxes(citation, size), serial: Date.now() }));
-  }, [goToPage, sizeOf]);
+    goToPage(page, pane, "出处");
+    const serial = Date.now();
+    if (pane === "translated") {
+      const boxes = translatedBoxes.current(citation, page);
+      if (boxes) setFlash({ pane, page, boxes, serial });
+      else void sizeOf(citation).then((size) => setFlash({ pane, page, boxes: size && citation.blockBox ? [toFraction(citation.blockBox, size)] : [], serial }));
+      return;
+    }
+    void sizeOf(citation).then((size) => setFlash({ pane, page, boxes: citationBoxes(citation, size), serial }));
+  }, [goToPage, sizeOf, visibleMode]);
 
   /** 按段号跳（笔记里的出处角标：没在提问窗里查过的先查）。 */
   const openRef = useCallback(async (ref: string) => {

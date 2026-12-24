@@ -121,6 +121,16 @@
 
 .ask-icon::-webkit-details-marker { display: none; }
 
+/* 输入框那一排的「开个新对话」（new-conversation.tsx）：推到左边那组的最右头，挨着发送；没聊过时灰。 */
+.ask-new-conversation {
+  margin-left: auto;
+}
+
+.ask-new-conversation:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .ask-icon:hover,
 .ask-icon[data-active="true"] {
   background: color-mix(in srgb, var(--ink) 8%, transparent);

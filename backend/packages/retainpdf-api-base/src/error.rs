@@ -315,6 +315,16 @@ impl AppError {
         }
     }
 
+    /// 402,`error.details.reason` 写稳定原因(要付费的额度不够,如订阅的页额度 `insufficient_credits`,2026-12-04)。
+    pub fn payment_required_because(reason: &'static str, msg: impl Into<String>) -> Self {
+        Self::Reasoned {
+            status: StatusCode::PAYMENT_REQUIRED,
+            message: msg.into(),
+            reason,
+            extra: Value::Null,
+        }
+    }
+
     /// 503,`error.details.reason` 写稳定原因(服务这会儿干不了,如磁盘快满了 `insufficient_storage`)。
     pub fn service_unavailable_because(reason: &'static str, msg: impl Into<String>) -> Self {
         Self::Reasoned {

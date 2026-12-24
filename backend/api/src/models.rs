@@ -64,6 +64,7 @@ pub mod api {
         CreateTagInput, PatchTagInput, SetDocumentTagsInput, TagDeleteResultView, TagListView,
         AskAnchorInput, AskMessageInput, AskPointInput, AskThreadDeleteResultView, AskThreadListView, AskThreadView,
         CreateAskThreadInput, PatchAskThreadInput,
+        CreateHighlightInput, HighlightDeleteResultView, HighlightListView, HighlightRecord, HighlightRect, HighlightRectInput,
         CreateNoteInput, NoteDeleteResultView, NoteListView, NotePoint, NotePointInput, NoteRecord, PatchNoteInput,
         AppendAskMessagesInput, AppendAskMessagesView, AskContextQuery, AskContextView, AskConversationDeleteResultView,
         AskConversationListView, AskConversationRecord, AskMemoryCreatedView, AskMemoryListView, AskMemoryRecord,

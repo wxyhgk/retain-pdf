@@ -68,7 +68,7 @@ npm --prefix frontend/web test -- 'tests/architecture/*.test.mjs'
 
 ```sh
 npm --prefix frontend/web run build                              # 截的是 dist 里打好的包
-npm --prefix frontend/web run visual:check -- --base main        # 推荐：拿 main 上提交的构建产物当基准
+npm --prefix frontend/web run visual:check -- --base main        # 推荐：拿 main 的网页当基准（没有产物的提交现建一份）
 npm --prefix frontend/web run visual:check -- --base main --mobile   # 再加手机宽度
 npm --prefix frontend/web run visual:check -- --themes zhusha --states home,reader   # 只截一部分
 ```

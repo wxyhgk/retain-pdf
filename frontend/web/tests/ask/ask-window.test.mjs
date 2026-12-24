@@ -216,12 +216,19 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
         attachTools: [{ key: "page", label: "带上这一页", title: "带上这一页", icon: null, run: async () => new File([new Uint8Array([137, 80, 78, 71])], "第56页.png", { type: "image/png" }) }],
         answerAction: { label: "改这段译文", title: "改", available: (target) => target.page === 56, run: (target, answer) => actions.push({ page: target.page, data: target.data, ...answer }) },
         pageCount: 100,
+        onNewConversation: async () => { newConversations += 1; },
       });
     }
+    let newConversations = 0;
     root.render(React.createElement(Host));
     // 11-29：输入框那一行 ACP 按钮写现在的 agent（和模型按钮分开），标题栏不再选 agent。
     await until(() => document.querySelector(".ask-starter") && /ACP agent：RetainPDF 自带模型/.test(document.querySelector(".ask-config-trigger[data-kind='agent']")?.getAttribute("title") || ""), "常问按钮和 ACP 按钮");
     assert.equal(document.querySelector(".ask-head .ask-config-trigger, .ask-head [aria-label^='用的 agent']"), null, "标题栏不再有选 agent");
+    // 12-04：「开个新对话」在输入框那一排、发送左边（以前在阅读页标题栏的「主对话 ▾」里）；还没聊时灰着。
+    const newChat = () => document.querySelector(".aui-composer-action-wrapper .ask-new-conversation");
+    assert.ok(newChat(), "开个新对话在输入框那一排");
+    assert.equal(newChat().disabled, true, "还没聊，灰着");
+    assert.equal(document.querySelector(".ask-head .ask-new-conversation"), null, "标题栏没有");
     const panel = document.querySelector(".ask-panel");
     assert.equal(panel.getAttribute("data-mode"), "float");
     assert.equal(document.querySelector(".ask-pending-label")?.textContent, "第 56 页 · 2.1", "输入框上面是下一问带的出处");
@@ -291,6 +298,9 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
     document.querySelector(".aui-composer-send").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     await until(() => prompts.length === 3, "第三问发出去");
     assert.ok(prompts[2].blocks.some((block) => block.type === "image" && block.mimeType === "image/png"), "截图作为 image 块发出去");
+    await until(() => newChat() && !newChat().disabled, "聊过了，开个新对话能点");
+    newChat().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    await until(() => newConversations === 1, "点了直接交给宿主开新的，不先问");
 
     const button = (label) => [...document.querySelectorAll(".ask-head button")].find((element) => element.getAttribute("aria-label") === label);
     button("贴到右边").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));

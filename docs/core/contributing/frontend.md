@@ -19,9 +19,13 @@ npm ci
 锁文件。不要在 workspace 内提交独立的 `package-lock.json`。
 
 ```bash
-cd frontend/web
-python3 -m http.server 40001 --bind 0.0.0.0
+npm run build:web
+python3 frontend/web/scripts/serve_static.py --host 0.0.0.0 --port 40001 --root frontend/web
 ```
+
+构建产物不进 git（2026-12-24）：`frontend/web/dist`、`frontend/packages/*/dist`、`contracts/dist`、版本号文件
+`frontend/web/src/platform/generated/`。提交时只提交源码；切分支、拉了新代码后要自己重建。HTML 里不写 `?v=`，发布时才由
+`stamp-cache-version.mjs` 写上（Docker 镜像里、桌面拷出来的那份）。
 
 React 迁移区如需单独启动：
 
@@ -77,7 +81,7 @@ npm run build:web
 npm run verify-frontend-sync --workspace=retain-pdf-desktop
 ```
 
-改了样式、皮肤、页面结构（CSS、主题变量、组件的 DOM）时，再跑视觉回归：每个皮肤 × 8 个页面状态和 main 的构建产物
+改了样式、皮肤、页面结构（CSS、主题变量、组件的 DOM）时，再跑视觉回归：每个皮肤 × 8 个页面状态和 main 的网页
 逐像素比，只有打算改的地方允许不一样（用法见 [frontend/web/tests/README.md](../../../frontend/web/tests/README.md)）：
 
 ```bash

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // 视觉回归：每个皮肤 × 每个页面状态截一张图，和基准逐像素比。全程 mock 模式、冻结时钟、不连后端。
 //
-//   npm run visual:check -- --base main      # 推荐：拿 main 上提交的构建产物当基准，和当前构建比
+//   npm run visual:check -- --base main      # 推荐：拿 main 的网页当基准，和当前构建比
 //   npm run visual:check                     # 和本机存的基准比（tests/visual/baseline/，不进 git）
 //   npm run visual:update                    # 把当前构建存成本机基准
 //
 // 选项：
-//   --base <git 引用>   基准用这个提交里的 frontend/web（dist 是提交进仓库的，不用构建）
+//   --base <git 引用>   基准用这个提交的网页：2026-12-24 以前的提交自带 dist，直接用；之后的在临时目录里现建
+//                       （用本机装好的 node_modules，依赖版本变过的提交要先切过去 npm ci）
 //   --themes a,b        只截这几个皮肤（默认全部：frontend/packages/ui/src/theme/registry.ts）
 //   --states a,b        只截这几个状态（名字见下面 STATES）
 //   --mobile            再加一组 390×844 的手机宽度
@@ -17,7 +18,7 @@
 // 2026-11-24 起替换旧版（旧版基准是 9 月的、几个状态指向早删掉的 AI 面板，跑不通）。
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -255,6 +256,23 @@ rmSync(OUTPUT_DIR, { recursive: true, force: true });
 mkdirSync(OUTPUT_DIR, { recursive: true });
 
 // —— 基准 ——
+/** 在导出来的旧源码里构建网页。依赖借用本机的 node_modules；@retainpdf/* 必须指向导出来的那几个包，不然建出来的还是当前代码。 */
+function buildBase(root) {
+  for (const dir of ["", "contracts", "frontend/web", ...readdirSync(join(root, "frontend/packages")).map((name) => `frontend/packages/${name}`)]) {
+    const from = join(REPO_ROOT, dir, "node_modules");
+    if (!existsSync(from) || !existsSync(join(root, dir))) continue;
+    const to = join(root, dir, "node_modules");
+    mkdirSync(to, { recursive: true });
+    for (const name of readdirSync(from)) if (name !== "@retainpdf") symlinkSync(join(from, name), join(to, name));
+  }
+  mkdirSync(join(root, "node_modules/@retainpdf"), { recursive: true });
+  symlinkSync(join(root, "contracts"), join(root, "node_modules/@retainpdf/contracts"));
+  for (const name of readdirSync(join(root, "frontend/packages"))) {
+    symlinkSync(join(root, "frontend/packages", name), join(root, "node_modules/@retainpdf", name));
+  }
+  console.log("基准里没有 dist，现建一份（一两分钟）……");
+  execFileSync("npm", ["--prefix", join(root, "frontend/web"), "run", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
+}
 let baseShots = null;
 let baseThemes = currentThemes;
 let baseDir = null;
@@ -262,12 +280,13 @@ let baseDir = null;
 const baseHasPage = (job) => !baseDir || !job.state.page || existsSync(join(baseDir, "frontend/web", job.state.page));
 if (baseRef) {
   baseDir = mkdtempSync(join(tmpdir(), "retainpdf-visual-base-"));
-  // git archive 只导出文件，不建 worktree；dist、vendor、decor 都提交在仓库里，导出来就能直接起服务
+  // git archive 只导出文件，不建 worktree。
   execFileSync("sh", [
     "-c",
-    `git -C "$1" archive "$2" frontend/web frontend/packages/ui/src/theme/registry.ts | tar -x -C "$3"`,
+    `git -C "$1" archive "$2" package.json contracts frontend/web frontend/packages | tar -x -C "$3"`,
     "sh", REPO_ROOT, baseRef, baseDir,
   ]);
+  if (!existsSync(join(baseDir, "frontend/web/dist/app.bundle.js"))) buildBase(baseDir);
   baseThemes = themeIdsFrom(readFileSync(join(baseDir, "frontend/packages/ui/src/theme/registry.ts"), "utf8"));
   console.log(`基准：${baseRef}`);
   baseShots = await captureAll(join(baseDir, "frontend/web"), 40171, jobs.filter((job) => baseThemes.includes(job.theme) && baseHasPage(job)));

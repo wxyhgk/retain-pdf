@@ -160,6 +160,10 @@ pub struct TranslationInput {
     pub api_key: String,
     #[serde(default)]
     pub credential_ref: String,
+    /// 走「RetainPDF 订阅」（2026-12-04）：后端建任务时向中转开单，把翻译和 OCR 的地址、凭证、模型都换成中转的，
+    /// 客户端给的 key、模型、地址、复核模型、执行器连接都不用。见 docs/api/17-订阅/。
+    #[serde(default)]
+    pub subscription: bool,
     #[serde(default)]
     pub model: String,
     #[serde(default)]
@@ -238,6 +242,7 @@ impl Default for TranslationInput {
             refine_max_tokens: default_translation_refine_max_tokens(),
             api_key: String::new(),
             credential_ref: String::new(),
+            subscription: false,
             model: String::new(),
             base_url: String::new(),
             reviewer_model: String::new(),

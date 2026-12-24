@@ -1,12 +1,13 @@
 // 底栏（2026-11-28 起三行壳层的最下面一行：全宽、实占位、任何模式都不变形，不再浮在书页上、不再往下翻时收起）：
 // - 左：给这一页加书签、改了译文还没排进 PDF 的提示（leftSlot）；
-// - 中：页码（可点跳转）、深色文档、缩放 −/百分比/+；
+// - 中：页码（可点跳转）、双页、深色文档、缩放 −/百分比/+；
+//   双页 12-03 从顶上模式切换旁挪到这里（用户：「双页阅读是放在底部的」，排版的开关和深色、缩放放一起）。
 // - 右：书页工具（toolsSlot：画笔 ▾、截图）、快捷键（?）。
 // 搜索、书签列表、待处理在左栏（ReaderFinder）；提问、Markdown、对比版本在顶栏右边。
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { Contrast, Minus, Plus } from "lucide-react";
+import { BookOpen, Contrast, Minus, Plus } from "lucide-react";
 import { BAR_ICON } from "./bar-icon.js";
 import {
   readerViewportWidth,
@@ -43,7 +44,17 @@ export type ReaderZoomHudProps = {
   leftSlot?: ReactNode;
   /** 右边快捷键前面（阅读页：ReaderBarTools place="bottom"，画笔 ▾、截图）。 */
   toolsSlot?: ReactNode;
+  /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
+  spread?: ReaderHudSpread | null;
 };
+
+export type ReaderHudSpread = { on: boolean; fits: boolean; available: boolean; onToggle: () => void };
+
+function spreadTitle(spread: ReaderHudSpread): string {
+  if (!spread.available) return "双页：对照已经是两栏，切到原文或译文再用";
+  if (!spread.on) return "双页：一行放两页（S）";
+  return spread.fits ? "双页：开着（S 关）" : "双页：开着，阅读区太窄，先照单页排（S 关）";
+}
 
 export function ReaderZoomHud(props: ReaderZoomHudProps) {
   const ctx = useReaderContext();
@@ -145,8 +156,21 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
         )}
       </div>
       {props.searchSlot ? <div className="reader-react-hud-group" aria-label="搜索">{props.searchSlot}</div> : null}
-      {ctx?.toggleDocDark ? (
+      {ctx?.toggleDocDark || props.spread ? (
         <div className="reader-react-hud-group" aria-label="显示">
+          {props.spread ? (
+            <Button
+              className="reader-react-hud-btn reader-react-hud-spread"
+              aria-pressed={props.spread.on && props.spread.available ? "true" : "false"}
+              aria-label="双页"
+              title={spreadTitle(props.spread)}
+              disabled={!props.spread.available}
+              onClick={props.spread.onToggle}
+            >
+              <BookOpen {...BAR_ICON} aria-hidden />
+            </Button>
+          ) : null}
+          {ctx?.toggleDocDark ? (
           <Button
             className="reader-react-hud-btn reader-react-hud-doc-dark"
             aria-pressed={ctx.docDark ? "true" : "false"}
@@ -156,6 +180,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
           >
             <Contrast {...BAR_ICON} aria-hidden />
           </Button>
+          ) : null}
         </div>
       ) : null}
       <div className="reader-react-hud-group" aria-label="缩放">

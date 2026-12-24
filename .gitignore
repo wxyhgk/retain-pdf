@@ -34,8 +34,6 @@ untitled.txt
 __MACOSX/
 data/
 !frontend/web/src/shared/data/
-!frontend/packages/reader/dist/shared/data/
-!frontend/packages/reader/dist/shared/data/**
 !frontend/web/src/shared/data/**
 !frontend/packages/reader/src/shared/data/
 !frontend/packages/reader/src/shared/data/**
@@ -85,3 +83,10 @@ research/
 # Rust 包里的源码目录也叫 data（任务包的 src/data/），上面的 data/ 规则会把它挡掉：改名、挪目录后 git add 不会自动加回来。
 !backend/packages/*/src/**/data/
 !backend/rendering-engine/engine/src/output/
+
+# 前端构建产物（2026-12-24 起不进库）：npm run build:web 生成。只写这几个目录，不写 dist/——
+# frontend/web/vendor/pdf-lib/dist/ 是跟踪的第三方文件。
+/frontend/web/dist/
+/frontend/packages/*/dist/
+/contracts/dist/
+/frontend/web/src/platform/generated/

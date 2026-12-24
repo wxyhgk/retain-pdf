@@ -9,8 +9,13 @@
 //! - 给模型的话都在 `text` 里（出错也是：参数不对、书里没有，模型看了自己改）；调用方（三类 agent）原样转给模型。
 //! - 改译文要用户确认（默认）：[`control_invoke_view`] 回 [`ControlInvoke::Confirm`]，路由层经桥问用户，同意了再改
 //!   （[`control_revise_result`]）。写动作都记审计（[`audit`]）。
+//! - 终端里的 agent（2026-12-03，命令行和接口给 AI 用第 4 步）：没有控制会话，拿 AI 专用密钥（或本机密钥）直接调。
+//!   没有绑书（[`ControlCaller::unbound`]），书的节点要在参数里给 `document_id`（路由层按它找阅读任务）；工具另一套
+//!   （[`control_tools_view`] 的 `unbound`：书的快捷方式多一个 `document_id`，另有 `list_books`）；要确认的动作不经桥问，
+//!   靠 agent 自己调工具前的许可（用户定）。书库节点（[`library`]）两种都有。
 
 mod book;
+mod library;
 mod memories;
 
 use std::io::Write;
@@ -39,12 +44,24 @@ pub struct ControlCaller {
     pub job_id: Option<String>,
     pub document_id: Option<String>,
     pub conversation_id: Option<String>,
+    /// 终端里的 agent（没有控制会话）：书不由会话定，用书的节点要在参数里给 `document_id`；要确认的动作不经桥问。
+    pub unbound: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     State,
     Action,
+}
+
+/// 节点用不用书。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BookUse {
+    No,
+    /// 要一本书（`/book/...`）：会话的书，终端里是参数 `document_id`。
+    Required,
+    /// 可以带一本书（记忆的书层）。
+    Optional,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +77,8 @@ struct Shortcut {
     schema: fn() -> Value,
     /// ACP 工具卡片的 kind。
     acp_kind: &'static str,
+    /// 只给终端里的 agent（阅读页提问的工具和自带 agent 一字一样，不加新的）。
+    unbound_only: bool,
 }
 
 struct Node {
@@ -68,8 +87,7 @@ struct Node {
     /// 操作 ID（动作用它 `invoke`；状态节点也有，审计里写它）。
     op: &'static str,
     access: Access,
-    /// 要这次会话有书。
-    needs_book: bool,
+    book: BookUse,
     /// 写动作要用户确认（提问设置能关）。
     confirm: bool,
     description: &'static str,
@@ -165,7 +183,7 @@ const NODES: &[Node] = &[
         kind: Kind::State,
         op: "book.overview",
         access: Access::Read,
-        needs_book: true,
+        book: BookUse::Required,
         confirm: false,
         description: "这本书的页数和两级以内的目录（标题、译文、页码）",
         schema: None,
@@ -176,7 +194,7 @@ const NODES: &[Node] = &[
         kind: Kind::State,
         op: "book.status",
         access: Access::Read,
-        needs_book: true,
+        book: BookUse::Required,
         confirm: false,
         description: "这本书有文字的页数、块数、已有译文的块数",
         schema: None,
@@ -187,7 +205,7 @@ const NODES: &[Node] = &[
         kind: Kind::Action,
         op: "book.read_pages",
         access: Access::Read,
-        needs_book: true,
+        book: BookUse::Required,
         confirm: false,
         description: "一次读书的几页（最多 5 页）：每页每一块的块编号、类型、原文和译文",
         schema: Some(read_pages_schema),
@@ -198,6 +216,7 @@ const NODES: &[Node] = &[
 side 只要原文（source）或只要译文（translated）时给，默认都要。",
             schema: read_pages_schema,
             acp_kind: "read",
+            unbound_only: false,
         }),
     },
     Node {
@@ -205,7 +224,7 @@ side 只要原文（source）或只要译文（translated）时给，默认都�
         kind: Kind::Action,
         op: "book.search",
         access: Access::Read,
-        needs_book: true,
+        book: BookUse::Required,
         confirm: false,
         description: "在整本书的原文和译文里找字",
         schema: Some(search_book_schema),
@@ -216,6 +235,7 @@ side 只要原文（source）或只要译文（translated）时给，默认都�
 不知道在哪页时用；一个词找不到再换原文或译文的说法试一次。",
             schema: search_book_schema,
             acp_kind: "search",
+            unbound_only: false,
         }),
     },
     Node {
@@ -223,7 +243,7 @@ side 只要原文（source）或只要译文（translated）时给，默认都�
         kind: Kind::Action,
         op: "book.page_image",
         access: Access::Read,
-        needs_book: true,
+        book: BookUse::Required,
         confirm: false,
         description: "看一页的图（JPEG），原文页或排好的译文页",
         schema: Some(view_page_schema),
@@ -233,6 +253,7 @@ side 只要原文（source）或只要译文（translated）时给，默认都�
 side=source 看原文页（默认），side=translated 看排好的译文页。",
             schema: view_page_schema,
             acp_kind: "fetch",
+            unbound_only: false,
         }),
     },
     Node {
@@ -240,7 +261,7 @@ side=source 看原文页（默认），side=translated 看排好的译文页。"
         kind: Kind::Action,
         op: "book.revise_translation",
         access: Access::Write,
-        needs_book: true,
+        book: BookUse::Required,
         confirm: true,
         description: "改这本书里一个块的译文，记成 AI 改的（修订历史里能看到、能撤回）。默认先问用户，用户同意了才改；\
 expected_old_text 填你读到的那句译文，期间被改过就不写，回当前译文让你重新判断。新译文要过和人工修改同一套检查（公式、术语、占位符）。\
@@ -253,7 +274,7 @@ expected_old_text 填你读到的那句译文，期间被改过就不写，回�
         kind: Kind::Action,
         op: "memories.remember",
         access: Access::Write,
-        needs_book: false,
+        book: BookUse::Optional,
         confirm: false,
         description: "把关于用户或这本书的一件事记下来，以后的对话都能用",
         schema: Some(remember_schema),
@@ -265,6 +286,7 @@ expected_old_text 填你读到的那句译文，期间被改过就不写，回�
 和已有的记忆矛盾或要更新时，用 replaces 给旧记忆的编号（[mem-…]），不要再记一条重复的。",
             schema: remember_schema,
             acp_kind: "other",
+            unbound_only: false,
         }),
     },
     Node {
@@ -272,7 +294,7 @@ expected_old_text 填你读到的那句译文，期间被改过就不写，回�
         kind: Kind::Action,
         op: "memories.search",
         access: Access::Read,
-        needs_book: false,
+        book: BookUse::Optional,
         confirm: false,
         description: "查之前记下的记忆和以前对话的摘要",
         schema: Some(search_memories_schema),
@@ -283,6 +305,7 @@ scope=all 时也查以前对话的摘要（副对话的结论、压缩了的旧�
 空格隔开的几个词都要在同一条里；找不到换个说法再试一次。",
             schema: search_memories_schema,
             acp_kind: "search",
+            unbound_only: false,
         }),
     },
     Node {
@@ -290,7 +313,7 @@ scope=all 时也查以前对话的摘要（副对话的结论、压缩了的旧�
         kind: Kind::State,
         op: "settings.memory",
         access: Access::Read,
-        needs_book: false,
+        book: BookUse::No,
         confirm: false,
         description: "用户开没开「让 AI 使用记忆」（AI 只能看，不能改）",
         schema: None,
@@ -301,10 +324,96 @@ scope=all 时也查以前对话的摘要（副对话的结论、压缩了的旧�
         kind: Kind::State,
         op: "settings.confirm_edits",
         access: Access::Read,
-        needs_book: false,
+        book: BookUse::No,
         confirm: false,
         description: "改译文前要不要先问用户（AI 只能看，不能改）",
         schema: None,
+        shortcut: None,
+    },
+    // 书库（2026-12-03）：不给删书（书没有回收站，用户定）。
+    Node {
+        path: "/library/books",
+        kind: Kind::Action,
+        op: "library.list_books",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "列书库里的书（书名、document_id、页数、有没有译文、阅读状态、标签），能按书名搜、按标签和阅读状态筛",
+        schema: Some(library::list_books_schema),
+        shortcut: Some(Shortcut {
+            name: "list_books",
+            description: "列 RetainPDF 书库里的书：每本给书名、document_id、页数、有没有译文、阅读状态、标签。\
+读一本书的工具（read_pages、search_book、view_page）都要 document_id，先用它找。query 按书名或原文件名搜；\
+要在所有书的正文里找字用 control_invoke library.search。",
+            schema: library::list_books_schema,
+            acp_kind: "search",
+            unbound_only: true,
+        }),
+    },
+    Node {
+        path: "/library/book",
+        kind: Kind::Action,
+        op: "library.get_book",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "看一本书的详情：原文件、作者、年份、DOI、有没有译文、阅读状态、标签、笔记条数",
+        schema: Some(library::get_book_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/library/search",
+        kind: Kind::Action,
+        op: "library.search",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "在书库所有书的原文和译文里找字，每条命中带书名、document_id、页码",
+        schema: Some(library::search_library_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/library/tags",
+        kind: Kind::State,
+        op: "library.tags",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "书库里的标签（tag_id、名字、几本书）；标签由用户建，AI 只能给书打已有的",
+        schema: None,
+        shortcut: None,
+    },
+    Node {
+        path: "/library/update-book",
+        kind: Kind::Action,
+        op: "library.update_book",
+        access: Access::Write,
+        book: BookUse::No,
+        confirm: false,
+        description: "改一本书的书名、阅读状态、标签（标签整组替换）。改之前先跟用户说清楚改成什么",
+        schema: Some(library::update_book_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/library/notes",
+        kind: Kind::Action,
+        op: "library.list_notes",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "列一本书的阅读页笔记（页码、原文还是译文、内容、摘的字）",
+        schema: Some(library::list_notes_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/library/add-note",
+        kind: Kind::Action,
+        op: "library.add_note",
+        access: Access::Write,
+        book: BookUse::No,
+        confirm: false,
+        description: "给一本书的某一页加一条笔记（用户在阅读页能看到、能删）。只在用户要你记的时候记",
+        schema: Some(library::add_note_schema),
         shortcut: None,
     },
 ];
@@ -384,11 +493,28 @@ pub struct ControlToolsView {
     pub tools: Vec<ControlToolView>,
 }
 
+/// `GET /ai/control/tools?session=none`：终端里的 agent 要的那套工具（没有控制会话，2026-12-03）。
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlToolsQuery {
+    #[serde(default)]
+    pub session: Option<String>,
+}
+
+impl ControlToolsQuery {
+    pub fn unbound(&self) -> bool {
+        self.session.as_deref().map(str::trim) == Some("none")
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlPathInput {
     #[serde(default)]
     pub path: Option<String>,
+    /// 终端里读 `/book/...` 时给：哪本书（路由层按它找阅读任务）；有控制会话时不看它。
+    #[serde(default)]
+    pub document_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -455,7 +581,76 @@ fn valid_path(path: &str) -> bool {
 }
 
 fn visible(node: &Node, caller: &ControlCaller) -> bool {
-    !node.needs_book || caller.job_id.is_some()
+    node.book != BookUse::Required || caller.job_id.is_some() || caller.unbound
+}
+
+/// 终端里调 `/book/...` 时这次调用的书还没定（没给 `document_id`，或这本书没有能读的内容）：回给模型怎么办。
+fn unbound_book_missing(caller: &ControlCaller, title: String) -> Option<ControlResultView> {
+    if !caller.unbound || caller.job_id.is_some() {
+        return None;
+    }
+    Some(match caller.document_id.as_deref() {
+        None => ControlResultView::fail("invalid_input", "要给 document_id（哪本书）：先用 list_books 查书编号。", title),
+        Some(id) => ControlResultView::fail(
+            "unavailable",
+            format!("书 {id} 还没有能读的内容（没识别也没翻译完）。用 control_invoke library.get_book 看看这本书的情况。"),
+            title,
+        ),
+    })
+}
+
+/// 路由层要不要先按 `document_id` 找这本书的阅读任务（终端里的调用）：`invoke` 的操作 ID 或快捷方式名、`read` 的路径用书时是。
+pub fn control_uses_book(id_or_path: &str) -> bool {
+    let id_or_path = id_or_path.trim();
+    find_node(id_or_path).or_else(|| find_op(id_or_path)).is_some_and(|node| node.book != BookUse::No)
+}
+
+/// 终端里的调用把参数里的书定下来：`reading` 是路由层按 `document_id` 找的阅读任务（`GET /documents/:id/reading` 那一套）。
+/// 没有这本书回给模型的话（`Some`）；有就填进 `caller`（没有能读的任务时 `job_id` 留空，节点会说）。
+pub fn control_bind_book(caller: &mut ControlCaller, document_id: &str, reading: Result<Option<String>, AppError>) -> Option<ControlResultView> {
+    let document_id = document_id.trim();
+    match reading {
+        Ok(job_id) => {
+            caller.document_id = Some(document_id.to_string());
+            caller.job_id = job_id;
+            None
+        }
+        Err(AppError::NotFound(_)) => Some(ControlResultView::fail(
+            "invalid_input",
+            format!("书库里没有 document_id 为 {document_id} 的书：用 list_books 查书编号。"),
+            format!("找书 {document_id}"),
+        )),
+        Err(error) => Some(ControlResultView::fail("failed", format!("读不到书 {document_id}（{error}）"), format!("找书 {document_id}"))),
+    }
+}
+
+/// 一个节点给模型看的参数 schema：终端里用书的节点多一个 `document_id`（`/book/...` 必填，记忆可选）。
+fn node_schema(node: &Node, unbound: bool) -> Option<Value> {
+    let schema = node.schema.map(|schema| schema())?;
+    Some(if unbound { with_document_id(schema, node.book) } else { schema })
+}
+
+fn with_document_id(mut schema: Value, book: BookUse) -> Value {
+    let description = match book {
+        BookUse::No => return schema,
+        BookUse::Required => "哪本书：书编号（list_books 给的 document_id）",
+        BookUse::Optional => "scope 是 book 时给：哪本书（list_books 给的 document_id）",
+    };
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        // 放在最前面：模型先填书
+        let mut ordered = serde_json::Map::new();
+        ordered.insert("document_id".into(), json!({"type": "string", "description": description}));
+        ordered.extend(std::mem::take(properties));
+        *properties = ordered;
+    }
+    if book == BookUse::Required {
+        if let Some(required) = schema.get_mut("required").and_then(Value::as_array_mut) {
+            required.insert(0, json!("document_id"));
+        } else {
+            schema["required"] = json!(["document_id"]);
+        }
+    }
+    schema
 }
 
 fn find_node(path: &str) -> Option<&'static Node> {
@@ -476,15 +671,38 @@ fn kind_name(kind: Kind) -> &'static str {
 // 四个操作 ---------------------------------------------------------------------------
 
 /// `GET /ai/control/tools`：四个控制工具 + 快捷方式（三类 agent 开会话时取一次、照着注册）。
-pub fn control_tools_view() -> ControlToolsView {
+/// `unbound`：给终端里的 agent（没有控制会话，`?session=none`）——书的快捷方式多一个必填的 `document_id`，另有 `list_books`。
+pub fn control_tools_view(unbound: bool) -> ControlToolsView {
     let path = json!({"type": "string", "description": "控制树里的绝对路径，从 / 开始（例如 /book、/book/overview）"});
+    let list_description = if unbound {
+        "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）\
+还是动作（用 control_invoke 按操作 ID 调，带参数说明）。书库：list_books 找书拿 document_id；读一本书用 read_pages、search_book、view_page，\
+都带 document_id，整本书的问题（评价、总结、讲讲这篇）先 control_read /book/overview（带 document_id）看页数和目录。"
+    } else {
+        "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）\
+还是动作（用 control_invoke 按操作 ID 调，带参数说明）。读书不用先列：读页用 read_pages、搜书用 search_book、看页图用 view_page，\
+整本书的问题（评价、总结、讲讲这篇）先 control_read /book/overview 看页数和目录；记忆用 remember、search_memories。\
+书的内容不在本机文件里，不要去翻文件和目录。"
+    };
+    let read_schema = if unbound {
+        json!({"type": "object", "properties": {
+            "path": path,
+            "document_id": {"type": "string", "description": "读 /book/... 时给：哪本书（list_books 给的 document_id）"},
+        }, "required": ["path"], "additionalProperties": false})
+    } else {
+        json!({"type": "object", "properties": {"path": path}, "required": ["path"], "additionalProperties": false})
+    };
+    let invoke_description = if unbound {
+        "调控制树里的一个动作：id 是 control_list 给的操作 ID（例如 book.revise_translation），args 照它的参数说明给；\
+/book 下的动作在 args 里带 document_id。改东西的动作做之前先跟用户说清楚。"
+    } else {
+        "调控制树里的一个动作：id 是 control_list 给的操作 ID（例如 book.revise_translation），args 照它的参数说明给。\
+改东西的动作默认先问用户，用户同意了才做。"
+    };
     let mut tools = vec![
         ControlToolView {
             name: "control_list",
-            description: "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）\
-还是动作（用 control_invoke 按操作 ID 调，带参数说明）。读书不用先列：读页用 read_pages、搜书用 search_book、看页图用 view_page，\
-整本书的问题（评价、总结、讲讲这篇）先 control_read /book/overview 看页数和目录；记忆用 remember、search_memories。\
-书的内容不在本机文件里，不要去翻文件和目录。".into(),
+            description: list_description.into(),
             input_schema: json!({"type": "object", "properties": {"path": path}, "additionalProperties": false}),
             kind: "read",
             invokes: None,
@@ -493,15 +711,14 @@ pub fn control_tools_view() -> ControlToolsView {
         ControlToolView {
             name: "control_read",
             description: "读控制树里一个状态节点的当前值（路径从 control_list 来，例如 /book/overview）。".into(),
-            input_schema: json!({"type": "object", "properties": {"path": path}, "required": ["path"], "additionalProperties": false}),
+            input_schema: read_schema,
             kind: "read",
             invokes: None,
             read_only: true,
         },
         ControlToolView {
             name: "control_invoke",
-            description: "调控制树里的一个动作：id 是 control_list 给的操作 ID（例如 book.revise_translation），args 照它的参数说明给。\
-改东西的动作默认先问用户，用户同意了才做。".into(),
+            description: invoke_description.into(),
             input_schema: json!({"type": "object", "properties": {
                 "id": {"type": "string", "description": "操作 ID"},
                 "args": {"type": "object", "description": "参数"},
@@ -520,11 +737,12 @@ pub fn control_tools_view() -> ControlToolsView {
         },
     ];
     for node in NODES {
-        if let Some(shortcut) = &node.shortcut {
+        if let Some(shortcut) = node.shortcut.as_ref().filter(|shortcut| unbound || !shortcut.unbound_only) {
+            let schema = (shortcut.schema)();
             tools.push(ControlToolView {
                 name: shortcut.name,
                 description: shortcut.description.to_string(),
-                input_schema: (shortcut.schema)(),
+                input_schema: if unbound { with_document_id(schema, node.book) } else { schema },
                 kind: shortcut.acp_kind,
                 invokes: Some(node.op),
                 read_only: node.access == Access::Read,
@@ -545,8 +763,8 @@ pub fn control_list_view(caller: &ControlCaller, input: &ControlPathInput) -> Co
         if !visible(node, caller) {
             return unavailable(path, title);
         }
-        let entry = node_entry(node);
-        return ControlResultView { value: Some(json!([entry])), ..ControlResultView::new(node_line(node), path.to_string(), title) };
+        let entry = node_entry(node, caller.unbound);
+        return ControlResultView { value: Some(json!([entry])), ..ControlResultView::new(node_line(node, caller.unbound), path.to_string(), title) };
     }
     let prefix = if path == "/" { "/".to_string() } else { format!("{path}/") };
     let mut dirs: Vec<String> = Vec::new();
@@ -575,8 +793,8 @@ pub fn control_list_view(caller: &ControlCaller, input: &ControlPathInput) -> Co
         entries.push(json!({"path": dir, "kind": "directory"}));
     }
     for node in &leaves {
-        lines.push(node_line(node));
-        entries.push(node_entry(node));
+        lines.push(node_line(node, caller.unbound));
+        entries.push(node_entry(node, caller.unbound));
     }
     ControlResultView { value: Some(Value::Array(entries)), ..ControlResultView::new(lines.join("\n"), format!("{path}：{} 项", dirs.len() + leaves.len()), title) }
 }
@@ -585,7 +803,7 @@ fn unavailable(path: &str, title: String) -> ControlResultView {
     ControlResultView::fail("unavailable", format!("没有 {path}（或这次会话用不了，比如没有打开书）。从 control_list / 开始看。"), title)
 }
 
-fn node_line(node: &Node) -> String {
+fn node_line(node: &Node, unbound: bool) -> String {
     let what = match (node.kind, node.access) {
         (Kind::State, _) => "状态，用 control_read 读".to_string(),
         (Kind::Action, access) => {
@@ -596,14 +814,14 @@ fn node_line(node: &Node) -> String {
     };
     let mut line = format!("- {}（{what}）：{}", node.path, node.description);
     if node.kind == Kind::Action && node.shortcut.is_none() {
-        if let Some(schema) = node.schema {
-            line.push_str(&format!("\n  参数：{}", schema()));
+        if let Some(schema) = node_schema(node, unbound) {
+            line.push_str(&format!("\n  参数：{schema}"));
         }
     }
     line
 }
 
-fn node_entry(node: &Node) -> Value {
+fn node_entry(node: &Node, unbound: bool) -> Value {
     let mut entry = json!({
         "path": node.path,
         "kind": kind_name(node.kind),
@@ -616,8 +834,8 @@ fn node_entry(node: &Node) -> Value {
     if node.confirm {
         entry["confirm"] = json!(true);
     }
-    if let Some(schema) = node.schema {
-        entry["input_schema"] = schema();
+    if let Some(schema) = node_schema(node, unbound) {
+        entry["input_schema"] = schema;
     }
     if let Some(shortcut) = &node.shortcut {
         entry["shortcut"] = json!(shortcut.name);
@@ -646,7 +864,13 @@ pub fn control_read_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input: 
     if node.kind != Kind::State {
         return ControlResultView::fail("invalid_input", format!("{path} 是动作，用 control_invoke 调（id {}）。", node.op), title);
     }
+    if node.book == BookUse::Required {
+        if let Some(view) = unbound_book_missing(caller, title.clone()) {
+            return view;
+        }
+    }
     match node.op {
+        "library.tags" => library::tags(deps, &title),
         "book.overview" | "book.status" => {
             let job_id = caller.job_id.as_deref().unwrap_or_default();
             let regions = match load_regions(deps, job_id) {
@@ -746,6 +970,15 @@ fn invoke_title(node: Option<&Node>, args: &Value) -> String {
         Some("memories.remember") => format!("记住：{}", book::take_chars(text("text").trim(), 60)),
         Some("memories.search") => format!("查记忆「{}」", book::take_chars(&text("query"), 40)),
         Some("book.revise_translation") => "改一条译文".into(),
+        Some("library.list_books") => match text("query").trim() {
+            "" => "列书库里的书".into(),
+            query => format!("在书库里找书「{}」", book::take_chars(query, 40)),
+        },
+        Some("library.get_book") => format!("看书 {}", text("document_id")),
+        Some("library.search") => format!("在书库里找「{}」", book::take_chars(&text("query"), 40)),
+        Some("library.update_book") => format!("改书 {}", text("document_id")),
+        Some("library.list_notes") => format!("看书 {} 的笔记", text("document_id")),
+        Some("library.add_note") => format!("给第 {} 页加笔记", args.get("page").map(json_word).unwrap_or_else(|| "?".into())),
         Some(op) => op.to_string(),
         None => "调用".into(),
     }
@@ -773,9 +1006,20 @@ pub fn control_invoke_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input
     if node.kind != Kind::Action {
         return ControlInvoke::Done(ControlResultView::fail("invalid_input", format!("{} 是状态，用 control_read 读 {}。", node.op, node.path), title));
     }
-    let args = if input.args.is_null() { json!({}) } else { input.args.clone() };
+    let mut args = if input.args.is_null() { json!({}) } else { input.args.clone() };
     if !args.is_object() {
         return ControlInvoke::Done(ControlResultView::fail("invalid_input", "args 要是一个对象（JSON object）。", title));
+    }
+    if caller.unbound && node.book != BookUse::No {
+        // 书由路由层按它定好了（caller）；节点自己的参数里没有它
+        if let Some(args) = args.as_object_mut() {
+            args.remove("document_id");
+        }
+    }
+    if node.book == BookUse::Required {
+        if let Some(view) = unbound_book_missing(caller, title.clone()) {
+            return ControlInvoke::Done(view);
+        }
     }
     let job_id = caller.job_id.as_deref().unwrap_or_default();
     let with_book = |work: &dyn Fn(&Book<'_>) -> ControlResultView| -> ControlResultView {
@@ -804,6 +1048,12 @@ pub fn control_invoke_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input
         }
         "memories.search" => ControlResultView::from_book(memories::search(deps, caller, &args).text, title.clone()),
         "book.revise_translation" => return revise_request(deps, caller, &args, title),
+        "library.list_books" => library::list_books(deps, &args, &title),
+        "library.get_book" => library::get_book(deps, &args, &title),
+        "library.search" => library::search(deps, &args, &title),
+        "library.update_book" => library::update_book(deps, caller, &args, &title),
+        "library.list_notes" => library::list_notes(deps, &args, &title),
+        "library.add_note" => library::add_note(deps, caller, &args, &title),
         _ => ControlResultView::fail("unavailable", format!("没有操作 {}。", node.op), title.clone()),
     };
     ControlInvoke::Done(done)
@@ -843,7 +1093,8 @@ fn revise_request(deps: &LibraryDeps<'_>, caller: &ControlCaller, args: &Value, 
         expected_old_text,
         reason: string("reason").unwrap_or_default(),
         title,
-        ask_user: confirm_edits(deps),
+        // 终端里没有桥问用户：靠 agent 自己调工具前的许可（用户定）
+        ask_user: !caller.unbound && confirm_edits(deps),
     })
 }
 

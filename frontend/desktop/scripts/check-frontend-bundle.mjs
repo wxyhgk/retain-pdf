@@ -54,7 +54,6 @@ assertExists("runtime-config.js");
 assertExists("dist/app.bundle.js");
 assertExists("dist/reader.bundle.js");
 assertExists("dist/detail.bundle.js");
-assertExists("styles.css");
 assertExists("dist/css/home.css");
 assertExists("dist/css/reader.css");
 

@@ -64,6 +64,22 @@ load_env() {
   export PYTHONPATH="$REPO/backend/base:$REPO/backend/math:$REPO/backend/pipeline:$REPO/backend/translation:$REPO/backend/translation-agent:$REPO/backend/translation-classic:$REPO/backend/table-agent:$REPO/backend/toc-agent:$REPO/backend/ask-agent"
 }
 
+# 网页的构建产物不在仓库里（2026-12-24）。没有就先建一次；有就不动，改了前端自己重建。
+ensure_web_build() {
+  local web="$REPO/frontend/web"
+  if [[ -f "$web/dist/app.bundle.js" && -f "$web/dist/css/home.css" ]]; then return 0; fi
+  if [[ ! -d "$REPO/node_modules" ]]; then
+    echo "网页还没构建，也没装前端依赖。先在仓库根目录跑：npm ci" >&2
+    return 1
+  fi
+  echo "网页还没构建，先建一次（一两分钟）……"
+  if ! npm --prefix "$web" run build >"$RUN_DIR/web-build.log" 2>&1; then
+    echo "网页构建失败，最后几行：" >&2
+    tail -n 15 "$RUN_DIR/web-build.log" >&2
+    return 1
+  fi
+}
+
 port_pids() {
   lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR>1{print $2}' | sort -u
 }
@@ -137,6 +153,7 @@ cmd_up() {
     shift
   done
   load_env || return 1
+  ensure_web_build || return 1
   if [[ -z "${API_HOST:-}" && "$(api_host)" == "127.0.0.1" ]]; then
     echo "API key 还是默认的 ${DEFAULT_API_KEY}，后端只监听 127.0.0.1（换成别的 key 才能绑 0.0.0.0）"
   fi

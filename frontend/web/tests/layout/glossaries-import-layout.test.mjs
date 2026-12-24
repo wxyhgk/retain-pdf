@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { chromium } from "playwright";
 import { GlossaryImportPanel } from "../../src/features/glossaries/ui/GlossaryImportPanel.jsx";
 import { GlossaryEditor } from "../../src/features/glossaries/ui/GlossaryEditor.jsx";
+import { readBuiltCss } from "../helpers/built-css.mjs";
 
 test("long import panels scroll without overlapping entry rows at desktop and mobile widths", async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
   try {
-    const css = readFileSync(new URL("../../dist/css/home.css", import.meta.url), "utf8");
+    const css = readBuiltCss("home.css");
     const panel = renderToStaticMarkup(createElement(GlossaryImportPanel, { visible: true, csvText: "cat,猫", onCsvTextChange() {}, onApply() {}, onCancel() {} }));
     const editor = renderToStaticMarkup(createElement(GlossaryEditor, { entries: [{ source: "cat", target: "猫", note: "", level: "preferred", match_mode: "exact", context: "" }], structureRevision: 0, onFieldChange() {}, onRemoveRow() {} }));
     const page = await browser.newPage();

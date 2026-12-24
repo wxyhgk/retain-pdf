@@ -73,7 +73,7 @@ function jsToTsResolvePlugin() {
 }
 
 // 三页 MPA 各自打包的入口表——home/detail/reader 均已切换到 React 新世界。
-// 挂载对照（HTML → entry → 产物，?v= 由 stamp-cache-version.mjs 按内容哈希重写）：
+// 挂载对照（HTML → entry → 产物，?v= 发布时由 stamp-cache-version.mjs 写）：
 //   index.html  → src/app/home/entry.tsx   → dist/app.bundle.js
 //   detail.html → src/app/detail/entry.tsx → dist/detail.bundle.js
 //   reader.html → src/app/reader/entry.tsx → dist/reader.bundle.js

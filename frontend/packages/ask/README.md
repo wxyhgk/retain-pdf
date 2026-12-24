@@ -169,7 +169,7 @@ RetainPDF 阅读页在 `packages/reader/styles/ask-host.css` 里设。
 
 - 测试：在 `frontend/web` 里 `npm test -- tests/ask/*.test.mjs`（纯函数、假 ACP 端口、jsdom 里真把窗口画出来点一遍、互动块的说明是最新的、检查器对错程序）。
   架构边界：`npm test -- tests/architecture/ask-package-boundary.test.mjs`。
-- 构建：`npm run build --workspace @retainpdf/ask`（tsc 出 `dist/`，`dist/` 要提交）。web 的 `npm run build` 会按顺序先建它。
+- 构建：`npm run build --workspace @retainpdf/ask`（tsc 出 `dist/`，不进 git）。web 的 `npm run build` 会按顺序先建它。
 - 看效果：web 的演示模式（`reader.html?mock=done&job_id=mock-job-20260415`）有一个假 ACP agent
   （`frontend/web/src/platform/mock/ask-agent.ts`）：思考、计划、工具调用、子 agent、要许可、带公式和页码的回答、一个能拖滑块的互动块、用量。
 - 更多背景（真机联调、踩过的坑）：`docs/core/frontend/reader-ask.md`。

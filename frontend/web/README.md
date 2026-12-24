@@ -9,7 +9,8 @@
 | PDF 阅读器 | `reader.html` | `src/app/reader/entry.tsx` | `dist/reader.bundle.js` |
 | 翻译编辑部演示 | `editorial.html` | `src/app/editorial/entry.tsx` | `dist/editorial.bundle.js` |
 
-CSS 按页面分别构建到 `dist/css/{home,detail,reader}.css`。HTML 引用的查询参数由构建脚本按内容哈希更新。
+CSS 按页面分别构建到 `dist/css/{home,detail,reader}.css`。`dist/` 不进 git，`npm run build` 生成。
+HTML 里的引用不带查询参数；发布时（Docker 镜像、桌面包）由 `npm run stamp:assets` 按内容哈希写上 `?v=`。
 
 ## 目录
 

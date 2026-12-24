@@ -11,6 +11,7 @@ import {
   saveReaderDocTheme,
 } from "../../../../frontend/packages/reader/src/shared/state/reader-doc-theme.ts";
 import { matchReaderKeyBinding } from "../../../../frontend/packages/reader/src/hooks/reader-keyboard-map.ts";
+import { readBuiltCss } from "../helpers/built-css.mjs";
 
 function memoryStorage() {
   const map = new Map();
@@ -51,7 +52,7 @@ test("样式：只反色画布（含换宽度时顶着的旧画布），占位�
   assert.match(css, /\[data-reader-doc="dark"\] \.react-pdf__Page \{\s*background-color: var\(--reader-doc-dark-paper\) !important;/);
   const entry = readFileSync(new URL("../../../../frontend/packages/reader/styles/entry.css", import.meta.url), "utf8");
   assert.ok(entry.indexOf('"./doc-theme.css"') > entry.indexOf('"./live-translation.css"'), "要排在实时译文样式后面才盖得住");
-  const built = readFileSync(new URL("../../dist/css/reader.css", import.meta.url), "utf8");
+  const built = readBuiltCss("reader.css");
   assert.match(built, /data-reader-doc=(?:"dark"|dark)/, "构建产物里有深色文档样式");
 });
 

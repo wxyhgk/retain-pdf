@@ -10,6 +10,7 @@ mod ocr_credentials;
 mod prepare;
 #[path = "creation/submit.rs"]
 mod submit;
+mod subscription;
 
 pub use agent_quota::{AgentQuota, HOLD_DAILY_PAGES, HOLD_JOB_MAX_PAGES};
 pub(crate) use agent_quota::{job_hold, job_holds};

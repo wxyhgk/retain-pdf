@@ -19,7 +19,8 @@ struct Handle(Rc<Fake>);
 impl Transport for Handle {
     fn json(&self, method: &str, path: &str, body: Option<&Value>) -> Result<(u16, Value)> {
         self.0.calls.borrow_mut().push((method.into(), path.into(), body.cloned()));
-        Ok(self.0.json_reply.borrow().clone().expect("json reply"))
+        // 没放答复：当后端不认（列工具时退回四个控制工具）
+        Ok(self.0.json_reply.borrow().clone().unwrap_or((503, json!({}))))
     }
 
     fn bytes(&self, path: &str) -> Result<(u16, Vec<u8>)> {
@@ -43,9 +44,8 @@ fn text_of(result: &Value) -> String {
 }
 
 #[test]
-fn handshake_lists_two_tools_and_ignores_notifications() {
-    let fake = Rc::new(Fake::default());
-    let server = server(&fake);
+fn handshake_works_offline_and_lists_the_four_control_tools() {
+    let server = Server::new(|| Err("RetainPDF 没开（后端没在运行）".to_string()));
 
     let init = server
         .handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}"#)
@@ -60,134 +60,80 @@ fn handshake_lists_two_tools_and_ignores_notifications() {
     assert!(server.handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
     assert_eq!(server.handle_line(r#"{"jsonrpc":"2.0","id":3,"method":"ping"}"#).unwrap()["result"], json!({}));
 
+    // 后端没开：只列四个控制工具，照样能调（回一句先打开 RetainPDF）
     let tools = server.handle_line(r#"{"jsonrpc":"2.0","id":4,"method":"tools/list"}"#).unwrap();
     let names: Vec<_> = tools["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["revise_translation", "view_page"]);
+    assert_eq!(names, ["control_list", "control_read", "control_invoke", "control_write"]);
+    let result = call(&server, "control_list", json!({}));
+    assert_eq!(result["isError"], true);
+    assert!(text_of(&result).contains("RetainPDF 没开"), "{result}");
 
     let missing = server.handle_line(r#"{"jsonrpc":"2.0","id":5,"method":"resources/list"}"#).unwrap();
     assert_eq!(missing["error"]["code"], -32601);
     let garbage = server.handle_line("{not json").unwrap();
     assert_eq!(garbage["error"]["code"], -32700);
-    let unknown_tool = server
-        .handle_line(r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"delete_book","arguments":{}}}"#)
-        .unwrap();
-    assert_eq!(unknown_tool["error"]["code"], -32602);
-    assert!(fake.calls.borrow().is_empty(), "握手、列工具不碰后端");
+    // 以前的两个老工具不认了
+    for name in ["revise_translation", "view_page", "delete_book"] {
+        let line = json!({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": name, "arguments": {}}});
+        assert_eq!(server.handle_line(&line.to_string()).unwrap()["error"]["code"], -32602, "{name}");
+    }
+}
+
+/// 终端里（没有控制会话，2026-12-03）：工具要 `?session=none` 那套，调用不带令牌转给控制树；`control_read` 带上 `document_id`。
+struct TerminalFake {
+    calls: RefCell<Vec<(String, String, Option<Value>, Option<String>)>>,
+}
+
+struct TerminalHandle(Rc<TerminalFake>);
+
+impl Transport for TerminalHandle {
+    fn json(&self, method: &str, path: &str, body: Option<&Value>) -> Result<(u16, Value)> {
+        self.control(method, path, body, None)
+    }
+
+    fn bytes(&self, path: &str) -> Result<(u16, Vec<u8>)> {
+        self.0.calls.borrow_mut().push(("GET".into(), path.into(), None, None));
+        Ok((200, b"jpeg".to_vec()))
+    }
+
+    fn control(&self, method: &str, path: &str, body: Option<&Value>, token: Option<&str>) -> Result<(u16, Value)> {
+        self.0.calls.borrow_mut().push((method.into(), path.into(), body.cloned(), token.map(str::to_string)));
+        Ok(match path {
+            "/api/v1/ai/control/tools?session=none" => (200, json!({"code": 0, "data": {"version": 1, "tools": [
+                {"name": "control_list", "description": "看能做什么", "input_schema": {"type": "object"}, "kind": "read", "read_only": true},
+                {"name": "control_read", "description": "读状态", "input_schema": {"type": "object"}, "kind": "read", "read_only": true},
+                {"name": "list_books", "description": "列书", "input_schema": {"type": "object"}, "kind": "search", "invokes": "library.list_books", "read_only": true},
+            ]}})),
+            "/api/v1/ai/control/invoke" => (200, json!({"data": {"text": "- 《电双层》 document_id doc-1", "is_error": false}})),
+            "/api/v1/ai/control/read" => (200, json!({"data": {"text": "共 12 页", "is_error": false}})),
+            other => panic!("unexpected {other}"),
+        })
+    }
 }
 
 #[test]
-fn revise_sends_an_agent_revision_with_the_old_text() {
-    let fake = Rc::new(Fake::default());
-    *fake.json_reply.borrow_mut() = Some((
-        200,
-        json!({"code": 0, "data": {"changed": true, "revision": {"revision_id": "rev-1"}, "validation": {"issues": [
-            {"severity": "warning", "kind": "english_residue", "message": "还有英文"}
-        ]}}}),
-    ));
-    let server = server(&fake);
+fn in_a_terminal_the_tools_come_from_the_control_tree_without_a_session() {
+    let fake = Rc::new(TerminalFake { calls: RefCell::new(Vec::new()) });
+    let handle = fake.clone();
+    let server = Server::new(move || Ok(Box::new(TerminalHandle(handle.clone())) as Box<dyn Transport>)).with_books_folder(false);
 
-    let result = call(&server, "revise_translation", json!({
-        "job_id": "job-42", "item_id": "p012-b0003", "new_text": "新的译文。",
-        "expected_old_text": "旧的译文。", "reason": "术语统一"
-    }));
-    assert_eq!(result["isError"], false, "{result}");
-    let text = text_of(&result);
-    assert!(text.contains("rev-1") && text.contains("english_residue"), "{text}");
+    let init = server.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#).unwrap();
+    let instructions = init["result"]["instructions"].as_str().unwrap();
+    assert!(instructions.starts_with("RetainPDF 书库（") && instructions.contains("list_books") && instructions.contains("control_list /"), "{instructions}");
+
+    let list = server.handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
+    let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["control_list", "control_read", "list_books"]);
+
+    let books = call(&server, "list_books", json!({"query": "电双层"}));
+    assert_eq!((text_of(&books).as_str(), books["isError"].as_bool()), ("- 《电双层》 document_id doc-1", Some(false)));
+    let overview = call(&server, "control_read", json!({"path": "/book/overview", "document_id": "doc-1"}));
+    assert_eq!(text_of(&overview), "共 12 页");
 
     let calls = fake.calls.borrow();
-    let (method, path, body) = &calls[0];
-    assert_eq!((method.as_str(), path.as_str()), ("PATCH", "/api/v1/jobs/job-42/translations/p012-b0003"));
-    assert_eq!(
-        body.as_ref().unwrap(),
-        &json!({"translated_text": "新的译文。", "source": "agent", "reason": "术语统一", "expected_translated_text": "旧的译文。"})
-    );
-}
-
-#[test]
-fn revise_explains_a_concurrent_edit_and_failed_checks() {
-    let fake = Rc::new(Fake::default());
-    let server = server(&fake);
-    let args = json!({"job_id": "job-42", "item_id": "p012-b0003", "new_text": "新", "expected_old_text": "旧"});
-
-    *fake.json_reply.borrow_mut() = Some((
-        409,
-        json!({"code": "TRANSLATION_REVISION_CONFLICT", "message": "changed", "error": {"details": {
-            "reason": "text_mismatch", "current_translated_text": "别人刚改的译文。"
-        }}}),
-    ));
-    let result = call(&server, "revise_translation", args.clone());
-    assert_eq!(result["isError"], true);
-    assert!(text_of(&result).contains("别人刚改的译文。"), "{result}");
-
-    *fake.json_reply.borrow_mut() = Some((
-        400,
-        json!({"code": "TRANSLATION_REVISION_REJECTED", "message": "rejected", "error": {"details": {
-            "reason": "validation_failed",
-            "validation": {"issues": [{"severity": "error", "kind": "math_delimiter_unbalanced", "message": "$ 不配对"}]}
-        }}}),
-    ));
-    let result = call(&server, "revise_translation", args);
-    assert_eq!(result["isError"], true);
-    assert!(text_of(&result).contains("math_delimiter_unbalanced"), "{result}");
-}
-
-#[test]
-fn bad_arguments_never_reach_the_backend() {
-    let fake = Rc::new(Fake::default());
-    let server = server(&fake);
-    for (name, arguments) in [
-        ("revise_translation", json!({"job_id": "../admin", "item_id": "p1-b1", "new_text": "x", "expected_old_text": "y"})),
-        ("revise_translation", json!({"job_id": "job", "item_id": "p1-b1", "new_text": "  ", "expected_old_text": "y"})),
-        ("revise_translation", json!({"job_id": "job", "item_id": "p1-b1", "new_text": "x"})),
-        ("view_page", json!({"side": "source", "page": 3})),
-        ("view_page", json!({"side": "source", "document_id": "doc/../x", "page": 3})),
-        ("view_page", json!({"side": "translated", "job_id": "job"})),
-        ("view_page", json!({"side": "translated", "job_id": "job", "item_id": "b0003"})),
-        ("view_page", json!({"side": "source", "document_id": "doc", "page": 0})),
-        ("view_page", json!({"side": "source", "document_id": "doc", "page": 1, "width": 5000})),
-        ("view_page", json!({"side": "both", "document_id": "doc", "page": 1})),
-    ] {
-        let result = call(&server, name, arguments.clone());
-        assert_eq!(result["isError"], true, "{name} {arguments}: {result}");
-    }
-    assert!(fake.calls.borrow().is_empty(), "参数不对就不发请求: {:?}", fake.calls.borrow());
-}
-
-#[test]
-fn view_page_returns_a_jpeg_for_either_side() {
-    let fake = Rc::new(Fake::default());
-    *fake.bytes_reply.borrow_mut() = Some((200, vec![0xFF, 0xD8, 0xFF, 0xD9]));
-    let server = server(&fake);
-
-    let result = call(&server, "view_page", json!({"side": "source", "document_id": "doc-1", "page": 12}));
-    assert_eq!(result["isError"], false, "{result}");
-    assert_eq!(result["content"][0]["type"], "image");
-    assert_eq!(result["content"][0]["mimeType"], "image/jpeg");
-    assert_eq!(result["content"][0]["data"], "/9j/2Q==");
-
-    // 译文页按块编号前面的页号取。
-    call(&server, "view_page", json!({"side": "translated", "job_id": "job-42", "item_id": "p012-b0003", "width": 800}));
-    let paths: Vec<String> = fake.calls.borrow().iter().map(|(_, path, _)| path.clone()).collect();
-    assert_eq!(
-        paths,
-        [
-            "/api/v1/documents/doc-1/files/pages/12.jpg?width=1000",
-            "/api/v1/jobs/job-42/files/pages/12.jpg?width=800",
-        ]
-    );
-
-    *fake.bytes_reply.borrow_mut() = Some((404, br#"{"message":"page not ready","error":{"details":{"reason":"not_ready"}}}"#.to_vec()));
-    let result = call(&server, "view_page", json!({"side": "translated", "job_id": "job-42", "page": 3}));
-    assert_eq!(result["isError"], true);
-    assert!(text_of(&result).contains("还没排好"), "{result}");
-}
-
-#[test]
-fn tools_report_a_stopped_backend_instead_of_failing_the_session() {
-    let server = Server::new(|| Err("RetainPDF 没开".to_string()));
-    let result = call(&server, "view_page", json!({"side": "source", "document_id": "doc-1", "page": 1}));
-    assert_eq!(result["isError"], true);
-    assert!(text_of(&result).contains("RetainPDF 没开"));
+    assert!(calls.iter().all(|call| call.3.is_none()), "no session token in a terminal");
+    assert_eq!(calls[1].2, Some(json!({"id": "library.list_books", "args": {"query": "电双层"}})));
+    assert_eq!(calls[2].2, Some(json!({"path": "/book/overview", "document_id": "doc-1"})));
 }
 
 // ---------- 互动块（OpenUI，2026-11-26） ----------
@@ -253,11 +199,11 @@ mod openui {
         let server = server(&fake).with_openui(Some(openui()));
         let init = server.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#).unwrap();
         let instructions = init["result"]["instructions"].as_str().unwrap();
-        assert!(instructions.starts_with("RetainPDF 书库。"));
+        assert!(instructions.starts_with("RetainPDF 书库（"));
         assert!(instructions.ends_with(&format!("\n\n{}", intro())));
         let tools = server.handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
         let names: Vec<_> = tools["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["revise_translation", "view_page", "openui_spec", "openui_check"]);
+        assert_eq!(names, ["control_list", "control_read", "control_invoke", "control_write", "openui_spec", "openui_check"]);
 
         // 取说明：认识的、多段（按给的顺序、去重）、不认识的
         let one = call(&server, "openui_spec", json!({"sections": ["core"]}));
@@ -270,7 +216,7 @@ mod openui {
         let mixed = call(&server, "openui_spec", json!({"sections": ["core", "nope"]}));
         assert!(text_of(&mixed).contains("（不认识的段：`nope`，没有取。可取的段：`core`、"));
         assert_eq!(call(&server, "openui_spec", json!({"sections": []}))["isError"], true);
-        assert!(fake.calls.borrow().is_empty(), "互动块的工具不碰后端");
+        assert!(fake.calls.borrow().iter().all(|call| call.1.starts_with("/api/v1/ai/control/tools")), "互动块的工具不碰后端");
     }
 
     #[test]
@@ -403,8 +349,8 @@ impl Transport for ControlHandle {
         Ok((200, b"jpeg".to_vec()))
     }
 
-    fn control(&self, method: &str, path: &str, body: Option<&Value>, token: &str) -> Result<(u16, Value)> {
-        self.0.calls.borrow_mut().push((method.into(), path.into(), body.cloned(), token.into()));
+    fn control(&self, method: &str, path: &str, body: Option<&Value>, token: Option<&str>) -> Result<(u16, Value)> {
+        self.0.calls.borrow_mut().push((method.into(), path.into(), body.cloned(), token.unwrap_or_default().into()));
         Ok(match path {
             "/api/v1/ai/control/tools" => (200, control_tools_reply()),
             "/api/v1/ai/control/invoke" if body.unwrap()["id"] == "book.page_image" => (200, json!({"data": {
@@ -473,7 +419,8 @@ fn the_books_folder_is_only_mentioned_when_it_exists() {
     assert!(init(true, true).contains("<数据目录>/books/"));
     let control_only = init(true, false);
     assert!(!control_only.contains("books/") && control_only.contains("read_pages"), "{control_only}");
-    assert!(init(false, true).starts_with("RetainPDF 书库。书的原文和译文在书文件夹"));
+    let terminal = init(false, true);
+    assert!(terminal.starts_with("RetainPDF 书库（") && terminal.contains("<数据目录>/books/"), "{terminal}");
     let no_folder = init(false, false);
-    assert!(no_folder.contains("还没导出") && !no_folder.contains("grep"), "{no_folder}");
+    assert!(no_folder.contains("list_books") && !no_folder.contains("books/") && !no_folder.contains("grep"), "{no_folder}");
 }

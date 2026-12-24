@@ -67,6 +67,7 @@ from retainpdf_translation.llm.shared.upstream_resilience import REGION_FAILURE_
 from retainpdf_translation.llm.shared.usage_ledger import record_model_usage
 from retainpdf_translation.services.policy import TranslationPolicyConfig
 from retainpdf_translation_agent_engine.agent_openai import make_openai_transport
+from retainpdf_translation.workflow.fixed_translations import BOOK_TERM_NOTE
 from retainpdf_translation.workflow.prepare import prepare_book_payloads
 from retainpdf_translation.workflow.page_policies import build_page_summaries
 from retainpdf_translation.workflow.pages import save_pages
@@ -125,6 +126,13 @@ HEADING_NUMBER_RE = re.compile(r"^\s*(\d+(?:\.\d+)*)\s+\S")
 # OCR 有时在多位数中间加空格（"$ ^{1 1} $" 是 11，11-20《The Interloper》两处漏成原样）：数字之间允许一个空格
 CITATION_SUPERSCRIPT_RE = re.compile(r"\$\s*\^\s*\{\s*([1-9](?: ?\d)*(?:\s*[,–-]\s*[1-9](?: ?\d)*)*)\s*\}\s*\$")
 EXPONENT_BEFORE_RE = re.compile(r"(?:\d|(?<![A-Za-z])(?:[kcmnpµμ]?m|[mµμ]?L|[mµμk]?g|mol|[mµμn]?M|s|min|h|Hz|Pa|cm|nm|K|°C|Å))\s*\$?\s*$")
+# 核素的质量数、光谱项的多重度写在符号左上角（"$ ^{21} $ Sc"、"a $ ^{2} $ S term"），后面紧跟元素符号或光谱项字母，不是引用角标。
+# 2026-12-11《量子化学》"$ ^{2} $ S" 被换成 {{fn:2}}，模型照样写出 $^{2}S$ 又不敢丢标记，排成「²  ²S」。引用角标跟在句末标点后面的
+# （"wavefunction. $ ^{3} $ He …"）照旧当角标；符号同时是常用词的（In、He、As……）只在角标前面是字母时才认。认错了也只是少一道保护：照样是上标公式
+NUCLIDE_AFTER_RE = re.compile(
+    r"\s?(?:(?P<word>He|In|As|At|No|Be|Am|I)|A[cglru]|B[aehikr]?|C[adelorsu]?|D[by]?|E[rsu]|F[er]?|G[ade]?|H[fgo]?|Ir|K[r]?|L[airu]|M[dgnot]|"
+    r"N[abdeip]?|O[s]?|P[abdmortu]?|R[abefhnu]|S[bceimnr]?|T[abcehilm]|U|V|W|Xe|Y[b]?|Z[nr])(?![A-Za-z])"
+)
 FN_TOKEN_RE = re.compile(r"\{\{fn:([^{}]+)\}\}")
 
 
@@ -257,13 +265,22 @@ def _agent_text(item: dict, cls: str) -> tuple[str, dict[str, str]]:
         return text, marks
 
     def to_mark(match: re.Match) -> str:
-        if EXPONENT_BEFORE_RE.search(text[max(0, match.start() - 8) : match.start()]):
+        if EXPONENT_BEFORE_RE.search(text[max(0, match.start() - 8) : match.start()]) or _marks_a_nuclide(text, match):
             return match.group(0)
         number = re.sub(r"\s+", "", match.group(1))
         marks.setdefault(number, match.group(0))
         return "{{fn:" + number + "}}"
 
     return CITATION_SUPERSCRIPT_RE.sub(to_mark, text), marks
+
+
+def _marks_a_nuclide(text: str, match: re.Match) -> bool:
+    """上标数字是后面那个元素符号、光谱项字母的（"$ ^{21} $ Sc"），不是前面那句话的引用角标。"""
+    after = NUCLIDE_AFTER_RE.match(text, match.end())
+    before = text[: match.start()].rstrip()[-1:]
+    if after is None or not match.group(1).replace(" ", "").isdigit() or before in tuple(".!?;:)]”’\""):
+        return False
+    return not after.group("word") or before.isalpha()
 
 
 def _restore_marks(text: str, marks: dict[str, str]) -> str:
@@ -817,7 +834,7 @@ def translate_book_with_agent(
     run = DocumentRun(
         agent,
         state_dir / RUN_DIR,
-        glossary=glossary_from_entries(glossary_entries or []),
+        glossary=glossary_from_entries(glossary_entries or [], book_note=BOOK_TERM_NOTE),
         read_first=True,
         review=True,
         structure=structure,

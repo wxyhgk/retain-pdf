@@ -17,3 +17,8 @@ pub async fn run_credentials_blocking<T: Send + 'static>(
         .await
         .map_err(|_| AppError::internal("credential task failed"))?
 }
+
+/// 订阅的设备令牌文件（`secrets/subscription.json`）所在的数据目录：和凭据库同一个 `secrets/`。
+pub fn subscription_data_root(state: &AppState) -> std::path::PathBuf {
+    state.config.data_root.clone()
+}

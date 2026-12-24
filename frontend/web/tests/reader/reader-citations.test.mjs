@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
-import { boxInRegion, citationBoxes, previewRegion, toFraction } from "../../../packages/reader/src/ask/citations/citation-geometry.ts";
+import { boxInRegion, citationBoxes, citationTarget, previewRegion, toFraction } from "../../../packages/reader/src/ask/citations/citation-geometry.ts";
 import { mockReaderCitations } from "../../src/platform/mock/reader-citations.ts";
 
 const size = { width: 600, height: 800 };
@@ -25,6 +25,17 @@ test("框换成比例：有行框用行框，没有用整块的；缩略图画�
   assert.ok(narrow.left * 600 < 85, "左右按整段的宽");
   const inside = boxInRegion({ left: region.left, top: region.top, width: region.width / 2, height: region.height }, region);
   assert.deepEqual(inside, { left: "0.00%", top: "0.00%", width: "50.00%", height: "100.00%" });
+});
+
+test("点了出处跳哪一栏：只看译文时跳译文栏（译文页号，没有按原文页号），原文、对照跳原文栏；查不到的不跳", () => {
+  // 2026-12-04 用户：「ai 回答的时候点击上标的不能跳转」——译文模式下以前照样跳原文栏，原文栏不在屏幕上。
+  const citation = { found: true, page: 3, translatedPage: 4 };
+  assert.deepEqual(citationTarget(citation, "translated"), { pane: "translated", page: 4 });
+  assert.deepEqual(citationTarget({ found: true, page: 3 }, "translated"), { pane: "translated", page: 3 });
+  assert.deepEqual(citationTarget(citation, "source"), { pane: "source", page: 3 });
+  assert.deepEqual(citationTarget(citation, "compare"), { pane: "source", page: 3 });
+  assert.equal(citationTarget({ found: false, page: 3 }, "source"), null);
+  assert.equal(citationTarget({ found: true }, "translated"), null);
 });
 
 test("演示出处：按句切、几句占的那几行框出来；译文句数一样才给对应位置；段号、句号不对的查不到", async () => {
@@ -60,6 +71,13 @@ test("书页上那几句亮一下：只在那一页画，框按这一页画出�
     await act(async () => root.render(React.createElement(ReaderCitationFlash, { flash, page: 2, width: 300, height: 400 })));
     const box = document.querySelector(".reader-cite-flash span");
     assert.deepEqual([box.style.left, box.style.top, box.style.width, box.style.height], ["30px", "80px", "150px", "8px"]);
+    await act(async () => root.render(React.createElement(ReaderCitationFlash, { flash, page: 2, pane: "translated", width: 300, height: 400 })));
+    assert.equal(document.querySelector(".reader-cite-flash"), null, "没写栏的亮在原文栏，译文栏不画");
+    const translated = { ...flash, pane: "translated", serial: 2 };
+    await act(async () => root.render(React.createElement(ReaderCitationFlash, { flash: translated, page: 2, pane: "translated", width: 300, height: 400 })));
+    assert.ok(document.querySelector(".reader-cite-flash span"), "跳到译文栏的亮在译文栏");
+    await act(async () => root.render(React.createElement(ReaderCitationFlash, { flash: translated, page: 2, pane: "source", width: 300, height: 400 })));
+    assert.equal(document.querySelector(".reader-cite-flash"), null, "原文栏不画");
     await act(async () => root.unmount());
   } finally {
     for (const [key, value] of Object.entries(previous)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });

@@ -47,8 +47,11 @@ python3 ops/development/dev_stack.py
 ```bash
 npm ci
 npm run build:web
-python3 -m http.server 40001 --bind 0.0.0.0 --directory frontend/web
+python3 frontend/web/scripts/serve_static.py --host 0.0.0.0 --port 40001 --root frontend/web
 ```
+
+构建产物（`frontend/web/dist`、`frontend/packages/*/dist`、`contracts/dist`）不进 git：刚克隆、刚拉到改了前端的提交，都要先构建再看页面。
+不要用 `python3 -m http.server`：它不发缓存头，重建后浏览器可能还拿旧文件。
 
 所有正式 JavaScript workspace 共用根目录的 `package-lock.json`。不要在
 `frontend/*` 或 `frontend/packages/*` 内运行会生成子锁文件的独立安装；新增或更新依赖时，

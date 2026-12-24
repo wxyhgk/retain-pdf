@@ -299,7 +299,8 @@
   justify-content: center;
 }
 
-.reader-react-hud-doc-dark[aria-pressed="true"] {
+.reader-react-hud-doc-dark[aria-pressed="true"],
+.reader-react-hud-spread[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 

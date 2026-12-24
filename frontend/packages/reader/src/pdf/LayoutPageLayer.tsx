@@ -1,7 +1,7 @@
 // HTML 页照排版引擎的版面画（2026-11-28；版面是什么见 shared/data/render-layout.ts）：
 // 一页一个 SVG，viewBox 就是版面的 pt 坐标，缩放交给浏览器。先画盖原字的块（covers，填估出来的底色），
 // 再把每个字簇用 <text x y> 摆到它的 x 和基线上（SVG 的 text 本来就按基线定位），公式是 MathJax 的 SVG 塞进它的盒子
-// （宽 w、高 h + 深 d，按字号的 em；和引擎一样按非行间公式画、盒子底边在基线下 d）。
+// （宽 w、总高 h、基线以下 d，按字号的 em，h 已经含 d：顶在基线上 h - d、底边在基线下 d；和引擎一样按非行间公式画。layoutMathBox）。
 // 字体和引擎同一份（清单里的字体，按清单顺序当后备，浏览器逐字找，和引擎的 FontChain 一样）。
 // 每块一个 <g data-html-block>：动效挂在这上面；刚打开时按顺序浮出来。
 // 两个动效（2026-11-28 用户：「继续做下面的两个」——在版面层上试真正的动效）：
@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEve
 
 import { renderTexToSvg } from "../shared/content/markdown-math.js";
 import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
-import { layoutColor, type RenderLayoutLine, type RenderLayoutPage, type RenderLayoutSource } from "../shared/data/render-layout.js";
+import { layoutColor, layoutMathBox, type RenderLayoutLine, type RenderLayoutPage, type RenderLayoutSource } from "../shared/data/render-layout.js";
 import { RegionCanvas, type RegionPdfDocument } from "./RegionCanvas.js";
 import { FULL_PAGE } from "./region-image.js";
 
@@ -228,16 +228,16 @@ export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, ch
               const key = `${lineIndex}:${itemIndex}`;
               if ("tex" in item) {
                 const svg = maths.get(item.tex);
-                const size = block.fontSize;
                 if (!svg) return null;
+                const box = layoutMathBox(item, line.baseline, block.fontSize);
                 return (
                   <svg
                     key={key}
                     className="reader-layout-math"
                     x={item.x}
-                    y={line.baseline - item.h * size}
-                    width={Math.max(0.01, item.w * size)}
-                    height={Math.max(0.01, (item.h + item.d) * size)}
+                    y={box.y}
+                    width={box.width}
+                    height={box.height}
                     viewBox={svg.viewBox}
                     preserveAspectRatio="none"
                     data-tex={item.tex}

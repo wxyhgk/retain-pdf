@@ -85,7 +85,7 @@ test("三HTML都挂对bundle且runtime-config在前", () => {
     assert.ok(iBundle !== -1, `${page.html} 缺 ${page.bundle}`);
     assert.ok(iBase < iLocal && iLocal < iBundle, `${page.html} 顺序错:runtime-config应在bundle前`);
     assert.ok(tags[iBundle].tag.includes('type="module"'), `${page.html} bundle应为type=module`);
-    assert.ok(existsSync(join(PROJECT_ROOT, page.bundle)), `${page.html} bundle构建产物缺失:${page.bundle}`);
+    assert.ok(existsSync(join(PROJECT_ROOT, page.bundle)), `${page.html} bundle构建产物缺失:${page.bundle}，先跑 npm run build:web`);
   }
 });
 

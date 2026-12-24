@@ -16,7 +16,8 @@ export type ReaderKeyAction =
   | "mode-source"
   | "mode-compare"
   | "mode-translated"
-  | "doc-dark";
+  | "doc-dark"
+  | "spread";
 
 export type ReaderKeyBinding = {
   action: ReaderKeyAction;
@@ -40,6 +41,7 @@ export const READER_KEY_BINDINGS: readonly ReaderKeyBinding[] = [
   { action: "first-page", keys: ["Home"], requiresPages: true },
   { action: "last-page", keys: ["End"], requiresPages: true },
   { action: "doc-dark", keys: ["d"] },
+  { action: "spread", keys: ["s"] },
 ];
 
 export type ReaderShortcutHelpItem = {
@@ -79,6 +81,7 @@ export const READER_SHORTCUT_HELP: readonly ReaderShortcutHelpGroup[] = [
     title: "显示",
     items: [
       { actions: ["doc-dark"], keys: "D", desc: "深色文档（书页黑底白字），再按一次换回来" },
+      { actions: ["spread"], keys: "S", desc: "双页（一行两页；只在原文、译文里，阅读区太窄时照单页排）" },
     ],
   },
   {

@@ -77,6 +77,10 @@
       "types": "./dist/provider-error-codes.d.ts",
       "import": "./dist/provider-error-codes.js"
     },
+    "./subscription": {
+      "types": "./dist/subscription.d.ts",
+      "import": "./dist/subscription.js"
+    },
     "./provider-probes": {
       "types": "./dist/provider-probes.d.ts",
       "import": "./dist/provider-probes.js"
@@ -84,6 +88,10 @@
     "./reader-data": {
       "types": "./dist/reader-data.d.ts",
       "import": "./dist/reader-data.js"
+    },
+    "./reader-highlights": {
+      "types": "./dist/reader-highlights.d.ts",
+      "import": "./dist/reader-highlights.js"
     },
     "./reader-notes": {
       "types": "./dist/reader-notes.d.ts",
@@ -122,10 +130,12 @@
     "./platform-settings.v1.schema.json": "./platform-settings.v1.schema.json",
     "./provider-error-codes.v1.schema.json": "./provider-error-codes.v1.schema.json",
     "./provider-probes.v1.schema.json": "./provider-probes.v1.schema.json",
+    "./subscription.v1.schema.json": "./subscription.v1.schema.json",
     "./ai-agents.v1.schema.json": "./ai-agents.v1.schema.json",
     "./ask-conversations.v1.schema.json": "./ask-conversations.v1.schema.json",
     "./ask-threads.v1.schema.json": "./ask-threads.v1.schema.json",
     "./reader-data.v1.schema.json": "./reader-data.v1.schema.json",
+    "./reader-highlights.v1.schema.json": "./reader-highlights.v1.schema.json",
     "./reader-notes.v1.schema.json": "./reader-notes.v1.schema.json",
     "./refine-report.v1.schema.json": "./refine-report.v1.schema.json",
     "./token-usage.v1.schema.json": "./token-usage.v1.schema.json",

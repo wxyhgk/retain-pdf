@@ -277,6 +277,7 @@ const ICONS = {
   options: "sliders-horizontal",
   "read-compare": "book-open",
   "read-original": "eye",
+  "read-spread": "book-open",
   download: "download",
   redo: "rotate-cw",
   agent: "bot",

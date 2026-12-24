@@ -1,12 +1,12 @@
-// 提问窗标题栏左边的对话菜单（2026-11-27）：用户心里的东西是「对话」——现在这段、开个新的、以前的——不是「归档」这个动作。
-// 以前标题栏上是面包屑 + 「以前的对话」图标 + 「归档」图标（点了先确认），现在收成一个「主对话 ▾」：
+// 提问窗标题栏左边的对话菜单（2026-11-27）：用户心里的东西是「对话」——现在这段、以前的——不是「归档」这个动作。
 // - 按钮上写现在看的是哪段：主对话 / 副对话 · 标题 / 以前的对话 · 日期；
-// - 点开：不在主对话时最上面「回主对话」；在主对话时「开个新对话」（这段收进「以前的对话」，记忆不受影响；点了先问一句，11-27 用户要的二次确认）；
-//   下面列这本书以前的对话，点了只读地看。
+// - 点开：不在主对话时最上面「回主对话」；下面列这本书以前的对话，点了只读地看。
+// - 2026-12-04 用户嫌乱（空的「以前的对话」占一大块、「开个新对话」压在底下）：「开个新对话」挪到提问窗底部输入框那一排
+//   （@retainpdf/ask 的 new-conversation.tsx，ReaderAskPanel 给 onNewConversation），点了直接开；
+//   这里只管看以前的，没有以前的对话、也不在别处时只是一行字，不出下拉。
 import { useEffect, useState, type ReactElement } from "react";
-import { ChevronDown, CornerUpLeft, History, SquarePen } from "lucide-react";
-import { Button } from "@retainpdf/ui";
-import { AskHeadMenu, AskHeadMenuItem, AskSpinner } from "@retainpdf/ask/window";
+import { ChevronDown, CornerUpLeft } from "lucide-react";
+import { AskHeadMenu, AskHeadMenuItem } from "@retainpdf/ask/window";
 
 import type { AskConversationRecord } from "@retainpdf/api/ai";
 import type { useAskConversation } from "./use-ask-conversation.js";
@@ -26,49 +26,12 @@ export function conversationLabel(conversation: AskConversationRecord | null | u
   return "主对话";
 }
 
-function NewConversation({ onArchive, close }: { onArchive: () => Promise<void>; close: () => void }): ReactElement {
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (!confirming) {
-    return (
-      <AskHeadMenuItem
-        icon={<SquarePen size={14} aria-hidden />}
-        label="开个新对话"
-        hint="现在这段收进下面「以前的对话」，还能看；AI 记住的不受影响"
-        onClick={() => setConfirming(true)}
-      />
-    );
-  }
-  return (
-    <div className="reader-ask-confirm" role="group" aria-label="确认开新对话">
-      <span>现在这段收起来，开个新的？</span>
-      <Button
-        className="reader-ask-confirm-yes"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await onArchive();
-            close();
-          } finally {
-            setBusy(false);
-            setConfirming(false);
-          }
-        }}
-      >
-        {busy ? <AskSpinner /> : null}
-        开新的
-      </Button>
-      <Button className="reader-ask-confirm-no" onClick={() => setConfirming(false)}>算了</Button>
-    </div>
-  );
-}
-
-function PastConversations({ ask, open, close }: { ask: AskState; open: boolean; close: () => void }): ReactElement {
+/** 这本书以前的对话：打开提问窗、换了一段（开了新对话、回主对话……）时重新取，好决定出不出下拉。 */
+function useArchivedList(ask: AskState, canList: boolean): { list: AskConversationRecord[] | null; error: string } {
   const [list, setList] = useState<AskConversationRecord[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!open) return undefined;
+    if (!canList || !ask.persistent) return undefined;
     let cancelled = false;
     setError("");
     ask.listArchived().then(
@@ -78,42 +41,25 @@ function PastConversations({ ask, open, close }: { ask: AskState; open: boolean;
     return () => {
       cancelled = true;
     };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = ask.view.conversation?.conversation_id;
-  return (
-    <section className="reader-ask-history" aria-label="以前的对话">
-      <p className="reader-ask-history-head"><History size={12} aria-hidden /> 以前的对话</p>
-      {error ? <p className="reader-ask-history-note">{error}</p> : list === null ? <p className="reader-ask-history-note">在读……</p> : list.length ? list.map((record) => (
-        <AskHeadMenuItem
-          key={record.conversation_id}
-          label={archivedLabel(record)}
-          trailing={`${record.message_count} 条`}
-          current={record.conversation_id === shown}
-          onClick={() => {
-            close();
-            void ask.viewArchived(record);
-          }}
-        />
-      )) : <p className="reader-ask-history-note">这本书还没有以前的对话。</p>}
-    </section>
-  );
+  }, [canList, ask.persistent, ask.view.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { list, error };
 }
 
-/** 标题栏左边的「主对话 ▾」。没有按书存的对话（宿主没给接口）时只是一行字。 */
-export function ReaderAskConversationMenu({ ask, canArchive, canList }: { ask: AskState; canArchive: boolean; canList: boolean }): ReactElement {
-  const [open, setOpen] = useState(false);
+/** 标题栏左边的「主对话 ▾」。没有按书存的对话（宿主没给接口）、或者没有以前的对话时只是一行字。 */
+export function ReaderAskConversationMenu({ ask, canList }: { ask: AskState; canList: boolean }): ReactElement {
+  const { list, error } = useArchivedList(ask, canList);
   const conversation = ask.view.conversation;
   const label = conversationLabel(conversation);
   const elsewhere = Boolean(conversation && (conversation.kind === "side" || conversation.status === "archived"));
-  const inMain = conversation?.kind === "main" && conversation.status !== "archived";
-  if (!ask.persistent || (!canArchive && !canList && !elsewhere)) {
+  const past = canList && (Boolean(list?.length) || Boolean(error));
+  if (!ask.persistent || (!past && !elsewhere)) {
     return <span className="reader-ask-crumb" title="一直延续的主对话：换书、换 agent 都接着聊">{label}</span>;
   }
+  const shown = conversation?.conversation_id;
   return (
     <AskHeadMenu
       className="reader-ask-conversations"
-      title={`${label}：开个新对话、看以前的对话`}
-      onOpenChange={setOpen}
+      title={`${label}：看以前的对话`}
       label={<><span className="reader-ask-crumb">{label}</span><ChevronDown size={12} aria-hidden /></>}
     >
       {(close) => (
@@ -126,8 +72,22 @@ export function ReaderAskConversationMenu({ ask, canArchive, canList }: { ask: A
               onClick={() => { close(); void ask.backToMain(); }}
             />
           ) : null}
-          {inMain && canArchive ? <NewConversation onArchive={ask.archiveMain} close={close} /> : null}
-          {canList ? <PastConversations ask={ask} open={open} close={close} /> : null}
+          {past ? (
+            <section className="reader-ask-history" aria-label="以前的对话">
+              {error ? <p className="reader-ask-history-note">{error}</p> : (list || []).map((record) => (
+                <AskHeadMenuItem
+                  key={record.conversation_id}
+                  label={archivedLabel(record)}
+                  trailing={`${record.message_count} 条`}
+                  current={record.conversation_id === shown}
+                  onClick={() => {
+                    close();
+                    void ask.viewArchived(record);
+                  }}
+                />
+              ))}
+            </section>
+          ) : null}
         </>
       )}
     </AskHeadMenu>
