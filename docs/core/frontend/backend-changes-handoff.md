@@ -12,6 +12,17 @@
 
 ---
 
+## 数据库坏了也能恢复备份（fix/restore-corrupt-db）
+
+`POST /backups/{id}/restore` 在当前的库坏了时不再 `500`：坏库改名留着，选中的备份换到原位。只加字段，**不改也能用**。
+
+- 恢复的返回多了 `damaged_database`（坏库现在的完整路径，没坏为 `null`）、`sync_reset`（同步设置没读出来，同步已关掉）；
+  `status.last_restore` 也有 `damaged_database`。库坏了时 `safety_backup` 是空字符串。
+- `409` 的 `reason` 多一个 `database_not_replaced`；`restore_blocked` 多一种情况（还有进程在用坏库）。`message` 都能直接显示。
+
+前端可以做（`frontend/web/src/features/backup/ui/BackupPanel.tsx`）：以前不看 `restoreBackupApi` 的返回，现在
+`damaged_database` 有值时显示「原来的数据库已损坏，文件留在 …」，`sync_reset` 为 `true` 时提醒去检查同步设置再打开。
+
 ## RetainPDF 订阅：订阅任务（feat/subscription-jobs）
 
 2026-12-04，只增不改，见 [RetainPDF 订阅](../../api/17-订阅/01-订阅账号.md#选订阅提交任务)。契约 `create-job.v1`（`library-documents.v1` 抄的那份同步改了）的

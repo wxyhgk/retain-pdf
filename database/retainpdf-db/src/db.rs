@@ -37,6 +37,8 @@ mod item_notes;
 pub mod backup;
 #[path = "db/collections.rs"]
 mod collections;
+#[path = "db/connection_gate.rs"]
+mod connection_gate;
 #[path = "db/document_metadata_suggestions.rs"]
 mod document_metadata_suggestions;
 #[path = "db/documents.rs"]
@@ -69,6 +71,8 @@ mod pipeline;
 mod retention;
 #[path = "db/rows.rs"]
 mod rows;
+#[path = "db/runtime_owner.rs"]
+pub mod runtime_owner;
 #[path = "db/schema/mod.rs"]
 mod schema;
 #[path = "db/snapshot_diff.rs"]
@@ -160,6 +164,8 @@ pub struct Db {
     /// 恢复备份期间拿写锁，建任务、上传落库拿读锁（见 `backup.rs` 的 [`Db::hold_off_restore`]）。
     /// 同一个 `Db` 的克隆共用；只管本进程。
     restore_gate: Arc<std::sync::RwLock<()>>,
+    /// 本进程开着的连接数；换掉损坏的库文件时先等它们关掉。
+    connections: Arc<connection_gate::ConnectionGate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -205,6 +211,7 @@ impl Db {
             data_root,
             schema_ready: Arc::new(Mutex::new(false)),
             restore_gate: Arc::new(std::sync::RwLock::new(())),
+            connections: Arc::default(),
         }
     }
 
@@ -221,13 +228,14 @@ impl Db {
     /// IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` schema batch used to run
     /// on every single call to `connect()` (i.e. on every DB operation);
     /// it now runs at most once per `Db` instance via `ensure_schema()`.
-    fn connect(&self) -> Result<Connection> {
+    fn connect(&self) -> Result<connection_gate::DbConnection> {
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)
                 .with_context(|| format!("failed to create db directory: {}", parent.display()))?;
         }
         configure_sqlite_process();
-        let conn = Connection::open(&self.path)?;
+        let permit = self.connections.enter();
+        let conn = connection_gate::DbConnection::new(Connection::open(&self.path)?, permit);
         conn.busy_timeout(db_busy_timeout())?;
         // `journal_mode=WAL` is persisted in the database file header, so it
         // only needs to be set once ever per file (done in `ensure_schema`).
@@ -274,7 +282,12 @@ impl Db {
         Ok(())
     }
 
+    /// 建表、迁移、修正老数据。库文件坏了时，错误里写明怎么从备份恢复。
     pub fn init(&self) -> Result<()> {
+        self.init_schema_and_records().map_err(|error| backup::explain_damage(error, &self.data_root))
+    }
+
+    fn init_schema_and_records(&self) -> Result<()> {
         // 老表的列在 connect() 里的 apply_schema 已经补齐（`LEGACY_COLUMNS`）。
         let conn = self.connect()?;
         ensure_no_legacy_artifacts_json(&conn)?;

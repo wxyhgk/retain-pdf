@@ -66,7 +66,7 @@ services/jobs -> job_runner -> worker_command / ocr_provider / db facade
 
 作用：
 
-- `runtime_owner.rs`：任务库旁的运行时独占锁（`jobs.db.runtime-owner.lock`）。进程内模式的 rust_api、retain-jobsd 在启动对账之前拿，
+- `runtime_owner.rs`（2026-12-24 起文件在 `retainpdf-db` 的 `src/db/`，这里照旧重导出：换掉损坏的库文件之前也要看这把锁）：任务库旁的运行时独占锁（`jobs.db.runtime-owner.lock`）。进程内模式的 rust_api、retain-jobsd 在启动对账之前拿，
   拿不到就退出，不去对账别的运行时正在管的任务。
 - `worker_identity.rs`：库里记的 worker pid 还是不是我们的 worker（spawn 时记的进程身份对不对得上；没有身份信息的老行按启动时间粗判）。
 - `shutdown_workers.rs`：任务运行时退出时终止库里 running 任务还活着的 worker（核对身份、并行终止），不改库，

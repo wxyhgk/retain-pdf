@@ -19,7 +19,7 @@ use crate::config::AppConfig;
 use crate::db::Db;
 use crate::models::domain::JobStatusKind;
 
-use super::runtime_owner::{acquire_runtime_owner_lock, RuntimeOwnerLock};
+use super::{acquire_runtime_owner_lock, RuntimeOwnerLock};
 use super::worker_identity::{classify_process_record, RecordedWorker};
 use super::worker_process::terminate_job_process_tree_blocking;
 

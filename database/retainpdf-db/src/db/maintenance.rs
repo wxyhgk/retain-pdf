@@ -61,7 +61,7 @@ impl Db {
 
     /// 增量收缩模式下把空页还给磁盘（不是这个模式时什么都不做）。30 天清理之后调。返回还了几页。
     pub fn release_free_pages(&self) -> Result<usize> {
-        incremental_vacuum(&self.connect()?)
+        incremental_vacuum(&*self.connect()?)
     }
 
     /// 空页数（还没还给磁盘的）。

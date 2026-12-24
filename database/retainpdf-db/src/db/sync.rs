@@ -757,6 +757,28 @@ pub(crate) fn sync_after_restore(conn: &Connection, previous: &[(String, String)
     Ok(())
 }
 
+/// 同 [`sync_after_restore`],但恢复前的库坏了,同步设置读不出来。
+///
+/// 不知道恢复前有没有开过同步,按开过处理:记成已登记,恢复出来的旧内容不会发出去盖掉别的设备上更新的内容。
+/// 设置用备份里的(可能是旧的,WebDAV 密码本来就不在备份里),所以同步关着,等用户检查后自己打开。同步文件夹的编号
+/// 不留:留着旧的,用户选了后来换过的文件夹会被当成「换了文件夹」,把整个书库重新发一遍。
+///
+/// 代价:其实从没开过同步的人,以后第一次打开时已有的书不会发出去,只有之后改过、新加的才发。
+pub(crate) fn sync_after_restore_without_previous(conn: &Connection) -> Result<()> {
+    let mut previous: Vec<(String, String)> = {
+        let mut stmt = conn.prepare(
+            "SELECT key, value FROM sync_state
+             WHERE key IN ('transport', 'folder', 'webdav_url', 'webdav_username', 'device_name', 'clock')",
+        )?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    previous.push(("enabled".to_string(), "0".to_string()));
+    // 有设备号就按「开过同步」处理;值会换成新的。
+    previous.push(("device_id".to_string(), String::new()));
+    sync_after_restore(conn, &previous)
+}
+
 impl Db {
     /// 本机记着的上次同步内容（`sync_entities.base_json`）和字段时钟还是 v36 以前的书、v37 以前的文件夹成员的，按 [`upgrade_legacy_sync_record`]
     /// 改写。改完以后再跑什么都不动。返回改了几条。

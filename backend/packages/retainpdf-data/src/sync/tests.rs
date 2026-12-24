@@ -1023,6 +1023,36 @@ fn restoring_an_old_backup_takes_back_what_was_synced_since_and_does_not_push_ol
     fs::remove_dir_all(base).unwrap();
 }
 
+/// 库坏到读不出同步设置时恢复备份：同步关着；用户重新选同一个文件夹打开后，恢复出来的旧内容不会盖掉别的设备上
+/// 更新的内容，备份之后同步出去的改动照样收回来。备份是开同步之前存的也一样。
+#[test]
+fn restoring_over_an_unreadable_database_does_not_push_old_content() {
+    let (base, _folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    a.add_book(DOC, JOB, UPLOAD, "succeeded");
+    let backup = a.db.create_backup(crate::db::backup::KIND_MANUAL).unwrap();
+    a.sync();
+    b.sync();
+    b.conn().execute("UPDATE item_references SET title = 'Edited on b' WHERE item_id = ?1", params![DOC]).unwrap();
+    b.sync();
+    a.sync();
+
+    let mut bytes = fs::read(a.db.path()).unwrap();
+    bytes[..100].fill(0);
+    fs::write(a.db.path(), bytes).unwrap();
+    let restored = a.db.restore_over_current(&backup.id).outcome.unwrap().unwrap();
+    assert!(restored.sync_reset && restored.damaged_database.is_some());
+    assert_eq!(a.db.sync_state_get("enabled").unwrap().as_deref(), Some("0"));
+
+    let back = a.sync();
+    assert_eq!(back.exported, 0, "{back:?}");
+    b.sync();
+    for device in [a, b] {
+        assert_eq!(device.text("SELECT title FROM library_documents WHERE document_id = ?1", DOC).as_deref(), Some("Edited on b"));
+    }
+    fs::remove_dir_all(base).unwrap();
+}
+
 // ---------------------------------------------------------------- 整理同步文件夹
 
 /// 每轮都整理、停用的包下一轮就能删、攒 4 段就整理改动记录(真实默认:每天、7 天、64 段)。
