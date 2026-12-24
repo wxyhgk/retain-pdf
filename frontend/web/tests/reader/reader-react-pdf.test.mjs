@@ -269,6 +269,9 @@ test("开着侧栏时，50% 缩放在**整个拖拽区间**都铺满 PDF 栏", (
   assert.equal(resolveReaderPageWidthBasis(600, false), 600);
   // shell 还没量出来时才用 viewport 兜底，别算成 0。
   assert.equal(resolveReaderPageWidthBasis(0, true, 1200), 1200);
+  // 自己定宽度的窄面板（批注 340）：和没开面板时一样宽；窄屏它盖在书页上，不超过窗口。
+  assert.equal(resolveReaderPageWidthBasis(1100, true, 1440, 340), 1440);
+  assert.equal(resolveReaderPageWidthBasis(390, true, 390, 340), 390);
 });
 
 test("assistant dock keeps the PDF mounted and owns Markdown or AI independently", () => {
@@ -279,7 +282,7 @@ test("assistant dock keeps the PDF mounted and owns Markdown or AI independently
   assert.match(source, /is-workspace-\$\{workspaceView\}/);
   assert.match(source, /<ReaderCompareGrid/);
   assert.match(source, /<ReaderAssistantDock\s+active=\{assistantPanel\}/);
-  assert.match(source, /assistantOpen \? <ReaderAssistantSplitResizeHandle \/>/);
+  assert.match(source, /assistantOpen && !panelWidth \? <ReaderAssistantSplitResizeHandle \/>/);
   assert.match(source, /markdownSplit=\{assistantOpen\}/);
   // 右边停着东西（面板，或扩展贴右边的浮层）都算侧栏：单栏读时页宽按两倍书页区算。
   assert.match(source, /assistantSplit=\{sideDocked\}/);

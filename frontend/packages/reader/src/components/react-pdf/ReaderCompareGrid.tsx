@@ -59,6 +59,8 @@ export type ReaderCompareGridProps = {
   markdownSplit?: boolean;
   /** 右边停着东西（面板，或扩展贴右边的浮层）：单栏读时页宽按两倍书页区算，50% 正好铺满剩下的那一栏。 */
   assistantSplit?: boolean;
+  /** 停着的面板自己定的宽度（px），见 resolveReaderPageWidthBasis。 */
+  fixedPanelWidth?: number;
   liveTranslation?: LiveTranslationState;
   /** 源栏右上角动作（如「译文」叠加开关）；挂在 pane="source" 容器内。 */
   sourcePaneAction?: ReactNode;
@@ -125,10 +127,14 @@ export function resolveReaderPageWidthBasis(
   shellWidth: number,
   sidePanelSplit: boolean,
   viewportWidth = shellWidth * 2,
+  /** 右边停的面板自己定了多宽（批注）；0 是分栏线拖出来的那种。 */
+  fixedPanelWidth = 0,
 ): number {
   if (!sidePanelSplit) return shellWidth;
   // shell 还没量出来（首帧）时才用 viewport 兜底，别让页宽算成 0。
   if (!Number.isFinite(shellWidth) || shellWidth <= 0) return viewportWidth;
+  // 窄面板只占一条边：按它没开时的宽度算，开关面板书页不变大小（窄屏面板盖在书页上，本来就是整宽）。
+  if (fixedPanelWidth > 0) return Math.min(shellWidth + fixedPanelWidth, viewportWidth);
   return shellWidth * 2;
 }
 
@@ -160,6 +166,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
   const {
     markdownSplit = false,
     assistantSplit = false,
+    fixedPanelWidth = 0,
     liveTranslation,
     paneComposition,
   } = props;
@@ -235,6 +242,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
       // 双页同对照：50% 是一页占书页区一半，两页正好铺满。
       (markdownSplit || assistantSplit) && !presentation.compareMode && spread === "off",
       typeof document === "undefined" ? shellWidth * 2 : document.documentElement.clientWidth,
+      fixedPanelWidth,
     )
     : null;
   // 阅读区变宽变窄（开关侧栏、拖分栏）时停在原来那一页，不让页高变化把眼前换成别的页。

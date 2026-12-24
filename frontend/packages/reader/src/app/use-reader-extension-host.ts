@@ -51,6 +51,7 @@ export function useReaderExtensionHost(
     regionHover,
     assistantPanel,
     closeAssistant,
+    openAssistant,
     visiblePdfMode,
     changeWorkspace,
     jumpToBlockIn,
@@ -65,6 +66,7 @@ export function useReaderExtensionHost(
     regionHover: RegionHoverStore;
     assistantPanel: ReaderAssistantPanel | null;
     closeAssistant: () => void;
+    openAssistant: ReaderApi["openPanel"];
     visiblePdfMode: ReaderApi["visibleMode"];
     changeWorkspace: ReaderApi["setWorkspace"];
     jumpToBlockIn: ReaderApi["jumpToBlock"];
@@ -83,6 +85,7 @@ export function useReaderExtensionHost(
   const readerApi = useMemo<ReaderApi>(() => ({
     documentId: session.documentId || "",
     jobId: session.jobId,
+    title: session.title || "",
     versionId: translationVersions.readingVersionId || null,
     translationVersions: translationVersions.versions,
     regions: session.regions,
@@ -96,6 +99,7 @@ export function useReaderExtensionHost(
     liveTranslating: c.liveTranslationAvailable,
     activePanel: assistantPanel,
     closePanel: closeAssistant,
+    openPanel: openAssistant,
     panelHost,
     visibleMode: visiblePdfMode,
     setWorkspace: changeWorkspace,
@@ -107,8 +111,8 @@ export function useReaderExtensionHost(
     currentPage,
     translatedPane,
   }), [
-    session.documentId, session.jobId, translationVersions, session.regions, session.readerMetadata, bookmarks, panes.hudNumPages,
-    c.viewStateKey, regionHover, c.goToPage, goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, visiblePdfMode, changeWorkspace,
+    session.documentId, session.jobId, session.title, translationVersions, session.regions, session.readerMetadata, bookmarks, panes.hudNumPages,
+    c.viewStateKey, regionHover, c.goToPage, goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, openAssistant, visiblePdfMode, changeWorkspace,
     jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane,
   ]);
   const { contributionStore, contributions, reserveRight } = table;

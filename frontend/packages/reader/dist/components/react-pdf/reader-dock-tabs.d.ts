@@ -20,4 +20,6 @@ export type ReaderDockTab = {
 };
 /** 2026-11-27 起面板由扩展在定义里带（ReaderExtension.panels），按扩展顺序；以前是 reader-base-panels.ts 一张表。 */
 export declare function readerDockTabs(extensions?: readonly ReaderExtension[]): readonly ReaderDockTab[];
+/** 这个面板自己定的宽度（px）；没定是 0，用分栏线拖出来的。 */
+export declare function readerPanelWidth(panel: ReaderAssistantPanel, extensions?: readonly ReaderExtension[]): number;
 //# sourceMappingURL=reader-dock-tabs.d.ts.map

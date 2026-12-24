@@ -117,6 +117,19 @@
   mix-blend-mode: multiply;
 }
 
+/* 在批注面板里点了这一条：亮一下再回到原来的黄。 */
+.reader-highlight.is-pointed {
+  animation: reader-highlight-pointed 1600ms var(--ease-out, ease-out);
+}
+
+@keyframes reader-highlight-pointed {
+  0%, 60% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 55%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-highlight.is-pointed { animation: none; }
+}
+
 :root[data-reader-doc="dark"] .reader-highlight {
   background: rgba(255, 214, 10, 0.26);
   mix-blend-mode: normal;

@@ -145,7 +145,8 @@ test("页面结构：中间工作区（左栏、书页区、右边停靠栏）�
     .replace('<ReaderBarTools place="compare" />', "").replace('<ReaderBarTools place="bottom" />', "");
   assert.doesNotMatch(stage, /<ReaderBarTools/, "书页区里又放了别的工具");
   // 2026-11-28：提问窗贴右边也画进这一栏（和 Markdown 共用），停靠栏照它的宽度；不再另留空位。
-  assert.match(app, /style=\{!assistantOpen && reserveRight \? \(\{ "--reader-dock-width": `\$\{reserveRight\}px` \} as CSSProperties\) : undefined\}/, "提问窗贴右边时停靠栏和它一样宽");
+  assert.match(app, /const dockWidth = assistantOpen \? panelWidth : reserveRight;/);
+  assert.match(app, /style=\{dockWidth \? \(\{ "--reader-dock-width": `\$\{dockWidth\}px` \} as CSSProperties\) : undefined\}/, "提问窗贴右边时停靠栏和它一样宽");
   assert.match(app, /<div className="reader-dock-body" ref=\{setPanelHost\} \/>/, "面板画进停靠栏（api.panelHost）");
   assert.equal(declaration(["assistant-dock.css"], ".reader-dock", "width"), "var(--reader-ai-split-width)");
 });
@@ -159,7 +160,7 @@ test("书页区里的两条提示：按书页区居中（left: 50% + translateX(
   }
 });
 
-test("收口回黑白纸墨（2026-11-28）：左栏一进来收着、待改个数不用黄色；顶栏按钮一套平的 32px；底栏书签、收藏带轻字", () => {
+test("收口回黑白纸墨（2026-11-28）：左栏一进来收着、待改个数不用黄色；顶栏按钮一套平的 32px；底栏只留书签", () => {
   // 左栏：打开阅读页总是收着（上次钉住、开着也一样），点开关或 ⌘F 才展开。
   assert.match(read("src/app/use-reader-finder.ts"), /useState<ReaderFinderTab \| null>\(null\)/);
   for (const selector of [".reader-finder-toggle-count", ".reader-finder-tab-count"]) {
@@ -178,15 +179,16 @@ test("收口回黑白纸墨（2026-11-28）：左栏一进来收着、待改个�
   assert.equal(declaration(["finder.css"], ".reader-finder-toggle", "border-radius"), radius);
   assert.equal(declaration(["toolball.css"], ".reader-bar-tool", "border-radius"), radius);
   assert.doesNotMatch(css("chrome.css"), /backdrop-filter|min-height:\s*36px/, "顶栏还留着浮动胶囊的毛玻璃、36px 高");
-  // 底栏：书签紧挨着「收藏」入口；图标都是 16px（bar-icon.ts），按钮 26px 高。
+  // 底栏：书签；「收藏」「笔记」2026-12-24 并进右缘竖条的「批注」；图标都是 16px（bar-icon.ts），按钮 26px 高。
   const bookmark = read("src/components/react-pdf/ReaderBookmarkControl.tsx");
-  assert.match(bookmark, /<BookmarkIcon filled=\{marked\} \/>\s*<\/button>\s*<ReaderFavoritesEntry scope=\{scope\} \/>/);
-  assert.match(bookmark, /aria-label="收藏"/);
+  assert.match(bookmark, /<BookmarkIcon filled=\{marked\} \/>/);
+  assert.doesNotMatch(bookmark, /aria-label="收藏"/, "底栏又多了一个收藏入口");
+  assert.doesNotMatch(read("src/ask/ReaderAskExtension.tsx"), /key: "notes"/, "底栏又多了一个笔记入口");
   assert.equal(declaration(["hud.css"], ".reader-bottombar svg", "width"), "16px");
   assert.equal(declaration(["hud.css"], ".reader-bottombar .reader-react-hud-btn", "height"), "26px");
 });
 
-test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（bar-icon.ts）、名字在 aria-label 里；页签 原文 / 对照 / 译文 是图标；提问 / Markdown / 下载在右缘竖条；对比版本在「对照」后面；底栏 搜索、书签、收藏、深色、缩放、画笔（笔色小点）、截图、帮助；目录不切书页左边", async () => {
+test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（bar-icon.ts）、名字在 aria-label 里；页签 原文 / 对照 / 译文 是图标；提问 / Markdown / 下载在右缘竖条；对比版本在「对照」后面；底栏 搜索、书签、深色、缩放、画笔（笔色小点）、截图、帮助；目录不切书页左边", async () => {
   const { BAR_ICON } = await import("../../../packages/reader/src/components/react-pdf/bar-icon.ts");
   assert.deepEqual(BAR_ICON, { size: 16, strokeWidth: 1.75 });
   const files = {

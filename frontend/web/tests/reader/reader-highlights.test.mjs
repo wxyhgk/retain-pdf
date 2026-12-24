@@ -77,7 +77,7 @@ test("演示数据：按页、高低排；字不能空、矩形 1–200 条；�
   await assert.rejects(mockReaderHighlights.remove(doc, first.id), /没有这条/);
 });
 
-test("接线：高亮扩展排在提问前面（浮条「复制 · 收藏 · 高亮 · 提问」）、浮条画扩展给的图标、宿主给端口、黄色不接鼠标", async () => {
+test("接线：高亮扩展排在提问前面（浮条「复制 · 高亮 · 批注 · 提问」）、浮条画扩展给的图标、宿主给端口、黄色不接鼠标", async () => {
   const { BUILTIN_READER_EXTENSIONS } = await import("../../../packages/reader/src/extensions/builtin.ts");
   const ids = BUILTIN_READER_EXTENSIONS.map((extension) => extension.id);
   assert.equal(ids.indexOf("highlights"), ids.indexOf("ask") - 1, `扩展顺序：${ids.join(", ")}`);

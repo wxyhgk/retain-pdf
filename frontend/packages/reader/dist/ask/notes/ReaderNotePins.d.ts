@@ -19,7 +19,7 @@ export declare function ReaderNotePins({ notes, page, height, onBack, onCite, pa
     onBack?: (note: ReaderNote) => void;
     /** 笔记里的出处角标点了（跳到书页那一处）。 */
     onCite?: ((ref: string) => void) | null;
-    /** 画在哪一栏；对照时（single 是 false）卡片只在笔记钉的那一栏弹，两栏不重复。 */
+    /** 画在哪一栏；对照时（single 是 false）只画笔记钉的那一栏，两栏不重复。 */
     pane?: "source" | "translated" | "compare";
     single?: boolean;
 }): ReactElement | null;

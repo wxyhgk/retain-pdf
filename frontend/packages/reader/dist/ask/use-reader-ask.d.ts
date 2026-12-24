@@ -5,10 +5,13 @@ import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import type { AskMark } from "./ReaderAskMarks.js";
+import type { ReaderNotesState } from "./notes/use-reader-notes.js";
 import type { ReaderNote } from "../contracts/ask.js";
 import type { JumpSource } from "../shared/types/reader-jump.js";
-export declare function useReaderAsk({ port, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, }: {
+export declare function useReaderAsk({ port, notes, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, }: {
     port: ReaderAskPort | null;
+    /** 这本书的笔记（annotations/annotations-state 里开的那一份，批注面板也用它）。 */
+    notes: ReaderNotesState;
     documentId: string;
     jobId: string;
     versionId: string | null;
@@ -49,21 +52,6 @@ export declare function useReaderAsk({ port, documentId, jobId, versionId, regio
     showing: boolean;
     reserveRight: number;
     enabled: boolean;
-    notes: {
-        enabled: boolean;
-        notes: ReaderNote[];
-        open: import("./notes/use-reader-notes.js").OpenNote;
-        setOpen: import("react").Dispatch<import("react").SetStateAction<import("./notes/use-reader-notes.js").OpenNote>>;
-        draft: import("../contracts/ask.js").ReaderNoteAnchor;
-        error: string;
-        setError: import("react").Dispatch<import("react").SetStateAction<string>>;
-        create: (anchor: import("../contracts/ask.js").ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => Promise<ReaderNote>;
-        save: (noteId: string, body: string) => Promise<void>;
-        remove: (noteId: string) => Promise<void>;
-        startDraft: (anchor: import("../contracts/ask.js").ReaderNoteAnchor) => void;
-        close: () => void;
-    };
-    showNote: (note: ReaderNote) => void;
     backToConversation: (note: ReaderNote) => any;
     citationFlash: import("./citations/use-reader-citations.js").CitationFlash;
     openCitation: (ref: string) => Promise<void>;

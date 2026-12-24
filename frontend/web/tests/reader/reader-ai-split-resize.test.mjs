@@ -32,7 +32,7 @@ test("assistant dock uses the library-owned resizable split", async () => {
   assert.match(component, /onLayoutChanged=\{handleLayoutChanged\}/);
   assert.match(component, /meta\.isUserInteraction/);
   assert.doesNotMatch(component, /onPointerMove|setPointerCapture|pointermove/);
-  assert.match(app, /assistantOpen \? <ReaderAssistantSplitResizeHandle \/>/);
+  assert.match(app, /assistantOpen && !panelWidth \? <ReaderAssistantSplitResizeHandle \/>/);
   assert.match(app, /is-workspace-\$\{workspaceView\}/);
   assert.match(css, /\.reader-ai-split-separator/);
   // 右边停靠栏是中间工作区横排里实占的一栏，宽度就是拖出来的分栏宽（2026-11-28 三行壳层）。

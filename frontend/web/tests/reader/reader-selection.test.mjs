@@ -113,18 +113,19 @@ test("浏览器自己的选区在文字层里透明（!important 压过不分层
   assert.match(read("styles/entry.css"), /@import "\.\/selection\.css" layer\(pages\);/);
 });
 
-test("选字的那一层接在书页区里：复制换成收拾过的字、松手撑公式、按下锁栏、浮条有复制 · 收藏 · 提问；右键最上面是复制、收藏这段", () => {
+test("选字的那一层接在书页区里：复制换成收拾过的字、松手撑公式、按下锁栏、浮条有复制和扩展的高亮 · 批注 · 提问；右键最上面是复制", () => {
   const layer = read("src/components/react-pdf/ReaderSelectionLayer.tsx");
   assert.match(layer, /event\.clipboardData\.setData\("text\/plain", picked\.text\)/, "⌘C 拿到的不是收拾过的字");
   assert.match(layer, /snapSelectionToFormulas\(selection\)/, "松手不撑公式");
   assert.match(layer, /root\.dataset\.selectPane = pane/, "按下不锁栏");
   assert.match(layer, /filter\(\(item\) => item\.inSelectionBar\)/, "浮条没接扩展的「提问」");
   assert.match(layer, /<span>\{copied \? "已复制" : "复制"\}<\/span>/);
-  assert.match(layer, /<span>\{saved \? "已收藏" : "收藏"\}<\/span>/);
+  // 「收藏」2026-12-24 并进高亮（以前收的在批注面板里），浮条还是四样。
+  assert.doesNotMatch(layer, /已收藏|useReaderFavorites/);
   const app = read("src/ReaderAppReactPdf.tsx");
   const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf('className="reader-dock"'));
-  assert.match(stage, /<ReaderSelectionLayer scope=\{c\.viewStateKey\} menuItemsAt=\{\(context\) => collectMenuItems\(contributions, context\)\} \/>/);
-  assert.match(app, /\.\.\.selectionMenuItems\(c\.viewStateKey\),\s*\.\.\.collectMenuItems\(contributions/, "右键最上面不是复制、收藏");
+  assert.match(stage, /<ReaderSelectionLayer menuItemsAt=\{\(context\) => collectMenuItems\(contributions, context\)\} \/>/);
+  assert.match(app, /\.\.\.selectionMenuItems\(\),\s*\.\.\.collectMenuItems\(contributions/, "右键最上面不是复制");
   // 提问扩展的「问这段」在浮条上写「提问」。
   assert.match(read("src/ask/use-reader-ask.tsx"), /inSelectionBar: anchor\.selection \? "提问" : undefined,/);
 });
@@ -138,12 +139,4 @@ test("提问窗开着时选字不再悄悄带进提问（不听 selectionchange�
   assert.equal((ask.match(/setOffer\(anchor\)/g) || []).length, 1, "别处不许塞 offer");
   // 2026-11-28 下午起和复制走同一份（pdf/page-selection.ts 的 selectionCleanText，HTML 页那两层也认）。
   assert.match(read("src/ask/anchor.ts"), /selectionCleanText\(selection\)/);
-});
-
-test("左下角「收藏」是真的列表：点一条翻回那一页，悬停出 × 删掉；没有收藏时说怎么收", () => {
-  const control = read("src/components/react-pdf/ReaderBookmarkControl.tsx");
-  assert.match(control, /useReaderFavorites\(scope\)/);
-  assert.match(control, /goToPage\?\.\(favorite\.page, favorite\.pane\)/);
-  assert.match(control, /onClick=\{\(\) => remove\(favorite\.id\)\}/);
-  assert.doesNotMatch(control, /还在做/, "还写着功能还在做");
 });

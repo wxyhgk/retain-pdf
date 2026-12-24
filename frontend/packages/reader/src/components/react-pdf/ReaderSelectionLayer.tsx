@@ -8,19 +8,18 @@
 // - 选区的头或尾落在行内公式里，松手时撑到整个公式（formulaRunAt）；
 // - 选区自己画：每行一条齐整的浅冷色色带（mergeSelectionRects），浏览器按字画的那层在文字层里是透明的，
 //   公式里上下标、组合符号不再一截一截、高低不齐；
-// - 松手后选区上面一条小浮条：复制 · 收藏 · 提问（提问是提问扩展的右键项里标了 inSelectionBar 的那一项）。
+// - 松手后选区上面一条小浮条：复制 · 高亮 · 批注 · 提问（后三个是扩展的右键项里标了 inSelectionBar 的）。「收藏」2026-12-24 并进高亮：
+//   以前收的还在批注面板里。
 // 以前（11-20 起）书页上选字只留浏览器自己的复制，不弹东西；11-27 起提问窗开着时选字会悄悄带进提问，11-28 去掉了。
 import { useCallback, useEffect, useRef, useState, type ReactElement, type Ref } from "react";
-import { Check, Copy, MessageCircle, Star } from "lucide-react";
+import { Check, Copy, MessageCircle } from "lucide-react";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderMenuContext, ReaderMenuItem } from "../../extensions/types.js";
-import { useReaderFavorites } from "../../hooks/use-reader-favorites.js";
 import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
 import { selectionCleanText, selectionLayerOf } from "../../pdf/page-selection.js";
 import { selectionBands } from "../../pdf/selection-bands.js";
 import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-text.js";
-import { addReaderFavorite, findReaderFavorite, readReaderFavorites } from "../../shared/state/reader-favorites.js";
 
 /** pdf.js 的文字层：行内公式整个选只在这一层认（HTML 页照版面画的那层里公式本来就是一整个）。 */
 const TEXT_LAYER = ".textLayer";
@@ -80,20 +79,11 @@ export async function copySelectionText(text: string): Promise<boolean> {
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
 
-/** 右键时选着书页上的字：菜单最上面的「复制」「收藏这段」（提问扩展的「问这段」跟在后面）。 */
-export function selectionMenuItems(scope: string): ReaderMenuItem[] {
+/** 右键时选着书页上的字：菜单最上面的「复制」（「高亮这段」「批注这段」「问这段」是扩展的，跟在后面）。 */
+export function selectionMenuItems(): ReaderMenuItem[] {
   const picked = readPageSelection();
   if (!picked) return [];
-  const items: ReaderMenuItem[] = [{ key: "copy", label: "复制", hint: IS_MAC ? "⌘C" : "Ctrl+C", onSelect: () => { void copySelectionText(picked.text); } }];
-  if (scope) {
-    const saved = findReaderFavorite(readReaderFavorites(scope), picked.text, picked.page);
-    items.push({
-      key: "favorite",
-      label: saved ? "已收藏（在左下角「收藏」里）" : "收藏这段",
-      onSelect: () => { addReaderFavorite(scope, picked); },
-    });
-  }
-  return items;
+  return [{ key: "copy", label: "复制", hint: IS_MAC ? "⌘C" : "Ctrl+C", onSelect: () => { void copySelectionText(picked.text); } }];
 }
 
 // —— 行内公式：选区的头尾撑到整个公式 ——
@@ -159,9 +149,7 @@ export function snapSelectionToFormulas(selection: Selection | null): boolean {
 
 type Bar = { left: number; top: number; text: string; page: number; pane: "source" | "translated"; actions: ReaderMenuItem[] };
 
-export function ReaderSelectionLayer({ scope, menuItemsAt }: {
-  /** 收藏存在哪本书下（和书签同一个 scope）；没有就不给收藏。 */
-  scope: string;
+export function ReaderSelectionLayer({ menuItemsAt }: {
   /** 扩展的右键项（取标了 inSelectionBar 的放进浮条）。 */
   menuItemsAt: (context: ReaderMenuContext) => readonly ReaderMenuItem[];
 }): ReactElement {
@@ -259,6 +247,8 @@ export function ReaderSelectionLayer({ scope, menuItemsAt }: {
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && settled.current) {
+        // 只收浮条，右边开着的面板不跟着关（它在 window 上听）。
+        event.stopPropagation();
         settled.current = false;
         setBar(null);
       }
@@ -292,7 +282,6 @@ export function ReaderSelectionLayer({ scope, menuItemsAt }: {
         <ReaderSelectionBar
           ref={barRef}
           bar={bar}
-          scope={scope}
           onDone={() => {
             settled.current = false;
             setBar(null);
@@ -303,14 +292,11 @@ export function ReaderSelectionLayer({ scope, menuItemsAt }: {
   );
 }
 
-function ReaderSelectionBar({ bar, scope, onDone, ref }: {
+function ReaderSelectionBar({ bar, onDone, ref }: {
   bar: Bar;
-  scope: string;
   onDone: () => void;
   ref: Ref<HTMLDivElement>;
 }): ReactElement {
-  const { favorites, add } = useReaderFavorites(scope);
-  const saved = Boolean(scope) && Boolean(findReaderFavorite(favorites, bar.text, bar.page));
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -337,19 +323,6 @@ function ReaderSelectionBar({ bar, scope, onDone, ref }: {
         {copied ? <Check size={14} strokeWidth={1.75} aria-hidden /> : <Copy size={14} strokeWidth={1.75} aria-hidden />}
         <span>{copied ? "已复制" : "复制"}</span>
       </Button>
-      {scope ? (
-        <Button
-          className="reader-selection-action"
-          aria-pressed={saved}
-          title={saved ? "已收藏，在左下角「收藏」（星）里" : "收藏这段，在左下角「收藏」（星）里翻回来"}
-          onClick={() => {
-            if (!saved) add({ text: bar.text, page: bar.page, pane: bar.pane });
-          }}
-        >
-          <Star size={14} strokeWidth={1.75} fill={saved ? "currentColor" : "none"} aria-hidden />
-          <span>{saved ? "已收藏" : "收藏"}</span>
-        </Button>
-      ) : null}
       {bar.actions.map((action) => {
         const Icon = action.icon ?? MessageCircle;
         return (
