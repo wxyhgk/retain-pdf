@@ -184,7 +184,7 @@ impl LiveStore for AskLiveStore {
 
     fn begin_turn(&self, conversation_id: &str, agent_id: &str, question: &NewAskConversationMessage) -> Result<BegunTurn, AppError> {
         match self.db.begin_ask_turn(conversation_id, agent_id, question, MAX_MESSAGES_PER_CONVERSATION)? {
-            AskTurnBegun::Begun { user, answer } => Ok(BegunTurn::New { user, answer }),
+            AskTurnBegun::Begun { user, answer, heard } => Ok(BegunTurn::New { user, answer, heard }),
             AskTurnBegun::Duplicate { user, answer } => Ok(BegunTurn::Asked { user, answer }),
             AskTurnBegun::NotFound => Err(AppError::not_found(format!("ask conversation not found: {conversation_id}"))),
             AskTurnBegun::NotOpen => Err(AppError::conflict_because(
@@ -231,12 +231,12 @@ impl LiveStore for AskLiveStore {
         Ok(self.db.ask_agent_session(conversation_id, agent_id, options_key)?)
     }
 
-    fn agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before_seq: i64) -> Result<bool, AppError> {
-        Ok(self.db.ask_agent_session_is_current(conversation_id, agent_id, before_seq)?)
+    fn agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before: &str) -> Result<bool, AppError> {
+        Ok(self.db.ask_agent_session_is_current(conversation_id, agent_id, before)?)
     }
 
-    fn remember_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard_seq: i64) -> Result<(), AppError> {
-        Ok(self.db.remember_ask_agent_session(conversation_id, agent_id, session_id, heard_seq)?)
+    fn remember_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard: &str) -> Result<(), AppError> {
+        Ok(self.db.remember_ask_agent_session(conversation_id, agent_id, session_id, heard)?)
     }
 
     fn remember_config(
@@ -318,5 +318,16 @@ mod tests {
         assert_eq!(context.omitted_messages, 0);
         let text = store.context_text(&id, None).unwrap();
         assert!(text.contains("第一答") && !text.contains("正在问") && !text.contains("答到"), "{text}");
+
+        // 答的时候别的设备同步进来很多条，排在这一轮后面：前文照旧是这一轮之前的那些，不会被挤空；没带的条数也不算它们
+        let later: Vec<_> = (0..40)
+            .map(|index| NewAskConversationMessage { role: "user".into(), text: format!("后来的{index}"), ..Default::default() })
+            .collect();
+        for chunk in later.chunks(10) {
+            db.append_ask_conversation_messages(&id, chunk, 1000).unwrap();
+        }
+        let context = ask_context(&db, &id, &AskContextQuery::default()).unwrap();
+        assert_eq!(context.messages.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["第一问", "第一答", "第二问"]);
+        assert_eq!(context.omitted_messages, 0);
     }
 }

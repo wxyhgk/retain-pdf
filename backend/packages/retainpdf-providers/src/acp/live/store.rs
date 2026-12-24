@@ -3,15 +3,15 @@
 
 use retainpdf_api_base::error::AppError;
 use retainpdf_data::db::{
-    AskAgentProcessRecord, AskAgentSessionRecord, AskAnswerSave, AskConversationMessageRecord, NewAskConversationMessage,
+    AskAgentProcessRecord, AskAgentSessionRecord, AskAnswerSave, AskConversationMessageRecord, AskHeard, NewAskConversationMessage,
 };
 use serde_json::{Map, Value};
 
 /// 开始一轮的结果（对话不在、不是开着的这些都是错误）。
 #[derive(Debug)]
 pub enum BegunTurn {
-    /// 问和一条 `streaming` 的空回答都在库里了。
-    New { user: AskConversationMessageRecord, answer: AskConversationMessageRecord },
+    /// 问和一条 `streaming` 的空回答都在库里了；`heard` 是那一刻对话里有哪些话。
+    New { user: AskConversationMessageRecord, answer: AskConversationMessageRecord, heard: AskHeard },
     /// 这个 `client_message_id` 问过了。
     Asked { user: AskConversationMessageRecord, answer: Option<AskConversationMessageRecord> },
 }
@@ -44,10 +44,10 @@ pub trait LiveStore: Send + Sync + 'static {
 
     fn agent_session(&self, conversation_id: &str, agent_id: &str, options_key: &str) -> Result<AskAgentSessionRecord, AppError>;
 
-    /// agent 那边的会话能不能接着用（`before_seq` 之前的它都听过，而且没变过）。
-    fn agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before_seq: i64) -> Result<bool, AppError>;
+    /// agent 那边的会话能不能接着用：它听到的正好是 `before`（[`AskHeard::before`]）。
+    fn agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before: &str) -> Result<bool, AppError>;
 
-    fn remember_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard_seq: i64) -> Result<(), AppError>;
+    fn remember_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard: &str) -> Result<(), AppError>;
 
     fn remember_config(
         &self,

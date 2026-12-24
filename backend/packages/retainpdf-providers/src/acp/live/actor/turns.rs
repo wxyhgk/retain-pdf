@@ -9,14 +9,14 @@ impl Actor {
         let (begun, current) = stored(&self.store, move |store| {
             let begun = store.begin_turn(&conversation, &agent_id, &message)?;
             let current = match &begun {
-                BegunTurn::New { user, .. } => store.agent_session_is_current(&conversation, &agent_id, user.seq).unwrap_or(false),
+                BegunTurn::New { heard, .. } => store.agent_session_is_current(&conversation, &agent_id, &heard.before).unwrap_or(false),
                 BegunTurn::Asked { .. } => false,
             };
             Ok((begun, current))
         })
         .await?;
-        let (user, answer) = match begun {
-            BegunTurn::New { user, answer } => (user, answer),
+        let (user, answer, heard) = match begun {
+            BegunTurn::New { user, answer, heard } => (user, answer, heard.after),
             BegunTurn::Asked { user, answer } => return Ok(finished_before(user.message_id, answer.map(|answer| answer.message_id))),
         };
         let accepted = PromptAccepted {
@@ -49,7 +49,7 @@ impl Actor {
         self.turn = Some(ActiveTurn {
             prompt,
             answer_id: answer.message_id,
-            answer_seq: answer.seq,
+            heard,
             session_current: current,
             sent: None,
             agent_session: None,
@@ -62,7 +62,7 @@ impl Actor {
             answer_bytes: 0,
             truncated: false,
         });
-        // 会话开着、听到的也对得上才接着用；中间换过 agent、改过问、压缩过的，换一个
+        // 会话开着、听到的也对得上才接着用；中间换过 agent、改过问、压缩过、同步进来过别的设备的消息的，换一个
         if self.agent.is_some() && !current {
             self.drop_agent();
         }
@@ -182,10 +182,10 @@ impl Actor {
         }));
         // 发之前先记下「这个会话听到了这一轮」：中途后端没了，下次也知道该接哪个
         let (conversation, agent_id) = (self.spec.conversation_id.clone(), self.spec.agent_id.clone());
-        let (session_id, heard) = (agent.session_id.clone(), turn.answer_seq);
+        let (session_id, heard) = (agent.session_id.clone(), turn.heard.clone());
         let remembered = {
             let session_id = session_id.clone();
-            stored(&self.store, move |store| store.remember_agent_session(&conversation, &agent_id, Some(&session_id), heard)).await
+            stored(&self.store, move |store| store.remember_agent_session(&conversation, &agent_id, Some(&session_id), &heard)).await
         };
         if let Err(error) = remembered {
             tracing::warn!("could not remember the ask agent session: {error}");
@@ -245,10 +245,10 @@ impl Actor {
         // 没发出去过的一轮：会话那边没听到，但也没错过什么，下次照样接着用
         if turn.sent.is_none() && turn.session_current {
             let (conversation, agent, key, heard) =
-                (self.spec.conversation_id.clone(), self.spec.agent_id.clone(), self.spec.options_key(), turn.answer_seq);
+                (self.spec.conversation_id.clone(), self.spec.agent_id.clone(), self.spec.options_key(), turn.heard.clone());
             let kept = stored(&self.store, move |store| {
                 let session = store.agent_session(&conversation, &agent, &key)?.session_id;
-                store.remember_agent_session(&conversation, &agent, session.as_deref(), heard)
+                store.remember_agent_session(&conversation, &agent, session.as_deref(), &heard)
             })
             .await;
             if let Err(error) = kept {

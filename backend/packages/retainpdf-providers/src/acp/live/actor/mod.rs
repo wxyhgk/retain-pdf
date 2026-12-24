@@ -54,7 +54,8 @@ struct Waiting {
 struct ActiveTurn {
     prompt: PromptInput,
     answer_id: String,
-    answer_seq: i64,
+    /// agent 听完这一轮就听到了哪儿（开始时的指纹，`AskHeard::after`）。
+    heard: String,
     /// 开始时 agent 那边的会话能不能接着用。
     session_current: bool,
     /// 发出去的 `session/prompt` 的编号；还没发是 None。

@@ -42,6 +42,7 @@ fn a_synced_book_waiting_for_its_upload_survives_a_restart() {
             base_json: &serde_json::to_string(&rows).unwrap(),
             clocks_json: "{}",
             files: &[],
+            announce: false,
         },
         Some(&rows),
     )

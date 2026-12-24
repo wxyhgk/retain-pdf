@@ -646,20 +646,24 @@ pub(crate) fn ask_context(db: &Db, conversation_id: &str, query: &AskContextQuer
     // 压过的：给生效的那份摘要 + 它之后的最近几轮（被替代的那些不再当前文交出去，原文还在库里）
     let compaction = latest_compaction(db, conversation_id)?;
     let covered = compaction.as_ref().map(|record| record.covers_to_seq).unwrap_or(0);
+    // 正在答的那一轮从它的问起都不算：后面要是有，是答的时候别的设备同步进来的，下一问再带
+    let answering = db.streaming_ask_answers()?.into_iter().filter(|answer| answer.conversation_id == conversation_id).map(|answer| answer.seq - 1).max();
     // 作废的（改过的问和它之后的，v43）不当前文
-    let mut fetched = db.list_live_ask_conversation_messages(conversation_id, None, turns * 2 + 2)?;
+    let mut fetched = db.list_live_ask_conversation_messages(conversation_id, answering, turns * 2 + 2)?;
     fetched.retain(|message| message.seq > covered);
     let before = fetched.len();
-    if let Some(answering) = fetched.iter().find(|message| message.status == "streaming").map(|answer| answer.seq) {
-        fetched.retain(|message| message.seq < answering - 1);
-    }
     // 没答出字来的（失败、一开始就停掉的）没有可带的
     fetched.retain(|message| message.role != "assistant" || !message.text.trim().is_empty());
     let left_out = (before - fetched.len()) as i64;
     let extra = fetched.len().saturating_sub(turns as usize * 2);
     fetched.drain(..extra);
     let messages = recent_messages(fetched, MAX_RECENT_CHARS).0;
-    let omitted_messages = (db.count_live_ask_messages_after(conversation_id, covered)? - left_out - messages.len() as i64).max(0);
+    let not_yet = match answering {
+        Some(question) => db.count_live_ask_messages_after(conversation_id, question - 1)?,
+        None => 0,
+    };
+    let omitted_messages =
+        (db.count_live_ask_messages_after(conversation_id, covered)? - not_yet - left_out - messages.len() as i64).max(0);
     // 副对话：带主对话到分叉那条为止的最近几轮
     let parent = match (&conversation.parent_id, &conversation.forked_from_message_id) {
         (Some(parent_id), Some(fork_id)) => match db.get_ask_conversation_message(fork_id)? {

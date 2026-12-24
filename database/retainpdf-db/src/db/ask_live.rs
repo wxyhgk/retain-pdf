@@ -5,23 +5,35 @@
 
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use sha2::{Digest, Sha256};
 
 use crate::models::domain::now_iso;
 
 use super::ask_conversations::{
     insert_message, load_conversation, load_message, touch, AskConversationMessageRecord, NewAskConversationMessage,
 };
+use super::sync::is_archived_elsewhere;
 use super::Db;
+
+/// 一轮开始那一刻，这个对话里没作废的话（连同生效的那份摘要）的指纹。不用「第几条」：多设备同步会把别的设备的消息插到前面，
+/// `seq` 跟着变（v52）。任何一条多了、少了、作废了，或者重新压缩过，指纹就不一样。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AskHeard {
+    /// 这一轮之前的。和 agent 会话记着的一样，才能接着用那个会话。
+    pub before: String,
+    /// 加上这一轮的问和答：agent 听完这一轮就听到了这儿。
+    pub after: String,
+}
 
 /// 开始一轮的结果。
 #[derive(Debug)]
 pub enum AskTurnBegun {
     /// 问和一条 `streaming` 的空回答都在库里了（回答紧跟在问后面）。
-    Begun { user: AskConversationMessageRecord, answer: AskConversationMessageRecord },
+    Begun { user: AskConversationMessageRecord, answer: AskConversationMessageRecord, heard: AskHeard },
     /// 这个 `client_message_id` 问过了：什么都没写。
     Duplicate { user: AskConversationMessageRecord, answer: Option<AskConversationMessageRecord> },
     NotFound,
-    /// 对话不是 open（结束了、归档了）。
+    /// 对话不是 open（结束了、归档了）。被多设备同步归档的还能问，和追加消息一样。
     NotOpen,
     TooMany,
     /// `edited_from` 不是这个对话里已经作废的问。
@@ -47,9 +59,6 @@ pub struct AskAnswerSave {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AskAgentSessionRecord {
     pub session_id: Option<String>,
-    pub heard_seq: i64,
-    pub superseded_count: i64,
-    pub compaction_id: Option<String>,
     pub config: serde_json::Map<String, serde_json::Value>,
     pub options: Option<serde_json::Value>,
     pub options_key: String,
@@ -65,14 +74,6 @@ pub struct AskAgentProcessRecord {
     pub conversation_id: String,
 }
 
-fn superseded_count(conn: &Connection, conversation_id: &str) -> Result<i64> {
-    Ok(conn.query_row(
-        "SELECT COUNT(*) FROM ask_conversation_messages WHERE conversation_id = ?1 AND superseded_at IS NOT NULL",
-        params![conversation_id],
-        |row| row.get(0),
-    )?)
-}
-
 fn live_compaction(conn: &Connection, conversation_id: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row(
@@ -82,6 +83,20 @@ fn live_compaction(conn: &Connection, conversation_id: &str) -> Result<Option<St
             |row| row.get(0),
         )
         .optional()?)
+}
+
+/// 见 [`AskHeard`]：生效的那份摘要，加上没作废的每条消息的编号。
+fn heard_fingerprint(conn: &Connection, conversation_id: &str) -> Result<String> {
+    let mut hasher = Sha256::new();
+    hasher.update(live_compaction(conn, conversation_id)?.unwrap_or_default());
+    let mut stmt = conn.prepare(
+        "SELECT message_id FROM ask_conversation_messages WHERE conversation_id = ?1 AND superseded_at IS NULL ORDER BY seq",
+    )?;
+    for id in stmt.query_map(params![conversation_id], |row| row.get::<_, String>(0))? {
+        hasher.update(b"\n");
+        hasher.update(id?);
+    }
+    Ok(hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// 紧跟在这条问后面的回答。
@@ -135,7 +150,7 @@ impl Db {
                 return Ok(AskTurnBegun::Duplicate { user, answer });
             }
         }
-        if current.status != "open" {
+        if current.status != "open" && !is_archived_elsewhere(&tx, conversation_id)? {
             return Ok(AskTurnBegun::NotOpen);
         }
         if current.message_count + 2 > max_messages {
@@ -149,6 +164,7 @@ impl Db {
                 return Ok(AskTurnBegun::BadEditedFrom);
             }
         }
+        let before = heard_fingerprint(&tx, conversation_id)?;
         let user = insert_message(&tx, conversation_id, question)?;
         let answer = NewAskConversationMessage {
             role: "assistant".into(),
@@ -159,9 +175,10 @@ impl Db {
         let answer = insert_message(&tx, conversation_id, &answer)?;
         tx.execute("UPDATE ask_conversation_messages SET status = 'streaming' WHERE message_id = ?1", params![answer.message_id])?;
         let answer = load_message(&tx, &answer.message_id)?.context("load streaming answer")?;
+        let heard = AskHeard { before, after: heard_fingerprint(&tx, conversation_id)? };
         touch(&tx, conversation_id)?;
         tx.commit()?;
-        Ok(AskTurnBegun::Begun { user, answer })
+        Ok(AskTurnBegun::Begun { user, answer, heard })
     }
 
     /// 这个 `client_message_id` 问过没有（问，和它的回答）。
@@ -229,20 +246,17 @@ impl Db {
         let conn = self.connect()?;
         let own = conn
             .query_row(
-                "SELECT session_id, heard_seq, superseded_count, compaction_id, config_json, options_json, options_key
+                "SELECT session_id, config_json, options_json, options_key
                  FROM ask_agent_sessions WHERE conversation_id = ?1 AND agent_id = ?2",
                 params![conversation_id, agent_id],
                 |row| {
-                    let config: String = row.get(4)?;
-                    let options: Option<String> = row.get(5)?;
+                    let config: String = row.get(1)?;
+                    let options: Option<String> = row.get(2)?;
                     Ok(AskAgentSessionRecord {
                         session_id: row.get(0)?,
-                        heard_seq: row.get(1)?,
-                        superseded_count: row.get(2)?,
-                        compaction_id: row.get(3)?,
                         config: serde_json::from_str(&config).unwrap_or_default(),
                         options: options.and_then(|text| serde_json::from_str(&text).ok()),
-                        options_key: row.get(6)?,
+                        options_key: row.get(3)?,
                     })
                 },
             )
@@ -263,40 +277,27 @@ impl Db {
         Ok(record)
     }
 
-    /// `before_seq` 之前的话，这个 agent 的会话是不是都听过、而且没有变过（没人改问、没压缩、没有别的 agent 插进来答过）。
-    pub fn ask_agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before_seq: i64) -> Result<bool> {
+    /// 这个 agent 的会话能不能接着用：它听到的就是 `before`（这一轮之前的话，见 [`AskHeard`]）。改过问、压缩过、换过 agent、
+    /// 别的设备的消息同步进来过，都对不上。
+    pub fn ask_agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before: &str) -> Result<bool> {
         let conn = self.connect()?;
-        let stored: Option<(Option<String>, i64, i64, Option<String>)> = conn
-            .query_row(
-                "SELECT session_id, heard_seq, superseded_count, compaction_id FROM ask_agent_sessions
-                 WHERE conversation_id = ?1 AND agent_id = ?2",
-                params![conversation_id, agent_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-            )
-            .optional()?;
-        let Some((Some(_), heard_seq, superseded, compaction)) = stored else { return Ok(false) };
-        let unheard: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM ask_conversation_messages
-             WHERE conversation_id = ?1 AND seq > ?2 AND seq < ?3 AND superseded_at IS NULL",
-            params![conversation_id, heard_seq, before_seq],
+        Ok(conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM ask_agent_sessions
+                 WHERE conversation_id = ?1 AND agent_id = ?2 AND session_id IS NOT NULL AND heard = ?3)",
+            params![conversation_id, agent_id, before],
             |row| row.get(0),
-        )?;
-        Ok(unheard == 0
-            && superseded == superseded_count(&conn, conversation_id)?
-            && compaction == live_compaction(&conn, conversation_id)?)
+        )?)
     }
 
-    /// 记下 agent 那边的会话，和它现在听到了第几条。对话没了什么都不做。
-    pub fn remember_ask_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard_seq: i64) -> Result<()> {
+    /// 记下 agent 那边的会话，和它听到了哪儿（这一轮开始时取的指纹：之后同步进来的它没听到）。对话没了什么都不做。
+    pub fn remember_ask_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard: &str) -> Result<()> {
         let conn = self.connect()?;
-        let superseded = superseded_count(&conn, conversation_id)?;
-        let compaction = live_compaction(&conn, conversation_id)?;
         conn.execute(
-            "INSERT INTO ask_agent_sessions (conversation_id, agent_id, session_id, heard_seq, superseded_count, compaction_id, updated_at)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE EXISTS (SELECT 1 FROM ask_conversations WHERE conversation_id = ?1)
-             ON CONFLICT(conversation_id, agent_id) DO UPDATE SET session_id = excluded.session_id, heard_seq = excluded.heard_seq,
-                 superseded_count = excluded.superseded_count, compaction_id = excluded.compaction_id, updated_at = excluded.updated_at",
-            params![conversation_id, agent_id, session_id, heard_seq, superseded, compaction, now_iso()],
+            "INSERT INTO ask_agent_sessions (conversation_id, agent_id, session_id, heard, updated_at)
+             SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM ask_conversations WHERE conversation_id = ?1)
+             ON CONFLICT(conversation_id, agent_id) DO UPDATE SET session_id = excluded.session_id, heard = excluded.heard,
+                 updated_at = excluded.updated_at",
+            params![conversation_id, agent_id, session_id, heard, now_iso()],
         )?;
         Ok(())
     }

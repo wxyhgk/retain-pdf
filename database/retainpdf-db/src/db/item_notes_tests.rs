@@ -70,14 +70,15 @@ fn notes_are_items_under_the_book_listed_by_page_and_position() {
     assert_eq!(db.list_notes(&document).unwrap().iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), order);
     assert!(db.list_notes(&other).unwrap().is_empty());
     assert!(db.get_note(&other, &late.note_id).unwrap().is_none(), "only on its own book");
-    // 主表一行，挂在这本书的文献条目下面；笔记不记同步
+    // 主表一行，挂在这本书的文献条目下面；笔记按自己的种类记同步，不当成书
     let conn = db.connect().unwrap();
     let (item_type, parent): (String, String) = conn
         .query_row("SELECT item_type, parent_item_id FROM library_items WHERE item_id = ?1", [&late.note_id], |row| Ok((row.get(0)?, row.get(1)?)))
         .unwrap();
     let book_item: String = conn.query_row("SELECT item_id FROM item_files WHERE file_id = ?1", [&document], |row| row.get(0)).unwrap();
     assert_eq!((item_type.as_str(), parent), ("note", book_item));
-    assert_eq!(dirty(&db), before, "notes are not synced");
+    let (marks, rest): (Vec<_>, Vec<_>) = dirty(&db).into_iter().partition(|(kind, _)| kind == "book_note");
+    assert_eq!((marks.len(), rest), (3, before), "notes are synced as notes, not as books");
     // 书库的书单照旧只有两本
     let books: i64 = conn.query_row("SELECT COUNT(*) FROM library_documents", [], |row| row.get(0)).unwrap();
     assert_eq!(books, 2);

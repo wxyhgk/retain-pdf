@@ -28,7 +28,7 @@ impl LiveStore for DbStore {
     }
     fn begin_turn(&self, conversation_id: &str, agent_id: &str, question: &NewAskConversationMessage) -> Result<BegunTurn, AppError> {
         match self.0.begin_ask_turn(conversation_id, agent_id, question, 1000)? {
-            AskTurnBegun::Begun { user, answer } => Ok(BegunTurn::New { user, answer }),
+            AskTurnBegun::Begun { user, answer, heard } => Ok(BegunTurn::New { user, answer, heard }),
             AskTurnBegun::Duplicate { user, answer } => Ok(BegunTurn::Asked { user, answer }),
             other => Err(AppError::conflict_because("ask_conversation_not_open", format!("{other:?}"))),
         }
@@ -58,11 +58,11 @@ impl LiveStore for DbStore {
     fn agent_session(&self, conversation_id: &str, agent_id: &str, options_key: &str) -> Result<AskAgentSessionRecord, AppError> {
         Ok(self.0.ask_agent_session(conversation_id, agent_id, options_key)?)
     }
-    fn agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before_seq: i64) -> Result<bool, AppError> {
-        Ok(self.0.ask_agent_session_is_current(conversation_id, agent_id, before_seq)?)
+    fn agent_session_is_current(&self, conversation_id: &str, agent_id: &str, before: &str) -> Result<bool, AppError> {
+        Ok(self.0.ask_agent_session_is_current(conversation_id, agent_id, before)?)
     }
-    fn remember_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard_seq: i64) -> Result<(), AppError> {
-        Ok(self.0.remember_ask_agent_session(conversation_id, agent_id, session_id, heard_seq)?)
+    fn remember_agent_session(&self, conversation_id: &str, agent_id: &str, session_id: Option<&str>, heard: &str) -> Result<(), AppError> {
+        Ok(self.0.remember_ask_agent_session(conversation_id, agent_id, session_id, heard)?)
     }
     fn remember_config(
         &self,

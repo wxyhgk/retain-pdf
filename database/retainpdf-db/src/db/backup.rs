@@ -533,6 +533,7 @@ fn prepare_copy(checked: &CheckedBackup, previous: PreviousSync) -> Result<Conne
         PreviousSync::Lost => sync_after_restore_without_previous(&tx)?,
     }
     clear_restored_job_pids(&tx)?;
+    interrupt_restored_answers(&tx)?;
     tx.commit()?;
     Ok(source)
 }
@@ -581,6 +582,15 @@ fn clear_restored_job_pids(conn: &Connection) -> Result<usize> {
         "UPDATE jobs SET pid = NULL
          WHERE pid IS NOT NULL AND status IN ('queued', 'running')",
         [],
+    )?)
+}
+
+/// 备份那一刻正在答的回答：恢复出来已经没有谁在往里写，记成没答完（和后端被强杀后下次启动一样）。留着「正在答」的话，
+/// 它既不发给别的设备，也挡着不收别的设备上答完的那份。
+fn interrupt_restored_answers(conn: &Connection) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE ask_conversation_messages SET status = 'interrupted', error_json = ?1 WHERE status = 'streaming'",
+        [serde_json::json!({"reason": "interrupted", "message": "备份的时候还没答完"}).to_string()],
     )?)
 }
 

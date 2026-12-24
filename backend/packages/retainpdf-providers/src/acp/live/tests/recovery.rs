@@ -47,6 +47,52 @@ async fn an_old_session_is_picked_up_without_replaying_it() {
     }
 }
 
+/// 空对话的指纹（`AskHeard`）：什么都没喂进去的 sha256。
+const NOTHING_SAID: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+/// 别的设备的消息同步进来过（插在前面、插在后面、答到一半时插进来）：agent 那边的会话没听全，下一问新开一个、带上前文。
+#[tokio::test]
+async fn an_agent_that_missed_messages_from_another_device_starts_over() {
+    // 按排序键摆一条消息，和同步写进来的一样
+    let arrive = |world: &World, key: &str, text: &str| {
+        let conn = rusqlite::Connection::open(world.db.path()).unwrap();
+        let place: i64 = conn
+            .query_row("SELECT COUNT(*) + 1 FROM ask_conversation_messages WHERE order_key < ?1", [key], |row| row.get(0))
+            .unwrap();
+        conn.execute("UPDATE ask_conversation_messages SET seq = seq + 1000 WHERE seq >= ?1", [place]).unwrap();
+        conn.execute(
+            "INSERT INTO ask_conversation_messages (message_id, conversation_id, seq, role, text, created_at, order_key)
+             VALUES (?1, ?2, ?3, 'user', ?4, 't', ?5)",
+            (format!("msg-{text}"), &world.conversation, place, text, key),
+        )
+        .unwrap();
+        conn.execute("UPDATE ask_conversation_messages SET seq = seq - 999 WHERE seq > 1000", []).unwrap();
+    };
+    for early in [true, false] {
+        let world = world("resume");
+        let handle = world.open().await;
+        ask(&handle, "say").await;
+        assert_eq!(ask(&handle, "heard").await.text(), r#"["heard"]"#, "nothing changed: the same session goes on");
+        arrive(&world, if early { "0000000000001-x-0000" } else { "9000000000000-x-0000" }, "从别的设备来的");
+        let text = ask(&handle, "heard").await.text();
+        assert!(text.contains("从别的设备来的") && text.contains("你好，世界"), "early: {early}: {text}");
+        assert_eq!(ask(&handle, "heard").await.text(), r#"["heard"]"#, "and it knows everything again");
+    }
+    // 正在答的时候来的：这一轮照样答完、存好，下一轮再带上
+    let world = world("resume");
+    let handle = world.open().await;
+    ask(&handle, "say").await;
+    handle.prompt(prompt("slow 12 0.05")).await.unwrap();
+    until(&handle, "answering", |state| state.turn.as_ref().is_some_and(|turn| !turn.blocks.is_empty())).await;
+    arrive(&world, "0000000000001-x-0000", "答的时候来的");
+    let answer = until(&handle, "answered", finished).await.turn.unwrap();
+    assert_eq!(answer.status, TurnStatus::Complete);
+    let stored = world.messages().into_iter().find(|message| message.message_id == answer.answer_message_id).unwrap();
+    assert_eq!((stored.status.as_str(), stored.text, stored.seq), ("complete", answer.text(), 5));
+    let text = ask(&handle, "heard").await.text();
+    assert!(text.contains("答的时候来的"), "{text}");
+}
+
 /// 13：agent 说没有这个会话，新开并带上前文，告诉用户；从没答过的静默新开。
 #[tokio::test]
 async fn a_missing_session_is_replaced_and_told_the_history() {
@@ -64,7 +110,7 @@ async fn a_missing_session_is_replaced_and_told_the_history() {
     assert_eq!(ask(&handle, "heard").await.text(), r#"["heard"]"#);
 
     let fresh = world_with("load", quick());
-    fresh.db.remember_ask_agent_session(&fresh.conversation, "fake", Some("s-gone"), 0).unwrap();
+    fresh.db.remember_ask_agent_session(&fresh.conversation, "fake", Some("s-gone"), NOTHING_SAID).unwrap();
     let handle = fresh.open().await;
     assert_eq!(ask(&handle, "heard").await.text(), r#"["heard"]"#);
     assert!(handle.snapshot().notices.is_empty(), "nothing was lost, nothing to say");

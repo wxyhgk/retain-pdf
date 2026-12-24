@@ -37,6 +37,13 @@ fn not_found(conversation_id: &str) -> AppError {
     AppError::not_found(format!("ask conversation not found: {conversation_id}"))
 }
 
+fn nothing_to_compact() -> AppError {
+    AppError::conflict_because(
+        "ask_compaction_nothing",
+        format!("nothing to compact: the last {KEEP_RECENT_MESSAGES} messages always stay as they are"),
+    )
+}
+
 /// 现在生效的那份摘要替代到第几条（没压过是 0）。
 pub(crate) fn covered_seq(db: &Db, conversation_id: &str) -> Result<i64, AppError> {
     Ok(db.latest_ask_compaction(conversation_id)?.map(|record| record.covers_to_seq).unwrap_or(0))
@@ -104,13 +111,18 @@ pub fn create_ask_compaction_view(
         .filter(|message| message.seq > covered)
         .collect();
     if messages.len() <= KEEP_RECENT_MESSAGES as usize {
-        return Err(AppError::conflict_because(
-            "ask_compaction_nothing",
-            format!("nothing to compact: the last {KEEP_RECENT_MESSAGES} messages always stay as they are"),
-        ));
+        return Err(nothing_to_compact());
     }
     messages.truncate(messages.len() - KEEP_RECENT_MESSAGES as usize);
-    let covers_to_seq = messages.last().map(|message| message.seq).expect("at least one message to compact");
+    // 正在答的那一轮还不是定稿。它平常在最近几条里；答的时候同步进来很多别的设备的消息，它就不在最后了
+    if let Some(answer) = messages.iter().position(|message| message.status == "streaming") {
+        messages.truncate(answer.saturating_sub(1));
+    }
+    if messages.is_empty() {
+        return Err(nothing_to_compact());
+    }
+    let last_covered = messages.last().expect("at least one message to compact");
+    let (covers_to_seq, covers_to_message_id) = (last_covered.seq, Some(last_covered.message_id.clone()));
     // 生成摘要要等模型：先记下这段里作废的有几条，存的时候变了（中途有人改了问）就不存
     let superseded_before = deps.db.superseded_ask_messages_up_to(conversation_id, covers_to_seq)?;
     let request = serde_json::json!({
@@ -121,7 +133,8 @@ pub fn create_ask_compaction_view(
     });
     let summary = summarize(&payload.connection, &request)?;
     let sources = sources_of(&messages);
-    let new = NewAskCompaction { covers_to_seq, summary, sources, model: payload.connection.model.trim().to_string(), superseded_before };
+    let model = payload.connection.model.trim().to_string();
+    let new = NewAskCompaction { covers_to_seq, covers_to_message_id, summary, sources, model, superseded_before };
     let compaction = match deps.db.insert_ask_compaction(conversation_id, &new)? {
         AskCompactionInserted::Inserted(record) => record,
         AskCompactionInserted::NotFound => return Err(not_found(conversation_id)),
@@ -294,6 +307,33 @@ mod tests {
             extra_selections: vec![],
         };
         AppendAskMessagesInput { messages: vec![message("user"), message("assistant")] }
+    }
+
+    /// 正在答的那一轮不压进去：答的时候同步进来很多别的设备的消息，它就不在最近 12 条里了。
+    #[test]
+    fn a_turn_being_answered_is_never_compacted() {
+        let fixture = Fixture::new();
+        let deps = fixture.deps();
+        let id = ensure_main_ask_conversation_view(&deps).unwrap().conversation_id;
+        let summarize = |_: &AskModelConnectionInput, _: &serde_json::Value| Ok("摘要".to_string());
+        let input = CreateAskCompactionInput { connection: connection(), max_chars: None };
+        let begin = || {
+            let question = retainpdf_data::db::NewAskConversationMessage { role: "user".into(), text: "问".into(), ..Default::default() };
+            let retainpdf_data::db::AskTurnBegun::Begun { answer, .. } = fixture.db.begin_ask_turn(&id, "a", &question, 1000).unwrap() else { panic!() };
+            answer.message_id
+        };
+        append_ask_messages_view(&deps, &id, &turn("第一轮")).unwrap();
+        let answer = begin();
+        for i in 0..8 {
+            append_ask_messages_view(&deps, &id, &turn(&format!("别处的{i}"))).unwrap();
+        }
+        assert_eq!(create_ask_compaction_view(&deps, &id, &input, &summarize).unwrap().compaction.covers_to_seq, 2);
+        // 再压：正好轮到它，没东西可压
+        let error = create_ask_compaction_view(&deps, &id, &input, &summarize).unwrap_err();
+        assert!(format!("{error:?}").contains("ask_compaction_nothing"), "{error:?}");
+        let save = retainpdf_data::db::AskAnswerSave { text: "答".into(), status: "complete".into(), ..Default::default() };
+        fixture.db.save_ask_answer(&answer, &save).unwrap();
+        assert_eq!(create_ask_compaction_view(&deps, &id, &input, &summarize).unwrap().compaction.covers_to_seq, 8);
     }
 
     /// 压缩：只压「上一份摘要之后、最近 12 条之前」的；上下文给摘要 + 之后的几轮；消息分页标出压缩点；再压时带上一份摘要。

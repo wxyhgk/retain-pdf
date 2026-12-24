@@ -55,7 +55,7 @@ pub fn sync_summary(conn: &Connection) -> Value {
             .or_else(|| sync_state(conn, "folder")),
         "last_run": parse("last_run"),
         "last_maintenance": parse("last_maintenance"),
-        "pending": count(conn, "SELECT COUNT(*) FROM sync_pending"),
+        "pending": retainpdf_data::db::sync::pending_count(conn).unwrap_or(0),
     })
 }
 

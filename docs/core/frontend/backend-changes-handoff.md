@@ -12,16 +12,15 @@
 
 ---
 
-## 数据库坏了也能恢复备份（fix/restore-corrupt-db）
+## 笔记、高亮、对话、记忆进多设备同步（feat/sync-notes-and-ask）
 
-`POST /backups/{id}/restore` 在当前的库坏了时不再 `500`：坏库改名留着，选中的备份换到原位。只加字段，**不改也能用**。
+2026-12-24。接口的请求、返回都没改，**不改也能用**。开着同步时后台随时可能改这些内容，前端可以做：
 
-- 恢复的返回多了 `damaged_database`（坏库现在的完整路径，没坏为 `null`）、`sync_reset`（同步设置没读出来，同步已关掉）；
-  `status.last_restore` 也有 `damaged_database`。库坏了时 `safety_backup` 是空字符串。
-- `409` 的 `reason` 多一个 `database_not_replaced`；`restore_blocked` 多一种情况（还有进程在用坏库）。`message` 都能直接显示。
-
-前端可以做（`frontend/web/src/features/backup/ui/BackupPanel.tsx`）：以前不看 `restoreBackupApi` 的返回，现在
-`damaged_database` 有值时显示「原来的数据库已损坏，文件留在 …」，`sync_reset` 为 `true` 时提醒去检查同步设置再打开。
+- `frontend/packages/reader/src/ask/use-ask-conversation.ts`：往前翻页按 `seq` 接，翻页中途同步进来几条时会重几条：合并时按 `message_id` 去重。
+- 后端托管的会话问一个被同步归档的对话照样能问，不会 `409`；下次打开这本书时取到的是现在开着的那个主对话。
+- 同一个文件，追加一轮的返回里 `conversation.status` 是 `archived` 时（主对话被同步归档了，这一轮已经存好），下一问前重新取一次这本书的主对话。
+- 笔记列表里 `note_id` 带 `-c<16 位>` 结尾、正文以「（同步冲突副本：」开头的，是两台设备同时改过正文留下的另一份，可以画个标记。
+- 后端收到别的设备的改动时不通知前端：笔记、高亮、对话要重新取才看得到。要实时的话再说。
 
 ## 阅读页提问换成后端托管的会话（feat/ask-live-sessions）
 
@@ -80,6 +79,16 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 - 演示模式的假 agent 照旧在前端，要么也按快照加事件写一份，要么留着旧端口。
 
 ---
+## 数据库坏了也能恢复备份（fix/restore-corrupt-db）
+
+`POST /backups/{id}/restore` 在当前的库坏了时不再 `500`：坏库改名留着，选中的备份换到原位。只加字段，**不改也能用**。
+
+- 恢复的返回多了 `damaged_database`（坏库现在的完整路径，没坏为 `null`）、`sync_reset`（同步设置没读出来，同步已关掉）；
+  `status.last_restore` 也有 `damaged_database`。库坏了时 `safety_backup` 是空字符串。
+- `409` 的 `reason` 多一个 `database_not_replaced`；`restore_blocked` 多一种情况（还有进程在用坏库）。`message` 都能直接显示。
+
+前端可以做（`frontend/web/src/features/backup/ui/BackupPanel.tsx`）：以前不看 `restoreBackupApi` 的返回，现在
+`damaged_database` 有值时显示「原来的数据库已损坏，文件留在 …」，`sync_reset` 为 `true` 时提醒去检查同步设置再打开。
 
 ## RetainPDF 订阅：订阅任务（feat/subscription-jobs）
 

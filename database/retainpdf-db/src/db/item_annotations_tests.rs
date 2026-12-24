@@ -64,7 +64,7 @@ fn highlights_are_items_under_the_book_listed_by_page_and_first_rect() {
     assert!(db.list_highlights(&other).unwrap().is_empty());
     assert!(db.get_highlight(&other, &late.highlight_id).unwrap().is_none(), "only on its own book");
     assert_eq!(db.get_highlight(&document, &late.highlight_id).unwrap().unwrap(), late);
-    // 主表一行（annotation），挂在这本书的文献条目下面；高亮不记同步
+    // 主表一行（annotation），挂在这本书的文献条目下面；高亮按自己的种类记同步，不当成书
     let conn = db.connect().unwrap();
     let (item_type, parent): (String, String) = conn
         .query_row("SELECT item_type, parent_item_id FROM library_items WHERE item_id = ?1", [&late.highlight_id], |row| {
@@ -73,7 +73,8 @@ fn highlights_are_items_under_the_book_listed_by_page_and_first_rect() {
         .unwrap();
     let book_item: String = conn.query_row("SELECT item_id FROM item_files WHERE file_id = ?1", [&document], |row| row.get(0)).unwrap();
     assert_eq!((item_type.as_str(), parent), ("annotation", book_item));
-    assert_eq!(dirty(&db), before, "highlights are not synced");
+    let (marks, rest): (Vec<_>, Vec<_>) = dirty(&db).into_iter().partition(|(kind, _)| kind == "book_highlight");
+    assert_eq!((marks.len(), rest), (3, before), "highlights are synced as highlights, not as books");
     // 书库的书单照旧只有两本
     let books: i64 = conn.query_row("SELECT COUNT(*) FROM library_documents", [], |row| row.get(0)).unwrap();
     assert_eq!(books, 2);

@@ -106,7 +106,7 @@ pub use ask_conversations::{
     AskConversationChanges, AskConversationDeleted, AskConversationFilter, AskConversationMessageRecord, AskConversationRecord, AskConversationUpdated,
     AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, NewAskConversationMessage, NewAskSideConversation,
 };
-pub use ask_live::{AskAgentProcessRecord, AskAgentSessionRecord, AskAnswerSave, AskTurnBegun};
+pub use ask_live::{AskAgentProcessRecord, AskAgentSessionRecord, AskAnswerSave, AskHeard, AskTurnBegun};
 pub use ask_memories::{AskMemoryCreated, AskMemoryFilter, AskMemoryRecord, AskSettingsRecord, NewAskMemory};
 pub use ask_threads::{
     AskAnchorRecord, AskMessageRecord, AskPoint, AskThreadChanges, AskThreadCreated, AskThreadRecord, NewAskThread,
