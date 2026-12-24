@@ -64,11 +64,13 @@ impl RelayClient {
         Self { base: base.trim_end_matches('/').to_string(), http }
     }
 
-    pub(super) async fn activate(&self, invite_code: &str, device_name: &str) -> Result<String, RelayError> {
+    /// `device_key` 是本机的设备密钥：中转已经绑着这台设备时按它换发令牌。
+    pub(super) async fn activate(&self, invite_code: &str, device_name: &str, device_key: &str) -> Result<String, RelayError> {
         let body = self
             .send(self.http.post(self.url("/v1/devices/activate")).json(&json!({
                 "invite_code": invite_code,
                 "device_name": device_name,
+                "device_key": device_key,
             })))
             .await?;
         body.get("device_token")

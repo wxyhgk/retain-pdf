@@ -33,16 +33,29 @@ fn device(state: &AppState, headers: &HeaderMap) -> Result<Device, Response> {
         .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "authentication_error", "invalid or revoked device token"))
 }
 
-#[derive(Debug, Deserialize)]
+/// 里面有邀请码和设备密钥，不派生 `Debug`，免得顺手打进日志。
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActivateInput {
     pub invite_code: String,
     #[serde(default)]
     pub device_name: String,
+    /// 客户端本机生成、本机保存的随机设备密钥（2026-12-24）：同一把再激活换发令牌。旧客户端不带。
+    #[serde(default)]
+    pub device_key: Option<String>,
+}
+
+/// 43 个字符是 256 位随机数最短的写法（base64url）。
+fn valid_device_key(key: &str) -> bool {
+    (43..=200).contains(&key.len()) && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
 pub async fn activate(State(state): State<AppState>, Json(input): Json<ActivateInput>) -> Response {
-    match state.store.activate(input.invite_code.trim(), &input.device_name, Utc::now()) {
+    let device_key = input.device_key.as_deref();
+    if device_key.is_some_and(|key| !valid_device_key(key)) {
+        return error(StatusCode::BAD_REQUEST, "invalid_request_error", "device_key must be 43-200 letters, digits, '_' or '-'");
+    }
+    match state.store.activate(input.invite_code.trim(), &input.device_name, device_key, Utc::now()) {
         Ok(Activation::Activated { device_token }) => Json(json!({ "device_token": device_token })).into_response(),
         Ok(Activation::InvalidInvite) => error(StatusCode::UNAUTHORIZED, "invalid_invite", "invite code is invalid or disabled"),
         Ok(Activation::AlreadyBound) => {

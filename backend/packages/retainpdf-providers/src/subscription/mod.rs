@@ -5,8 +5,11 @@
 //!
 //! - 中转地址来自环境变量 [`RELAY_URL_ENV`]（桌面版发版时设）；没设就是「订阅还没开放」，接口照回、`available: false`。
 //! - 设备令牌只存本机 `<数据目录>/secrets/subscription.json`（权限 600，和凭据库同一个目录），不回给前端、不进日志。
+//! - 激活带一把本机生成的设备密钥（`secrets/subscription-device-key.json`，见 `device_key.rs`）：回复丢了、本机解绑后再激活，
+//!   中转认得出是同一台，换发令牌（2026-12-24）。
 //! - 中转报的错只转述错误码和一句话；令牌、中转的响应头不往外带。
 
+mod device_key;
 mod orders;
 mod relay;
 mod store;
@@ -24,8 +27,12 @@ pub use orders::{
     spawn_subscription_settler, SubscriptionOrder, SubscriptionOrderMode, SubscriptionSettleRule,
 };
 pub use relay::RelayAccount;
+use device_key::load_or_create_device_key;
 use relay::{RelayClient, RelayError};
 use store::{load_device, remove_device, save_device, StoredDevice};
+
+/// 激活一次只跑一个：两个同时激活时，中转后发的令牌会让先发的作废，本机可能正好存下作废的那个。
+static ACTIVATION_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// 中转服务的地址（例如 `https://relay.example.com:8443`）。没设就是订阅还没开放。
 pub const RELAY_URL_ENV: &str = "RUST_API_SUBSCRIPTION_RELAY_URL";
@@ -89,6 +96,7 @@ pub async fn subscription_status(data_root: &Path, relay_url: Option<&str>) -> R
 }
 
 /// 用邀请码激活这台设备：中转回的设备令牌存本机，再查一次额度。已经激活过的先在本机解绑再激活（换邀请码）。
+/// 失败了可以直接再试：每次带的是同一把设备密钥，中转已经绑上这台设备时换发令牌。
 pub async fn activate_subscription(
     data_root: &Path,
     relay_url: Option<&str>,
@@ -104,6 +112,7 @@ pub async fn activate_subscription(
     if invite_code.is_empty() || invite_code.len() > 200 || invite_code.chars().any(char::is_control) {
         return Err(AppError::bad_request("invite_code is required"));
     }
+    let activating = ACTIVATION_LOCK.lock().await;
     if load_device(data_root)?.is_some() {
         return Err(AppError::conflict_because(
             "subscription_already_activated",
@@ -114,8 +123,10 @@ pub async fn activate_subscription(
         "" => default_device_name(),
         name => name.chars().filter(|c| !c.is_control()).take(120).collect(),
     };
+    // 先存好密钥再发请求：回复丢了，下次才对得上
+    let device_key = load_or_create_device_key(data_root)?;
     let client = RelayClient::new(&relay_url);
-    let device_token = client.activate(invite_code, &device_name).await.map_err(|error| match error {
+    let device_token = client.activate(invite_code, &device_name, device_key.expose()).await.map_err(|error| match error {
         RelayError::Api { status: 401, .. } => {
             AppError::bad_request_because("invalid_invite", "the invite code is invalid or has been disabled")
         }
@@ -127,13 +138,14 @@ pub async fn activate_subscription(
     })?;
     let device = StoredDevice::new(&relay_url, &device_token, &device_name);
     save_device(data_root, &device)?;
+    drop(activating);
     match client.me(&device.device_token).await {
         Ok(account) => Ok(view(Some(&relay_url), Some(&device), Some(account), None)),
         Err(error) => Ok(view(Some(&relay_url), Some(&device), None, Some(problem(&error)))),
     }
 }
 
-/// 在本机解绑：删掉本机存的设备令牌。中转那边的绑定不动（要换设备得后台解绑）。
+/// 在本机解绑：删掉本机存的设备令牌，设备密钥留着（这台电脑还能再激活）。中转那边的绑定不动（要换设备得后台解绑）。
 pub fn deactivate_subscription(data_root: &Path, relay_url: Option<&str>) -> Result<SubscriptionView, AppError> {
     remove_device(data_root)?;
     let relay_url = relay_url.and_then(normalize_relay_url);
