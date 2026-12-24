@@ -265,6 +265,10 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
                 forget(data_root, &path, &record);
                 closed += 1;
             }
+            // 请求在路上时换过令牌（本机解绑又激活）：不是被解绑，下一遍用新令牌结
+            Err(RelayError::Api { status: 401, .. }) if token_changed(data_root, &device.device_token) => {
+                tracing::info!("subscription token changed while closing order {}; retrying later", record.order_id);
+            }
             // 中转说这单已经不开着了（超时被收、后台处理过）、或这台设备被解绑了：不用再结
             Err(RelayError::Api { status: 404 | 409 | 401, code, .. }) => {
                 tracing::warn!("subscription order {} not closable ({code}); forgetting it", record.order_id);
@@ -276,6 +280,11 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
         }
     }
     closed
+}
+
+/// 本机现在存着的设备令牌已经不是 `used` 了（读不出来也当成换过，留着下一遍再看）。
+fn token_changed(data_root: &Path, used: &str) -> bool {
+    !matches!(load_device(data_root), Ok(Some(device)) if device.device_token == used)
 }
 
 /// 后端启动时起：每隔一会儿结一遍（第一遍马上跑，接上崩溃前没结的）。

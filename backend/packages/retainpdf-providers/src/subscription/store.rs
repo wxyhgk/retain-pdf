@@ -1,5 +1,6 @@
-//! 本机存的设备令牌：`<数据目录>/secrets/subscription.json`，目录 700、文件 600，先写临时文件再改名。
+//! 本机存的设备令牌：`<数据目录>/secrets/subscription.json`，目录 700、文件 600，先写临时文件再改名。设备密钥在 `device_key.rs`。
 
+use std::fmt;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -7,10 +8,13 @@ use chrono::Utc;
 use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
+use crate::credentials::prepare_vault_directory;
+
+const FILE_NAME: &str = "subscription.json";
 const SCHEMA: &str = "retainpdf_subscription_device_v1";
 const MAX_FILE_BYTES: u64 = 16 * 1024;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct StoredDevice {
     schema: String,
     /// 激活时用的中转地址（以后换了中转要重新激活）。
@@ -18,6 +22,17 @@ pub(super) struct StoredDevice {
     pub(super) device_token: String,
     pub(super) device_name: String,
     pub(super) activated_at: String,
+}
+
+/// 不带令牌原文。
+impl fmt::Debug for StoredDevice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StoredDevice")
+            .field("relay_url", &self.relay_url)
+            .field("device_name", &self.device_name)
+            .field("activated_at", &self.activated_at)
+            .finish_non_exhaustive()
+    }
 }
 
 impl StoredDevice {
@@ -33,7 +48,7 @@ impl StoredDevice {
 }
 
 fn path(data_root: &Path) -> PathBuf {
-    data_root.join("secrets").join("subscription.json")
+    data_root.join("secrets").join(FILE_NAME)
 }
 
 pub(super) fn load_device(data_root: &Path) -> Result<Option<StoredDevice>, AppError> {
@@ -56,30 +71,35 @@ pub(super) fn load_device(data_root: &Path) -> Result<Option<StoredDevice>, AppE
 }
 
 pub(super) fn save_device(data_root: &Path, device: &StoredDevice) -> Result<(), AppError> {
-    let path = path(data_root);
-    let dir = path.parent().expect("secrets dir");
-    let failed = |_| AppError::internal("subscription device file cannot be written");
-    std::fs::create_dir_all(dir).map_err(failed)?;
-    restrict(dir, 0o700);
     let text = serde_json::to_vec_pretty(device).map_err(|_| AppError::internal("subscription device cannot be serialized"))?;
-    let temp = dir.join(format!(".subscription.json.{}.tmp", std::process::id()));
+    write_secret_file(data_root, FILE_NAME, &text).map_err(|_| AppError::internal("subscription device file cannot be written"))
+}
+
+/// 写 `<数据目录>/secrets/<名字>`，和凭据库一样：目录 700、文件 600，临时文件落盘后改名，再把目录落盘。
+/// 返回成功就是真的在盘上了。
+pub(super) fn write_secret_file(data_root: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
+    let dir = prepare_vault_directory(data_root).map_err(|error| std::io::Error::other(error.to_string()))?;
+    let temp = dir.join(format!(".{name}.{}-{:016x}.tmp", std::process::id(), fastrand::u64(..)));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
     {
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(&temp).map_err(failed)?;
-        file.write_all(&text).map_err(failed)?;
-        file.sync_all().map_err(failed)?;
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
     }
-    restrict(&temp, 0o600);
-    std::fs::rename(&temp, &path).map_err(|error| {
+    let written = (|| {
+        let mut file = options.open(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        std::fs::rename(&temp, dir.join(name))?;
+        #[cfg(unix)]
+        std::fs::File::open(&dir)?.sync_all()?;
+        Ok(())
+    })();
+    if written.is_err() {
         let _ = std::fs::remove_file(&temp);
-        failed(error)
-    })
+    }
+    written
 }
 
 pub(super) fn remove_device(data_root: &Path) -> Result<(), AppError> {
@@ -89,12 +109,3 @@ pub(super) fn remove_device(data_root: &Path) -> Result<(), AppError> {
         Err(_) => Err(AppError::internal("subscription device file cannot be removed")),
     }
 }
-
-#[cfg(unix)]
-fn restrict(path: &Path, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
-}
-
-#[cfg(not(unix))]
-fn restrict(_path: &Path, _mode: u32) {}

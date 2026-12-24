@@ -625,7 +625,8 @@ fn save_vault(data_root: &Path, vault: &CredentialVault) -> Result<(), AppError>
     result
 }
 
-fn prepare_vault_directory(data_root: &Path) -> Result<PathBuf, AppError> {
+/// 建好 `<数据目录>/secrets/`（700，不许是符号链接）；订阅的令牌和设备密钥也放在这里。
+pub(crate) fn prepare_vault_directory(data_root: &Path) -> Result<PathBuf, AppError> {
     let directory = vault_path(data_root)
         .parent()
         .ok_or_else(|| AppError::internal("credential vault path is invalid"))?

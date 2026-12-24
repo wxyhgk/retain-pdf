@@ -1,5 +1,5 @@
 //! 中转服务自己的 SQLite 库：账号（邀请码当账号）、设备、订阅期、页额度流水（只追加，余额由流水算）、单、用量、每档的连接。
-//! 邀请码、设备令牌、单的凭证只存 SHA-256；key 只存环境变量名，原文在服务器环境变量里（见方案「密钥安全」）。
+//! 邀请码、设备令牌、设备密钥、单的凭证只存 SHA-256；key 只存环境变量名，原文在服务器环境变量里（见方案「密钥安全」）。
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -30,7 +30,9 @@ CREATE TABLE IF NOT EXISTS devices (
     name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     last_used_at TEXT,
-    revoked_at TEXT
+    revoked_at TEXT,
+    -- 客户端本机存的设备密钥的哈希（2026-12-24）：同一把再激活只换令牌。没带密钥的客户端是 NULL
+    device_key_hash TEXT
 );
 CREATE TABLE IF NOT EXISTS periods (
     period_id TEXT PRIMARY KEY,
@@ -202,9 +204,10 @@ fn short_id(prefix: &str) -> String {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
-        let conn = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
+        let mut conn = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
         conn.busy_timeout(std::time::Duration::from_secs(10))?;
         conn.execute_batch(SCHEMA)?;
+        upgrade(&mut conn)?;
         Ok(Self { conn: Arc::new(Mutex::new(conn)) })
     }
 
@@ -350,8 +353,10 @@ impl Store {
 
     // ---- 客户端 ----
 
-    /// 邀请码激活这台设备：一个邀请码同时只绑一台设备（后台解绑后才能换）。
-    pub fn activate(&self, invite_code: &str, device_name: &str, now: DateTime<Utc>) -> Result<Activation> {
+    /// 邀请码激活这台设备：一个邀请码同时只绑一台设备（后台解绑后才能换）。绑着的就是带同一把设备密钥的这台时
+    /// （上次的回复丢了、用户在本机解绑过）换发新令牌、旧令牌当场作废，设备还是那一行；密钥不同、没带密钥都是已绑定。
+    /// 单和额度记在账号上，换令牌不影响。
+    pub fn activate(&self, invite_code: &str, device_name: &str, device_key: Option<&str>, now: DateTime<Utc>) -> Result<Activation> {
         self.with(|conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let account: Option<(String, String)> = tx
@@ -365,6 +370,19 @@ impl Store {
             if status != "active" {
                 return Ok(Activation::InvalidInvite);
             }
+            let token = new_token("dev");
+            let name: String = device_name.chars().filter(|c| !c.is_control()).take(80).collect();
+            let key_hash = device_key.map(hash_token);
+            if let Some(key_hash) = &key_hash {
+                let renewed = tx.execute(
+                    "UPDATE devices SET token_hash = ?1, name = ?2 WHERE account_id = ?3 AND device_key_hash = ?4 AND revoked_at IS NULL",
+                    params![hash_token(&token), name, account_id, key_hash],
+                )?;
+                if renewed > 0 {
+                    tx.commit()?;
+                    return Ok(Activation::Activated { device_token: token });
+                }
+            }
             let bound: i64 = tx.query_row(
                 "SELECT COUNT(*) FROM devices WHERE account_id = ?1 AND revoked_at IS NULL",
                 params![account_id],
@@ -373,11 +391,9 @@ impl Store {
             if bound > 0 {
                 return Ok(Activation::AlreadyBound);
             }
-            let token = new_token("dev");
-            let name: String = device_name.chars().filter(|c| !c.is_control()).take(80).collect();
             tx.execute(
-                "INSERT INTO devices (device_id, account_id, token_hash, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![short_id("device"), account_id, hash_token(&token), name, now_text(now)],
+                "INSERT INTO devices (device_id, account_id, token_hash, name, created_at, device_key_hash) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![short_id("device"), account_id, hash_token(&token), name, now_text(now), key_hash],
             )?;
             tx.commit()?;
             Ok(Activation::Activated { device_token: token })
@@ -574,6 +590,18 @@ impl Store {
             Ok(orders.len())
         })
     }
+}
+
+/// 老库补上后来加的列。服务和后台命令可能同时打开同一个库，所以在写事务里先查再加。
+fn upgrade(conn: &mut Connection) -> Result<()> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let has_key: bool =
+        tx.query_row("SELECT COUNT(*) FROM pragma_table_info('devices') WHERE name = 'device_key_hash'", [], |row| row.get::<_, i64>(0))? > 0;
+    if !has_key {
+        tx.execute_batch("ALTER TABLE devices ADD COLUMN device_key_hash TEXT")?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 /// 按这单已用的 token 收：每页上限按开单时的 `token_budget / 页数`。
