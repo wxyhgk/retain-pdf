@@ -2,6 +2,7 @@
 //! 这里只接 HTTP：取配置、查来源、升级 WebSocket、把 WebSocket 接到桥的两个通道上。
 //! 方案：docs/ops/planning/reader-ask/20261125-后端ACP桥和自带agent.md。
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -55,8 +56,10 @@ pub async fn acp_socket(
     ApiPath(agent_id): ApiPath<String>,
     ApiQuery(query): ApiQuery<AcpConnectQuery>,
     headers: HeaderMap,
-    upgrade: WebSocketUpgrade,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, AppError> {
+    // 不是 WebSocket 握手（少了升级用的请求头）：axum 默认回纯文本，这里回统一信封。
+    let upgrade = upgrade.map_err(|rejection| AppError::bad_request(rejection.body_text()))?;
     if !websocket_origin_allowed(&state, &headers) {
         return Err(AppError::forbidden("origin is not allowed"));
     }

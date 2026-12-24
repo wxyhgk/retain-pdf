@@ -344,7 +344,7 @@ fn persist_and_launch(
             let row = super::agent_quota::plan(deps.db, quota, &job)?;
             deps.db
                 .record_agent_submission(&row)
-                .map_err(|error| AppError::internal(format!("agent quota storage failed: {error:#}")))?;
+                .map_err(super::agent_quota::storage_error)?;
             Some(row)
         }
         _ => None,
@@ -434,9 +434,8 @@ fn forget_agent_row(deps: &JobLaunchDeps<'_>, row: Option<&retainpdf_data::db::A
 /// 别的请求先同意了、或者任务已经取消了，409 `job_not_held`。
 pub fn approve_held_job(deps: &JobLaunchDeps<'_>, job_id: &str) -> Result<JobSnapshot, AppError> {
     let job = retainpdf_api_base::job_loading::load_job_or_404(deps.db, job_id)?;
-    let storage = |error: anyhow::Error| AppError::internal(format!("agent quota storage failed: {error:#}"));
     if job.status != JobStatusKind::Queued
-        || !deps.db.approve_agent_submission(job_id, &retainpdf_core::models::domain::now_iso()).map_err(storage)?
+        || !deps.db.approve_agent_submission(job_id, &retainpdf_core::models::domain::now_iso()).map_err(super::agent_quota::storage_error)?
     {
         return Err(AppError::conflict_because(
             JOB_NOT_HELD,

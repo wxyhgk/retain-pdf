@@ -3,7 +3,7 @@
 //! 两头原样转，只改一处：客户端发的 `session/new`、`session/load`，`cwd` 空着就填默认的（书文件夹），
 //! `mcpServers` 里没有 `retainpdf` 就补上（`retainpdf mcp`，带 AI 专用密钥）。
 //! `retainpdf-pi` 另有一处（[`ConfigFilter`]）：pi-acp 报的会话设置（ACP session config options）去掉选模型那一项。
-//! 连接断了结束 agent；agent 退出了关连接（1011，原因写退出码和 stderr 最后一行）。
+//! 连接断了结束 agent；agent 退出了关连接（1011，原因写退出码和 stderr 最后一行，密钥遮掉）。
 //!
 //! 和 WebSocket 之间用两个通道：`incoming` 是客户端发来的文字消息，`outgoing` 是要发给客户端的（测试里直接接通道）。
 use std::collections::{HashMap, VecDeque};
@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
+use retainpdf_core::models::{redact_key_patterns, redact_text};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
@@ -235,6 +236,26 @@ fn close_reason(text: &str) -> String {
     reason
 }
 
+/// agent 输出的一行。按字节读、不合法的 UTF-8 换成 `�`：`lines()` 遇到一行不是 UTF-8 就报错，以前 stdout 那边会当成
+/// agent 结束了，stderr 那边从此不再读、管道关掉，agent 再往里写就出错。
+fn line_text(mut line: Vec<u8>) -> String {
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    String::from_utf8(line).unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+}
+
+/// 这次交给 agent 的环境变量里的密钥原文（按名字认）。
+fn env_secrets(env: &[(String, String)]) -> Vec<String> {
+    env.iter()
+        .filter(|(name, value)| {
+            let name = name.to_ascii_uppercase();
+            value.len() >= 8 && ["KEY", "TOKEN", "SECRET", "PASSWORD"].iter().any(|word| name.contains(word))
+        })
+        .map(|(_, value)| value.clone())
+        .collect()
+}
+
 async fn send_close(outgoing: &mpsc::Sender<BridgeOut>, code: u16, reason: &str) {
     let _ = outgoing.send(BridgeOut::Close { code, reason: close_reason(reason) }).await;
 }
@@ -406,9 +427,12 @@ pub async fn run_bridge_with_asks(
 
     let tail: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
     let tail_writer = tail.clone();
+    let secrets = env_secrets(&process.env);
     let stderr_task = tokio::spawn(async move {
-        let mut lines = BufReader::new(stderr).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
+        let mut lines = BufReader::new(stderr).split(b'\n');
+        while let Ok(Some(line)) = lines.next_segment().await {
+            // 最后一行会写进关闭原因、发给浏览器：先遮掉密钥（截短之前遮，免得只剩半截认不出来）。
+            let line = redact_key_patterns(&redact_text(&line_text(line), &secrets));
             tracing::debug!(target: "acp_bridge", "agent stderr: {line}");
             let mut tail = tail_writer.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             if !line.trim().is_empty() {
@@ -420,7 +444,7 @@ pub async fn run_bridge_with_asks(
         }
     });
 
-    let mut stdout_lines = BufReader::new(stdout).lines();
+    let mut stdout_lines = BufReader::new(stdout).split(b'\n');
     let mut client_gone = false;
     let mut filter = defaults.hide_model_option.then(ConfigFilter::default);
     let mut relay = PermissionRelay::default();
@@ -485,8 +509,9 @@ pub async fn run_bridge_with_asks(
                     break;
                 }
             },
-            line = stdout_lines.next_line() => match line {
+            line = stdout_lines.next_segment() => match line {
                 Ok(Some(line)) => {
+                    let line = line_text(line);
                     if line.trim().is_empty() {
                         continue;
                     }
@@ -756,6 +781,61 @@ mod tests {
         assert_eq!(code, CLOSE_AGENT_ENDED);
         assert!(reason.contains("退出码 3") && reason.contains("No module named"), "{reason}");
         tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
+    }
+
+    /// 起一个 `/bin/sh -c <script>` 当 agent，收到关闭为止：发来的文字、关闭原因。
+    #[cfg(unix)]
+    async fn run_shell_agent(script: &str) -> (Vec<String>, String) {
+        let (_to_bridge, incoming) = mpsc::channel(8);
+        let (outgoing, mut from_bridge) = mpsc::channel(8);
+        let process = AgentProcess {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), script.into()],
+            env: vec![("SOME_API_KEY".into(), "plain-value-from-env".into())],
+            env_remove: vec![],
+            cwd: None,
+            scratch_dir: None,
+        };
+        let task = tokio::spawn(run_bridge(process, SessionDefaults::default(), incoming, outgoing));
+        let mut texts = Vec::new();
+        let reason = loop {
+            match from_bridge.recv().await.expect("close message") {
+                BridgeOut::Text(text) => texts.push(text),
+                BridgeOut::Close { reason, .. } => break reason,
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(30), task).await.unwrap().unwrap();
+        (texts, reason)
+    }
+
+    /// 关闭原因会到浏览器里：agent 的 stderr 最后一行带着密钥时要遮掉（按样子遮，也遮这次给 agent 的环境变量里的）。
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_close_reason_does_not_carry_keys() {
+        for (line, secret) in [
+            ("401 invalid key sk-fake-0123456789abcdef", "0123456789abcdef"),
+            ("Authorization: Bearer fakefakefake0123", "fakefakefake0123"),
+            ("GET /v1?api_key=fakevalue987654 failed", "fakevalue987654"),
+            ("key plain-value-from-env refused", "plain-value-from-env"),
+        ] {
+            let (_, reason) = run_shell_agent(&format!("echo '{line}' >&2; exit 3")).await;
+            assert!(reason.contains("退出码 3"), "{reason}");
+            assert!(!reason.contains(secret), "{reason}");
+            assert!(reason.contains("[REDACTED]"), "{reason}");
+        }
+    }
+
+    /// 一行不是 UTF-8 不算 agent 结束：以前 stdout 那边直接当成结束，stderr 那边不再读、管道关掉，agent 再写就出错。
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn lines_that_are_not_utf8_do_not_end_the_connection() {
+        let (texts, reason) = run_shell_agent(
+            r#"printf '\377 bad stderr\n' >&2; sleep 0.3; echo 'still here' >&2 || exit 9
+               printf '\377 bad stdout\n'; echo '{"jsonrpc":"2.0","method":"after"}'; exit 3"#,
+        )
+        .await;
+        assert_eq!(texts.last().map(String::as_str), Some(r#"{"jsonrpc":"2.0","method":"after"}"#), "{texts:?}");
+        assert!(reason.contains("退出码 3") && reason.contains("still here"), "{reason}");
     }
 
     #[cfg(unix)]

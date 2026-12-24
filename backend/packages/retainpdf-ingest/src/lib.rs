@@ -44,6 +44,7 @@ impl From<UploadError> for AppError {
                 retainpdf_data::db::backup::RestoreInProgress::REASON,
                 "a database backup is being restored; try again in a moment",
             ),
+            UploadError::Publish(error) => Self::storage("Failed to publish uploaded PDF", error),
             UploadError::Internal(message) => Self::internal(message),
             UploadError::Io(error) => Self::from(error),
         }

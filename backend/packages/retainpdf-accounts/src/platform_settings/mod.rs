@@ -34,7 +34,7 @@ pub const MAX_WORKERS_LIMIT: i64 = 64;
 const MAX_TEXT_CHARS: usize = 512;
 
 fn db_error(error: anyhow::Error) -> AppError {
-    AppError::internal(format!("platform settings storage failed: {error:#}"))
+    AppError::storage("platform settings storage failed", error)
 }
 
 fn invalid(code: &'static str, message: impl Into<String>) -> AppError {

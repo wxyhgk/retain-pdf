@@ -1,6 +1,5 @@
 //! 操作：能对任务做什么、去做（`/jobs/:id/actions/…`）。取消、重跑、续跑、重试某一阶段、OCR 拿不准时由用户选。
 
-use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
@@ -17,7 +16,7 @@ use crate::AppState;
 
 use crate::routes::common::{
     build_jobs_query_route_deps, build_jobs_route_deps, jobs_facade, ok_json, request_base_url,
-    run_state_blocking, ApiJson, ApiPath, JobsRouteDeps,
+    run_state_blocking, ApiBytes, ApiJson, ApiPath, JobsRouteDeps,
 };
 
 pub async fn get_stage_actions(
@@ -36,7 +35,7 @@ pub async fn resume_job(
     principal: Principal,
     ApiPath(job_id): ApiPath<String>,
     headers: HeaderMap,
-    body: Bytes,
+    ApiBytes(body): ApiBytes,
 ) -> Result<Json<ApiResponse<JobSubmissionView>>, AppError> {
     let overrides = parse_rerun_overrides(&body)?;
     run_state_blocking(&state, "job resume", move |state| {

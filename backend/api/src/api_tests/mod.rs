@@ -77,6 +77,7 @@ mod provider_probes;
 mod provider_probes_contract;
 mod queue_limit;
 mod restore_in_progress;
+mod robustness;
 mod quality;
 mod route_manifest;
 mod translation_debug;

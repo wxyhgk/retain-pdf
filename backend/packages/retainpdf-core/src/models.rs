@@ -67,5 +67,5 @@ pub use ocr::{
 pub use public_contract::{
     public_request_payload, PublicOcrInput, PublicResolvedJobSpec, PublicTranslationInput,
 };
-pub use redaction::{redact_json_value, redact_optional_text, redact_text, sensitive_values};
+pub use redaction::{redact_json_value, redact_key_patterns, redact_optional_text, redact_text, sensitive_values};
 pub use view::{to_absolute_url, JobEventProgressView, JobEventRawView, JobEventRecord};

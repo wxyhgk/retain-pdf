@@ -1,8 +1,10 @@
 mod cleanup;
 pub(crate) mod endpoints;
+mod http_server;
 mod idempotency;
 mod jobs;
 pub(crate) mod reader_layout_backfill;
+mod panic_response;
 mod request_log;
 mod response_compression;
 mod response_headers;
@@ -20,6 +22,8 @@ pub use jobs::build_jobs_facade_from_state;
 pub(crate) use jobs::build_jobs_facade_with_launcher;
 pub use router::{build_app, build_simple_app};
 pub(crate) use router::registered_endpoints;
+#[cfg(test)]
+pub(crate) use router::build_app_with;
 pub(crate) use route_usage::render_prometheus as render_route_metrics;
 
 #[cfg(test)]

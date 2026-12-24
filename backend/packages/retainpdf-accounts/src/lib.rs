@@ -294,7 +294,7 @@ fn invalid_credentials() -> AppError {
 }
 
 pub(crate) fn db_error(error: anyhow::Error) -> AppError {
-    AppError::internal(format!("account storage failed: {error:#}"))
+    AppError::storage("account storage failed", error)
 }
 
 // ---------------------------------------------------------------- 服务

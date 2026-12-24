@@ -1179,6 +1179,7 @@ fn issue_lines(issues: &Value) -> String {
 fn error_reason(error: &AppError) -> Option<&str> {
     match error {
         AppError::Reasoned { reason, .. } => Some(reason),
+        AppError::DatabaseBusy { .. } => Some(retainpdf_api_base::error::DATABASE_BUSY),
         AppError::TranslationRevision { details, .. } => details.get("reason").and_then(Value::as_str),
         _ => None,
     }
@@ -1194,6 +1195,7 @@ fn error_details(error: &AppError) -> Value {
             }
             details
         }
+        AppError::DatabaseBusy { .. } => json!({"reason": retainpdf_api_base::error::DATABASE_BUSY}),
         _ => json!({}),
     }
 }
