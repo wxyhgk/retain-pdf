@@ -7,7 +7,7 @@
 //! - 同一时间只做一件事(备份或恢复);
 //! - 恢复:有任务在跑时不恢复;先检查备份(坏的、来自新版本的直接拒绝),再存一份「恢复前」
 //!   备份;恢复期间停住同步(也不改同步设置),免得同步读写到一半换了库;换库前再查一次有没有
-//!   在跑的任务;恢复成功后调应用装配层给的 [`AfterRestoreHook`](进程内模式下立即对账备份里
+//!   在跑的任务;当前的库坏了、存不了恢复前备份时换文件,坏库改名留着(都在 `Db::restore_over_current`);恢复成功后调应用装配层给的 [`AfterRestoreHook`](进程内模式下立即对账备份里
 //!   带回来的排队/运行中任务,见 `recover_jobs_after_database_restore`);
 //! - 立即备份、恢复整段在单独的 tokio 任务里做完(`crate::detached`):HTTP 请求断开时,锁、
 //!   「停住同步」在活真正结束后才放,`running` 不会卡住;恢复的结果记成 `last_restore`。
@@ -25,7 +25,7 @@ use anyhow::Result;
 use chrono::Utc;
 
 use retainpdf_core::models::domain::now_iso;
-use retainpdf_data::db::backup::{BackupInfo, RestoreRefusal, KIND_AUTO, KIND_BEFORE_RESTORE, KIND_MANUAL};
+use retainpdf_data::db::backup::{BackupInfo, RestoreAttempt, RestoreRefusal, Restored, KIND_AUTO, KIND_MANUAL};
 use retainpdf_data::db::Db;
 use views::{BackupItemView, BackupRestoreView, BackupStatusView, LastRestoreView};
 use crate::detached::{blocking, detached, Running};
@@ -46,14 +46,16 @@ pub enum BackupRefusal {
     Damaged(String),
     /// 备份来自更新版本的程序。
     Newer(String),
-    /// 有任务在跑等。
+    /// 有任务在跑等;当前的库坏了要换文件,但还有人在用。
     Busy(String),
+    /// 当前的库坏了,换文件没换成(说明里写了坏库在哪)。
+    NotReplaced(String),
 }
 
 impl BackupRefusal {
     fn message(&self) -> &str {
         match self {
-            Self::NotFound(m) | Self::Damaged(m) | Self::Newer(m) | Self::Busy(m) => m,
+            Self::NotFound(m) | Self::Damaged(m) | Self::Newer(m) | Self::Busy(m) | Self::NotReplaced(m) => m,
         }
     }
 
@@ -64,6 +66,7 @@ impl BackupRefusal {
             Self::Damaged(_) => "backup_damaged",
             Self::Newer(_) => "backup_newer",
             Self::Busy(_) => "restore_blocked",
+            Self::NotReplaced(_) => "database_not_replaced",
         }
     }
 }
@@ -75,7 +78,8 @@ impl From<RestoreRefusal> for BackupRefusal {
             RestoreRefusal::NotFound => Self::NotFound(message),
             RestoreRefusal::Damaged(_) => Self::Damaged(message),
             RestoreRefusal::Newer { .. } => Self::Newer(message),
-            RestoreRefusal::Blocked(_) => Self::Busy(message),
+            RestoreRefusal::Blocked(_) | RestoreRefusal::InUse(_) => Self::Busy(message),
+            RestoreRefusal::NotReplaced(_) => Self::NotReplaced(message),
         }
     }
 }
@@ -90,11 +94,12 @@ fn item_view(info: &BackupInfo) -> BackupItemView {
     }
 }
 
+fn damaged_path(restored: &Restored) -> Option<String> {
+    restored.damaged_database.as_ref().map(|path| path.to_string_lossy().to_string())
+}
+
 /// 恢复成功后要做的事,返回处理了几个任务。在阻塞线程里调。
 pub type AfterRestoreHook = Arc<dyn Fn() -> Result<usize> + Send + Sync>;
-
-/// 一次恢复在阻塞线程里的结果:恢复前备份的编号(存了的话)和恢复本身的结果。
-type RestoreAttempt = (Option<String>, Result<std::result::Result<(), RestoreRefusal>>);
 
 pub struct BackupService {
     db: Arc<Db>,
@@ -191,14 +196,15 @@ impl BackupService {
         let (safety, outcome) = self.restore_locked(&id).await;
         let record = LastRestoreView {
             backup_id: id.clone(),
-            ok: matches!(outcome, Ok(Ok(()))),
+            ok: matches!(outcome, Ok(Ok(_))),
             safety_backup: safety.clone(),
+            damaged_database: outcome.as_ref().ok().and_then(|done| done.as_ref().ok()).and_then(damaged_path),
             reason: match &outcome {
                 Ok(Err(refusal)) => Some(refusal.reason().to_string()),
                 _ => None,
             },
             error: match &outcome {
-                Ok(Ok(())) => None,
+                Ok(Ok(_)) => None,
                 Ok(Err(refusal)) => Some(refusal.message().to_string()),
                 Err(_) => Some("恢复没有完成，数据库没有改动（原因见服务日志）".to_string()),
             },
@@ -206,17 +212,19 @@ impl BackupService {
             finished_at: now_iso(),
         };
         *self.last_restore.lock().expect("last restore poisoned") = Some(record);
-        match outcome {
-            Ok(Ok(())) => {}
+        let restored = match outcome {
+            Ok(Ok(restored)) => restored,
             Ok(Err(refusal)) => return Ok(Err(refusal)),
             Err(error) => {
                 tracing::warn!(backup = %id, safety = ?safety, "restoring a backup failed: {error:#}");
                 return Err(error);
             }
-        }
+        };
         Ok(Ok(BackupRestoreView {
             restored: id,
             safety_backup: safety.unwrap_or_default(),
+            damaged_database: damaged_path(&restored),
+            sync_reset: restored.sync_reset,
             status: self.status().await?,
         }))
     }
@@ -225,7 +233,7 @@ impl BackupService {
     async fn restore_locked(
         &self,
         id: &str,
-    ) -> (Option<String>, Result<std::result::Result<(), BackupRefusal>>) {
+    ) -> (Option<String>, Result<std::result::Result<Restored, BackupRefusal>>) {
         let db = self.db.clone();
         let wanted = id.to_string();
         let precheck = blocking(move || {
@@ -250,15 +258,15 @@ impl BackupService {
         let db = self.db.clone();
         let wanted = id.to_string();
         let attempt = blocking(move || -> Result<RestoreAttempt> { Ok(restore_in_place(&db, &wanted)) }).await;
-        let (safety, restored) = match attempt {
-            Ok(attempt) => attempt,
+        let (safety, outcome) = match attempt {
+            Ok(attempt) => (attempt.safety_backup, attempt.outcome),
             Err(error) => return (None, Err(error)),
         };
-        match restored {
-            Ok(Ok(())) => {}
+        let restored = match outcome {
+            Ok(Ok(restored)) => restored,
             Ok(Err(refusal)) => return (safety, Ok(Err(refusal.into()))),
             Err(error) => return (safety, Err(error)),
-        }
+        };
         tracing::warn!(backup = %id, safety = ?safety, "database restored from a backup");
         // 备份里带回来的排队/运行中任务没有 driver:立即对账,不让它们一直转圈。
         // 失败只记日志——恢复已经完成,运行期巡检还会再兜一次。
@@ -272,7 +280,7 @@ impl BackupService {
                 Err(error) => tracing::warn!("reconciling restored jobs panicked: {error}"),
             }
         }
-        (safety, Ok(Ok(())))
+        (safety, Ok(Ok(restored)))
     }
 
     /// 最新的自动备份过期了就再存一份。
@@ -313,35 +321,13 @@ impl BackupService {
     }
 }
 
-/// 在阻塞线程里:先检查备份(坏的、来自新版本的不存恢复前备份,见审计 C8),再存恢复前备份,
-/// 再换库(换库前 `restore_checked` 会再查一次有没有在跑的任务)。换库前又查到在跑的任务时,
-/// 刚存的恢复前备份和当前库一模一样,删掉,不挤占保留名额。
+/// 在阻塞线程里恢复(存恢复前备份、换库都在 `Db::restore_over_current`),成功后按保留规则清理。
 fn restore_in_place(db: &Db, id: &str) -> RestoreAttempt {
-    // 从这里到换库完，建任务、重跑、上传落库都回 409 `restore_in_progress`（见 `Db::begin_restore`）。
-    let _restoring = db.begin_restore();
-    let mut safety: Option<String> = None;
-    let outcome = (|| -> Result<std::result::Result<(), RestoreRefusal>> {
-        let checked = match db.check_backup(id)? {
-            Ok(checked) => checked,
-            Err(refusal) => return Ok(Err(refusal)),
-        };
-        let made = db.create_backup(KIND_BEFORE_RESTORE)?;
-        safety = Some(made.id.clone());
-        let restored = db.restore_checked(checked)?;
-        match &restored {
-            Ok(()) => {
-                if let Err(error) = db.prune_backups() {
-                    tracing::warn!("pruning backups after a restore failed: {error:#}");
-                }
-            }
-            Err(RestoreRefusal::Blocked(_)) => {
-                if db.delete_backup(&made.id).unwrap_or(false) {
-                    safety = None;
-                }
-            }
-            Err(_) => {}
+    let attempt = db.restore_over_current(id);
+    if matches!(attempt.outcome, Ok(Ok(_))) {
+        if let Err(error) = db.prune_backups() {
+            tracing::warn!("pruning backups after a restore failed: {error:#}");
         }
-        Ok(restored)
-    })();
-    (safety, outcome)
+    }
+    attempt
 }

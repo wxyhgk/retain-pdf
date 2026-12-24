@@ -21,6 +21,8 @@
 //! 就是恢复后的内容,不用重启,也不会读到一半新一半旧。换库是最后一步,之前任何一步失败,
 //! 正在用的库都不变。[`Db::restore_backup`] 是两步连着做。
 //!
+//! 正在用的库坏了时(读不出来、`VACUUM INTO` 失败)不能这样换,改成换文件:见 `backup/damaged.rs`。
+//!
 //! # 备份里没有的东西
 //!
 //! WebDAV 密码不进备份(`VACUUM INTO` 出的副本上先删掉再压缩):恢复时本来就保留恢复前的
@@ -52,7 +54,7 @@ use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use chrono::{DateTime, Datelike, NaiveDateTime, Utc};
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -60,8 +62,13 @@ use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, OpenFlags};
 
 use super::schema::versioned_migration_count;
-use super::sync::sync_after_restore;
+use super::sync::{sync_after_restore, sync_after_restore_without_previous};
 use super::Db;
+
+#[path = "backup/damaged.rs"]
+mod damaged;
+
+pub use damaged::{explain_damage, is_database_damage};
 
 pub const KIND_AUTO: &str = "auto";
 pub const KIND_MANUAL: &str = "manual";
@@ -102,6 +109,26 @@ pub enum RestoreRefusal {
     Newer { backup: i64, supported: i64 },
     /// 换库前又查到有任务在跑等(给用户看的说明)。
     Blocked(Vec<String>),
+    /// 当前的库坏了、要换文件,但别的进程或连接还在用它(给用户看的说明)。什么都没改。
+    InUse(String),
+    /// 当前的库坏了、要换文件,但文件换不了(给用户看的说明,写明坏库现在在哪)。
+    NotReplaced(String),
+}
+
+/// [`Db::restore_over_current`] 的结果。
+pub struct RestoreAttempt {
+    /// 恢复前存的那份备份;没走到那一步、当前的库坏了存不了时为 `None`。
+    pub safety_backup: Option<String>,
+    pub outcome: Result<std::result::Result<Restored, RestoreRefusal>>,
+}
+
+/// 恢复成功时要告诉用户的事。库没坏时都是空的。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Restored {
+    /// 原来的库坏了:改名留在这里(它的 `-wal` 等跟着一起改名)。
+    pub damaged_database: Option<PathBuf>,
+    /// 坏库里的同步设置读不出来:用了备份里的设置,同步关着,要用户检查后自己打开。
+    pub sync_reset: bool,
 }
 
 impl std::fmt::Display for RestoreRefusal {
@@ -114,6 +141,7 @@ impl std::fmt::Display for RestoreRefusal {
                 "这份备份来自更新版本的程序（数据库版本 {backup}，本机只认到 {supported}），请先升级再恢复"
             ),
             Self::Blocked(blockers) => write!(f, "{}，等它们结束后再恢复", blockers.join("，")),
+            Self::InUse(message) | Self::NotReplaced(message) => write!(f, "{message}"),
         }
     }
 }
@@ -183,7 +211,8 @@ fn write_backup(conn: &Connection, dir: &Path, kind: &str) -> Result<BackupInfo>
         drop(create_private(&snapshot)?);
         conn.execute("VACUUM INTO ?1", [snapshot.to_string_lossy().as_ref()])
             .context("VACUUM INTO failed")?;
-        strip_secrets(&snapshot).context("failed to strip secrets from the backup")?;
+        // 只留文字:这里读写的是刚存出来的副本,它出错不能被当成正在用的库坏了(`is_database_damage` 看错误链)。
+        strip_secrets(&snapshot).map_err(|error| anyhow!("failed to strip secrets from the backup: {error:#}"))?;
         let mut input = BufReader::new(fs::File::open(&snapshot)?);
         let file = create_private(&packed)?;
         let mut encoder = GzEncoder::new(BufWriter::new(file), flate2::Compression::default());
@@ -332,7 +361,6 @@ impl Db {
         path.is_file().then_some(path)
     }
 
-    /// 恢复前要先停下来的事(给用户看);空表示可以恢复。
     /// 恢复备份开始：拿写锁，直到返回的守卫丢掉。正在建任务、上传落库的先做完。
     pub fn begin_restore(&self) -> RestoreInProgressGuard<'_> {
         RestoreInProgressGuard(self.restore_gate.write().unwrap_or_else(std::sync::PoisonError::into_inner))
@@ -347,8 +375,16 @@ impl Db {
         }
     }
 
+    /// 恢复前要先停下来的事(给用户看);空表示可以恢复。库坏了读不出来时也为空:不能因为读不到就不让恢复
+    /// (取舍见 `backup/damaged.rs`)。
     pub fn restore_blockers(&self) -> Result<Vec<String>> {
-        blockers_on(&self.connect()?)
+        match self.connect().and_then(|conn| blockers_on(&conn)) {
+            Err(error) if is_database_damage(&error) => {
+                tracing::warn!("the database is damaged, cannot tell whether jobs are running: {error:#}");
+                Ok(Vec::new())
+            }
+            other => other,
+        }
     }
 
     /// 用一份备份替换当前数据库的内容:[`Db::check_backup`] + [`Db::restore_checked`]。调用方
@@ -397,26 +433,43 @@ impl Db {
         Ok(Ok(checked))
     }
 
+    /// 先存一份「恢复前」备份,再用备份 `id` 替换当前的库;当前的库坏了(存不了)就换文件,坏库改名留着
+    /// (见 `backup/damaged.rs`)。命令行和接口都走这里。调用方负责先查在跑的任务、停住同步,成功后按保留规则清理。
+    ///
+    /// 整段拿着 [`Db::begin_restore`]:建任务、重跑、上传落库都回 409 `restore_in_progress`。先检查备份再存恢复前
+    /// 备份:坏的、来自新版本的不会挤掉真正能退回的那份。换库前又查到在跑的任务时,刚存的那份和当前的库一模一样,删掉。
+    pub fn restore_over_current(&self, id: &str) -> RestoreAttempt {
+        let _restoring = self.begin_restore();
+        let mut safety_backup = None;
+        let outcome = (|| {
+            let checked = match self.check_backup(id)? {
+                Ok(checked) => checked,
+                Err(refusal) => return Ok(Err(refusal)),
+            };
+            let made = match self.create_backup(KIND_BEFORE_RESTORE) {
+                Ok(made) => made,
+                Err(error) if is_database_damage(&error) => {
+                    tracing::warn!("the current database is damaged, replacing the file: {error:#}");
+                    return self.replace_damaged(checked);
+                }
+                Err(error) => return Err(error),
+            };
+            safety_backup = Some(made.id.clone());
+            let restored = self.restore_checked(checked)?;
+            if matches!(restored, Err(RestoreRefusal::Blocked(_))) && self.delete_backup(&made.id).unwrap_or(false) {
+                safety_backup = None;
+            }
+            Ok(restored.map(|()| Restored::default()))
+        })();
+        RestoreAttempt { safety_backup, outcome }
+    }
+
     /// 把检查过的备份换进正在用的库(见模块说明):先在副本上补结构、重置同步记账、清 pid,
     /// 换库前再查一次有没有在跑的任务(有就 [`RestoreRefusal::Blocked`],什么都不改),最后
     /// 一步换进去。返回 `Err` 时正在用的库没有变。
     pub fn restore_checked(&self, checked: CheckedBackup) -> Result<std::result::Result<(), RestoreRefusal>> {
-        let mut source = Connection::open_with_flags(&checked.unpacked, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        source.execute_batch("PRAGMA foreign_keys=ON;")?;
-        // 旧备份的结构补到最新(不再另存升级前备份:恢复前那份已经有了)。
-        Db::apply_schema(&source)?;
         let mut target = self.connect()?;
-        let previous_sync_state: Vec<(String, String)> = {
-            let mut stmt = target.prepare("SELECT key, value FROM sync_state")?;
-            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-            rows.collect::<std::result::Result<_, _>>()?
-        };
-        {
-            let tx = source.transaction()?;
-            sync_after_restore(&tx, &previous_sync_state)?;
-            clear_restored_job_pids(&tx)?;
-            tx.commit()?;
-        }
+        let source = prepare_copy(&checked, PreviousSync::read(&target)?)?;
         // 从调用方查过到现在(等同步停下、存恢复前备份)可能又有任务进来了:换库前再查一次。
         let blockers = blockers_on(&target)?;
         if !blockers.is_empty() {
@@ -450,6 +503,38 @@ impl Db {
         *self.schema_ready.lock().expect("db schema_ready mutex poisoned") = true;
         Ok(Ok(()))
     }
+}
+
+/// 恢复前的同步设置和记账。
+enum PreviousSync {
+    /// 当前的库里读到的 `sync_state`。
+    Known(Vec<(String, String)>),
+    /// 当前的库坏了,读不出来。
+    Lost,
+}
+
+impl PreviousSync {
+    fn read(conn: &Connection) -> Result<Self> {
+        let mut stmt = conn.prepare("SELECT key, value FROM sync_state")?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(Self::Known(rows.collect::<std::result::Result<_, _>>()?))
+    }
+}
+
+/// 在解开的副本上做完换库后要做的事:补结构升级、重置同步记账、清 pid。返回开着副本的连接。
+fn prepare_copy(checked: &CheckedBackup, previous: PreviousSync) -> Result<Connection> {
+    let mut source = Connection::open_with_flags(&checked.unpacked, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    source.execute_batch("PRAGMA foreign_keys=ON;")?;
+    // 旧备份的结构补到最新(不再另存升级前备份:恢复前那份已经有了)。
+    Db::apply_schema(&source)?;
+    let tx = source.transaction()?;
+    match &previous {
+        PreviousSync::Known(state) => sync_after_restore(&tx, state)?,
+        PreviousSync::Lost => sync_after_restore_without_previous(&tx)?,
+    }
+    clear_restored_job_pids(&tx)?;
+    tx.commit()?;
+    Ok(source)
 }
 
 /// [`Db::check_backup`] 检查过、能恢复的一份备份:解开的临时副本。用完(恢复了或放弃了)删掉。

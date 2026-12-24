@@ -144,3 +144,77 @@ async fn a_damaged_backup_is_a_conflict_with_a_reason_and_leaves_no_safety_copy(
     assert_eq!(last["reason"], "backup_damaged");
     assert!(last["safety_backup"].is_null());
 }
+
+/// 把库文件弄坏：文件头清零，或者中间一段页写坏。先塞够内容，坏的页一定有人用。
+fn damage_database(state: &crate::AppState, header: bool) {
+    use std::io::{Seek, SeekFrom, Write};
+    let mut file = std::fs::OpenOptions::new().write(true).open(state.db.path()).expect("open db file");
+    let len = file.metadata().expect("metadata").len();
+    let (at, bytes) = if header { (0, vec![0; 100]) } else { (len / 2 / 4096 * 4096, vec![0xA5; 20 * 4096]) };
+    file.seek(SeekFrom::Start(at)).expect("seek");
+    file.write_all(&bytes).expect("write");
+}
+
+/// 正在用的库坏了，以前存不了「恢复前」备份就停在那里（500）。现在坏库改名留着，备份换到原位，不用重启。
+#[tokio::test]
+async fn a_damaged_database_is_replaced_by_the_chosen_backup_and_kept_aside() {
+    for header in [true, false] {
+        let state = test_state(if header { "backup-db-header" } else { "backup-db-pages" });
+        state.db.init().expect("init");
+        sql(
+            &state,
+            "INSERT INTO library_items(item_id, item_type, created_at, updated_at) VALUES('d1', 'reference', 't', 't');
+             INSERT INTO item_references(item_id, title) VALUES('d1', 'Before');
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+             INSERT INTO glossaries(glossary_id, name, entries_json, created_at, updated_at)
+             SELECT 'g' || i, 'x', hex(randomblob(1500)), 't', 't' FROM n;",
+        );
+        let (status, made) = call(&state, "POST", "/api/v1/backups").await;
+        assert_eq!(status, StatusCode::OK, "{made}");
+        let id = made["data"]["id"].as_str().expect("id").to_string();
+        damage_database(&state, header);
+        let broken = std::fs::read(state.db.path()).expect("read");
+
+        // 库坏了也列得出备份，用户才选得了。
+        let (status, listed) = call(&state, "GET", "/api/v1/backups").await;
+        assert_eq!(status, StatusCode::OK, "{listed}");
+        assert_eq!(listed["data"]["items"][0]["id"], id.as_str());
+
+        let (status, body) = call(&state, "POST", &format!("/api/v1/backups/{id}/restore")).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["data"]["safety_backup"], "", "坏库存不了恢复前备份");
+        assert_eq!(body["data"]["sync_reset"], header, "头坏了读不出同步设置：{body}");
+        let kept = body["data"]["damaged_database"].as_str().expect("damaged_database").to_string();
+        assert!(std::fs::read(&kept).expect("kept file") == broken, "坏库原样留着");
+        let last = &body["data"]["status"]["last_restore"];
+        assert_eq!((last["ok"].as_bool(), last["damaged_database"].as_str()), (Some(true), Some(kept.as_str())), "{body}");
+        assert!(last["safety_backup"].is_null(), "{body}");
+
+        assert_eq!(title(&state).as_deref(), Some("Before"));
+        let (status, body) = call(&state, "POST", "/api/v1/backups").await;
+        assert_eq!(status, StatusCode::OK, "恢复后照常能用：{body}");
+        // 库是好的：照旧存恢复前备份，没有坏库。
+        let (status, body) = call(&state, "POST", &format!("/api/v1/backups/{id}/restore")).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(body["data"]["damaged_database"].is_null() && body["data"]["sync_reset"] == false, "{body}");
+        assert!(body["data"]["safety_backup"].as_str().is_some_and(|id| id.starts_with("before-restore-")), "{body}");
+    }
+}
+
+/// 库坏了，但别的进程（jobsd）拿着任务运行时锁：不换文件，409 说清楚。
+#[tokio::test]
+async fn a_damaged_database_used_by_another_process_is_left_alone() {
+    let state = test_state("backup-db-in-use");
+    state.db.init().expect("init");
+    let (_, made) = call(&state, "POST", "/api/v1/backups").await;
+    let id = made["data"]["id"].as_str().expect("id").to_string();
+    damage_database(&state, true);
+    let broken = std::fs::read(state.db.path()).expect("read");
+    let lock = std::fs::File::create(crate::job_runner::runtime_owner_lock_path(state.db.path())).expect("lock file");
+    lock.try_lock().expect("lock");
+    let (status, body) = call(&state, "POST", &format!("/api/v1/backups/{id}/restore")).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["error"]["details"]["reason"], "restore_blocked", "{body}");
+    assert!(body["message"].as_str().unwrap_or("").contains("retain-jobsd"), "{body}");
+    assert!(std::fs::read(state.db.path()).expect("read") == broken);
+}

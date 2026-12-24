@@ -147,6 +147,54 @@ fn backups_and_sync_work_directly_on_the_data_directory_when_no_backend_runs() {
     assert_eq!(sb.json(&["sync", "test"])["ok"], true);
 }
 
+/// 库坏了，以前存不了「恢复前」备份，恢复就停在那里、退出 1。
+#[test]
+fn a_damaged_database_can_be_restored_and_the_damaged_file_is_kept() {
+    use std::io::{Seek, SeekFrom, Write};
+    for header in [true, false] {
+        let sb = Sandbox::new();
+        sb.library();
+        let live = sb.data().join("db").join("jobs.db");
+        rusqlite::Connection::open(&live)
+            .unwrap()
+            .execute_batch(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+                 INSERT INTO glossaries(glossary_id, name, entries_json, created_at, updated_at)
+                 SELECT 'g' || i, 'x', hex(randomblob(1500)), 't', 't' FROM n;",
+            )
+            .unwrap();
+        let id = sb.json(&["backup", "create"])["id"].as_str().unwrap().to_string();
+        let mut file = std::fs::OpenOptions::new().write(true).open(&live).unwrap();
+        let middle = file.metadata().unwrap().len() / 2 / 4096 * 4096;
+        let (at, bytes) = if header { (0, vec![0; 100]) } else { (middle, vec![0xA5; 20 * 4096]) };
+        file.seek(SeekFrom::Start(at)).unwrap();
+        file.write_all(&bytes).unwrap();
+        drop(file);
+        let broken = std::fs::read(&live).unwrap();
+
+        // 检查说数据库坏了，建议去恢复备份。
+        let doctor = sb.run(&["--json", "doctor"]);
+        assert!(String::from_utf8_lossy(&doctor.stdout).contains("backup list"), "{doctor:?}");
+
+        let restored = sb.json(&["backup", "restore", "1", "--yes"]);
+        assert_eq!((restored["restored"].as_str(), restored["safety_backup"].as_str()), (Some(id.as_str()), Some("")));
+        assert_eq!(restored["sync_reset"], header, "{restored}");
+        let kept = restored["damaged_database"].as_str().unwrap();
+        // 文件头里的改动计数、SQLite 版本号每次开库建表都会更新，不比。
+        assert!(std::fs::read(kept).unwrap()[100..] == broken[100..], "坏库原样留着");
+        let count: i64 = rusqlite::Connection::open(&live)
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM glossaries", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 600);
+
+        // 恢复以后照常：再恢复一次就存得了恢复前备份。
+        let again = sb.run(&["backup", "restore", &id, "--yes"]);
+        let text = String::from_utf8_lossy(&again.stdout).to_string();
+        assert!(again.status.success() && text.contains("before-restore-") && !text.contains("已损坏"), "{again:?}");
+    }
+}
+
 #[test]
 fn a_backend_that_is_recorded_but_unreachable_blocks_changes() {
     let sb = Sandbox::new();

@@ -17,15 +17,16 @@ impl BackupApiDeps {
     }
 }
 
-/// 404 照旧;409 带 `details.reason`(`restore_blocked`、`backup_damaged`、`backup_newer`)。
+/// 404 照旧;409 带 `details.reason`(`restore_blocked`、`backup_damaged`、`backup_newer`、`database_not_replaced`)。
 /// 坏备份、来自新版本的备份 2026-10-22 起由 400 改 409:请求没写错,是那份文件的状态不允许。
 fn refused(refusal: BackupRefusal) -> AppError {
     let reason = refusal.reason();
     match refusal {
         BackupRefusal::NotFound(message) => AppError::not_found(message),
-        BackupRefusal::Damaged(message) | BackupRefusal::Newer(message) | BackupRefusal::Busy(message) => {
-            AppError::conflict_because(reason, message)
-        }
+        BackupRefusal::Damaged(message)
+        | BackupRefusal::Newer(message)
+        | BackupRefusal::Busy(message)
+        | BackupRefusal::NotReplaced(message) => AppError::conflict_because(reason, message),
     }
 }
 

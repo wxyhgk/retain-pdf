@@ -7,7 +7,7 @@ use anyhow::{bail, Result};
 use clap::Subcommand;
 use serde_json::{json, Value};
 
-use retainpdf_data::db::backup::{KIND_BEFORE_RESTORE, KIND_MANUAL};
+use retainpdf_data::db::backup::KIND_MANUAL;
 
 use crate::context::Ctx;
 use crate::ui;
@@ -126,29 +126,36 @@ pub fn run(ctx: &Ctx, action: BackupCommand) -> Result<ExitCode> {
                 Some(backend) => backend.post(&format!("/api/v1/backups/{id}/restore"), None)?,
                 None => {
                     let db = ctx.db()?;
-                    let blockers = db.restore_blockers()?;
+                    let blockers = db.restore_blockers_without_backend()?;
                     if !blockers.is_empty() {
                         bail!("{},等它们结束后再恢复", blockers.join(","));
                     }
-                    // 先检查备份:坏的、来自新版本的不存恢复前备份(不挤掉真正能退回的那份)。
-                    let checked = match db.check_backup(&id)? {
-                        Ok(checked) => checked,
+                    let attempt = db.restore_over_current(&id);
+                    let restored = match attempt.outcome? {
+                        Ok(restored) => restored,
                         Err(refusal) => bail!("{refusal}"),
                     };
-                    let safety = db.create_backup(KIND_BEFORE_RESTORE)?;
-                    if let Err(refusal) = db.restore_checked(checked)? {
-                        let _ = db.delete_backup(&safety.id);
-                        bail!("{refusal}");
-                    }
                     db.prune_backups()?;
-                    json!({ "restored": id, "safety_backup": safety.id })
+                    // 和接口的返回同名:库坏了存不了恢复前备份时 `safety_backup` 为空。
+                    json!({
+                        "restored": id,
+                        "safety_backup": attempt.safety_backup.unwrap_or_default(),
+                        "damaged_database": restored.damaged_database,
+                        "sync_reset": restored.sync_reset,
+                    })
                 }
             };
             if ctx.json {
                 ui::print_json(&result);
             } else {
                 ui::ok(format!("已恢复到 {}", result["restored"].as_str().unwrap_or(&id)));
-                println!("  恢复前的书库存成了 {},恢复错了可以再恢复它", result["safety_backup"].as_str().unwrap_or(""));
+                match result["damaged_database"].as_str() {
+                    Some(kept) => println!("  原来的数据库已损坏,没法先备份;文件改名留在 {kept}(有 -wal 等的话在它旁边),确认不需要了可以自己删"),
+                    None => println!("  恢复前的书库存成了 {},恢复错了可以再恢复它", result["safety_backup"].as_str().unwrap_or("")),
+                }
+                if result["sync_reset"].as_bool() == Some(true) {
+                    println!("  坏库里的多设备同步设置读不出来:换成了备份里的,并且关掉了同步。开过同步的话,检查设置(WebDAV 密码要重填)再打开");
+                }
             }
         }
         BackupCommand::Delete { backup } => {

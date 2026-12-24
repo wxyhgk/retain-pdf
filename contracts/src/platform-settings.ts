@@ -52,9 +52,17 @@ export interface BackupRestoreView {
    */
   restored: string;
   /**
-   * 恢复前自动存的那份（恢复错了用它退回）。
+   * 恢复前自动存的那份（恢复错了用它退回）；原来的库坏了、存不了时为空字符串，见 `damaged_database`。
    */
   safety_backup: string;
+  /**
+   * 原来的库坏了：改名留在这里（完整路径，它的 `-wal` 等跟着一起改名）；没坏为 null。2026-12-24 起总会给。
+   */
+  damaged_database?: string | null;
+  /**
+   * 坏库里的同步设置读不出来：用了备份里的设置，同步关着，要用户检查后自己打开。2026-12-24 起总会给。
+   */
+  sync_reset?: boolean;
   status: BackupStatusView;
 }
 /**
@@ -100,11 +108,15 @@ export interface LastRestoreView {
   backup_id: string;
   ok: boolean;
   /**
-   * 恢复前自动存的那份；没走到那一步（被拒、出错在前）时为 null。
+   * 恢复前自动存的那份；没走到那一步（被拒、出错在前）、原来的库坏了存不了时为 null。
    */
   safety_backup: string | null;
   /**
-   * 被拒时的稳定原因：`restore_blocked`、`backup_damaged`、`backup_newer`（和 409 的 `error.details.reason` 一样）、`not_found`；成功或内部错误为 null。
+   * 原来的库坏了时改名留在哪（同 BackupRestoreView）；没坏、没恢复成为 null。2026-12-24 起总会给。
+   */
+  damaged_database?: string | null;
+  /**
+   * 被拒时的稳定原因：`restore_blocked`、`backup_damaged`、`backup_newer`、`database_not_replaced`（和 409 的 `error.details.reason` 一样）、`not_found`；成功或内部错误为 null。
    */
   reason: string | null;
   /**

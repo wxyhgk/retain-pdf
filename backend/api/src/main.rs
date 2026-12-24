@@ -23,7 +23,8 @@ fn main() -> anyhow::Result<()> {
     // 先停 runtime：driver、读 stdout 的任务不再跑，下面被终止的 worker 不会被当成失败写进库。
     runtime.shutdown_timeout(Duration::from_secs(1));
     stop_owned_workers_after_shutdown(&config);
-    served
+    // 数据库坏了时写明怎么从备份恢复（`Db::init` 已经写过的不重复）。
+    served.map_err(|error| retainpdf_data::db::backup::explain_damage(error, &config.data_root))
 }
 
 /// 默认日志过滤。日志目标是写日志那段代码所在的 crate 名，rust_api 是 main.rs 自己。

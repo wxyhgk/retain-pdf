@@ -127,14 +127,14 @@ fn load_feed(conn: &Connection, owner: &str) -> Result<Option<StoredEventFeed>> 
 
 impl Db {
     pub fn event_source_version(&self, job_id: &str) -> Result<EventSourceVersion> {
-        source_version(&self.connect()?, job_id)
+        source_version(&*self.connect()?, job_id)
     }
 
     /// Read before importing source rows or selecting their stage basis. A
     /// source can be consumed by a parent's feed without having its own feed.
     /// Previously applied cleanup survives a later rerender to a running state.
     pub fn event_source_retention_cutoff(&self, job_id: &str) -> Result<Option<String>> {
-        source_retention_cutoff(&self.connect()?, job_id)
+        source_retention_cutoff(&*self.connect()?, job_id)
     }
 
     pub fn list_event_source_after(
@@ -163,7 +163,7 @@ impl Db {
     }
 
     pub fn load_event_feed(&self, owner: &str) -> Result<Option<StoredEventFeed>> {
-        load_feed(&self.connect()?, owner)
+        load_feed(&*self.connect()?, owner)
     }
 
     /// False means another publisher or a source mutation won the race. No

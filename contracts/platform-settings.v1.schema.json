@@ -86,7 +86,7 @@
       "transport": "json",
       "output": "BackupRestoreView",
       "rust_view": "BackupRestoreView",
-      "note": "用这份替换当前书库数据库，先自动存一份 `before-restore`（恢复错了用它退回）。不带请求体。没有这份 404；不能恢复 409，`error.details.reason` 是 `restore_blocked`（有排队、在跑的任务，`message` 说在等什么）、`backup_damaged`（备份坏了）或 `backup_newer`（备份比现在的程序新）。恢复中别的写请求 409 `restore_in_progress`。"
+      "note": "用这份替换当前书库数据库，先自动存一份 `before-restore`（恢复错了用它退回）。不带请求体。没有这份 404；不能恢复 409，`error.details.reason` 是 `restore_blocked`（有排队、在跑的任务，或库坏了要换文件但还有进程在用，`message` 说在等什么）、`backup_damaged`（备份坏了）、`backup_newer`（备份比现在的程序新）或 `database_not_replaced`（库坏了，换文件没换成，`message` 写明坏库在哪）。当前的库坏了时不存恢复前备份，坏库改名留着（`damaged_database`）。恢复中别的写请求 409 `restore_in_progress`。"
     },
     {
       "method": "GET",
@@ -568,14 +568,21 @@
             "string",
             "null"
           ],
-          "description": "恢复前自动存的那份；没走到那一步（被拒、出错在前）时为 null。"
+          "description": "恢复前自动存的那份；没走到那一步（被拒、出错在前）、原来的库坏了存不了时为 null。"
+        },
+        "damaged_database": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "原来的库坏了时改名留在哪（同 BackupRestoreView）；没坏、没恢复成为 null。2026-12-24 起总会给。"
         },
         "reason": {
           "type": [
             "string",
             "null"
           ],
-          "description": "被拒时的稳定原因：`restore_blocked`、`backup_damaged`、`backup_newer`（和 409 的 `error.details.reason` 一样）、`not_found`；成功或内部错误为 null。"
+          "description": "被拒时的稳定原因：`restore_blocked`、`backup_damaged`、`backup_newer`、`database_not_replaced`（和 409 的 `error.details.reason` 一样）、`not_found`；成功或内部错误为 null。"
         },
         "error": {
           "type": [
@@ -669,7 +676,18 @@
         },
         "safety_backup": {
           "type": "string",
-          "description": "恢复前自动存的那份（恢复错了用它退回）。"
+          "description": "恢复前自动存的那份（恢复错了用它退回）；原来的库坏了、存不了时为空字符串，见 `damaged_database`。"
+        },
+        "damaged_database": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "原来的库坏了：改名留在这里（完整路径，它的 `-wal` 等跟着一起改名）；没坏为 null。2026-12-24 起总会给。"
+        },
+        "sync_reset": {
+          "type": "boolean",
+          "description": "坏库里的同步设置读不出来：用了备份里的设置，同步关着，要用户检查后自己打开。2026-12-24 起总会给。"
         },
         "status": {
           "description": "恢复完以后的状态。",

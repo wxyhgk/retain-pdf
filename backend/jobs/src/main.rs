@@ -327,6 +327,7 @@ async fn run() -> Result<Stopped> {
     // WAL 下多进程各自 init 是幂等的。
     db.init().context("init db")?;
     reconcile_stale_running_jobs(config.as_ref(), db.as_ref())
+        .map_err(|error| retainpdf_data::db::backup::explain_damage(error, &config.data_root))
         .context("reconcile stale jobsd workers")?;
 
     let state = JobsdState {
