@@ -37,3 +37,5 @@
 
 - `frontend/web/` 是桌面端前端 bundle 的输入目录。
 - 桌面打包入口和校验脚本位于 `frontend/desktop/`；不要手工维护第二份前端源码。
+- iPhone / iPad 客户端是单独的原生 App，在 `frontend/ios/`，经桌面版的局域网共享连电脑；和网页要对齐的规则列在
+  [它的方案](../../ops/planning/ios-client/20261225-iOS客户端第一版.md)里。

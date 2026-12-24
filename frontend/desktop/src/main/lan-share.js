@@ -222,6 +222,12 @@ function createLanShare({
     return state.token;
   }
 
+  /** 这台电脑的编号：重置访问码、换了地址都不变，手机 App 靠它认是不是同一台（离线批注不能传错电脑）。不是密钥。 */
+  function lanId() {
+    if (!state.id) persist({ id: crypto.randomUUID() });
+    return state.id;
+  }
+
   function sendText(res, status, body, type = "text/plain; charset=utf-8") {
     res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
     res.end(body);
@@ -277,7 +283,7 @@ function createLanShare({
       let body = data;
       if (ext === ".html") {
         const origin = `http://${req.headers.host || `127.0.0.1:${port}`}`;
-        const config = sanitizeRuntimeConfig(getRuntimeConfig(), origin);
+        const config = { ...sanitizeRuntimeConfig(getRuntimeConfig(), origin), lanId: lanId() };
         const snippet = `<script>window.__FRONT_RUNTIME_CONFIG__=Object.assign({},window.__FRONT_RUNTIME_CONFIG__||{},${JSON.stringify(config)});</script>`;
         const html = data.toString("utf8");
         body = Buffer.from(html.includes("</body>") ? html.replace("</body>", `${snippet}</body>`) : `${html}${snippet}`, "utf8");

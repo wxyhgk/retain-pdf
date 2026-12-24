@@ -117,7 +117,7 @@ const lanShareState = {
   },
   save(state) {
     try {
-      fs.writeFileSync(lanShareState.file(), JSON.stringify({ enabled: Boolean(state.enabled), token: state.token || "" }), { mode: 0o600 });
+      fs.writeFileSync(lanShareState.file(), JSON.stringify({ enabled: Boolean(state.enabled), token: state.token || "", id: state.id || "" }), { mode: 0o600 });
     } catch (error) {
       logDesktopError(`[lan-share] failed to save state: ${error?.message || error}`);
     }

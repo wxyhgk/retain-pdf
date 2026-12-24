@@ -1,0 +1,34 @@
+name: iOS
+
+# 只在改了 iPhone / iPad 客户端时跑。界面测试要真后端，在本地跑，见 frontend/ios/README.md。
+"on":
+  pull_request:
+    paths: ["frontend/ios/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["frontend/ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Test RetainKit
+        run: swift test --package-path frontend/ios/RetainKit
+
+      - name: Build app and UI tests
+        run: >
+          xcodebuild build-for-testing -quiet
+          -project frontend/ios/RetainPDF.xcodeproj -scheme RetainPDF
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
