@@ -16,6 +16,9 @@ public struct DesktopSettings {
         self.values = values
     }
 
+    /// 这台电脑的编号（网关写的 lanId），认是不是同一台。旧版桌面没有。
+    public var computer: String? { values["lanId"] as? String }
+
     public enum Missing: Error, LocalizedError, Equatable {
         case ocr, translation
         public var errorDescription: String? {

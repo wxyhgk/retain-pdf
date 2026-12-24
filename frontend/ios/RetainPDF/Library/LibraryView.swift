@@ -174,7 +174,8 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("存在这台设备上的书", value: Int64(bytes).formatted(.byteCount(style: .file)))
                     Button("清掉") {
-                        model.shelf.removeAllDownloads()
+                        // 以前连过的别的电脑，留下的书也一起清。
+                        LocalShelf.all().forEach { $0.removeAllDownloads() }
                         bytes = 0
                     }
                     .disabled(bytes == 0)
@@ -185,7 +186,7 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
-            .task { bytes = model.shelf.downloadedBytes() }
+            .task { bytes = LocalShelf.all().reduce(0) { $0 + $1.downloadedBytes() } }
         }
     }
 }

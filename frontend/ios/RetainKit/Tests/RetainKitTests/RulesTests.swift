@@ -102,4 +102,40 @@ struct RulesTests {
         let corners = [0, 90, 180, 270].map { PageGeometry(cropBox: box, rotation: $0).fraction(CGPoint(x: 0, y: 800)) }
         #expect(corners == [PagePoint(x: 0, y: 0), PagePoint(x: 1, y: 0), PagePoint(x: 1, y: 1), PagePoint(x: 0, y: 1)])
     }
+
+    @Test func 重发翻译一字不差_存盘也认得() throws {
+        let settings = try #require(DesktopSettings(html: html(#"{"paddleToken":"@desktop:paddleToken","modelApiKey":"@desktop:modelApiKey","lanId":"abc-1"}"#)))
+        #expect(settings.computer == "abc-1")
+        let bodies = try Set((0..<30).map { _ in try TranslationOrder(settings: settings, jobBefore: nil).body })
+        #expect(bodies.count == 1)
+        let shelf = LocalShelf(root: FileManager.default.temporaryDirectory.appending(path: "orders-\(UUID().uuidString)"))
+        let order = try TranslationOrder(settings: settings, jobBefore: "job-1")
+        try shelf.keep(order, of: "book")
+        #expect(shelf.order(of: "book") == order)
+        try shelf.keep(nil, of: "book")
+        #expect(shelf.order(of: "book") == nil)
+    }
+
+    @Test func 哪些错要留着原样重发() {
+        #expect(TranslationOrder.stillOpen(after: APIError.unreachable))
+        #expect(TranslationOrder.stillOpen(after: APIError.server(status: 409, reason: "idempotency_key_in_flight", message: "")))
+        #expect(!TranslationOrder.stillOpen(after: APIError.server(status: 409, reason: "idempotency_key_reused", message: "")))
+        #expect(!TranslationOrder.stillOpen(after: APIError.server(status: 400, reason: nil, message: "")))
+    }
+
+    @Test func 一台电脑一份_升级后接得上() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "home-\(UUID().uuidString)")
+        let a = ServerLink(text: "http://192.168.1.5:40100/?k=aaa")!, b = ServerLink(text: "http://192.168.1.6:40100/?k=bbb")!
+        let old = LocalShelf.of(a, computer: nil, home: home)
+        old.keep(LocalShelf.Reading(position: .init(page: 7, y: 0.5), mode: "source"), of: "book")
+        #expect(LocalShelf.of(b, computer: nil, home: home).root != old.root)
+        #expect(!old.root.path().contains("aaa"), "访问码不能出现在文件夹名里")
+        let named = LocalShelf.of(a, computer: "id-a", home: home)
+        #expect(named.reading(of: "book")?.position.page == 7)
+        named.removeAllDownloads()
+        #expect(named.reading(of: "book")?.position.page == 7, "清下载不动读到哪")
+        // 换了访问码还是那台。
+        #expect(LocalShelf.of(ServerLink(text: "http://10.0.0.2:40100/?k=ccc")!, computer: "id-a", home: home).root == named.root)
+        #expect(LocalShelf.of(b, computer: "../x", home: home).root.lastPathComponent.hasPrefix("token-"))
+    }
 }

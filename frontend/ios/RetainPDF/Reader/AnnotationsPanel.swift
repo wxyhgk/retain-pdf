@@ -52,7 +52,7 @@ struct AnnotationsPanel: View {
     /// 手机上单子是抽屉，先收起来再打开写字的那张，两张不能同时弹。
     private func write(_ entry: Annotation) {
         left()
-        model.writing = .entry(entry.id)
+        model.write(entry)
     }
 
     private func row(_ entry: Annotation) -> some View {
@@ -112,75 +112,50 @@ struct AnnotationsPanel: View {
 /// 写一条。切到别的 App 就先存一次，系统把 App 收掉也不丢字；点「取消」恢复原样。
 struct NoteEditor: View {
     let model: ReaderModel
-    @State private var target: ReaderModel.Target
+    @State private var draft: NoteDraft
     @State private var text: String
-    private let original: String
-    private let quote: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @FocusState private var focused: Bool
 
-    init(model: ReaderModel, target: ReaderModel.Target) {
+    init(model: ReaderModel, draft: NoteDraft) {
         self.model = model
-        var entry: Annotation?
-        if case let .entry(id) = target { entry = model.notes.annotations.first { $0.id == id } }
-        original = entry?.body ?? ""
-        quote = entry?.quote ?? ""
-        _target = State(initialValue: target)
-        _text = State(initialValue: entry?.body ?? "")
+        _draft = State(initialValue: draft)
+        _text = State(initialValue: draft.original)
     }
-
-    private var title: String { if case let .page(_, page, _) = target { "第 \(page) 页" } else { "批注" } }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
-                if !quote.isEmpty { Text(quote).font(.callout).foregroundStyle(.secondary).lineLimit(3) }
+                if !draft.quote.isEmpty { Text(draft.quote).font(.callout).foregroundStyle(.secondary).lineLimit(3) }
                 TextEditor(text: $text).focused($focused).scrollContentBackground(.hidden).accessibilityIdentifier("note")
             }
             .padding()
-            .navigationTitle(title)
+            .navigationTitle(draft.quote.isEmpty ? "第 \(draft.page) 页" : "批注")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") {
-                        restore()
+                        model.notes.cancel(&draft)
+                        model.changed()
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
-                        keep()
+                        model.notes.save(text, in: &draft, final: true)
+                        model.changed()
                         dismiss()
                     }
                 }
             }
         }
         .presentationDetents([.medium, .large])
-        .interactiveDismissDisabled(text != original)
+        .interactiveDismissDisabled(text != draft.original)
         .onAppear { focused = true }
-        .onChange(of: phase) { _, phase in if phase != .active { keep() } }
-    }
-
-    private func keep() {
-        switch target {
-        case let .entry(id): model.notes.write(text, on: id)
-        case let .page(pane, page, version):
-            if let id = model.notes.jot(text, pane: pane, page: page, versionID: version) { target = .entry(id) }
-        }
-        model.changed()
-    }
-
-    private func restore() {
-        guard case let .entry(id) = target else { return }
-        if original.isEmpty, quote.isEmpty {
-            // 新记的一条，中途切出去时替它存过：取消就不留。
-            if let entry = model.notes.annotations.first(where: { $0.id == id }) {
-                model.remove(entry)
-                model.notes.forgetRemoved()
-            }
-        } else {
-            model.notes.write(original, on: id)
+        .onChange(of: phase) { _, phase in
+            guard phase != .active else { return }
+            model.notes.save(text, in: &draft, final: false)
             model.changed()
         }
     }

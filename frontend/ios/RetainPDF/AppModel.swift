@@ -6,13 +6,15 @@ import RetainKit
 final class AppModel {
     enum Connection: Equatable { case fine, unreachable, unauthorized }
 
-    let shelf = LocalShelf.standard
+    private(set) var shelf = LocalShelf(root: LocalShelf.home)
     private(set) var link: ServerLink?
     private(set) var client: APIClient?
     private(set) var connection = Connection.fine
 
     private(set) var books: [Book] = []
     private(set) var found: [Book]?
+    /// 不在书单已载入那几页里、但动过的书（搜出来的、点了翻译的）。
+    private var others: [String: Book] = [:]
     private(set) var jobs: [String: Job] = [:]
     private(set) var hasMore = false
     private(set) var loading = false
@@ -21,30 +23,41 @@ final class AppModel {
     /// 弹出来说的一句。
     var notice: String?
 
+    /// 连着的这台的编号；旧版桌面没有。
+    private var computer: String?
     private var stores: [String: AnnotationStore] = [:]
     private var polling: Task<Void, Never>?
-    /// 点了翻译、还没拿到结果的：同一次点击重发用同一个 key，不会建两个任务。
-    private var translateKeys: [String: String] = [:]
     private(set) var submitting: Set<String> = []
 
     init() {
         #if DEBUG
         // 界面测试用：直接给地址，并从空白开始。
         if let text = ProcessInfo.processInfo.environment["RETAINPDF_LINK"] {
-            if ProcessInfo.processInfo.environment["RETAINPDF_KEEP"] == nil { try? FileManager.default.removeItem(at: shelf.root) }
-            if let link = ServerLink(text: text) { use(link) }
+            if ProcessInfo.processInfo.environment["RETAINPDF_KEEP"] == nil { try? FileManager.default.removeItem(at: LocalShelf.home) }
+            if let link = ServerLink(text: text) { use(link, computer: "uitest") }
             return
         }
         #endif
-        if let link = TokenVault.load() { use(link) }
+        if let saved = TokenVault.load() { use(saved.link, computer: saved.computer) }
     }
 
-    private func use(_ link: ServerLink) {
+    private func use(_ link: ServerLink, computer: String?) {
         self.link = link
+        self.computer = computer
         client = APIClient(link: link)
         connection = .fine
+        loading = false
+        let shelf = LocalShelf.of(link, computer: computer)
+        if shelf.root != self.shelf.root { stores = [:] }
+        self.shelf = shelf
         books = shelf.cachedBooks()
+        found = nil
+        others = [:]
+        jobs = [:]
     }
+
+    /// 等回音的时候可能已经断开、换了一台：那边的结果和错都不算。
+    private func isCurrent(_ client: APIClient) -> Bool { self.client?.link == client.link }
 
     // MARK: 连电脑
 
@@ -60,8 +73,9 @@ final class AppModel {
                 try await Task.sleep(for: .seconds(1.5))
             }
         }
-        TokenVault.save(link)
-        use(link)
+        let computer = try await client.desktopSettings().computer
+        TokenVault.save(.init(link: link, computer: computer))
+        use(link, computer: computer)
         await wake()
     }
 
@@ -72,11 +86,14 @@ final class AppModel {
         TokenVault.clear()
         link = nil
         client = nil
+        books = []
         found = nil
+        others = [:]
         jobs = [:]
     }
 
-    private func note(_ error: any Error) {
+    private func note(_ error: any Error, from client: APIClient) {
+        guard isCurrent(client) else { return }
         switch error {
         case APIError.unreachable: connection = .unreachable
         case APIError.unauthorized: connection = .unauthorized
@@ -86,9 +103,15 @@ final class AppModel {
     }
 
     func wake() async {
-        guard client != nil else { return }
+        guard let client else { return }
+        // 桌面升级后才有编号：趁还没打开书，把以前按访问码存的那份接过来。
+        if computer == nil, stores.isEmpty, let found = try? await client.desktopSettings().computer, isCurrent(client), stores.isEmpty {
+            TokenVault.save(.init(link: client.link, computer: found))
+            use(client.link, computer: found)
+        }
         await refresh()
         await syncPending()
+        await receiveWaiting()
     }
 
     // MARK: 书架
@@ -106,14 +129,14 @@ final class AppModel {
                 fresh += page.documents
                 more = page.hasMore && !page.documents.isEmpty
             }
-            guard self.client?.link == client.link else { return }
+            guard isCurrent(client) else { return }
             books = unique(fresh)
             hasMore = more
             connection = .fine
             shelf.keep(books: books)
             await refreshJobs(all: true)
         } catch {
-            note(error)
+            note(error, from: client)
         }
     }
 
@@ -123,12 +146,13 @@ final class AppModel {
         defer { loading = false }
         do {
             let page = try await client.books(offset: books.count, limit: 60)
+            guard isCurrent(client) else { return }
             books = unique(books + page.documents)
             hasMore = page.hasMore && !page.documents.isEmpty
             shelf.keep(books: books)
             await refreshJobs(all: true)
         } catch {
-            note(error)
+            note(error, from: client)
         }
     }
 
@@ -148,9 +172,11 @@ final class AppModel {
         guard (try? await Task.sleep(for: .milliseconds(300))) != nil, let client else { return }
         do {
             let page = try await client.books(query: text)
-            if !Task.isCancelled { found = page.documents }
+            guard !Task.isCancelled, isCurrent(client) else { return }
+            found = page.documents
+            await refreshJobs(all: true)
         } catch {
-            note(error)
+            note(error, from: client)
         }
     }
 
@@ -160,16 +186,16 @@ final class AppModel {
     }
 
     private func replace(_ book: Book) {
-        if let index = books.firstIndex(where: { $0.id == book.id }) { books[index] = book }
+        if let index = books.firstIndex(where: { $0.id == book.id }) { books[index] = book } else { others[book.id] = book }
         if let index = found?.firstIndex(where: { $0.id == book.id }) { found?[index] = book }
         shelf.keep(books: books)
     }
 
-    func current(_ book: Book) -> Book { books.first { $0.id == book.id } ?? found?.first { $0.id == book.id } ?? book }
+    func current(_ book: Book) -> Book { books.first { $0.id == book.id } ?? others[book.id] ?? found?.first { $0.id == book.id } ?? book }
 
     func setStatus(_ status: String, of book: Book) async {
         guard let client else { return }
-        do { replace(try await client.setReadingStatus(status, of: book.id)) } catch { note(error) }
+        do { replace(try await client.setReadingStatus(status, of: book.id)) } catch { note(error, from: client) }
     }
 
     // MARK: 任务
@@ -178,20 +204,22 @@ final class AppModel {
 
     private func refreshJobs(all: Bool = false) async {
         guard let client else { return }
-        let ids = all ? books.compactMap(\.activeJobID) : jobs.values.filter(\.isActive).map(\.id)
+        let known = books + Array(others.values) + (found ?? [])
+        let ids = all ? Array(Set(known.compactMap(\.activeJobID))) : jobs.values.filter(\.isActive).map(\.id)
         do {
             var fresh: [Job] = []
             for start in stride(from: 0, to: ids.count, by: 200) {
                 fresh += try await client.jobs(Array(ids[start..<min(start + 200, ids.count)]))
             }
+            guard isCurrent(client) else { return }
             let finished = fresh.filter { !$0.isActive && jobs[$0.id]?.isActive == true }
             for job in fresh { jobs[job.id] = job }
             for job in finished {
-                if let book = books.first(where: { $0.activeJobID == job.id }) { await reload(book.id) }
+                if let book = known.first(where: { $0.activeJobID == job.id }) { await reload(book.id) }
             }
             connection = .fine
         } catch {
-            note(error)
+            note(error, from: client)
         }
         poll()
     }
@@ -208,22 +236,42 @@ final class AppModel {
         }
     }
 
+    /// 先看电脑上这本书现在怎么样，再下单：上一单没等到回音、别的设备刚点过，都不能再付一遍。
     func translate(_ book: Book) async {
         guard let client, submitting.insert(book.id).inserted else { return }
         defer { submitting.remove(book.id) }
-        let key = translateKeys[book.id] ?? UUID().uuidString
-        translateKeys[book.id] = key
         do {
-            try await client.translate(book.id, key: key)
-            translateKeys[book.id] = nil
-            await reload(book.id)
+            let fresh = try await client.book(book.id)
+            replace(fresh)
             await refreshJobs(all: true)
+            guard isCurrent(client) else { return }
+            let pending = shelf.order(of: book.id)
+            if let pending, pending.jobBefore != fresh.activeJobID {
+                // 上一单其实建好了：显示它就行。
+                try shelf.keep(nil, of: book.id)
+                return
+            }
+            if job(of: fresh)?.isActive == true { return }
+            let order = if let pending { pending } else { try TranslationOrder(settings: await client.desktopSettings(), jobBefore: fresh.activeJobID) }
+            try shelf.keep(order, of: book.id)
+            do {
+                try await client.translate(book.id, order)
+                try? shelf.keep(nil, of: book.id)
+            } catch {
+                if !TranslationOrder.stillOpen(after: error) { try? shelf.keep(nil, of: book.id) }
+                throw error
+            }
         } catch {
-            // 没等到回音的留着 key，再点一次还是同一单；电脑明确回了错的换新的。
-            if error as? APIError != .unreachable { translateKeys[book.id] = nil }
-            if error as? APIError == .unreachable { notice = APIError.unreachable.localizedDescription }
-            note(error)
+            // 没等到回音不等于没建好：去看一眼，建好了就当没事，接着显示进度。
+            if case APIError.unreachable = error, let pending = shelf.order(of: book.id), let fresh = try? await client.book(book.id), fresh.activeJobID != pending.jobBefore {
+                try? shelf.keep(nil, of: book.id)
+            } else {
+                if case APIError.unreachable = error { notice = APIError.unreachable.localizedDescription }
+                note(error, from: client)
+            }
         }
+        await reload(book.id)
+        await refreshJobs(all: true)
     }
 
     func cancel(_ job: Job) async {
@@ -232,38 +280,53 @@ final class AppModel {
             try await client.cancel(job: job.id)
             await refreshJobs(all: true)
         } catch {
-            note(error)
+            note(error, from: client)
         }
     }
 
     // MARK: 加书
 
+    /// 别的 App 用「打开方式」发来的，系统放在这里；传上去才删，没连上的下次接着传。
+    private var inbox: URL { URL.documentsDirectory.appending(path: "Inbox") }
+
+    /// 等着传的文件名（还没连电脑时给连接页说一声）。
+    private(set) var waiting: [String] = []
+
+    func receiveWaiting() async {
+        let files = (try? FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil))?.filter { $0.pathExtension.lowercased() == "pdf" } ?? []
+        waiting = files.map(\.lastPathComponent)
+        if client != nil, !files.isEmpty { await receive(files) }
+    }
+
     func receive(_ files: [URL]) async {
-        guard let client else {
-            notice = "先连上电脑，再把 PDF 发过来。"
-            return
-        }
+        guard let client else { return await receiveWaiting() }
         for file in files {
             let name = file.lastPathComponent
+            guard !uploading.contains(name) else { continue }
             uploading.append(name)
-            defer { if let index = uploading.firstIndex(of: name) { uploading.remove(at: index) } }
+            defer { uploading.removeAll { $0 == name } }
+            let kept = file.deletingLastPathComponent().lastPathComponent == "Inbox"
             let scoped = file.startAccessingSecurityScopedResource()
-            defer {
-                if scoped { file.stopAccessingSecurityScopedResource() }
-                // 别的 App「打开方式」发来的，系统会复制一份到 Inbox，传完就删。
-                if file.path(percentEncoded: false).contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: file) }
-            }
+            defer { if scoped { file.stopAccessingSecurityScopedResource() } }
             do {
                 let upload = try await client.upload(file, name: name)
+                if kept { try? FileManager.default.removeItem(at: file) }
                 let book = try await client.book(upload.documentID)
+                guard isCurrent(client) else { return }
                 books.removeAll { $0.id == book.id }
                 books.insert(book, at: 0)
                 shelf.keep(books: books)
             } catch {
-                if error as? APIError == .unreachable { notice = "《\(name)》没传上去：连不上电脑。" }
-                note(error)
+                switch error {
+                case APIError.unreachable: notice = kept ? "《\(name)》还没传上去，连上电脑后会接着传。" : "《\(name)》没传上去：连不上电脑。"
+                // 电脑明确不收的留着也没用。
+                case let APIError.server(status, _, _) where kept && (400..<500).contains(status): try? FileManager.default.removeItem(at: file)
+                default: break
+                }
+                note(error, from: client)
             }
         }
+        waiting = []
     }
 
     // MARK: 批注

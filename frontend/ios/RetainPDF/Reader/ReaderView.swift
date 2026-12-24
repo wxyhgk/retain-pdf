@@ -32,7 +32,7 @@ private struct ReaderScreen: View {
 
     /// 够宽才放得下两栏：平板，或者横过来的手机。
     private var wide: Bool { width == .regular || height == .compact }
-    private var mode: ReaderModel.Mode { model.mode == .compare && !wide ? .translated : model.mode }
+    private var mode: ReaderModel.Mode { model.shown }
     private var canTwoUp: Bool { wide && mode != .compare }
 
     var body: some View {
@@ -76,7 +76,13 @@ private struct ReaderScreen: View {
         .sheet(isPresented: Binding { listing && width != .regular } set: { listing = $0 }) {
             AnnotationsPanel(model: model) { listing = false }.presentationDetents([.medium, .large])
         }
-        .sheet(item: $model.writing) { NoteEditor(model: model, target: $0) }
+        .sheet(item: $model.writing) { NoteEditor(model: model, draft: $0) }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let unsaved = model.notes.unsaved {
+                Text(unsaved).font(.footnote).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(.bar)
+            }
+        }
+        .onChange(of: wide, initial: true) { _, wide in model.wide = wide }
         .alert("到第几页", isPresented: $asking) {
             TextField("1–\(model.pageCount)", text: $pageText).keyboardType(.numberPad)
             Button("取消", role: .cancel) {}

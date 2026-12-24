@@ -19,6 +19,9 @@ struct ConnectView: View {
             Text("连上电脑").font(.largeTitle.bold())
             Text("在电脑上的 RetainPDF 里打开「设置 → 局域网共享」，扫那里的二维码。手机、平板要和电脑在同一个 Wi‑Fi。")
                 .foregroundStyle(.secondary)
+            if let name = model.waiting.first {
+                Text("连上以后，《\(name)》\(model.waiting.count > 1 ? "等 \(model.waiting.count) 个" : "")会传到电脑的书库。")
+            }
             if DataScannerViewController.isSupported {
                 Button { Task { await scan() } } label: { filled("扫二维码") }
             }
@@ -53,6 +56,7 @@ struct ConnectView: View {
         .padding(24)
         .frame(maxWidth: 460)
         .frame(maxWidth: .infinity)
+        .task { await model.receiveWaiting() }
         .sheet(isPresented: $scanning) {
             Scanner { found in
                 scanning = false

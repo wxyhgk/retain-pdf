@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum APIError: Error, Equatable, LocalizedError {
@@ -7,12 +8,15 @@ public enum APIError: Error, Equatable, LocalizedError {
     case unauthorized
     case server(status: Int, reason: String?, message: String)
     case badResponse
+    /// 文件没下全。
+    case incomplete
 
     public var errorDescription: String? {
         switch self {
         case .unreachable: "连不上电脑。确认在同一个 Wi‑Fi，电脑上的 RetainPDF 开着、「局域网共享」也开着。"
         case .unauthorized: "访问码失效了，请到电脑上重新扫码。"
         case .server(_, _, let message): message
+        case .incomplete: "这份 PDF 没下完整，再试一次。"
         case .badResponse: "电脑回的内容读不懂，请把电脑上的 RetainPDF 更新到最新版。"
         }
     }
@@ -104,11 +108,21 @@ public struct APIClient: Sendable {
             if http.statusCode == 304 { return .unchanged }
             guard http.statusCode == 200 else { throw Self.error(http.statusCode, (try? Data(contentsOf: file)) ?? Data()) }
             // 网关去掉了长度，断在半路也可能算成功：头尾不对的不收，免得把好的那份盖掉。
-            guard Self.isWholePDF(file) else { throw APIError.unreachable }
+            // 原文的编号就是它的 sha256，直接对；译文是流水线写的，结尾一定有 %%EOF。
+            let whole = pane == .source ? try Self.sha256(file) == id || Self.isWholePDF(file) : Self.isWholePDF(file)
+            guard whole else { throw APIError.incomplete }
             return .file(file, etag: http.value(forHTTPHeaderField: "ETag"))
         } catch let error as URLError {
             throw Self.map(error)
         }
+    }
+
+    static func sha256(_ file: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hash = SHA256()
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { hash.update(data: chunk) }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     static func isWholePDF(_ file: URL) -> Bool {
@@ -194,13 +208,12 @@ public struct APIClient: Sendable {
         try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
     }
 
-    /// 翻译整本，用电脑上设置好的模型和 Key。key 防重：同一次点击的重发用同一个。
-    public func translate(_ id: String, key: String) async throws {
-        let settings = try await desktopSettings()
+    /// 翻译整本，用电脑上设置好的模型和 Key。`order` 见 TranslationOrder：重发必须一字不差，后端才认得出是同一单。
+    public func translate(_ id: String, _ order: TranslationOrder) async throws {
         var call = request("POST", "documents/\(id)/translate")
-        call.setValue(key, forHTTPHeaderField: "Idempotency-Key")
+        call.setValue(order.key, forHTTPHeaderField: "Idempotency-Key")
         call.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        call.httpBody = try JSONSerialization.data(withJSONObject: try settings.translateBody())
+        call.httpBody = order.body
         _ = try await data(for: call)
     }
 

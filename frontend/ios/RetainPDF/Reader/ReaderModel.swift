@@ -31,19 +31,15 @@ final class ReaderModel {
         case failed(String)
     }
 
-    /// 在写哪一条：已有的一条，或者给某一页新记的。
-    enum Target: Identifiable, Hashable {
-        case entry(String)
-        case page(Pane, Int, String?)
-        var id: Self { self }
-    }
-
     let book: Book
     let notes: AnnotationStore
     private let app: AppModel
     private(set) var contents: [Pane: Content] = [.source: .loading, .translated: .loading]
+    /// 读的人选的看法。真正显示的是 `shown`：竖着的手机放不下两栏，选着「对照」也只看得到译文。
     var mode: Mode { didSet { remember() } }
-    var writing: Target?
+    var wide = true
+    var shown: Mode { mode == .compare && !wide ? .translated : mode }
+    var writing: NoteDraft?
     private(set) var page: Int
     @ObservationIgnored private(set) var position: LocalShelf.Position
     @ObservationIgnored private var views: [Pane: Weak] = [:]
@@ -54,10 +50,10 @@ final class ReaderModel {
         self.book = book
         self.app = app
         notes = app.annotations(of: book.id)
-        let record = app.shelf.record(of: book.id)
-        position = record.position ?? LocalShelf.Position(page: 1, y: 0)
-        page = position.page
-        mode = record.mode.flatMap(Mode.init) ?? (book.hasTranslation ? .translated : .source)
+        let reading = app.shelf.reading(of: book.id)
+        position = reading?.position ?? LocalShelf.Position(page: 1, y: 0)
+        page = reading?.position.page ?? 1
+        mode = reading.flatMap { Mode(rawValue: $0.mode) } ?? (book.hasTranslation ? .translated : .source)
         for pane in Pane.allCases { openLocal(pane) }
     }
 
@@ -74,7 +70,7 @@ final class ReaderModel {
     /// 本机有的先看，再问电脑有没有新的；先要眼前这一栏，另一栏接着下，出了门两栏都能看。
     func load() async {
         app.sync(notes)
-        let first = mode.panes
+        let first = shown.panes
         for pane in first + Pane.allCases.filter({ !first.contains($0) }) { await load(pane) }
     }
 
@@ -101,7 +97,7 @@ final class ReaderModel {
     }
 
     var pageCount: Int {
-        for pane in mode.panes { if case let .ready(content) = contents[pane] { return content.document.pageCount } }
+        for pane in shown.panes { if case let .ready(content) = contents[pane] { return content.document.pageCount } }
         return book.pageCount
     }
 
@@ -111,22 +107,22 @@ final class ReaderModel {
 
     func moved(_ view: ReaderPDFView, _ position: LocalShelf.Position, byHand: Bool) {
         // 对照时另一栏是跟着动的，它报的位置不算。
-        guard byHand || mode != .compare || view.pane == .source else { return }
+        guard byHand || shown != .compare || view.pane == .source else { return }
         self.position = position
         if page != position.page { page = position.page }
-        if byHand, mode == .compare { for (pane, other) in views where pane != view.pane { other.view?.go(to: position) } }
+        if byHand, shown == .compare { for (pane, other) in views where pane != view.pane { other.view?.go(to: position) } }
         remember()
     }
 
     func go(to position: LocalShelf.Position) {
         self.position = position
         page = position.page
-        for (pane, entry) in views where mode.panes.contains(pane) { entry.view?.go(to: position) }
+        for (pane, entry) in views where shown.panes.contains(pane) { entry.view?.go(to: position) }
         remember()
     }
 
     func jump(to entry: Annotation) {
-        if !mode.panes.contains(entry.pane) { mode = entry.pane == .source ? .source : .translated }
+        if !shown.panes.contains(entry.pane) { mode = entry.pane == .source ? .source : .translated }
         go(to: LocalShelf.Position(page: entry.page, y: max(entry.y - 0.08, 0)))
     }
 
@@ -139,10 +135,7 @@ final class ReaderModel {
     }
 
     func save() {
-        try? app.shelf.update(book.id) {
-            $0.position = position
-            $0.mode = mode.rawValue
-        }
+        app.shelf.keep(LocalShelf.Reading(position: position, mode: mode.rawValue), of: book.id)
     }
 
     // MARK: 批注
@@ -152,7 +145,7 @@ final class ReaderModel {
     func selected(_ action: ReaderPDFView.SelectionAction, _ parts: [Selected], pane: Pane) {
         let entries = parts.compactMap { notes.add(pane: pane, page: $0.page, rects: $0.rects, text: $0.text, versionID: versionID) }
         changed()
-        if action == .comment, let first = entries.first { writing = .entry(first.id) }
+        if action == .comment, let first = entries.first { write(first) }
     }
 
     func tapped(_ action: ReaderPDFView.HighlightAction, _ highlight: Highlight) {
@@ -160,7 +153,7 @@ final class ReaderModel {
         guard let entry = notes.annotation(highlightID: highlight.id)
             ?? notes.annotations.first(where: { $0.highlight?.rects == highlight.rects && $0.page == highlight.page && $0.pane == highlight.pane }) else { return }
         switch action {
-        case .comment: writing = .entry(entry.id)
+        case .comment: write(entry)
         case .copy: UIPasteboard.general.string = highlight.text
         case .delete: remove(entry)
         }
@@ -176,7 +169,9 @@ final class ReaderModel {
         changed()
     }
 
-    func jotHere() { writing = .page(mode.panes[0], page, mode.panes[0] == .translated ? versionID : nil) }
+    func write(_ entry: Annotation) { writing = NoteDraft(entry, in: notes) }
+
+    func jotHere() { writing = NoteDraft(pane: shown.panes[0], page: page, versionID: versionID) }
 
     func changed() { app.sync(notes) }
 

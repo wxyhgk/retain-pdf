@@ -27,6 +27,7 @@ public final class AnnotationStore {
         var target: String
         /// 建的请求发出去过、没等到回音：发的是什么。可能已经建好了，再发之前先按它在电脑上找一找，免得建出两条；
         /// 本机这时已经删掉的，也靠它找到再删。
+        /// 改字也留底：存上了但回音丢了，电脑上的「新」字其实是自己上次写的，不是别处改的。
         var sentHighlight: Highlight?
         var sentNote: Note?
         var sent: Bool { sentHighlight != nil || sentNote != nil }
@@ -54,6 +55,8 @@ public final class AnnotationStore {
 
     /// 上一次和电脑对的结果；nil 是没问题。
     public private(set) var problem: String?
+    /// 没能存到这台设备上的原因。和 problem 分开：同步会改写那个，这个要等真存上了才消。
+    public private(set) var unsaved: String?
     /// 最近删的一批，撤销用。
     public private(set) var removed: [Annotation] = []
 
@@ -98,7 +101,7 @@ public final class AnnotationStore {
     /// 划一条；同一处划过就返回那条，不再划一份。
     @discardableResult
     public func add(pane: Pane, page: Int, rects: [PageRect], text: String, versionID: String?) -> Annotation? {
-        let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4000))
+        let text = Self.clipped(text.trimmingCharacters(in: .whitespacesAndNewlines), 4000)
         let rects = Array(rects.compactMap(\.clamped).prefix(200))
         guard !text.isEmpty, !rects.isEmpty else { return nil }
         if let same = highlights(pane: pane, versionID: versionID).first(where: { $0.page == page && $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == text }) {
@@ -112,39 +115,63 @@ public final class AnnotationStore {
         return annotation(highlightID: highlight.id)
     }
 
-    /// 给这一页记一条。
-    @discardableResult
-    public func jot(_ body: String, pane: Pane, page: Int, versionID: String?) -> String? {
-        let body = Self.trimmed(body)
-        guard !body.isEmpty else { return nil }
-        let note = Note(id: Self.localID(), pane: pane, page: page, versionID: pane == .translated ? versionID : nil, body: body, createdAt: Self.now())
-        append(note)
-        save()
-        return note.id
-    }
-
-    /// 写批注、改笔记。高亮上的清空就是删掉批注；单独的笔记清空不算（要删点删除）。
-    public func write(_ body: String, on entryID: String) {
-        guard let entry = annotations.first(where: { $0.id == entryID }) else { return }
-        let body = Self.trimmed(body)
-        if let note = entry.note {
-            guard body != note.body.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-            if body.isEmpty {
-                guard entry.highlight != nil else { return }
-                drop(note: note.id)
-            } else if let index = state.notes.firstIndex(where: { $0.id == note.id }) {
-                state.notes[index].body = body
+    /// 存正在写的这一稿；返回存上了没有（空的、没变的不用存，也算）。
+    ///
+    /// 写字的那张开着的时候，同步照常在跑：这条可能换了编号、被别处改过、甚至删掉了。写的字一定要有地方去：
+    /// 没了就按原来的位置重新记一条；别处改过就两份都留。
+    /// `final` 是点了「完成」：高亮上的批注清空就是删掉它；中途替它存的时候空着不动（多半是清了准备重写）。
+    public func save(_ text: String, in draft: inout NoteDraft, final: Bool) {
+        let body = Self.trimmed(text)
+        let index = draft.noteID.flatMap { id in state.notes.firstIndex { stable($0.id) == id } }
+        guard !body.isEmpty else {
+            guard final, draft.onHighlight, let index else { return }
+            drop(note: state.notes[index].id)
+            draft.noteID = nil
+            save()
+            return
+        }
+        guard body != draft.known else { return }
+        if let index {
+            let note = state.notes[index]
+            var next = body
+            if note.body != draft.known, note.body != body {
+                next = !draft.known.isEmpty && note.body.hasSuffix(draft.known)
+                    ? Self.trimmed(String(note.body.dropLast(draft.known.count)) + body)
+                    : Self.trimmed("\(note.body)\n\n\(body)")
+            }
+            if next != note.body {
+                state.notes[index].body = next
                 // 还没建、还没改上去的，传的时候读的就是最新的字，不用再排一件。
                 let waiting = state.queue.contains { $0.target == note.id && ($0.kind == .createNote || $0.kind == .updateNote) && !isFlying($0) }
                 if !waiting { state.queue.append(Operation(kind: .updateNote, target: note.id, base: note.body)) }
                 retryRefused(note.id)
             }
-        } else if let highlight = entry.highlight, !body.isEmpty {
-            append(Note(id: Self.localID(), pane: highlight.pane, page: highlight.page, versionID: highlight.versionID, itemID: highlight.itemID,
-                        point: highlight.rects.first.map { PagePoint(x: $0.x, y: $0.y) }, selectedText: highlight.text, body: body, createdAt: Self.now()))
+        } else {
+            var note = draft.template
+            note.id = Self.localID()
+            note.body = body
+            note.createdAt = Self.now()
+            append(note)
+            draft.noteID = note.id
         }
+        draft.known = body
         save()
     }
+
+    /// 点了「取消」：中途替它存过的改回去；一开始没有字的，把替它记的那条删掉。
+    public func cancel(_ draft: inout NoteDraft) {
+        guard draft.known != draft.original else { return }
+        if draft.original.isEmpty {
+            if let id = draft.noteID, let note = state.notes.first(where: { stable($0.id) == id }) { drop(note: note.id) }
+            draft.noteID = nil
+            draft.known = ""
+            save()
+        } else {
+            save(draft.original, in: &draft, final: false)
+        }
+    }
+
+    func stable(_ id: String) -> String { state.aliases[id] ?? id }
 
     /// 删一条，高亮上的批注跟着删；`undo` 能放回来。
     public func remove(_ entryID: String) {
@@ -281,6 +308,17 @@ public final class AnnotationStore {
         save()
     }
 
+    /// 划的那一版译文电脑上已经没有了（书删了重加过）：不记版本再存，总比永远传不上去好。
+    private func withoutLostVersion<T: Sendable>(_ item: T, _ version: WritableKeyPath<T, String?>, _ create: (T) async throws -> T) async throws -> T {
+        do {
+            return try await create(item)
+        } catch APIError.server(_, "translation_version_not_in_document", _) {
+            var item = item
+            item[keyPath: version] = nil
+            return try await create(item)
+        }
+    }
+
     private func pushHighlight(_ operation: Operation, _ remote: any AnnotationRemote) async throws {
         let mine = state.highlights.first { $0.id == operation.target }
         var result: Highlight?
@@ -294,7 +332,7 @@ public final class AnnotationStore {
             // 本机已经删了、电脑上也没有：不用建。
             guard let mine else { return }
             keepCopy(operation, highlight: mine)
-            result = try await remote.create(mine, in: bookID)
+            result = try await withoutLostVersion(mine, \.versionID) { try await remote.create($0, in: self.bookID) }
         }
         guard let result else { return }
         if let index = state.highlights.firstIndex(where: { $0.id == operation.target }) { state.highlights[index] = result }
@@ -313,7 +351,7 @@ public final class AnnotationStore {
         if result == nil {
             guard let mine else { return }
             keepCopy(operation, note: mine)
-            result = try await remote.create(mine, in: bookID)
+            result = try await withoutLostVersion(mine, \.versionID) { try await remote.create($0, in: self.bookID) }
         }
         guard let result else { return }
         if let index = state.notes.firstIndex(where: { $0.id == operation.target }) {
@@ -332,22 +370,26 @@ public final class AnnotationStore {
 
     private func pushBody(_ operation: Operation, _ remote: any AnnotationRemote) async throws {
         let theirs = try await remote.notes(of: bookID).first { $0.id == operation.target }
-        guard let mine = state.notes.first(where: { $0.id == operation.target }) else { return }
+        guard let index = state.notes.firstIndex(where: { $0.id == operation.target }) else { return }
         guard let theirs else {
             // 别处把它删了，这边改了字：字要紧，重新建一条。
-            state.queue.append(Operation(kind: .createNote, target: mine.id))
+            state.queue.append(Operation(kind: .createNote, target: operation.target))
             return
         }
-        // 两边都改了：都留着，电脑上的在前。
-        let clash = operation.base != nil && theirs.body != operation.base && theirs.body != mine.body
-        func joined(_ body: String) -> String { clash ? Self.trimmed("\(theirs.body)\n\n\(body)") : body }
-        let result = try await remote.update(note: mine.id, body: joined(mine.body), in: bookID)
+        // 两边都改了：都留着，电脑上的在前。先并到本机再发，发完没等到回音也不会并第二次。
+        if let base = operation.base, theirs.body != base, theirs.body != state.notes[index].body, theirs.body != operation.sentNote?.body {
+            state.notes[index].body = Self.trimmed("\(theirs.body)\n\n\(state.notes[index].body)")
+        }
+        let mine = state.notes[index]
+        if let place = place(of: operation) { state.queue[place].base = theirs.body }
+        keepCopy(operation, note: mine)
+        let result = try await remote.update(note: mine.id, body: mine.body, in: bookID)
         guard let index = state.notes.firstIndex(where: { $0.id == mine.id }) else { return }
         let now = state.notes[index].body
         state.notes[index] = result
         guard now != mine.body else { return }
         // 传的当口又改了：后排的那一件接着传，底稿换成刚存上的。
-        state.notes[index].body = joined(now)
+        state.notes[index].body = now
         if let next = state.queue.firstIndex(where: { $0.kind == .updateNote && $0.target == mine.id && $0.id != operation.id }) {
             state.queue[next].base = result.body
         }
@@ -392,13 +434,18 @@ public final class AnnotationStore {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(state).write(to: file, options: .atomic)
+            unsaved = nil
         } catch {
-            problem = "这台设备存不下批注了：\(error.localizedDescription)"
+            unsaved = "批注没能存到这台设备上：\(error.localizedDescription)"
         }
     }
 
     private static func localID() -> String { "local-\(UUID().uuidString.lowercased())" }
     private static func now() -> String { Date().ISO8601Format() }
     /// 后端的上限是 2 万字。
-    private static func trimmed(_ body: String) -> String { String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20000)) }
+    private static func trimmed(_ body: String) -> String { clipped(body.trimmingCharacters(in: .whitespacesAndNewlines), 20000) }
+    /// 后端按 Unicode 码位数字数，带组合附标的字一个算好几个，不能按 Swift 的字符截。
+    private static func clipped(_ text: String, _ limit: Int) -> String {
+        text.unicodeScalars.count <= limit ? text : String(String.UnicodeScalarView(text.unicodeScalars.prefix(limit)))
+    }
 }

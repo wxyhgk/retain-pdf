@@ -3,7 +3,7 @@
 // 环境变量：RETAIN_TEST_RUST_API=<rust_api 可执行文件>（默认 target/debug/rust_api）、RETAIN_TEST_LAN=1（在局域网上听，真机用）
 // 假的只有译文，因为真翻译要花钱：
 // - 「翻好的一本」：译文用现成的 PDF 顶上；
-// - 「马上翻好的一本」：点了翻译，六秒后就算翻好；
+// - 「马上翻好的一本」：点了翻译，六秒后就算翻好；第一次的回音故意丢掉，每来一单打印一行 ORDER（应该只有一行）；
 // - 「没翻译的一本」：翻译请求真的发给后端，它会在 OCR 那步失败。
 import { spawn } from "node:child_process";
 import { createReadStream, mkdtempSync, openAsBlob, rmSync, statSync } from "node:fs";
@@ -66,8 +66,9 @@ http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://x");
   const json = (value) => { response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify(value)); };
   if (request.method === "POST" && url.pathname === `/api/v1/documents/${live}/translate`) {
-    started ||= Date.now();
+    console.log(`ORDER ${request.headers["idempotency-key"]}`);
     request.resume();
+    if (!started) { started = Date.now(); return request.socket.destroy(); }
     return json({ code: 0, data: liveJob() });
   }
   const asked = url.pathname === "/api/v1/jobs" ? (url.searchParams.get("job_ids") || "").split(",") : [];

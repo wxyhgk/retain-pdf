@@ -261,3 +261,38 @@ test("resetting the access code locks out devices that used the old one; turning
     await assert.rejects(request(after.port), /ECONNREFUSED/);
   });
 });
+
+test("the computer keeps one id across resets and restarts, so the phone app can tell computers apart", async () => {
+  let saved = {};
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lan-share-id-"));
+  fs.writeFileSync(path.join(root, "index.html"), "<html><body>home</body></html>");
+  const make = () => createLanShare({
+    frontendRoot: () => root,
+    getBackendBase: () => "http://127.0.0.1:9",
+    getDesktopApiKey: () => "k",
+    getRuntimeConfig: () => ({}),
+    loadState: () => saved,
+    saveState: (state) => { saved = { ...state }; },
+    logger: {},
+    renderQr: () => "",
+    preferredPort: 0,
+    host: "127.0.0.1",
+  });
+  const idOf = async (share) => {
+    const html = await (await fetch(`http://127.0.0.1:${share.status().port}/index.html`, { headers: { cookie: `retainpdf_lan=${saved.token}` } })).text();
+    return JSON.parse(html.match(/\|\|\{\},(\{.*?\})\);<\/script>/)[1]).lanId;
+  };
+  const first = make();
+  await first.setEnabled(true);
+  const id = await idOf(first);
+  assert.match(id, /^[0-9a-f-]{36}$/);
+  await first.resetToken();
+  assert.equal(await idOf(first), id);
+  await first.stop();
+  const second = make();
+  await second.start();
+  assert.equal(await idOf(second), id);
+  await second.stop();
+  fs.rmSync(root, { recursive: true, force: true });
+  assert.match(fs.readFileSync(new URL("../../main.js", import.meta.url), "utf8"), /id: state\.id/, "桌面存盘要带上编号");
+});

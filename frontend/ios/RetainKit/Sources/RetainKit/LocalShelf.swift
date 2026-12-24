@@ -1,8 +1,9 @@
+import CryptoKit
 import Foundation
 
-/// 存在这台设备上的东西。
-/// - `files/<书>/`：PDF、封面、读到哪。能重新下载，不进 iCloud 备份，「清除下载」清的就是它。
-/// - `annotations/<书>/`：批注，可能还没传给电脑，要备份，清下载时不动。
+/// 存在这台设备上的东西，一台电脑一份：书的编号是文件的 sha256，两台电脑上同一本书编号一样，混着放会把给这台的批注传到那台。
+/// - `files/<书>/`：PDF、封面。能重新下载，不进 iCloud 备份，「清除下载」清的就是它。
+/// - `annotations/<书>/`：批注（可能还没传给电脑）、读到哪，要备份，清下载时不动。
 public struct LocalShelf: Sendable {
     /// 读到哪：第几页（从 1 起）、这一页的多高处（0–1）对着屏幕上沿。
     public struct Position: Codable, Equatable, Sendable {
@@ -20,16 +21,37 @@ public struct LocalShelf: Sendable {
         /// 存着的那份译文是哪个任务、哪一版的；高亮要记在这一版上。
         public var jobID: String?
         public var versionID: String?
-        public var position: Position?
-        public var mode: String?
         public init() {}
+    }
+
+    /// 读到哪、怎么看的。
+    public struct Reading: Codable, Equatable, Sendable {
+        public var position: Position
+        public var mode: String
+        public init(position: Position, mode: String) {
+            self.position = position
+            self.mode = mode
+        }
     }
 
     public let root: URL
     public init(root: URL) { self.root = root }
 
-    public static var standard: LocalShelf {
-        LocalShelf(root: URL.applicationSupportDirectory.appending(path: "RetainPDF"))
+    public static var home: URL { URL.applicationSupportDirectory.appending(path: "RetainPDF") }
+
+    /// 这台电脑的那一份。旧版桌面没有编号，先按访问码分；桌面升级后有了编号（访问码没变，肯定是同一台），把以前那份接过来。
+    public static func of(_ link: ServerLink, computer: String?, home: URL = LocalShelf.home) -> LocalShelf {
+        let digest = SHA256.hash(data: Data(link.token.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let old = home.appending(path: "token-\(digest)")
+        guard let computer, !computer.isEmpty, computer.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return LocalShelf(root: old) }
+        let own = home.appending(path: "computer-\(computer)")
+        if !FileManager.default.fileExists(atPath: own.path(percentEncoded: false)) { try? FileManager.default.moveItem(at: old, to: own) }
+        return LocalShelf(root: own)
+    }
+
+    /// 连过的每台电脑各一份。
+    public static func all(home: URL = LocalShelf.home) -> [LocalShelf] {
+        ((try? FileManager.default.contentsOfDirectory(at: home, includingPropertiesForKeys: nil)) ?? []).map(LocalShelf.init)
     }
 
     private var files: URL { root.appending(path: "files") }
@@ -56,10 +78,21 @@ public struct LocalShelf: Sendable {
     }
 
     public func update(_ id: String, _ change: (inout Record) -> Void) throws {
-        var record = record(of: id)
-        change(&record)
-        try prepare(id)
-        try JSONEncoder().encode(record).write(to: folder(id).appending(path: "record.json"), options: .atomic)
+        try Self.lock.withLock {
+            var record = record(of: id)
+            change(&record)
+            try prepare(id)
+            try JSONEncoder().encode(record).write(to: folder(id).appending(path: "record.json"), options: .atomic)
+        }
+    }
+    private static let lock = NSLock()
+
+    public func reading(of id: String) -> Reading? {
+        try? JSONDecoder().decode(Reading.self, from: Data(contentsOf: annotationFolder(id).appending(path: "reading.json")))
+    }
+    public func keep(_ reading: Reading, of id: String) {
+        try? FileManager.default.createDirectory(at: annotationFolder(id), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(reading).write(to: annotationFolder(id).appending(path: "reading.json"), options: .atomic)
     }
 
     public func thumbnail(of id: String) -> Data? { try? Data(contentsOf: folder(id).appending(path: "thumbnail.jpg")) }
@@ -135,6 +168,8 @@ public struct LocalShelf: Sendable {
 
     /// 存过批注的书。
     public func annotatedBooks() -> [String] {
-        (try? FileManager.default.contentsOfDirectory(atPath: root.appending(path: "annotations").path(percentEncoded: false)))?.filter { !$0.hasPrefix(".") } ?? []
+        (try? FileManager.default.contentsOfDirectory(atPath: root.appending(path: "annotations").path(percentEncoded: false)))?.filter {
+            FileManager.default.fileExists(atPath: annotationFolder($0).appending(path: "annotations.json").path(percentEncoded: false))
+        } ?? []
     }
 }

@@ -10,6 +10,7 @@ import Testing
     var loseReply = 0
     var refuse: APIError?
     var during: (() -> Void)?
+    var lostVersion: String?
     private var count = 0
     var calls: [String] = []
 
@@ -26,6 +27,7 @@ import Testing
     func notes(of id: String) async throws -> [Note] { try await enter("listN"); return noteList }
     func create(_ highlight: Highlight, in id: String) async throws -> Highlight {
         try await enter("createH")
+        if let lostVersion, highlight.versionID == lostVersion { throw APIError.server(status: 400, reason: "translation_version_not_in_document", message: "x") }
         if let refuse { throw refuse }
         count += 1
         var saved = highlight
@@ -60,6 +62,19 @@ import Testing
         try await enter("deleteN")
         guard noteList.contains(where: { $0.id == noteID }) else { throw APIError.server(status: 404, reason: nil, message: "gone") }
         noteList.removeAll { $0.id == noteID }
+    }
+}
+
+/// 测试里一步写完：打开写字的那张、写、点完成。
+extension AnnotationStore {
+    func write(_ body: String, on entryID: String) {
+        guard let entry = annotations.first(where: { $0.id == entryID }) else { return }
+        var draft = NoteDraft(entry, in: self)
+        save(body, in: &draft, final: true)
+    }
+    func jot(_ body: String, pane: Pane, page: Int, versionID: String?) {
+        var draft = NoteDraft(pane: pane, page: page, versionID: versionID)
+        save(body, in: &draft, final: true)
     }
 }
 
@@ -241,6 +256,131 @@ import Testing
         #expect(open().annotations.isEmpty)
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
         #expect(names.contains { $0.hasPrefix("annotations-damaged") })
+    }
+
+    @Test func 改字的回音丢了_再改_不会冒出旧字() async {
+        let store = open()
+        store.jot("A", pane: .source, page: 1, versionID: nil)
+        await store.sync(with: desktop)
+        let id = store.annotations[0].id
+        store.write("AB", on: id)
+        desktop.loseReply = 1
+        await store.sync(with: desktop)
+        let again = open()
+        again.write("ABC", on: again.annotations[0].id)
+        await again.sync(with: desktop)
+        #expect(desktop.noteList.map(\.body) == ["ABC"])
+        #expect(again.annotations.map(\.body) == ["ABC"])
+    }
+
+    @Test func 两边都改_并好以后回音丢了_不并第二次() async {
+        let store = open()
+        store.jot("原来", pane: .source, page: 1, versionID: nil)
+        await store.sync(with: desktop)
+        store.write("平板写的", on: store.annotations[0].id)
+        desktop.noteList[0].body = "电脑写的"
+        desktop.loseReply = 1
+        await store.sync(with: desktop)
+        await store.sync(with: desktop)
+        #expect(desktop.noteList.map(\.body) == ["电脑写的\n\n平板写的"])
+        #expect(store.annotations.map(\.body) == ["电脑写的\n\n平板写的"])
+    }
+
+    @Test func 写到一半_高亮在电脑上被删了_字还在() async {
+        let store = open()
+        let entry = mark(store, "离子")
+        await store.sync(with: desktop)
+        var draft = NoteDraft(store.annotations[0], in: store)
+        desktop.highlightList = []
+        await store.sync(with: desktop)
+        #expect(!store.annotations.contains { $0.id == entry.id })
+        store.save("想了很久的一段", in: &draft, final: true)
+        await store.sync(with: desktop)
+        #expect(desktop.noteList.map(\.body) == ["想了很久的一段"])
+        #expect(desktop.noteList[0].selectedText == "离子")
+    }
+
+    @Test func 写到一半_电脑上改了同一条_两份都留_接着写不重复() async {
+        let store = open()
+        store.jot("原来", pane: .source, page: 1, versionID: nil)
+        await store.sync(with: desktop)
+        var draft = NoteDraft(store.annotations[0], in: store)
+        desktop.noteList[0].body = "电脑写的"
+        await store.sync(with: desktop)
+        store.save("平板写", in: &draft, final: false)
+        await store.sync(with: desktop)
+        store.save("平板写完了", in: &draft, final: true)
+        await store.sync(with: desktop)
+        #expect(desktop.noteList.map(\.body) == ["电脑写的\n\n平板写完了"])
+    }
+
+    @Test func 切出去存过_编号也换过_取消回到原样() async {
+        let store = open()
+        store.jot("原来", pane: .source, page: 1, versionID: nil)
+        await store.sync(with: desktop)
+        var draft = NoteDraft(store.annotations[0], in: store)
+        store.save("写了一半", in: &draft, final: false)
+        await store.sync(with: desktop)
+        store.cancel(&draft)
+        await store.sync(with: desktop)
+        #expect(desktop.noteList.map(\.body) == ["原来"])
+
+        var fresh = NoteDraft(pane: .source, page: 2, versionID: nil)
+        store.save("新记的", in: &fresh, final: false)
+        await store.sync(with: desktop)
+        store.cancel(&fresh)
+        await store.sync(with: desktop)
+        #expect(desktop.noteList.map(\.body) == ["原来"])
+        #expect(store.annotations.count == 1)
+    }
+
+    @Test func 清空准备重写_切出去_不删原来的() {
+        let store = open()
+        let entry = mark(store, "离子")
+        store.write("批注", on: entry.id)
+        var draft = NoteDraft(store.annotations[0], in: store)
+        store.save("", in: &draft, final: false)
+        #expect(store.annotations.map(\.body) == ["批注"])
+        store.save("", in: &draft, final: true)
+        #expect(store.annotations.map(\.body) == [""])
+    }
+
+    @Test func 同一段字划过两处_批注来回存只有一条() {
+        let store = open()
+        _ = mark(store, "离子")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var draft = NoteDraft(store.annotations[0], in: store)
+        for text in ["一", "一二", "一二三"] { store.save(text, in: &draft, final: false) }
+        #expect(store.annotations.filter { !$0.body.isEmpty }.map(\.body) == ["一二三"])
+    }
+
+    @Test func 那一版译文没了_不记版本再存() async {
+        let store = open()
+        store.add(pane: .translated, page: 1, rects: [rect], text: "ions", versionID: "old")
+        desktop.lostVersion = "old"
+        await store.sync(with: desktop)
+        #expect(store.pendingCount == 0)
+        #expect(desktop.highlightList.map(\.versionID) == [nil])
+    }
+
+    @Test func 存不下要一直说_不被同步盖掉() async throws {
+        // 该放文件夹的地方是个文件：怎么都存不进去。
+        try Data().write(to: folder)
+        let store = open()
+        _ = mark(store, "离子")
+        #expect(store.unsaved != nil)
+        desktop.offline = true
+        await store.sync(with: desktop)
+        #expect(store.unsaved != nil)
+        try FileManager.default.removeItem(at: folder)
+        store.jot("好了", pane: .source, page: 1, versionID: nil)
+        #expect(store.unsaved == nil)
+    }
+
+    @Test func 长度按码位截() {
+        let store = open()
+        let entry = mark(store, String(repeating: "e\u{301}", count: 3000))
+        #expect(entry.highlight!.text.unicodeScalars.count == 4000)
     }
 
     /// 随便来：随机划、写、删、断网、丢回音，最后连上，两边一样、写的字一个不少。
