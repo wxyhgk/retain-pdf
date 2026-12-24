@@ -99,4 +99,6 @@ npm --prefix contracts test
 npm --prefix contracts run build
 ```
 
+改了 schema 提交 `src/` 里生成的类型就行；`dist/` 不进 git（2026-12-24），`npm run build:web` 会先建它。
+
 `src/ai-agents.ts`、`src/ask-conversations.ts`、`src/ask-threads.ts`、`src/auth-session.ts`、`src/credentials.ts`、`src/glossaries.ts`、`src/job-status.ts`、`src/job-events.ts`、`src/job-actions.ts`、`src/job-reports.ts`、`src/library-books.ts`、`src/library-documents.ts`、`src/ocr-providers.ts`、`src/platform-settings.ts`、`src/provider-error-codes.ts`、`src/provider-probes.ts`、`src/reader-data.ts`、`src/translation-providers.ts`、`src/translation-revisions.ts` 与 `src/uploads.ts` 由固定版本的 `json-schema-to-typescript` 生成并入库，禁止手改。`src/create-job.ts` 与 `src/create-job-fields.ts` 同理。`generate:check` 阻止生成漂移；测试还会锁定 `job-status` 与 `library-books` 重复 Job definitions 的结构一致性，以及 `job-actions`、`job-reports` 抄自 `job-status` 和两者共用的定义的结构一致性（`tests/job-shared-definitions-parity.test.mjs`）。`frontend/packages/domain` 保留的是归一化模型，不应替代 wire DTO。

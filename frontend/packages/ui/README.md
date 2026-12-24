@@ -56,4 +56,4 @@ npm --prefix frontend/packages/ui run typecheck
 npm --prefix frontend/packages/ui run build
 ```
 
-web 的 `npm run build` 会先构建这个包（`dist/` 提交进仓库）。测试在 `frontend/web/tests/shared/ui-primitives.test.mjs`。
+web 的 `npm run build` 会先构建这个包（`dist/` 不进 git）。测试在 `frontend/web/tests/shared/ui-primitives.test.mjs`。

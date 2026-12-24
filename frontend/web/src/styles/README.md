@@ -8,9 +8,9 @@
 | `detail.html` | `entries/detail.css` | `frontend/web/src/styles/**` | `dist/css/detail.css` |
 | `reader.html` | `entries/reader.css` | `frontend/packages/reader/styles/entry.css` | `dist/css/reader.css` |
 
-`styles.css` 是 `home.css` 的兼容副本；HTML 已直接引用 `dist/css/*`。
+HTML 直接引用 `dist/css/*`（以前另有一份 `home.css` 的兼容副本 `styles.css`，2026-12-24 删了）。
 
-当前构建不包含 `reader-legacy.css`，Reader 也不再支持 `?engine=legacy`。仓库中若仍存在旧的 `dist/css/reader-legacy.css`，它只是历史产物，不是 `build:css` 的输出或运行时依赖。
+当前构建不包含 `reader-legacy.css`，Reader 也不再支持 `?engine=legacy`。
 
 ## 目录
 
@@ -100,7 +100,7 @@ home / detail / reader 三份编译结果：
    - 详情：详情壳、事件、产物和模态框；
    - Reader：由 `frontend/packages/reader/styles/entry.css` 统一装配。
 2. Web 跨页基础能力放在 `core/`、tokens/base、通用 components 或 `dialog-shell.css`。
-3. 不要把全站 import 重新塞回 `src/input.css` 或兼容 `styles.css`。
+3. 不要把全站 import 重新塞回 `src/input.css` 。
 4. 新样式先判断页面/包归属，再确认它被正确 entry 引入。
 5. 页面选择器与 import 边界由 `tests/architecture/css-page-namespace.test.mjs` 等门禁检查。
 6. 弹窗与非模态浮层的外层样式只写在 `dialog-shell.css` 的 `app-dialog-*`、`app-confirm-*`、`app-floating-*` 契约中；页面文件只能覆盖业务内容布局，不得另造遮罩、纸面、圆角、关闭按钮或层级。
