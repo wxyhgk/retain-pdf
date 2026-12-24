@@ -71,7 +71,10 @@ pub async fn delete_conversation_route(
     State(state): State<AppState>,
     ApiPath(conversation_id): ApiPath<String>,
 ) -> Reply<AskConversationDeleteResultView> {
-    Ok(ok_json(run_library_blocking(&state, move |library| delete_ask_conversation_view(library, &conversation_id)).await?))
+    let deleted = run_library_blocking(&state, move |library| delete_ask_conversation_view(library, &conversation_id)).await?;
+    // 它和它的副对话要是开着问答会话，一起关掉
+    state.ask_sessions.close_deleted().await;
+    Ok(ok_json(deleted))
 }
 
 pub async fn close_conversation_route(

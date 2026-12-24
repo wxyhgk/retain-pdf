@@ -123,6 +123,7 @@ async fn serve_with_shutdown(
         crate::services::providers::spawn_subscription_settler(state.db.as_ref().clone(), state.config.data_root.clone());
     }
 
+    let ask_sessions = state.ask_sessions.clone();
     let sync_service = state.sync.clone();
     let backup_service = state.backup.clone();
     let app = build_app(state.clone());
@@ -157,6 +158,14 @@ async fn serve_with_shutdown(
     // 数据库每天自动备份一份(间隔见平台包 retainpdf-platform 的 backup)。
     let _backup_handle = backup_service.spawn_loop(shutdown_rx_watch.clone());
 
+    // 问答会话：信号一到就收（在答的标 interrupted 存好、agent 进程树结束），事件流跟着结束，不占停机的宽限。
+    let mut ask_sessions_stop = shutdown_rx_watch.clone();
+    let ask_sessions_handle = tokio::spawn(async move {
+        if ask_sessions_stop.wait_for(|stopping| *stopping).await.is_ok() {
+            ask_sessions.shutdown().await;
+        }
+    });
+
     let mut drain_rx = shutdown_rx_watch.clone();
     // 自己收连接，不用 `axum::serve`：请求头迟迟收不完的连接要到点断开（见 `http_server.rs`）。
     let full_server = serve(listener, app, HEADER_READ_TIMEOUT, shutdown_rx_watch.clone());
@@ -190,6 +199,10 @@ async fn serve_with_shutdown(
     };
     if let Some(home) = runtime_record {
         let _ = home.clear_backend_runtime(std::process::id());
+    }
+    // 服务出错退出时没有停机信号，那个任务不会自己结束，不等它
+    if served.is_ok() {
+        let _ = ask_sessions_handle.await;
     }
     served?;
     if let Some(handle) = jobsd_supervisor_handle {

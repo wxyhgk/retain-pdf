@@ -19,6 +19,7 @@ const generatedSettings = Object.fromEntries(
 const RAW_SCHEMA_EXPORTS = [
   "./ai-agents.v1.schema.json",
   "./ask-conversations.v1.schema.json",
+  "./ask-sessions.v1.schema.json",
   "./ask-threads.v1.schema.json",
   "./auth-session.v1.schema.json",
   "./create-job.v1.schema.json",
@@ -56,6 +57,7 @@ test("package exposes only explicit DTO and raw schema subpaths", () => {
       "./create-job-fields",
       "./ai-agents",
       "./ask-conversations",
+      "./ask-sessions",
       "./ask-threads",
       "./uploads",
       "./auth-session",

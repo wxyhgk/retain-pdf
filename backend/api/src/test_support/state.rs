@@ -25,7 +25,10 @@ pub(crate) fn assemble_app_state(config: Arc<AppConfig>) -> AppState {
         db.clone(),
         config.data_root.clone(),
     ));
+    let control_sessions = crate::services::providers::ControlSessions::new();
+    let issued_agent_key = Arc::new(crate::config::IssuedAgentKey::disabled());
     AppState {
+        ask_sessions: crate::app::build_ask_sessions(&config, &db, &issued_agent_key, &control_sessions),
         accounts: Arc::new(crate::services::accounts::AccountsService::new(
             db.clone(),
             config.accounts.clone(),
@@ -48,8 +51,8 @@ pub(crate) fn assemble_app_state(config: Arc<AppConfig>) -> AppState {
         db,
         download_generation: Arc::default(),
         reader_layout_backfill: Arc::default(),
-        control_sessions: crate::services::providers::ControlSessions::new(),
-        issued_agent_key: Arc::new(crate::config::IssuedAgentKey::disabled()),
+        control_sessions,
+        issued_agent_key,
         // 测试不读开发者自己的 ~/.retainpdf
         agent_limits: crate::app::AgentLimits::Fixed {
             daily_pages: crate::app::DEFAULT_AGENT_DAILY_PAGES,

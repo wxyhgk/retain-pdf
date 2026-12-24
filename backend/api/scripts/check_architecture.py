@@ -212,6 +212,11 @@ ROUTE_SERVICE_IMPORT_ALLOWLIST = {
     Path("src/routes/ask_conversations.rs"): (
         "crate::services::library",
     ),
+    # 后端托管的问答会话（2026-12-24）：会话在 providers 的 acp::live，提问的校验在书库的 ask_live
+    Path("src/routes/ask_sessions.rs"): (
+        "crate::services::library",
+        "crate::services::providers",
+    ),
     # 阅读页选中高亮（2026-12-03）
     Path("src/routes/highlights.rs"): (
         "crate::services::library",

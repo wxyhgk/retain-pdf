@@ -74,7 +74,12 @@ pub mod api {
         ListAskMessagesQuery, PatchAskConversationInput, PatchAskMemoryInput, AskConversationMessageInput, AskSelectionInput,
         AskSettingsRecord, PatchAskSettingsInput, AskCompactionListView, AskCompactionPointView, AskCompactionRecord, SupersedeAskMessagesView,
         AskModelConnectionInput, CreateAskCompactionInput, CreateAskCompactionView,
+        AnswerAskRequestInput, AskPromptInput, OpenAskSessionInput, ResumeAskSessionInput, SetAskConfigInput,
     };
     pub use retainpdf_platform::{BackupItemView, BackupRestoreView, BackupStatusView};
+    pub use retainpdf_providers::{
+        AskEventsQuery, AskSessionCancelView, AskSessionClosedView, AskSessionConfigView, AskSessionListView, AskSessionSnapshot, PromptAccepted,
+        RequestResolution,
+    };
     pub use retainpdf_providers::{ProviderErrorCatalogueView, ProviderErrorCodesQuery};
 }

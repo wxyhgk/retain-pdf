@@ -25,6 +25,8 @@ mod artifacts;
 mod ask_compactions;
 #[path = "db/ask_conversations.rs"]
 mod ask_conversations;
+#[path = "db/ask_live.rs"]
+mod ask_live;
 #[path = "db/ask_memories.rs"]
 mod ask_memories;
 #[path = "db/ask_threads.rs"]
@@ -104,6 +106,7 @@ pub use ask_conversations::{
     AskConversationChanges, AskConversationDeleted, AskConversationFilter, AskConversationMessageRecord, AskConversationRecord, AskConversationUpdated,
     AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, NewAskConversationMessage, NewAskSideConversation,
 };
+pub use ask_live::{AskAgentProcessRecord, AskAgentSessionRecord, AskAnswerSave, AskTurnBegun};
 pub use ask_memories::{AskMemoryCreated, AskMemoryFilter, AskMemoryRecord, AskSettingsRecord, NewAskMemory};
 pub use ask_threads::{
     AskAnchorRecord, AskMessageRecord, AskPoint, AskThreadChanges, AskThreadCreated, AskThreadRecord, NewAskThread,

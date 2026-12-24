@@ -23,6 +23,64 @@
 前端可以做（`frontend/web/src/features/backup/ui/BackupPanel.tsx`）：以前不看 `restoreBackupApi` 的返回，现在
 `damaged_database` 有值时显示「原来的数据库已损坏，文件留在 …」，`sync_reset` 为 `true` 时提醒去检查同步设置再打开。
 
+## 阅读页提问换成后端托管的会话（feat/ask-live-sessions）
+
+2026-12-24，只增不改：新接口 `/api/v1/ai/ask-sessions`，契约 `ask-sessions.v1`（`@retainpdf/contracts/ask-sessions`），接口说明
+[后端托管的问答会话](../../api/16-AI/04-后端托管的问答会话.md)。旧的 WebSocket 桥和 `POST …/messages` 照旧能用，**前端不换也不受影响**。换过来得到的：
+关页、刷新、断网 agent 照样答完；几个窗口能同时看、都能操作；停止一定停得下来；没存上的回答没有了。
+
+ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packages/ask/src/acp/socket.ts` 最后可以删。
+
+### 旧写法 → 新写法
+
+| 文件 | 现在 | 换成 |
+|---|---|---|
+| `frontend/web/src/features/reader/domain/ask-port.ts` 的 `openSession` | 拼 `ws://…/ai/agents/{id}/acp?api_key&model&…`，`openAcpWebSocketSession` | `POST /ai/ask-sessions` `{conversation_id, agent_id, job_id, connection}`，回快照。`connection` 就是现在拼进查询串的 `model`、`base_url`、`api_protocol`、`thinking`、`credential_ref`（`ensureAskCredential` 照用）。`conversation_id` 必填 |
+| 同上，`reopenOnConfigChange`、换 agent 关掉重开 | 关 WebSocket 再开一个 | 同一个 `POST` 带 `switch: true`；正在答 `409 ask_session_busy` |
+| `packages/ask/src/acp/socket.ts` 的 `initialize`、`session/new`、`capabilities` | 前端握手，看 `_meta.retainpdf` 决定带不带出处那段字、前文 | 不用握手。出处那段字（`context.preamble`）总是放进 `preamble`，结构化的放 `meta`，后端按 agent 认不认挑一个 |
+| `packages/ask/src/acp/adapter.ts` 的 `run` | `session.prompt(blocks, meta)`，等它返回 | `POST …/prompts` `{client_message_id, text, blocks, preamble, meta, document_id, selection, extra_selections, edited_from}`，回 `202`；内容从事件来，`turn_finished` 是答完 |
+| `adapter.ts` 的 `conversationPreamble` / `historyText`、`sentHistory`、`sessionSeen`、`renew()` | 新会话第一问前面拼前文；压缩、改问以后重开会话 | 删掉，都不用管：后端自己判断接着用还是新开、带前文 |
+| `adapter.ts` 的 `imageBlocks` | `{type: "image", mimeType, data}` | `{type: "image", mime_type, data}` |
+| `ask-conversations-port.ts` 答完 `POST …/messages` | 前端存一问一答 | **不要再存**（会存两份）。后端已经存好：编号在 `turn.user_message_id`、`turn.answer_message_id` |
+| 追加返回的 `compaction_due` | 是 `true` 就 `POST …/compactions` | 看 `notices` 里有没有 `code: "compaction_due"` |
+| `packages/ask/src/acp/parts.ts` 的 `applySessionUpdate` | 从 ACP 更新拼一轮 | 按事件拼（下表）；块的样子后端已经整理好 |
+| `packages/ask/src/acp/permissions.ts` | 按 `toolCallId` 记着 `resolve` 回调 | `requests` 列表；点了 `POST …/requests/{request_id}` `{option_id, client_id}`，反问 `{action, content}`。`409 ask_request_already_answered` 不是错：别的窗口先答了，照 `details.resolution` 画 |
+| `session.cancel()` | `session/cancel` | `POST …/cancel`；`turn.phase` 是 `cancelling` 时按钮写「正在停」，最多 10 秒 |
+| `setConfigOption` | `session/set_config_option` | `POST …/config` `{config_id, value}`，回整份设置项（`current_value`；分组已摊平，每个选项带 `group`） |
+| `packages/ask/src/acp/errors.ts` 的 `describeAcpError` | 从 JSON-RPC 错误、关闭原因里挖 | `turn.error` `{reason, message}`，`message` 直接显示，按 `reason` 给下一步（没登录 → 怎么登录……，对照表在接口说明里） |
+
+### 事件怎么处理
+
+订阅用 `fetch` 读流（要带 `X-API-Key` 请求头，`EventSource` 带不了；`packages/api` 里边翻边看的流已经是这么读的）。先画快照，再从快照的 `seq` 订阅；
+断了带最后的 `seq` 重连；收到 `reset` 重取快照；`404` 就重新 `POST /ai/ask-sessions`。状态只由快照和事件来，按钮点了不要自己先改。
+
+| 事件 | 对应现在的 |
+|---|---|
+| `turn_started` | 新的一问一答出现在对话里（别的窗口问的也会来）；`turn.client_message_id` 认自己发的 |
+| `turn_phase` | 等回答时的提示：`starting` = 现在的 `connecting`，`asking` 照旧，`cancelling` 是新的 |
+| `block_added` / `block_delta` / `block_updated` | `parts`：`text` → `text`；`thought` → `reasoning`（`started_at`、`ended_at` 换成 `timing`）；`tool_call` → `tool-call`（`tool_call_id`、`name` → `toolName`、`input` → `args`、`output` → `result`、`content` 里的 `text` 拼成 `artifact.output`、`diff` → `artifact.diffs`（`old_text` / `new_text`）、`memory` → `artifact.memory`、`locations`）；`plan`、`subagent` → 两个 `data` 部件 |
+| `usage_updated` | `turn.usage`：键就是 `AskUsage` 的键，结束时另有 `elapsedMs`、`firstTokenMs`、`thoughtMs`（和 `storedUsage` 存的一样）；出字速度要的话前端按收到的字自己算 |
+| `context_updated` | 上下文百分比（整个会话的） |
+| `request_opened` / `request_resolved` | `PermissionStore` 的加、删 |
+| `queue_changed` | 新的：排队的几问；`paused` 时给「接着发」（`POST …/resume`）和一条条「撤回」 |
+| `config_changed` | `onConfig` |
+| `turn_finished` | 一轮结束，刷新消息列表、书上的「?」；`status` 不是 `complete` 时照 `error` 画 |
+| `agent_blocked` | 新的：agent 连着退出，给「重试」（`POST …/resume`） |
+| `notice` | 新的：一行小字，照 `message` 显示；`compaction_due` 不显示、去压缩 |
+| `closed` | 会话没了：下次提问前重新打开 |
+
+### 顺带的
+
+- 消息（`AskConversationMessageRecord`，`ask-conversations.v1`）多了 `status`、`blocks`、`error`（契约里不是必填，旧的造数据不用改）。历史消息有 `blocks`
+  就能把工具卡片、计划原样画出来，不再只剩正文和思考；`status` 不是 `complete` 的标一下「没答完」。`streaming` 的是正在答的，别当历史画两遍。
+- `retainpdf-pi` 没有 `memory` 块，「已记住」照旧答完后查 `GET /ai/memories?source_conversation_id=…&created_after=<turn.started_at>`。
+- 改后重问：先 `POST …/messages/{id}/supersede`（正在答先停掉），再提问带 `edited_from`。
+- 打开窗口时设置项给上次记下的；**从没用过这个 agent 时是空的**，第一问起了 agent 才有（现在的 `prepare()` 会提前起 agent，新接口不起）。
+- 契约里没写 `client_name`（单加会让 `generate-client.mjs --check` 红）：前端接时起名，和生成的请求函数同一次合并进来。登记表里的 `by(none)` 也一起改成 `by(web)`。
+- 演示模式的假 agent 照旧在前端，要么也按快照加事件写一份，要么留着旧端口。
+
+---
+
 ## RetainPDF 订阅：订阅任务（feat/subscription-jobs）
 
 2026-12-04，只增不改，见 [RetainPDF 订阅](../../api/17-订阅/01-订阅账号.md#选订阅提交任务)。契约 `create-job.v1`（`library-documents.v1` 抄的那份同步改了）的

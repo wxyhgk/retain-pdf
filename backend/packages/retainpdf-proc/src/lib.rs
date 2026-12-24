@@ -27,12 +27,14 @@ use tokio::time::{sleep, timeout, Duration};
 mod identity;
 mod open_files;
 mod supervisor_watch;
+mod tree;
 pub use identity::{identity_matches, process_identity, process_start, ProcessStart};
 pub use open_files::raise_open_file_limit;
 pub use supervisor_watch::{
     mark_supervised_child, supervisor_pid_from_env, wait_for_supervisor_exit, SUPERVISOR_PID_ENV,
     SUPERVISOR_WATCH_INTERVAL,
 };
+pub use tree::ProcessTree;
 
 #[cfg(unix)]
 pub fn configure_child_process(command: &mut Command) {

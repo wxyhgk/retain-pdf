@@ -3,7 +3,7 @@
 # cli 命令行 / ops 运维调试 / multiuser 只有已停的多用户版 / agent AI 专用密钥能调 / none 还没有调用方）。
 # 由 src/api_tests/route_manifest.rs 从接口登记表生成，不要手改：
 #   UPDATE_ROUTES=1 cargo test -p retainpdf-api --lib route_manifest
-# 143 条路径，182 个接口
+# 152 条路径，193 个接口
 GET    /api/v1/account/pages  signed  accounts  by multiuser
 GET    /api/v1/admin/invites  admin  accounts  by multiuser
 POST   /api/v1/admin/invites  admin  accounts  by multiuser
@@ -40,6 +40,17 @@ GET    /api/v1/ai/ask-conversations/:conversation_id/messages  closed  library  
 POST   /api/v1/ai/ask-conversations/:conversation_id/messages  closed  library  by none
 POST   /api/v1/ai/ask-conversations/:conversation_id/messages/:message_id/supersede  closed  library  by none
 POST   /api/v1/ai/ask-conversations/main  closed  library  by none
+GET    /api/v1/ai/ask-sessions  closed  providers  by none
+POST   /api/v1/ai/ask-sessions  closed  providers  by none
+DELETE /api/v1/ai/ask-sessions/:session_id  closed  providers  by none
+GET    /api/v1/ai/ask-sessions/:session_id  closed  providers  by none
+POST   /api/v1/ai/ask-sessions/:session_id/cancel  closed  providers  by none
+POST   /api/v1/ai/ask-sessions/:session_id/config  closed  providers  by none
+GET    /api/v1/ai/ask-sessions/:session_id/events  closed  providers  by none
+POST   /api/v1/ai/ask-sessions/:session_id/prompts  closed  providers  by none
+DELETE /api/v1/ai/ask-sessions/:session_id/prompts/:prompt_id  closed  providers  by none
+POST   /api/v1/ai/ask-sessions/:session_id/requests/:request_id  closed  providers  by none
+POST   /api/v1/ai/ask-sessions/:session_id/resume  closed  providers  by none
 GET    /api/v1/ai/ask-settings  closed  library  by agent
 PATCH  /api/v1/ai/ask-settings  closed  library  by none
 POST   /api/v1/ai/control/invoke  closed  library  by agent
