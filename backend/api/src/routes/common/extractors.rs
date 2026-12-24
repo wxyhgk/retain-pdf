@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use axum::body::Bytes;
 use axum::extract::multipart::{Field, MultipartError, MultipartRejection};
-use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
+use axum::extract::rejection::{BytesRejection, JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{FromRequest, FromRequestParts, Json, Multipart, Path, Query, Request};
 use axum::http::{request::Parts, StatusCode};
 use serde::de::DeserializeOwned;
@@ -24,6 +24,10 @@ pub struct ApiQuery<T>(pub T);
 /// Path-parameter extractor whose failures use the public API error envelope.
 #[derive(Debug)]
 pub struct ApiPath<T>(pub T);
+
+/// 原始请求体。读不了（多半是超过大小上限）时回统一信封，不是 axum 的纯文本（2026-12-24）。
+#[derive(Debug)]
+pub struct ApiBytes(pub Bytes);
 
 /// Multipart extractor whose initial boundary rejection uses the public API error envelope.
 #[derive(Debug)]
@@ -106,6 +110,21 @@ where
 }
 
 #[axum::async_trait]
+impl<S> FromRequest<S> for ApiBytes
+where
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        Bytes::from_request(req, state)
+            .await
+            .map(Self)
+            .map_err(safe_bytes_rejection)
+    }
+}
+
+#[axum::async_trait]
 impl<S> FromRequest<S> for ApiMultipart
 where
     S: Send + Sync,
@@ -134,15 +153,17 @@ fn safe_json_rejection(rejection: JsonRejection) -> AppError {
         JsonRejection::MissingJsonContentType(_) => {
             AppError::unsupported_media_type("expected an application/json request body")
         }
-        JsonRejection::BytesRejection(rejection)
-            if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE =>
-        {
-            AppError::payload_too_large("request body is too large")
-        }
-        JsonRejection::BytesRejection(_) => {
-            AppError::bad_request("unable to read JSON request body")
-        }
+        JsonRejection::BytesRejection(rejection) => safe_bytes_rejection(rejection),
         _ => AppError::bad_request("invalid JSON request body"),
+    }
+}
+
+/// 请求体没读下来：超过大小上限 413，其余（客户端中途断开……）400。
+pub fn safe_bytes_rejection(rejection: BytesRejection) -> AppError {
+    if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        AppError::payload_too_large("request body is too large")
+    } else {
+        AppError::bad_request("unable to read JSON request body")
     }
 }
 

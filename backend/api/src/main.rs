@@ -14,6 +14,7 @@ fn main() -> anyhow::Result<()> {
     if let Err(error) = retainpdf_proc::kill_descendants_on_exit() {
         tracing::warn!("could not tie worker processes to this process's lifetime: {error}");
     }
+    raise_open_file_limit();
     let config = AppConfig::from_env()?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -24,6 +25,19 @@ fn main() -> anyhow::Result<()> {
     runtime.shutdown_timeout(Duration::from_secs(1));
     stop_owned_workers_after_shutdown(&config);
     served
+}
+
+/// 一条连接占一个文件描述符，数据库、上传、worker 的管道也要用。macOS 从图形界面起的进程软上限默认只有 256，
+/// 开着几个阅读页的进度流再来一批连接就不够了。
+const OPEN_FILES_TARGET: u64 = 10_240;
+
+/// 提高打开文件数的软上限，不超过硬上限。提不上去只记日志，照常起。
+fn raise_open_file_limit() {
+    match retainpdf_proc::raise_open_file_limit(OPEN_FILES_TARGET) {
+        Ok(Some((from, to))) => tracing::info!("raised the open file limit from {from} to {to}"),
+        Ok(None) => {}
+        Err(error) => tracing::warn!("could not raise the open file limit: {error}"),
+    }
 }
 
 /// 默认日志过滤。日志目标是写日志那段代码所在的 crate 名，rust_api 是 main.rs 自己。

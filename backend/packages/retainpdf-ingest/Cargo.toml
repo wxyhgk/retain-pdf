@@ -13,6 +13,7 @@ retainpdf-accounts = { path = "../retainpdf-accounts" }
 retainpdf-api-base = { path = "../retainpdf-api-base" }
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
+anyhow = "1"
 fastrand = "2"
 lopdf = "0.32"
 serde = { version = "1", features = ["derive"] }

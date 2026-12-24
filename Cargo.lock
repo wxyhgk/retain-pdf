@@ -1578,6 +1578,8 @@ dependencies = [
  "flate2",
  "futures-util",
  "httpdate",
+ "hyper",
+ "hyper-util",
  "libc",
  "lopdf",
  "regex",
@@ -1744,6 +1746,7 @@ dependencies = [
 name = "retainpdf-ingest"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "fastrand",
  "lopdf",
  "retainpdf-accounts",
@@ -2495,6 +2498,7 @@ dependencies = [
  "bitflags",
  "bytes",
  "futures-core",
+ "futures-util",
  "http",
  "http-body",
  "http-body-util",

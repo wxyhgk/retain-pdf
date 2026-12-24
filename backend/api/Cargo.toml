@@ -29,7 +29,10 @@ retainpdf-proc = { path = "../packages/retainpdf-proc" }
 axum = { version = "0.7", features = ["multipart", "macros", "ws"] }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["io"] }
-tower-http = { version = "0.5", features = ["compression-gzip", "cors", "trace"] }
+# 自己收连接（`app/http_server.rs`）：axum 0.7 的 serve 设不了读请求头的时限。版本跟着 axum 用的走。
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
+tower-http = { version = "0.5", features = ["catch-panic", "compression-gzip", "cors", "trace"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream", "multipart"] }

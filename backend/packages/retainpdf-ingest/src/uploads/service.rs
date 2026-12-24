@@ -182,7 +182,10 @@ impl UploadService {
                 tokio::task::spawn_blocking(move || {
                     let _repair = repair;
                     let mut prepared = prepared;
-                    repair_pdf_with_pymupdf(&prepared.path, &python_bin)?;
+                    repair_pdf_with_pymupdf(&prepared.path, &python_bin).map_err(|error| match error {
+                        UploadError::BadRequest(_) if prepared.no_pages => UploadError::no_usable_pages(),
+                        other => other,
+                    })?;
                     prepared.page_count = Some(
                         load_pdf_page_count(&prepared.path)
                             .map_err(|_| UploadError::bad_request("invalid pdf after repair"))?,

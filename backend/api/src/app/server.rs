@@ -6,6 +6,7 @@ use anyhow::Result;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
+use super::http_server::{serve, HEADER_READ_TIMEOUT};
 use super::jobs::{
     acquire_owned_runtime_lock, resume_requeued_pipeline_jobs, start_driverless_sweeper,
 };
@@ -142,15 +143,12 @@ async fn serve_with_shutdown(
     let simple_listener = tokio::net::TcpListener::bind(simple_addr).await?;
     let runtime_record = write_runtime_record(&config, listener.local_addr()?);
 
-    let shutdown_signal = Arc::new(tokio::sync::Notify::new());
-    let shutdown_waiter = shutdown_signal.clone();
-    // watch 通道给长生命周期后台任务（同步、备份、jobsd 监督）：Notify 的一次性
-    // notify_waiters 可能在任务未处于 await 时错过，watch 不会。
+    // 停机信号用 watch 通道：两个端口的收连接循环、每个连接、长生命周期后台任务（同步、备份、jobsd 监督）都看它。
+    // Notify 的一次性 notify_waiters 可能在任务未处于 await 时错过，watch 不会。
     let (shutdown_tx_watch, shutdown_rx_watch) = tokio::sync::watch::channel(false);
     tokio::spawn(async move {
         shutdown.await;
         let _ = shutdown_tx_watch.send(true);
-        shutdown_waiter.notify_waiters();
     });
 
     // Phase 3（ADR-002）：RUST_API_JOBS_SUPERVISE=1 且 RUST_API_JOBS_MODE=remote 时壳监督 jobsd
@@ -160,18 +158,14 @@ async fn serve_with_shutdown(
     let _backup_handle = backup_service.spawn_loop(shutdown_rx_watch.clone());
 
     let mut drain_rx = shutdown_rx_watch.clone();
+    // 自己收连接，不用 `axum::serve`：请求头迟迟收不完的连接要到点断开（见 `http_server.rs`）。
+    let full_server = serve(listener, app, HEADER_READ_TIMEOUT, shutdown_rx_watch.clone());
+    let simple_server = serve(simple_listener, simple_app, HEADER_READ_TIMEOUT, shutdown_rx_watch.clone());
     let jobsd_supervisor_handle =
         crate::runtime::jobsd_supervisor::spawn_jobsd_supervisor(config.clone(), shutdown_rx_watch);
     if jobsd_supervisor_handle.is_some() {
         tracing::info!("jobsd_supervisor enabled: managing retain-jobsd lifecycle");
     }
-
-    let full_server = axum::serve(listener, app).with_graceful_shutdown({
-        let shutdown_signal = shutdown_signal.clone();
-        async move { shutdown_signal.notified().await }
-    });
-    let simple_server = axum::serve(simple_listener, simple_app)
-        .with_graceful_shutdown(async move { shutdown_signal.notified().await });
 
     // 优雅停机会等每一条还开着的连接：进度流（SSE）只在客户端断开时才结束，页面开着就一直等，
     // `docker stop` 等满 10 秒直接 SIGKILL，监督的子进程来不及收尾。所以收到信号以后最多再等
