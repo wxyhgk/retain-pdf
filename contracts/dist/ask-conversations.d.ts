@@ -336,6 +336,21 @@ export interface AskConversationMessageRecord {
      * 2026-11-27（v46）：一问带的另外几处出处（整理过的，按顺序），书页上每处也画「?」；第一处在 selection。没有是空数组（老消息、回答）。后端总是带上；契约里没列为必填。
      */
     extra_selections?: AskSelectionRecord[];
+    /**
+     * 2026-12-24（v51）：写完没有。streaming 正在答（后端托管的会话边答边存，还不是定稿）；cancelled 停掉的；failed 出错；interrupted 后端停了，答到一半；别的（问、以前的消息、前端自己追加的）都是 complete。后端总是带上；契约里没列为必填。
+     */
+    status?: "streaming" | "complete" | "cancelled" | "failed" | "interrupted";
+    /**
+     * 2026-12-24（v51）：回答的内容按出现的顺序（正文、思考、工具调用、计划、子 agent），每块是 ask-sessions.v1 的 AskBlock；text、thought 是从里面拼出来的。以前的消息、问是 null。后端总是带上；契约里没列为必填。
+     */
+    blocks?: {}[] | null;
+    /**
+     * 2026-12-24（v51）：没答完的原因（ask-sessions.v1 的 AskTurnError）；没有 null。后端总是带上；契约里没列为必填。
+     */
+    error?: {
+        reason: string;
+        message: string;
+    } | null;
 }
 /**
  * 结构化出处（返回里的）：整理过的，只有有值的键（document_id、job_id、translation_version、pane、selected_text、section、source_text、translated_text、prefix、suffix 没有就不出现）。

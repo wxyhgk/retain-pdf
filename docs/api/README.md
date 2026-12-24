@@ -77,6 +77,7 @@
 - [多用户模式](15-多用户/01-多用户.md)：网站账号能访问什么、页数额度、管理后台、平台设置（商业版已停，代码留着）
 - [阅读页提问](16-AI/01-阅读页提问.md)：`/ai/agents` 列 agent、`/ai/agents/{id}/acp` 的 ACP 桥（WebSocket），契约 `ai-agents.v1`；问答记录 `/documents/{document_id}/ask-threads`，契约 `ask-threads.v1`（2026-11-26 起只读保留）
 - [主对话和记忆](16-AI/02-主对话和记忆.md)：`/ai/ask-conversations` 全局主对话、副对话、只追加的消息（每条带书和结构化出处）、开新会话的上下文；`/ai/memories` 记忆；契约 `ask-conversations.v1`（2026-11-26）
+- [后端托管的问答会话](16-AI/04-后端托管的问答会话.md)：`/ai/ask-sessions` 后端自己当 ACP 客户端，网页随时能断能接、能开几个窗口（快照 + SSE 事件流、排队、权限请求）；契约 `ask-sessions.v1`（2026-12-24，前端还没接）
 - [AI 控制树](16-AI/03-AI控制树.md)：`/ai/control/{tools,list,read,write,invoke}`，三类 agent 共用的工具（读书、记忆、改译文），要带 ACP 桥给的控制会话令牌；改译文默认经桥问用户（2026-11-29）
 - [RetainPDF 订阅：账号](17-订阅/01-订阅账号.md)：`/subscription` 激活这台设备、查档位和剩余页额度、本机解绑，契约 `subscription.v1`（2026-12-04；选订阅提交翻译后面加）
 - [服务商密钥校验的细节](08-调试诊断/05-服务商校验.md)：请求体、各家 `status` 取值；契约 `provider-probes.v1`

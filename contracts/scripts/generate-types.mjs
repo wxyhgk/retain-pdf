@@ -98,6 +98,11 @@ const TARGETS = [
     rootName: "AskConversationsSchema",
   },
   {
+    input: "ask-sessions.v1.schema.json",
+    output: "src/ask-sessions.ts",
+    rootName: "AskSessionsSchema",
+  },
+  {
     input: "ask-threads.v1.schema.json",
     output: "src/ask-threads.ts",
     rootName: "AskThreadsSchema",

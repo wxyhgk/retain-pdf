@@ -2,6 +2,7 @@ mod acp_bridge;
 mod accounts;
 mod ai_control;
 mod ask_conversations;
+mod ask_sessions;
 mod ask_threads;
 mod agent_key;
 mod admin_platform;

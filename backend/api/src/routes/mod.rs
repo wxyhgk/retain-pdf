@@ -2,6 +2,7 @@ pub mod ai;
 pub mod accounts;
 pub mod ai_control;
 pub mod ask_conversations;
+pub mod ask_sessions;
 pub mod ask_threads;
 pub mod admin_invites;
 pub mod admin_platform;
