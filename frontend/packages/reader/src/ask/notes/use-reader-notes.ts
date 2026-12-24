@@ -76,10 +76,11 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
 
   /** 改正文，不动开着哪张卡片（批注面板里就地改）。 */
   const updateBody = useCallback(async (noteId: string, body: string) => {
-    if (!port) return;
+    if (!port) return null;
     setError("");
     const note = await port.update(documentId, noteId, { body }).catch(fail);
     if (book.current === documentId) setNotes((current) => sortNotes(current.map((entry) => (entry.id === note.id ? note : entry))));
+    return note;
   }, [port, documentId]);
 
   const save = useCallback(async (noteId: string, body: string) => {

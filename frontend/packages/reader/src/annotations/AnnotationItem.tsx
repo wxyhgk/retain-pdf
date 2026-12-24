@@ -31,13 +31,15 @@ export type AnnotationItemProps = {
   editing: boolean;
   canWrite: boolean;
   setEditing: ReaderAnnotationsState["setEditing"];
-  onSave: ReaderAnnotationsState["saveBody"];
+  saver: ReaderAnnotationsState["saver"];
+  /** 笔记没读出来：不知道原来写没写过，先不让写。 */
+  notesReady: boolean;
   onRemove: (entry: ReaderAnnotation) => void;
   onJump: (entry: ReaderAnnotation) => void;
   bridge: ReaderAnnotationsState["bridge"];
 };
 
-export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, active, editing, canWrite, setEditing, onSave, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
+export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, active, editing, canWrite, setEditing, saver, notesReady, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -48,7 +50,9 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, a
   const pane = entry.pane === "translated" ? (madeOn && versionId && madeOn !== versionId ? "另一版译文" : "译文") : "";
   const where = [pane, entry.favorite ? "收藏" : ""].filter(Boolean).join(" · ");
   // 收藏是以前存在这台电脑上的，没有地方写批注。
-  const writable = canWrite && !entry.favorite;
+  const writable = canWrite && notesReady && !entry.favorite;
+  // 没存成的那条一直开着，字和原因都在。
+  const writing = editing || Boolean(saver.failures[entry.key]);
   const edit = () => { if (writable) setEditing(entry.key); };
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   return (
@@ -58,8 +62,8 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, a
           <span>{entry.quote}</span>
         </Button>
       ) : null}
-      {editing ? (
-        <AnnotationEditor entry={entry} onSave={onSave} onDone={(key) => setEditing((current) => (current === key ? null : current))} />
+      {writing ? (
+        <AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={editing} onDone={(key) => setEditing((current) => (current === key ? null : current))} />
       ) : entry.body ? (
         <div
           className="reader-annotation-body"
@@ -72,7 +76,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, a
           <LazyNoteBody body={entry.body} onCite={(ref) => bridge.current.openCitation?.(ref)} />
         </div>
       ) : null}
-      {editing ? null : (
+      {writing ? null : (
         <div className="reader-annotation-foot">
           {where ? <span className="reader-annotation-pane">{where}</span> : null}
           <span className="reader-annotation-actions">
@@ -80,7 +84,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, a
               <Button className="reader-note-icon" aria-label="回到对话" title="回到对话：滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}><MessageSquareText {...ICON} aria-hidden /></Button>
             ) : null}
             {entry.favorite ? null : (
-              <Button className="reader-note-icon" disabled={!writable} aria-label={entry.body ? "改" : "写批注"} title={writable ? (entry.body ? "改" : "写批注") : "这里只能看，写不了批注"} onClick={edit}><PenLine {...ICON} aria-hidden /></Button>
+              <Button className="reader-note-icon" disabled={!writable} aria-label={entry.body ? "改" : "写批注"} title={writable ? (entry.body ? "改" : "写批注") : canWrite ? "笔记没读出来，写不了" : "这里只能看，写不了批注"} onClick={edit}><PenLine {...ICON} aria-hidden /></Button>
             )}
             <Button className="reader-note-icon" aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copyText(annotationText(entry)).then(setCopied)}><Copy {...ICON} aria-hidden /></Button>
             <Button className="reader-note-icon" aria-label="删除" title="删除" onClick={() => onRemove(entry)}><Trash2 {...ICON} aria-hidden /></Button>

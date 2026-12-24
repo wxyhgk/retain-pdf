@@ -10,6 +10,7 @@ import {
   groupByPage,
   noteAnchorOfHighlight,
 } from "../../../packages/reader/src/shared/content/reader-annotations.ts";
+import { forgetAnnotationDraftsInMemory } from "../../../packages/reader/src/annotations/annotation-drafts.ts";
 import { readerPanelWidth } from "../../../packages/reader/src/components/react-pdf/reader-dock-tabs.ts";
 import { mockReaderHighlights } from "../../src/platform/mock/reader-highlights.ts";
 import { mockReaderNotes } from "../../src/platform/mock/reader-notes.ts";
@@ -61,12 +62,13 @@ test("批注面板自己定宽度，不占半个屏幕；Markdown 照旧用分�
   assert.equal(readerPanelWidth("markdown"), 0);
 });
 
-async function withPanel(run, { highlights = mockReaderHighlights, notes = mockReaderNotes, documentId }) {
+async function withPanel(run, { highlights = mockReaderHighlights, notes = mockReaderNotes, documentId, stored = {} }) {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
   const keys = ["window", "document", "navigator", "localStorage", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "KeyboardEvent", "FocusEvent"];
   const previous = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
   const { getReaderAdapters, setReaderAdapters } = await import("../../../packages/reader/src/adapters.ts");
   const before = getReaderAdapters();
   try {
@@ -215,4 +217,154 @@ test("读不出来写原因、能重试，不说成「还没有」；没存成�
     assert.match(write.title, /只能看/);
     assert.equal(document.querySelector(".reader-annotation-composer"), null);
   }, { documentId, notes: null });
+});
+
+/** 能卡住、能弄坏的笔记端口。 */
+function touchyNotes() {
+  const gate = { hold: null, fail: "" };
+  const pass = async () => {
+    if (gate.hold) await gate.hold;
+    if (gate.fail) throw new Error(gate.fail);
+  };
+  const wrap = (name) => async (...args) => { await pass(); return mockReaderNotes[name](...args); };
+  return { gate, port: { ...mockReaderNotes, create: wrap("create"), update: wrap("update"), remove: wrap("remove") } };
+}
+const holdUp = (gate) => {
+  let release;
+  gate.hold = new Promise((resolve) => { release = () => { gate.hold = null; resolve(); }; });
+  return () => release();
+};
+const EDITOR = ".reader-annotation-editor textarea";
+const bodies = async (documentId) => (await mockReaderNotes.list(documentId)).map((entry) => entry.body).sort();
+
+test("存的当口接着写：不收起、后写的不丢；这时关面板也存成最后写的那一版，不多出一条", async () => {
+  const documentId = "ann-inflight";
+  await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "戊" });
+  const { gate, port } = touchyNotes();
+  await withPanel(async (ui) => {
+    await ui.click('[aria-label="写批注"]');
+    await ui.type(EDITOR, "先写");
+    const release = holdUp(gate);
+    await ui.press(EDITOR, "Enter", { metaKey: true });
+    await ui.type(EDITOR, "先写，再写");
+    release();
+    await ui.settle();
+    assert.equal(document.querySelector(EDITOR).value, "先写，再写", "编辑框收起了");
+    const again = holdUp(gate);
+    await ui.press(EDITOR, "Enter", { metaKey: true });
+    await ui.type(EDITOR, "先写，再写，最后写");
+    await ui.render(false);
+    again();
+    await ui.settle();
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["先写，再写，最后写"]);
+  }, { documentId, notes: port });
+});
+
+test("没存成就关了面板、换一条写：字还在那一条里，好了再存", async () => {
+  const documentId = "ann-keep";
+  await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "己" });
+  const { gate, port } = touchyNotes();
+  await withPanel(async (ui) => {
+    gate.fail = "连不上后端";
+    await ui.click('[aria-label="写批注"]');
+    await ui.type(EDITOR, "别丢");
+    await ui.render(false);
+    await ui.settle();
+    await ui.render(true);
+    assert.equal(document.querySelector(EDITOR)?.value, "别丢");
+    assert.match(document.querySelector(".reader-annotation-editor").textContent, /没存成：连不上后端/);
+    gate.fail = "";
+    await ui.press(EDITOR, "Escape");
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["别丢"]);
+    assert.equal(document.querySelector(EDITOR), null);
+  }, { documentId, notes: port });
+});
+
+test("写到一半页面整个没了（刷新、浏览器返回）：下次打开接着存上", async () => {
+  const documentId = "ann-reload";
+  const made = await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "庚" });
+  forgetAnnotationDraftsInMemory();
+  await withPanel(async (ui) => {
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["写到一半"]);
+    assert.equal(localStorage.length, 0, "存成了草稿该清掉");
+  }, { documentId, stored: { [`retainpdf:reader:annotation-draft:v1:${documentId}:highlight:${made.id}`]: JSON.stringify({ text: "写到一半", base: "" }) } });
+});
+
+test("笔记没读出来时不让写；动笔时没看到的旧批注不盖掉，接在后面", async () => {
+  const documentId = "ann-merge";
+  const made = await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "辛" });
+  await mockReaderNotes.create({ documentId, anchor: noteAnchorOfHighlight(made), body: "旧批注" });
+  let broken = true;
+  const notes = { ...mockReaderNotes, list: async (id) => { if (broken) throw new Error("断了"); return mockReaderNotes.list(id); } };
+  await withPanel(async (ui) => {
+    assert.equal(document.querySelector('[aria-label="写批注"]').disabled, true);
+    await ui.act(async () => ui.state.setEditing(`highlight:${made.id}`));
+    await ui.type(EDITOR, "新写的");
+    await ui.press(EDITOR, "Escape");
+    assert.deepEqual(await bodies(documentId), ["旧批注"], "多建了一条");
+    broken = false;
+    await ui.click(".reader-annotation-failure button");
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["旧批注\n\n新写的"]);
+    assert.equal(rows().length, 1);
+  }, { documentId, notes });
+});
+
+test("连着删两条：一次撤销都回来；没放回来的留着能重试", async () => {
+  const documentId = "ann-undo-two";
+  for (const text of ["壬", "癸"]) {
+    const made = await mockReaderHighlights.create(documentId, { ...plain, page: 1, text });
+    await mockReaderNotes.create({ documentId, anchor: noteAnchorOfHighlight(made), body: `${text}的批注` });
+  }
+  const { gate, port } = touchyNotes();
+  await withPanel(async (ui) => {
+    await ui.click('[aria-label="删除"]');
+    await ui.click('[aria-label="删除"]');
+    assert.match(document.querySelector(".reader-note-saved").textContent, /已删除 2 条/);
+    gate.fail = "断了";
+    await ui.click(".reader-note-saved-show");
+    await ui.settle();
+    assert.match(document.querySelector(".reader-note-saved").textContent, /没放回来重试/);
+    gate.fail = "";
+    await ui.click(".reader-note-saved-show");
+    await ui.settle();
+    assert.deepEqual(ui.state.annotations.map((entry) => `${entry.quote}:${entry.body}`).sort(), ["壬:壬的批注", "癸:癸的批注"].sort());
+    assert.equal(document.querySelector(".reader-note-saved"), null);
+  }, { documentId, notes: port });
+});
+
+test("批注没删成：高亮也不动，说一句原因", async () => {
+  const documentId = "ann-half";
+  const made = await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "子" });
+  await mockReaderNotes.create({ documentId, anchor: noteAnchorOfHighlight(made), body: "批注" });
+  const { gate, port } = touchyNotes();
+  await withPanel(async (ui) => {
+    gate.fail = "断了";
+    await ui.click('[aria-label="删除"]');
+    assert.deepEqual(ui.state.annotations.map((entry) => [entry.quote, entry.body]), [["子", "批注"]]);
+    assert.match(ui.state.problem, /没删成：断了/);
+    assert.equal(document.querySelector(".reader-note-saved"), null);
+  }, { documentId, notes: port });
+});
+
+test("记一笔连着记：存完接着写还有「记下」和页码；存的当口写的不丢", async () => {
+  const documentId = "ann-jot";
+  const { gate, port } = touchyNotes();
+  const JOT = ".reader-annotation-composer textarea";
+  await withPanel(async (ui) => {
+    await ui.act(async () => document.querySelector(JOT).focus());
+    await ui.type(JOT, "一");
+    const release = holdUp(gate);
+    await ui.press(JOT, "Enter", { metaKey: true });
+    await ui.type(JOT, "一二");
+    release();
+    await ui.settle();
+    assert.equal(document.querySelector(JOT).value, "二");
+    assert.match(document.querySelector(".reader-annotation-composer-foot").textContent, /第 4 页/);
+    await ui.press(JOT, "Enter", { metaKey: true });
+    assert.deepEqual(await bodies(documentId), ["一", "二"]);
+  }, { documentId, notes: port });
 });

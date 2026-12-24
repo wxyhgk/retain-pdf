@@ -29,11 +29,13 @@ function AnnotationsDock(): ReactElement | null {
 }
 
 function AnnotationsExtension(): ReactElement {
-  const { removed, undo } = useReaderAnnotations();
+  const { activePanel } = useReaderApi();
+  const { removed, undo, problem } = useReaderAnnotations();
   return (
     <>
       <AnnotationsDock />
       <AnnotationUndo removed={removed} onUndo={undo} />
+      {problem && activePanel !== ANNOTATIONS_PANEL_ID ? <div className="reader-highlight-error" role="status">{problem}</div> : null}
     </>
   );
 }

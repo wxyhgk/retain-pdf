@@ -76,13 +76,22 @@ export function highlightMenuItems(
   }] : [])];
 }
 
-function HighlightLayer({ highlights, width, height, focus }: { highlights: readonly ReaderHighlight[]; width: number; height: number; focus: AnnotationFocus | null }): ReactElement | null {
+function HighlightLayer({ highlights, width, height, focus, shown }: { highlights: readonly ReaderHighlight[]; width: number; height: number; focus: AnnotationFocus | null; shown: { current: number } }): ReactElement | null {
   const host = useRef<HTMLDivElement | null>(null);
   // 在批注面板里点了这一条：滚到屏幕中间、亮一下（翻页只到页顶，那几行可能不在眼前）。
-  const pointed = focus?.from === "list" ? highlights.find((highlight) => `highlight:${highlight.id}` === focus.key)?.id : undefined;
+  // 指过一次就算（shown 几页共用）：翻走再翻回来，这一层重新画出来，不能又把书页拉回去。
+  const here = useRef(0);
+  const fresh = focus !== null && (shown.current !== focus.serial || here.current === focus.serial);
+  const pointed = fresh && focus?.from === "list" ? highlights.find((highlight) => `highlight:${highlight.id}` === focus.key)?.id : undefined;
   useEffect(() => {
     if (!pointed) return undefined;
-    const timer = setTimeout(() => host.current?.querySelector(".is-pointed")?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 120);
+    const serial = focus!.serial;
+    if (here.current === serial) return undefined;
+    const timer = setTimeout(() => {
+      shown.current = serial;
+      here.current = serial;
+      host.current?.querySelector(".is-pointed")?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    }, 120);
     return () => clearTimeout(timer);
   }, [pointed, focus?.serial]);
   if (!highlights.length) return null;
@@ -131,6 +140,7 @@ function HighlightsExtension(): ReactElement | null {
   const api = useReaderApi();
   const { highlights: store, annotations, canHighlight: enabled, canWrite, focus, point, annotate, remove } = useReaderAnnotations();
   const [picked, setPicked] = useState<Picked | null>(null);
+  const shown = useRef(0);
   const barOpen = useRef(false);
   barOpen.current = Boolean(picked);
   const { shellEl, versionId } = api;
@@ -171,7 +181,7 @@ function HighlightsExtension(): ReactElement | null {
   const contribution = useMemo<ReaderContribution>(() => (enabled ? {
     menuItems,
     pageLayer: ({ page, pane, width, height, active }) => (active && pane !== "compare"
-      ? <HighlightLayer highlights={highlightsOnPage(highlights, page, pane, versionId)} width={width} height={height} focus={focus} />
+      ? <HighlightLayer highlights={highlightsOnPage(highlights, page, pane, versionId)} width={width} height={height} focus={focus} shown={shown} />
       : null),
   } : {}), [enabled, menuItems, highlights, versionId, focus]);
   useReaderContribution(contribution);

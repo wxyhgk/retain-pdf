@@ -5,16 +5,13 @@ import type { ReaderHighlight } from "../contracts/highlights.js";
 import type { ReaderExtension } from "../extensions/types.js";
 import { type ReaderHighlights } from "../hooks/use-reader-highlights.js";
 import { type ReaderAnnotation } from "../shared/content/reader-annotations.js";
+import { type AnnotationSaver } from "./use-annotation-saver.js";
+import { type RemovedAnnotations } from "./use-annotation-undo.js";
 export declare const ANNOTATIONS_PANEL_ID = "annotations";
 /** 眼下指着哪一条：在列表里点的，书页上那一条亮一下；在书页上点的，列表滚到那一条。 */
 export type AnnotationFocus = {
     key: string;
     from: "list" | "page";
-    serial: number;
-};
-export type RemovedAnnotation = {
-    label: string;
-    restore: () => Promise<unknown>;
     serial: number;
 };
 /** 笔记卡、面板都要、但只有提问那边做得到的两件事；提问没开（没有端口）就没有。 */
@@ -37,11 +34,13 @@ export type ReaderAnnotationsState = {
     setEditing: Dispatch<SetStateAction<string | null>>;
     /** 打开面板，开始给这条高亮写批注。 */
     annotate: (highlight: ReaderHighlight) => void;
-    /** 存这一条写的字：没有就新建，清空了就是删掉批注。没存成会抛错。 */
-    saveBody: (entry: ReaderAnnotation, body: string) => Promise<void>;
+    /** 草稿、排队存、没存成的原因。 */
+    saver: AnnotationSaver;
     remove: (entry: ReaderAnnotation) => Promise<void>;
-    removed: RemovedAnnotation | null;
+    removed: RemovedAnnotations | null;
     undo: () => void;
+    /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
+    problem: string;
     bridge: {
         current: AnnotationBridge;
     };

@@ -26,7 +26,7 @@ export declare function useReaderNotes({ port, documentId, resetKey }: {
     reload: () => void;
     create: (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => Promise<ReaderNote>;
     save: (noteId: string, body: string) => Promise<void>;
-    updateBody: (noteId: string, body: string) => Promise<void>;
+    updateBody: (noteId: string, body: string) => Promise<ReaderNote>;
     remove: (noteId: string) => Promise<void>;
     startDraft: (anchor: ReaderNoteAnchor) => void;
     close: () => void;

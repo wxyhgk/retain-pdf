@@ -34,10 +34,9 @@ export function ReaderAnnotationsPanel(props: PanelProps): ReactElement {
 
 function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
   const { title, versionId, visibleMode, setWorkspace, goToPage, currentPage } = useReaderApi();
-  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saveBody, remove, bridge } = useReaderAnnotations();
+  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge } = useReaderAnnotations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReaderAnnotationFilter>("all");
-  const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -50,8 +49,8 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
     if (!searchable) return annotations;
     const kept = new Set(filterAnnotations(annotations, filter, query));
     // 正在写的那条不因为筛选没了。
-    return annotations.filter((entry) => kept.has(entry) || entry.key === editing);
-  }, [annotations, searchable, filter, query, editing]);
+    return annotations.filter((entry) => kept.has(entry) || entry.key === editing || saver.failures[entry.key]);
+  }, [annotations, searchable, filter, query, editing, saver.failures]);
 
   const jumpTo = useCallback((page: number, pane?: "source" | "translated") => {
     if (pane && visibleMode !== "compare" && visibleMode !== pane) setWorkspace(pane);
@@ -111,7 +110,8 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
             versionId={versionId}
             canWrite={canWrite}
             setEditing={setEditing}
-            onSave={saveBody}
+            saver={saver}
+            notesReady={notes.load.status === "ready"}
             onRemove={onRemove}
             onJump={onJump}
             bridge={bridge}
@@ -120,7 +120,7 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
           <p className="reader-annotations-empty">{annotations.length ? "没有对得上的。" : loading ? "正在读…" : "在书页上选一段字，点「高亮」或「批注」。"}</p>
         )}
       </div>
-      {canWrite ? <AnnotationComposer text={draft} onText={setDraft} currentPage={currentPage} onSave={jot} /> : null}
+      {canWrite ? <AnnotationComposer drafts={saver.drafts} currentPage={currentPage} onSave={jot} /> : null}
     </ReaderPanelShell>
   );
 }
