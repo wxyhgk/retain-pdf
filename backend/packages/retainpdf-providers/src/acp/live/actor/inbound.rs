@@ -102,9 +102,17 @@ impl Actor {
                     self.emit(SessionEvent::UsageUpdated { usage: merged });
                 }
                 // 用户按了停止，agent 恰好答完：照用户的意思，队列也停住
+                let model_error = match self.agent.as_ref().and_then(|agent| agent.model_errors.as_ref()) {
+                    Some(errors) => errors.last().await,
+                    None => None,
+                };
                 if cancelling || stop_reason == "cancelled" {
                     Outcome::cancelled()
+                } else if let Some(error) = model_error {
+                    // agent 说正常结束，其实模型报了错
+                    Outcome::failed(error)
                 } else {
+                    self.notice_empty_answer();
                     Outcome { status: TurnStatus::Complete, stop_reason: Some(stop_reason), error: None }
                 }
             }
@@ -118,6 +126,18 @@ impl Actor {
             }
         };
         self.finish_turn(outcome).await;
+    }
+
+    /// 答完了却什么都没说：多半是模型那边出错、agent 没转告，提醒一声。斜杠命令本来就可以没有回答。
+    fn notice_empty_answer(&self) {
+        let empty = self.feed.with(|state| {
+            state.turn.as_ref().is_some_and(|turn| {
+                !turn.text.trim_start().starts_with('/') && turn.blocks.iter().all(|block| matches!(block, Block::Thought { .. }))
+            })
+        });
+        if empty {
+            self.notice("empty_answer", "agent 说答完了，但什么都没说。多半是模型那边出错了：看看密钥、余额、网络，或者换个模型再问");
+        }
     }
 
     /// agent 没了（退出、管道断了、一条消息太大）。

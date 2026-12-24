@@ -1,11 +1,12 @@
 //! 起一个 agent：起进程、握手、开或接上会话、把用户选过的设置项设回去。单独一个任务跑，会话那边随时能按停止（丢掉任务，
 //! 进程跟着收掉）。每一步有时限，失败带 agent 的 stderr 最后一行。
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Map, Value};
 
-use super::errors::{tidy, Reason, RpcError};
+use super::errors::{mask_secrets, tidy, Reason, RpcError};
 use super::hub::{Launcher, SessionSpec};
 use super::process::{spawn, AgentChild, Cleanup};
 use super::protocol::{self, AgentCaps, CallError, Handshake, SessionPlace};
@@ -13,6 +14,7 @@ use super::store::LiveStore;
 use super::view::{ConfigOption, Notice, TurnError};
 use super::wire::Connection;
 use super::LiveLimits;
+use crate::acp::pi::PI_ERROR_FILE_ENV;
 use crate::acp::{attach_control_session, AgentProcess, ControlKeep, ControlSession, ControlSessions, PermissionAsk, SessionDefaults, PI_AGENT_ID};
 
 pub struct StartPlan {
@@ -39,7 +41,34 @@ pub struct LiveAgent {
     pub context_due: bool,
     /// 去掉选模型那一项（`retainpdf-pi`）。
     pub hide_model: bool,
+    /// agent 自己不报、另写在文件里的模型报错（`retainpdf-pi`，见 [`PI_ERROR_FILE_ENV`]）。
+    pub model_errors: Option<ModelErrors>,
     pub _control: ControlKeep,
+}
+
+/// 模型报错的文件：发问之前清掉，收尾时看有没有。
+pub struct ModelErrors {
+    path: PathBuf,
+    secrets: Vec<String>,
+}
+
+impl ModelErrors {
+    fn of(process: &AgentProcess, secrets: &[String]) -> Option<Self> {
+        let (_, path) = process.env.iter().find(|(name, _)| name == PI_ERROR_FILE_ENV)?;
+        Some(Self { path: path.into(), secrets: secrets.to_vec() })
+    }
+
+    pub async fn clear(&self) {
+        let _ = tokio::fs::remove_file(&self.path).await;
+    }
+
+    /// 这一轮最后一次问模型是报错结束的：什么错。
+    pub async fn last(&self) -> Option<TurnError> {
+        let text = tokio::fs::read(&self.path).await.ok()?;
+        let written: Value = serde_json::from_slice(&text).ok()?;
+        let message = mask_secrets(written.get("message").and_then(Value::as_str).unwrap_or(""), &self.secrets);
+        Some(RpcError { code: 0, message, data: Value::Null }.classify())
+    }
 }
 
 pub struct Started {
@@ -104,6 +133,7 @@ pub async fn start_agent(plan: StartPlan) -> Result<Started, StartFailure> {
     let (token, asks, keep) = registration.split();
     attach_control_session(&mut process, &mut defaults, &token);
     let secrets = handed_secrets(&process, &defaults);
+    let model_errors = ModelErrors::of(&process, &secrets);
     tracing::info!(agent = %spec.agent_id, program = %process.program.display(), resume = resume.is_some(), "ask session: starting the agent");
     let run_id = format!("run-{:016x}{:016x}", fastrand::u64(..), fastrand::u64(..));
     let spawned = spawn(process, run_id, &spec.agent_id, &spec.conversation_id, secrets.clone(), store, &limits)
@@ -160,6 +190,7 @@ pub async fn start_agent(plan: StartPlan) -> Result<Started, StartFailure> {
             caps: opened.caps,
             session_id: opened.session_id,
             hide_model: defaults.hide_model_option,
+            model_errors,
             _control: keep,
         },
         asks,

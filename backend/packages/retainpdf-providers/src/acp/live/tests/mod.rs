@@ -104,6 +104,7 @@ impl Launcher for FakeLauncher {
                 ("FAKE_LOG".into(), self.dir.join("heard.log").to_string_lossy().into_owned()),
                 ("FAKE_STATE".into(), self.dir.join("sessions").to_string_lossy().into_owned()),
                 ("RETAIN_ASK_API_KEY".into(), HANDED_KEY.into()),
+                (crate::acp::pi::PI_ERROR_FILE_ENV.into(), self.dir.join("model-error.json").to_string_lossy().into_owned()),
             ],
             env_remove: vec![],
             cwd: None,

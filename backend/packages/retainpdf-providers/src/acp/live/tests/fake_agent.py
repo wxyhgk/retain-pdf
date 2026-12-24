@@ -68,6 +68,7 @@ def run_prompt(request_id, params) -> None:
     session = params["sessionId"]
     script = params["prompt"][-1].get("text", "").strip().splitlines()[-1] if params["prompt"][-1].get("text") else "say"
     name, _, argument = script.partition(" ")
+    name = name.lstrip("/")
     result = {"stopReason": "end_turn"}
     if STATE:
         with open(os.path.join(STATE, session), "a", encoding="utf-8") as file:
@@ -102,6 +103,10 @@ def run_prompt(request_id, params) -> None:
         text(session, "这一轮")
     elif name == "nothing":
         pass
+    elif name == "swallow":
+        # 模型报了错，自己不说，照样报正常结束；报错写在后端给的文件里（pi-acp 加我们的扩展就是这样）
+        with open(os.environ["RETAIN_PI_ERROR_FILE"], "w", encoding="utf-8") as file:
+            json.dump({"message": argument}, file)
     elif name == "stubborn":
         # 不理会取消，也不结束；argument 是额外起的孙进程数
         text(session, "停不下来")
