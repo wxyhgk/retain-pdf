@@ -1455,3 +1455,25 @@ fn caches_from_an_older_device_are_ignored_and_this_devices_own_caches_survive()
     }
     fs::remove_dir_all(base).unwrap();
 }
+
+/// 凭据库、订阅的设备令牌和设备密钥只留在本机（2026-12-24）：登记成产物也不发，收到也不写。
+#[test]
+fn files_under_secrets_are_never_synced() {
+    use super::files::{checked_relative, entity_files};
+    let base = std::env::temp_dir().join(format!("retainpdf-sync-secrets-{}-{}", std::process::id(), fastrand::u64(..)));
+    fs::create_dir_all(base.join("secrets")).unwrap();
+    for name in ["credentials.json", "subscription.json", "subscription-device-key.json"] {
+        let relative = format!("secrets/{name}");
+        fs::write(base.join(&relative), "test").unwrap();
+        assert!(checked_relative(&relative).is_err());
+        let rows = serde_json::from_value(serde_json::json!({
+            "job_artifact_entries": [{"relative_path": relative, "ready": 1}],
+            "uploads": [{"stored_path": relative}]
+        }))
+        .unwrap();
+        for kind in ["job", "upload"] {
+            assert!(entity_files(&base, kind, "j", &rows).unwrap().is_empty(), "{kind} {relative}");
+        }
+    }
+    fs::remove_dir_all(base).unwrap();
+}

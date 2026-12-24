@@ -238,7 +238,7 @@ fn the_database_never_stores_tokens_or_keys_in_clear() {
     let (dir, store) = temp_store("hashes");
     store.set_route(&route("classic", "anthropic", "https://api.anthropic.com/v1".into(), "claude-haiku-5-5", "RELAY_KEY_ANTHROPIC", 30_000)).unwrap();
     let (_, invite) = store.create_account("pro", 2, "", Utc::now()).unwrap();
-    let retainpdf_relay::store::Activation::Activated { device_token } = store.activate(&invite, "mac", Utc::now()).unwrap() else {
+    let retainpdf_relay::store::Activation::Activated { device_token } = store.activate(&invite, "mac", None, Utc::now()).unwrap() else {
         panic!("activated")
     };
     drop(store);
