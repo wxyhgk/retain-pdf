@@ -148,9 +148,14 @@ test("搜索框：回车跳下一处、Shift+回车上一处，写「第 i / n �
   await act(async () => { render(); });
   const doc = dom.window.document;
   const input = await waitFor(() => doc.querySelector(".reader-finder-input"), "搜索框");
-  const key = async (k, shiftKey = false) => {
-    await act(async () => { input.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true })); });
+  const key = async (k, shiftKey = false, extra = {}) => {
+    await act(async () => { input.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true, ...extra })); });
   };
+  // 输入法在选字（2026-12-24）：回车上屏、Esc 取消候选都不归搜索框；Safari 上屏那一下 isComposing 是 false，只有 keyCode 229。
+  await key("Enter", false, { isComposing: true });
+  await key("Enter", false, { keyCode: 229 });
+  await key("Escape", false, { isComposing: true });
+  assert.deepEqual([jumps, closed], [[], 0], "输入法的按键被当成跳转或收起");
   assert.match(doc.querySelector(".reader-finder-count").textContent, /3 处，回车跳到第一处/);
   await key("Enter");
   await key("Enter");

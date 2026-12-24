@@ -22,8 +22,16 @@ export async function loadLayoutBackground(url: string, signal?: AbortSignal): P
     rangeChunkSize: READER_PDF_RANGE_CHUNK,
     disableAutoFetch: true,
   };
-  const task = "ranged" in file
-    ? pdfjs.getDocument({ ...common, range: createPdfRangeTransport(file.ranged) })
-    : pdfjs.getDocument({ ...common, data: file.data });
-  return (await task.promise) as unknown as RegionPdfDocument;
+  if (!("ranged" in file)) return (await pdfjs.getDocument({ ...common, data: file.data }).promise) as unknown as RegionPdfDocument;
+  // 打开时有一段取不到：pdf.js 不会报错，这里自己报，调用方照「底图打不开」处理，不一直等。
+  let fail: (error: Error) => void = () => {};
+  const failed = new Promise<never>((_, reject) => (fail = reject));
+  failed.catch(() => {});
+  const task = pdfjs.getDocument({ ...common, range: createPdfRangeTransport(file.ranged, { onFailure: (error) => fail(error) }) });
+  try {
+    return (await Promise.race([task.promise, failed])) as unknown as RegionPdfDocument;
+  } catch (error) {
+    void task.destroy().catch(() => {});
+    throw error;
+  }
 }

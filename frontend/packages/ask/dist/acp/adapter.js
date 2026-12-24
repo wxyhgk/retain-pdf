@@ -5,6 +5,7 @@
 // - agent 要许可 → 记在 permissions 里，窗口画「允许 / 拒绝」，用户点了才回给 agent。
 // 会话在第一次发问时才开；换 agent、重新回答、改问题时关掉旧的重开。
 import { normalizeConfigOptions, pendingConfig } from "./config.js";
+import { ASK_CONNECTION_CLOSED } from "./errors.js";
 import { applySessionUpdate, closeOpenReasoning, emptyTurn, turnMemoryIds, turnSpeed, usageFromMeta } from "./parts.js";
 import { historyText } from "./messages.js";
 export { PermissionStore } from "./permissions.js";
@@ -270,7 +271,7 @@ export function createAcpChatAdapter(options) {
             if (failure) {
                 const message = failure instanceof Error ? failure.message : String(failure);
                 // 连接断了（agent 退出、桥用 1011 关）：扔掉这个会话，下一问重开（出处会再带一次）。
-                if (/close|closed|1011|disconnect|断/i.test(message)) {
+                if (failure?.name === ASK_CONNECTION_CLOSED || /close|closed|1011|disconnect|断/i.test(message)) {
                     session?.close();
                     session = null;
                 }

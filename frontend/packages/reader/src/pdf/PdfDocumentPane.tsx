@@ -85,6 +85,9 @@ function readerDevicePixelRatio(): number {
   return Math.max(1, Math.min(dpr, 2));
 }
 
+/** 大 PDF 有几段没取到：书打开了没有、怎么补取。 */
+export type ReaderMissingPart = { opened: boolean; retry: () => void };
+
 type PdfDocumentPaneProps = {
   pane: ReaderPaneId;
   url?: string;
@@ -108,6 +111,8 @@ type PdfDocumentPaneProps = {
   onOutline?: (outline: PdfOutlineNode[], pane: ReaderPaneId) => void;
   /** PDF 读好了（pdf.js 的文档对象）：放大查看要拿它重新画一块。 */
   onDocument?: (pdf: RegionPdfDocument, pane: ReaderPaneId) => void;
+  /** 大 PDF 有几段没取到（null 是好了、换了书）。 */
+  onMissingPart?: (pane: ReaderPaneId, missing: ReaderMissingPart | null) => void;
   onLoadError?: (error: Error, pane: ReaderPaneId) => void;
   onNumPagesChange?: (numPages: number, pane: ReaderPaneId) => void;
   activeRegion?: ReaderRegion | null;
@@ -142,6 +147,7 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
       onLoadSuccess,
       onOutline,
       onDocument,
+      onMissingPart,
       onLoadError,
       onNumPagesChange,
       activeRegion = null,
@@ -164,13 +170,28 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
     const activeDocumentIdentityRef = useRef(documentIdentity);
     activeDocumentIdentityRef.current = documentIdentity;
     // 一般的：每个 Document 一份字节副本（pdf.js 会把它转移给 worker）；按段取的大文件：每个 Document 一个新的取段 transport。
+    // 有一段几次都没取到：说清楚、给「重试」（只补取没到的那几段）。记着是哪一份文档的，换了书旧的不算。
+    const [rangeFailure, setRangeFailure] = useState<{ identity: string; retry: () => void } | null>(null);
     const documentFile = useMemo(() => {
       const own = cloneProtectedPdfFileForWorker(file);
       if (!own) return null;
-      if ("ranged" in own) return { range: createPdfRangeTransport(own.ranged) };
+      if ("ranged" in own) {
+        const range = createPdfRangeTransport(own.ranged, {
+          onFailure: () => setRangeFailure({ identity: documentIdentity, retry: range.retry }),
+        });
+        return { range };
+      }
       return own;
     }, [file, url]);
+    const missingPart = rangeFailure?.identity === documentIdentity ? rangeFailure : null;
     const [numPages, setNumPages] = useState(0);
+    const opened = numPages > 0;
+    // 提示由 ReaderCompareGrid 画（两栏合成一条，浮在书页区上方不跟着滚）。
+    useEffect(() => {
+      if (!missingPart || !onMissingPart) return undefined;
+      onMissingPart(pane, { opened, retry: () => { setRangeFailure(null); missingPart.retry(); } });
+      return () => onMissingPart(pane, null);
+    }, [missingPart, onMissingPart, opened, pane]);
     const [docError, setDocError] = useState("");
     const [paneEl, setPaneEl] = useState<HTMLElement | null>(null);
     const [paneWidth, setPaneWidth] = useState(480);
