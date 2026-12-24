@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use axum::http::StatusCode;
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Serialize;
@@ -19,6 +19,12 @@ pub fn unknown_field_detail(serde_message: &str) -> Option<String> {
 
 /// 「还没产出」的 `error.details.reason`（404）。见 `docs/api/00-约定/02-认证与错误.md`。
 pub const NOT_READY: &str = "not_ready";
+
+/// 数据库这会儿被别的写操作占着（503）的 `error.details.reason`，2026-12-24 起（以前是 500）。
+/// 见 `docs/api/00-约定/02-认证与错误.md`「数据库忙」。
+pub const DATABASE_BUSY: &str = "database_busy";
+/// [`DATABASE_BUSY`] 的 `Retry-After`（秒）。走到这一步已经等满 `RUST_API_DB_BUSY_TIMEOUT_MS`（默认 5 秒）了。
+const DATABASE_BUSY_RETRY_AFTER_SECS: &str = "2";
 
 /// 请求体写错（400）的 `error.details.reason`，2026-11-24 起有。见 `docs/api/00-约定/02-认证与错误.md`
 /// 「请求体写错（400）」。JSON 语法错、不是 JSON。
@@ -59,6 +65,11 @@ pub enum AppError {
     ServiceUnavailable(String),
     #[error("{0}")]
     Internal(String),
+    /// 数据库忙（SQLite 的 `SQLITE_BUSY` / `SQLITE_LOCKED`）：503 + [`DATABASE_BUSY`] + `Retry-After`。
+    /// `detail` 是底层原因，和 500 一样只进日志。由 `From<anyhow::Error>`、`From<rusqlite::Error>`、
+    /// [`AppError::from_lookup`]、[`AppError::storage`] 按错误码认出来，不用直接构造。
+    #[error("the database is busy; try again in a moment")]
+    DatabaseBusy { detail: String },
     #[error("{message}")]
     OcrArtifactReuse {
         status: StatusCode,
@@ -406,6 +417,20 @@ impl AppError {
         )
     }
 
+    /// 错误链里有没有「数据库忙」。按 SQLite 的错误码认，不看文字。
+    pub fn is_database_busy(error: &anyhow::Error) -> bool {
+        error
+            .chain()
+            .filter_map(|cause| cause.downcast_ref::<rusqlite::Error>())
+            .any(sqlite_is_busy)
+    }
+
+    /// 读写数据库失败，想在日志里写上是哪件事（`what`）：库忙是 503，其余是 500，原因只进日志。
+    /// 不要写 `AppError::internal(format!("…: {error:#}"))`：变成字符串以后就认不出库忙了。
+    pub fn storage(what: &str, error: anyhow::Error) -> Self {
+        Self::from(error.context(what.to_string()))
+    }
+
     /// 先收成 JSON（`Value` 或原始字节）再按类型解析的接口，解析失败时回 400，`message` 是 `<context>: <说明>`。
     /// 说明和 reason 跟 `ApiJson` 提取器同一套（[`AppError::request_body_data_error`]、
     /// [`AppError::request_body_syntax_error`]），不回 serde 原文——那里面带着用户提交的值。
@@ -421,7 +446,7 @@ impl AppError {
     }
 
     /// 按编号取一条记录失败时翻成接口错误：没有这条记录是 404（消息用 `not_found_msg`），
-    /// 其余是 500，原因只进日志。不要再写 `map_err(|_| not_found(..))`：把「有记录但读不出来」
+    /// 库忙是 503，其余是 500，原因只进日志。不要再写 `map_err(|_| not_found(..))`：把「有记录但读不出来」
     /// 报成 not found，会让人去查错地方。
     pub fn from_lookup(error: anyhow::Error, not_found_msg: impl Into<String>) -> Self {
         if Self::is_record_missing(&error) {
@@ -559,6 +584,15 @@ fn credential_reference_reason(code: &str) -> Option<&'static str> {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        if let AppError::DatabaseBusy { detail } = &self {
+            tracing::warn!("database busy, answered 503: {detail}");
+            let mut response =
+                Self::service_unavailable_because(DATABASE_BUSY, self.to_string()).into_response();
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static(DATABASE_BUSY_RETRY_AFTER_SECS));
+            return response;
+        }
         if let AppError::OcrArtifactReuse {
             status,
             code,
@@ -731,6 +765,7 @@ impl IntoResponse for AppError {
                 "SERVICE_UNAVAILABLE",
             ),
             AppError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, 50000, "INTERNAL"),
+            AppError::DatabaseBusy { .. } => unreachable!("handled above"),
             AppError::OcrArtifactReuse { .. } => unreachable!("handled above"),
             AppError::CredentialReference { .. } => unreachable!("handled above"),
             AppError::LiveTranslation { .. } => unreachable!("handled above"),
@@ -771,7 +806,12 @@ fn log_internal_error(detail: &str) -> String {
 impl From<anyhow::Error> for AppError {
     fn from(value: anyhow::Error) -> Self {
         // 带上整条原因链：只进日志，不回给调用方。
-        Self::Internal(format!("{value:#}"))
+        let detail = format!("{value:#}");
+        if Self::is_database_busy(&value) {
+            Self::DatabaseBusy { detail }
+        } else {
+            Self::Internal(detail)
+        }
     }
 }
 
@@ -783,8 +823,20 @@ impl From<std::io::Error> for AppError {
 
 impl From<rusqlite::Error> for AppError {
     fn from(value: rusqlite::Error) -> Self {
-        Self::Internal(value.to_string())
+        if sqlite_is_busy(&value) {
+            Self::DatabaseBusy { detail: value.to_string() }
+        } else {
+            Self::Internal(value.to_string())
+        }
     }
+}
+
+/// 别的连接（或同一个连接里别的语句）占着锁：等一等再来就行，不是坏了。
+fn sqlite_is_busy(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+    )
 }
 
 impl From<zip::result::ZipError> for AppError {
@@ -919,6 +971,42 @@ mod tests {
 
         let (_, again) = response_json(AppError::internal("other")).await;
         assert_ne!(again["error"]["details"]["error_id"], payload["error"]["details"]["error_id"]);
+    }
+
+    /// 库忙：503 + `database_busy` + `Retry-After`，不管错误外面包了几层；原因只进日志。别的库错误照旧 500。
+    #[tokio::test]
+    async fn a_busy_database_is_a_503_with_a_reason_and_retry_after() {
+        use anyhow::Context;
+
+        let sqlite = |code: i32| {
+            rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), Some("synthetic detail".into()))
+        };
+        for code in [rusqlite::ffi::SQLITE_BUSY, rusqlite::ffi::SQLITE_LOCKED, rusqlite::ffi::SQLITE_BUSY_SNAPSHOT] {
+            for error in [
+                AppError::from(sqlite(code)),
+                AppError::from(anyhow::Error::from(sqlite(code))),
+                AppError::from(Err::<(), _>(sqlite(code)).context("save job").context("submit").unwrap_err()),
+                AppError::from_lookup(sqlite(code).into(), "job not found: x"),
+                AppError::storage("agent quota storage failed", sqlite(code).into()),
+            ] {
+                let response = error.clone().into_response();
+                assert_eq!(response.headers()[header::RETRY_AFTER], "2", "{error:?}");
+                let (status, payload) = response_json(error).await;
+                assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+                assert_eq!(payload["code"], 50300);
+                assert_eq!(payload["error"]["code"], "SERVICE_UNAVAILABLE");
+                assert_eq!(payload["error"]["details"], serde_json::json!({ "reason": "database_busy" }));
+                assert!(!payload.to_string().contains("synthetic detail"), "{payload}");
+            }
+        }
+        for error in [
+            AppError::from(sqlite(rusqlite::ffi::SQLITE_CORRUPT)),
+            AppError::storage("x", sqlite(rusqlite::ffi::SQLITE_FULL).into()),
+            // 文字里有这句话、但不是 SQLite 报的，不算。
+            AppError::from(anyhow::anyhow!("database is locked")),
+        ] {
+            assert!(matches!(error, AppError::Internal(_)), "{error:?}");
+        }
     }
 
     #[tokio::test]

@@ -30,8 +30,8 @@ pub struct AgentQuota {
     pub local_date: String,
 }
 
-fn storage_error(error: anyhow::Error) -> AppError {
-    AppError::internal(format!("agent quota storage failed: {error:#}"))
+pub(super) fn storage_error(error: anyhow::Error) -> AppError {
+    AppError::storage("agent quota storage failed", error)
 }
 
 /// 这个任务按页算几页。定不了价（找不到上传）的算 0。

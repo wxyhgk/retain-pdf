@@ -37,7 +37,7 @@ impl ModelRequestsApi {
                     category = "job_storage",
                     "model request application failure"
                 );
-                AppError::internal("model request storage unavailable")
+                AppError::storage("model request storage unavailable", error)
             }
         })?;
         if !matches!(job.status, JobStatusKind::Queued | JobStatusKind::Running) {
@@ -100,6 +100,9 @@ fn map_executor_error(error: ModelExecutorError) -> AppError {
         ModelExecutorError::BadRequest(reason) => AppError::bad_request(reason),
         ModelExecutorError::Conflict { reason, message } => {
             AppError::conflict_because(reason, message)
+        }
+        ModelExecutorError::DatabaseBusy(category) => {
+            AppError::DatabaseBusy { detail: format!("model executor: {category}") }
         }
         ModelExecutorError::Internal(category) => {
             tracing::error!(category, "model executor internal failure");

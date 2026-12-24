@@ -24,6 +24,31 @@ impl Write for Captured {
     }
 }
 
+/// 抓当前线程的日志，留着它（析构就不抓了），用 [`CapturedLogs::text`] 读。
+pub(super) struct CapturedLogs {
+    captured: Captured,
+    _guard: tracing::subscriber::DefaultGuard,
+}
+
+impl CapturedLogs {
+    pub(super) fn text(&self) -> String {
+        String::from_utf8_lossy(&self.captured.0.lock().unwrap()).into_owned()
+    }
+}
+
+pub(super) fn capture_logs(level: tracing::Level) -> CapturedLogs {
+    let captured = Captured::default();
+    let writer = captured.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+    tracing::callsite::rebuild_interest_cache();
+    CapturedLogs { captured, _guard }
+}
+
 #[tokio::test]
 async fn debug_request_logs_keep_the_path_but_not_the_query_string() {
     let captured = Captured::default();

@@ -30,7 +30,7 @@ pub const MAX_GRANT_PAGES: i64 = 1_000_000;
 const MAX_NOTE_CHARS: usize = 200;
 
 fn db_error(error: anyhow::Error) -> AppError {
-    AppError::internal(format!("page quota storage failed: {error:#}"))
+    AppError::storage("page quota storage failed", error)
 }
 
 /// 这个任务按页算是几页。`document_pages` 是源 PDF 的总页数。

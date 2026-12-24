@@ -39,6 +39,19 @@ pub enum ModelExecutorError {
     },
     #[error("model executor internal failure: {0}")]
     Internal(&'static str),
+    /// 库这会儿被别的写操作占着，等一等再来（503 `database_busy`）。
+    #[error("model executor storage is busy: {0}")]
+    DatabaseBusy(&'static str),
+}
+
+impl ModelExecutorError {
+    fn storage(category: &'static str, error: anyhow::Error) -> Self {
+        if retainpdf_api_base::error::AppError::is_database_busy(&error) {
+            Self::DatabaseBusy(category)
+        } else {
+            Self::Internal(category)
+        }
+    }
 }
 
 pub struct ModelExecutor {
@@ -147,7 +160,7 @@ impl ModelExecutor {
                         message: "frozen model connection differs",
                     }
                 } else {
-                    ModelExecutorError::Internal("model session persistence failed")
+                    ModelExecutorError::storage("model session persistence failed", error)
                 }
             })?;
         Ok(token)
@@ -168,7 +181,7 @@ impl ModelExecutor {
                 &fingerprint(token.as_bytes()),
                 chrono::Utc::now().timestamp(),
             )
-            .map_err(|_| ModelExecutorError::Internal("model session lookup failed"))?
+            .map_err(|error| ModelExecutorError::storage("model session lookup failed", error))?
             .ok_or(ModelExecutorError::Unauthorized)?;
         serde_json::from_value(session.profile)
             .map_err(|_| ModelExecutorError::Internal("stored model connection is invalid"))
@@ -184,7 +197,7 @@ impl ModelExecutor {
         let mut found = self
             .db
             .get_model_operation(job, operation)
-            .map_err(|_| ModelExecutorError::Internal("model operation lookup failed"))?;
+            .map_err(|error| ModelExecutorError::storage("model operation lookup failed", error))?;
         if let Some(op) = found.as_mut().filter(|op| op.status == "running") {
             op.upstream_wait = self
                 .waits
@@ -223,7 +236,7 @@ impl ModelExecutor {
         // not establish that the upstream stopped or did not charge.
         self.db
             .cancel_model_operation(job, operation)
-            .map_err(|_| ModelExecutorError::Internal("model operation cancellation failed"))
+            .map_err(|error| ModelExecutorError::storage("model operation cancellation failed", error))
     }
 
     pub async fn submit(
@@ -249,7 +262,7 @@ impl ModelExecutor {
                 &hash,
                 &request.purpose,
             )
-            .map_err(|_| ModelExecutorError::Internal("model operation reservation failed"))?
+            .map_err(|error| ModelExecutorError::storage("model operation reservation failed", error))?
         {
             ModelReservation::Existing(operation) => Ok(operation),
             ModelReservation::Conflict => Err(ModelExecutorError::Conflict {

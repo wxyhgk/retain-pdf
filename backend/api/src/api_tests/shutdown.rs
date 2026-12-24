@@ -61,7 +61,7 @@ async fn shutdown_stops_waiting_for_hung_connections_after_the_grace_period() {
         .expect("停机必须在等满宽限期之后结束，而不是陪着挂住的连接一直等")
         .expect("servers stopped cleanly");
     assert!(started.elapsed() >= Duration::from_millis(900), "宽限期内应该先等着: {:?}", started.elapsed());
-    // 那条连接本身由 axum 的连接任务持有，正式运行时停机返回后进程退出，它随之断开；
+    // 那条连接本身由它的连接任务持有（`app/http_server.rs`），正式运行时停机返回后进程退出，它随之断开；
     // 这里测试运行时还活着，所以只看停机按时返回。
     drop(hung);
     let _ = std::fs::remove_dir_all(&dirs.root);

@@ -1,6 +1,5 @@
 //! 阅读页提问的主对话、副对话和记忆（2026-11-26，数据库 v40）。业务逻辑在书库包的 `ask_conversations.rs`、`ask_memories.rs`。
 
-use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
@@ -14,7 +13,7 @@ use crate::models::api::{
     PatchAskMemoryInput, AskSettingsRecord, PatchAskSettingsInput, AskCompactionListView, CreateAskCompactionInput,
     CreateAskCompactionView, EnsureAskMainConversationInput, SupersedeAskMessagesView,
 };
-use crate::routes::common::{ask_summarizer, ok_json, parse_json_body, run_library_blocking, ApiJson, ApiPath, ApiQuery};
+use crate::routes::common::{ask_summarizer, ok_json, parse_json_body, run_library_blocking, ApiBytes, ApiJson, ApiPath, ApiQuery};
 use crate::services::library::{
     append_ask_messages_view, ask_context_view, close_ask_conversation_view, create_ask_memory_view,
     create_side_ask_conversation_view, delete_ask_conversation_view, delete_ask_memory_view, document_ask_messages_view,
@@ -30,7 +29,7 @@ type Reply<T> = Result<Json<ApiResponse<T>>, AppError>;
 pub async fn ensure_main_conversation_route(
     State(state): State<AppState>,
     headers: HeaderMap,
-    body: Bytes,
+    ApiBytes(body): ApiBytes,
 ) -> Reply<AskConversationRecord> {
     let payload: EnsureAskMainConversationInput =
         if body.iter().all(u8::is_ascii_whitespace) { EnsureAskMainConversationInput::default() } else { parse_json_body(&headers, &body)? };

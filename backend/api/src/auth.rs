@@ -1,4 +1,5 @@
 use axum::body::Body;
+use axum::extract::rejection::RawPathParamsRejection;
 use axum::http::{header, HeaderMap, Method, Request};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -184,10 +185,18 @@ pub async fn require_api_key(
 pub async fn enforce_access(
     axum::extract::State(state): axum::extract::State<AppState>,
     matched: Option<axum::extract::MatchedPath>,
-    params: axum::extract::RawPathParams,
+    params: Result<axum::extract::RawPathParams, RawPathParamsRejection>,
     request: Request<Body>,
     next: Next,
 ) -> Result<Response, AppError> {
+    // 地址参数不是合法 UTF-8（`/jobs/%ff`）。默认的拒绝是纯文本，这里和 `ApiPath` 回同一句。
+    let params = params.map_err(|rejection| {
+        if rejection.status().is_client_error() {
+            AppError::bad_request("invalid path parameters")
+        } else {
+            AppError::internal(rejection.body_text())
+        }
+    })?;
     // AI 专用密钥：只放行接口登记表里 `by(…)` 写了 `agent` 的接口（单机、多用户都一样）。
     // 地址没匹配上的照常往下走，由路由回 404。
     if request.extensions().get::<Principal>().is_some_and(Principal::is_agent) {

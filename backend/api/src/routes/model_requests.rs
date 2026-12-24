@@ -5,7 +5,7 @@
 //!
 //! 成功时回裸 JSON（不带 `{code, message, data}` 信封），报错走统一的错误信封。先验令牌、再解析请求体：
 //! 没有有效令牌的请求只会得到 401，拿不到「哪个字段写错了」的回答。
-use crate::routes::common::{parse_json_body, ApiPath};
+use crate::routes::common::{parse_json_body, safe_bytes_rejection, ApiPath};
 use crate::services::providers::ModelRequest;
 use crate::{
     app::{build_model_requests_api_from_state, AppState},
@@ -14,7 +14,7 @@ use crate::{
 use axum::{
     body::Bytes,
     extract::{rejection::BytesRejection, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Json,
 };
 use serde_json::{json, Value};
@@ -37,13 +37,7 @@ pub(crate) async fn submit(
     let api = build_model_requests_api_from_state(&state);
     let token = token(&headers)?;
     api.authorize(&job_id, token)?;
-    let body = body.map_err(|rejection| {
-        if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
-            AppError::payload_too_large("request body is too large")
-        } else {
-            AppError::bad_request("unable to read JSON request body")
-        }
-    })?;
+    let body = body.map_err(safe_bytes_rejection)?;
     let request: ModelRequest = parse_json_body(&headers, &body)?;
     let operation = api.submit(&job_id, token, request).await?;
     Ok(Json(json!(operation)))

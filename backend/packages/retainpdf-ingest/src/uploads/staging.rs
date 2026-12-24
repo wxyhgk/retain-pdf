@@ -58,7 +58,10 @@ pub(super) struct PreparedUpload {
     pending: PendingUpload,
     pub(super) path: PathBuf,
     record: UploadRecord,
+    /// 读不出来、或者一页都没有时是 `None`：先交给 PyMuPDF 修一遍再数。
     pub(super) page_count: Option<u32>,
+    /// 读得出来、但一页都没有。修复也救不回来时按「没有可用的页」拒，不说「修复失败」。
+    pub(super) no_pages: bool,
 }
 
 pub(super) fn prepare_upload(
@@ -78,17 +81,19 @@ pub(super) fn prepare_upload(
     let upload_path: PathBuf = upload_dir.join(&safe_filename);
     let content_hash = match content {
         UploadContent::Bytes(bytes) => {
-            std::fs::write(&upload_path, &bytes)?;
+            std::fs::write(&upload_path, &bytes).map_err(UploadError::storing_file)?;
             retainpdf_data::db::documents::sha256_hex(&bytes)
         }
         UploadContent::Incoming(incoming) => {
-            std::fs::rename(incoming.file.path(), &upload_path)?;
+            std::fs::rename(incoming.file.path(), &upload_path).map_err(UploadError::storing_file)?;
             incoming.file.disarm();
             incoming.sha256_hex
         }
     };
 
-    let page_count = load_pdf_page_count(&upload_path).ok();
+    // 0 页和读不出来一样先去修：lopdf 数不出页的，PyMuPDF 不一定（例如只设了权限密码的加密文件）。
+    let counted = load_pdf_page_count(&upload_path).ok();
+    let page_count = counted.filter(|pages| *pages > 0);
     let record = UploadRecord {
         upload_id,
         filename,
@@ -104,6 +109,7 @@ pub(super) fn prepare_upload(
         path: upload_path,
         record,
         page_count,
+        no_pages: counted == Some(0),
     })
 }
 
@@ -149,6 +155,10 @@ pub(super) fn publish_upload(
     let page_count = prepared
         .page_count
         .ok_or_else(|| UploadError::internal("PDF validation incomplete"))?;
+    // 0 页的不收：建任务按页数算额度，0 会被当成不花页数（`agent_quota.rs`），翻译也没东西可译。
+    if page_count == 0 {
+        return Err(UploadError::no_usable_pages());
+    }
     if upload_max_pages > 0 && page_count > upload_max_pages {
         return Err(UploadError::bad_request(format!(
             "当前服务限制：PDF 页数必须不超过 {} 页",
@@ -161,7 +171,7 @@ pub(super) fn publish_upload(
     prepared.record.content_hash = owner.scoped_content_hash(&prepared.record.content_hash);
     share_existing_copy(db, &prepared.path, &prepared.record.content_hash);
     db.save_upload_with_document_for(&prepared.record, owner.owner_id())
-        .map_err(|_| UploadError::internal("Failed to publish uploaded PDF"))?;
+        .map_err(UploadError::Publish)?;
     prepared.pending.0 = PathBuf::new();
     Ok(prepared.record)
 }

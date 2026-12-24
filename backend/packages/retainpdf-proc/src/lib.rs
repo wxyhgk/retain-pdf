@@ -25,8 +25,10 @@ use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout, Duration};
 
 mod identity;
+mod open_files;
 mod supervisor_watch;
 pub use identity::{identity_matches, process_identity, process_start, ProcessStart};
+pub use open_files::raise_open_file_limit;
 pub use supervisor_watch::{
     mark_supervised_child, supervisor_pid_from_env, wait_for_supervisor_exit, SUPERVISOR_PID_ENV,
     SUPERVISOR_WATCH_INTERVAL,

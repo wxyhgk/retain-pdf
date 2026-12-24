@@ -91,7 +91,7 @@ fn order_mode(workflow: &WorkflowKind, engine: &str) -> SubscriptionOrderMode {
 fn count_pages(db: &Db, spec: &ResolvedJobSpec) -> Result<i64, AppError> {
     let source = db
         .billing_source(&spec.source.upload_id, &spec.source.artifact_job_id)
-        .map_err(|error| AppError::internal(format!("cannot read the source page count: {error:#}")))?;
+        .map_err(|error| AppError::storage("cannot read the source page count", error))?;
     let pages = source.map(|source| retainpdf_accounts::billable_pages(spec, source.page_count)).unwrap_or(0);
     if pages == 0 {
         return Err(AppError::bad_request_because(
