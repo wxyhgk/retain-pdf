@@ -63,7 +63,7 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
     insert(&conn, "legacy", 1, &now_iso());
     // v17 的同步记账:触发器挂在业务表上,不会随同步表一起删掉,逐个撤。
     let sync_triggers: Vec<String> = conn
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_dirty_%'")
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'sync_dirty_%' OR name LIKE 'sync_refs_%')")
         .unwrap()
         .query_map([], |row| row.get(0))
         .unwrap()
@@ -84,7 +84,8 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
          DROP TABLE sync_file_cache;
          DROP TABLE sync_blobs;
          DROP TABLE sync_own_records;
-         DROP TABLE sync_retired_packs;",
+         DROP TABLE sync_retired_packs;
+         DROP TABLE sync_missing_refs;",
     )
     .unwrap();
     conn.execute_batch(
@@ -123,6 +124,9 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
          -- v37 的标签、条目关联、文件夹成员（成员是条目）也撤掉；回到 v13 时成员表是 collection_documents。
          -- v48（2026-11-29）的笔记子表指向书和译文版本，先撤掉，重跑的 v48 再建。
          -- v50（2026-12-03）的高亮子表同样指向书和译文版本，先撤掉，重跑的 v50 再建。
+         -- v51（2026-12-24）给消息加了排序键，撤掉，重跑的 v51 再加。
+         DROP INDEX idx_ask_conversation_messages_order;
+         ALTER TABLE ask_conversation_messages DROP COLUMN order_key;
          DROP TABLE item_notes;
          DROP TABLE item_annotations;
          DROP TABLE item_relations;

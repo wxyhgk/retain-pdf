@@ -26,6 +26,7 @@ fn main() -> anyhow::Result<()> {
             retire_grace: chrono::Duration::zero(),
             repack_below: 0.5,
             refresh_states: chrono::Duration::zero(),
+            ..Default::default()
         });
     }
     let started = std::time::Instant::now();

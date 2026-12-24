@@ -299,6 +299,84 @@ pub(super) fn entity_files(data_root: &Path, kind: &str, key: &str, rows: &SyncR
     Ok(out)
 }
 
+/// 库里还指着、磁盘上却没有的(相对数据目录):登记过的产物、上传的原文、实体自己的整个目录。
+#[derive(Debug, Default)]
+pub(super) struct MissingReferences {
+    paths: Vec<String>,
+    /// 其中有没有这台设备重建不出来的(一样都没有同步过的清单不能当真)。
+    needed: bool,
+}
+
+impl MissingReferences {
+    pub fn is_empty(&self) -> bool {
+        self.paths.is_empty()
+    }
+
+    pub fn only_rebuildable(&self) -> bool {
+        !self.needed
+    }
+
+    /// 是缺的那个文件,或者在缺的那个目录里。
+    pub fn covers(&self, path: &str) -> bool {
+        self.paths.iter().any(|missing| {
+            path.strip_prefix(missing.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    }
+}
+
+/// 产物清单里程序会自己清掉、清完才改库的几样(`retainpdf-files` 的 `artifacts/intermediates.rs`):不在磁盘上不算丢。
+const PRUNED_ARTIFACT_FIELDS: &[&str] = &["provider_zip", "provider_bundle_zip", "provider_raw_dir", "previous_output_pdf"];
+
+fn artifact_paths(value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::String(text) if text.contains('/') && !text.contains("://") => out.push(text.clone()),
+        Value::Array(items) => items.iter().for_each(|item| artifact_paths(item, out)),
+        Value::Object(map) => map
+            .iter()
+            .filter(|(field, _)| !PRUNED_ARTIFACT_FIELDS.contains(&field.as_str()))
+            .for_each(|(_, item)| artifact_paths(item, out)),
+        _ => {}
+    }
+}
+
+/// 见 [`MissingReferences`]。程序自己删文件时要么同时改了库(重新渲染换了成品),要么删的是库里没有指着的中间文件,
+/// 所以「库里还指着、磁盘上没有」就是丢了。
+pub(super) fn missing_references(data_root: &Path, kind: &str, key: &str, rows: &SyncRows) -> MissingReferences {
+    let mut out = MissingReferences::default();
+    let mut stored: Vec<(String, bool)> = Vec::new();
+    match kind {
+        "upload" => {
+            stored.extend(text(rows, "uploads", "stored_path").map(|path| (path.to_string(), true)));
+            stored.push((format!("uploads/{key}"), true));
+        }
+        // 书的目录里只有封面、缩略图,没生成过就没有目录。
+        "document" => stored.push((format!("documents/{key}"), false)),
+        "job" => {
+            stored.push((format!("jobs/{key}"), true));
+            for entry in rows.get("job_artifact_entries").map(Vec::as_slice).unwrap_or(&[]) {
+                if entry.get("ready").and_then(Value::as_i64) == Some(1) {
+                    stored.extend(entry.get("relative_path").and_then(Value::as_str).map(|path| (path.to_string(), true)));
+                }
+            }
+            for row in rows.get("artifacts").map(Vec::as_slice).unwrap_or(&[]) {
+                let parsed = row.get("artifacts_json").and_then(Value::as_str).and_then(|raw| serde_json::from_str(raw).ok());
+                let mut paths = Vec::new();
+                artifact_paths(&parsed.unwrap_or(Value::Null), &mut paths);
+                stored.extend(paths.into_iter().map(|path| (path, false)));
+            }
+        }
+        _ => {}
+    }
+    for (path, needed) in stored {
+        let Some(absolute) = resolve_stored(data_root, &path).filter(|absolute| !absolute.exists()) else { continue };
+        if let Some(relative) = relative_string(data_root, &absolute) {
+            out.paths.push(relative);
+            out.needed |= needed;
+        }
+    }
+    out
+}
+
 fn mtime_ns(meta: &fs::Metadata) -> i64 {
     meta.modified()
         .ok()

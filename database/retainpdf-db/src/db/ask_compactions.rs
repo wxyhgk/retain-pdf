@@ -31,6 +31,8 @@ pub struct AskCompactionRecord {
 #[derive(Debug, Clone, Default)]
 pub struct NewAskCompaction {
     pub covers_to_seq: i64,
+    /// 生成摘要时 `covers_to_seq` 那条是谁；给了的话，存的时候不是它了（中途同步进来的消息插到了前面）就回 `Stale`。
+    pub covers_to_message_id: Option<String>,
     pub summary: String,
     pub sources: Option<serde_json::Value>,
     pub model: String,
@@ -184,6 +186,18 @@ impl Db {
         {
             return Ok(AskCompactionInserted::Stale);
         }
+        if let Some(expected) = new.covers_to_message_id.as_deref() {
+            let covered: Option<String> = tx
+                .query_row(
+                    "SELECT message_id FROM ask_conversation_messages WHERE conversation_id = ?1 AND seq = ?2",
+                    params![conversation_id, new.covers_to_seq],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if covered.as_deref() != Some(expected) {
+                return Ok(AskCompactionInserted::Stale);
+            }
+        }
         let compaction_id = format!("cmp-{}", build_job_id());
         let sources = new.sources.as_ref().map(serde_json::Value::to_string);
         tx.execute(
@@ -238,7 +252,7 @@ mod tests {
             summary: "前六条".into(),
             sources: Some(serde_json::json!([{"document_id": "doc", "pages": [3]}])),
             model: "m".into(),
-            superseded_before: 0,
+            ..Default::default()
         };
         assert!(matches!(db.insert_ask_compaction(id, &second).unwrap(), AskCompactionInserted::Inserted(_)));
         let latest = db.latest_ask_compaction(id).unwrap().unwrap();

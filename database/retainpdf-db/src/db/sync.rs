@@ -25,6 +25,12 @@
 //! 插。外键检查推迟到提交:同一实体内的先后顺序无所谓;提交时仍有缺失的父行(比如
 //! 收藏指向的任务还没同步过来),整个实体回滚,由调用方放进等待区以后重试。
 //! 列取两边都有的:旧版本发来的行缺新列就用默认值,新版本多出的列忽略。
+//!
+//! # 阅读页的笔记、高亮、对话、消息、记忆(v51)
+//!
+//! 笔记 `book_note`、高亮 `book_highlight`(主表一行 + 子表一行)、对话 `ask_conversation`、一条消息 `ask_message`、
+//! 记忆 `ask_memory`。它们写进本机时要多算几样(消息排第几、同一本书只开一个主对话、指向本机没有的东西),
+//! 在子模块 [`local_view`]。压缩摘要、提问设置、v39 的问答记录不同步。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,6 +41,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 
 use crate::db::Db;
+
+#[path = "sync/local_view.rs"]
+mod local_view;
+
+pub(crate) use local_view::{clear_archived_elsewhere, is_archived_elsewhere};
+pub use local_view::SyncOrphan;
 
 /// 一个实体的全部行:表名 -> 行(列名 -> 值)。
 pub type SyncRows = BTreeMap<String, Vec<Map<String, Value>>>;
@@ -48,6 +60,11 @@ pub const SYNC_KINDS: &[&str] = &[
     "job",
     "glossary",
     "tag",
+    "book_note",
+    "book_highlight",
+    "ask_conversation",
+    "ask_message",
+    "ask_memory",
 ];
 
 /// 以前同步过、后来删掉的种类（2026-11-20 v31 删了 RetainPDF 自己的 AI 留下的表和收藏）。旧版本的设备还可能发来，
@@ -66,21 +83,49 @@ pub const SYNC_SEED_VERSIONS: &[(&str, u32)] = &[
     ("job", 2),
     ("glossary", 1),
     ("tag", 1),
+    ("book_note", 1),
+    ("book_highlight", 1),
+    ("ask_conversation", 1),
+    ("ask_message", 1),
+    ("ask_memory", 1),
 ];
 
-/// 只在本机有意义、不同步的列。以前是 AI 对话接着哪个本机会话进程往下聊（表 2026-11-20 删了），现在没有；
-/// 机制留着，以后有这种列加在这里。
+/// 「恢复备份之后还没重新加入」的标记(`sync_state` 的键):有它时下一轮先收别的设备的内容、以对方为准,收完再把同步文件夹里
+/// 没有的本机内容登记成待发送,登记和清标记在一个事务里([`Db::sync_finish_joining`]),中途失败下一轮接着来。
+pub const STATE_REJOIN_AFTER_RESTORE: &str = "rejoin_after_restore";
+/// 已经登记过的种类和版本(`sync_state` 的键,JSON)。
+pub const STATE_SEEDED: &str = "seeded";
+
+/// 只在本机有意义、不同步的列。
 pub fn local_only_columns(table: &str) -> &'static [&'static str] {
     match table {
         // 这本书选了哪份译文:译文版本不同步,选择也只在本机(v36 以前是一张不同步的表)。
         "item_files" => &["chosen_version_id"],
+        // 第几条由 `order_key` 在本机排出来；agent 会话、前端防重复的编号只在写下它的那台设备上有用。
+        "ask_conversation_messages" => &["seq", "session_id", "client_message_id"],
         _ => &[],
     }
 }
 
+/// 根表里哪些行才是这一种(同一张主表上有几种实体时)。
+fn root_filter(kind: &str) -> &'static str {
+    match kind {
+        "document" => "item_type NOT IN ('note', 'annotation')",
+        "book_note" => "item_type = 'note'",
+        "book_highlight" => "item_type = 'annotation'",
+        _ => "1",
+    }
+}
+
+/// 一个实体最多一行、按列合并的子表(其余子表整张当一个字段)。
+pub fn merges_by_column(table: &str) -> bool {
+    matches!(table, "item_files" | "item_notes" | "item_annotations")
+}
+
 /// 写入别的设备发来的实体时,按主键覆盖、不先删的子表(其余子表先删后插)。
-/// 文件下面挂着本机才有的译文版本(外键级联):先删文件行会把它们连带删掉。
-const UPSERT_CHILD_TABLES: &[&str] = &["item_files"];
+/// 文件下面挂着本机才有的译文版本(外键级联):先删文件行会把它们连带删掉。笔记、高亮的子表行一删,触发器会把主表那行
+/// 也删掉。
+const UPSERT_CHILD_TABLES: &[&str] = &["item_files", "item_notes", "item_annotations"];
 
 /// (表, 按哪几列取行)。第一项是根表。
 pub fn entity_spec(kind: &str) -> Option<&'static [(&'static str, &'static [&'static str])]> {
@@ -114,6 +159,12 @@ pub fn entity_spec(kind: &str) -> Option<&'static [(&'static str, &'static [&'st
         ("job_stage_history", &["job_id"]),
     ];
     const GLOSSARY: &[(&str, &[&str])] = &[("glossaries", &["glossary_id"])];
+    const NOTE: &[(&str, &[&str])] = &[("library_items", &["item_id"]), ("item_notes", &["item_id"])];
+    const HIGHLIGHT: &[(&str, &[&str])] = &[("library_items", &["item_id"]), ("item_annotations", &["item_id"])];
+    const CONVERSATION: &[(&str, &[&str])] = &[("ask_conversations", &["conversation_id"])];
+    // 一条消息一个实体:两台设备各自追加的都留下。
+    const MESSAGE: &[(&str, &[&str])] = &[("ask_conversation_messages", &["message_id"])];
+    const MEMORY: &[(&str, &[&str])] = &[("ask_memories", &["memory_id"])];
     Some(match kind {
         "upload" => UPLOAD,
         "document" => DOCUMENT,
@@ -122,6 +173,11 @@ pub fn entity_spec(kind: &str) -> Option<&'static [(&'static str, &'static [&'st
         "job" => JOB,
         "glossary" => GLOSSARY,
         "tag" => TAG,
+        "book_note" => NOTE,
+        "book_highlight" => HIGHLIGHT,
+        "ask_conversation" => CONVERSATION,
+        "ask_message" => MESSAGE,
+        "ask_memory" => MEMORY,
         _ => return None,
     })
 }
@@ -186,11 +242,18 @@ pub struct SyncPending {
     pub attempts: i64,
 }
 
+/// 一样东西的上级:没有它就没法写进本机,它删了这样东西也就看不到了。`(种类, 编号)`。
+pub type SyncParent = (&'static str, String);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SyncApplyOutcome {
     Applied,
     /// 提交时还有指向不存在父行的外键(父实体还没同步过来)。已回滚。
     MissingParent(String),
+    /// 看过之后、写入之前本机又改了它。什么都没写。
+    ChangedLocally,
+    /// 本机的表不接受这些内容(多半是新版本才有的取值)。已回滚。
+    Refused(String),
 }
 
 /// 本机记录的实体版本更新:导出或应用之后调用。
@@ -203,6 +266,8 @@ pub struct SyncEntityUpdate<'a> {
     pub base_json: &'a str,
     pub clocks_json: &'a str,
     pub files: &'a [SyncFileRef],
+    /// 写完标成待发送(本机自己算出来、别的设备还没有的内容)。
+    pub announce: bool,
 }
 
 fn json_from_sql(value: SqlValue) -> Value {
@@ -595,12 +660,16 @@ fn insert_row(
     if columns.is_empty() {
         bail!("sync row for {table} has no known columns");
     }
+    // 新行必填、又只在本机算的列:先占个位置,写完由调用方排好。
+    let placeholder = local_view::required_local_column(tx, table, row)?;
     let names = columns
         .iter()
+        .map(|c| c.as_str())
+        .chain(placeholder.as_ref().map(|(column, _)| *column))
         .map(|c| format!("\"{c}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    let marks = vec!["?"; columns.len()].join(", ");
+    let marks = vec!["?"; columns.len() + usize::from(placeholder.is_some())].join(", ");
     let mut sql = format!("INSERT INTO \"{table}\" ({names}) VALUES ({marks})");
     if upsert && !info.primary_key.is_empty() {
         let updates: Vec<String> = columns
@@ -626,6 +695,7 @@ fn insert_row(
     let values = columns
         .iter()
         .map(|c| sql_from_json(&row[c.as_str()]))
+        .chain(placeholder.map(|(_, value)| Ok(SqlValue::Integer(value))))
         .collect::<Result<Vec<_>>>()?;
     tx.execute(&sql, rusqlite::params_from_iter(values.iter()))?;
     Ok(())
@@ -668,6 +738,72 @@ fn is_foreign_key_error(error: &rusqlite::Error) -> bool {
         rusqlite::Error::SqliteFailure(e, _)
             if e.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
     )
+}
+
+/// 除外键以外的约束(取值、唯一):这一条写不进本机的表,不是程序出错。
+fn is_constraint_error(error: &anyhow::Error) -> bool {
+    matches!(
+        error.downcast_ref::<rusqlite::Error>(),
+        Some(rusqlite::Error::SqliteFailure(e, _)) if e.code == rusqlite::ErrorCode::ConstraintViolation
+    )
+}
+
+/// 等待区的一条(表别名 `p`):不等上级,或者上级已经在本机。
+const PARENT_IS_HERE: &str = "p.parent_kind IS NULL
+    OR (p.parent_kind = 'document' AND EXISTS (SELECT 1 FROM item_files f WHERE f.file_id = p.parent_key))
+    OR (p.parent_kind = 'ask_conversation'
+        AND EXISTS (SELECT 1 FROM ask_conversations c WHERE c.conversation_id = p.parent_key))";
+
+/// 等待区的一条(表别名 `p`):上级(或上级的上级,副对话的主对话)已经删了。内容留着,上级回来了还能写入,但不算「还在等」。
+const DEAD_PARENT: &str = "p.parent_kind IS NOT NULL AND (
+    EXISTS (SELECT 1 FROM sync_entities e WHERE e.kind = p.parent_kind AND e.entity_key = p.parent_key AND e.deleted = 1)
+    OR EXISTS (SELECT 1 FROM sync_pending q JOIN sync_entities e ON e.kind = q.parent_kind AND e.entity_key = q.parent_key
+               WHERE q.kind = p.parent_kind AND q.entity_key = p.parent_key AND e.deleted = 1))";
+
+/// 等待区里还在等的有几条;上级已经删了的不算(见 [`DEAD_PARENT`])。
+pub fn pending_count(conn: &Connection) -> rusqlite::Result<i64> {
+    conn.query_row(&format!("SELECT COUNT(*) FROM sync_pending p WHERE NOT ({DEAD_PARENT})"), [], |row| row.get(0))
+}
+
+fn row_to_pending(row: &rusqlite::Row<'_>) -> rusqlite::Result<SyncPending> {
+    Ok(SyncPending {
+        kind: row.get(0)?,
+        key: row.get(1)?,
+        clock: row.get(2)?,
+        record_json: row.get(3)?,
+        reason: row.get(4)?,
+        attempts: row.get(5)?,
+    })
+}
+
+fn park(
+    conn: &Connection,
+    kind: &str,
+    key: &str,
+    clock: &str,
+    record_json: &str,
+    reason: &str,
+    parent: Option<&SyncParent>,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO sync_pending(kind, entity_key, clock, record_json, reason, attempts, parent_kind, parent_key)
+         VALUES(?1, ?2, ?3, ?4, ?5, 1, ?6, ?7)
+         ON CONFLICT(kind, entity_key) DO UPDATE SET
+             clock = excluded.clock, record_json = excluded.record_json, reason = excluded.reason,
+             attempts = sync_pending.attempts + 1,
+             parent_kind = excluded.parent_kind, parent_key = excluded.parent_key",
+        params![kind, key, clock, record_json, reason, parent.map(|p| p.0), parent.map(|p| p.1.as_str())],
+    )?;
+    Ok(())
+}
+
+fn mark_dirty(conn: &Connection, kind: &str, key: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES(?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+         ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at",
+        params![kind, key],
+    )?;
+    Ok(())
 }
 
 fn files_of(conn: &Connection, kind: &str, key: &str) -> Result<Vec<SyncFileRef>> {
@@ -717,8 +853,9 @@ fn record_entity(tx: &Transaction<'_>, update: &SyncEntityUpdate<'_>) -> Result<
 ///
 /// 恢复前的同步设置和记账整体放回(备份里那份可能是旧设置、旧文件夹)。恢复出来的书库
 /// 是旧的:它不能当成本机新改动发出去(会盖掉别的设备上更新的内容),所以同步记账全部
-/// 忘掉、待发清空。开过同步的话换一个新设备号、标成已登记,下一轮从头读同步文件夹里
-/// 每台设备的改动——本机原来的设备号也当别的设备读,备份之后已经同步出去的改动都收回来。
+/// 忘掉、待发清空。开过同步的话换一个新设备号、记下 [`STATE_REJOIN_AFTER_RESTORE`],下一轮从头读同步文件夹里
+/// 每台设备的改动、以对方为准——本机原来的设备号也当别的设备读,备份之后已经同步出去的改动都收回来;收完再把
+/// 同步文件夹里没有的本机内容(比如备份之后才开始同步的种类)登记成待发送。
 pub(crate) fn sync_after_restore(conn: &Connection, previous: &[(String, String)]) -> Result<()> {
     conn.execute_batch(
         "DELETE FROM sync_state;
@@ -741,7 +878,8 @@ pub(crate) fn sync_after_restore(conn: &Connection, previous: &[(String, String)
         for (key, value) in [
             ("device_id", format!("{:016x}", fastrand::u64(..))),
             ("segment", "0".to_string()),
-            ("seeded", serde_json::to_string(&seeded)?),
+            (STATE_SEEDED, serde_json::to_string(&seeded)?),
+            (STATE_REJOIN_AFTER_RESTORE, "1".to_string()),
         ] {
             conn.execute(
                 "INSERT INTO sync_state(key, value) VALUES(?1, ?2)
@@ -759,11 +897,11 @@ pub(crate) fn sync_after_restore(conn: &Connection, previous: &[(String, String)
 
 /// 同 [`sync_after_restore`],但恢复前的库坏了,同步设置读不出来。
 ///
-/// 不知道恢复前有没有开过同步,按开过处理:记成已登记,恢复出来的旧内容不会发出去盖掉别的设备上更新的内容。
+/// 不知道恢复前有没有开过同步,按开过处理:重新打开后先收别的设备的内容、以对方为准,收完再把同步文件夹里没有的本机内容
+/// 发出去([`STATE_REJOIN_AFTER_RESTORE`])。所以恢复出来的旧内容不会盖掉别的设备上更新的,其实从没开过同步的人已有的书
+/// 也照样发得出去。
 /// 设置用备份里的(可能是旧的,WebDAV 密码本来就不在备份里),所以同步关着,等用户检查后自己打开。同步文件夹的编号
-/// 不留:留着旧的,用户选了后来换过的文件夹会被当成「换了文件夹」,把整个书库重新发一遍。
-///
-/// 代价:其实从没开过同步的人,以后第一次打开时已有的书不会发出去,只有之后改过、新加的才发。
+/// 不留:留着旧的,用户选了后来换过的文件夹会被当成「换了文件夹」。
 pub(crate) fn sync_after_restore_without_previous(conn: &Connection) -> Result<()> {
     let mut previous: Vec<(String, String)> = {
         let mut stmt = conn.prepare(
@@ -777,6 +915,74 @@ pub(crate) fn sync_after_restore_without_previous(conn: &Connection) -> Result<(
     // 有设备号就按「开过同步」处理;值会换成新的。
     previous.push(("device_id".to_string(), String::new()));
     sync_after_restore(conn, &previous)
+}
+
+/// [`Db::sync_apply_entity`] 里写业务表的那一段(在它的事务里,触发器不记)。
+fn write_entity(tx: &Transaction<'_>, update: &SyncEntityUpdate<'_>, rows: Option<&SyncRows>) -> Result<()> {
+    let spec =
+        entity_spec(update.kind).ok_or_else(|| anyhow::anyhow!("unknown sync kind: {}", update.kind))?;
+    let parts = split_entity_key(update.kind, update.key)?;
+    let rows = rows.map(|rows| upgrade_legacy_entity(update.kind, rows));
+    tx.execute("INSERT OR IGNORE INTO sync_apply_guard(singleton) VALUES(1)", [])?;
+    let (root, root_columns) = spec[0];
+    let mut settled = local_view::Settled::default();
+    match rows.as_deref() {
+        None => {
+            local_view::before_delete(tx, update.kind, update.key)?;
+            // 同一张主表上的别种条目(笔记曾被当成书发出去过)不归这一种删。
+            let of_another_kind: i64 = tx.query_row(
+                &format!("SELECT COUNT(*) FROM \"{root}\" WHERE {} AND NOT ({})", where_clause(root_columns), root_filter(update.kind)),
+                rusqlite::params_from_iter(parts.iter()),
+                |row| row.get(0),
+            )?;
+            if of_another_kind == 0 {
+                for (table, columns) in spec.iter().skip(1).rev() {
+                    tx.execute(
+                        &format!("DELETE FROM \"{table}\" WHERE {}", where_clause(columns)),
+                        rusqlite::params_from_iter(parts[..columns.len()].iter()),
+                    )?;
+                }
+                tx.execute(
+                    &format!("DELETE FROM \"{root}\" WHERE {}", where_clause(root_columns)),
+                    rusqlite::params_from_iter(parts.iter()),
+                )?;
+            }
+        }
+        Some(rows) => {
+            let root_rows = rows.get(root).map(Vec::as_slice).unwrap_or(&[]);
+            if root_rows.len() != 1 {
+                bail!("{} {}: expected one {root} row", update.kind, update.key);
+            }
+            let info = table_info(tx, root)?;
+            settled = local_view::write_row(tx, root, &info, &root_rows[0], true)?;
+            for (table, columns) in spec.iter().skip(1) {
+                if UPSERT_CHILD_TABLES.contains(table) {
+                    continue;
+                }
+                tx.execute(
+                    &format!("DELETE FROM \"{table}\" WHERE {}", where_clause(columns)),
+                    rusqlite::params_from_iter(parts[..columns.len()].iter()),
+                )?;
+            }
+            for (table, columns) in spec.iter().skip(1) {
+                let info = table_info(tx, table)?;
+                let incoming = rows.get(*table).map(Vec::as_slice).unwrap_or(&[]);
+                let upsert = UPSERT_CHILD_TABLES.contains(table);
+                if upsert {
+                    remove_rows_not_in(tx, table, &info, columns, &parts[..columns.len()], incoming)?;
+                }
+                for row in incoming {
+                    local_view::write_row(tx, table, &info, row, upsert)?;
+                }
+            }
+        }
+    }
+    tx.execute("DELETE FROM sync_apply_guard", [])?;
+    // 写入时本机自己定下来的改动(比如同一本书开着两个主对话,归档了一个):当成本机的改动发出去。
+    for (kind, key) in settled.changed {
+        mark_dirty(tx, kind, &key)?;
+    }
+    Ok(())
 }
 
 impl Db {
@@ -1016,23 +1222,15 @@ impl Db {
         Ok(())
     }
 
-    /// 等待区里的前几条(给人看:还在等什么)。
+    /// 等待区里的前几条(给人看:还在等什么)。上级已经删了的不算(见 [`DEAD_PARENT`])。
     pub fn sync_pending_summary(&self, limit: usize) -> Result<(usize, Vec<SyncPending>)> {
         let conn = self.connect()?;
-        let total: i64 = conn.query_row("SELECT COUNT(*) FROM sync_pending", [], |row| row.get(0))?;
-        let mut stmt = conn.prepare(
-            "SELECT kind, entity_key, clock, '', reason, attempts FROM sync_pending ORDER BY clock LIMIT ?1",
-        )?;
-        let rows = stmt.query_map(params![limit as i64], |row| {
-            Ok(SyncPending {
-                kind: row.get(0)?,
-                key: row.get(1)?,
-                clock: row.get(2)?,
-                record_json: row.get(3)?,
-                reason: row.get(4)?,
-                attempts: row.get(5)?,
-            })
-        })?;
+        let total = pending_count(&conn)?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT kind, entity_key, clock, '', reason, attempts FROM sync_pending p WHERE NOT ({DEAD_PARENT})
+             ORDER BY clock LIMIT ?1"
+        ))?;
+        let rows = stmt.query_map(params![limit as i64], row_to_pending)?;
         Ok((total as usize, rows.collect::<std::result::Result<Vec<_>, _>>()?))
     }
 
@@ -1059,7 +1257,8 @@ impl Db {
             total += conn.execute(
                 &format!(
                     "INSERT OR IGNORE INTO sync_dirty(kind, entity_key, changed_at)
-                     SELECT '{kind}', {key}, {now} FROM \"{root}\""
+                     SELECT '{kind}', {key}, {now} FROM \"{root}\" WHERE {filter}",
+                    filter = root_filter(kind)
                 ),
                 [],
             )?;
@@ -1102,11 +1301,19 @@ impl Db {
         let mut out = SyncRows::new();
         for (index, (table, columns)) in spec.iter().enumerate() {
             let rows = read_rows(&tx, table, columns, &parts[..columns.len()])?;
-            if index == 0 && rows.is_empty() {
-                return Ok(None);
+            if index == 0 {
+                let known: i64 = tx.query_row(
+                    &format!("SELECT COUNT(*) FROM \"{table}\" WHERE {} AND {}", where_clause(columns), root_filter(kind)),
+                    rusqlite::params_from_iter(parts.iter()),
+                    |row| row.get(0),
+                )?;
+                if known == 0 {
+                    return Ok(None);
+                }
             }
             out.insert((*table).to_string(), rows);
         }
+        local_view::restore_missing_refs(&tx, &mut out)?;
         Ok(Some(out))
     }
 
@@ -1162,65 +1369,33 @@ impl Db {
     }
 
     /// 写入别的设备发来的一个实体(rows 为 None 表示删除),并记下版本。见模块说明。
+    /// 有任何约束不满足时什么都不写,由返回值说明。
     pub fn sync_apply_entity(
         &self,
         update: &SyncEntityUpdate<'_>,
         rows: Option<&SyncRows>,
     ) -> Result<SyncApplyOutcome> {
-        let spec = entity_spec(update.kind)
-            .ok_or_else(|| anyhow::anyhow!("unknown sync kind: {}", update.kind))?;
-        let parts = split_entity_key(update.kind, update.key)?;
-        let rows = rows.map(|rows| upgrade_legacy_entity(update.kind, rows));
-        let rows = rows.as_deref();
         let mut conn = self.connect()?;
         let tx = Transaction::new(&mut conn, TransactionBehavior::Immediate)?;
         tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
-        tx.execute("INSERT OR IGNORE INTO sync_apply_guard(singleton) VALUES(1)", [])?;
-        let (root, root_columns) = spec[0];
-        match rows {
-            None => {
-                for (table, columns) in spec.iter().skip(1).rev() {
-                    tx.execute(
-                        &format!("DELETE FROM \"{table}\" WHERE {}", where_clause(columns)),
-                        rusqlite::params_from_iter(parts[..columns.len()].iter()),
-                    )?;
-                }
-                tx.execute(
-                    &format!("DELETE FROM \"{root}\" WHERE {}", where_clause(root_columns)),
-                    rusqlite::params_from_iter(parts.iter()),
-                )?;
-            }
-            Some(rows) => {
-                let root_rows = rows.get(root).map(Vec::as_slice).unwrap_or(&[]);
-                if root_rows.len() != 1 {
-                    bail!("{} {}: expected one {root} row", update.kind, update.key);
-                }
-                let info = table_info(&tx, root)?;
-                insert_row(&tx, root, &info, &root_rows[0], true)?;
-                for (table, columns) in spec.iter().skip(1) {
-                    if UPSERT_CHILD_TABLES.contains(table) {
-                        continue;
-                    }
-                    tx.execute(
-                        &format!("DELETE FROM \"{table}\" WHERE {}", where_clause(columns)),
-                        rusqlite::params_from_iter(parts[..columns.len()].iter()),
-                    )?;
-                }
-                for (table, columns) in spec.iter().skip(1) {
-                    let info = table_info(&tx, table)?;
-                    let incoming = rows.get(*table).map(Vec::as_slice).unwrap_or(&[]);
-                    let upsert = UPSERT_CHILD_TABLES.contains(table);
-                    if upsert {
-                        remove_rows_not_in(&tx, table, &info, columns, &parts[..columns.len()], incoming)?;
-                    }
-                    for row in incoming {
-                        insert_row(&tx, table, &info, row, upsert)?;
-                    }
-                }
-            }
+        let changed_meanwhile: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_dirty WHERE kind = ?1 AND entity_key = ?2)",
+            params![update.kind, update.key],
+            |row| row.get(0),
+        )?;
+        if changed_meanwhile {
+            return Ok(SyncApplyOutcome::ChangedLocally);
         }
-        tx.execute("DELETE FROM sync_apply_guard", [])?;
+        if let Err(error) = write_entity(&tx, update, rows) {
+            if is_constraint_error(&error) {
+                return Ok(SyncApplyOutcome::Refused(format!("{error:#}")));
+            }
+            return Err(error);
+        }
         record_entity(&tx, update)?;
+        if update.announce {
+            mark_dirty(&tx, update.kind, update.key)?;
+        }
         match tx.commit() {
             Ok(()) => Ok(SyncApplyOutcome::Applied),
             Err(error) if is_foreign_key_error(&error) => {
@@ -1264,37 +1439,41 @@ impl Db {
         Ok(())
     }
 
-    /// 放进等待区;同一实体只留时钟更新的那条。
-    pub fn sync_park(&self, kind: &str, key: &str, clock: &str, record_json: &str, reason: &str) -> Result<()> {
+    /// 放进等待区,换掉同一实体原来那条(调用方已经把两条并好)。`parent`:等的是哪个上级。
+    pub fn sync_park(
+        &self,
+        kind: &str,
+        key: &str,
+        clock: &str,
+        record_json: &str,
+        reason: &str,
+        parent: Option<&SyncParent>,
+    ) -> Result<()> {
         let conn = self.connect()?;
-        conn.execute(
-            "INSERT INTO sync_pending(kind, entity_key, clock, record_json, reason, attempts)
-             VALUES(?1, ?2, ?3, ?4, ?5, 1)
-             ON CONFLICT(kind, entity_key) DO UPDATE SET
-                 clock = excluded.clock, record_json = excluded.record_json,
-                 reason = excluded.reason, attempts = sync_pending.attempts + 1
-             WHERE excluded.clock >= sync_pending.clock",
-            params![kind, key, clock, record_json, reason],
-        )?;
-        Ok(())
+        park(&conn, kind, key, clock, record_json, reason, parent)
     }
 
+    /// 等待区里现在值得再试的:等上级的,上级在本机了才试。
     pub fn sync_pending(&self) -> Result<Vec<SyncPending>> {
         let conn = self.connect()?;
-        let mut stmt = conn.prepare(
-            "SELECT kind, entity_key, clock, record_json, reason, attempts FROM sync_pending ORDER BY clock",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            Ok(SyncPending {
-                kind: row.get(0)?,
-                key: row.get(1)?,
-                clock: row.get(2)?,
-                record_json: row.get(3)?,
-                reason: row.get(4)?,
-                attempts: row.get(5)?,
-            })
-        })?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT kind, entity_key, clock, record_json, reason, attempts FROM sync_pending p
+             WHERE {PARENT_IS_HERE} ORDER BY clock"
+        ))?;
+        let rows = stmt.query_map([], row_to_pending)?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// 等待区里这个实体的那条记录。
+    pub fn sync_pending_record(&self, kind: &str, key: &str) -> Result<Option<String>> {
+        let conn = self.connect()?;
+        Ok(conn
+            .query_row(
+                "SELECT record_json FROM sync_pending WHERE kind = ?1 AND entity_key = ?2",
+                params![kind, key],
+                |row| row.get(0),
+            )
+            .optional()?)
     }
 
     pub fn sync_unpark(&self, kind: &str, key: &str, clock: &str) -> Result<()> {
@@ -1328,6 +1507,10 @@ impl Db {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "sync/local_view_tests.rs"]
+mod local_view_tests;
 
 #[cfg(test)]
 mod legacy_row_tests {

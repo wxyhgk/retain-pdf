@@ -110,7 +110,8 @@ pub fn create_ask_compaction_view(
         ));
     }
     messages.truncate(messages.len() - KEEP_RECENT_MESSAGES as usize);
-    let covers_to_seq = messages.last().map(|message| message.seq).expect("at least one message to compact");
+    let last_covered = messages.last().expect("at least one message to compact");
+    let (covers_to_seq, covers_to_message_id) = (last_covered.seq, Some(last_covered.message_id.clone()));
     // 生成摘要要等模型：先记下这段里作废的有几条，存的时候变了（中途有人改了问）就不存
     let superseded_before = deps.db.superseded_ask_messages_up_to(conversation_id, covers_to_seq)?;
     let request = serde_json::json!({
@@ -121,7 +122,8 @@ pub fn create_ask_compaction_view(
     });
     let summary = summarize(&payload.connection, &request)?;
     let sources = sources_of(&messages);
-    let new = NewAskCompaction { covers_to_seq, summary, sources, model: payload.connection.model.trim().to_string(), superseded_before };
+    let model = payload.connection.model.trim().to_string();
+    let new = NewAskCompaction { covers_to_seq, covers_to_message_id, summary, sources, model, superseded_before };
     let compaction = match deps.db.insert_ask_compaction(conversation_id, &new)? {
         AskCompactionInserted::Inserted(record) => record,
         AskCompactionInserted::NotFound => return Err(not_found(conversation_id)),

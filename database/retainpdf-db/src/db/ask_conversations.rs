@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::models::domain::{build_job_id, now_iso};
 
+use super::sync::{clear_archived_elsewhere, is_archived_elsewhere};
 use super::Db;
 
 /// 一个对话（不带消息）。
@@ -254,6 +255,27 @@ fn is_unique_violation(error: &rusqlite::Error) -> bool {
     matches!(error, rusqlite::Error::SqliteFailure(code, _) if code.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
 }
 
+/// 新消息的排序键（v51）：`<毫秒 13 位>-<一轮的编号>-<轮里第几条 4 位>`，按字符串比就是先后。多设备同步以后各设备按它排出
+/// 同样的顺序，`seq` 只在本机有效。
+///
+/// - 毫秒取「现在」和「上一条的毫秒 + 1」里大的：别的设备时钟快，看到它的消息以后再问的照样排在后面。
+/// - 答（`assistant`）接着前面那条问的一轮，共用前两段，所以别的设备的消息插不到问和答中间。问、副对话的结论卡片各起一轮。
+///   以后问先落库、答后落库时，答要接的是它自己那条问（中间可能同步进来别的设备的消息），把那条问的键当 `previous` 传进来。
+fn next_order_key(role: &str, previous: Option<(&str, &str)>) -> String {
+    let parts = previous.and_then(|(role, key)| {
+        let (turn, index) = key.rsplit_once('-')?;
+        Some((role, turn, key.get(..13)?.parse::<i64>().ok()?, index.parse::<u32>().ok()?))
+    });
+    if let Some((previous_role, turn, _, index)) = parts {
+        if role == "assistant" && previous_role != "side_summary" {
+            return format!("{turn}-{:04}", index + 1);
+        }
+    }
+    let after = parts.map(|(_, _, ms, _)| ms + 1).unwrap_or(0);
+    let ms = chrono::Utc::now().timestamp_millis().max(after);
+    format!("{ms:013}-{:08x}-0000", fastrand::u32(..))
+}
+
 /// 追加一条（在调用方的事务里）：`client_message_id` 已经有了就回原来那条，不再插。书没了（删书和追加撞上）当没有书。
 fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConversationMessage) -> Result<AskConversationMessageRecord> {
     if let Some(client_id) = message.client_message_id.as_deref() {
@@ -268,11 +290,16 @@ fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConv
             return load_message(conn, &message_id)?.context("load existing ask message");
         }
     }
-    let seq: i64 = conn.query_row(
-        "SELECT COALESCE(MAX(seq), 0) + 1 FROM ask_conversation_messages WHERE conversation_id = ?1",
-        params![conversation_id],
-        |row| row.get(0),
-    )?;
+    let last: Option<(i64, String, Option<String>)> = conn
+        .query_row(
+            "SELECT seq, role, order_key FROM ask_conversation_messages WHERE conversation_id = ?1 ORDER BY seq DESC LIMIT 1",
+            params![conversation_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let seq = last.as_ref().map_or(0, |last| last.0) + 1;
+    let previous = last.as_ref().and_then(|(_, role, key)| Some((role.as_str(), key.as_deref()?)));
+    let order_key = next_order_key(&message.role, previous);
     let document_id = match message.document_id.as_deref() {
         Some(document_id) if document_exists(conn, document_id)? => Some(document_id),
         _ => None,
@@ -289,8 +316,8 @@ fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConv
     conn.execute(
         "INSERT INTO ask_conversation_messages (message_id, conversation_id, seq, role, text, thought, usage_json, agent_id,
              side_conversation_id, document_id, job_id, version_id, pane, page, selection_json, client_message_id, created_at,
-             edited_from, session_id, extra_selections_json)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
+             edited_from, session_id, extra_selections_json, order_key)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
         params![
             message_id,
             conversation_id,
@@ -312,6 +339,7 @@ fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConv
             message.edited_from,
             message.session_id,
             extra_selections,
+            order_key,
         ],
     )?;
     for memory_id in &message.memory_ids {
@@ -322,6 +350,24 @@ fn insert_message(conn: &Connection, conversation_id: &str, message: &NewAskConv
         )?;
     }
     load_message(conn, &message_id)?.context("load inserted ask message")
+}
+
+/// 新主对话的编号由书算出来（没有书的是 `global`）加一个往上数的数：两台设备离线各自给同一本书开主对话，天然是同一个，
+/// 同步时消息并在一起，不会出现两个开着的。归档以后再开用下一个数；用过的数看库里的、同步记着删掉的、还没发出去的删除，
+/// 所以删掉的编号不会再用。
+fn new_main_conversation_id(conn: &Connection, document_id: Option<&str>) -> Result<String> {
+    let prefix = format!("conv-main-{}-", document_id.unwrap_or("global"));
+    let used: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(CAST(substr(id, length(?1) + 1) AS INTEGER)), 0) FROM (
+             SELECT conversation_id AS id FROM ask_conversations
+             UNION ALL SELECT entity_key FROM sync_entities WHERE kind = 'ask_conversation'
+             UNION ALL SELECT entity_key FROM sync_pending WHERE kind = 'ask_conversation'
+             UNION ALL SELECT entity_key FROM sync_dirty WHERE kind = 'ask_conversation'
+         ) WHERE substr(id, 1, length(?1)) = ?1",
+        params![prefix],
+        |row| row.get(0),
+    )?;
+    Ok(format!("{prefix}{:04}", used + 1))
 }
 
 fn touch(conn: &Connection, conversation_id: &str) -> Result<()> {
@@ -372,7 +418,7 @@ impl Db {
         let conversation_id = match existing {
             Some(id) => id,
             None => {
-                let id = format!("conv-{}", build_job_id());
+                let id = new_main_conversation_id(&tx, document_id)?;
                 let now = now_iso();
                 tx.execute(
                     "INSERT INTO ask_conversations (conversation_id, kind, status, document_id, created_at, updated_at)
@@ -484,6 +530,7 @@ impl Db {
                         other?;
                     }
                 }
+                clear_archived_elsewhere(&tx, conversation_id)?;
             }
         }
         touch(&tx, conversation_id)?;
@@ -562,6 +609,7 @@ impl Db {
     }
 
     /// 往一个 open 的对话后面追加几条（一个事务；`client_message_id` 重复的回原来那条）。消息总数超过 `max_messages` 不追加。
+    /// 主对话刚被多设备同步归档（别的设备归档的、和别的设备的主对话撞上让出来的）时照样收：这台设备上可能正聊着，答完的这一轮不能丢。
     pub fn append_ask_conversation_messages(
         &self,
         conversation_id: &str,
@@ -573,7 +621,7 @@ impl Db {
         let Some(current) = load_conversation(&tx, conversation_id)? else {
             return Ok(AskMessagesAppended::NotFound);
         };
-        if current.status != "open" {
+        if current.status != "open" && !is_archived_elsewhere(&tx, conversation_id)? {
             return Ok(AskMessagesAppended::NotOpen);
         }
         if current.message_count + messages.len() as i64 > max_messages {

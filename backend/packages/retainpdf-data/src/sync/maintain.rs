@@ -40,6 +40,9 @@ pub struct MaintenancePolicy {
     /// 各设备的整理状态隔多久重读一次。要比 `retire_grace` 短得多:别的设备最晚这么久之后
     /// 才知道某个包停用了。读得落后的设备也要等到重读才知道该跳到哪一段。
     pub refresh_states: Duration,
+    /// 删了多久以后,跟着它留下来的内容(删掉的对话里的消息、删掉的记忆原文……)才清掉。这之前别的设备拿出一直没联网的改动,
+    /// 整个对话还能原样回来。
+    pub keep_deleted: Duration,
 }
 
 impl Default for MaintenancePolicy {
@@ -50,6 +53,7 @@ impl Default for MaintenancePolicy {
             retire_grace: Duration::days(7),
             repack_below: 0.5,
             refresh_states: Duration::minutes(10),
+            keep_deleted: Duration::days(90),
         }
     }
 }
@@ -76,6 +80,8 @@ impl SyncEngine {
         }
         // 先记下时间:中途出错也等下一次(而不是每轮重试一遍)。
         self.db.sync_state_set(STATE_MAINTAINED_AT, &now.to_rfc3339())?;
+        let cutoff = (now - self.policy.keep_deleted).timestamp_millis().max(0);
+        self.db.sync_prune_dead(&format!("{cutoff:013}"))?;
         let mut upgraded = format_version >= SYNC_FORMAT_VERSION;
         // 格式 2 的程序看不懂整理后的目录:真要动手之前先把格式升上去(它们会提示先更新)。
         let mut upgrade = |engine: &Self| -> Result<()> {

@@ -11,14 +11,20 @@ use sha2::{Digest, Sha256};
 
 use super::clock::{iso_ms, Hlc};
 use super::files::{
-    checked_relative, entity_files, file_hash, has_content, local_only_file, path_outside_data_root, remove_file,
+    checked_relative, entity_files, file_hash, has_content, local_only_file, missing_references, path_outside_data_root,
+    remove_file, MissingReferences,
 };
 use super::folder::{hex, FolderBackend};
+use super::merge::{
+    clock_of, conflict_copy, fields, first_version, join, keeps_deleted_content, same_files, Clocks, Origin, Version,
+    FILES_FIELD,
+};
 use super::store::{Backend, BlobLocation, DeviceState, Segment, SyncStore, SYNC_FORMAT_VERSION};
 use super::{ChangeRecord, SyncFileEntry};
 use crate::db::sync::{
     entity_spec, SyncApplyOutcome, SyncDirty, SyncEntityState, SyncEntityUpdate, SyncFileRef, RETIRED_SYNC_KINDS,
-    SyncRows, SYNC_SEED_VERSIONS, upgrade_legacy_sync_record,
+    SyncOrphan, SyncParent, SyncRows, STATE_REJOIN_AFTER_RESTORE, STATE_SEEDED, SYNC_KINDS, SYNC_SEED_VERSIONS,
+    upgrade_legacy_sync_record,
 };
 use crate::db::Db;
 
@@ -31,7 +37,6 @@ pub(super) const DATA_ROOT_TOKEN: &str = "{{data_root}}";
 const STATE_DEVICE: &str = "device_id";
 const STATE_CLOCK: &str = "clock";
 const STATE_SEGMENT: &str = "segment";
-const STATE_SEEDED: &str = "seeded";
 const STATE_FOLDER_ID: &str = "folder_id";
 const STATE_FINGERPRINT: &str = "fingerprint";
 /// 上次读各设备整理状态的时间;各设备的 base(`base:<设备号>`)。
@@ -43,10 +48,6 @@ const STATE_DEVICE_WRITTEN: &str = "device_written";
 const SEGMENT_RECORDS: usize = 200;
 /// 一个文件包大约多大就收尾(单个文件更大时自成一包)。
 const PACK_BYTES: u64 = 32 << 20;
-/// 文件清单的字段名(字段时钟里)。
-const FILES_FIELD: &str = "$files";
-
-type Clocks = BTreeMap<String, String>;
 
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct SyncReport {
@@ -99,15 +100,39 @@ enum Considered {
     Applied { deleted: bool, written: usize, removed: usize },
     Stale,
     Rejected,
-    Parked(String),
+    /// 先放着:原因,以及等的是哪个上级。
+    Parked(String, Option<SyncParent>),
 }
 
 /// 一个实体合并后要落到本机的样子。
 struct Target {
-    rows: Option<SyncRows>,
-    files: Vec<SyncFileEntry>,
-    clocks: Clocks,
+    /// 内容;删掉的(`deleted`)只有还要接着合并的种类留着([`keeps_deleted_content`])。
+    content: Option<Version>,
+    deleted: bool,
     clock: String,
+    /// 本机的内容还没发出去过、又有比对方新的:写完记成没发过,登记时一起发。
+    unsent: bool,
+}
+
+/// 本机这一份。
+#[derive(Default)]
+struct Local {
+    content: Option<Version>,
+    /// 删了的话,删除的时钟。
+    tombstone: Option<String>,
+    /// 还没发出去过(加入同步之前就有的)。
+    unsent: bool,
+    /// 刚配好时钟、还没记账。
+    adopted: bool,
+    files: Vec<SyncFileRef>,
+}
+
+/// 加入一个可能已经有内容的同步文件夹:第一次开同步、换了文件夹、恢复备份之后、有了新种类。先收别的设备的内容,
+/// 收完再把同步文件夹里没有的本机内容登记成待发送。
+struct Joining {
+    kinds: BTreeSet<&'static str>,
+    /// 恢复备份之后:本机的内容是旧的,一律以对方为准。
+    restored: bool,
 }
 
 pub struct SyncEngine {
@@ -116,6 +141,43 @@ pub struct SyncEngine {
     store: SyncStore,
     device_name: String,
     policy: MaintenancePolicy,
+}
+
+/// 记账要的几样(见 `sync_entities`)。
+struct Books {
+    digest: String,
+    base_json: String,
+    clocks_json: String,
+    files: Vec<SyncFileRef>,
+}
+
+impl Books {
+    fn of(content: Option<&Version>, deleted: bool, unsent: bool) -> Result<Self> {
+        let Some(content) = content else {
+            return Ok(Self { digest: String::new(), base_json: String::new(), clocks_json: "{}".into(), files: Vec::new() });
+        };
+        Ok(Self {
+            // 删掉的、没发出去过的,指纹是空的。
+            digest: if deleted || unsent { String::new() } else { digest_of(Some(&content.rows), &content.files)? },
+            base_json: serde_json::to_string(&content.rows)?,
+            clocks_json: serde_json::to_string(&content.clocks)?,
+            files: if deleted { Vec::new() } else { file_refs(&content.files) },
+        })
+    }
+
+    fn update<'a>(&'a self, kind: &'a str, key: &'a str, clock: &'a str, deleted: bool) -> SyncEntityUpdate<'a> {
+        SyncEntityUpdate {
+            kind,
+            key,
+            clock,
+            deleted,
+            digest: &self.digest,
+            base_json: &self.base_json,
+            clocks_json: &self.clocks_json,
+            files: &self.files,
+            announce: false,
+        }
+    }
 }
 
 /// 一批待写的改动记录与其中新出现的文件。
@@ -172,6 +234,9 @@ fn is_kind_name(kind: &str) -> bool {
 
 /// 还没结束的:任务在排队或运行。
 /// 不发,结束后会再发;本机这一条还没结束时,收到别的设备的版本也先不覆盖。
+///
+/// 以后回答边答边存(消息带「进行中」状态)时,在这里加一条 `"ask_message"`:正在答的那条先不发,答完改状态时触发器会再记一次;
+/// 问已经答不答都是完整的,照常发。现在一轮答完才写库,用不着。
 fn in_progress(kind: &str, rows: &SyncRows) -> bool {
     let root = |table: &str, column: &str| {
         rows.get(table)
@@ -197,32 +262,71 @@ fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// 实体的字段:(字段名, 值)。根表逐列,子表整表,外加文件清单。
-fn fields(kind: &str, rows: &SyncRows, files: &[SyncFileEntry]) -> BTreeMap<String, Value> {
-    let mut out = BTreeMap::new();
-    let Some(spec) = entity_spec(kind) else {
-        return out;
-    };
-    let root = spec[0].0;
-    if let Some(row) = rows.get(root).and_then(|r| r.first()) {
-        for (column, value) in row {
-            out.insert(format!("{root}.{column}"), value.clone());
-        }
-    }
-    for (table, _) in spec.iter().skip(1) {
-        let value = rows.get(*table).map(|r| serde_json::to_value(r).unwrap_or(Value::Null));
-        out.insert((*table).to_string(), value.unwrap_or(Value::Array(Vec::new())));
-    }
-    out.insert(FILES_FIELD.to_string(), serde_json::to_value(files).unwrap_or(Value::Null));
-    out
-}
-
 fn parse_clocks(json: &str) -> Clocks {
     serde_json::from_str(json).unwrap_or_default()
 }
 
-fn max_clock(clocks: &Clocks) -> String {
-    clocks.values().max().cloned().unwrap_or_default()
+/// 没有它就写不进本机的上级:笔记、高亮、书层记忆的书,消息的对话,副对话的主对话。
+fn parent_of(kind: &str, rows: &SyncRows) -> Option<SyncParent> {
+    let cell = |table: &str, column: &str| {
+        rows.get(table)?.first()?.get(column)?.as_str().filter(|id| !id.is_empty()).map(str::to_string)
+    };
+    match kind {
+        "book_note" => Some(("document", cell("item_notes", "file_id")?)),
+        "book_highlight" => Some(("document", cell("item_annotations", "file_id")?)),
+        "ask_memory" => Some(("document", cell("ask_memories", "document_id")?)),
+        "ask_message" => Some(("ask_conversation", cell("ask_conversation_messages", "conversation_id")?)),
+        "ask_conversation" => Some(("ask_conversation", cell("ask_conversations", "parent_id")?)),
+        _ => None,
+    }
+}
+
+/// 以前当成书发出去过的笔记、高亮条目(2026-12-24 前的版本整库登记时没跳过它们)。
+fn is_leaked_mark(record: &ChangeRecord) -> bool {
+    record.kind == "document"
+        && record
+            .rows
+            .as_ref()
+            .and_then(|rows| rows.get("library_items")?.first()?.get("item_type")?.as_str())
+            .is_some_and(|kind| matches!(kind, "note" | "annotation"))
+}
+
+/// 一条记录(可能是等待区里并好的)里的内容。
+fn content_of(record: &ChangeRecord) -> Option<Version> {
+    let rows = record.rows.clone()?;
+    Some(Version::new(&record.kind, rows, record.files.clone(), &record.clocks, if record.deleted { "" } else { &record.clock }))
+}
+
+/// 同一个实体的两条记录并成一条:等待区里只留一条,又不能丢哪台设备的改动。
+fn join_records(older: &ChangeRecord, newer: &ChangeRecord) -> (ChangeRecord, Option<Version>) {
+    let kind = newer.kind.as_str();
+    let tombstone = [older, newer].into_iter().filter(|r| r.deleted).map(|r| r.clock.clone()).max();
+    let outlives = |r: &&ChangeRecord| {
+        keeps_deleted_content(kind) || (!r.deleted && tombstone.as_ref().map_or(true, |at| r.clock > *at))
+    };
+    let mut parts = [older, newer].into_iter().filter(outlives).filter_map(content_of);
+    let mut conflict = None;
+    let content = match (parts.next(), parts.next()) {
+        (Some(a), Some(b)) => {
+            let joined = join(kind, &a, &b);
+            conflict = joined.conflict;
+            Some(joined.version)
+        }
+        (one, _) => one,
+    };
+    let dead = tombstone.filter(|at| content.as_ref().map_or(true, |c| c.clock <= *at));
+    let latest = if newer.clock >= older.clock { newer } else { older };
+    let record = ChangeRecord {
+        kind: newer.kind.clone(),
+        key: newer.key.clone(),
+        clock: dead.clone().or_else(|| content.as_ref().map(|c| c.clock.clone())).unwrap_or_else(|| latest.clock.clone()),
+        device: latest.device.clone(),
+        deleted: dead.is_some(),
+        rows: content.as_ref().map(|c| c.rows.clone()),
+        files: content.as_ref().map(|c| c.files.clone()).unwrap_or_default(),
+        clocks: content.map(|c| c.clocks).unwrap_or_default(),
+    };
+    (record, conflict)
 }
 
 impl SyncEngine {
@@ -303,14 +407,44 @@ impl SyncEngine {
         }))
     }
 
-    fn local_files(&self, kind: &str, key: &str, rows: &SyncRows) -> Result<Vec<SyncFileEntry>> {
+    /// 这个实体现在有哪些文件;库里指着的都在磁盘上时第二项为 true。
+    ///
+    /// `known`:上次同步的清单。清单里有、磁盘上没有的分两种:库里还指着它(上传的原文、登记过的产物、整个任务目录没了),
+    /// 是丢了不是删了——留在清单里,能从同步文件夹取回就取回来;库里没有任何地方指着它(重新渲染换掉的、清理掉的中间文件),
+    /// 是程序删的,照旧从清单里去掉。
+    fn manifest(&self, kind: &str, key: &str, rows: &SyncRows, known: &[SyncFileRef]) -> Result<(Vec<SyncFileEntry>, bool)> {
         let mut files = Vec::new();
         for path in entity_files(&self.data_root, kind, key, rows)? {
             if let Some(entry) = file_hash(&self.db, &self.data_root, &path)? {
                 files.push(entry);
             }
         }
-        Ok(files)
+        let missing: MissingReferences = missing_references(&self.data_root, kind, key, rows);
+        if missing.is_empty() {
+            return Ok((files, true));
+        }
+        for file in known {
+            if files.iter().any(|entry| entry.path == file.path)
+                || !missing.covers(&file.path)
+                || local_only_file(kind, key, &file.path)
+            {
+                continue;
+            }
+            let path = self.data_root.join(checked_relative(&file.path)?);
+            let found = !path.exists() && self.fetch(&file.sha256, &path)?;
+            tracing::warn!(kind = %kind, key = %key, path = %file.path, found, "sync: a file is missing from this device; keeping it in the sync folder");
+            let entry = file_hash(&self.db, &self.data_root, &path)?.filter(|entry| entry.sha256 == file.sha256);
+            files.push(match entry {
+                Some(entry) => entry,
+                None => SyncFileEntry {
+                    path: file.path.clone(),
+                    sha256: file.sha256.clone(),
+                    size: self.db.sync_blob_locations(&file.sha256)?.first().map_or(0, |at| at.length),
+                },
+            });
+        }
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok((files, missing.only_rebuildable()))
     }
 
     fn load_clock(&self) -> Result<Hlc> {
@@ -401,7 +535,7 @@ impl SyncEngine {
             self.store.write_device(&device, &self.device_name)?;
             self.db.sync_state_set(STATE_DEVICE_WRITTEN, &written)?;
         }
-        self.seed()?;
+        let joining = self.joining()?;
         let mut report = SyncReport {
             device_id: device.clone(),
             folder_changed,
@@ -412,8 +546,19 @@ impl SyncEngine {
         let result = (|| -> Result<DeviceState> {
             // 先看各设备停用了哪些包(导出时不再往里引用)、整理到了哪一段(读时跳过)。
             let states = self.device_states()?;
+            self.db.sync_resolve_missing_refs()?;
+            if let Some(joining) = &joining {
+                self.import(&device, &states, &mut hlc, &mut report, Some(joining))?;
+                self.finish_joining(&device, joining, &mut hlc)?;
+            }
             self.export(&device, &mut hlc, &mut report)?;
-            self.import(&device, &states, &mut hlc, &mut report)?;
+            if joining.is_some() {
+                // 各设备的段刚读过,只剩「等本机先发」的要再试。
+                self.retry_pending(&mut hlc, &mut report, None)?;
+            } else {
+                self.import(&device, &states, &mut hlc, &mut report, None)?;
+            }
+            self.db.sync_resolve_missing_refs()?;
             Ok(states.get(&device).cloned().unwrap_or_default())
         })();
         self.db.sync_state_set(STATE_CLOCK, &hlc.encode())?;
@@ -425,7 +570,7 @@ impl SyncEngine {
         }
         self.store.end_cycle();
         result?;
-        report.pending = self.db.sync_pending()?.len();
+        report.pending = self.db.sync_pending_summary(0)?.0;
         Ok(report)
     }
 
@@ -469,9 +614,8 @@ impl SyncEngine {
         self.db.sync_state_set(&format!("{STATE_BASE_PREFIX}{device}"), &state.base.to_string())
     }
 
-    /// 把还没登记过(或登记版本旧了)的种类的现有内容标成待同步。
-    fn seed(&self) -> Result<()> {
-        let mut seeded: BTreeMap<String, u32> = match self.db.sync_state_get(STATE_SEEDED)?.as_deref() {
+    fn seeded(&self) -> Result<BTreeMap<String, u32>> {
+        Ok(match self.db.sync_state_get(STATE_SEEDED)?.as_deref() {
             None => BTreeMap::new(),
             // 第三期之前只记了「登记过」:当时的六种都是第 1 版。
             Some("1") => ["upload", "document", "collection", "collection_member", "favorite", "job"]
@@ -479,20 +623,69 @@ impl SyncEngine {
                 .map(|kind| (kind.to_string(), 1))
                 .collect(),
             Some(json) => serde_json::from_str(json).unwrap_or_default(),
-        };
-        let due: Vec<&str> = SYNC_SEED_VERSIONS
+        })
+    }
+
+    /// 要不要按「加入」来:有从没登记过的种类,或者刚恢复过备份。登记过、只是登记版本旧了的种类(加了表)照旧把现有内容
+    /// 全标成待同步,没变的不会重发。
+    fn joining(&self) -> Result<Option<Joining>> {
+        if self.db.sync_state_get(STATE_REJOIN_AFTER_RESTORE)?.is_some() {
+            return Ok(Some(Joining { kinds: SYNC_KINDS.iter().copied().collect(), restored: true }));
+        }
+        let mut seeded = self.seeded()?;
+        let outdated: Vec<&str> = SYNC_SEED_VERSIONS
             .iter()
-            .filter(|(kind, version)| seeded.get(*kind).map_or(true, |done| done < version))
+            .filter(|(kind, version)| seeded.get(*kind).is_some_and(|done| done < version))
             .map(|(kind, _)| *kind)
             .collect();
-        if due.is_empty() {
-            return Ok(());
+        if !outdated.is_empty() {
+            self.db.sync_seed(&outdated)?;
+            for (kind, version) in SYNC_SEED_VERSIONS.iter().filter(|(kind, _)| outdated.contains(kind)) {
+                seeded.insert(kind.to_string(), *version);
+            }
+            self.db.sync_state_set(STATE_SEEDED, &serde_json::to_string(&seeded)?)?;
         }
-        self.db.sync_seed(&due)?;
-        for (kind, version) in SYNC_SEED_VERSIONS {
+        let kinds: BTreeSet<&str> =
+            SYNC_SEED_VERSIONS.iter().map(|(kind, _)| *kind).filter(|kind| !seeded.contains_key(*kind)).collect();
+        Ok((!kinds.is_empty()).then_some(Joining { kinds, restored: false }))
+    }
+
+    /// 别的设备的内容收完了:本机有、同步文件夹里没有的,配好时钟记上账,和收的时候留下的「本机更新」一起标成待发送。
+    fn finish_joining(&self, device: &str, joining: &Joining, hlc: &mut Hlc) -> Result<()> {
+        for kind in &joining.kinds {
+            for key in self.db.sync_unrecorded(kind)? {
+                if !is_valid_key(&key) {
+                    continue;
+                }
+                let Some(rows) = self.local_rows(kind, &key)? else { continue };
+                if in_progress(kind, &rows) {
+                    continue; // 结束时触发器会记
+                }
+                let found = self.first_found(device, kind, &key, rows, joining.restored)?;
+                hlc.observe(&found.clock);
+                self.record(kind, &key, Some(&found), false, &found.clock, true)?;
+            }
+        }
+        let mut seeded = self.seeded()?;
+        for (kind, version) in SYNC_SEED_VERSIONS.iter().filter(|(kind, _)| joining.kinds.contains(kind)) {
             seeded.insert(kind.to_string(), *version);
         }
-        self.db.sync_state_set(STATE_SEEDED, &serde_json::to_string(&seeded)?)
+        self.db.sync_finish_joining(&serde_json::to_string(&seeded)?)
+    }
+
+    /// 加入之前本机就有的一样东西,配上时钟(见 [`first_version`])。
+    fn first_found(&self, device: &str, kind: &str, key: &str, rows: SyncRows, restored: bool) -> Result<Version> {
+        let (files, complete) = self.manifest(kind, key, &rows, &[])?;
+        let now_ms = super::clock::now_ms();
+        let fallback_ms = self.db.sync_dirty_since(kind, key)?.map_or(now_ms, |at| iso_ms(&at));
+        let origin = if restored { Origin::Restored { device } } else { Origin::Found { device, fallback_ms, now_ms } };
+        Ok(first_version(kind, rows, files, complete, &origin))
+    }
+
+    /// 记下一个实体的内容和时钟,不动业务表。`unsent`:还没发出去过。
+    fn record(&self, kind: &str, key: &str, content: Option<&Version>, deleted: bool, clock: &str, unsent: bool) -> Result<()> {
+        let books = Books::of(content, deleted, unsent)?;
+        self.db.sync_record_entity(&books.update(kind, key, clock, deleted))
     }
 
     // ---------------------------------------------------------------- 导出
@@ -521,7 +714,11 @@ impl SyncEngine {
                     {
                         continue;
                     }
-                    fresh.push((self.data_root.join(checked_relative(&file.path)?), file.sha256.clone()));
+                    let path = self.data_root.join(checked_relative(&file.path)?);
+                    if !path.is_file() {
+                        continue; // 本机丢了、只留在清单里的
+                    }
+                    fresh.push((path, file.sha256.clone()));
                     fresh_bytes += file.size;
                 }
                 if !batch.items.is_empty() && batch.bytes + fresh_bytes > PACK_BYTES {
@@ -556,8 +753,9 @@ impl SyncEngine {
         }
         let state = self.db.sync_entity_state(&item.kind, &item.key)?;
         let Some(rows) = self.local_rows(&item.kind, &item.key)? else {
-            // 删除:只有别的设备知道它(发过或收到过)才需要告诉它们。
-            if state.as_ref().map_or(true, |s| s.deleted) {
+            // 删除:只有别的设备知道它(发过或收到过)才需要告诉它们。消息只跟着对话删,发对话的删除就够了:
+            // 别的设备在那之后又接着聊的话,整个对话连同以前的消息一起回来。
+            if item.kind == "ask_message" || state.as_ref().map_or(true, |s| s.deleted) {
                 return Ok(None);
             }
             let clock = hlc.tick(iso_ms(&item.changed_at), device);
@@ -575,46 +773,62 @@ impl SyncEngine {
         if in_progress(&item.kind, &rows) {
             return Ok(None);
         }
-        let files = self.local_files(&item.kind, &item.key, &rows)?;
-        let digest = digest_of(Some(&rows), &files)?;
         let live = state.as_ref().filter(|s| !s.deleted);
-        if live.is_some_and(|s| s.digest == digest) {
+        let (files, complete) = self.manifest(&item.kind, &item.key, &rows, live.map_or(&[], |s| s.files.as_slice()))?;
+        if live.is_some_and(|s| Some(&s.digest) == digest_of(Some(&rows), &files).ok().as_ref()) {
             return Ok(None);
         }
-        // 只有变了的字段换新时钟。
-        let (base_fields, mut clocks) = match live {
-            Some(s) => {
+        let version = match (live, &state) {
+            // 只有变了的字段换新时钟。
+            (Some(s), _) => {
                 let base: SyncRows = serde_json::from_str(&s.base_json).unwrap_or_default();
-                let base_files: Vec<SyncFileEntry> = s
-                    .files
-                    .iter()
-                    .filter_map(|f| {
-                        files
-                            .iter()
-                            .find(|e| e.path == f.path && e.sha256 == f.sha256)
-                            .cloned()
+                let known = parse_clocks(&s.clocks_json);
+                let before = fields(&item.kind, &base, &[]);
+                let same_manifest = same_files(&files, &entries_of(&s.files));
+                let changed: BTreeSet<String> = fields(&item.kind, &rows, &files)
+                    .into_iter()
+                    .filter(|(field, value)| {
+                        let same = if field == FILES_FIELD { same_manifest } else { before.get(field) == Some(value) };
+                        !same || clock_of(&known, field).is_none()
                     })
+                    .map(|(field, _)| field)
                     .collect();
-                let base_files = if base_files.len() == s.files.len() { base_files } else { Vec::new() };
-                (fields(&item.kind, &base, &base_files), parse_clocks(&s.clocks_json))
+                if changed.is_empty() && !s.digest.is_empty() {
+                    return Ok(None); // 只是记的大小不一样
+                }
+                if changed.is_empty() {
+                    // 加入同步时记的账,原样发出去。
+                    Version::new(&item.kind, rows, files, &known, &s.clock)
+                } else {
+                    let clock = hlc.tick(iso_ms(&item.changed_at), device);
+                    let mut version = Version::new(&item.kind, rows, files, &known, &clock);
+                    version.clocks.extend(changed.iter().map(|field| (field.clone(), clock.clone())));
+                    version.note_edited(&changed);
+                    version
+                }
             }
-            None => (BTreeMap::new(), Clocks::new()),
+            // 删了又建回来:整条都是新的。
+            (None, Some(_)) => {
+                let clock = hlc.tick(iso_ms(&item.changed_at), device);
+                let mut version = Version::new(&item.kind, rows, files, &Clocks::new(), &clock);
+                let all = version.clocks.keys().cloned().collect();
+                version.note_edited(&all);
+                version
+            }
+            (None, None) => {
+                let clock = hlc.tick(iso_ms(&item.changed_at), device);
+                first_version(&item.kind, rows, files, complete, &Origin::New(&clock))
+            }
         };
-        let clock = hlc.tick(iso_ms(&item.changed_at), device);
-        for (field, value) in fields(&item.kind, &rows, &files) {
-            if base_fields.get(&field) != Some(&value) || !clocks.contains_key(&field) {
-                clocks.insert(field, clock.clone());
-            }
-        }
         Ok(Some(ChangeRecord {
             kind: item.kind.clone(),
             key: item.key.clone(),
-            clock,
+            clock: version.clock,
             device: device.to_string(),
             deleted: false,
-            rows: Some(rows),
-            files,
-            clocks,
+            rows: Some(version.rows),
+            files: version.files,
+            clocks: version.clocks,
         }))
     }
 
@@ -634,21 +848,12 @@ impl SyncEngine {
         let items = std::mem::take(&mut batch.items);
         *batch = Batch::default();
         for (item, record) in items {
-            let refs = file_refs(&record.files);
-            let (digest, base_json) = match &record.rows {
-                Some(rows) => (digest_of(Some(rows), &record.files)?, serde_json::to_string(rows)?),
-                None => (String::new(), String::new()),
+            let content = match &record.rows {
+                Some(_) => content_of(&record),
+                // 删了还要接着合并的,留着最后的内容。
+                None => self.last_content(&record.kind, &record.key)?,
             };
-            self.db.sync_record_entity(&SyncEntityUpdate {
-                kind: &record.kind,
-                key: &record.key,
-                clock: &record.clock,
-                deleted: record.deleted,
-                digest: &digest,
-                base_json: &base_json,
-                clocks_json: &serde_json::to_string(&record.clocks)?,
-                files: &refs,
-            })?;
+            self.record(&record.kind, &record.key, content.as_ref(), record.deleted, &record.clock, false)?;
             self.db.sync_clear_dirty(&item)?;
             report.exported += 1;
         }
@@ -657,9 +862,10 @@ impl SyncEngine {
 
     // ---------------------------------------------------------------- 导入
 
-    fn retry_pending(&self, hlc: &mut Hlc, report: &mut SyncReport) -> Result<()> {
-        // 一条应用成功可能让另一条的依赖到齐(收藏等它的任务):反复试到没有进展。
+    fn retry_pending(&self, hlc: &mut Hlc, report: &mut SyncReport, joining: Option<&Joining>) -> Result<()> {
+        // 一条应用成功可能让另一条的依赖到齐(消息等它的对话):反复试到没有进展。
         loop {
+            self.bury_orphans()?;
             let before = report.applied + report.stale + report.rejected;
             for pending in self.db.sync_pending()? {
                 let record: ChangeRecord = match serde_json::from_str(&pending.record_json) {
@@ -669,7 +875,7 @@ impl SyncEngine {
                         continue;
                     }
                 };
-                self.consider_and_count(&record, hlc, report, false)?;
+                self.consider_and_count(record, hlc, report, false, joining)?;
             }
             if report.applied + report.stale + report.rejected == before {
                 return Ok(());
@@ -683,8 +889,9 @@ impl SyncEngine {
         states: &BTreeMap<String, DeviceState>,
         hlc: &mut Hlc,
         report: &mut SyncReport,
+        joining: Option<&Joining>,
     ) -> Result<()> {
-        self.retry_pending(hlc, report)?;
+        self.retry_pending(hlc, report, joining)?;
         for (other, state) in states {
             if other == device {
                 continue;
@@ -703,11 +910,11 @@ impl SyncEngine {
                         for (pack_segment, index) in &packs {
                             self.db.sync_record_blobs(other, *pack_segment, index)?;
                         }
-                        for record in &records {
+                        for record in records {
                             if record.device != other {
                                 bail!("change record from {} found in {other}'s folder", record.device);
                             }
-                            self.consider_and_count(record, hlc, report, true)?;
+                            self.consider_and_count(record, hlc, report, true, joining)?;
                         }
                         segment += 1;
                         self.db.sync_set_cursor(other, segment)?;
@@ -716,17 +923,67 @@ impl SyncEngine {
                 }
             }
         }
-        self.retry_pending(hlc, report)
+        self.retry_pending(hlc, report, joining)
+    }
+
+    /// 上级删了、跟着没了的内容挪进等待区(见 `retainpdf_db` 的 `sync::local_view`)。
+    fn bury_orphans(&self) -> Result<()> {
+        for orphan in self.db.sync_orphans()? {
+            let SyncOrphan { kind, key, clock, base_json, clocks_json } = &orphan;
+            let rows: SyncRows = serde_json::from_str(base_json).unwrap_or_default();
+            let parent = parent_of(kind, &rows);
+            let record = ChangeRecord {
+                kind: kind.to_string(),
+                key: key.clone(),
+                clock: clock.clone(),
+                device: clock.splitn(3, '-').nth(2).unwrap_or("").to_string(),
+                deleted: false,
+                rows: Some(rows),
+                files: Vec::new(),
+                clocks: parse_clocks(clocks_json),
+            };
+            let reason = waiting_for(parent.as_ref());
+            self.db.sync_bury(&orphan, &serde_json::to_string(&record)?, &reason, parent.as_ref())?;
+        }
+        Ok(())
     }
 
     fn consider_and_count(
         &self,
-        record: &ChangeRecord,
+        record: ChangeRecord,
         hlc: &mut Hlc,
         report: &mut SyncReport,
         fresh: bool,
+        joining: Option<&Joining>,
     ) -> Result<()> {
-        match self.consider(record, hlc)? {
+        // 旧版本设备发来的(同步文件夹里的老包也是)先按现在的表结构改写,逐字段合并才比得上本机的字段。
+        let upgraded = record
+            .rows
+            .as_ref()
+            .and_then(|rows| upgrade_legacy_sync_record(&record.kind, rows, &record.clocks));
+        let mut record = match upgraded {
+            Some((rows, clocks)) => ChangeRecord { rows: Some(rows), clocks, ..record },
+            None => record,
+        };
+        let mut considered = self.screen(&record);
+        if considered.is_none() {
+            hlc.observe(&record.clock);
+            // 同一实体已经有一条等着的:先并成一条,哪台设备的改动都不丢。
+            if fresh {
+                if let Some(waiting) = self
+                    .db
+                    .sync_pending_record(&record.kind, &record.key)?
+                    .and_then(|json| serde_json::from_str::<ChangeRecord>(&json).ok())
+                    .filter(|waiting| self.screen(waiting).is_none())
+                {
+                    let (joined, conflict) = join_records(&waiting, &record);
+                    record = joined;
+                    self.keep_conflict_copy(&record.key, conflict)?;
+                }
+            }
+            considered = Some(self.consider(&record, joining)?);
+        }
+        match considered.expect("decided above") {
             Considered::Applied { deleted, written, removed } => {
                 report.applied += 1;
                 report.deleted += usize::from(deleted);
@@ -743,37 +1000,30 @@ impl SyncEngine {
                 report.stale += 1;
                 self.db.sync_unpark(&record.kind, &record.key, &record.clock)?;
             }
-            Considered::Parked(reason) => {
+            Considered::Parked(reason, parent) => {
                 report.parked += usize::from(fresh);
                 self.db.sync_park(
                     &record.kind,
                     &record.key,
                     &record.clock,
-                    &serde_json::to_string(record)?,
+                    &serde_json::to_string(&record)?,
                     &reason,
+                    parent.as_ref(),
                 )?;
             }
         }
         Ok(())
     }
 
-    fn consider(&self, record: &ChangeRecord, hlc: &mut Hlc) -> Result<Considered> {
-        // 旧版本设备发来的(同步文件夹里的老包也是)先按现在的表结构改写,逐字段合并才比得上本机的字段。
-        let upgraded = record.rows.as_ref().and_then(|rows| {
-            upgrade_legacy_sync_record(&record.kind, rows, &record.clocks).map(|(rows, clocks)| ChangeRecord {
-                rows: Some(rows),
-                clocks,
-                ..record.clone()
-            })
-        });
-        let record = upgraded.as_ref().unwrap_or(record);
-        if RETIRED_SYNC_KINDS.contains(&record.kind.as_str()) {
-            // 删掉的种类（收藏、RetainPDF 自己的 AI 留下的，2026-11-20）：旧版本设备发来的当过时改动忽略
-            return Ok(Considered::Stale);
+    /// 不看本机内容就能定的:过时的种类、不认识的种类、格式不对的。None:往下看。
+    fn screen(&self, record: &ChangeRecord) -> Option<Considered> {
+        if RETIRED_SYNC_KINDS.contains(&record.kind.as_str()) || is_leaked_mark(record) {
+            // 删掉的种类（收藏、RetainPDF 自己的 AI 留下的，2026-11-20）、误当成书发出来的笔记和高亮：当过时改动忽略
+            return Some(Considered::Stale);
         }
         if entity_spec(&record.kind).is_none() && is_kind_name(&record.kind) && is_valid_key(&record.key) {
             // 新版本才有的种类:留着,升级后再应用(丢掉的话升级后也收不到了)。
-            return Ok(Considered::Parked(format!("{} needs a newer version of the app", record.kind)));
+            return Some(Considered::Parked(format!("{} needs a newer version of the app", record.kind), None));
         }
         if entity_spec(&record.kind).is_none()
             || !is_valid_key(&record.key)
@@ -782,165 +1032,225 @@ impl SyncEngine {
             || record.files.iter().any(|f| checked_relative(&f.path).is_err() || !is_sha256(&f.sha256))
             || (!record.deleted && record.rows.is_none())
         {
-            return Ok(Considered::Rejected);
+            return Some(Considered::Rejected);
         }
         if let Some(reason) = record.rows.as_ref().and_then(path_outside_data_root) {
             tracing::warn!(kind = %record.kind, key = %record.key, device = %record.device, "sync: change record points outside the data directory ({reason})");
-            return Ok(Considered::Rejected);
+            return Some(Considered::Rejected);
         }
-        hlc.observe(&record.clock);
-        // 本机还有没发出去的改动(这一轮导出之后才改的):下一轮先导出再合并。
-        if self.db.sync_dirty_since(&record.kind, &record.key)?.is_some() {
-            return Ok(Considered::Parked("local changes not sent yet".into()));
-        }
-        let state = self.db.sync_entity_state(&record.kind, &record.key)?;
-        if self
-            .db
-            .sync_read_entity(&record.kind, &record.key)?
-            .is_some_and(|rows| in_progress(&record.kind, &rows))
-        {
-            return Ok(Considered::Parked(format!("{} is still running on this device", record.kind)));
-        }
-        let target = if record.deleted {
-            // 本机最后一次改动(或删除)比它新:不删。
-            if state.as_ref().is_some_and(|s| s.clock.as_str() >= record.clock.as_str()) {
-                return Ok(Considered::Stale);
-            }
-            Target { rows: None, files: Vec::new(), clocks: Clocks::new(), clock: record.clock.clone() }
-        } else {
-            match self.merge(record, state.as_ref())? {
-                Some(target) => target,
-                None => return Ok(Considered::Stale),
-            }
-        };
-        self.apply(record, state.as_ref(), target)
+        None
     }
 
-    /// 逐字段合并:对方时钟新的字段用对方的。没有任何字段要改时为 None。
-    fn merge(&self, record: &ChangeRecord, state: Option<&SyncEntityState>) -> Result<Option<Target>> {
-        let remote_rows = record.rows.as_ref().expect("checked in consider");
-        let clock_of = |field: &str| record.clocks.get(field).cloned().unwrap_or_else(|| record.clock.clone());
-        let local = match state {
-            Some(s) if s.deleted => {
-                // 本机删了它;对方在删除之后又改过才复活(整条用对方的)。
-                if s.clock.as_str() >= record.clock.as_str() {
-                    return Ok(None);
-                }
-                None
-            }
-            Some(_) => self.local_rows(&record.kind, &record.key)?,
-            None => None,
-        };
-        let Some(local_rows) = local else {
-            let clocks = fields(&record.kind, remote_rows, &record.files)
-                .into_keys()
-                .map(|field| {
-                    let clock = clock_of(&field);
-                    (field, clock)
-                })
-                .collect();
-            return Ok(Some(Target {
-                rows: Some(remote_rows.clone()),
-                files: record.files.clone(),
-                clocks,
-                clock: record.clock.clone(),
-            }));
-        };
-        let state = state.expect("local rows imply a state");
-        let mut clocks = parse_clocks(&state.clocks_json);
-        // 本机的文件清单就是上次导出或应用后记下的那份(大小在 apply 里按磁盘补)。
-        let mut files: Vec<SyncFileEntry> = state
-            .files
-            .iter()
-            .map(|f| SyncFileEntry { path: f.path.clone(), sha256: f.sha256.clone(), size: 0 })
-            .collect();
-        let mut rows = local_rows;
-        let spec = entity_spec(&record.kind).expect("checked in consider");
-        let root = spec[0].0;
-        let mut changed = false;
-        for (field, value) in fields(&record.kind, remote_rows, &record.files) {
-            let remote_clock = clock_of(&field);
-            if clocks.get(&field).is_some_and(|local| local.as_str() >= remote_clock.as_str()) {
-                continue;
-            }
-            changed = true;
-            clocks.insert(field.clone(), remote_clock);
-            if field == FILES_FIELD {
-                files = record.files.clone();
-            } else if let Some(column) = field.strip_prefix(&format!("{root}.")) {
-                if let Some(row) = rows.get_mut(root).and_then(|r| r.first_mut()) {
-                    row.insert(column.to_string(), value);
-                }
-            } else {
-                let table = remote_rows.get(field.as_str()).cloned().unwrap_or_default();
-                rows.insert(field, table);
-            }
-        }
-        if !changed {
+    /// 删了还要接着合并的种类,记账里最后的内容。
+    fn last_content(&self, kind: &str, key: &str) -> Result<Option<Version>> {
+        if !keeps_deleted_content(kind) {
             return Ok(None);
         }
-        let clock = max_clock(&clocks).max(state.clock.clone());
-        Ok(Some(Target { rows: Some(rows), files, clocks, clock }))
+        Ok(self.db.sync_entity_state(kind, key)?.and_then(|state| recorded_content(kind, &state)))
     }
 
-    fn apply(&self, record: &ChangeRecord, state: Option<&SyncEntityState>, mut target: Target) -> Result<Considered> {
+    /// 本机这一份:记过账的照账,从没记过账、正在加入的配上时钟。
+    fn local(&self, record: &ChangeRecord, joining: Option<&Joining>) -> Result<Local> {
+        let kind = record.kind.as_str();
+        let Some(state) = self.db.sync_entity_state(kind, &record.key)? else {
+            let Some(joining) = joining.filter(|joining| joining.kinds.contains(kind)) else {
+                return Ok(Local::default());
+            };
+            let Some(rows) = self.local_rows(kind, &record.key)? else {
+                return Ok(Local::default());
+            };
+            let found = self.first_found(&self.device_id()?, kind, &record.key, rows, joining.restored)?;
+            return Ok(Local {
+                files: file_refs(&found.files),
+                content: Some(found),
+                tombstone: None,
+                unsent: true,
+                adopted: true,
+            });
+        };
+        if state.deleted {
+            let content = keeps_deleted_content(kind).then(|| recorded_content(kind, &state)).flatten();
+            return Ok(Local { content, tombstone: Some(state.clock), files: state.files, ..Local::default() });
+        }
+        let content = self
+            .local_rows(kind, &record.key)?
+            .map(|rows| Version::new(kind, rows, entries_of(&state.files), &parse_clocks(&state.clocks_json), &state.clock));
+        Ok(Local { content, unsent: state.digest.is_empty(), files: state.files, ..Local::default() })
+    }
+
+    fn consider(&self, record: &ChangeRecord, joining: Option<&Joining>) -> Result<Considered> {
+        let kind = record.kind.as_str();
+        if self
+            .db
+            .sync_read_entity(kind, &record.key)?
+            .is_some_and(|rows| in_progress(kind, &rows))
+        {
+            return Ok(Considered::Parked(format!("{kind} is still running on this device"), None));
+        }
+        let mut local = self.local(record, joining)?;
+        // 本机还有没发出去的改动(这一轮导出之后才改的):下一轮先导出再合并。加入时还没记过账的不等,现在就并。
+        if self.db.sync_dirty_since(kind, &record.key)?.is_some() {
+            if !local.adopted {
+                return Ok(Considered::Parked("local changes not sent yet".into(), None));
+            }
+            self.db.sync_drop_dirty(kind, &record.key)?;
+        }
+        let incoming = content_of(record);
+        if let (Some(own), Some(theirs)) = (local.content.as_mut().filter(|_| local.unsent), &incoming) {
+            own.agree_where_equal(kind, theirs);
+        }
+        let mut changed = local.content.is_none();
+        let mut ahead = false;
+        let mut conflict = None;
+        // 对方删了、又不留原文的,没有内容可并。
+        let content = match (local.content.take(), incoming) {
+            (Some(own), Some(theirs)) => {
+                let joined = join(kind, &own, &theirs);
+                (changed, ahead, conflict) = (joined.changed, joined.ahead, joined.conflict);
+                Some(joined.version)
+            }
+            (Some(own), None) => {
+                changed = false;
+                Some(own)
+            }
+            (None, theirs) => theirs,
+        };
+        let tombstone = [record.deleted.then(|| record.clock.clone()), local.tombstone.clone()].into_iter().flatten().max();
+        let alive = content
+            .as_ref()
+            .is_some_and(|content| tombstone.as_ref().map_or(true, |deleted_at| content.clock > *deleted_at));
+        self.keep_conflict_copy(&record.key, conflict.filter(|_| alive))?;
+        let target = match tombstone {
+            Some(deleted_at) if !alive => {
+                let content = content.filter(|_| keeps_deleted_content(kind));
+                if local.tombstone.is_some() {
+                    // 本来就删了:只更新记账。
+                    if changed || local.tombstone.as_ref() != Some(&deleted_at) {
+                        self.record(kind, &record.key, content.as_ref(), true, &deleted_at, false)?;
+                    }
+                    return Ok(Considered::Stale);
+                }
+                Target { content, deleted: true, clock: deleted_at, unsent: false }
+            }
+            _ => {
+                let Some(content) = content else { return Ok(Considered::Stale) };
+                if !changed && local.tombstone.is_none() {
+                    if local.adopted {
+                        self.record(kind, &record.key, Some(&content), false, &content.clock, ahead)?;
+                    }
+                    return Ok(Considered::Stale);
+                }
+                let clock = content.clock.clone();
+                Target { content: Some(content), deleted: false, clock, unsent: local.unsent && ahead }
+            }
+        };
+        if !target.deleted {
+            let parent = target.content.as_ref().and_then(|content| parent_of(kind, &content.rows));
+            if let Some(parent) = parent {
+                if !self.db.sync_parent_exists(&parent)? {
+                    return Ok(Considered::Parked(waiting_for(Some(&parent)), Some(parent)));
+                }
+            }
+        }
+        self.apply(record, &local.files, target)
+    }
+
+    /// 两边同时改过的正文里没留在原处的那份,另存成一条笔记(已经有了就不动)。书不在本机时不存:真正改的两台设备上都有。
+    fn keep_conflict_copy(&self, original: &str, loser: Option<Version>) -> Result<()> {
+        let Some((key, copy)) = loser.and_then(|loser| conflict_copy(original, &loser)) else {
+            return Ok(());
+        };
+        let kind = "book_note";
+        if self.db.sync_entity_state(kind, &key)?.is_some() || self.db.sync_pending_record(kind, &key)?.is_some() {
+            return Ok(());
+        }
+        let Some(parent) = parent_of(kind, &copy.rows) else { return Ok(()) };
+        if !self.db.sync_parent_exists(&parent)? {
+            return Ok(());
+        }
+        let books = Books::of(Some(&copy), false, true)?;
+        let update = SyncEntityUpdate { announce: true, ..books.update(kind, &key, &copy.clock, false) };
+        let outcome = self.db.sync_apply_entity(&update, Some(&self.localized(&copy.rows)))?;
+        if !matches!(outcome, SyncApplyOutcome::Applied) {
+            tracing::warn!(note = %original, "sync: could not keep the other version of a note edited on two devices");
+        }
+        Ok(())
+    }
+
+    /// `known`:本机这一份原来有哪些文件。
+    fn apply(&self, record: &ChangeRecord, known: &[SyncFileRef], mut target: Target) -> Result<Considered> {
+        let mut wanted = match &target.content {
+            Some(content) if !target.deleted => content.files.clone(),
+            _ => Vec::new(),
+        };
         // 旧版本设备发来的书的缓存(合并阅读、页预览)不收:本机自己会重建。
-        target.files.retain(|file| !local_only_file(&record.kind, &record.key, &file.path));
+        wanted.retain(|file| !local_only_file(&record.kind, &record.key, &file.path));
+        // 本机清单里早就有、磁盘上丢了、哪里都取不到的:不挡别的改动,留在清单里。
+        let known_here = |file: &SyncFileEntry| known.iter().any(|k| k.path == file.path && k.sha256 == file.sha256);
         // 先确认文件内容都到了,再动磁盘和数据库。
         let mut missing = Vec::new();
-        for file in &target.files {
-            if !has_content(&self.db, &self.data_root, file)? && self.db.sync_blob_locations(&file.sha256)?.is_empty() {
+        for file in &wanted {
+            if !has_content(&self.db, &self.data_root, file)?
+                && !known_here(file)
+                && self.db.sync_blob_locations(&file.sha256)?.is_empty()
+            {
                 missing.push(file.path.clone());
             }
         }
         if !missing.is_empty() {
-            return Ok(Considered::Parked(format!("waiting for {} file(s), e.g. {}", missing.len(), missing[0])));
+            return Ok(Considered::Parked(format!("waiting for {} file(s), e.g. {}", missing.len(), missing[0]), None));
         }
         let mut written = 0;
-        for file in &target.files {
+        for file in &wanted {
             if has_content(&self.db, &self.data_root, file)? {
                 continue;
             }
             let target_path = self.data_root.join(checked_relative(&file.path)?);
-            if !self.fetch(&file.sha256, &target_path)? {
-                return Ok(Considered::Parked(format!("waiting for 1 file(s) to download, e.g. {}", file.path)));
+            if self.fetch(&file.sha256, &target_path)? {
+                written += 1;
+            } else if !known_here(file) {
+                return Ok(Considered::Parked(format!("waiting for 1 file(s) to download, e.g. {}", file.path), None));
             }
-            written += 1;
         }
         // 文件清单里的大小以磁盘为准(合并时本机清单不带大小)。
         let mut files = Vec::new();
-        for file in &target.files {
+        for file in &wanted {
             let path = self.data_root.join(checked_relative(&file.path)?);
-            if let Some(entry) = file_hash(&self.db, &self.data_root, &path)? {
-                files.push(entry);
+            match file_hash(&self.db, &self.data_root, &path)? {
+                Some(entry) => files.push(entry),
+                None => files.push(file.clone()),
             }
         }
-        let localized = target.rows.as_ref().map(|rows| self.localized(rows));
-        let refs = file_refs(&files);
-        let (digest, base_json) = match &target.rows {
-            Some(rows) => (digest_of(Some(rows), &files)?, serde_json::to_string(rows)?),
-            None => (String::new(), String::new()),
+        if let Some(content) = &mut target.content {
+            content.files = files.clone();
+        }
+        let localized = match &target.content {
+            Some(content) if !target.deleted => Some(self.localized(&content.rows)),
+            _ => None,
         };
-        let outcome = self.db.sync_apply_entity(
-            &SyncEntityUpdate {
-                kind: &record.kind,
-                key: &record.key,
-                clock: &target.clock,
-                deleted: target.rows.is_none(),
-                digest: &digest,
-                base_json: &base_json,
-                clocks_json: &serde_json::to_string(&target.clocks)?,
-                files: &refs,
-            },
-            localized.as_ref(),
-        )?;
-        if let SyncApplyOutcome::MissingParent(reason) = outcome {
-            return Ok(Considered::Parked(format!("waiting for a related item: {reason}")));
+        let books = Books::of(target.content.as_ref(), target.deleted, target.unsent)?;
+        let outcome = self
+            .db
+            .sync_apply_entity(&books.update(&record.kind, &record.key, &target.clock, target.deleted), localized.as_ref())?;
+        match outcome {
+            SyncApplyOutcome::Applied => {}
+            SyncApplyOutcome::MissingParent(reason) => {
+                return Ok(Considered::Parked(format!("waiting for a related item: {reason}"), None));
+            }
+            SyncApplyOutcome::ChangedLocally => {
+                return Ok(Considered::Parked("local changes not sent yet".into(), None));
+            }
+            SyncApplyOutcome::Refused(reason) => {
+                return Ok(Considered::Parked(format!("this version of the app cannot store it: {reason}"), None));
+            }
+        }
+        if target.deleted && matches!(record.kind.as_str(), "document" | "ask_conversation") {
+            self.bury_orphans()?;
         }
         // 不再属于这个实体、也没有别的实体在用的旧文件。
         let keep: BTreeSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
         let mut removed = 0;
-        for old in state.map(|s| s.files.as_slice()).unwrap_or(&[]) {
+        for old in known {
             if keep.contains(old.path.as_str())
                 || local_only_file(&record.kind, &record.key, &old.path)
                 || self.db.sync_file_shared(&old.path, &record.kind, &record.key)?
@@ -950,7 +1260,7 @@ impl SyncEngine {
             remove_file(&self.data_root, &old.path)?;
             removed += 1;
         }
-        if target.rows.is_none() {
+        if target.deleted {
             // 实体自己的目录(渲染缓存等本机生成的东西)一起删。
             let dir = match record.kind.as_str() {
                 "job" => Some(self.data_root.join("jobs").join(&record.key)),
@@ -964,7 +1274,7 @@ impl SyncEngine {
                 fs::remove_dir_all(&dir).with_context(|| format!("failed to remove {}", dir.display()))?;
             }
         }
-        Ok(Considered::Applied { deleted: target.rows.is_none(), written, removed })
+        Ok(Considered::Applied { deleted: target.deleted, written, removed })
     }
 }
 
@@ -988,6 +1298,24 @@ impl SyncEngine {
             }
         }
         Ok(false)
+    }
+}
+
+/// 记着的清单当成一份清单用(大小没记,用的地方按磁盘补)。
+fn entries_of(files: &[SyncFileRef]) -> Vec<SyncFileEntry> {
+    files.iter().map(|f| SyncFileEntry { path: f.path.clone(), sha256: f.sha256.clone(), size: 0 }).collect()
+}
+
+/// 删掉的内容记账里还留着的原文。
+fn recorded_content(kind: &str, state: &SyncEntityState) -> Option<Version> {
+    let rows: SyncRows = serde_json::from_str(&state.base_json).ok()?;
+    Some(Version::new(kind, rows, entries_of(&state.files), &parse_clocks(&state.clocks_json), ""))
+}
+
+fn waiting_for(parent: Option<&SyncParent>) -> String {
+    match parent {
+        Some((kind, key)) => format!("waiting for its {kind} {key}"),
+        None => "waiting for a related item".to_string(),
     }
 }
 

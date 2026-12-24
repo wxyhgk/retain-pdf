@@ -10,14 +10,14 @@ use super::store::SYNC_FORMAT_VERSION;
 use super::{SyncEngine, SyncReport};
 use crate::db::Db;
 
-struct Device {
-    root: PathBuf,
-    db: Db,
-    engine: SyncEngine,
+pub(super) struct Device {
+    pub(super) root: PathBuf,
+    pub(super) db: Db,
+    pub(super) engine: SyncEngine,
 }
 
 impl Device {
-    fn new(base: &Path, name: &str, folder: &Path) -> Self {
+    pub(super) fn new(base: &Path, name: &str, folder: &Path) -> Self {
         let root = base.join(name);
         fs::create_dir_all(&root).unwrap();
         let root = fs::canonicalize(&root).unwrap();
@@ -38,35 +38,35 @@ impl Device {
         Self { root, db, engine }
     }
 
-    fn conn(&self) -> Connection {
+    pub(super) fn conn(&self) -> Connection {
         let conn = Connection::open(self.root.join("db").join("jobs.db")).unwrap();
         conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
         conn
     }
 
-    fn sync(&self) -> SyncReport {
+    pub(super) fn sync(&self) -> SyncReport {
         self.engine.run_cycle().unwrap()
     }
 
-    fn write(&self, relative: &str, bytes: &[u8]) {
+    pub(super) fn write(&self, relative: &str, bytes: &[u8]) {
         let path = self.root.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
     }
 
-    fn text(&self, sql: &str, key: &str) -> Option<String> {
+    pub(super) fn text(&self, sql: &str, key: &str) -> Option<String> {
         self.conn()
             .query_row(sql, params![key], |row| row.get::<_, Option<String>>(0))
             .ok()
             .flatten()
     }
 
-    fn count(&self, sql: &str) -> i64 {
+    pub(super) fn count(&self, sql: &str) -> i64 {
         self.conn().query_row(sql, [], |row| row.get(0)).unwrap()
     }
 
     /// 一本书:上传、文档、任务(带产物登记、流水线记录与文件)。
-    fn add_book(&self, document_id: &str, job_id: &str, upload_id: &str, status: &str) {
+    pub(super) fn add_book(&self, document_id: &str, job_id: &str, upload_id: &str, status: &str) {
         let root = self.root.to_string_lossy().to_string();
         self.write(&format!("uploads/{upload_id}/book.pdf"), b"%PDF source");
         self.write(&format!("documents/{document_id}/thumbnail.jpg"), b"jpeg");
@@ -166,7 +166,7 @@ fn webdav_backend(root: &Path, dav: &super::test_dav::TestDav, password: &str) -
     Box::new(super::WebDavBackend::new(&config, &root.join("sync-work")).unwrap().without_retry_pauses())
 }
 
-fn setup(devices: &[&str]) -> (PathBuf, PathBuf, Vec<Device>) {
+pub(super) fn setup(devices: &[&str]) -> (PathBuf, PathBuf, Vec<Device>) {
     let base = std::env::temp_dir().join(format!("retain-sync-test-{:016x}", fastrand::u64(..)));
     let folder = base.join("cloud").join("RetainPDF");
     fs::create_dir_all(&folder).unwrap();
@@ -174,9 +174,9 @@ fn setup(devices: &[&str]) -> (PathBuf, PathBuf, Vec<Device>) {
     (base, folder, list)
 }
 
-const DOC: &str = "d0c0000000000000000000000000000000000000000000000000000000000001";
-const JOB: &str = "20261001000000-aaaaaa";
-const UPLOAD: &str = "20261001000000-bbbbbb";
+pub(super) const DOC: &str = "d0c0000000000000000000000000000000000000000000000000000000000001";
+pub(super) const JOB: &str = "20261001000000-aaaaaa";
+pub(super) const UPLOAD: &str = "20261001000000-bbbbbb";
 
 #[test]
 fn a_book_arrives_whole_with_paths_rewritten_and_caches_left_behind() {
@@ -603,7 +603,7 @@ fn three_devices_converge_whatever_the_order_of_edits_and_syncs() {
 }
 
 /// 把整个数据目录复制到另一处(换电脑最常见的做法),在那里打开。
-fn copy_device(from: &Device, base: &Path, name: &str, folder: &Path) -> Device {
+pub(super) fn copy_device(from: &Device, base: &Path, name: &str, folder: &Path) -> Device {
     let root = base.join(name);
     let status = std::process::Command::new("cp").arg("-R").arg(&from.root).arg(&root).status().unwrap();
     assert!(status.success());
@@ -1056,13 +1056,14 @@ fn restoring_over_an_unreadable_database_does_not_push_old_content() {
 // ---------------------------------------------------------------- 整理同步文件夹
 
 /// 每轮都整理、停用的包下一轮就能删、攒 4 段就整理改动记录(真实默认:每天、7 天、64 段)。
-fn eager() -> super::MaintenancePolicy {
+pub(super) fn eager() -> super::MaintenancePolicy {
     super::MaintenancePolicy {
         every: chrono::Duration::zero(),
         compact_after_segments: 4,
         retire_grace: chrono::Duration::zero(),
         repack_below: 0.5,
         refresh_states: chrono::Duration::zero(),
+        ..Default::default()
     }
 }
 
