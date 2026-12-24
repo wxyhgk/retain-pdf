@@ -477,9 +477,14 @@ impl Db {
 
     /// 加入(或恢复备份后重新加入)同步文件夹收尾:记过账、还没发过的都标成待发送,记下登记到了哪一版,清掉重新加入的标记。
     /// 一个事务:没走到这里就中断的,下一轮从收别的设备的内容接着来。
-    pub fn sync_finish_joining(&self, seeded_json: &str) -> Result<()> {
+    ///
+    /// `clock`:给了就把这些内容整条的时钟提到它(每个字段的时钟不动),压过别处在这之前的删除。
+    pub fn sync_finish_joining(&self, seeded_json: &str, clock: Option<&str>) -> Result<()> {
         let mut conn = self.connect()?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if let Some(clock) = clock {
+            tx.execute("UPDATE sync_entities SET clock = ?1 WHERE deleted = 0 AND digest = '' AND clock < ?1", params![clock])?;
+        }
         tx.execute(
             "INSERT OR IGNORE INTO sync_dirty(kind, entity_key, changed_at)
              SELECT kind, entity_key, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM sync_entities

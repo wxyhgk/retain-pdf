@@ -278,8 +278,10 @@ pub(super) fn join(kind: &str, ours: &Version, theirs: &Version) -> Joined {
             out.changed = true;
         }
     }
+    // 整条的时钟决定它压不压得过一次删除:字段都一样、只有它更新(刚加入的设备把自己原来就有的重新发一遍),也要记下。
     if theirs.clock > version.clock {
         version.clock = theirs.clock.clone();
+        out.changed = true;
     }
     version.settle_clocks();
     keep_edited_note(kind, version);

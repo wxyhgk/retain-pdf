@@ -110,7 +110,7 @@ struct Target {
     content: Option<Version>,
     deleted: bool,
     clock: String,
-    /// 本机的内容还没发出去过、又有比对方新的:写完记成没发过,登记时一起发。
+    /// 写完仍记成没发过,登记时一起发。
     unsent: bool,
 }
 
@@ -129,10 +129,20 @@ struct Local {
 
 /// 加入一个可能已经有内容的同步文件夹:第一次开同步、换了文件夹、恢复备份之后、有了新种类。先收别的设备的内容,
 /// 收完再把同步文件夹里没有的本机内容登记成待发送。
+///
+/// 本机原来就有的内容从没和这个文件夹同步过,别处的删除说的不是它:不论先后都不删,收完以后整条的时钟提到「现在」再发出去,
+/// 别的设备上也会重新出现。收的过程里它们一直记成「没发过」(指纹是空的),中断了下一轮照样认得。
 struct Joining {
     kinds: BTreeSet<&'static str>,
-    /// 恢复备份之后:本机的内容是旧的,一律以对方为准。
+    /// 恢复备份之后:本机的内容是旧的,一律以对方为准,别处删了的也跟着删(以前同步过,只是记账丢了)。
     restored: bool,
+}
+
+impl Joining {
+    /// 本机原来就有的不因为别处的删除而删。
+    fn keeps_own(&self) -> bool {
+        !self.restored
+    }
 }
 
 pub struct SyncEngine {
@@ -670,7 +680,8 @@ impl SyncEngine {
         for (kind, version) in SYNC_SEED_VERSIONS.iter().filter(|(kind, _)| joining.kinds.contains(kind)) {
             seeded.insert(kind.to_string(), *version);
         }
-        self.db.sync_finish_joining(&serde_json::to_string(&seeded)?)
+        let clock = joining.keeps_own().then(|| hlc.tick(super::clock::now_ms(), device));
+        self.db.sync_finish_joining(&serde_json::to_string(&seeded)?, clock.as_deref())
     }
 
     /// 加入之前本机就有的一样东西,配上时钟(见 [`first_version`])。
@@ -1115,7 +1126,12 @@ impl SyncEngine {
             }
             (None, theirs) => theirs,
         };
-        let tombstone = [record.deleted.then(|| record.clock.clone()), local.tombstone.clone()].into_iter().flatten().max();
+        // 正在加入、本机原来就有的:别处的删除不算。
+        let own = local.unsent && joining.is_some_and(Joining::keeps_own);
+        let tombstone = [record.deleted.then(|| record.clock.clone()).filter(|_| !own), local.tombstone.clone()]
+            .into_iter()
+            .flatten()
+            .max();
         let alive = content
             .as_ref()
             .is_some_and(|content| tombstone.as_ref().map_or(true, |deleted_at| content.clock > *deleted_at));
@@ -1136,12 +1152,12 @@ impl SyncEngine {
                 let Some(content) = content else { return Ok(Considered::Stale) };
                 if !changed && local.tombstone.is_none() {
                     if local.adopted {
-                        self.record(kind, &record.key, Some(&content), false, &content.clock, ahead)?;
+                        self.record(kind, &record.key, Some(&content), false, &content.clock, ahead || own)?;
                     }
                     return Ok(Considered::Stale);
                 }
                 let clock = content.clock.clone();
-                Target { content: Some(content), deleted: false, clock, unsent: local.unsent && ahead }
+                Target { content: Some(content), deleted: false, clock, unsent: local.unsent && (ahead || own) }
             }
         };
         if !target.deleted {
