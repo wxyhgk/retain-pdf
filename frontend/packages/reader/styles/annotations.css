@@ -1,0 +1,229 @@
+/* 批注面板（src/annotations/，2026-12-24）：右边停靠栏里一条流。只有黑白灰，唯一的颜色是高亮那根细黄线；
+ * 动作按钮鼠标移上去、键盘走到时才出。便签和图标按钮的底子在 ask-notes.css。 */
+.reader-annotations .reader-notes-panel-toolbar {
+  padding: 8px 10px 8px 16px;
+}
+
+/* 列表自己滚，「记一笔」停在底下。 */
+.reader-annotations .reader-notes-panel-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.reader-annotations-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0 24px;
+}
+
+.reader-annotation-toolbar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reader-annotation-toolbar .ui-input {
+  flex: 1;
+  min-width: 0;
+  margin-right: 4px;
+}
+
+.reader-annotation-total {
+  flex: 1;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-annotations .reader-note-icon[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
+.reader-annotations .reader-note-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.reader-annotation-list,
+.reader-annotation-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-annotation-page {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  padding: 12px 16px 4px;
+  border: 0;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-annotation-page:hover {
+  color: var(--ink);
+}
+
+/* 不在眼前的条目不排版（几百条时打开、滚动不卡）。 */
+.reader-annotation {
+  position: relative;
+  padding: 8px 16px 6px;
+  font-size: var(--ui-text-sm, 13px);
+  line-height: 1.6;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+
+.reader-annotation[data-active="true"] {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.reader-annotation-quote {
+  display: block;
+  width: 100%;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-left: 2px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-annotation[data-kind="highlight"] .reader-annotation-quote {
+  border-left-color: rgb(245, 200, 20);
+}
+
+.reader-annotation-quote:hover {
+  color: var(--ink);
+}
+
+.reader-annotation-quote > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.reader-annotation-body {
+  color: var(--ink);
+  cursor: text;
+}
+
+.reader-annotation-quote + .reader-annotation-body,
+.reader-annotation-quote + .reader-annotation-editor {
+  margin-top: 6px;
+}
+
+/* 面板自己滚，单条不再套一层滚动。 */
+.reader-annotation-body .reader-note-body {
+  max-height: none;
+  overflow: visible;
+}
+
+.reader-annotation-foot {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.reader-annotation-pane {
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.reader-annotation-actions {
+  display: flex;
+  gap: 2px;
+  margin: 0 -6px 0 auto;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.reader-annotation:hover .reader-annotation-actions,
+.reader-annotation:focus-within .reader-annotation-actions,
+.reader-annotation[data-active="true"] .reader-annotation-actions {
+  opacity: 1;
+}
+
+/* 触屏没有悬停。 */
+@media (hover: none) {
+  .reader-annotation-actions { opacity: 1; }
+}
+
+.reader-annotation-editor,
+.reader-annotation-composer {
+  display: grid;
+  gap: 6px;
+}
+
+.reader-annotation-editor {
+  padding-bottom: 6px;
+}
+
+.reader-annotation-editor .ui-textarea,
+.reader-annotation-composer .ui-textarea {
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  field-sizing: content;
+  max-height: 40vh;
+}
+
+/* 触屏上留着组件库的 16px（小于它 iOS 会自动放大页面）。 */
+@media (hover: hover) {
+  .reader-annotation-toolbar .ui-input,
+  .reader-annotation-editor .ui-textarea,
+  .reader-annotation-composer .ui-textarea { font-size: var(--ui-text-sm, 13px); }
+}
+
+.reader-annotation-composer {
+  flex: none;
+  padding: 10px 16px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.reader-annotation-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.reader-annotation-failure {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--ui-text-xs, 11px);
+  overflow-wrap: anywhere;
+}
+
+.reader-annotations-scroll > .reader-annotation-failure {
+  padding: 8px 16px;
+}
+
+.reader-annotations-empty {
+  margin: 28px 16px;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 13px);
+  line-height: 1.6;
+}

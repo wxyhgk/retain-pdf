@@ -21,7 +21,7 @@ import type { AskMark } from "./ReaderAskMarks.js";
 import { MAX_EXTRAS, useAskConversation } from "./use-ask-conversation.js";
 import { useAskMarks } from "./use-ask-marks.js";
 import { SavedNoteChip, anchorOfContext, answerNoteAction, toNoteAnchor } from "./notes/note-actions.js";
-import { useReaderNotes } from "./notes/use-reader-notes.js";
+import type { ReaderNotesState } from "./notes/use-reader-notes.js";
 import type { ReaderNote } from "../contracts/ask.js";
 
 import { useReaderCitations } from "./citations/use-reader-citations.js";
@@ -32,6 +32,7 @@ type Legacy = { anchor: ReaderAskAnchor; messages: readonly ReaderAskMessage[]; 
 
 export function useReaderAsk({
   port,
+  notes,
   documentId,
   jobId,
   versionId,
@@ -52,6 +53,8 @@ export function useReaderAsk({
   panelHost = null,
 }: {
   port: ReaderAskPort | null;
+  /** 这本书的笔记（annotations/annotations-state 里开的那一份，批注面板也用它）。 */
+  notes: ReaderNotesState;
   documentId: string;
   jobId: string;
   versionId: string | null;
@@ -86,8 +89,6 @@ export function useReaderAsk({
   }, [regions, metadata]);
   const marks = useAskMarks({ port, documentId, resetKey, pointOf });
   const ask = useAskConversation({ port, book, onAppended: marks.addRecords });
-  // 阅读页笔记（2026-11-29）：存库，钉在书页上；回答「存成笔记」、右键「在这里记一笔」。
-  const notes = useReaderNotes({ port: port?.notes ?? null, documentId, resetKey });
   // 回答里的出处 [[段号#句号]]：角标、浮卡、点了跳过去高亮那几句（2026-11-30）。
   const cite = useReaderCitations({ port, jobId, regions, metadata, goToPage, pdf: pdfDocuments.source, visibleMode });
   const [savedNote, setSavedNote] = useState<{ note: ReaderNote | null; error: string; serial: number } | null>(null);
@@ -271,7 +272,7 @@ export function useReaderAsk({
       );
     },
   }) : null), [notes.enabled, notes.create, pointOf, visibleMode, ask.view.conversation, ask.storedIdOf]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** 翻到笔记那一页、打开它（「看一眼」、底栏列表点一条）。 */
+  /** 翻到笔记那一页、打开它（「看一眼」）。 */
   const showNote = useCallback((note: ReaderNote) => {
     goToPage(note.anchor.page, note.anchor.pane, "笔记");
     notes.setOpen({ id: note.id, editing: false });
@@ -297,7 +298,8 @@ export function useReaderAsk({
         setCropError("");
         setCropping(true);
       },
-    }, ...(notes.enabled ? [{
+    // 选着字时是高亮那边的「批注这段」，不出两样差不多的。
+    }, ...(notes.enabled && !anchor.selection ? [{
       key: "note",
       label: "在这里记一笔",
       onSelect: () => notes.startDraft(toNoteAnchor(anchor, versionId)),
@@ -395,7 +397,7 @@ export function useReaderAsk({
     void ask.openMain();
   }, [showing, closeAsk, ask.openMain]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), notes, showNote, backToConversation, citationFlash: cite.flash, openCitation: cite.openRef };
+  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), backToConversation, citationFlash: cite.flash, openCitation: cite.openRef };
 }
 
 /** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */

@@ -25,3 +25,8 @@ export type ReaderDockTab = {
 export function readerDockTabs(extensions: readonly ReaderExtension[] = BUILTIN_READER_EXTENSIONS): readonly ReaderDockTab[] {
   return extensions.flatMap((extension) => (extension.panels ?? []).map(({ id, label, short, Icon, needsJob }) => ({ id, label, short, Icon, needsJob })));
 }
+
+/** 这个面板自己定的宽度（px）；没定是 0，用分栏线拖出来的。 */
+export function readerPanelWidth(panel: ReaderAssistantPanel, extensions: readonly ReaderExtension[] = BUILTIN_READER_EXTENSIONS): number {
+  return extensions.flatMap((extension) => extension.panels ?? []).find(({ id }) => id === panel)?.width ?? 0;
+}

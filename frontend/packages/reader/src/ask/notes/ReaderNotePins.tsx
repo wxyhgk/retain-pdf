@@ -65,7 +65,6 @@ function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
   const id = note?.id ?? DRAFT_NOTE_ID;
   const [text, setText] = useState(note?.body ?? "");
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => setText(note?.body ?? ""), [note?.body, editing]);
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -126,18 +125,9 @@ function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
               </Button>
             ) : null}
             <span className="reader-note-spacer" />
-            {confirmDelete ? (
-              <>
-                <span className="reader-note-confirm">删掉这条？</span>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>不删</Button>
-                <Button variant="danger" size="sm" pending={busy} onClick={() => void run(() => notes.remove(note.id))}>删</Button>
-              </>
-            ) : (
-              <>
-                <Button className="reader-note-icon" aria-label="删掉这条笔记" title="删掉" onClick={() => setConfirmDelete(true)}><Trash2 size={13} aria-hidden /></Button>
-                <Button className="reader-note-icon" aria-label="改这条笔记" title="改" onClick={() => notes.setOpen({ id: note.id, editing: true })}><Pencil size={13} aria-hidden /></Button>
-              </>
-            )}
+            {/* 删掉不先问：底下浮一句「已删除 · 撤销」（annotations/AnnotationUndo，2026-12-24）。 */}
+            <Button className="reader-note-icon" disabled={busy} aria-label="删掉这条笔记" title="删掉" onClick={() => void run(() => notes.remove(note.id))}><Trash2 size={13} aria-hidden /></Button>
+            <Button className="reader-note-icon" aria-label="改这条笔记" title="改" onClick={() => notes.setOpen({ id: note.id, editing: true })}><Pencil size={13} aria-hidden /></Button>
           </div>
         </>
       ) : null}
@@ -155,12 +145,14 @@ export function ReaderNotePins({ notes, page, height, onBack, onCite, pane, sing
   onBack?: (note: ReaderNote) => void;
   /** 笔记里的出处角标点了（跳到书页那一处）。 */
   onCite?: ((ref: string) => void) | null;
-  /** 画在哪一栏；对照时（single 是 false）卡片只在笔记钉的那一栏弹，两栏不重复。 */
+  /** 画在哪一栏；对照时（single 是 false）只画笔记钉的那一栏，两栏不重复。 */
   pane?: "source" | "translated" | "compare";
   single?: boolean;
 }): ReactElement | null {
-  const here = notes.notes.filter((note) => note.anchor.page === page);
-  const draft = notes.draft && notes.draft.page === page ? notes.draft : null;
+  // 对照时只画在钉的那一栏（以前两栏各画一张一样的）；只看一栏时两栏的都画，免得找不到。
+  const mine = (anchor: ReaderNoteAnchor) => anchor.page === page && (single || !pane || pane === anchor.pane);
+  const here = notes.notes.filter((note) => mine(note.anchor));
+  const draft = notes.draft && mine(notes.draft) ? notes.draft : null;
   if (!here.length && !draft) return null;
   const top = (anchor: ReaderNoteAnchor) => Math.round((anchor.point?.y ?? 0.04) * height);
   const pins: { note: ReaderNote | null; anchor: ReaderNoteAnchor; id: string }[] = [
@@ -184,7 +176,7 @@ export function ReaderNotePins({ notes, page, height, onBack, onCite, pane, sing
             >
               <StickyNote size={12} aria-hidden />
             </Button>
-            {open && (single || !pane || pane === anchor.pane) ? <NoteCard note={note} anchor={anchor} editing={notes.open?.editing ?? false} notes={notes} onBack={onBack} onCite={onCite ?? undefined} /> : null}
+            {open ? <NoteCard note={note} anchor={anchor} editing={notes.open?.editing ?? false} notes={notes} onBack={onBack} onCite={onCite ?? undefined} /> : null}
           </div>
         );
       })}

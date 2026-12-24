@@ -26,6 +26,7 @@ import {
 } from "./components/react-pdf/reader-context.js";
 import { createRegionHoverStore } from "./shared/state/region-hover-store.js";
 import { ReaderBarTools } from "./components/react-pdf/ReaderBarTools.js";
+import { readerPanelWidth } from "./components/react-pdf/reader-dock-tabs.js";
 import { ReaderFinderToggles } from "./components/react-pdf/ReaderFinder.js";
 import { ReaderTocMinimap } from "./components/react-pdf/ReaderTocMinimap.js";
 import { ReaderSideRail } from "./components/react-pdf/ReaderSideRail.js";
@@ -38,7 +39,8 @@ import { ReaderFinderArea } from "./app/ReaderFinderArea.js";
 import { ReaderOverlays } from "./app/ReaderOverlays.js";
 import { useLiveTranslationControls, useLiveTranslationOverlay } from "./app/use-live-translation-overlay.js";
 import { BUILTIN_READER_EXTENSIONS } from "./extensions/builtin.js";
-import { collectMenuItems, ReaderExtensionOutlets, ReaderExtensionsProvider } from "./extensions/registry.js";
+import { ReaderAnnotationsRoot } from "./annotations/annotations-state.js";
+import { collectMenuItems, ReaderExtensionsProvider } from "./extensions/registry.js";
 import type { ReaderMenuItem } from "./extensions/types.js";
 import { useReaderContributionTable, useReaderExtensionHost, useRightDockSlot } from "./app/use-reader-extension-host.js";
 import { useReaderBlockEditing } from "./app/use-reader-block-editing.js";
@@ -76,7 +78,6 @@ export function ReaderAppReactPdf() {
   const tocJumpPage = useCallback((page: number) => goToPageFrom(page, undefined, "目录"), [goToPageFrom]);
   const tocJumpBlock = useCallback((itemId: string) => jumpToBlockFrom(itemId, undefined, "目录"), [jumpToBlockFrom]);
   const hudJumpPage = useCallback((page: number) => goToPageFrom(page, undefined, "页码"), [goToPageFrom]);
-  const favoriteJump = useCallback((page: number, pane?: "source" | "translated") => goToPageFrom(page, pane, "收藏"), [goToPageFrom]);
   // 「开着哪个面板」的恢复 / 持久化整段在 use-reader-assistant-panel 里 ——
   // 那是 effect 顺序的事，只有真渲染才测得到，所以单独成 hook 好被真渲染。
   const assistant = useReaderAssistantPanel(c.viewStateKey);
@@ -89,6 +90,9 @@ export function ReaderAppReactPdf() {
   const table = useReaderContributionTable();
   const { reserveRight } = table;
   const sideDocked = assistantOpen || reserveRight > 0;
+  // 停靠栏多宽：面板自己定了宽度（批注）就用它的，不给拖；没定的（Markdown）是分栏线拖出来的；没开面板时是扩展贴右边要的。
+  const panelWidth = assistantPanel ? readerPanelWidth(assistantPanel) : 0;
+  const dockWidth = assistantOpen ? panelWidth : reserveRight;
   // 左栏（搜索 / 书签 / 待改，app/use-reader-finder）：开着、屏够宽时书页区左边也让出一栏。
   const finderState = useReaderFinder(c, mark);
   const { finder, findTerm } = finderState;
@@ -204,7 +208,7 @@ export function ReaderAppReactPdf() {
   const {
     readerApi, contributionStore, contributions, pageLayers, compareVersion, textMarks, menuSections, pointerTakenId,
   } = useReaderExtensionHost(c, table, {
-    translationVersions, bookmarks, regionHover, assistantPanel, closeAssistant, visiblePdfMode, changeWorkspace, jumpToBlockIn, zoomDocuments,
+    translationVersions, bookmarks, regionHover, assistantPanel, closeAssistant, openAssistant: selectAssistant, visiblePdfMode, changeWorkspace, jumpToBlockIn, zoomDocuments,
     editBlock: blockEdit.available && !blockEdit.blockedReason ? editBlock : null,
     translatedPane,
     panelHost,
@@ -250,7 +254,7 @@ export function ReaderAppReactPdf() {
     sourceOnly: c.sourceOnly,
     sourceViewOnly,
     download: c.download,
-    goToPage: favoriteJump,
+    goToPage: hudJumpPage,
     assistant: { select: selectAssistant, close: closeAssistant },
     docDark,
     toggleDocDark,
@@ -284,7 +288,7 @@ export function ReaderAppReactPdf() {
     c.sourceOnly,
     sourceViewOnly,
     c.download,
-    favoriteJump,
+    hudJumpPage,
     selectAssistant,
     closeAssistant,
     docDark,
@@ -317,9 +321,9 @@ export function ReaderAppReactPdf() {
           onContextMenu={(event) => {
             const menu = pageMenuFromContextMenu(event);
             if (!menu) return;
-            // 选着书页上的字：最上面是「复制」「收藏这段」（2026-11-28，ReaderSelectionLayer），扩展的（「问这段」……）跟在后面。
+            // 选着书页上的字：最上面是「复制」（ReaderSelectionLayer），扩展的（「高亮这段」「批注这段」「问这段」）跟在后面。
             const items = [
-              ...selectionMenuItems(c.viewStateKey),
+              ...selectionMenuItems(),
               ...collectMenuItems(contributions, { target: event.target as Element, clientX: event.clientX, clientY: event.clientY, page: menu.page }),
             ];
             // 没有扩展往菜单里放东西：照旧是浏览器自己的菜单。
@@ -360,11 +364,12 @@ export function ReaderAppReactPdf() {
               />
               {/* 目录：书页区左缘一排短横线，移上去出目录卡（照原型 reader-prototype.html）；固定成一栏时画在上面工作区最左边。 */}
               {tocDocked ? null : <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
-              {/* 右缘竖条：AI 回答、Markdown、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
+              {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
               <ReaderSideRail active={assistantPanel} />
-              {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 收藏 · 提问」浮条。 */}
-              <ReaderSelectionLayer scope={c.viewStateKey} menuItemsAt={(context) => collectMenuItems(contributions, context)} />
-              <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
+              {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
+              <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
+              <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}
+              fixedPanelWidth={panelWidth} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
               <ReaderReactBoot loading={boot.loading} failed={boot.failed} text={boot.text} percent={boot.percent} regionsError={Boolean(session.readerErrors.regions)} metadataError={Boolean(session.readerErrors.metadata)} onRetry={session.refreshJobArtifacts} />
               {/* 底栏也浮在书页区底下（2026-11-28 用户：「继续往下做底部栏的」）：左、中、右三颗胶囊，只盖书页区。 */}
               <ReaderZoomHud
@@ -383,15 +388,15 @@ export function ReaderAppReactPdf() {
             <aside
               className="reader-dock"
               hidden={!sideDocked}
-              data-dock={assistantOpen ? "panel" : reserveRight ? "extension" : undefined}
-              style={!assistantOpen && reserveRight ? ({ "--reader-dock-width": `${reserveRight}px` } as CSSProperties) : undefined}
+              data-dock={dockWidth ? "extension" : assistantOpen ? "panel" : undefined}
+              style={dockWidth ? ({ "--reader-dock-width": `${dockWidth}px` } as CSSProperties) : undefined}
               aria-label="阅读辅助面板"
             >
               <ReaderAssistantDock active={assistantPanel} />
               <div className="reader-dock-body" ref={setPanelHost} />
             </aside>
           </div>
-          {assistantOpen ? <ReaderAssistantSplitResizeHandle /> : null}
+          {assistantOpen && !panelWidth ? <ReaderAssistantSplitResizeHandle /> : null}
           <ReaderOverlays
             session={session}
             zoomDocuments={zoomDocuments}
@@ -402,7 +407,7 @@ export function ReaderAppReactPdf() {
             visiblePdfMode={visiblePdfMode}
           />
           <ReaderPageMenu menu={pageMenu} onClose={closePageMenu} actions={menuItems} sections={menuSections} />
-          <ReaderExtensionOutlets extensions={BUILTIN_READER_EXTENSIONS} />
+          <ReaderAnnotationsRoot extensions={BUILTIN_READER_EXTENSIONS} />
           <DownloadToastHost />
           <ReaderPeekHint page={peek.peekingFrom} />
         </div>

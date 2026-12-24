@@ -1,4 +1,4 @@
-/* 阅读页笔记（src/ask/notes/，2026-11-29）：书页右边白边里的便签、点开的浮卡、存好以后浮的一句、底栏「笔记」的列表。
+/* 阅读页笔记（src/ask/notes/，2026-11-29）：书页右边白边里的便签、点开的浮卡、存好以后浮的一句。这本书的笔记列在批注面板里（annotations.css）。
  * 和左边白边的「?」（ask-marks.css）分两边。 */
 .reader-note-pins {
   position: absolute;
@@ -160,11 +160,6 @@
   flex: 1;
 }
 
-.reader-note-confirm {
-  color: var(--muted);
-  font-size: var(--ui-text-xs, 11px);
-}
-
 .reader-note-error {
   margin: 0;
   color: var(--danger);
@@ -205,60 +200,6 @@
 
 @keyframes reader-note-saved-in {
   from { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
-}
-
-/* 底栏「笔记」点开的列表。 */
-.reader-notes-list {
-  display: grid;
-  gap: 1px;
-  width: 280px;
-  max-height: 360px;
-  margin: 0;
-  padding: 4px;
-  overflow: auto;
-  list-style: none;
-}
-
-.reader-notes-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--ui-radius-sm, 6px);
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--ui-text-sm, 12px);
-  text-align: left;
-  cursor: var(--cursor-pointer, pointer);
-}
-
-.reader-notes-row:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-}
-
-.reader-notes-page {
-  flex: none;
-  min-width: 2em;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.reader-notes-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.reader-notes-empty {
-  width: 240px;
-  margin: 0;
-  padding: 10px 12px;
-  color: var(--muted);
-  font-size: var(--ui-text-xs, 11px);
-  line-height: 1.6;
 }
 
 @media (prefers-reduced-motion: reduce) {

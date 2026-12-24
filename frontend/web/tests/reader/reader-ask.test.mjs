@@ -74,7 +74,7 @@ test("接线：宿主不给端口就没有提问入口；? 只在选着书页上
   // 2026-11-27 起提问是贡献表里的内置扩展：阅读页只画表（右键菜单项、每页一层、浮层），不再直接接提问。
   const app = readFileSync(new URL("../../../packages/reader/src/ReaderAppReactPdf.tsx", import.meta.url), "utf8");
   assert.match(app, /actions=\{menuItems\}/);
-  assert.match(app, /<ReaderExtensionOutlets extensions=\{BUILTIN_READER_EXTENSIONS\} \/>/);
+  assert.match(app, /<ReaderAnnotationsRoot extensions=\{BUILTIN_READER_EXTENSIONS\} \/>/);
   assert.doesNotMatch(app, /useReaderAsk|readerAsk\./, "阅读页不再直接接提问");
   const { BUILTIN_READER_EXTENSIONS } = await import("../../../packages/reader/src/extensions/builtin.ts");
   assert.ok(BUILTIN_READER_EXTENSIONS.some((extension) => extension.id === "ask" && extension.title === "提问"), "提问不在内置扩展里");

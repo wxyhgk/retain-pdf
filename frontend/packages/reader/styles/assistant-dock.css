@@ -134,6 +134,21 @@
     gap: 0;
     padding: 0 7px;
   }
+
+  /* 开着的那个留着名字：面板没有自己的标题，全是图标看不出这是哪个（2026-12-24）。 */
+  .reader-assistant-dock-tab.is-active {
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .reader-assistant-dock-tab.is-active .reader-assistant-dock-tab-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
 }
 
 .reader-assistant-dock-tab.is-active {
@@ -170,7 +185,7 @@
   background: var(--paper);
 }
 
-/* 放贴右边的提问窗：宽度是提问窗自己记的（ReaderAppReactPdf 写 --reader-dock-width）。 */
+/* 自己定宽度的：贴右边的提问窗（宽度它自己记）、批注面板（ReaderPanelTab.width）；ReaderAppReactPdf 写 --reader-dock-width。 */
 .reader-dock[data-dock="extension"] {
   width: var(--reader-dock-width, var(--reader-ai-split-width));
 }

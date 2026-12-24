@@ -1,4 +1,5 @@
 import type { ReaderNote, ReaderNoteAnchor, ReaderNotesPort } from "../../contracts/ask.js";
+import type { ReaderLoadState } from "../../hooks/use-reader-highlights.js";
 /** 还没存的那张（右键记一笔）的编号。 */
 export declare const DRAFT_NOTE_ID = "draft";
 export type OpenNote = {
@@ -21,8 +22,11 @@ export declare function useReaderNotes({ port, documentId, resetKey }: {
     draft: ReaderNoteAnchor;
     error: string;
     setError: import("react").Dispatch<import("react").SetStateAction<string>>;
+    load: ReaderLoadState;
+    reload: () => void;
     create: (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => Promise<ReaderNote>;
     save: (noteId: string, body: string) => Promise<void>;
+    updateBody: (noteId: string, body: string) => Promise<void>;
     remove: (noteId: string) => Promise<void>;
     startDraft: (anchor: ReaderNoteAnchor) => void;
     close: () => void;

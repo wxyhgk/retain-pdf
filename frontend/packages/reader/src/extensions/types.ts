@@ -17,6 +17,8 @@ import type { JumpSource } from "../shared/types/reader-jump.js";
 export type ReaderApi = {
   documentId: string;
   jobId: string;
+  /** 书名；不知道是空的。 */
+  title: string;
   /** 正在读的译文版本；没有是 null。 */
   versionId: string | null;
   /** 这本书的几份译文（宿主给了版本端口才有）。 */
@@ -52,6 +54,8 @@ export type ReaderApi = {
   /** 右侧停靠栏里放面板的那个元素（2026-11-28 起面板在中间工作区的横排里实占一栏）：扩展用 createPortal 把面板画进去；还没挂上是 null。 */
   panelHost: HTMLElement | null;
   closePanel: () => void;
+  /** 打开一个面板（扩展定义里 panels 的 id）：右边原来停着的让位。 */
+  openPanel: (panel: ReaderAssistantPanel) => void;
   /** 现在看的是原文 / 对照 / 译文。 */
   visibleMode: "source" | "compare" | "translated";
   /** 切原文 / 对照 / 译文（保持读到的页）。 */
@@ -165,6 +169,8 @@ export type ReaderPanelTab = {
   Icon: LucideIcon;
   /** 没有任务（纯本地 PDF）时禁用并说明原因。 */
   needsJob: boolean;
+  /** 停靠栏固定这么宽（px），不给分栏线拖；不给就是分栏线拖出来的宽度（几个面板共用）。 */
+  width?: number;
 };
 
 /**

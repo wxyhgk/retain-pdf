@@ -1,8 +1,9 @@
 // 阅读页笔记的状态（2026-11-29 用户定存库）：这本书的笔记列表（按页、页内高低排）、开着哪一张卡片（看 / 改）、
 // 右键「在这里记一笔」还没存的那张（draft）。存取都经宿主的 ReaderNotesPort；没有端口就什么都没有。
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ReaderNote, ReaderNoteAnchor, ReaderNotesPort } from "../../contracts/ask.js";
+import type { ReaderLoadState } from "../../hooks/use-reader-highlights.js";
 
 /** 还没存的那张（右键记一笔）的编号。 */
 export const DRAFT_NOTE_ID = "draft";
@@ -28,6 +29,10 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   const [open, setOpen] = useState<OpenNote | null>(null);
   const [draft, setDraft] = useState<ReaderNoteAnchor | null>(null);
   const [error, setError] = useState("");
+  const [load, setLoad] = useState<ReaderLoadState>({ status: "loading", message: "" });
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt((count) => count + 1), []);
+  /** 正开着的那本书。存、改、删都认发起时的那本：换书的当口才存上的（关面板时收尾存的批注）不能记到新书上。 */
   const book = useRef(documentId);
   book.current = documentId;
 
@@ -36,14 +41,24 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     setOpen(null);
     setDraft(null);
     setError("");
+    setLoad({ status: port && documentId ? "loading" : "ready", message: "" });
     if (!port || !documentId) return;
     let alive = true;
     port.list(documentId).then(
-      (list) => { if (alive) setNotes(sortNotes(list)); },
-      (failure) => { if (alive) setError(failure instanceof Error ? failure.message : String(failure)); },
+      (list) => {
+        if (!alive) return;
+        setNotes(sortNotes(list));
+        setLoad({ status: "ready", message: "" });
+      },
+      (failure) => {
+        if (!alive) return;
+        const message = failure instanceof Error ? failure.message : String(failure);
+        setError(message);
+        setLoad({ status: "failed", message });
+      },
     );
     return () => { alive = false; };
-  }, [port, documentId, resetKey]);
+  }, [port, documentId, resetKey, attempt]);
 
   const fail = (failure: unknown) => {
     setError(failure instanceof Error ? failure.message : String(failure));
@@ -54,10 +69,18 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   const create = useCallback(async (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => {
     if (!port) throw new Error("这里存不了笔记");
     setError("");
-    const note = await port.create({ documentId: book.current, anchor, body, ...(source ? { source } : {}) }).catch(fail);
-    setNotes((current) => sortNotes([...current.filter((entry) => entry.id !== note.id), note]));
+    const note = await port.create({ documentId, anchor, body, ...(source ? { source } : {}) }).catch(fail);
+    if (book.current === documentId) setNotes((current) => sortNotes([...current.filter((entry) => entry.id !== note.id), note]));
     return note;
-  }, [port]);
+  }, [port, documentId]);
+
+  /** 改正文，不动开着哪张卡片（批注面板里就地改）。 */
+  const updateBody = useCallback(async (noteId: string, body: string) => {
+    if (!port) return;
+    setError("");
+    const note = await port.update(documentId, noteId, { body }).catch(fail);
+    if (book.current === documentId) setNotes((current) => sortNotes(current.map((entry) => (entry.id === note.id ? note : entry))));
+  }, [port, documentId]);
 
   const save = useCallback(async (noteId: string, body: string) => {
     if (!port) return;
@@ -68,11 +91,9 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
       setOpen({ id: note.id, editing: false });
       return;
     }
-    setError("");
-    const note = await port.update(book.current, noteId, { body }).catch(fail);
-    setNotes((current) => sortNotes(current.map((entry) => (entry.id === note.id ? note : entry))));
-    setOpen({ id: note.id, editing: false });
-  }, [port, draft, create]);
+    await updateBody(noteId, body);
+    setOpen({ id: noteId, editing: false });
+  }, [port, draft, create, updateBody]);
 
   const remove = useCallback(async (noteId: string) => {
     if (noteId === DRAFT_NOTE_ID) {
@@ -82,10 +103,10 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     }
     if (!port) return;
     setError("");
-    await port.remove(book.current, noteId).catch(fail);
+    await port.remove(documentId, noteId).catch(fail);
     setNotes((current) => current.filter((entry) => entry.id !== noteId));
     setOpen((current) => (current?.id === noteId ? null : current));
-  }, [port]);
+  }, [port, documentId]);
 
   /** 右键「在这里记一笔」：先放一张没存的，开着改。 */
   const startDraft = useCallback((anchor: ReaderNoteAnchor) => {
@@ -98,7 +119,10 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     setDraft(null);
   }, []);
 
-  return { enabled: Boolean(port), notes, open, setOpen, draft, error, setError, create, save, remove, startDraft, close };
+  return useMemo(
+    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, remove, startDraft, close }),
+    [port, notes, open, draft, error, load, reload, create, save, updateBody, remove, startDraft, close],
+  );
 }
 
 export type ReaderNotesState = ReturnType<typeof useReaderNotes>;

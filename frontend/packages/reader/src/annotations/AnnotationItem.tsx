@@ -1,0 +1,92 @@
+// 批注面板里的一条（2026-12-24）：书上的字（点了跳过去）、自己写的（点了就地改）、鼠标移上去才出的几个动作。
+import { memo, useEffect, useRef, useState, type ReactElement } from "react";
+import { Copy, MessageSquareText, PenLine, Trash2 } from "lucide-react";
+import { Button } from "@retainpdf/ui";
+
+import { NoteBody } from "../ask/notes/ReaderNotePins.js";
+import { copyText } from "./copy-text.js";
+import { annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
+import type { ReaderAnnotationsState } from "./annotations-state.js";
+import { AnnotationEditor } from "./AnnotationEditor.js";
+
+const ICON = { size: 14, strokeWidth: 1.75 } as const;
+
+/** 滚到眼前才排 Markdown 和公式（几百条一起排会卡）；没排之前是原文。 */
+function LazyNoteBody({ body, onCite }: { body: string; onCite?: (ref: string) => void }): ReactElement {
+  const host = useRef<HTMLDivElement | null>(null);
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (seen || !host.current) return undefined;
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
+    observer.observe(host.current);
+    return () => observer.disconnect();
+  }, [seen]);
+  return <div ref={host}>{seen ? <NoteBody body={body} onCite={onCite} /> : <div className="reader-note-body">{body}</div>}</div>;
+}
+
+export type AnnotationItemProps = {
+  entry: ReaderAnnotation;
+  versionId: string | null;
+  active: boolean;
+  editing: boolean;
+  canWrite: boolean;
+  setEditing: ReaderAnnotationsState["setEditing"];
+  onSave: ReaderAnnotationsState["saveBody"];
+  onRemove: (entry: ReaderAnnotation) => void;
+  onJump: (entry: ReaderAnnotation) => void;
+  bridge: ReaderAnnotationsState["bridge"];
+};
+
+export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, active, editing, canWrite, setEditing, onSave, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1200);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const madeOn = entry.highlight?.versionId ?? entry.note?.anchor.translationVersion ?? null;
+  const pane = entry.pane === "translated" ? (madeOn && versionId && madeOn !== versionId ? "另一版译文" : "译文") : "";
+  const where = [pane, entry.favorite ? "收藏" : ""].filter(Boolean).join(" · ");
+  // 收藏是以前存在这台电脑上的，没有地方写批注。
+  const writable = canWrite && !entry.favorite;
+  const edit = () => { if (writable) setEditing(entry.key); };
+  const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
+  return (
+    <li className="reader-annotation" data-kind={entry.kind} data-annotation={entry.key} data-active={active ? "true" : undefined}>
+      {entry.quote ? (
+        <Button className="reader-annotation-quote" data-reader-peek="" title="跳到书页上这一处" onClick={() => onJump(entry)}>
+          <span>{entry.quote}</span>
+        </Button>
+      ) : null}
+      {editing ? (
+        <AnnotationEditor entry={entry} onSave={onSave} onDone={(key) => setEditing((current) => (current === key ? null : current))} />
+      ) : entry.body ? (
+        <div
+          className="reader-annotation-body"
+          onClick={(event) => {
+            // 点链接、点出处角标、拖选字都不算要改。
+            if ((event.target as Element).closest("a, sup.reader-note-cite") || !globalThis.getSelection?.()?.isCollapsed) return;
+            edit();
+          }}
+        >
+          <LazyNoteBody body={entry.body} onCite={(ref) => bridge.current.openCitation?.(ref)} />
+        </div>
+      ) : null}
+      {editing ? null : (
+        <div className="reader-annotation-foot">
+          {where ? <span className="reader-annotation-pane">{where}</span> : null}
+          <span className="reader-annotation-actions">
+            {source ? (
+              <Button className="reader-note-icon" aria-label="回到对话" title="回到对话：滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}><MessageSquareText {...ICON} aria-hidden /></Button>
+            ) : null}
+            {entry.favorite ? null : (
+              <Button className="reader-note-icon" disabled={!writable} aria-label={entry.body ? "改" : "写批注"} title={writable ? (entry.body ? "改" : "写批注") : "这里只能看，写不了批注"} onClick={edit}><PenLine {...ICON} aria-hidden /></Button>
+            )}
+            <Button className="reader-note-icon" aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copyText(annotationText(entry)).then(setCopied)}><Copy {...ICON} aria-hidden /></Button>
+            <Button className="reader-note-icon" aria-label="删除" title="删除" onClick={() => onRemove(entry)}><Trash2 {...ICON} aria-hidden /></Button>
+          </span>
+        </div>
+      )}
+    </li>
+  );
+});

@@ -1,4 +1,4 @@
-/** 笔记接到阅读页上的几处（2026-11-29）：右键「在这里记一笔」的位置、回答底下「存成笔记」、存好以后浮一句、底栏「笔记」的列表。 */
+/** 笔记接到阅读页上的几处（2026-11-29）：右键「在这里记一笔」的位置、回答底下「存成笔记」、存好以后浮一句。这本书的笔记列在批注面板里（annotations/）。 */
 import { useEffect, type ReactElement } from "react";
 import type { AskAnswerAction, AskMessageContext } from "@retainpdf/ask";
 import { Button } from "@retainpdf/ui";
@@ -6,7 +6,6 @@ import { NotebookPen } from "lucide-react";
 
 import type { ReaderAskAnchor, ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import { contextSelection } from "../conversation-messages.js";
-import { noteTitle, type ReaderNotesState } from "./use-reader-notes.js";
 
 /** 右键那一处 → 笔记钉的位置（译文栏带正在读的那版译文）。 */
 export function toNoteAnchor(anchor: ReaderAskAnchor, versionId: string | null): ReaderNoteAnchor {
@@ -85,24 +84,5 @@ export function SavedNoteChip({ saved, onShow, onDone }: {
         <span>笔记没存成：{saved.error}</span>
       )}
     </div>
-  );
-}
-
-/** 底栏「笔记」点开的列表：按页排，点一条翻到那一页、打开它。 */
-export function ReaderNotesList({ notes, onPick }: { notes: ReaderNotesState; onPick: (note: ReaderNote) => void }): ReactElement {
-  if (!notes.notes.length) {
-    return <p className="reader-notes-empty">还没有笔记。AI 回答底下点「存成笔记」，或者书页上右键「在这里记一笔」。</p>;
-  }
-  return (
-    <ul className="reader-notes-list" aria-label="这本书的笔记">
-      {notes.notes.map((note) => (
-        <li key={note.id}>
-          <Button className="reader-notes-row" data-reader-peek="" onClick={() => onPick(note)} title={noteTitle(note.body, 120)}>
-            <span className="reader-notes-page">{note.anchor.page}</span>
-            <span className="reader-notes-title">{noteTitle(note.body)}</span>
-          </Button>
-        </li>
-      ))}
-    </ul>
   );
 }

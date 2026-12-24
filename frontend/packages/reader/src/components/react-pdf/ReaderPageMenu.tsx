@@ -42,7 +42,10 @@ export function ReaderPageMenu({
       if (!root.current?.contains(event.target as Node)) onClose();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      // 只收菜单，右边开着的面板不跟着关（它在 window 上听）。
+      event.stopPropagation();
+      onClose();
     };
     document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("keydown", onKey);

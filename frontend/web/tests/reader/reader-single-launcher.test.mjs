@@ -113,6 +113,7 @@ test("**只有一个**启动器：顶栏右段的面板按钮（2026-11-28 三�
  * 所以「tab 接到了面板上」「懒加载的闸守的是它自己」这两件事落在每个带面板的扩展文件里，逐个对账。 */
 const PANEL_EXTENSIONS = [
   { file: "extensions/builtin/markdown.tsx", spec: "MARKDOWN_PANEL", panel: "ReaderMarkdownPanel" },
+  { file: "extensions/builtin/annotations.tsx", spec: "ANNOTATIONS_PANEL", panel: "ReaderAnnotationsPanel" },
 ];
 
 test("每个面板的 tab 真的接到了那个面板上 —— 不是「tab 在、点了没东西」", async () => {
