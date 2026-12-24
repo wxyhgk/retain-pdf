@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use retainpdf_api_base::error::AppError;
-use retainpdf_data::db::{AskCompactionInserted, AskCompactionRecord, AskConversationMessageRecord, NewAskCompaction};
+use retainpdf_data::db::{AskCompactionInserted, AskCompactionRecord, AskConversationMessageRecord, Db, NewAskCompaction};
 
 use crate::ask_views::{AskCompactionListView, AskModelConnectionInput, CreateAskCompactionInput, CreateAskCompactionView};
 use crate::LibraryDeps;
@@ -38,14 +38,14 @@ fn not_found(conversation_id: &str) -> AppError {
 }
 
 /// 现在生效的那份摘要替代到第几条（没压过是 0）。
-pub(crate) fn covered_seq(deps: &LibraryDeps<'_>, conversation_id: &str) -> Result<i64, AppError> {
-    Ok(deps.db.latest_ask_compaction(conversation_id)?.map(|record| record.covers_to_seq).unwrap_or(0))
+pub(crate) fn covered_seq(db: &Db, conversation_id: &str) -> Result<i64, AppError> {
+    Ok(db.latest_ask_compaction(conversation_id)?.map(|record| record.covers_to_seq).unwrap_or(0))
 }
 
 /// 上一份摘要之后的消息是不是太长了。
-pub(crate) fn compaction_due(deps: &LibraryDeps<'_>, conversation_id: &str) -> Result<bool, AppError> {
-    let covered = covered_seq(deps, conversation_id)?;
-    Ok(deps.db.ask_message_chars_after(conversation_id, covered)? > COMPACTION_DUE_CHARS)
+pub(crate) fn compaction_due(db: &Db, conversation_id: &str) -> Result<bool, AppError> {
+    let covered = covered_seq(db, conversation_id)?;
+    Ok(db.ask_message_chars_after(conversation_id, covered)? > COMPACTION_DUE_CHARS)
 }
 
 /// 交给 summarize 子命令的消息：带书名和页，方便摘要里留出处（「（《书名》第 12 页）」）。
@@ -132,7 +132,7 @@ pub fn create_ask_compaction_view(
     Ok(CreateAskCompactionView {
         conversation: deps.db.get_ask_conversation(conversation_id)?.ok_or_else(|| not_found(conversation_id))?,
         compaction,
-        compaction_due: compaction_due(deps, conversation_id)?,
+        compaction_due: compaction_due(deps.db, conversation_id)?,
     })
 }
 
@@ -150,7 +150,9 @@ pub(crate) fn summarize_side(
     summarize: &AskSummarizer<'_>,
 ) -> Result<Option<String>, AppError> {
     checked_connection(connection)?;
-    let messages = deps.db.list_live_ask_conversation_messages(conversation_id, None, MAX_MESSAGES_PER_SUMMARY)?;
+    let mut messages = deps.db.list_live_ask_conversation_messages(conversation_id, None, MAX_MESSAGES_PER_SUMMARY)?;
+    // 正在答的那条（后端托管的会话边答边存）还不是定稿
+    messages.retain(|message| message.status != "streaming");
     if messages.is_empty() {
         // 什么都没聊：只结束，不回填空卡片
         return Ok(None);
@@ -195,8 +197,8 @@ fn sources_of(messages: &[AskConversationMessageRecord]) -> Option<serde_json::V
 }
 
 /// 拼上下文用：生效的那份摘要（没压过是 None）。
-pub(crate) fn latest_compaction(deps: &LibraryDeps<'_>, conversation_id: &str) -> Result<Option<AskCompactionRecord>, AppError> {
-    Ok(deps.db.latest_ask_compaction(conversation_id)?)
+pub(crate) fn latest_compaction(db: &Db, conversation_id: &str) -> Result<Option<AskCompactionRecord>, AppError> {
+    Ok(db.latest_ask_compaction(conversation_id)?)
 }
 
 #[cfg(test)]
@@ -226,6 +228,9 @@ mod tests {
             edited_from: None,
             session_id: None,
             extra_selections: vec![],
+            status: "complete".into(),
+            blocks: None,
+            error: None,
         }
     }
 

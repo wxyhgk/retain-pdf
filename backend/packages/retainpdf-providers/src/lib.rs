@@ -26,6 +26,15 @@ pub use acp::{
     spawn_default_installs, AgentInstallView, InstallMethod, InstallState, AGENTS_DIR_NAME, DEFAULT_INSTALL_ENV,
     NODE_DIR_ENV, NODE_BIN_ENV, default_openui_check_dir, default_openui_dir, OPENUI_CHECK_DIR_ENV, OPENUI_DIR_ENV,
 };
+pub use acp::live::{
+    check_agent_access, AcpLauncher, AskEventsQuery, AskSessionCancelView, AskSessionClosedView, AskSessionConfigView, AskSessionListView,
+    AnswerInput as AskAnswerInput, AskFailureReason, BegunTurn, Block as AskBlock, ConfigOption as AskConfigOption,
+    EventEnvelope as AskEventEnvelope, FeedItem as AskFeedItem, Launcher as AskAgentLauncher, LiveLimits as AskLiveLimits, LiveSessions, LiveStore,
+    LoggedEvent as AskLoggedEvent, PromptAccepted, PromptBlock, PromptInput, PromptState, RequestResolution, ResetNotice as AskResetNotice,
+    SessionEvent as AskSessionEvent, SessionHandle as AskSessionHandle, SessionSnapshot as AskSessionSnapshot, SessionSpec as AskSessionSpec,
+    SessionState as AskSessionState, SessionSummary as AskSessionSummary, Subscription as AskSubscription, ToolStatus as AskToolStatus,
+    TurnStatus as AskTurnStatus, TurnView as AskTurnView,
+};
 pub use credentials::{
     acquire_credential_usage_lock, delete_unreferenced_managed_credential,
     get_or_create_managed_credential, CredentialUsageLock,
