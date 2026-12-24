@@ -306,7 +306,7 @@ pub async fn terminate_job_worker(
     config: &JobRunnerConfig,
 ) -> Result<(), AppError> {
     let ours = recorded_worker_is_ours(db, job_id, pid)
-        .map_err(|error| AppError::internal(format!("check worker identity: {error:#}")))?;
+        .map_err(|error| AppError::storage("check worker identity", error))?;
     if !ours {
         tracing::warn!(
             "job {job_id}: recorded worker pid={pid} is gone or now belongs to another process; not signaling it"

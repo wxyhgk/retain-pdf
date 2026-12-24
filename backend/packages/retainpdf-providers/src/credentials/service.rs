@@ -375,7 +375,7 @@ pub fn delete_unreferenced_managed_credential(
     }
     let referenced_by_job = db
         .count_jobs_referencing_credential(credential_ref)
-        .map_err(|_| AppError::internal("credential reference usage cannot be determined"))?
+        .map_err(|error| AppError::storage("credential reference usage cannot be determined", error))?
         > 0;
     if referenced_by_job {
         return Ok(false);
@@ -470,7 +470,7 @@ pub fn delete_credential(
     } else {
         let referenced_by_job = db
             .count_jobs_referencing_credential(credential_ref)
-            .map_err(|_| AppError::internal("credential reference usage cannot be determined"))?
+            .map_err(|error| AppError::storage("credential reference usage cannot be determined", error))?
             > 0;
         referenced_by_job
     };
