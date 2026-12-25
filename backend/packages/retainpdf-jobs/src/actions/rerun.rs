@@ -6,7 +6,7 @@ use crate::actions::stage_plan::resume_plan;
 use crate::actions::translation_request_recovery::load_translation_request_recovery;
 use crate::lifecycle::managed_credential_gc::cleanup_deleted_job_credentials;
 
-use crate::lifecycle::creation::{relaunch_in_place, submit_job, NewJob, RunFence};
+use crate::lifecycle::creation::{forget_source_order, relaunch_in_place, submit_job, NewJob, RunFence};
 use crate::lifecycle::launcher::VersionLink;
 use retainpdf_api_base::job_loading::load_job_or_404;
 use crate::facade::JobsFacade;
@@ -16,7 +16,7 @@ use retainpdf_data::ocr_provider::strip_server_owned_ocr_options;
 use crate::actions::rerun_glossary::{require_source_glossary, restore_inline_glossary_entries};
 
 impl<'a> JobsFacade<'a> {
-    /// `overrides` 只会带换过的模型 key（路由层已校验）：续跑出新任务时替换原任务的旧凭据，
+    /// `overrides` 只会带换过的模型 key，或 `subscription: true`（改走订阅，另开一单；路由层已校验）：续跑出新任务时替换原任务的旧凭据，
     /// 照创建任务的规则把明文 key 导入凭据库。原地重渲染不调模型，用不上它。
     pub fn rerun_submission(
         &self,
@@ -271,6 +271,7 @@ fn build_rerun_request(
     // 老任务的请求里可能存着只能服务器定的 OCR 选项（2026-10-22 之前建任务不拦）：复制时去掉，
     // 重跑不因此 400，也不再带下去。
     strip_server_owned_ocr_options(&mut request.ocr);
+    forget_source_order(&mut request);
     restore_inline_glossary_entries(source_job, &mut request);
     Ok(request)
 }

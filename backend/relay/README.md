@@ -34,7 +34,7 @@
 ```bash
 export RELAY_DB=/var/lib/retainpdf-relay/relay.sqlite
 retainpdf-relay admin tier-set --tier classic --protocol anthropic --base-url https://api.anthropic.com/v1 \
-  --model claude-haiku-5-5 --key-env RELAY_KEY_ANTHROPIC --per-page-tokens 40000
+  --model claude-haiku-5-5 --key-env RELAY_KEY_ANTHROPIC --per-page-tokens 65000
 retainpdf-relay admin tier-set --tier agent --protocol anthropic --base-url https://api.anthropic.com/v1 \
   --model claude-haiku-5-5 --key-env RELAY_KEY_ANTHROPIC --per-page-tokens 80000
 retainpdf-relay admin tier-set --tier ocr --protocol glm_ocr --base-url https://open.bigmodel.cn/api/paas/v4/layout_parsing \
