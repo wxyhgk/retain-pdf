@@ -7,3 +7,5 @@ export const ITEM_ICON = { size: 14, strokeWidth: 1.75 };
 export const SMALL_ICON = { size: 12, strokeWidth: 1.75 };
 /** 只给 ▾ ▸。 */
 export const CARET_ICON = { size: 12, strokeWidth: 1.75 };
+/** 空封面、空合集这种大的：线宽跟着放大会显粗，单独收细，画出来和 16 的差不多粗。 */
+export const COVER_ICON = { size: 34, strokeWidth: 1.25 };

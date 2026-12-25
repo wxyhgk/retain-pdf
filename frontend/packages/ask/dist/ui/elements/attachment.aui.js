@@ -4,7 +4,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（提示文字换中文）。
 import { useState, isValidElement, } from "react";
-import { CloseIcon as XIcon, ZoomInIcon as PlusIcon, PageIcon as FileText, LoadingIcon as Loader2Icon, WarnIcon as AlertCircleIcon, } from "@retainpdf/icons";
+import { CloseIcon as XIcon, PlusIcon, PageIcon as FileText, LoadingIcon as Loader2Icon, WarnIcon as AlertCircleIcon, } from "@retainpdf/icons";
 import { AttachmentPrimitive, ComposerPrimitive, MessagePrimitive, } from "@assistant-ui/react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, } from "../shadcn/tooltip.js";
 import { Dialog, DialogTitle, DialogContent, DialogTrigger, } from "../shadcn/dialog.js";

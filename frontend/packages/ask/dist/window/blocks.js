@@ -4,7 +4,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  */
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
 import { SimpleImageAttachmentAdapter, useAuiState } from "@assistant-ui/react";
-import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, FormulaIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon } from "@retainpdf/icons";
+import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, SumIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
 import { AskPageText } from "./AskPageLink.js";
@@ -166,7 +166,7 @@ export function makeMessageFooter(agentName, Extra) {
     };
 }
 const PARAGRAPH = { icon: BookIcon, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
-const DERIVE = { icon: FormulaIcon, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
+const DERIVE = { icon: SumIcon, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
 const CHECK_TRANSLATION = { icon: TranslatedIcon, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
 const PICTURE = { icon: PictureIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
 const PAGE = { icon: BookIcon, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };

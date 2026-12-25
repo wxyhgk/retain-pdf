@@ -9,8 +9,8 @@ export const HOME_CHROME_SHAPE_TOKENS = [
     { name: "--topbar-tabs-radius", kind: "length", description: "顶栏切换外框圆角", fallback: "var(--shape-radius-control)，没设时 999px" },
     { name: "--topbar-tabs-border-width", kind: "length", description: "顶栏切换外框描边粗细", fallback: "var(--shape-edge-width)，没设时 1px" },
     { name: "--topbar-tabs-border-color", kind: "color", description: "顶栏切换外框描边颜色", fallback: "var(--shape-edge-color)，没设时 var(--line)" },
-    { name: "--topbar-tabs-shadow", kind: "shadow", description: "顶栏切换外框阴影", fallback: "var(--shape-shadow-sm)，没设时 0 1px 3px 淡阴影" },
-    { name: "--topbar-tabs-gap", kind: "length", description: "两个标签之间的间距", fallback: "3px" },
+    { name: "--topbar-tabs-shadow", kind: "shadow", description: "顶栏切换外框阴影", fallback: "var(--shape-shadow-sm)，没设时 var(--ui-shadow-sm)" },
+    { name: "--topbar-tabs-gap", kind: "length", description: "两个标签之间的间距", fallback: "4px" },
     { name: "--topbar-tabs-padding", kind: "length", description: "外框和标签之间的内边距", fallback: "4px" },
     // —— 顶栏标签 ——
     { name: "--topbar-tab-radius", kind: "length", description: "单个标签圆角", fallback: "var(--shape-radius-control)，没设时 var(--btn-radius)" },
@@ -29,9 +29,9 @@ export const HOME_CHROME_SHAPE_TOKENS = [
     { name: "--bottombar-radius", kind: "length", description: "底栏外壳圆角", fallback: "var(--shape-radius-control)，没设时 999px" },
     { name: "--bottombar-border-width", kind: "length", description: "底栏外壳描边粗细", fallback: "var(--shape-edge-width)，没设时 1px" },
     { name: "--bottombar-border-color", kind: "color", description: "底栏外壳描边颜色", fallback: "var(--shape-edge-color)，没设时 var(--line) 的 88%" },
-    { name: "--bottombar-shadow", kind: "shadow", description: "底栏外壳阴影", fallback: "var(--shape-shadow-md)，没设时 0 18px 46px 淡阴影" },
+    { name: "--bottombar-shadow", kind: "shadow", description: "底栏外壳阴影", fallback: "var(--shape-shadow-md)，没设时 var(--ui-shadow-lg)" },
     { name: "--bottombar-gap", kind: "length", description: "底栏里各按钮之间的间距", fallback: "8px（窄屏 6px）" },
-    { name: "--bottombar-padding", kind: "length", description: "底栏外壳内边距", fallback: "8px（窄屏 7px）" },
+    { name: "--bottombar-padding", kind: "length", description: "底栏外壳内边距", fallback: "8px（窄屏 6px）" },
     // —— 底栏图标按钮 ——
     { name: "--bottombar-icon-bg", kind: "color", description: "底栏图标按钮底色（设置、任务中心等）", fallback: "var(--paper)" },
     { name: "--bottombar-icon-fg", kind: "color", description: "底栏图标按钮图标颜色", fallback: "var(--ink)" },
@@ -58,7 +58,7 @@ export const HOME_CHROME_SHAPE_TOKENS = [
     { name: "--bottombar-search-focus-color", kind: "color", description: "底栏搜索框聚焦时的描边颜色", fallback: "color-mix(var(--accent) 70%, transparent)" },
     // —— 书库标题行 ——
     { name: "--heading-font", kind: "font", description: "书库标题（「全部书库」）的字体", fallback: "inherit" },
-    { name: "--heading-size", kind: "length", description: "书库标题字号", fallback: "15px（≥640px 为 16px）" },
+    { name: "--heading-size", kind: "length", description: "书库标题字号", fallback: "16px" },
     { name: "--heading-weight", kind: "number", description: "书库标题字重", fallback: "var(--shape-heading-weight)，没设时 600" },
     { name: "--heading-color", kind: "color", description: "书库标题颜色", fallback: "color-mix(var(--foreground) 90%, transparent)" },
     { name: "--heading-accent-width", kind: "length", description: "标题下方装饰短横的宽度（默认 0，不显示）", fallback: "0" },
@@ -77,7 +77,7 @@ export const HOME_CHROME_SHAPE_TOKENS = [
     { name: "--batchbar-radius", kind: "length", description: "批量工具栏圆角", fallback: "var(--shape-radius-control)，没设时胶囊（全圆）" },
     { name: "--batchbar-border-width", kind: "length", description: "批量工具栏描边粗细", fallback: "var(--shape-edge-width)，没设时 1px" },
     { name: "--batchbar-border-color", kind: "color", description: "批量工具栏描边颜色", fallback: "var(--shape-edge-color)，没设时 var(--line) 淡化后的颜色" },
-    { name: "--batchbar-shadow", kind: "shadow", description: "批量工具栏阴影", fallback: "var(--shape-shadow-md)，没设时 0 18px 46px 淡阴影" },
+    { name: "--batchbar-shadow", kind: "shadow", description: "批量工具栏阴影", fallback: "var(--shape-shadow-md)，没设时 var(--ui-shadow-lg)" },
     // —— 纸台（首页内容区的大面板）。前四个已在 styles/themes/_component-defaults.css 里设了默认值 ——
     { name: "--stage-veil", kind: "length", description: "纸台不透明度（百分比，越大越实）", fallback: "88%" },
     { name: "--stage-width", kind: "length", description: "纸台宽度", fallback: "min(1120px, 100%)" },
