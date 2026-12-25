@@ -77,9 +77,10 @@ test("一段的几道题是一条，收着是第一道的题干，说清几道�
 
 test("选字菜单认栏：左边那栏写在白边里，右边那栏不隔着一栏写；公式凑不成一栏", () => {
   const left = Array(20).fill(90), right = Array(18).fill(360);
-  assert.deepEqual(textColumn([...left, ...right, 20, 200, 210], 150), { left: 90, first: true });
-  assert.deepEqual(textColumn([...left, ...right], 361), { left: 360, first: false });
-  assert.equal(textColumn([10, 90, 200], 150), null, "看不出从哪儿开始就照旧浮在上面");
+  assert.deepEqual(textColumn([...left, ...right, 20, 200, 210], 150, 600), { left: 90, first: true });
+  assert.deepEqual(textColumn([...left, ...right], 361, 600), { left: 360, first: false });
+  assert.deepEqual(textColumn([...left, ...Array(9).fill(112)], 113, 600), { left: 90, first: true }, "段首空两格、列表缩进的行多了，也还是这一栏");
+  assert.equal(textColumn([10, 90, 200], 150, 600), null, "看不出从哪儿开始就照旧浮在上面");
 });
 
 test("号码按高低编；写不下时点号码交给 away，没有 away 的弹开；Esc 收起", async () => {

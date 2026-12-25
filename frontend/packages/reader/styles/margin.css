@@ -100,6 +100,7 @@
 
 /* —— 外面写得下 —— */
 .reader-margin[data-room="wide"] .reader-margin-number { margin-inline-start: 24px; }
+.reader-margin[data-room="slim"] { width: 34px; }
 .reader-margin[data-room="slim"] .reader-margin-number { margin-inline-start: 10px; }
 
 /* 从书页边上牵过来的一小截线。 */
@@ -190,6 +191,13 @@
 .reader-margin[data-side="left"][data-room="wide"] .reader-margin-body {
   right: 48px;
   left: 0;
+}
+
+/* 弹出来的卡往书页那边长，不然伸到窗口外面去。 */
+.reader-margin[data-side="left"] .reader-note-card {
+  right: auto;
+  left: 30px;
+  transform-origin: top left;
 }
 
 /* —— 外面写不下：号码贴着书页里面的边 —— */

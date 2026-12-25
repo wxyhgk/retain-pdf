@@ -173,7 +173,7 @@ function asideEdge(layer: Element, at: number, known: { current: TextLefts | nul
     });
     known.current = { layer, width: page.width, lefts };
   }
-  const column = textColumn(known.current.lefts, at - page.left);
+  const column = textColumn(known.current.lefts, at - page.left, page.width);
   if (!column?.first) return null;
   const edge = page.left + column.left - ASIDE_GAP;
   return edge - Math.max(page.left, pane.getBoundingClientRect().left) >= ASIDE_FROM ? edge : null;

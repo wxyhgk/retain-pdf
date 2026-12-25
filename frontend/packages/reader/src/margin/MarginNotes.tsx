@@ -2,6 +2,7 @@
 // 平时只有小号码；鼠标移到页边，每条露出一行；点开一条就地展开，别的让开。
 // 外面放不下（对照、窄窗口、手机）时号码退回书页边上，点了照旧弹出来。谁给的内容见 extensions/types.ts 的 ReaderMarginEntry。
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderContributions, ReaderPageLayer } from "../extensions/registry.js";
@@ -27,7 +28,8 @@ function useMarginSpace(host: RefObject<HTMLElement | null>, width: number): Mar
     measure();
     const pane = slot?.closest(`.${READER_PDF_PANE_CLASS}`);
     if (!pane || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(measure);
+    // 当帧就改窄：晚一帧的话，栏变窄的那一下旁注把书页撑出横向滚动，底下的滚动条（ReaderPaneScrollbars）量到了就留在那里。
+    const observer = new ResizeObserver(() => flushSync(measure));
     observer.observe(pane);
     return () => observer.disconnect();
   }, [host, width]);
