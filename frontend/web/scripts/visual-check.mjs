@@ -49,6 +49,19 @@ const HIDE_CSS = `
 `;
 const bookCard = (page) => page.locator("recent-job-card, .library-card, [data-job-id]").first();
 
+/** 翻译中打开阅读页：mock 的实时译文按 0→2→1→3 逐页出来，等四页都到了再截，前后才能比。then：到齐以后再点开什么。 */
+const openReader = {
+  url: "/index.html?mock=translate",
+  reader: true,
+  run: async (page) => {
+    await bookCard(page).click();
+    await page.waitForTimeout(700);
+    await page.getByRole("tab", { name: /进度/ }).first().click();
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /实时译文/ }).first().click();
+  },
+};
+
 const STATES = [
   { name: "home", url: "/index.html?mock=done", run: async () => {} },
   {
@@ -159,19 +172,13 @@ const STATES = [
       await page.waitForTimeout(900);
     },
   },
-  {
-    // 翻译中打开阅读页：mock 的实时译文按 0→2→1→3 逐页出来，等四页都到了再截，前后才能比
-    name: "reader",
-    url: "/index.html?mock=translate",
-    reader: true,
-    run: async (page) => {
-      await bookCard(page).click();
-      await page.waitForTimeout(700);
-      await page.getByRole("tab", { name: /进度/ }).first().click();
-      await page.waitForTimeout(500);
-      await page.getByRole("button", { name: /实时译文/ }).first().click();
-    },
-  },
+  { name: "reader", ...openReader },
+  { name: "reader-toc", ...openReader, then: (frame) => frame.locator(".reader-toc").hover() },
+  { name: "reader-search", ...openReader, then: (frame) => frame.locator(".reader-finder-toggle").first().click() },
+  { name: "reader-download", ...openReader, then: (frame) => frame.locator(".reader-download-trigger").first().click() },
+  { name: "reader-shortcuts", ...openReader, then: (frame) => frame.locator(".reader-react-shortcuts-btn").first().click() },
+  { name: "reader-ask", ...openReader, then: (frame) => frame.locator("[data-bar-tool='ask']").first().click() },
+  { name: "reader-panel", ...openReader, then: (frame) => frame.locator(".reader-side-rail .reader-panel-toggle").first().click() },
   {
     // 学习系统的白板讲解板演示页：最后一步、不放动画（?still=1），公式等 MathJax 排好
     name: "whiteboard",
@@ -221,15 +228,20 @@ async function shoot(browser, port, theme, state, viewport) {
     await page.addStyleTag({ content: HIDE_CSS });
     await page.waitForTimeout(1200);
     await state.run(page);
-    let target = page;
     if (state.reader) {
-      await page.waitForTimeout(1200);
-      target = context.pages()[context.pages().length - 1];
-      await target.addStyleTag({ content: HIDE_CSS }).catch(() => {});
-      await target.getByText(/已译 4 \/ 4 页/).first().waitFor({ timeout: 20000 }).catch(() => {});
-      await target.waitForTimeout(800);
+      // 阅读页是嵌在主页面里的 iframe（主页面的地址栏也会变成 reader.html，但内容在 frame 里）。
+      const handle = await page.waitForSelector("#soft-reader-frame", { timeout: 10000 });
+      const frame = await handle.contentFrame();
+      await frame.getByText(/已译 2 \/ 4 页/).first().waitFor({ timeout: 20000 }).catch(() => {});
+      await frame.addStyleTag({ content: HIDE_CSS }).catch(() => {});
+      await page.waitForTimeout(800);
+      if (state.then) {
+        page.setDefaultTimeout(5000);
+        await state.then(frame);
+        await page.waitForTimeout(700);
+      }
     }
-    const shot = await target.screenshot();
+    const shot = await page.screenshot();
     return { shot, error: errors[0] || "" };
   } catch (error) {
     return { shot: null, error: error.message.split("\n")[0] };

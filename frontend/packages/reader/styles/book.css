@@ -107,7 +107,7 @@
   align-items: baseline;
   max-width: 300px;
   margin: 0;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border-radius: var(--ui-radius-md, 10px);
   background: var(--ink);
   color: var(--paper);
@@ -161,7 +161,7 @@
 .reader-book-paper-panel .ui-segmented-option {
   display: grid;
   justify-items: center;
-  gap: 7px;
+  gap: 6px;
   width: 54px;
   height: auto;
   padding: 8px 0 6px;
@@ -209,7 +209,7 @@
 .reader-book-paper-panel .reader-book-light .ui-segmented-option {
   width: auto;
   border-radius: var(--ui-radius-sm, 6px);
-  padding: 7px 0;
+  padding: 6px 0;
 }
 
 /* 窄：那排笔单独一条，浮在底栏上面。 */
@@ -250,7 +250,7 @@
 }
 
 .reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end, .reader-book-tray) {
-  transition: background-color 180ms ease, opacity 180ms ease;
+  transition: background-color var(--ui-motion-base, 160ms) ease, opacity var(--ui-motion-base, 160ms) ease;
 }
 
 .reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
@@ -342,7 +342,7 @@
   bottom: 2px;
   color: rgb(43 40 34 / 0.55);
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-book-sticky:is(:hover, :focus-within) .reader-note-icon {

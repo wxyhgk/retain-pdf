@@ -251,126 +251,48 @@
     "../packages/reader/styles/annotations.css": {
       "boxShadow": 1
     },
-    "../packages/reader/styles/ask-memory.css": {
-      "space": 3
-    },
-    "../packages/reader/styles/ask-notes.css": {
-      "space": 1
-    },
-    "../packages/reader/styles/assistant-dock.css": {
-      "fontSize": 1
-    },
     "../packages/reader/styles/base.css": {
       "motion": 1
     },
     "../packages/reader/styles/block-edit.css": {
-      "boxShadow": 1,
-      "space": 1
+      "boxShadow": 1
     },
     "../packages/reader/styles/book.css": {
-      "boxShadow": 2,
-      "space": 3,
-      "motion": 3
-    },
-    "../packages/reader/styles/chrome.css": {
-      "fontSize": 1,
-      "space": 5
-    },
-    "../packages/reader/styles/core/ambient-surface-home.css": {
-      "borderRadius": 1
-    },
-    "../packages/reader/styles/core/download-toast.css": {
-      "space": 2
+      "boxShadow": 2
     },
     "../packages/reader/styles/dialog-shell.css": {
-      "boxShadow": 1,
-      "space": 2
+      "boxShadow": 1
     },
     "../packages/reader/styles/finder.css": {
-      "boxShadow": 1,
-      "space": 5
-    },
-    "../packages/reader/styles/float-markdown.css": {
-      "borderRadius": 1
+      "boxShadow": 1
     },
     "../packages/reader/styles/hud.css": {
-      "borderRadius": 1,
-      "boxShadow": 1,
-      "space": 1
-    },
-    "../packages/reader/styles/ink.css": {
-      "space": 1
-    },
-    "../packages/reader/styles/jumps.css": {
-      "boxShadow": 1,
-      "space": 2
+      "boxShadow": 1
     },
     "../packages/reader/styles/live-translation.css": {
-      "borderRadius": 1,
-      "space": 5
-    },
-    "../packages/reader/styles/margin.css": {
-      "space": 1
-    },
-    "../packages/reader/styles/markdown-blocks.css": {
-      "fontSize": 1
-    },
-    "../packages/reader/styles/markdown.css": {
-      "fontSize": 4,
-      "borderRadius": 1,
-      "space": 4
+      "borderRadius": 1
     },
     "../packages/reader/styles/page-split.css": {
-      "space": 4
-    },
-    "../packages/reader/styles/panel-shell.css": {
       "space": 1
     },
     "../packages/reader/styles/quiz.css": {
-      "space": 4
+      "space": 1
     },
     "../packages/reader/styles/react-pdf.css": {
-      "fontSize": 1,
-      "borderRadius": 5,
-      "boxShadow": 7,
-      "space": 8
-    },
-    "../packages/reader/styles/reader.utilities.css": {
-      "fontSize": 7,
-      "borderRadius": 4,
-      "boxShadow": 6,
-      "space": 14
-    },
-    "../packages/reader/styles/ribbon.css": {
-      "motion": 1
+      "borderRadius": 2,
+      "boxShadow": 4
     },
     "../packages/reader/styles/selection.css": {
-      "boxShadow": 1,
-      "space": 2
-    },
-    "../packages/reader/styles/side-rail.css": {
-      "boxShadow": 1,
-      "space": 1
+      "boxShadow": 1
     },
     "../packages/reader/styles/toc.css": {
-      "boxShadow": 1,
-      "space": 6
-    },
-    "../packages/reader/styles/toolball.css": {
-      "boxShadow": 1,
-      "space": 7
-    },
-    "../packages/reader/styles/translation-trace.css": {
-      "boxShadow": 5,
-      "space": 2,
-      "motion": 2
-    },
-    "../packages/reader/styles/version-compare.css": {
       "space": 3
     },
-    "../packages/reader/styles/zoom.css": {
-      "boxShadow": 1,
-      "space": 1
+    "../packages/reader/styles/toolball.css": {
+      "boxShadow": 1
+    },
+    "../packages/reader/styles/translation-trace.css": {
+      "boxShadow": 5
     },
     "../packages/whiteboard/styles/whiteboard.css": {
       "boxShadow": 1
@@ -570,9 +492,6 @@
       "fontSize": 1,
       "boxShadow": 2,
       "space": 3
-    },
-    "src/styles/core/download-toast.css": {
-      "space": 2
     },
     "src/styles/dialog-shell.css": {
       "boxShadow": 2

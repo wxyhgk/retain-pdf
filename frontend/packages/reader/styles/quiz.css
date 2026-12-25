@@ -243,9 +243,9 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-height: 30px;
-  padding: 12px 16px 14px;
+  padding: 12px 16px 16px;
 }
 
 .reader-quiz-foot > :first-child {
@@ -319,7 +319,7 @@
   align-items: baseline;
   gap: 12px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 8px;
   border: 0;
   border-radius: var(--ui-radius-sm, 6px);
   background: transparent;

@@ -34,7 +34,7 @@
   border: var(--reader-hud-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-hud-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   background: var(--paper);
-  box-shadow: var(--reader-chrome-bar-shadow, 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 6%, transparent));
+  box-shadow: var(--reader-chrome-bar-shadow, var(--ui-shadow-md));
   box-sizing: border-box;
   pointer-events: auto;
 }
@@ -73,7 +73,7 @@
     border: var(--reader-hud-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-hud-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
     border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
     background: var(--paper);
-    box-shadow: var(--reader-chrome-bar-shadow, 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 6%, transparent));
+    box-shadow: var(--reader-chrome-bar-shadow, var(--ui-shadow-md));
     box-sizing: border-box;
     align-items: center;
     pointer-events: auto;
@@ -179,7 +179,7 @@
 
 /* 「收藏」点开往上弹的列表（选字收的段落，2026-11-28）：每条两行截断、后面灰的页码，悬停出 ×。 */
 .reader-react-hud-modes {
-  padding-right: 7px;
+  padding-right: 8px;
   border-right: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
@@ -273,7 +273,7 @@
   height: 26px;
   padding: 0 6px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);

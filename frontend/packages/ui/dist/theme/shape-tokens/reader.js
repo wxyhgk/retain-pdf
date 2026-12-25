@@ -10,14 +10,14 @@ export const READER_SHAPE_TOKENS = [
     // —— chrome ——
     { name: "--reader-chrome-edge-width", kind: "length", description: "顶栏、托盘、下载按钮和菜单、目录搜索分组、实时译文胶囊的描边粗细", fallback: "var(--shape-edge-width, 1px)" },
     { name: "--reader-chrome-edge-color", kind: "color", description: "同上这些的描边颜色", fallback: "var(--shape-edge-color, 墨色 7–9% 透明)" },
-    { name: "--reader-chrome-shadow", kind: "shadow", description: "实时译文那几块浮条的阴影（顶栏按钮 2026-11-28 起是平的，不再用它）", fallback: "var(--shape-shadow-sm, 0 10px 28px 的淡阴影)" },
-    { name: "--reader-chrome-bar-shadow", kind: "shadow", description: "书页区上浮着的胶囊（顶上返回、原文 / 对照 / 译文，底下三颗）的阴影（2026-11-28 下午以前是整条顶栏的底部阴影）", fallback: "0 2px 10px 墨色 6%" },
+    { name: "--reader-chrome-shadow", kind: "shadow", description: "实时译文那几块浮条的阴影（顶栏按钮 2026-11-28 起是平的，不再用它）", fallback: "var(--shape-shadow-sm, var(--ui-shadow-md))" },
+    { name: "--reader-chrome-bar-shadow", kind: "shadow", description: "书页区上浮着的胶囊（顶上返回、原文 / 对照 / 译文，底下三颗）的阴影（2026-11-28 下午以前是整条顶栏的底部阴影）", fallback: "var(--ui-shadow-md)" },
     { name: "--reader-chrome-radius", kind: "length", description: "托盘、下载/关闭按钮、画笔条、待提交药丸等胶囊的圆角", fallback: "var(--shape-radius-control, 999px)" },
     // —— tab ——
     { name: "--reader-tab-edge-width", kind: "length", description: "顶栏「原文 / 对照 / 译文」页签的描边粗细；分组外框也用它", fallback: "页签 0；分组外框 var(--shape-edge-width, 1px)" },
     { name: "--reader-tab-edge-color", kind: "color", description: "页签和分组外框的描边颜色", fallback: "页签透明；分组外框 var(--shape-edge-color, 墨色 7% 透明)" },
     { name: "--reader-tab-radius", kind: "length", description: "页签和分组外框的圆角", fallback: "var(--shape-radius-control, 999px)" },
-    { name: "--reader-tab-active-shadow", kind: "shadow", description: "选中页签（顶栏、面板 dock）的阴影", fallback: "var(--shape-shadow-sm, 0 2px 7px 的淡阴影)" },
+    { name: "--reader-tab-active-shadow", kind: "shadow", description: "选中页签（顶栏、面板 dock）的阴影", fallback: "var(--shape-shadow-sm, var(--ui-shadow-sm))" },
     { name: "--reader-tab-press-transform", kind: "transform", description: "页签按下时的位移", fallback: "var(--shape-press-transform, scale(0.97))" },
     // —— hud ——
     { name: "--reader-hud-edge-width", kind: "length", description: "底下浮着的三颗胶囊（搜索书签、页码缩放、画笔截图）的描边粗细", fallback: "var(--shape-edge-width, 1px)" },
@@ -28,7 +28,7 @@ export const READER_SHAPE_TOKENS = [
     { name: "--reader-float-edge-width", kind: "length", description: "目录/搜索卡、书签/待处理/版本弹层、画笔条、待提交药丸、Markdown 搜索条和大纲的描边粗细", fallback: "var(--shape-edge-width, 1px)" },
     { name: "--reader-float-edge-color", kind: "color", description: "同上这些的描边颜色", fallback: "var(--shape-edge-color, 墨色 9–10% 透明)" },
     { name: "--reader-float-shadow", kind: "shadow", description: "画笔条、待提交药丸、编辑框、Markdown 搜索条的阴影", fallback: "var(--shape-shadow-md 或 sm, 各处现在的淡阴影)" },
-    { name: "--reader-float-card-shadow", kind: "shadow", description: "目录/搜索卡、各类弹层、下载菜单、Markdown 大纲、浮层面的阴影", fallback: "var(--shape-shadow-md, 各处现在的淡阴影)" },
+    { name: "--reader-float-card-shadow", kind: "shadow", description: "目录/搜索卡、各类弹层、下载菜单、Markdown 大纲、浮层面的阴影", fallback: "var(--shape-shadow-md, var(--ui-shadow-lg))" },
     { name: "--reader-float-radius", kind: "length", description: "目录/搜索卡、各类弹层、下载菜单、浮层面的圆角", fallback: "var(--shape-radius-surface, 12–18px)" },
     { name: "--reader-float-press-transform", kind: "transform", description: "浮层关闭钮按下时的位移", fallback: "var(--shape-press-transform, scale(0.94–0.95))" },
     // —— sheet（PDF 页纸张；描边和阴影画在页槽外面，不改页槽尺寸，译文叠层对得齐）——

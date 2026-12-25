@@ -172,6 +172,6 @@
 .reader-ink-sep {
   width: 1px;
   height: 20px;
-  margin: 0 3px;
+  margin: 0 4px;
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }

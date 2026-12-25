@@ -14,7 +14,7 @@
   border-radius: var(--ui-radius-sm, 6px);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: var(--reader-float-shadow, var(--shape-shadow-md, 0 10px 28px color-mix(in srgb, var(--ink) 18%, transparent)));
+  box-shadow: var(--reader-float-shadow, var(--shape-shadow-md, var(--ui-shadow-lg)));
   font-size: var(--ui-text-sm, 12px);
   cursor: auto;
   user-select: text;
@@ -133,7 +133,7 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   min-width: 26px;
   height: 26px;
   padding: 0 8px;

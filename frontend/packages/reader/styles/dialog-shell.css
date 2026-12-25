@@ -8,7 +8,7 @@
 :root {
   --reader-head-height: 44px;
   --reader-pop-edge: var(--reader-float-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-float-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 9%, transparent)));
-  --reader-pop-shadow: var(--reader-float-card-shadow, var(--shape-shadow-md, 0 12px 32px color-mix(in srgb, var(--shadow-color, var(--ink)) 16%, transparent)));
+  --reader-pop-shadow: var(--reader-float-card-shadow, var(--shape-shadow-md, var(--ui-shadow-lg)));
   --reader-card-radius: var(--reader-float-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   --reader-menu-radius: var(--reader-float-radius, var(--shape-radius-surface, var(--ui-radius-md, 10px)));
   --reader-row-hover: color-mix(in srgb, var(--ink) 5%, transparent);
@@ -106,7 +106,7 @@
 }
 
 .reader-react-shortcuts-group {
-  padding-top: 10px;
+  padding-top: 12px;
   break-inside: avoid;
 }
 
@@ -130,7 +130,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 3px 0;
+  padding: 2px 0;
   font-size: var(--ui-text-sm, 12px);
   line-height: 1.5;
 }
@@ -147,7 +147,7 @@
 
 .reader-react-shortcuts-keys kbd {
   min-width: 20px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: color-mix(in srgb, var(--ink) 80%, var(--muted));

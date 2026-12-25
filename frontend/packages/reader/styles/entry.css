@@ -17,6 +17,8 @@
 @layer tokens, base, pages;
 
 
+/* 字号、圆角、阴影、时长的刻度：和别的页面同一份。2026-12-26 以前阅读页漏引，一直靠各处写的后备值。 */
+@import "../../ui/styles/scale.css" layer(tokens);
 @import "./tokens.css" layer(tokens);
 @import "./shadcn-theme.css" layer(tokens);
 @import "./base.css" layer(base);
@@ -38,7 +40,6 @@
 @import "./dialog-shell.css";
 
 /* —— 当前 react-pdf Reader —— */
-@import "./reader.utilities.css";
 @import "./layout.css" layer(pages);
 @import "./chrome.css" layer(pages);
 @import "./finder.css" layer(pages);

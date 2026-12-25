@@ -13,21 +13,21 @@
 
 .reader-live-translation-waiting {
   position: sticky;
-  top: 18px;
+  top: 16px;
   z-index: 6;
   align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   max-width: calc(100% - 32px);
-  min-height: 34px;
-  margin: 18px 16px -52px;
+  min-height: 32px;
+  margin: 16px 16px -48px;
   padding: 0 12px;
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink, #171719) 9%, transparent)));
   border-radius: var(--reader-chrome-radius, var(--shape-radius-control, 999px));
   color: color-mix(in srgb, var(--ink, #171719) 66%, var(--muted, #6f7178));
   background: color-mix(in srgb, var(--paper, #fff) 92%, transparent);
-  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, 0 10px 28px color-mix(in srgb, var(--shadow-color, #111) 9%, transparent)));
+  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, var(--ui-shadow-md)));
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   font-size: var(--ui-text-sm, 12px);
@@ -162,12 +162,12 @@
   z-index: 5;
   transform: translateX(-50%);
   max-width: calc(100% - 24px);
-  padding: 5px 11px;
+  padding: 4px 12px;
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink, #171719) 9%, transparent)));
   border-radius: var(--reader-chrome-radius, var(--shape-radius-control, var(--ui-radius-pill, 999px)));
   color: color-mix(in srgb, var(--ink, #171719) 62%, var(--muted, #6f7178));
   background: color-mix(in srgb, var(--paper, #fff) 92%, transparent);
-  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, 0 6px 18px color-mix(in srgb, var(--shadow-color, #111) 8%, transparent)));
+  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, var(--ui-shadow-md)));
   font-size: var(--ui-text-xs, 11px);
   font-weight: 620;
   white-space: nowrap;
@@ -188,7 +188,7 @@
   align-items: center;
   min-height: 26px;
   margin-left: 6px;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: var(--ui-radius-pill, 999px);
   color: color-mix(in srgb, var(--ink, #171719) 62%, var(--muted, #6f7178));
   background: color-mix(in srgb, var(--paper, #fff) 90%, transparent);

@@ -62,7 +62,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  padding: 1px 3px;
+  padding: 1px 4px;
   border-radius: inherit;
   background: color-mix(in srgb, var(--reader-page-bg, var(--paper)) 94%, transparent);
   color: var(--ink);
@@ -151,7 +151,7 @@
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
-  box-shadow: var(--reader-float-card-shadow, 0 8px 24px var(--shadow-color));
+  box-shadow: var(--reader-float-card-shadow, var(--ui-shadow-lg));
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);
   pointer-events: auto;
@@ -269,7 +269,7 @@
   stroke: var(--line);
   stroke-width: 2.4;
   stroke-linecap: round;
-  transition: stroke 300ms ease;
+  transition: stroke var(--ui-motion-slow, 220ms) ease;
 }
 
 .reader-trace-ring path[data-step="active"] {
@@ -284,18 +284,21 @@
   animation: reader-trace-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 工序条：书页区顶上居中。 */
+/* 工序条：书页区顶上居中。压在书页上、各条胶囊（28 起）之下：胶囊里弹出的面板
+ * （快捷键、下载、目录）和胶囊同一层，工序条高过它们就会盖住面板的标题。 */
 .reader-trace-hud {
   position: fixed;
-  z-index: var(--z-hud);
+  z-index: 27;
   display: grid;
   gap: 2px;
-  max-width: min(720px, calc(100vw - 32px));
+  /* 居中靠 left: 50% 那种写法，不写 max-content 就只剩右半边的宽度；最宽多少由 TraceHud 按书页区算。 */
+  width: max-content;
+  grid-template-columns: minmax(0, 1fr);
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-lg, 14px);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
-  box-shadow: var(--reader-float-card-shadow, 0 8px 24px var(--shadow-color));
+  box-shadow: var(--reader-float-card-shadow, var(--ui-shadow-lg));
   backdrop-filter: blur(10px);
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);
@@ -347,7 +350,7 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--trace-live), var(--ok));
-  transition: width 500ms ease;
+  transition: width var(--ui-motion-slow, 220ms) ease;
 }
 
 .reader-trace-count {
@@ -368,7 +371,7 @@
 
 .reader-trace-thinking {
   overflow: hidden;
-  padding-left: 18px;
+  padding-left: 20px;
   color: var(--muted);
   font-size: var(--ui-text-xs, 11px);
   white-space: nowrap;

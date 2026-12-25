@@ -4,10 +4,10 @@
   z-index: var(--z-hud, 36);
   top: 64px;
   left: 50%;
-  padding: 5px 14px;
+  padding: 6px 16px;
   border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 82%, transparent);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-color, var(--ink)) 22%, transparent);
+  box-shadow: var(--ui-shadow-md);
   color: var(--paper);
   font-size: var(--ui-text-sm, 12px);
   pointer-events: none;

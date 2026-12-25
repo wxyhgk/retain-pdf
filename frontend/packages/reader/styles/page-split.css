@@ -58,7 +58,7 @@
   display: grid;
   box-sizing: border-box;
   gap: 8px;
-  padding: 18px 20px 14px;
+  padding: 16px 20px;
   font-size: var(--ui-text-lg, 16px);
   line-height: 1.75;
   -webkit-user-select: text;
@@ -72,7 +72,7 @@
 
 /* 手指点的：高一点，字大一点。 */
 .reader-split-note .reader-margin-words {
-  gap: 22px;
+  gap: 24px;
   min-height: 32px;
   padding-inline-end: 64px;
   align-items: center;
@@ -86,7 +86,7 @@
 .reader-split-note .reader-split-close {
   position: absolute;
   right: 20px;
-  bottom: 14px;
+  bottom: 16px;
   color: var(--ink);
 }
 

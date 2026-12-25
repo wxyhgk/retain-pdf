@@ -62,14 +62,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 32px;
   min-height: 32px;
   height: 32px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
   /* 和顶栏别的按钮同一种圆角（chrome.css 的「顶栏按钮一套」）；底栏里的照底栏按钮（下面）。 */
-  border-radius: var(--reader-chrome-radius, var(--ui-radius-md, 8px));
+  border-radius: var(--reader-chrome-radius, var(--ui-radius-md, 10px));
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
@@ -87,8 +87,8 @@
   min-width: var(--reader-bar-key, 28px);
   min-height: var(--reader-bar-key, 28px);
   height: var(--reader-bar-key, 28px);
-  padding: 0 5px;
-  border-radius: var(--reader-hud-key-radius, var(--ui-radius-md, 8px));
+  padding: 0 6px;
+  border-radius: var(--reader-hud-key-radius, var(--ui-radius-md, 10px));
 }
 
 /* ▾ 紧贴在主按钮右边，窄一点。 */
@@ -100,7 +100,7 @@
 
 .reader-bar-tool-caret {
   min-width: 18px;
-  padding: 0 3px;
+  padding: 0 2px;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   color: var(--muted);
@@ -146,7 +146,7 @@
 /* 底栏「画笔」的 ▾：上面那条把它也撑成方的，窄回来；触屏上宽一点好点。 */
 .reader-bar-tools.is-bottom .reader-bar-tool-group .reader-bar-tool-caret {
   min-width: 18px;
-  padding: 0 3px;
+  padding: 0 2px;
 }
 
 @media (pointer: coarse) {
@@ -175,7 +175,7 @@
   flex-direction: column;
   gap: 2px;
   width: 184px;
-  padding: 5px;
+  padding: 4px;
   border-radius: var(--reader-float-radius, var(--ui-radius-lg, 14px));
 }
 
@@ -204,7 +204,7 @@
   width: 100%;
   height: auto;
   min-height: calc(var(--reader-bar-key, 28px) + 4px);
-  padding: 4px 9px;
+  padding: 4px 8px;
   border-radius: var(--ui-radius-md, 10px);
   text-align: left;
 }
