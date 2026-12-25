@@ -826,7 +826,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "config_not_restored 以前选的设置没能恢复；session_recreated agent 那边原来的会话没了，已新开一个带上前文；compaction_due 前文太长，该压缩了（POST /ai/ask-conversations/…/compactions）；answer_truncated 回答太长，后面的没留；answer_not_saved 回答没能存进数据库；queue_stopped 排队的发不出去。以后会加。"
+          "description": "config_not_restored 以前选的设置没能恢复；session_recreated agent 那边原来的会话没了，已新开一个带上前文；compaction_due 前文太长，该压缩了（POST /ai/ask-conversations/…/compactions）；answer_truncated 回答太长，后面的没留；empty_answer agent 说答完了却什么都没说，多半是模型出错没转告；answer_not_saved 回答没能存进数据库；queue_stopped 排队的发不出去。以后会加。"
         },
         "message": {
           "type": "string"

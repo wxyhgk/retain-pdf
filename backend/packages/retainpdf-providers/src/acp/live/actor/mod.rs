@@ -27,7 +27,7 @@ use super::start::{apply_config, start_agent, LiveAgent, StartFailure, StartPlan
 use super::store::{BegunTurn, LiveStore};
 use super::turn::{content_events, memory_ids, settle_events, thinking_ms, tool_events, RetiredTools};
 use super::view::{
-    now, ConfigOption, Notice, QueuedPrompt, RequestKind, RequestOption, RequestResolution, RequestView, ResolvedBy, SessionEvent, SessionState,
+    now, Block, ConfigOption, Notice, QueuedPrompt, RequestKind, RequestOption, RequestResolution, RequestView, ResolvedBy, SessionEvent, SessionState,
     ToolContent, ToolStatus, TurnError, TurnPhase, TurnStatus, TurnView,
 };
 use super::wire::Inbound;

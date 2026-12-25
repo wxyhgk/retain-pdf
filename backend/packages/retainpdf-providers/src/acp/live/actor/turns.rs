@@ -180,6 +180,9 @@ impl Actor {
             PromptBlock::Text { text } => protocol::text_block(text),
             PromptBlock::Image { mime_type, data } => protocol::image_block(mime_type, data),
         }));
+        if let Some(errors) = &agent.model_errors {
+            errors.clear().await;
+        }
         // 发之前先记下「这个会话听到了这一轮」：中途后端没了，下次也知道该接哪个
         let (conversation, agent_id) = (self.spec.conversation_id.clone(), self.spec.agent_id.clone());
         let (session_id, heard) = (agent.session_id.clone(), turn.heard.clone());

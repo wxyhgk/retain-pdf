@@ -21,6 +21,10 @@ use serde_json::{json, Value};
 use super::registry::{self, AgentKind, AgentView};
 use super::{model_settings, AcpConfig, AcpConnectQuery, AgentProcess, AskBook, ModelSettings, ASK_ENV_API_KEY, ASK_ENV_MODEL};
 
+/// 模型报错写到哪个文件（2026-12-25）：pi-acp 0.0.35 把模型的报错吞掉、照样报「正常结束」，连 pi 的 stderr 也不转。
+/// 我们的 pi 扩展（`extension/errors.ts`）把最后一次的报错写进这次连接私有的目录，后端托管的会话（`live`）收尾时读。
+pub const PI_ERROR_FILE_ENV: &str = "RETAIN_PI_ERROR_FILE";
+
 pub const PI_AGENT_ID: &str = "retainpdf-pi";
 /// 登记表里的 pi 适配器（找它和它要的 pi）。
 const PI_ACP_ID: &str = "pi-acp";
@@ -406,6 +410,7 @@ pub(super) fn pi_process(
         ("RETAIN_PI_THINKING".into(), thinking.into()),
         ("RETAIN_PI_SESSION_DIR".into(), path(&sessions)),
         ("PI_CODING_AGENT_DIR".into(), path(&agent_dir)),
+        (PI_ERROR_FILE_ENV.into(), path(&agent_dir.join("last-model-error.json"))),
         ("PI_CODING_AGENT_SESSION_DIR".into(), path(&sessions)),
         ("PI_OFFLINE".into(), "1".into()),
         ("PI_SKIP_VERSION_CHECK".into(), "1".into()),

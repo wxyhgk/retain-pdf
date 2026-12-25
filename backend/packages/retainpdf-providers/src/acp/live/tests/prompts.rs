@@ -62,6 +62,25 @@ async fn an_answer_without_content_still_completes() {
     let turn = ask(&handle, "nothing").await;
     assert_eq!((turn.status, turn.blocks.len()), (TurnStatus::Complete, 0));
     assert_eq!(world.messages()[1].status, "complete");
+    // 什么都没说，提醒一声；斜杠命令本来就可以没有回答
+    let codes = |handle: &SessionHandle| handle.snapshot().notices.iter().map(|notice| notice.code.clone()).collect::<Vec<_>>();
+    assert_eq!(codes(&handle), ["empty_answer"]);
+    assert_eq!(ask(&handle, "/nothing").await.status, TurnStatus::Complete);
+    assert!(codes(&handle).is_empty());
+    assert_eq!(ask(&handle, "say").await.status, TurnStatus::Complete);
+    assert!(codes(&handle).is_empty());
+}
+
+/// 31：agent 把模型的报错吞掉、照样报正常结束（pi-acp），报错另写在文件里：算没答完，原因照样分得开、遮掉密钥；下一问不受影响。
+#[tokio::test]
+async fn a_model_error_the_agent_swallowed_still_fails_the_turn() {
+    let world = world("");
+    let handle = world.open().await;
+    let turn = ask(&handle, "swallow 401: Incorrect API key provided: sk-abcdefghijklmnop").await;
+    let error = turn.error.expect("the turn failed");
+    assert_eq!((turn.status, error.reason.as_str()), (TurnStatus::Failed, "auth_expired"));
+    assert!(error.message.contains("Incorrect API key") && !error.message.contains("abcdefghijklmnop"), "{}", error.message);
+    assert_eq!(ask(&handle, "swallow 402 Insufficient Balance").await.error.unwrap().reason, "billing");
     assert_eq!(ask(&handle, "say").await.status, TurnStatus::Complete);
 }
 

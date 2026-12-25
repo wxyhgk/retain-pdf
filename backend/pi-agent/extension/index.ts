@@ -29,6 +29,7 @@ import { anchorFromTexts, BookTools, makeBookTools, MAX_READ_PAGES, MAX_SEARCH_L
 import type { ToolResult } from "./book.ts";
 import { CHECK_CALLS_PER_TURN, CHECK_TOOL, makeOpenUiTools, OPENUI_TOOL_SPECS, OPENUI_TOOLS, OpenUiTools, SPEC_CALLS_PER_TURN, SPEC_TOOL } from "./openui.ts";
 import { CONTROL_TOOL_SPECS, CONTROL_TOOLS, ControlClient, makeControlClient } from "./control.ts";
+import { reportModelErrors } from "./errors.ts";
 import { historyText, makeMemoryTools, MEMORY_TOOL_SPECS, MEMORY_TOOLS, MemoryTools, REMEMBER_PER_TURN, REMEMBER_TOOL, SEARCH_PER_TURN, SEARCH_TOOL } from "./memory.ts";
 
 export const BOOK_TOOLS = ["read_pages", "search_book", "view_page"];
@@ -240,6 +241,8 @@ export default function retainpdfBook(
   const guard = new RoundGuard([
     ...BOOK_TOOLS, ...(openui ? OPENUI_TOOLS : []), ...(memory ? MEMORY_TOOLS : []), ...(control ? CONTROL_TOOLS : []),
   ]);
+
+  reportModelErrors(pi);
 
   // 锁：不管有没有书，只放行读书的三个工具（和互动块、记忆的两个）
   pi.on("tool_call", (event: { toolName: string }) => guard.check(event.toolName));
