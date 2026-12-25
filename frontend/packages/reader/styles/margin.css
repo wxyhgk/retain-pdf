@@ -1,8 +1,7 @@
 /* 页边的旁注（src/margin/，2026-12-25）：写在书页外侧的空白里，平时只有小号码，鼠标移过来每条露一行，点开的那条就地展开。
  * 外面放不下时（data-room="none"）号码在书页里面靠边，颜色跟着纸不跟皮肤。
- * 字体分得出是谁说的：自己写的楷体，AI 说的宋体，题黑体。 */
+ * 字体分得出是谁说的：AI 说的宋体，自己写的和界面一样的黑体，题加粗（2026-12-25 用户：不用楷体）。 */
 .reader-margin {
-  --margin-hand: "Kaiti SC", STKaiti, KaiTi, "AR PL UKai CN", var(--font-sans);
   --margin-print: "Songti SC", STSong, "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
   --margin-quiet: color-mix(in srgb, var(--ink) 52%, transparent);
   position: absolute;
@@ -48,7 +47,6 @@
   transition: top 180ms var(--ease-out, ease-out);
 }
 
-.reader-margin[data-room="wide"] .reader-margin-item[data-kind="note"] { font-family: var(--margin-hand); }
 .reader-margin[data-room="wide"] .reader-margin-item[data-kind="ask"] { font-family: var(--margin-print); }
 
 .reader-margin-head {
@@ -220,7 +218,7 @@
 }
 
 .reader-margin-question {
-  font-family: var(--margin-hand);
+  font-family: var(--font-sans);
 }
 
 .reader-margin-quiet {
@@ -283,7 +281,7 @@
   background: none;
   box-shadow: none;
   color: var(--ink);
-  font-family: var(--margin-hand);
+  font-family: var(--font-sans);
   line-height: 1.7;
 }
 

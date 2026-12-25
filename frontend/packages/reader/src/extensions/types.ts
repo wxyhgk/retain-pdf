@@ -110,7 +110,7 @@ export type ReaderPageLayerProps = {
  */
 export type ReaderMarginEntry = {
   key: string;
-  /** 字体跟着它变：自己写的楷体、AI 说的宋体、题黑体。 */
+  /** 字体跟着它变：AI 说的宋体、自己写的黑体、题加粗。 */
   kind: "note" | "ask" | "quiz";
   page: number;
   pane: "source" | "translated";
