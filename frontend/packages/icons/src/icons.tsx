@@ -24,6 +24,8 @@ export const TranslatedIcon = /* @__PURE__ */ icon(
   bold("M5.9 10.9h9.8M10.8 8.1v2.8", 1.9),
   bold("M13.9 10.9c-.8 3.1-3.3 5.9-7.7 7.2M7.7 10.9c.8 3.1 3.3 5.9 7.7 7.2", 1.9),
 );
+/** 学习版：译文里夹着一块英文词。 */
+export const StudyIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), solid("M6.4 9.4h6.4v4.2H6.4Z"), bold("M15.2 11.5h2.2"), bold("M6.7 17h10.6"));
 /** 一张有字的纸（logo 去掉 R）。 */
 export const PageIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M6.7 12.5h10.6"), bold("M6.7 16.7h6"));
 export const VersionsIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M11.5 8.2v7M8 11.7h7"), bold("M8 17.6h7"));

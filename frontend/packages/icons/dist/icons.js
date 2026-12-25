@@ -14,6 +14,8 @@ const HANDLE = "M17.4 15.7l4.7 4.7-1.9 1.9-4.7-4.7Z";
 export const SourceIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M6.9 18.1 10.3 8.6h1.2l3.4 9.5M8.4 15.2h5", 2.1));
 export const CompareIcon = /* @__PURE__ */ icon(frame("M10 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h4"), solid("M12.2 2.2H18A3.8 3.8 0 0 1 21.8 6v12a3.8 3.8 0 0 1-3.8 3.8h-5.8ZM14.3 7.2v1.6h5.1V7.2Zm0 4v1.6h5.1v-1.6Zm0 4v1.6h3v-1.6Z"), line("M5.7 8H10M5.7 12H10M5.7 16h2.7", 1.6));
 export const TranslatedIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M5.9 10.9h9.8M10.8 8.1v2.8", 1.9), bold("M13.9 10.9c-.8 3.1-3.3 5.9-7.7 7.2M7.7 10.9c.8 3.1 3.3 5.9 7.7 7.2", 1.9));
+/** 学习版：译文里夹着一块英文词。 */
+export const StudyIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), solid("M6.4 9.4h6.4v4.2H6.4Z"), bold("M15.2 11.5h2.2"), bold("M6.7 17h10.6"));
 /** 一张有字的纸（logo 去掉 R）。 */
 export const PageIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M6.7 12.5h10.6"), bold("M6.7 16.7h6"));
 export const VersionsIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M11.5 8.2v7M8 11.7h7"), bold("M8 17.6h7"));

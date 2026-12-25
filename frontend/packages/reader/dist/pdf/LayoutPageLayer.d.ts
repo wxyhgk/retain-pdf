@@ -1,5 +1,5 @@
 import { type ReactElement } from "react";
-import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
+import type { ReaderTextMark, ReaderTextMarks } from "../shared/content/reader-text-marks.js";
 import { type RenderLayoutLine, type RenderLayoutPage, type RenderLayoutSource } from "../shared/data/render-layout.js";
 import { type RegionPdfDocument } from "./RegionCanvas.js";
 type MathSvg = {
@@ -34,7 +34,7 @@ export declare function LayoutPageLayer({ page, width, height, fontFamily, arriv
      * 扩展标出来的几段（贡献表的 textMarks，书里的引用「图 2.1」）：和 PDF 文字层一样按一行的字找，
      * 画成带同样 class 和属性的 <g>（一块透明的框加一条点线），悬停、点了怎样照旧由扩展在书页外壳上接。
      */
-    textMarks?: (text: string) => readonly ReaderTextMark[];
+    textMarks?: ReaderTextMarks;
 }): ReactElement;
 /**
  * 一行里搜索词命中的横向范围（pt）：把行里的字簇接成一串找（不分大小写），命中的字簇从它的 x 到下一个字簇的 x
@@ -42,7 +42,7 @@ export declare function LayoutPageLayer({ page, width, height, fontFamily, arriv
  */
 export declare function layoutFindSpans(line: RenderLayoutLine, term: string): [number, number][];
 /** 扩展的标记（textMarks）在一行里占哪儿。 */
-export declare function layoutMarkSpans(line: RenderLayoutLine, textMarks: (text: string) => readonly ReaderTextMark[]): {
+export declare function layoutMarkSpans(line: RenderLayoutLine, textMarks: ReaderTextMarks, page: number): {
     mark: ReaderTextMark;
     x0: number;
     x1: number;
@@ -62,7 +62,7 @@ export declare function LayoutPageHost({ source, page, width, height, fontFamily
     /** 底图的 PDF（读好了才有）。 */
     backgroundPdf: RegionPdfDocument | null;
     findTerm?: string;
-    textMarks?: (text: string) => readonly ReaderTextMark[];
+    textMarks?: ReaderTextMarks;
     /** 这一页还在取时整页盖上纸色（译文栏：不让底下的原文先露出来）。 */
     coverWhileLoading?: boolean;
 }): ReactElement | null;

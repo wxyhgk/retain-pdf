@@ -1,6 +1,6 @@
 // 书页区四个角上的工具（2026-12-25 用户挑了「学者版」：「以这个为主，目前都挤到最下面了」）；上下滚的书页用它，手机是底下一条线（ReaderLine），
 // 「书本」照旧是几颗胶囊。每个角管一件事：
-// - 左上：返回、搜索、书签；正中：原文 对照 译文；右上：这本书上写过的——笔记、问答、考题，各有几条，今天该复习几题；
+// - 左上：返回、搜索、书签；正中：原文 对照 译文（生成过的还有 学习版）；右上：这本书上写过的——笔记、问答、考题，各有几条，今天该复习几题；
 // - 左下：页码、怎么摆（双页、书本、深色、缩放）；右下：在书页上动手的（画笔、荧光笔、橡皮、截图），后面是 Markdown、白板、下载、快捷键。
 // 书页两边空着（use-stage-room.ts 的 wide）时它们都在空白里，一直在，左边还写着目录；书页占满时（tight）顶上一行照旧，底下的往下读就收、只留页码，鼠标到底下再出来。
 // 拿起画笔：右下角换成那套笔。按住页码左右拖：底下换成带章节的尺子。
@@ -20,7 +20,7 @@ import { ReaderFinderToggles } from "./ReaderFinder.js";
 import type { ReaderLineProps } from "./ReaderLine.js";
 import { ReaderShortcutsHelp } from "./ReaderShortcutsHelp.js";
 import { useReaderChapters } from "./ReaderToc.js";
-import { isReaderWorkspaceDisabled, READER_WORKSPACES, ReaderLiveStrip } from "./ReaderWorkspaceTabs.js";
+import { readerViews, ReaderLiveStrip } from "./ReaderWorkspaceTabs.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 import { useLineReveal } from "./use-line-reveal.js";
 import { usePageRuler } from "./use-page-ruler.js";
@@ -52,7 +52,7 @@ export function ReaderCorners({ wide, title, contents, ...props }: ReaderLinePro
   /** 目录已经固定成一栏时不再写一份。 */
   contents: boolean;
 }): ReactElement {
-  const { mode, documentReady, onModeChange, liveTranslation = null, bookmarkScope, spread, book, finder, toc } = props;
+  const { mode, liveTranslation = null, bookmarkScope, spread, book, finder, toc } = props;
   const ctx = useReaderContext();
   const hud = useReaderHudContext();
   const currentPage = hud?.currentPage ?? 1;
@@ -73,7 +73,6 @@ export function ReaderCorners({ wide, title, contents, ...props }: ReaderLinePro
     },
   });
   const noToc = chapters.length ? undefined : "这本书没有目录";
-  const viewDisabled = (id: (typeof READER_WORKSPACES)[number]["id"]) => isReaderWorkspaceDisabled({ id, documentReady, sourceViewOnly, liveTranslationAvailable: Boolean(liveTranslation) });
   const jump = (node: ReaderTocNode) => {
     if (node.itemId) toc.onJumpBlock(node.itemId);
     else if (node.page !== null) toc.onJumpPage(node.page);
@@ -96,12 +95,12 @@ export function ReaderCorners({ wide, title, contents, ...props }: ReaderLinePro
           <ReaderBookmarkControl scope={bookmarkScope} currentPage={currentPage} numPages={numPages} regions={ctx?.regions} />
         </div>
         <div className="reader-line-views" role="tablist" aria-label="阅读工作区">
-          {READER_WORKSPACES.map(({ id, label }) => (
-            <span key={id} className="reader-line-view-group">
-              <Button className="reader-line-view" role="tab" aria-selected={mode === id} title={viewDisabled(id) ? `${label} 需要文档任务` : undefined} disabled={viewDisabled(id)} onClick={() => onModeChange(id)}>
+          {readerViews({ ...props, sourceViewOnly }).map(({ key, label, active, disabled, title, pick }) => (
+            <span key={key} className="reader-line-view-group">
+              <Button className="reader-line-view" role="tab" aria-selected={active} title={title === label ? undefined : title} disabled={disabled} onClick={pick}>
                 {label}
               </Button>
-              {id === "compare" ? props.compareExtra : null}
+              {key === "compare" ? props.compareExtra : null}
             </span>
           ))}
         </div>

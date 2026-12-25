@@ -11,7 +11,7 @@ import { splitSection } from "../../../packages/reader/src/components/react-pdf/
 import { ReaderCorners } from "../../../packages/reader/src/components/react-pdf/ReaderCorners.tsx";
 import { isInLineZone, LINE_AT_START, LINE_FLASH_MS, LINE_HIDE_DELAY_MS, nextLine } from "../../../packages/reader/src/components/react-pdf/use-line-reveal.ts";
 import { rulerLabels, rulerPage, rulerStep, rulerX } from "../../../packages/reader/src/components/react-pdf/ruler-scale.ts";
-import { nextWorkspace, ReaderLine } from "../../../packages/reader/src/components/react-pdf/ReaderLine.tsx";
+import { nextView, ReaderLine } from "../../../packages/reader/src/components/react-pdf/ReaderLine.tsx";
 import { stageForm } from "../../../packages/reader/src/components/react-pdf/use-stage-room.ts";
 import { ReaderPendingEditsPill } from "../../../packages/reader/src/components/react-pdf/ReaderPendingEditsPill.tsx";
 import { ReaderProvider } from "../../../packages/reader/src/components/react-pdf/reader-context.tsx";
@@ -101,10 +101,39 @@ test("按真量出来的空白分三种：两边写得下目录和旁注才在�
 });
 
 test("手机上三种看法轮着换，不能用的跳过", () => {
-  assert.equal(nextWorkspace("source", () => false), "compare");
-  assert.equal(nextWorkspace("translated", () => false), "source");
-  assert.equal(nextWorkspace("source", (id) => id === "compare"), "translated");
-  assert.equal(nextWorkspace("source", (id) => id !== "source"), "source");
+  const next = (now, off = []) => nextView(["source", "compare", "translated"].map((key) => ({ key, active: key === now, disabled: off.includes(key) })))?.key;
+  assert.equal(next("source"), "compare");
+  assert.equal(next("translated"), "source");
+  assert.equal(next("source", ["compare"]), "translated");
+  assert.equal(next("source", ["compare", "translated"]), undefined);
+});
+
+test("生成过学习版：「译文」后面多一个「学习版」，点它换过去、点「译文」换回来；手机上轮到它；没有就不出现", async () => {
+  const chosen = [];
+  const study = (on, extra = {}) => ({ on, busy: false, error: "", choose: (next) => chosen.push(next), ...extra });
+  const tabs = (line) => [...line().querySelectorAll('.reader-line-views [role="tab"]')];
+  await withTools("wide", async ({ line, seen }) => {
+    assert.deepEqual(tabs(line).map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]), [["原文", "false"], ["对照", "false"], ["译文", "true"], ["学习版", "false"]]);
+    await act(async () => tabs(line)[3].click());
+    assert.deepEqual([chosen.splice(0), seen.mode.splice(0)], [[true], ["translated"]]);
+  }, { study: study(false) });
+  await withTools("wide", async ({ line, seen }) => {
+    assert.deepEqual(tabs(line).filter((tab) => tab.getAttribute("aria-selected") === "true").map((tab) => tab.textContent), ["学习版"]);
+    await act(async () => tabs(line)[2].click());
+    assert.deepEqual([chosen.splice(0), seen.mode.splice(0)], [[false], ["translated"]]);
+    await act(async () => tabs(line)[0].click());
+    assert.deepEqual([chosen.splice(0), seen.mode.splice(0)], [[], ["source"]], "看原文不动读的是哪一份");
+  }, { study: study(true) });
+  await withTools("wide", async ({ line }) => {
+    assert.equal(tabs(line)[3].disabled, true);
+    assert.equal(tabs(line)[3].title, "学习版还没生成好。");
+  }, { study: study(false, { busy: true, error: "学习版还没生成好。" }) });
+  await withTools(null, async ({ line }) => {
+    const key = line().querySelector(".reader-line-views button");
+    assert.equal(key.getAttribute("aria-label"), "现在看译文，点一下换成学习版");
+    await act(async () => key.click());
+    assert.deepEqual(chosen.splice(0), [true]);
+  }, { study: study(false) });
 });
 
 const names = (host) => [...host.querySelectorAll("button, summary")].map((button) => button.getAttribute("aria-label") ?? button.textContent);

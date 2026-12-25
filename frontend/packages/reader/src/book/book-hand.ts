@@ -61,7 +61,7 @@ export type HandNotes = {
   drop: () => void;
 };
 
-export type HandTools = { notes: HandNotes | null; ink: ReaderInk | null; marker: ReaderBookMarker | null; history: BookHistory; pane: "source" | "translated" };
+export type HandTools = { notes: HandNotes | null; ink: ReaderInk | null; marker: ReaderBookMarker | null; words?: (page: number, pane: "source" | "translated") => RegExp | null; history: BookHistory; pane: "source" | "translated" };
 
 export class BookHand {
   private doing: Doing | null = null;
@@ -231,8 +231,7 @@ export class BookHand {
       this.drop();
       const spot = this.stage.spotAt(event.clientX, event.clientY);
       const { marker, pane } = this.tools();
-      const highlight = spot && marker?.at(spot.page, pane, spot.x, spot.y);
-      if (cancelled || doing.quiet || highlight) return;
+      if (cancelled || doing.quiet || (spot && (marker?.at(spot.page, pane, spot.x, spot.y) || this.onWord(spot)))) return;
       this.stage.pointerDown(doing.down);
       this.stage.pointerUp(event);
       return;
@@ -324,7 +323,13 @@ export class BookHand {
     }
     if (!spot || !this.text.onText(spot.page, spot.x, spot.y)) return;
     stage.hover.target = 0;
-    style.cursor = marker?.at(spot.page, pane, spot.x, spot.y) ? "pointer" : "text";
+    style.cursor = marker?.at(spot.page, pane, spot.x, spot.y) || this.onWord(spot) ? "pointer" : "text";
+  }
+
+  /** 点了有反应的词：不翻页。 */
+  private onWord({ page, x, y }: { page: number; x: number; y: number }): boolean {
+    const { words, pane } = this.tools();
+    return this.text.onWord(page, x, y, words?.(page, pane));
   }
 
   /** 手指按住不动：选上那个词。 */

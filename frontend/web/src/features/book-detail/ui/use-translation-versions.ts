@@ -3,28 +3,35 @@
 // 切换用 PUT 记住用户的选择：之后「阅读」照旧问 /reading，后端按书的当前版本拼，阅读入口不用改。
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  createStudyVersion,
   fetchTranslationVersions,
   patchTranslationVersion,
   setCurrentTranslationVersion,
+  type CreateStudyVersionInput,
   type TranslationVersionsView,
 } from "@/platform/api/index.js";
 import { API_PREFIX } from "@/platform/config/api-constants.js";
+
+import { studyErrorText, studyVersionOf } from "../domain/study-version-model.js";
+
+/** 学习版生成着的时候隔多久问一次。 */
+const STUDY_POLL_MS = 3000;
 
 export type TranslationVersionsApi = {
   list: (documentId: string) => Promise<TranslationVersionsView>;
   select: (documentId: string, versionId: string | null) => Promise<TranslationVersionsView>;
   patch: (documentId: string, versionId: string, payload: { label?: string; hidden?: boolean }) => Promise<TranslationVersionsView>;
+  createStudy?: (documentId: string, payload: CreateStudyVersionInput) => Promise<unknown>;
 };
 
 export const translationVersionsFromApi: TranslationVersionsApi = {
   list: (documentId) => fetchTranslationVersions(API_PREFIX, documentId, { includeHidden: true }),
   select: (documentId, versionId) => setCurrentTranslationVersion(API_PREFIX, documentId, versionId),
   patch: (documentId, versionId, payload) => patchTranslationVersion(API_PREFIX, documentId, versionId, payload),
+  createStudy: (documentId, payload) => createStudyVersion(API_PREFIX, documentId, payload),
 };
 
-function errorText(err: unknown, fallback: string): string {
-  return (err as { message?: string } | null)?.message || fallback;
-}
+const messageOr = (fallback: string) => (err: unknown): string => (err as { message?: string } | null)?.message || fallback;
 
 export function useTranslationVersions({
   open,
@@ -42,6 +49,7 @@ export function useTranslationVersions({
   const [loaded, setLoaded] = useState<{ documentId: string; view: TranslationVersionsView } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [studyError, setStudyError] = useState("");
   const jobsKey = useMemo(
     () => jobs.map((job) => `${job.job_id || job.id || ""}:${job.status || ""}`).sort().join("|"),
     [jobs],
@@ -50,6 +58,7 @@ export function useTranslationVersions({
 
   useEffect(() => {
     setError("");
+    setStudyError("");
     if (!open || !id) {
       setLoaded(null);
       return undefined;
@@ -64,18 +73,30 @@ export function useTranslationVersions({
     // api 默认值不变，测试注入的也不变；按书和任务状态重读。
   }, [open, id, ready, jobsKey]);
 
-  const run = useCallback(async (action: () => Promise<TranslationVersionsView>, fallback: string) => {
+  const view = loaded?.documentId === id ? loaded.view : null;
+  const making = open && studyVersionOf(view)?.status === "running";
+  useEffect(() => {
+    if (!making) return undefined;
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      api.list(id).then((next) => { if (!cancelled) setLoaded({ documentId: id, view: next }); }).catch(() => {});
+    }, STUDY_POLL_MS);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [making, id, api]);
+
+  const run = useCallback(async (action: () => Promise<unknown>, textOf: (err: unknown) => string, fail = setError) => {
     if (!id) return false;
     setBusy(true);
     setError("");
+    setStudyError("");
     try {
       await action();
       // PUT / PATCH 回的列表不带隐藏的版本；管理里要列出来才能恢复，再读一次全的。
-      const view = await api.list(id);
-      setLoaded({ documentId: id, view });
+      const next = await api.list(id);
+      setLoaded({ documentId: id, view: next });
       return true;
     } catch (err) {
-      setError(errorText(err, fallback));
+      fail(textOf(err));
       return false;
     } finally {
       setBusy(false);
@@ -83,11 +104,15 @@ export function useTranslationVersions({
   }, [id, api]);
 
   return {
-    view: loaded?.documentId === id ? loaded.view : null,
+    view,
     busy,
     error,
-    select: (versionId: string | null) => run(() => api.select(id, versionId), "切换译文版本失败。"),
-    rename: (versionId: string, label: string) => run(() => api.patch(id, versionId, { label }), "改名失败。"),
-    setHidden: (versionId: string, hidden: boolean) => run(() => api.patch(id, versionId, { hidden }), hidden ? "隐藏失败。" : "恢复失败。"),
+    studyError,
+    select: (versionId: string | null) => run(() => api.select(id, versionId), messageOr("切换译文版本失败。")),
+    rename: (versionId: string, label: string) => run(() => api.patch(id, versionId, { label }), messageOr("改名失败。")),
+    setHidden: (versionId: string, hidden: boolean) => run(() => api.patch(id, versionId, { hidden }), messageOr(hidden ? "隐藏失败。" : "恢复失败。")),
+    createStudy: (payload: CreateStudyVersionInput) => run(async () => api.createStudy?.(id, payload), studyErrorText, setStudyError),
+    /** 换到学习版去读。 */
+    readStudy: (versionId: string) => run(() => api.select(id, versionId), messageOr("换不到学习版，请稍后重试。"), setStudyError),
   };
 }

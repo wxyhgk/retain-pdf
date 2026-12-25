@@ -1,7 +1,8 @@
 // documents — pure
 import { refusedSubmissionError } from "./http.js";
 import * as generated from "./generated/library-documents.js";
-import { failWith, failWithServerMessage } from "./request.js";
+import { recordStudyWords as sendStudyWords } from "./generated/study-words.js";
+import { failWith, failWithDetails, failWithServerMessage } from "./request.js";
 import { newIdempotencyKey } from "./idempotency.js";
 function documentRequestError(fallback, status, payload) {
     // 通用错误把结构化数据放在 payload.error.details；老接口可能直接在 payload.details/data。
@@ -73,6 +74,14 @@ export async function setCurrentTranslationVersion(apiPrefix, documentId, versio
 /** PATCH /documents/:id/translation-versions/:version_id —— 改名（空串清掉）、隐藏或恢复。 */
 export async function patchTranslationVersion(apiPrefix, documentId, versionId, payload) {
     return generated.patchTranslationVersion(apiPrefix, { document_id: requireId(documentId, "document_id"), version_id: requireId(versionId, "version_id"), body: payload }, { onError: failWithServerMessage("修改译文版本失败，请稍后重试。") });
+}
+/** POST /documents/:id/study-version —— 生成学习版（不调模型）。409 看错误上的 reason：not_translated、study_version_running。 */
+export async function createStudyVersion(apiPrefix, documentId, payload) {
+    return generated.createStudyVersion(apiPrefix, { document_id: requireId(documentId, "document_id"), body: payload }, { onError: failWithDetails("生成学习版失败，请稍后重试。") });
+}
+/** POST /documents/:id/study-words/events —— 学习版里点过、见过的词，整批重发不会记两遍。 */
+export async function recordStudyWords(apiPrefix, documentId, payload) {
+    return sendStudyWords(apiPrefix, { document_id: requireId(documentId, "document_id"), body: payload }, { onError: failWithServerMessage("学习版的词没记上。") });
 }
 /** GET /documents/:id/translation-coverage —— 一本书翻了哪些页、每次任务提供了几页。 */
 export async function fetchDocumentTranslationCoverage(apiPrefix, documentId) {

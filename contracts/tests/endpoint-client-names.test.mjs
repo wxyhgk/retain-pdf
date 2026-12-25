@@ -191,10 +191,13 @@ test("tag endpoints carry their client names", () => {
     ["PUT", "/api/v1/documents/:document_id/tags", "setDocumentTags", "json", undefined, "SetDocumentTagsInput", "DocumentRecord"],
   ]);
   assert.ok(documents.definitions.DocumentRecord.required.includes("tags"));
-  // 2026-11-24 起登记书的文件下载（binary，不生成函数）；最后是生成学习版（2026-12-25，前端还没接，先没有名字）。
+  // 2026-11-24 起登记书的文件下载（binary，不生成函数）；最后是生成学习版（2026-12-25）。
   assert.deepEqual(documents.endpoints.slice(28).map(({ method, path, client_name, transport, output }) => [method, path, client_name, transport, output]), [
     ["GET", "/api/v1/documents/:document_id/files/:name", undefined, "binary", undefined],
-    ["POST", "/api/v1/documents/:document_id/study-version", undefined, "json", "StudyVersionCreatedView"],
+    ["POST", "/api/v1/documents/:document_id/study-version", "createStudyVersion", "json", "StudyVersionCreatedView"],
+  ]);
+  assert.deepEqual(read("study-words.v1.schema.json").endpoints.filter((endpoint) => endpoint.client_name).map(({ method, path, client_name }) => [method, path, client_name]), [
+    ["POST", "/api/v1/documents/:document_id/study-words/events", "recordStudyWords"],
   ]);
   assert.equal(documents.definitions.ListDocumentsQuery.properties.tag_id.type, "string");
 });

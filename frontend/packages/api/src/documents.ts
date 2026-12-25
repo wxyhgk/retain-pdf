@@ -1,7 +1,8 @@
 // documents — pure
 import { refusedSubmissionError } from "./http.js";
 import * as generated from "./generated/library-documents.js";
-import { failWith, failWithServerMessage } from "./request.js";
+import { recordStudyWords as sendStudyWords } from "./generated/study-words.js";
+import { failWith, failWithDetails, failWithServerMessage } from "./request.js";
 import { newIdempotencyKey } from "./idempotency.js";
 
 import type {
@@ -10,6 +11,7 @@ import type {
   CoverageSegment,
   CreateDocumentMetadataSuggestionInput,
   CreateJobInput,
+  CreateStudyVersionInput,
   DocumentDeleteResultView,
   DocumentListView,
   DocumentMetadataEvidenceView,
@@ -21,10 +23,12 @@ import type {
   DocumentTitleCandidateView,
   PatchDocumentInput,
   PatchTranslationVersionInput,
+  StudyVersionCreatedView,
   TranslationCoverageView,
   TranslationVersionView,
   TranslationVersionsView,
 } from "@retainpdf/contracts/library-documents";
+import type { RecordStudyWordsInput, StudyWordsRecorded } from "@retainpdf/contracts/study-words";
 
 // 书库的线上形状以契约 library-documents.v1 为准；下面是沿用的旧名字。
 export type {
@@ -36,6 +40,9 @@ export type {
   DocumentRecord,
   TranslationCoverageView,
   PatchTranslationVersionInput,
+  CreateStudyVersionInput,
+  RecordStudyWordsInput,
+  StudyVersionCreatedView,
   TranslationVersionView,
   TranslationVersionsView,
 };
@@ -246,6 +253,32 @@ export async function patchTranslationVersion(
     apiPrefix,
     { document_id: requireId(documentId, "document_id"), version_id: requireId(versionId, "version_id"), body: payload },
     { onError: failWithServerMessage("修改译文版本失败，请稍后重试。") },
+  );
+}
+
+/** POST /documents/:id/study-version —— 生成学习版（不调模型）。409 看错误上的 reason：not_translated、study_version_running。 */
+export async function createStudyVersion(
+  apiPrefix: string,
+  documentId: string,
+  payload: CreateStudyVersionInput,
+): Promise<StudyVersionCreatedView> {
+  return generated.createStudyVersion(
+    apiPrefix,
+    { document_id: requireId(documentId, "document_id"), body: payload },
+    { onError: failWithDetails("生成学习版失败，请稍后重试。") },
+  );
+}
+
+/** POST /documents/:id/study-words/events —— 学习版里点过、见过的词，整批重发不会记两遍。 */
+export async function recordStudyWords(
+  apiPrefix: string,
+  documentId: string,
+  payload: RecordStudyWordsInput,
+): Promise<StudyWordsRecorded> {
+  return sendStudyWords(
+    apiPrefix,
+    { document_id: requireId(documentId, "document_id"), body: payload },
+    { onError: failWithServerMessage("学习版的词没记上。") },
   );
 }
 

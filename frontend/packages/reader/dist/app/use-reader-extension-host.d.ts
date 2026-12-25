@@ -37,7 +37,7 @@ export declare function useReaderExtensionHost(c: ReaderReactController, table: 
     contributions: import("../extensions/registry.js").ReaderContributions;
     pageLayers: import("../extensions/registry.js").ReaderPageLayer[];
     compareVersion: import("../extensions/types.js").ReaderComparedDocument;
-    textMarks: (text: string) => import("../shared/content/reader-text-marks.js").ReaderTextMark[];
+    textMarks: import("../shared/content/reader-text-marks.js").ReaderTextMarks;
     menuSections: import("../extensions/registry.js").ReaderMenuSection[];
     pointerTakenId: string;
     reserveRight: number;

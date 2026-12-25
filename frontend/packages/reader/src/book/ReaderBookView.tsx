@@ -153,7 +153,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       });
       const text = (textRef.current = new BookText(flatRef.current!, live.current.pane, pdf));
       handRef.current = new BookHand(stage, text, () => ({
-        notes: forHand(), ink: live.current.tools.ink, marker: live.current.tools.marker, history: live.current.history, pane: live.current.pane,
+        notes: forHand(), ink: live.current.tools.ink, marker: live.current.tools.marker, words: live.current.tools.words, history: live.current.history, pane: live.current.pane,
       }), refresh);
       handle.current = {
         goToPage: (page) => stage?.goToPage(page),

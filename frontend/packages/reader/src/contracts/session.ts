@@ -1,3 +1,4 @@
+import type { ReaderStudyWordsPort } from "./study.js";
 import type { LearningStorePort } from "@retainpdf/quiz";
 
 import type { ReaderAskPort } from "./ask.js";
@@ -97,6 +98,8 @@ export type ReaderSessionDataPort = {
   learning?: LearningStorePort | null;
   /** 这本书的几份译文（顶栏「对比版本」）。宿主不提供时没有这个按钮。 */
   translationVersions?: ReaderTranslationVersionsPort | null;
+  /** 学习版点过、见过的词记给后端。宿主不提供时照样能点词看意思，只是不记。 */
+  studyWords?: ReaderStudyWordsPort | null;
   /** 这次任务里要人看一眼的段落（底栏「待处理」）：没翻成的、质检挑出问题的。宿主不提供时没有这个按钮。 */
   loadIssues?: (jobId: string) => Promise<ReaderIssue[]>;
   fetchProtected: typeof fetch;
@@ -131,10 +134,14 @@ export type ReaderVersionOption = {
   jobIds: string[];
 };
 
+/** 这本书生成过的学习版（译文里换进一部分英文词）。 */
+export type ReaderStudyVersion = { versionId: string; jobIds: string[] };
+
 /** 译文版本：列出来、按版本取阅读用的任务（可能是合并出来的虚拟任务）、设成这本书阅读用的那一份。 */
 export type ReaderTranslationVersionsPort = {
-  list: (documentId: string) => Promise<{ currentVersionId: string | null; versions: ReaderVersionOption[] }>;
-  resolveJob: (documentId: string, versionId: string) => Promise<string>;
+  list: (documentId: string) => Promise<{ currentVersionId: string | null; versions: ReaderVersionOption[]; study?: ReaderStudyVersion | null }>;
+  /** versionId 是 null：自动（逐页取最新的译文）。 */
+  resolveJob: (documentId: string, versionId: string | null) => Promise<string>;
   select: (documentId: string, versionId: string | null) => Promise<void>;
 };
 

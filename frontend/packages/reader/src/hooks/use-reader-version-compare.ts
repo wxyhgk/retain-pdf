@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { ReaderTranslationVersionsPort, ReaderVersionOption } from "../contracts/session.js";
+import type { ReaderStudyVersion, ReaderTranslationVersionsPort, ReaderVersionOption } from "../contracts/session.js";
 import { readerSessionDataPort } from "../external.js";
 import { normalizeReaderRegions, type ReaderRegion } from "../shared/data/reader-regions.js";
 
@@ -37,7 +37,7 @@ export type VersionCompare = {
   adopt: () => Promise<void>;
 };
 
-function versionsPort(): ReaderTranslationVersionsPort | null {
+export function versionsPort(): ReaderTranslationVersionsPort | null {
   try {
     return readerSessionDataPort().translationVersions ?? null;
   } catch {
@@ -55,11 +55,12 @@ export function readingVersionOf(versions: readonly ReaderVersionOption[], jobId
   return versions.find((version) => version.jobIds.includes(jobId))?.versionId || currentVersionId || "";
 }
 
-/** 把地址里的 job_id 换掉（保留读到的页），阅读页按地址重新载入。 */
-export function readerUrlWithJob(href: string, jobId: string): string {
+/** 把地址里的 job_id 换掉，阅读页按地址重新载入。page 是现在读到的页（1 起）；不给就用地址里的，那个要停一会儿才跟上。 */
+export function readerUrlWithJob(href: string, jobId: string, page?: number): string {
   const url = new URL(href);
   url.searchParams.set("job_id", jobId);
   url.searchParams.delete("block_id");
+  if (page) url.searchParams.set("page_idx", `${page - 1}`);
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -67,15 +68,21 @@ export type ReaderTranslationVersions = {
   versions: ReaderVersionOption[];
   /** 正在读的那一份（任务落在哪一份；找不到用书的当前版本）；没有是空串。 */
   readingVersionId: string;
+  /** 这本书阅读用的那一份；null 是自动。 */
+  currentVersionId: string | null;
+  /** 生成过的学习版；没有是 null。 */
+  study: ReaderStudyVersion | null;
 };
 
 /** 这本书的几份译文和正在读哪一份：阅读页自己的（提问要记读的是哪份、对比版本要列出来），2026-11-27 从对比版本里拆出。 */
 export function useReaderTranslationVersions({ documentId, jobId }: { documentId: string; jobId: string }): ReaderTranslationVersions {
   const [versions, setVersions] = useState<ReaderVersionOption[]>([]);
   const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);
+  const [study, setStudy] = useState<ReaderStudyVersion | null>(null);
 
   useEffect(() => {
     setVersions([]);
+    setStudy(null);
     const port = versionsPort();
     if (!port || !documentId) return undefined;
     let disposed = false;
@@ -84,17 +91,18 @@ export function useReaderTranslationVersions({ documentId, jobId }: { documentId
         if (disposed) return;
         setVersions(view.versions);
         setCurrentVersionId(view.currentVersionId);
+        setStudy(view.study ?? null);
       })
       .catch(() => {});
     return () => { disposed = true; };
   }, [documentId, jobId]);
 
-  const readingVersionId = readingVersionOf(versions, jobId, currentVersionId);
-  return useMemo(() => ({ versions, readingVersionId }), [versions, readingVersionId]);
+  const readingVersionId = study?.jobIds.includes(jobId) ? study.versionId : readingVersionOf(versions, jobId, currentVersionId);
+  return useMemo(() => ({ versions, readingVersionId, currentVersionId, study }), [versions, readingVersionId, currentVersionId, study]);
 }
 
 /** 对比版本（扩展 extensions/builtin/compare）：几份译文和正在读哪份从阅读页来（useReaderTranslationVersions）。 */
-export function useReaderVersionCompare({ documentId, jobId, versions, readingVersionId }: { documentId: string; jobId: string } & ReaderTranslationVersions): VersionCompare {
+export function useReaderVersionCompare({ documentId, jobId, versions, readingVersionId }: { documentId: string; jobId: string } & Pick<ReaderTranslationVersions, "versions" | "readingVersionId">): VersionCompare {
   const [compared, setCompared] = useState<ComparedVersion | null>(null);
   const [loading, setLoading] = useState("");
   const [error, setError] = useState("");

@@ -12,6 +12,7 @@ import {
   versionLabel,
   versionOptions,
 } from "../../src/features/book-detail/domain/translation-versions-model.js";
+import { canStudy, studyErrorText, studyLevelOf, studyVersionOf } from "../../src/features/book-detail/domain/study-version-model.js";
 
 function version(id, extra = {}) {
   return {
@@ -50,17 +51,17 @@ test("版本模型：只有一份、没选过不显示；有新版本取最后�
   assert.equal([...normalizeVersionLabel("译".repeat(90))].length, 80);
 });
 
-async function mountHarness(api) {
+async function mountHarness(api, onRead) {
   const dom = makeDom("", {
     html: "<!doctype html><html><body><div id='root'></div></body></html>",
-    keys: ["window", "document", "HTMLElement", "HTMLButtonElement", "HTMLInputElement", "HTMLSelectElement", "HTMLFormElement", "Element", "Event", "MouseEvent", "Node", "MutationObserver"],
+    keys: ["window", "document", "HTMLElement", "HTMLButtonElement", "HTMLInputElement", "HTMLSelectElement", "HTMLFormElement", "localStorage", "Element", "Event", "MouseEvent", "Node", "MutationObserver"],
   });
   const React = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { TranslationVersionsCard } = await import("../../src/features/book-detail/ui/panels/overview/TranslationVersionsPanel.jsx");
   const jobs = [{ job_id: "job-1", status: "succeeded" }];
   const root = createRoot(dom.window.document.getElementById("root"));
-  root.render(React.createElement(TranslationVersionsCard, { open: true, documentId: "doc-1", jobs, api }));
+  root.render(React.createElement(TranslationVersionsCard, { open: true, documentId: "doc-1", jobs, api, onRead }));
   return { dom, doc: dom.window.document, root };
 }
 
@@ -145,4 +146,61 @@ test("版本卡：改名（去空白）、隐藏、恢复走 PATCH；失败就�
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(single.doc.querySelector("[data-book-detail-section='versions']"), null);
   single.root.unmount();
+});
+
+test("学习版不和几次翻译混在一起：不算「有得挑」，下拉只在正读着它时列，「有新版本」不说它", () => {
+  const study = version("tv-s", { origin: "study", base_version_id: "tv-a", name: "学习版 · 雅思起" });
+  assert.equal(hasVersionChoice(view([version("tv-a"), study])), false);
+  assert.deepEqual(versionOptions(view([version("tv-a"), study])).map((o) => o.value), ["", "tv-a"]);
+  assert.deepEqual(versionOptions(view([version("tv-a"), study], "tv-s")).map((o) => o.value), ["", "tv-s", "tv-a"]);
+  assert.equal(newestVersion(view([version("tv-a"), version("tv-b"), study], "tv-a", true)).version_id, "tv-b");
+  assert.equal(studyVersionOf(view([version("tv-a"), study])).version_id, "tv-s");
+  assert.equal(studyVersionOf(view([version("tv-a"), { ...study, hidden: true }])), null);
+  assert.deepEqual([canStudy(view([])), canStudy(view([study])), canStudy(view([version("tv-a")]))], [false, false, true]);
+  assert.deepEqual([studyLevelOf(null), studyLevelOf(study)], ["cet6", "ielts"]);
+  assert.match(studyErrorText({ reason: "not_translated", message: "conflict(409)" }), /还没有翻好的译文/);
+  assert.equal(studyErrorText({ message: "生成学习版失败，请稍后重试。(500)" }), "生成学习版失败，请稍后重试。(500)");
+});
+
+test("学习版卡：挑难度、换哪些词再生成；生成着说一声、按钮停用；好了「读学习版」先换过去、记住原来读哪份再打开；409 说原因", async () => {
+  let state = view([version("tv-a")], "tv-a");
+  const calls = [];
+  const read = [];
+  let refuse = true;
+  const api = {
+    list: async () => state,
+    select: async (documentId, versionId) => { calls.push(["select", versionId]); state = { ...state, current_version_id: versionId }; return state; },
+    patch: async () => state,
+    createStudy: async (documentId, payload) => {
+      calls.push(["create", documentId, payload]);
+      if (refuse) { refuse = false; throw Object.assign(new Error("(409)"), { reason: "study_version_running" }); }
+      state = view([version("tv-a"), version("tv-s", { origin: "study", status: "running", name: "学习版 · 四级起" })], "tv-a");
+    },
+  };
+  const { dom, doc, root } = await mountHarness(api, (jobId) => read.push(jobId));
+  const card = await waitFor(() => doc.querySelector("[data-book-detail-section='study']"), "学习版卡");
+  const press = (name) => click(dom, [...card.querySelectorAll("button")].find((button) => button.textContent === name));
+  const [general, terms] = card.querySelectorAll('input[type="checkbox"]');
+  click(dom, general);
+  click(dom, terms);
+  await waitFor(() => [...card.querySelectorAll("button")].find((button) => button.textContent === "生成").disabled, "一种都不换不能生成");
+  click(dom, general);
+  press("四级起");
+  await waitFor(() => ![...card.querySelectorAll("button")].find((button) => button.textContent === "生成").disabled, "能生成");
+  press("生成");
+  await waitFor(() => /正在生成，等它做完/.test(card.textContent), "409 的原因");
+  assert.deepEqual(calls[0], ["create", "doc-1", { study: { level: "cet4", general: true, terms: false } }]);
+  press("生成");
+  await waitFor(() => /正在生成…/.test(card.textContent), "生成着");
+  assert.equal([...card.querySelectorAll("button")].find((button) => button.textContent === "重新生成").disabled, true);
+  assert.ok(![...card.querySelectorAll("button")].some((button) => button.textContent === "读学习版"));
+  // 每 3 秒问一次，做完自己换上。
+  state = view(state.versions.map((v) => ({ ...v, status: "succeeded" })), "tv-a");
+  await waitFor(() => [...card.querySelectorAll("button")].some((button) => button.textContent === "读学习版"), "做完了");
+  press("读学习版");
+  await waitFor(() => read.length === 1, "打开来读");
+  assert.deepEqual([calls.at(-1), read], [["select", "tv-s"], ["job-tv-s"]]);
+  const { versionBeforeStudy } = await import("../../../packages/reader/src/contracts/study.ts");
+  assert.equal(versionBeforeStudy("doc-1"), "tv-a");
+  root.unmount();
 });

@@ -218,7 +218,7 @@ test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（b
   }
   const tabs = read(files.tabs);
   assert.match(tabs, /\{ id: "source", label: "原文", Icon: SourceIcon \}/);
-  assert.match(tabs, /\{id === "compare" \? props\.compareExtra : null\}/, "对比版本紧跟在「对照」后面");
+  assert.match(tabs, /\{key === "compare" \? props\.compareExtra : null\}/, "对比版本紧跟在「对照」后面");
   assert.match(read("src/ReaderAppReactPdf.tsx"), /compareExtra: <ReaderBarTools place="compare" \/>,/);
   assert.match(read("src/extensions/builtin/compare.tsx"), /place: "compare",/);
   // 图标按用途从 @retainpdf/icons 拿（长什么样、多大在那里定，见 reader-icons.test.mjs）。

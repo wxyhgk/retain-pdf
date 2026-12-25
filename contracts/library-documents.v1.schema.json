@@ -294,6 +294,7 @@
     {
       "method": "POST",
       "path": "/api/v1/documents/:document_id/study-version",
+      "client_name": "createStudyVersion",
       "transport": "json",
       "input": "CreateStudyVersionInput",
       "output": "StudyVersionCreatedView",
@@ -303,7 +304,7 @@
         "404": "NOT_FOUND：书不存在，或版本不属于这本书",
         "409": "CONFLICT：not_translated 还没有翻好的译文；study_version_running 这本书的学习版正在生成"
       },
-      "note": "生成学习版（英语学习，2026-12-25）：把一份翻好的译文按词典换进一部分英文词，重新排版，做成单独的译文版本（origin=study）；不调模型、不花钱，原来的译文不动。自动模式不会读到它，生成完用 PUT …/translation-version 切过去。同一份译文再生成（换难度）进同一个学习版，读最新的那次。英文词的位置和中文在 GET /jobs/:job_id/reader/regions 的 study_words。前端还没接，先不写 client_name。"
+      "note": "生成学习版（英语学习，2026-12-25）：把一份翻好的译文按词典换进一部分英文词，重新排版，做成单独的译文版本（origin=study）；不调模型、不花钱，原来的译文不动。自动模式不会读到它，生成完用 PUT …/translation-version 切过去。同一份译文再生成（换难度）进同一个学习版，读最新的那次。英文词的位置和中文在 GET /jobs/:job_id/reader/regions 的 study_words。"
     }
   ],
   "definitions": {

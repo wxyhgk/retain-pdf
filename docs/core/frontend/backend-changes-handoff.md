@@ -2544,7 +2544,9 @@ PaddleOCR 返回 `max_file_bytes = 104857600`（100MB）和 `limits.chunked_uplo
 
 ## 学习版：读中文译文顺带学英语（feat/study-version、feat/study-clicks）
 
-2026-12-25，只增不改，**不接也不受影响**。译文里换进一部分原文的英文词，做成单独的译文版本。说明见
+**前端已接**（2026-12-25，feat/reader-study，见 [前端怎么接](../../ops/planning/study-version/20261225-前端怎么接.md)）。
+
+2026-12-25，只增不改。译文里换进一部分原文的英文词，做成单独的译文版本。说明见
 [书与文档 · 学习版](../../api/13-书库/01-书与文档.md#学习版)、[学习版的词](../../api/13-书库/09-学习版的词.md)。要接的话：
 
 - **生成**：书有翻好的译文时给入口，选难度（四级起、六级起、雅思起，默认六级）和换哪些词（通用词、专业词）。调
@@ -2553,4 +2555,4 @@ PaddleOCR 返回 `max_file_bytes = 104857600`（100MB）和 `limits.chunked_uplo
 - **译文版本列表**：`TranslationVersionView.origin` 多一种 `study`，名字后端给好了（「学习版 · 六级起」）。`has_newer` 不会因为学习版变成 true。
 - **点词看意思**：`reader/regions` 的块多 `study_words`，`range` 是在这一块译文里的 UTF-16 起止，`zh` 是原来的中文。英文后面不带中文，点了才显示。
 - **送回来**：每点一次送一条 `clicks`（`click_id` 自己生成）；页面真的停下来看过，才把这页的词送 `seen`，一批一批送，失败整批重发。
-- 几个端点还没有 `client_name`，接的时候在契约两份里加上，和生成的客户端一起合。登记表里的 `by(none)` 改成 `by(web)` 由后端改，说一声就行。
+- `client_name` 已经在契约两份里加上（`createStudyVersion`、`recordStudyWords`）。登记表里这两条的 `by(none)` 等后端改成 `by(web)`；取汇总、取点击明细的两个前端还没用。

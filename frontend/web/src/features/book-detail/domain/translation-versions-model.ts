@@ -32,11 +32,16 @@ export function versionLabel(version: TranslationVersionView): string {
   return parts.join(" · ");
 }
 
-/** 下拉：第一项「自动（最新）」，然后没隐藏的版本，新的在上。选中的版本被隐藏了也列出来，免得下拉显示空。 */
+/** 学习版（译文里换进一部分英文词）：有自己的一张卡，不和几次翻译混在一起挑。 */
+export function isStudyVersion(version: TranslationVersionView): boolean {
+  return version.origin === "study";
+}
+
+/** 下拉：第一项「自动（最新）」，然后没隐藏的版本，新的在上。选中的版本被隐藏了也列出来，免得下拉显示空；学习版也只在正读着它时列。 */
 export function versionOptions(view: TranslationVersionsView | null | undefined): VersionOption[] {
   const versions = view?.versions || [];
   const current = view?.current_version_id || "";
-  const listed = versions.filter((version) => !version.hidden || version.version_id === current);
+  const listed = versions.filter((version) => (!version.hidden && !isStudyVersion(version)) || version.version_id === current);
   return [
     { value: AUTO_VERSION, label: "自动（最新）" },
     ...[...listed].reverse().map((version) => ({ value: version.version_id, label: versionLabel(version) })),
@@ -47,13 +52,13 @@ export function versionOptions(view: TranslationVersionsView | null | undefined)
 export function hasVersionChoice(view: TranslationVersionsView | null | undefined): boolean {
   if (!view) return false;
   if (view.current_version_id) return true;
-  return view.versions.length > 1;
+  return view.versions.filter((version) => !isStudyVersion(version)).length > 1;
 }
 
-/** 选了某个版本、后面又翻出了新的：最新那份（没隐藏的），提示用。 */
+/** 选了某个版本、后面又翻出了新的：最新那份（没隐藏的，不算学习版），提示用。 */
 export function newestVersion(view: TranslationVersionsView | null | undefined): TranslationVersionView | null {
   if (!view?.has_newer) return null;
-  const visible = view.versions.filter((version) => !version.hidden);
+  const visible = view.versions.filter((version) => !version.hidden && !isStudyVersion(version));
   return visible[visible.length - 1] || null;
 }
 

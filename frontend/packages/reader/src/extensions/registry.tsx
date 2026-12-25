@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
+import type { ReaderTextMarks } from "../shared/content/reader-text-marks.js";
 import type { ReaderApi, ReaderComparedDocument, ReaderContribution, ReaderExtension, ReaderMenuContext, ReaderMenuItem, ReaderShortcut } from "./types.js";
 
 export type ReaderContributionEntry = { id: string; title: string; contribution: ReaderContribution };
@@ -83,12 +83,12 @@ export function pointerTakenBy(contributions: ReaderContributions): string | nul
 }
 
 /** 几个扩展的文字层标记合成一个函数（没人给是 null，书页就不用自定义文字层）。 */
-export function collectTextMarks(contributions: ReaderContributions): ((text: string) => ReaderTextMark[]) | null {
+export function collectTextMarks(contributions: ReaderContributions): ReaderTextMarks | null {
   const sources = contributions.flatMap(({ id, contribution }) => (contribution.textMarks ? [{ id, marks: contribution.textMarks }] : []));
   if (!sources.length) return null;
-  return (text) => sources.flatMap(({ id, marks }) => {
+  return (text, place) => sources.flatMap(({ id, marks }) => {
     try {
-      return [...marks(text)];
+      return [...marks(text, place)];
     } catch (error) {
       console.error(`[reader] 扩展 ${id} 的文字层标记出错`, error);
       return [];

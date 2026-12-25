@@ -6,6 +6,10 @@ import { highlightFindTerm } from "./reader-find.js";
 /** 一段要标出来的字：[start, end)、class、几个 data-* 属性（别的属性名不认，跳过）。 */
 export type ReaderTextMark = { start: number; end: number; className: string; attrs?: Readonly<Record<string, string>> };
 
+/** 扩展给的标记：这一段字在第几页、哪一栏（对比版本时左栏是 "compare"）。 */
+export type ReaderTextPlace = { page: number; pane: "source" | "translated" | "compare" };
+export type ReaderTextMarks = (text: string, place: ReaderTextPlace) => readonly ReaderTextMark[];
+
 const ATTR_NAME = /^data-[a-z0-9-]+$/;
 
 function escapeAttr(value: string): string {

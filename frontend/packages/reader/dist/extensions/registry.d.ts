@@ -1,5 +1,5 @@
 import { type ReactElement, type ReactNode } from "react";
-import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
+import type { ReaderTextMarks } from "../shared/content/reader-text-marks.js";
 import type { ReaderApi, ReaderComparedDocument, ReaderContribution, ReaderExtension, ReaderMenuContext, ReaderMenuItem, ReaderShortcut } from "./types.js";
 export type ReaderContributionEntry = {
     id: string;
@@ -29,7 +29,7 @@ export declare function collectMenuSections(contributions: ReaderContributions):
 /** 有没有扩展正占着书页上的指针。 */
 export declare function pointerTakenBy(contributions: ReaderContributions): string | null;
 /** 几个扩展的文字层标记合成一个函数（没人给是 null，书页就不用自定义文字层）。 */
-export declare function collectTextMarks(contributions: ReaderContributions): ((text: string) => ReaderTextMark[]) | null;
+export declare function collectTextMarks(contributions: ReaderContributions): ReaderTextMarks | null;
 /** 书页右边要让出的宽度：几个扩展里最大的（没人要是 0）。 */
 export declare function collectReserveRight(contributions: ReaderContributions): number;
 /** 对照时左栏换成的那一份：第一个给了的扩展。 */

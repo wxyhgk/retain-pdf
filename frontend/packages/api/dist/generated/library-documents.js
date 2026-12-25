@@ -113,3 +113,7 @@ export function deleteTag(apiPrefix, args, options) {
 export function setDocumentTags(apiPrefix, args, options) {
     return request({ apiPrefix, method: "PUT", path: `documents/${encodePathParam(args.document_id)}/tags`, body: args.body, options });
 }
+/** POST /api/v1/documents/:document_id/study-version */
+export function createStudyVersion(apiPrefix, args, options) {
+    return request({ apiPrefix, method: "POST", path: `documents/${encodePathParam(args.document_id)}/study-version`, body: args.body, options });
+}

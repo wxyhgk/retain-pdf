@@ -116,9 +116,9 @@ function PdfPageSlotInner({
   const textMarks = readerContext?.textMarks;
   const customTextRenderer = useMemo(
     () => (textMarks
-      ? ({ str }: { str: string }) => renderMarkedText(str, textMarks(str), findTerm)
+      ? ({ str }: { str: string }) => renderMarkedText(str, textMarks(str, { page: pageNumber, pane: layerPane }), findTerm)
       : findTerm ? ({ str }: { str: string }) => highlightFindTerm(str, findTerm) : undefined),
-    [findTerm, textMarks],
+    [findTerm, textMarks, pageNumber, layerPane],
   );
   const aspectRef = useRef(cachedAspect ?? DEFAULT_ASPECT);
   const [aspect, setAspect] = useState(aspectRef.current);

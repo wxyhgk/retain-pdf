@@ -40,7 +40,7 @@ RetainPDF 的独立 react-pdf 阅读器包。组件、hooks、PDF 加载、阅�
 快捷键说明（`shortcuts`）；右边停靠的面板写在扩展定义上（`panels`）。
 加一个扩展：写组件，在 `extensions/builtin.ts` 的列表里加一行。一个扩展出错只丢掉它自己。
 
-现在的内置扩展（按顺序）：画笔、Markdown、对比版本、交叉引用（`extensions/builtin/`）、提问（`ask/ReaderAskExtension.tsx`）。
+现在的内置扩展（按顺序）：画笔、Markdown、对比版本、交叉引用、学习版（点词看意思，纯函数和攒着送的在 `src/study/`）（`extensions/builtin/`）、提问（`ask/ReaderAskExtension.tsx`）。
 
 
 ## 宿主契约

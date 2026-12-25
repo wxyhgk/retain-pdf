@@ -4,6 +4,7 @@ export type BookTools = {
     ink: ReaderInk | null;
     marker: ReaderBookMarker | null;
     notes: ReaderBookNotes | null;
+    words: (page: number, pane: "source" | "translated") => RegExp | null;
     paint: (page: number, pane: "source" | "translated") => ReaderBookPaint[];
 };
 export declare function useBookTools(): BookTools;

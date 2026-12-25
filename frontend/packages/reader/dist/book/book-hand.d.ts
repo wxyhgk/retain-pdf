@@ -40,6 +40,7 @@ export type HandTools = {
     notes: HandNotes | null;
     ink: ReaderInk | null;
     marker: ReaderBookMarker | null;
+    words?: (page: number, pane: "source" | "translated") => RegExp | null;
     history: BookHistory;
     pane: "source" | "translated";
 };
@@ -71,6 +72,8 @@ export declare class BookHand {
     drop(): void;
     /** 鼠标在字上：光标换成选字的，页角也不翘起来。 */
     private hover;
+    /** 点了有反应的词：不翻页。 */
+    private onWord;
     /** 手指按住不动：选上那个词。 */
     private hold;
     private extend;

@@ -49,6 +49,7 @@ import type { ReaderMenuItem } from "./extensions/types.js";
 import { useReaderContributionTable, useReaderExtensionHost, useRightDockSlot } from "./app/use-reader-extension-host.js";
 import { useReaderBlockEditing } from "./app/use-reader-block-editing.js";
 import { useReaderTranslationVersions } from "./hooks/use-reader-version-compare.js";
+import { useStudyVersion } from "./study/use-study-version.js";
 import { useReaderFinder } from "./app/use-reader-finder.js";
 import { useJumpJournal } from "./app/use-jump-journal.js";
 import { ReaderPeekHint, useHoldPeek } from "./app/use-hold-peek.js";
@@ -359,6 +360,8 @@ export function ReaderAppReactPdf() {
     paneComposition.overlayOnSource ? "is-live-translation-overlay" : "",
   ].filter(Boolean).join(" ");
 
+  // 换到学习版、换回来：停在现在读的页。
+  const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage });
   // 切原文 / 对照 / 译文、返回、翻译的进度：「书本」的顶栏、四个角、手机那条线画的是同一份。
   const views: ReaderWorkspaceTabsProps = {
     mode: visiblePdfMode,
@@ -366,6 +369,7 @@ export function ReaderAppReactPdf() {
     sourceViewOnly,
     onModeChange: changeWorkspace,
     compareExtra: <ReaderBarTools place="compare" />,
+    study,
     liveTranslation: liveToggles.topBarPill ? {
       visible: liveTranslationVisible,
       state: c.liveTranslation,

@@ -17,7 +17,7 @@ import { ReaderDownloadActions } from "./ReaderDownloadActions.js";
 import type { ReaderFinderTab } from "./ReaderFinder.js";
 import { ReaderShortcutsHelp } from "./ReaderShortcutsHelp.js";
 import { useReaderChapters } from "./ReaderToc.js";
-import { isReaderWorkspaceDisabled, READER_WORKSPACES, ReaderLiveStrip, type ReaderWorkspaceMode, type ReaderWorkspaceTabsProps } from "./ReaderWorkspaceTabs.js";
+import { readerViews, ReaderLiveStrip, type ReaderView, type ReaderWorkspaceTabsProps } from "./ReaderWorkspaceTabs.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
 import { usePageRuler } from "./use-page-ruler.js";
@@ -39,16 +39,13 @@ export type ReaderLineProps = ReaderWorkspaceTabsProps & {
 };
 
 /** 只写当前的看法，点一下换下一种（不能用的跳过去）。 */
-export function nextWorkspace(mode: ReaderWorkspaceMode, disabled: (id: ReaderWorkspaceMode) => boolean): ReaderWorkspaceMode {
-  const ids = READER_WORKSPACES.map(({ id }) => id);
-  const at = ids.indexOf(mode);
-  return [...ids.slice(at + 1), ...ids.slice(0, at)].find((id) => !disabled(id)) ?? mode;
+export function nextView<View extends Pick<ReaderView, "active" | "disabled">>(views: readonly View[]): View | null {
+  const at = views.findIndex(({ active }) => active);
+  return [...views.slice(at + 1), ...views.slice(0, Math.max(0, at))].find(({ disabled }) => !disabled) ?? null;
 }
 
-const labelOf = (mode: ReaderWorkspaceMode) => READER_WORKSPACES.find(({ id }) => id === mode)?.label;
-
 export function ReaderLine(props: ReaderLineProps): ReactElement {
-  const { mode, documentReady, onModeChange, liveTranslation = null, bookmarkScope, spread, book, finder, toc } = props;
+  const { mode, liveTranslation = null, bookmarkScope, spread, book, finder, toc } = props;
   const ctx = useReaderContext();
   const hud = useReaderHudContext();
   const currentPage = hud?.currentPage ?? 1;
@@ -59,7 +56,9 @@ export function ReaderLine(props: ReaderLineProps): ReactElement {
   const pens = ink?.tool ? ink : null;
   const help = useRef<HTMLDivElement | null>(null);
   const { number, ruler } = usePageRuler({ currentPage, numPages, chapters, bookmarkScope, onGoToPage: ctx?.goToPage });
-  const next = nextWorkspace(mode, (id) => isReaderWorkspaceDisabled({ id, documentReady, sourceViewOnly, liveTranslationAvailable: Boolean(liveTranslation) }));
+  const views = readerViews({ ...props, sourceViewOnly });
+  const label = views.find(({ active }) => active)?.label;
+  const next = nextView(views);
   const noToc = chapters.length ? undefined : "这本书没有目录";
 
   return (
@@ -80,8 +79,8 @@ export function ReaderLine(props: ReaderLineProps): ReactElement {
               <>
                 {props.start}
                 <div className="reader-line-views" aria-label="阅读工作区">
-                  <Button className="reader-line-view" aria-selected aria-label={`现在看${labelOf(mode)}，点一下换成${labelOf(next)}`} disabled={next === mode} onClick={() => onModeChange(next)}>
-                    {labelOf(mode)}
+                  <Button className="reader-line-view" aria-selected aria-label={next ? `现在看${label}，点一下换成${next.label}` : `现在看${label}`} disabled={!next} onClick={next?.pick}>
+                    {label}
                   </Button>
                   {mode === "compare" ? props.compareExtra : null}
                 </div>

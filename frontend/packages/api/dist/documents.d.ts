@@ -1,5 +1,6 @@
-import type { ApplyDocumentMetadataSuggestionInput, CoverageJobView, CoverageSegment, CreateDocumentMetadataSuggestionInput, DocumentDeleteResultView, DocumentListView, DocumentMetadataEvidenceView, DocumentMetadataSuggestionApplyView, DocumentMetadataSuggestionView, DocumentReadingView, DocumentRecord, DocumentTitleCandidateView, PatchDocumentInput, PatchTranslationVersionInput, TranslationCoverageView, TranslationVersionView, TranslationVersionsView } from "@retainpdf/contracts/library-documents";
-export type { ApplyDocumentMetadataSuggestionInput, CreateDocumentMetadataSuggestionInput, DocumentDeleteResultView, DocumentListView, DocumentReadingView, DocumentRecord, TranslationCoverageView, PatchTranslationVersionInput, TranslationVersionView, TranslationVersionsView, };
+import type { ApplyDocumentMetadataSuggestionInput, CoverageJobView, CoverageSegment, CreateDocumentMetadataSuggestionInput, CreateStudyVersionInput, DocumentDeleteResultView, DocumentListView, DocumentMetadataEvidenceView, DocumentMetadataSuggestionApplyView, DocumentMetadataSuggestionView, DocumentReadingView, DocumentRecord, DocumentTitleCandidateView, PatchDocumentInput, PatchTranslationVersionInput, StudyVersionCreatedView, TranslationCoverageView, TranslationVersionView, TranslationVersionsView } from "@retainpdf/contracts/library-documents";
+import type { RecordStudyWordsInput, StudyWordsRecorded } from "@retainpdf/contracts/study-words";
+export type { ApplyDocumentMetadataSuggestionInput, CreateDocumentMetadataSuggestionInput, DocumentDeleteResultView, DocumentListView, DocumentReadingView, DocumentRecord, TranslationCoverageView, PatchTranslationVersionInput, CreateStudyVersionInput, RecordStudyWordsInput, StudyVersionCreatedView, TranslationVersionView, TranslationVersionsView, };
 /** 阅读状态只有这三种，PATCH 时写别的后端回 400。 */
 export type DocumentReadingStatus = NonNullable<PatchDocumentInput["reading_status"]>;
 export type DocumentMetadataEvidence = DocumentMetadataEvidenceView;
@@ -82,6 +83,10 @@ export declare function fetchTranslationVersions(apiPrefix: string, documentId: 
 export declare function setCurrentTranslationVersion(apiPrefix: string, documentId: string, versionId: string | null): Promise<TranslationVersionsView>;
 /** PATCH /documents/:id/translation-versions/:version_id —— 改名（空串清掉）、隐藏或恢复。 */
 export declare function patchTranslationVersion(apiPrefix: string, documentId: string, versionId: string, payload: PatchTranslationVersionInput): Promise<TranslationVersionsView>;
+/** POST /documents/:id/study-version —— 生成学习版（不调模型）。409 看错误上的 reason：not_translated、study_version_running。 */
+export declare function createStudyVersion(apiPrefix: string, documentId: string, payload: CreateStudyVersionInput): Promise<StudyVersionCreatedView>;
+/** POST /documents/:id/study-words/events —— 学习版里点过、见过的词，整批重发不会记两遍。 */
+export declare function recordStudyWords(apiPrefix: string, documentId: string, payload: RecordStudyWordsInput): Promise<StudyWordsRecorded>;
 /** GET /documents/:id/translation-coverage —— 一本书翻了哪些页、每次任务提供了几页。 */
 export declare function fetchDocumentTranslationCoverage(apiPrefix: string, documentId: string): Promise<TranslationCoverageView>;
 export declare function createDocumentMetadataSuggestion(apiPrefix: string, documentId: string, payload?: CreateDocumentMetadataSuggestionInput): Promise<DocumentMetadataSuggestion>;
