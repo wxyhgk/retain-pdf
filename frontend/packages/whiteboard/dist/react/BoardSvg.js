@@ -1,4 +1,5 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { levelYs } from "../render/levels.js";
 import { LAYOUT } from "../layout/layout.js";
 import { FONT_SIZE, LINE_HEIGHT } from "../layout/measure.js";
 function safeId(value) {
@@ -87,14 +88,6 @@ function NoteView({ item, idPrefix }) {
     const leaderStart = { x: target.x + target.w + 6, y: target.y + target.h / 2 };
     const leaderEnd = { x: box.x - 6, y: box.y + box.h / 2 };
     return (_jsxs("g", { className: `wb-item wb-note ${toneClass(item.tone)}`, opacity: item.opacity, children: [_jsx("path", { className: "wb-note-leader", d: `M ${leaderStart.x} ${leaderStart.y} L ${leaderEnd.x} ${leaderEnd.y}` }), _jsx(Reveal, { id: clip, box: box, progress: item.progress, children: _jsx("text", { className: "wb-note-text", x: box.x, y: box.y, fontSize: LAYOUT.noteFont, children: box.lines.map((line, index) => (_jsx("tspan", { x: box.x, dy: index === 0 ? lineHeight * 0.8 : lineHeight, children: line }, index))) }) })] }));
-}
-/** 能级图里每条能级的纵向位置：能量越高越靠上；全一样时放中间。 */
-export function levelYs(energies, top, bottom) {
-    const min = Math.min(...energies);
-    const max = Math.max(...energies);
-    if (max - min < 1e-12)
-        return energies.map(() => (top + bottom) / 2);
-    return energies.map((energy) => bottom - ((energy - min) / (max - min)) * (bottom - top));
 }
 function Electron({ x, y, up }) {
     const half = 11;

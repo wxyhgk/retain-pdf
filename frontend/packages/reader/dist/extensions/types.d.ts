@@ -90,7 +90,7 @@ export type ReaderMenuContext = {
 /**
  * 右键菜单画笔那一排上面的一项。inSelectionBar：书页上选着字时也放进选字浮条（「复制 · 收藏 · 提问」那一条，
  * ReaderSelectionLayer），值是浮条上写的字（2026-11-28，提问的「问这段」在浮条上写「提问」）。
- * icon：浮条上画的图标（不给画提问的气泡；2026-12-03 高亮给荧光笔）。
+ * icon：浮条上画的图标（不给画提问的气泡；2026-12-03 高亮给荧光笔）。disabled：现在用不了的原因，灰掉、悬停里写着（2026-12-25）。
  */
 export type ReaderMenuItem = {
     key: string;
@@ -98,6 +98,7 @@ export type ReaderMenuItem = {
     hint?: string;
     inSelectionBar?: string;
     icon?: IconType;
+    disabled?: string;
     onSelect: () => void;
 };
 /**

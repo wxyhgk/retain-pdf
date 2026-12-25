@@ -62,6 +62,19 @@ export const DockIcon = /* @__PURE__ */ icon(frame(BOX), solid("M13.8 5.2H18a.8.
 export const FloatIcon = /* @__PURE__ */ icon(frame("M9.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5"), solid("M13.7 11.5h6.1a2 2 0 0 1 2 2v6.3a2 2 0 0 1-2 2h-6.1a2 2 0 0 1-2-2v-6.3a2 2 0 0 1 2-2Z"));
 export const FullIcon = /* @__PURE__ */ icon(solid("M12.5 2.5h9v9ZM11.5 21.5h-9v-9Z"), bold("M17.5 6.5l-11 11"));
 export const ShrinkIcon = /* @__PURE__ */ icon(solid("M13 2v9h9ZM11 22v-9H2Z"), bold("M21.7 2.3 16 8M8 16l-5.7 5.7"));
+// —— 白板 ——
+/** 一块支起来的板，角上一块实心。 */
+export const BoardIcon = /* @__PURE__ */ icon(frame("M5.5 3.2h13A2.5 2.5 0 0 1 21 5.7v8.6a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 14.3V5.7a2.5 2.5 0 0 1 2.5-2.5Z"), solid("M12.6 9h5.6v5h-5.6Z"), line("M6 7h5.4M8.2 16.9 6.6 21.8M15.8 16.9l1.6 4.9", 1.7));
+export const SelectIcon = /* @__PURE__ */ icon(solid("M4 2.4 20.8 10.6l-6.6 2.2 4 6.3-2.8 1.8-4-6.3-4.6 5.2Z"));
+export const PanIcon = /* @__PURE__ */ icon(solid("M12 1.6 15.6 6H8.4ZM12 22.4 8.4 18h7.2ZM1.6 12 6 8.4v7.2ZM22.4 12 18 15.6V8.4Z"), bold("M12 5.5v13M5.5 12h13"));
+/** 方框、圆：右下角一块实心是拉大小的那一角。 */
+export const RectIcon = /* @__PURE__ */ icon(frame("M13.8 19H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4.8"), solid("M15.8 14.8h6v6h-6Z"));
+export const EllipseIcon = /* @__PURE__ */ icon(line("M13.6 19.9A8.5 8.5 0 1 1 19.9 12.9", 1.8), solid("M15.8 14.8h6v6h-6Z"));
+export const ArrowIcon = /* @__PURE__ */ icon(solid("M21.4 2.6 19.2 13.3 10.7 4.8Z"), bold("M3.4 20.6 15 9", 2.2));
+export const TextIcon = /* @__PURE__ */ icon(bold("M4.6 7.8V4.4h14.8v3.4M12 4.4v15.2M8.4 19.6h7.2", 2.2));
+export const EraserIcon = /* @__PURE__ */ icon(frame("M12 6.4 5.2 13.2a2 2 0 0 0 0 2.8l4 4h3.2l5.3-5.3"), solid("M13.2 5.2l1.9-1.9a2.4 2.4 0 0 1 3.4 0l3 3a2.4 2.4 0 0 1 0 3.4l-1.9 1.9Z"), line("M9 20h12.5", 1.8));
+/** 把板上的东西都收进眼前。 */
+export const FitIcon = /* @__PURE__ */ icon(frame(BOX), solid("M6 6.2h5.4v4.6H6Z"), solid("M15.6 6.6a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4Z"), line("M6 14.4h12M6 17.6h7", 1.6));
 // —— 在书页上动手 ——
 export const InkIcon = /* @__PURE__ */ icon(solid("M2.3 21.7 5 9.9l6.9-2.5 4.7 4.7-2.5 6.9Zm2.7-1.6 5-5a1.7 1.7 0 1 0-1.1-1.1l-5 5Z"), solid("M13.2 6 16.9 2.3l4.8 4.8-3.7 3.7Z"));
 export const HighlightIcon = /* @__PURE__ */ icon(solid("M14.7 2.2 21.8 9.3 15 16.1 7.9 9Z"), solid("M7 9.9l7.1 7.1-1.8 1.8H7.7L5.2 16.3v-4.6Z"), bold("M2.5 21.2h19", 1.8));

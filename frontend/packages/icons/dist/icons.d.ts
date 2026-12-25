@@ -47,6 +47,18 @@ export declare const DockIcon: import("./create-icon.js").Icon;
 export declare const FloatIcon: import("./create-icon.js").Icon;
 export declare const FullIcon: import("./create-icon.js").Icon;
 export declare const ShrinkIcon: import("./create-icon.js").Icon;
+/** 一块支起来的板，角上一块实心。 */
+export declare const BoardIcon: import("./create-icon.js").Icon;
+export declare const SelectIcon: import("./create-icon.js").Icon;
+export declare const PanIcon: import("./create-icon.js").Icon;
+/** 方框、圆：右下角一块实心是拉大小的那一角。 */
+export declare const RectIcon: import("./create-icon.js").Icon;
+export declare const EllipseIcon: import("./create-icon.js").Icon;
+export declare const ArrowIcon: import("./create-icon.js").Icon;
+export declare const TextIcon: import("./create-icon.js").Icon;
+export declare const EraserIcon: import("./create-icon.js").Icon;
+/** 把板上的东西都收进眼前。 */
+export declare const FitIcon: import("./create-icon.js").Icon;
 export declare const InkIcon: import("./create-icon.js").Icon;
 export declare const HighlightIcon: import("./create-icon.js").Icon;
 export declare const StickyIcon: import("./create-icon.js").Icon;
