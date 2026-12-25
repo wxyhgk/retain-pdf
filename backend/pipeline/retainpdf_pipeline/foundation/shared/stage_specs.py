@@ -525,6 +525,27 @@ class RenderStageRefineParams:
 
 
 @dataclass(frozen=True)
+class RenderStageStudyParams:
+    """学习版（英语学习）：渲染前先从 ``source_translations_dir`` 生成换好词的译文，放进 ``inputs.translations_dir``。"""
+
+    source_translations_dir: Path
+    level: str
+    general: bool
+    terms: bool
+
+    @classmethod
+    def from_payload(cls, payload: Any) -> RenderStageStudyParams | None:
+        if not isinstance(payload, dict):
+            return None
+        return cls(
+            source_translations_dir=Path(_require_text(payload, "source_translations_dir")).resolve(),
+            level=_require_text(payload, "level"),
+            general=bool(payload.get("general", True)),
+            terms=bool(payload.get("terms", True)),
+        )
+
+
+@dataclass(frozen=True)
 class RenderStageParams:
     start_page: int
     end_page: int
@@ -551,6 +572,8 @@ class RenderStageParams:
     # 翻译模型的接口协议与思考深度（精修用）。旧 spec 没有：openai / auto。
     api_protocol: str = "openai"
     thinking: str = "auto"
+    # 学习版：只有新建的学习版任务第一次渲染时有；它自己重新排版时没有（译文已经换好了）。
+    study: RenderStageStudyParams | None = None
 
 
 @dataclass(frozen=True)
@@ -647,6 +670,7 @@ class RenderStageSpec:
             toc_mode=normalize_toc_mode(params_payload.get("toc_mode")),
             api_protocol=str(params_payload.get("api_protocol", "openai") or "openai").strip().lower(),
             thinking=str(params_payload.get("thinking", "auto") or "auto").strip().lower(),
+            study=RenderStageStudyParams.from_payload(params_payload.get("study")),
         )
         return cls(
             schema_version=schema_version,

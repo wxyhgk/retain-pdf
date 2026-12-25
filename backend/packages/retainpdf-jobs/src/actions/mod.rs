@@ -14,5 +14,6 @@ mod stage_retry_refine;
 mod stage_retry_request;
 mod stage_retry_view;
 mod streamed_ocr_artifacts;
+mod study;
 pub(crate) mod translation_request_recovery;
 

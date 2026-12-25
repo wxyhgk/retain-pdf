@@ -101,7 +101,7 @@ pub use views::{
     OcrAmbiguityResolutionView, OcrAmbiguityView, OcrJobSummaryView, PagePreviewQuery,
     ReaderDocumentMetadataView, ReaderLayoutBackgroundView, ReaderLayoutFontView, ReaderLayoutGenerateView,
     ReaderLayoutPageEntryView, ReaderLayoutView, ReaderMetadataView, ReaderPageMetadataView, ReaderRegionBoxView,
-    ReaderCitationView, ReaderCitationsQuery, ReaderCitationsView, ReaderSentencesView, ReaderRegionItemView, ReaderRegionsView, RefineRetryRequest, RetryStageKind, RetryStageRequest,
+    ReaderCitationView, ReaderCitationsQuery, ReaderCitationsView, ReaderSentencesView, ReaderRegionItemView, ReaderRegionsView, ReaderStudyWordView, RefineRetryRequest, RetryStageKind, RetryStageRequest,
     RetryStageSubmissionView, ReviseTranslationItemRequest, StageActionsView,
     StageRetryActionLinkView, StageRetryActionView, TranslationDebugIndexView,
     TranslationDebugItemView, TranslationDebugListItemView, TranslationDebugListView,

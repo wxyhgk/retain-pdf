@@ -240,7 +240,21 @@
         "sub_type": { "type": "string", "description": "Normalized document sub_type, e.g. body, heading, title, page_number, reference_entry, figure_caption, image_body, display_formula. Vocabulary depends on the OCR provider." },
         "heading_level": { "type": "integer", "minimum": 1, "maximum": 6, "description": "Present only for title/heading blocks; 1 is the top level." },
         "continuation_group_id": { "type": "string", "minLength": 1, "description": "Shared by the blocks of one paragraph that translation joined across blocks or pages." },
-        "translated_block_text": { "type": "string", "description": "Present with continuation_group_id: this block's own share of the translation, while translated.text carries the whole group." }
+        "translated_block_text": { "type": "string", "description": "Present with continuation_group_id: this block's own share of the translation, while translated.text carries the whole group." },
+        "study_words": { "type": "array", "items": { "$ref": "#/definitions/ReaderStudyWord" }, "description": "Study version only (2026-12-25): the English words put into this block's translation, in reading order. Omitted when there are none." }
+      }
+    },
+    "ReaderStudyWord": {
+      "type": "object",
+      "description": "views/job_types.rs :: ReaderStudyWordView. One English word in a study version (made by POST /documents/:document_id/study-version).",
+      "additionalProperties": false,
+      "required": ["word", "lemma", "zh", "kind", "range"],
+      "properties": {
+        "word": { "type": "string", "minLength": 1, "description": "The word as written in the translation, e.g. extracted, or neural network." },
+        "lemma": { "type": "string", "minLength": 1, "description": "Base form; use it to count clicks." },
+        "zh": { "type": "string", "minLength": 1, "description": "The Chinese it replaced here, i.e. its meaning in this sentence." },
+        "kind": { "type": "string", "enum": ["general", "term"], "description": "general: exam vocabulary (CET-4/6, IELTS...); term: technical term." },
+        "range": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 }, "description": "[start, end) in UTF-16 code units, in translated_block_text when present, otherwise in translated.text." }
       }
     },
     "ReaderRegionsView": {

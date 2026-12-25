@@ -46,6 +46,7 @@ pub(super) async fn run_render_job_from_artifacts(
             translations_dir: &render_inputs.translations_dir,
             source_json_path: render_inputs.normalized_document_path.as_deref(),
             refine,
+            study_source_dir: render_inputs.study_source_dir.as_deref(),
         },
     )?;
     job.status = JobStatusKind::Running;

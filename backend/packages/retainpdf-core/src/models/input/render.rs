@@ -20,6 +20,42 @@ pub const SOURCE_CLEANUP_STRATEGIES: &[&str] = &[
 pub const DEFAULT_RENDER_ENGINE: &str = "rpr_fit";
 pub const RENDER_ENGINES: &[&str] = &["typst", "rpr", "rpr_fit"];
 
+/// 学习版（英语学习，2026-12-25）的难度，从低到高：用这一档和更难的词。
+/// 与 Python `study/dictionary.py` 的 `LEVELS`、`DEFAULT_LEVEL` 一致。
+pub const STUDY_LEVELS: &[&str] = &["cet4", "cet6", "ielts"];
+pub const DEFAULT_STUDY_LEVEL: &str = "cet6";
+/// 学习版的译文版本在 `translation_versions.origin` 里的写法。
+pub const TRANSLATION_VERSION_ORIGIN_STUDY: &str = "study";
+
+/// 学习版：渲染前先把来源任务的译文抄一份，按词典把一部分中文词换成英文（不调模型）。
+/// 只有 `workflow=render` 的任务用；经 `POST /documents/:document_id/study-version` 建。
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StudyInput {
+    #[serde(default = "default_study_level")]
+    pub level: String,
+    /// 通用词（四六级、雅思这些考试的词）。
+    #[serde(default = "enabled")]
+    pub general: bool,
+    /// 专业词。
+    #[serde(default = "enabled")]
+    pub terms: bool,
+}
+
+impl Default for StudyInput {
+    fn default() -> Self {
+        Self { level: default_study_level(), general: true, terms: true }
+    }
+}
+
+fn default_study_level() -> String {
+    DEFAULT_STUDY_LEVEL.to_string()
+}
+
+fn enabled() -> bool {
+    true
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct RenderInput {
@@ -51,6 +87,9 @@ pub struct RenderInput {
     pub source_cleanup_strategy: String,
     #[serde(default = "default_render_engine")]
     pub engine: String,
+    /// 学习版的设置；普通任务没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub study: Option<StudyInput>,
 }
 
 impl Default for RenderInput {
@@ -70,6 +109,7 @@ impl Default for RenderInput {
             font_unify_mode: default_font_unify_mode(),
             source_cleanup_strategy: default_source_cleanup_strategy(),
             engine: default_render_engine(),
+            study: None,
         }
     }
 }

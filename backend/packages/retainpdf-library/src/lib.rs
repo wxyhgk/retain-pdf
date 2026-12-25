@@ -28,6 +28,7 @@ mod notes;
 mod ocr;
 mod reading;
 mod search;
+mod study;
 mod tags;
 mod translate;
 mod translate_plan;
@@ -35,6 +36,7 @@ mod versions;
 mod views;
 
 // 门面：领域外只能用这里导出的东西，子模块都是私有的（见 BOUNDARIES.md「Domain Facades」）。
+pub use study::{create_study_version, CreateStudyVersionInput, StudyVersionCreatedView};
 pub use api::{
     add_collection_documents_view, apply_document_metadata_suggestion_view, create_collection_view,
     create_document_metadata_suggestion_view, delete_collection_view, delete_document_view,

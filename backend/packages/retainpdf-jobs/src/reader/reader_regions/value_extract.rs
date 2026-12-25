@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use crate::views::ReaderStudyWordView;
+
 pub(super) fn bbox_from_value(value: Option<&Value>) -> Option<Vec<f64>> {
     let values = value?.as_array()?;
     if values.len() < 4 {
@@ -42,6 +44,38 @@ fn value_string_first(item: &Value, keys: &[&str]) -> Option<String> {
         }
     }
     None
+}
+
+/// 学习版的英文词（Python `study/build.py` 写的 `study_words`，位置按 Unicode 字符数）。`text` 是给前端的这一块译文。
+/// 位置上对不上那个词的不给：译文后来被手改过，或者前后空白被去掉过、挪了位置（按去掉的空白补回来再对一次）。
+pub(super) fn study_words_from_item(item: &Value, text: &str) -> Vec<ReaderStudyWordView> {
+    let Some(words) = item.get("study_words").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let chars: Vec<char> = text.chars().collect();
+    let stored = item.get("translated_text").and_then(Value::as_str).unwrap_or("");
+    let trimmed = stored.chars().take_while(|c| c.is_whitespace()).count();
+    let utf16 = |range: &[char]| range.iter().map(|c| c.len_utf16()).sum::<usize>();
+    words
+        .iter()
+        .filter_map(|entry| {
+            let text_of = |key: &str| entry.get(key).and_then(Value::as_str).filter(|value| !value.is_empty());
+            let word = text_of("word")?;
+            let start = (entry.get("start")?.as_u64()? as usize).checked_sub(trimmed)?;
+            let end = start.checked_add(word.chars().count())?;
+            if !chars.get(start..end)?.iter().copied().eq(word.chars()) {
+                return None;
+            }
+            let from = utf16(&chars[..start]);
+            Some(ReaderStudyWordView {
+                word: word.to_string(),
+                lemma: text_of("lemma").unwrap_or(word).to_string(),
+                zh: text_of("zh")?.to_string(),
+                kind: text_of("kind")?.to_string(),
+                range: [from, from + utf16(&chars[start..end])],
+            })
+        })
+        .collect()
 }
 
 pub(super) fn source_text_from_item(item: &Value) -> Option<String> {
@@ -173,4 +207,32 @@ pub(super) fn continuation_group_from_item(item: &Value) -> Option<String> {
 
 pub(super) fn block_translated_text_from_item(item: &Value) -> Option<String> {
     value_string_first(item, &["protected_translated_text", "translated_text"])
+}
+
+#[cfg(test)]
+mod study_word_tests {
+    use serde_json::json;
+
+    use super::study_words_from_item;
+
+    #[test]
+    fn ranges_are_utf16_and_words_that_moved_are_dropped() {
+        // 「𝑅」在 UTF-16 里占两个单位
+        let stored = " 误差𝑅由 inverse 问题决定。";
+        let item = json!({
+            "translated_text": stored,
+            "study_words": [
+                {"start": 6, "end": 13, "word": "inverse", "lemma": "inverse", "zh": "逆", "kind": "term"},
+                {"start": 1, "end": 4, "word": "gap", "lemma": "gap", "zh": "差", "kind": "general"},
+            ],
+        });
+        let words = study_words_from_item(&item, stored.trim());
+        assert_eq!(words.len(), 1, "the second one is not at that position");
+        assert_eq!((words[0].word.as_str(), words[0].zh.as_str(), words[0].kind.as_str()), ("inverse", "逆", "term"));
+        let utf16: Vec<u16> = stored.trim().encode_utf16().collect();
+        assert_eq!(String::from_utf16(&utf16[words[0].range[0]..words[0].range[1]]).unwrap(), "inverse");
+        // 手改过的译文：对不上就不给
+        assert!(study_words_from_item(&item, "改过的译文").is_empty());
+        assert!(study_words_from_item(&json!({"translated_text": "x"}), "x").is_empty());
+    }
 }

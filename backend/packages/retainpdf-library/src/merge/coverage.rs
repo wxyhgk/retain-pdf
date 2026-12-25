@@ -232,6 +232,8 @@ pub(crate) fn translation_coverage(
     document_page_count: u32,
 ) -> Result<TranslationCoverageView, AppError> {
     let mut jobs = db.list_jobs_for_document(document_id, 500, 0)?;
+    // 学习版不是翻译，不算覆盖
+    jobs.retain(|job| job.study_options().is_none());
     jobs.sort_by(|a, b| (&b.created_at, &b.job_id).cmp(&(&a.created_at, &a.job_id)));
     let sources = document_merge_sources(&jobs, data_root);
     let ranked: Vec<_> = sources.iter().map(|source| source.ranked.clone()).collect();

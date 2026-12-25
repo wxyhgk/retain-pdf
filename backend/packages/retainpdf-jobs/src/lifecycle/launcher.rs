@@ -3,7 +3,7 @@ use std::path::Path;
 use retainpdf_data::db::Db;
 use retainpdf_api_base::error::AppError;
 use retainpdf_core::config::PlatformModels;
-use retainpdf_core::models::domain::JobSnapshot;
+use retainpdf_core::models::domain::{JobSnapshot, TRANSLATION_VERSION_ORIGIN_STUDY};
 use retainpdf_accounts::PlatformSource;
 
 use crate::runtime_gateway::JobRuntimeLauncher;
@@ -178,6 +178,13 @@ pub(crate) fn link_new_job_to_document(db: &Db, job: &JobSnapshot, derived_from:
     let Some(document_id) = resolve_new_job_document(db, job, derived_from) else {
         return;
     };
+    // 学习版不上书卡：书卡说的是这本书的翻译。
+    if job.study_options().is_some() {
+        if let Err(error) = link_translation_version(db, &document_id, job, derived_from, version) {
+            tracing::warn!("library: translation version for study job {} failed: {error}", job.job_id);
+        }
+        return;
+    }
     if let Err(error) = db.set_document_active_job(&document_id, &job.job_id, None) {
         tracing::warn!("library: set active job for {document_id} at submit failed: {error}");
     }
@@ -230,6 +237,11 @@ fn link_translation_version(
         },
         VersionLink::Auto => match job.workflow {
             WorkflowKind::Ocr => None,
+            // 学习版是另一份译文；从学习版重新排版的还是同一份
+            WorkflowKind::Render if job.study_options().is_some() && !source_is_study(db, source) => {
+                let base = source_version(source)?;
+                Some(db.create_translation_version(document_id, base.as_deref(), TRANSLATION_VERSION_ORIGIN_STUDY)?)
+            }
             WorkflowKind::Render => source_version(source)?,
             WorkflowKind::Book | WorkflowKind::Translate => {
                 let base = source_version(source)?;
@@ -242,6 +254,10 @@ fn link_translation_version(
         db.add_job_to_translation_version(&version_id, &job.job_id)?;
     }
     Ok(())
+}
+
+fn source_is_study(db: &Db, source: Option<&str>) -> bool {
+    source.and_then(|id| db.get_job(id).ok()).is_some_and(|job| job.study_options().is_some())
 }
 
 fn resolve_new_job_document(

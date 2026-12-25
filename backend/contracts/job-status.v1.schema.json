@@ -498,6 +498,33 @@
         }
       }
     },
+    "StudyInput": {
+      "type": "object",
+      "description": "models/input/render.rs :: StudyInput。学习版（英语学习，2026-12-25）：把翻好的译文按词典换进一部分英文词，不调模型。",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "cet4",
+            "cet6",
+            "ielts"
+          ],
+          "default": "cet6",
+          "description": "STUDY_LEVELS：通用词从哪一档起换，这一档和更难的都换。cet4 四级起 / cet6 六级起 / ielts 雅思起"
+        },
+        "general": {
+          "type": "boolean",
+          "default": true,
+          "description": "换通用词（四六级、雅思等考试的词）。"
+        },
+        "terms": {
+          "type": "boolean",
+          "default": true,
+          "description": "换专业词。general、terms 不能都是 false。"
+        }
+      }
+    },
     "RenderInput": {
       "type": "object",
       "required": [
@@ -559,6 +586,14 @@
         },
         "engine": {
           "type": "string"
+        },
+        "study": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/StudyInput"
+            }
+          ],
+          "description": "学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。"
         }
       }
     },

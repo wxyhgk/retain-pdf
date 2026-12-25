@@ -5,7 +5,7 @@ use retainpdf_data::credentials::{resolve_credential, CredentialResolveError};
 use std::path::Path;
 
 use retainpdf_core::models::domain::{
-    OcrProviderKind, UploadRecord, RENDER_ENGINES, SOURCE_CLEANUP_STRATEGIES, TRANSLATION_CONTEXT_MODES,
+    OcrProviderKind, UploadRecord, WorkflowKind, RENDER_ENGINES, SOURCE_CLEANUP_STRATEGIES, STUDY_LEVELS, TRANSLATION_CONTEXT_MODES,
     TRANSLATION_GLOSSARY_MODES, TRANSLATION_MATH_MODES, TRANSLATION_MEMORY_MODES,
     TRANSLATION_PREPARATION_MODES, TRANSLATION_REFINE_MODES, TRANSLATION_API_PROTOCOLS,
     TRANSLATION_THINKING_LEVELS, TRANSLATION_ENGINES, TRANSLATION_TABLE_MODES, TRANSLATION_TOC_MODES,
@@ -313,6 +313,15 @@ pub fn validate_render_options(input: &CreateJobInput) -> Result<(), AppError> {
         SOURCE_CLEANUP_STRATEGIES,
     )?;
     validate_allowed_value("render.engine", &input.render.engine, RENDER_ENGINES)?;
+    if let Some(study) = &input.render.study {
+        if input.workflow != WorkflowKind::Render {
+            return Err(AppError::bad_request("render.study only applies to workflow=render"));
+        }
+        validate_allowed_value("render.study.level", &study.level, STUDY_LEVELS)?;
+        if !study.general && !study.terms {
+            return Err(AppError::bad_request("render.study needs general or terms (or both)"));
+        }
+    }
     if input.render.compile_workers < 0 {
         return Err(AppError::bad_request(
             "render.compile_workers must be greater than or equal to 0",

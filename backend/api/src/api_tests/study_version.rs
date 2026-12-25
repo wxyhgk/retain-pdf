@@ -1,0 +1,177 @@
+//! 端到端：学习版（英语学习，2026-12-25）——从翻好的书建渲染任务、落进单独的译文版本，
+//! 不影响自动模式、书卡和覆盖统计；阅读接口给出英文词的位置。换词本身在 Python，另有测试。
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use serde_json::{json, Value};
+use tower::util::ServiceExt;
+
+use super::job_view_contract::assert_contract_view;
+use super::jobs_common::read_json;
+use super::jobs_retry::common::hold_job_drivers;
+use super::merged_reading::{seed_document, seed_range_job, state_with_real_pipeline};
+use crate::app::build_app;
+use crate::models::domain::JobStatusKind;
+
+async fn call(app: &axum::Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("X-API-Key", "test-key")
+        .header("content-type", "application/json")
+        .body(if method == "GET" { Body::empty() } else { Body::from(body.to_string()) })
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    (status, read_json(response).await)
+}
+
+async fn ok(app: &axum::Router, method: &str, uri: &str, body: Value) -> Value {
+    let (status, payload) = call(app, method, uri, body).await;
+    assert_eq!(status, StatusCode::OK, "{method} {uri}: {payload}");
+    payload["data"].clone()
+}
+
+/// 渲染进程做完的样子：任务自己的 `translated/` 换好了词，PDF 也有了。
+fn finish(state: &crate::AppState, job_id: &str) {
+    let root = state.config.data_root.join("jobs").join(job_id);
+    let source = state.config.data_root.join("jobs/job-book");
+    for dir in ["translated", "rendered"] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    std::fs::copy(source.join("rendered/out.pdf"), root.join("rendered/out.pdf")).unwrap();
+    std::fs::copy(source.join("translated/translation-manifest.json"), root.join("translated/translation-manifest.json")).unwrap();
+    std::fs::write(
+        root.join("translated/page-001-deepseek.json"),
+        json!([{
+            "item_id": "p001-b001", "page_idx": 0, "bbox": [72.0, 80.0, 300.0, 120.0], "final_status": "translated",
+            "translated_text": "这个 hypothesis 成立。",
+            "study_words": [{"start": 3, "end": 13, "word": "hypothesis", "lemma": "hypothesis", "zh": "假设", "kind": "general"}],
+        }])
+        .to_string(),
+    )
+    .unwrap();
+    let mut job = state.db.get_job(job_id).unwrap();
+    job.status = JobStatusKind::Succeeded;
+    let mut artifacts = state.db.get_job("job-book").unwrap().artifacts.unwrap();
+    artifacts.job_root = Some(format!("jobs/{job_id}"));
+    artifacts.output_pdf = Some(format!("jobs/{job_id}/rendered/out.pdf"));
+    artifacts.translations_dir = Some(format!("jobs/{job_id}/translated"));
+    job.artifacts = Some(artifacts);
+    job.sync_runtime_state();
+    state.db.save_job(&job).unwrap();
+}
+
+#[tokio::test]
+async fn a_study_version_is_its_own_version_and_changes_nothing_else() {
+    let mut state = state_with_real_pipeline("study-version");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1"]);
+    let app = build_app(state.clone());
+    let study_uri = format!("/api/v1/documents/{document_id}/study-version");
+    let versions_uri = format!("/api/v1/documents/{document_id}/translation-versions");
+    let reading_uri = format!("/api/v1/documents/{document_id}/reading");
+
+    // 还没翻译
+    let (status, body) = call(&app, "POST", &study_uri, json!({})).await;
+    assert_eq!((status, &body["error"]["details"]["reason"]), (StatusCode::CONFLICT, &json!("not_translated")), "{body}");
+
+    seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
+    let base = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    state.db.add_job_to_translation_version(&base, "job-book").unwrap();
+    state.db.set_document_active_job(&document_id, "job-book", None).unwrap();
+
+    // 设置不对
+    for bad in [
+        json!({"study": {"level": "cet9"}}),
+        json!({"study": {"general": false, "terms": false}}),
+    ] {
+        assert_eq!(call(&app, "POST", &study_uri, bad.clone()).await.0, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    assert_eq!(call(&app, "POST", &study_uri, json!({"version_id": "tv-nope"})).await.0, StatusCode::NOT_FOUND);
+
+    let created = ok(&app, "POST", &study_uri, json!({"study": {"level": "cet4"}})).await;
+    assert_contract_view(&created, "library-documents.v1.schema.json", "StudyVersionCreatedView", "created");
+    assert_eq!(created["base_version_id"], json!(base));
+    let study = created["version_id"].as_str().unwrap().to_string();
+    let job_id = created["job_ids"][0].as_str().unwrap().to_string();
+    let job = state.db.get_job(&job_id).unwrap();
+    assert_eq!(job.study_options().unwrap().level, "cet4");
+    assert_eq!(job.source_job_id(), Some("job-book"));
+    // 正在生成时不能再来一次
+    let (status, body) = call(&app, "POST", &study_uri, json!({})).await;
+    assert_eq!((status, &body["error"]["details"]["reason"]), (StatusCode::CONFLICT, &json!("study_version_running")), "{body}");
+
+    finish(&state, &job_id);
+    // 自动模式、书卡、有没有新版本、覆盖统计：都和没有学习版一样
+    assert_eq!(ok(&app, "GET", &reading_uri, json!({})).await["job_id"], "job-book");
+    assert_eq!(ok(&app, "GET", &format!("/api/v1/documents/{document_id}"), json!({})).await["active_job_id"], "job-book");
+    let current_uri = format!("/api/v1/documents/{document_id}/translation-version");
+    let list = ok(&app, "PUT", &current_uri, json!({"version_id": base})).await;
+    assert_eq!(list["has_newer"], false, "{list}");
+    let coverage = ok(&app, "GET", &format!("/api/v1/documents/{document_id}/translation-coverage"), json!({})).await;
+    assert!(!coverage.to_string().contains(&job_id), "{coverage}");
+
+    // 切过去：读的是学习版，区块里有英文词的位置
+    let list = ok(&app, "PUT", &current_uri, json!({"version_id": study})).await;
+    let row = list["versions"].as_array().unwrap().iter().find(|v| v["version_id"] == json!(study)).unwrap().clone();
+    assert_contract_view(&row, "library-documents.v1.schema.json", "TranslationVersionView", "study version");
+    assert_eq!((&row["origin"], &row["name"], &row["base_version_id"]), (&json!("study"), &json!("学习版 · 四级起"), &json!(base)));
+    assert_eq!(ok(&app, "GET", &reading_uri, json!({})).await["job_id"], json!(job_id));
+    let regions = ok(&app, "GET", &format!("/api/v1/jobs/{job_id}/reader/regions"), json!({})).await;
+    let words = regions["items"].as_array().unwrap().iter().find_map(|item| item.get("study_words")).expect("study words").clone();
+    assert_contract_view(&words[0], "reader-data.v1.schema.json", "ReaderStudyWord", "study word");
+    assert_eq!(words, json!([{"word": "hypothesis", "lemma": "hypothesis", "zh": "假设", "kind": "general", "range": [3, 13]}]));
+
+    // 学习版不能当来源；不写来源时，用的是它的来源版本；换难度进同一个学习版
+    assert_eq!(call(&app, "POST", &study_uri, json!({"version_id": study})).await.0, StatusCode::BAD_REQUEST);
+    let again = ok(&app, "POST", &study_uri, json!({"study": {"level": "ielts", "terms": false}})).await;
+    assert_eq!((&again["version_id"], &again["base_version_id"]), (&json!(study), &json!(base)));
+    let again_job = again["job_ids"][0].as_str().unwrap().to_string();
+    finish(&state, &again_job);
+    assert_eq!(ok(&app, "GET", &reading_uri, json!({})).await["job_id"], json!(again_job));
+    let list = ok(&app, "GET", &versions_uri, json!({})).await;
+    assert_eq!(list["versions"].as_array().unwrap().len(), 2);
+    assert!(list.to_string().contains("学习版 · 雅思起"), "{list}");
+}
+
+/// 从别的设备同步来的书：译文在，没有译文版本（版本不同步）。
+#[tokio::test]
+async fn a_translation_without_a_version_gets_one_first() {
+    let mut state = state_with_real_pipeline("study-unversioned");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1"]);
+    seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
+    let app = build_app(state.clone());
+    let created = ok(&app, "POST", &format!("/api/v1/documents/{document_id}/study-version"), json!({})).await;
+    let base = created["base_version_id"].as_str().unwrap();
+    assert_eq!(state.db.translation_version_of_job("job-book").unwrap().as_deref(), Some(base));
+    assert_eq!(state.db.get_translation_version(base).unwrap().unwrap().origin, "backfill");
+}
+
+#[tokio::test]
+async fn study_is_refused_outside_render_and_in_retry_overrides() {
+    let mut state = state_with_real_pipeline("study-refused");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1"]);
+    seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
+    let app = build_app(state);
+    let (status, body) = call(
+        &app,
+        "POST",
+        "/api/v1/jobs",
+        json!({"workflow": "book", "source": {"upload_id": "up-1"}, "render": {"study": {}}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("render.study"), "{body}");
+    let (status, body) = call(
+        &app,
+        "POST",
+        "/api/v1/jobs/job-book/actions/retry-stage",
+        json!({"stage": "render", "overrides": {"render": {"study": {}}}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("study-version"), "{body}");
+}

@@ -24,6 +24,7 @@
 | `render.inner_bbox_shrink_y` | number | `0.0` | `>= 0` 且 finite | 普通 bbox 纵向内缩。 |
 | `render.inner_bbox_dense_shrink_x` | number | `0.0` | `>= 0` 且 finite | 密集 bbox 横向内缩。 |
 | `render.inner_bbox_dense_shrink_y` | number | `0.0` | `>= 0` 且 finite | 密集 bbox 纵向内缩。 |
+| `render.study` | object | 不出现 | `{level: cet4 / cet6 / ielts, general: bool, terms: bool}` | 学习版：渲染前把来源译文按词典换进一部分英文词。只许 `workflow=render`，`general`、`terms` 不能都是 `false`，重试的 `overrides` 不收。worker spec 里是 `params.study`，多一个 `source_translations_dir`。 |
 
 ## `source_cleanup_strategy`
 
