@@ -2,13 +2,15 @@
 
 /* —— react-pdf engine (R1) —— */
 /* 壳层（2026-11-28）：根节点里只有中间工作区（.reader-workspace）一行。顶栏、底栏上午是实占的两行（54px、36px），
- * 下午起都浮在书页区上：顶上两颗胶囊（chrome.css），书页第一页上面让出 --reader-float-bar-room（12 + 胶囊 36 + 8）；
- * 底下三颗胶囊（hud.css），栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（12 + 胶囊 36 + 8）。以前是全屏堆叠：顶栏、底栏浮在书页上，
+ * 下午起都浮在书页区上。2026-12-25 起上下滚的书页只有底下一条线（line.css）：栏内横向滚动条、出错提示往上让出
+ * --reader-float-bottom-room（线展开 48 + 8），书页第一页上面只留 --reader-page-top-room。
+ * 「书本」开着时顶上照旧两颗胶囊（chrome.css）、底下三颗（hud.css），提示往下让出 --reader-float-bar-room。更早是全屏堆叠：顶栏、底栏浮在书页上，
  * 书页区用 --reader-stage-left / --reader-stage-right 算让谁，底栏和小球压着正文最后几行。
  * 提问窗贴右边时上下都不用让（src/app/shell-metrics.ts 的 READER_DOCK_INSETS 是 0）。 */
 .reader-react-root {
   --reader-ai-split-width: 50vw;
-  --reader-float-bar-room: 56px;
+  --reader-page-top-room: 16px;
+  --reader-float-bar-room: 16px;
   --reader-float-bottom-room: 56px;
   position: relative;
   display: flex;
@@ -20,6 +22,11 @@
   overflow: hidden;
   background: var(--bg, var(--reader-page-bg));
   color: var(--ink);
+}
+
+/* 顶上浮着东西的时候：「书本」的返回和页签，或者那一小条（翻译进度、重新排版）。 */
+.reader-stage:has(> .reader-book, > .reader-line-notice:not(:empty)) {
+  --reader-float-bar-room: 56px;
 }
 
 /* 中间工作区：横排，从左到右是左栏（钉住时实占一栏；浮着时盖在左上角）、书页区、右边停靠栏（面板开着时）或给贴右边的提问窗留的空位。
@@ -186,7 +193,7 @@
 }
 .reader-pane-scrollbar {
   position: absolute;
-  /* 让过底下浮着的三颗胶囊（2026-11-28；以前底栏实占一行时贴底 6px）。 */
+  /* 让过底下那条线（line.css）。 */
   bottom: var(--reader-float-bottom-room, 56px);
   height: 10px;
   border-radius: var(--ui-radius-pill, 999px);
@@ -214,10 +221,10 @@
 }
 
 /* 源栏右上角动作（如「译文」叠加开关）：放在 pane 内，不随内容滚动。对照时源栏右上角正好在书页区正中，
- * 往下让过浮着的页签（--reader-float-bar-room）。 */
+ * 往下让过顶上居中的那一小条（--reader-float-bar-room，翻译进度、重新排版）。 */
 .reader-react-pdf-pane-action {
   position: absolute;
-  top: var(--reader-float-bar-room, 56px);
+  top: var(--reader-float-bar-room, 16px);
   right: 8px;
   z-index: 6;
   pointer-events: none;
@@ -492,9 +499,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* 上面让出浮着的顶栏（返回、页签），刚打开时第一页的页头不被压住。 */
-  padding: var(--reader-float-bar-room, 56px) 8px 20vh;
-  padding: var(--reader-float-bar-room, 56px) 8px 20dvh;
+  /* 底下留一截：最后一页能翻到那条线上面看完。 */
+  padding: var(--reader-page-top-room, 16px) 8px 20vh;
+  padding: var(--reader-page-top-room, 16px) 8px 20dvh;
   box-sizing: border-box;
   width: max-content;
   min-width: 100%;
@@ -649,7 +656,7 @@
 .reader-react-error {
   position: absolute;
   left: 50%;
-  /* 让过底下浮着的三颗胶囊（2026-11-28）。 */
+  /* 让过底下那条线（line.css）。 */
   bottom: calc(var(--reader-float-bottom-room, 56px) + 8px);
   z-index: 95;
   z-index: var(--z-dialog, 95);
@@ -686,8 +693,8 @@
 .reader-error-notice {
   position: absolute;
   left: 50%;
-  /* 在顶上浮着的页签下面（2026-11-28 顶栏改成悬浮以前贴顶 12px，会压在页签上）。 */
-  top: var(--reader-float-bar-room, 56px);
+  /* 在顶上那一小条（有的话）、「书本」的页签下面。 */
+  top: var(--reader-float-bar-room, 16px);
   z-index: var(--z-dialog, 95);
   transform: translateX(-50%);
   display: flex;

@@ -1,5 +1,5 @@
-// 画笔的工具条：右键书页弹出的菜单里那一排（ReaderInkMenuSection，菜单本身是 ReaderPageMenu），和底栏「画笔 ▾」弹出来的。
-// 两处是同一排：笔是书桌上那套（InkTools.tsx），撤销、清掉、退出是线条图标，名字在悬停里。
+// 画笔的工具条：右键书页弹出的菜单里那一排（ReaderInkMenuSection，菜单本身是 ReaderPageMenu）。
+// 笔是书桌上那套（InkTools.tsx），撤销、清掉、退出是线条图标，名字在悬停里。
 // 快捷键：P 进入 / 退出画笔，Esc 退出，画笔模式下 ⌘Z / Ctrl+Z 撤销（光标在输入框里时都不接）。
 import { useEffect, useRef, type ReactElement } from "react";
 import { BAR_ICON, CloseIcon, DeleteIcon, UndoIcon } from "@retainpdf/icons";
@@ -53,7 +53,7 @@ function InkTools({ ink, page = 0, onPick }: { ink: ReaderInk; page?: number; on
   );
 }
 
-/** 画笔那一排：右键菜单里（画笔扩展登记的 menuSection；菜单本身是 ReaderPageMenu）和底栏「画笔 ▾」弹出来的都是它。 */
+/** 画笔那一排：右键菜单里（画笔扩展登记的 menuSection；菜单本身是 ReaderPageMenu）。 */
 export function ReaderInkMenuSection({ ink, page, onPick }: { ink: ReaderInk; page?: number; onPick: () => void }): ReactElement {
   return (
     <div className="reader-ink-bar is-menu" role="menu" aria-label="画笔">

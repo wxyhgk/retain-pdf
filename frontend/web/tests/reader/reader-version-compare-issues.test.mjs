@@ -78,7 +78,7 @@ test("N / Shift+N：接着上一次跳到的走，到头绕回；还没跳过从
   assert.equal(stepIssue([], -1, 1, false), -1);
 });
 
-test("顶栏、底栏的工具（2026-11-28 三行壳层）：右缘竖条只有面板（Markdown），「对比版本」是「对照」后面的 ▾，点了往下弹版本列表、点外面收起，只有一份译文时没有；底栏只有放在底栏的（画笔 ▾，只有图标），▾ 弹出它的选项", async () => {
+test("顶栏、底栏的工具（2026-11-28 三行壳层）：右缘竖条只有面板（Markdown），「对比版本」是「对照」后面的 ▾，点了往下弹版本列表、点外面收起，只有一份译文时没有；底栏只有放在底栏的（画笔，只有图标）", async () => {
   const { makeDom } = await import("../helpers/dom.mjs");
   const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div><div id='page'></div></body></html>" });
   const React = await import("react");
@@ -96,7 +96,7 @@ test("顶栏、底栏的工具（2026-11-28 三行壳层）：右缘竖条只有
   const bars = (available) => {
     const item = compareToolbarItem(compare(available));
     store.set("compare", "对比版本", { toolbarItems: item ? [item] : [] });
-    store.set("ink", "画笔", { toolbarItems: [{ key: "ink", label: "画笔", Icon: PenLine, mark: React.createElement("span", { className: "dot" }), place: "bottom", onClick: () => { pen += 1; }, dropdown: () => React.createElement("div", { className: "pen-options" }, "笔和颜色") }] });
+    store.set("ink", "画笔", { toolbarItems: [{ key: "ink", label: "画笔", Icon: PenLine, mark: React.createElement("span", { className: "dot" }), place: "bottom", onClick: () => { pen += 1; } }] });
     return React.createElement(ReaderExtensionsProvider, { api, store },
       React.createElement("header", { id: "top" }, React.createElement(ReaderBarTools, { place: "side", active: null }), React.createElement("div", { id: "tabs" }, React.createElement(ReaderBarTools, { place: "compare" }))),
       React.createElement("footer", { id: "bottom" }, React.createElement(ReaderBarTools, { place: "bottom" })));
@@ -128,9 +128,6 @@ test("顶栏、底栏的工具（2026-11-28 三行壳层）：右缘竖条只有
   assert.equal(inkButton.getAttribute("aria-label"), "画笔", "只有图标，名字在 aria-label 里");
   await click(inkButton);
   assert.equal(pen, 1, "主按钮照旧进出画笔");
-  assert.equal(doc.querySelector(".pen-options"), null, "平时不展开选项");
-  await click(bottom.querySelector('[data-bar-tool-caret="ink"]'));
-  assert.ok(bottom.querySelector(".reader-bar-tools-popup .pen-options"), "▾ 弹出画笔的选项");
   await act(async () => { root.render(bars(false)); });
   assert.equal(doc.querySelector('[data-bar-tool="compare"]'), null, "只有一份译文时没有对比");
   root.unmount();

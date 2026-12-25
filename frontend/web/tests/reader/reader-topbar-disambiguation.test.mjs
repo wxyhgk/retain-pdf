@@ -50,7 +50,8 @@ test("顶栏浮在书页区顶上的左-中-右三段网格（2026-11-28 下午�
   assert.doesNotMatch(CHROME.replace(/\/\*[\s\S]*?\*\//g, ""), /--reader-tray-width/, "又回到给托盘留位");
   // 2026-11-28 用户：顶栏左边去掉「目录」「搜索」——目录固定用目录卡上的图钉，搜索挪到底栏左边。
   // 2026-11-28 下午用户：「左侧的返回按钮不要给书籍的标题」——左上那颗胶囊只有返回。
-  assert.match(APP, /start=\{<ReaderCloseHome onBeforeClose=\{session\.prepareClose\} \/>\}/, "左上只有返回");
+  assert.match(APP, /start: <ReaderCloseHome onBeforeClose=\{session\.prepareClose\} \/>,/, "左上只有返回");
+  assert.match(stage, /\{book\.on \? <ReaderWorkspaceTabs \{\.\.\.views\} \/> : null\}/, "顶栏只在「书本」开着时画，平时在底下那条线上");
   assert.doesNotMatch(APP, /reader-workspace-title/, "左上又画了书名");
   assert.match(APP, /startSlot=\{<ReaderFinderToggles open=\{finder\} onToggle=\{finderState\.toggleSidebar\} issueCount=\{issueNav\.issues\.length\} \/>\}/, "搜索在底栏左边");
   // 右段空着（2026-11-28：提问、Markdown、下载挪去书页区右缘的竖条），留着让页签在正中。

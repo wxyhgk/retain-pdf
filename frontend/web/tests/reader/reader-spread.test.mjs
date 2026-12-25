@@ -73,8 +73,8 @@ test("当前页：同一高度的两页（双页的一行）认左边、页码�
 test("接线：S 开关双页；开关在底栏（12-03 用户：「双页阅读是放在底部的」），对照时变灰、顶上页签不放；对照时网格给 off；页列表换两列网格、第 1 页靠右", () => {
   assert.equal(matchReaderKeyBinding("s")?.action, "spread");
   assert.equal(matchReaderKeyBinding("S")?.action, "spread");
-  const hud = read("../../../packages/reader/src/components/react-pdf/ReaderZoomHud.tsx");
-  assert.match(hud, /className="reader-react-hud-btn reader-react-hud-spread"[\s\S]*?disabled=\{!props\.spread\.available\}/);
+  const display = read("../../../packages/reader/src/components/react-pdf/ReaderDisplayTools.tsx");
+  assert.match(display, /className="reader-react-hud-btn reader-react-hud-spread"[\s\S]*?disabled=\{!props\.spread\.available\}/);
   const app = read("../../../packages/reader/src/ReaderAppReactPdf.tsx");
   assert.match(app, /available: visiblePdfMode !== "compare", onToggle: toggleSpread/);
   assert.match(app, /if \(!book\.on \|\| c\.spread === "off"\) c\.toggleSpread\(\);/, "开着书本时点双页：先合上书，再保证双页开着");

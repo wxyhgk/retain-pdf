@@ -4,14 +4,11 @@
       "button": 1
     },
     "../packages/reader/src/components/react-pdf/ReaderAssistantDock.tsx": {
-      "button": 3
+      "button": 2
     },
     "../packages/reader/src/components/react-pdf/ReaderBlockMarkdownPanel.tsx": {
       "button": 5,
       "input": 1
-    },
-    "../packages/reader/src/components/react-pdf/ReaderBookmarkControl.tsx": {
-      "button": 1
     },
     "../packages/reader/src/components/react-pdf/ReaderCloseHome.tsx": {
       "button": 1
@@ -31,10 +28,6 @@
     },
     "../packages/reader/src/components/react-pdf/ReaderWorkspaceTabs.tsx": {
       "button": 2
-    },
-    "../packages/reader/src/components/react-pdf/ReaderZoomHud.tsx": {
-      "button": 4,
-      "input": 1
     },
     "../packages/reader/src/pdf/ReaderTextHoverLayer.tsx": {
       "button": 1
