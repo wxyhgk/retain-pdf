@@ -104,7 +104,7 @@ export class PaperMaps {
     p ||= (async () => {
       const load = async (name) => {
         const img = new Image();
-        img.src = folioAsset(`assets/paper/${name}.webp`);
+        img.src = await folioAsset(`assets/paper/${name}.webp`);
         await img.decode();
         return img;
       };

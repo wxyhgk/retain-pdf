@@ -44,7 +44,7 @@ async function typicalAspect(pdf: NonNullable<ReaderBookState["pdf"]>, numPages:
 
 export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const numPages = useReaderHudContext()?.numPages ?? 0;
-  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo } = book;
+  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo, paper } = book;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const flatRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<BookText | null>(null);
@@ -63,6 +63,8 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const stageRef = useRef<BookStage | null>(null);
   const startPage = useRef(book.page);
   startPage.current = book.page;
+  const paperRef = useRef(paper);
+  paperRef.current = paper;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
   /** 批注面板里刚点的那条（第 serial 次点）还框着吗；框一会儿就收。 */
@@ -136,6 +138,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
           bars.check();
         },
         page: startPage.current,
+        paper: paperRef.current,
         background: getComputedStyle(canvas).backgroundColor,
         still: matchMedia("(prefers-reduced-motion: reduce)").matches,
       });
@@ -201,6 +204,8 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       stage?.dispose();
     };
   }, [pdf, numPages, handle, onDesk, onLit, onPage, onZoom, refresh, forHand]);
+
+  useEffect(() => { if (state === "ready") stageRef.current?.setPaper(paper); }, [state, paper]);
 
   // 眼前的两页铺好字；翻走了，上面的选区跟着没了。
   useEffect(() => {

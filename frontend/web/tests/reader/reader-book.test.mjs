@@ -89,3 +89,70 @@ test("书比「回到上次读到的地方」先画好：刚摊开报的第 1 �
     dom.window.close();
   }
 });
+
+test("纸按书记住；没见过的名字当没选过；和书开没开互不相干", async () => {
+  const { DEFAULT_BOOK_PAPER, READER_BOOK_PAPERS } = await import("../../../packages/reader/src/shared/state/reader-book-paper.ts");
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.deepEqual(READER_BOOK_PAPERS.map(({ label }) => label), ["米白", "亮白", "仿古", "铜版"]);
+  assert.equal(DEFAULT_BOOK_PAPER, "wove");
+  saveReaderViewState("doc:paper", { book: true, bookPaper: "antique" }, storage);
+  assert.equal(loadReaderViewState("doc:paper", storage).bookPaper, "antique");
+  saveReaderViewState("doc:paper", { book: false }, storage);
+  assert.equal(loadReaderViewState("doc:paper", storage).bookPaper, "antique");
+  saveReaderViewState("doc:paper", { bookPaper: "papyrus" }, storage);
+  assert.equal(loadReaderViewState("doc:paper", storage).bookPaper, undefined);
+});
+
+test("米白之外的纸选了才下载；四种纸 Folio 那边都有", async () => {
+  const { READER_BOOK_PAPERS } = await import("../../../packages/reader/src/shared/state/reader-book-paper.ts");
+  const assets = read("src/book/folio/assets.js");
+  const papers = read("src/book/folio/paper.js");
+  for (const { key } of READER_BOOK_PAPERS) {
+    assert.match(papers, new RegExp(`^\\s*${key}: `, "m"), key);
+    assert.ok(existsSync(new URL(`../../../packages/reader/src/book/folio/assets/${key}.webp`, import.meta.url)), key);
+    if (key === "wove") continue;
+    assert.doesNotMatch(assets, new RegExp(`^import .*${key}\\.webp`, "m"), key);
+    assert.ok(assets.includes(`() => import('./assets/${key}.webp')`), key);
+  }
+});
+
+test("选纸的小面板：点了马上换、面板还开着；Esc 只收面板，点别处也收", async () => {
+  const dom = new JSDOM("<!doctype html><div id='root'></div><p id='else'></p>", { url: "http://localhost/" });
+  const keys = ["window", "document", "HTMLElement", "Element", "Node", "Event", "KeyboardEvent"];
+  const previous = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    const { createElement, act, useState } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { BookPaper } = await import("../../../packages/reader/src/book/BookPaper.tsx");
+    const picked = [];
+    function Probe() {
+      const [paper, setPaper] = useState("wove");
+      return createElement(BookPaper, { paper, onPaper: (next) => { picked.push(next); setPaper(next); } });
+    }
+    const root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(createElement(Probe)));
+    const button = document.querySelector('[aria-label="纸"]');
+    const panel = () => document.querySelector(".reader-book-paper-panel");
+    const click = (node) => act(async () => node.click());
+    assert.equal(panel(), null);
+    await click(button);
+    await click(document.querySelector('[data-segment-value="coated"]'));
+    assert.deepEqual(picked, ["coated"]);
+    assert.equal(document.querySelector('[data-segment-value="coated"]').getAttribute("aria-checked"), "true");
+    let leaked = 0;
+    dom.window.addEventListener("keydown", () => { leaked += 1; });
+    await act(async () => document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    assert.deepEqual([panel(), leaked], [null, 0]);
+    await click(button);
+    assert.ok(panel());
+    await act(async () => document.getElementById("else").dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true })));
+    assert.equal(panel(), null);
+    await act(async () => root.unmount());
+  } finally {
+    for (const [key, value] of Object.entries(previous)) value ? Object.defineProperty(globalThis, key, value) : delete globalThis[key];
+    dom.window.close();
+  }
+});

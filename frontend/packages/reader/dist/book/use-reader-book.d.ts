@@ -1,4 +1,5 @@
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
+import { type ReaderBookPaper } from "../shared/state/reader-book-paper.js";
 export type ReaderBookHandle = {
     goToPage: (page: number) => void;
     turn: (dir: 1 | -1) => void;
@@ -34,6 +35,8 @@ export declare function useReaderBook({ persistenceKey, available, pane, documen
     lit: boolean;
     sheet: boolean;
     setSheet: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+    paper: "antique" | "bright" | "coated" | "wove";
+    setPaper: (next: ReaderBookPaper) => void;
     history: import("./use-book-history.js").BookHistory;
     handle: {
         current: ReaderBookHandle | null;

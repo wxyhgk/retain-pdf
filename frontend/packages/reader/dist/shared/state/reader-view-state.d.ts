@@ -1,4 +1,5 @@
 import type { PageScrollProgress } from "../types/reader-scroll.js";
+import { type ReaderBookPaper } from "./reader-book-paper.js";
 import { type ReaderSpread } from "./reader-spread.js";
 export type StoredReaderPaneContent = "source" | "translated" | "markdown" | "ai";
 export type StoredReaderSplitLayout = {
@@ -16,11 +17,13 @@ export type ReaderViewState = {
     spread?: ReaderSpread;
     /** 「书本」开着（只在原文 / 译文里起作用）。 */
     book?: boolean;
+    /** 「书本」用哪种纸；没有是米白。 */
+    bookPaper?: ReaderBookPaper;
     splitLayout?: StoredReaderSplitLayout | null;
     assistantPanel?: ReaderAssistantPanel | null;
     updatedAt: number;
 };
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "bookPaper" | "splitLayout" | "assistantPanel">>;
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 export declare function readerViewStateScope({ documentId, jobId, }: {
     documentId?: unknown;

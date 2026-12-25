@@ -4,4 +4,10 @@ import edges from './assets/edges.webp';
 import cloth from './assets/cloth.webp';
 
 const FILES = { 'assets/paper/wove.webp': wove, 'assets/book/edges.webp': edges, 'assets/bindings/cloth.webp': cloth };
-export const folioAsset = (path) => FILES[path] || '';
+// 别的纸各自一块，选了才下载（每张半兆多）：返回 Promise，papermaps.js 等它。
+const LATER = {
+  'assets/paper/bright.webp': () => import('./assets/bright.webp'),
+  'assets/paper/antique.webp': () => import('./assets/antique.webp'),
+  'assets/paper/coated.webp': () => import('./assets/coated.webp'),
+};
+export const folioAsset = (path) => FILES[path] || LATER[path]?.().then((file) => file.default) || '';

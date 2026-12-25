@@ -14,6 +14,8 @@ export type BookStageOptions = {
         top: number;
         bottom: number;
     };
+    /** 哪种纸（folio/paper.js 的名字）。 */
+    paper: string;
     /** 不要动画（系统「减弱动态效果」）。 */
     still?: boolean;
     /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
@@ -47,6 +49,8 @@ export declare class BookStage {
     /** 摊着的书现在在屏幕上的四个角：左上、右上、右下、左下。 */
     outline(): [number, number][];
     setBackground(css: string): void;
+    /** 换一种纸：颜色、反光、翻起来的软硬马上变，纤维等贴图下载好；书的厚度下次打开再按新纸算（和 Folio 一样）。 */
+    setPaper(type: string): void;
     applyPaper(): void;
     /** 新书：没有年月留下的痕迹，只有纸本身一点起伏。 */
     ageLeaf(leaf: any): void;

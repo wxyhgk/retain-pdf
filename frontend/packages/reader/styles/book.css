@@ -94,6 +94,61 @@
   gap: 2px;
 }
 
+/* 换纸：四张小样，颜色照各种纸在书上的样子（不跟皮肤）。 */
+.reader-book-paper {
+  position: relative;
+  display: inline-flex;
+}
+
+.reader-book-paper-panel {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  padding: 6px;
+  /* 不用 transform：浮层的入场动画占着它。 */
+  translate: -50%;
+  --seg-border-width: 0;
+  --seg-shadow: none;
+  --seg-active-bg: transparent;
+  --seg-active-fg: var(--ink);
+}
+
+.reader-book-paper-panel .ui-segmented-option {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 54px;
+  height: auto;
+  padding: 8px 0 6px;
+}
+
+/* 选中的那张描一圈墨线，不垫黑块：垫了就盖过纸本身的颜色。 */
+.reader-book-paper-panel [aria-checked="true"] .reader-book-paper-swatch {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.reader-book-paper-swatch {
+  width: 30px;
+  height: 40px;
+  background: #f1ede4;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 5px -1px rgb(0 0 0 / 0.24);
+}
+
+.reader-book-paper-swatch[data-paper="bright"] {
+  background: #fbfcfe;
+}
+
+.reader-book-paper-swatch[data-paper="antique"] {
+  background: #ecdfc8;
+}
+
+.reader-book-paper-swatch[data-paper="coated"] {
+  background: linear-gradient(118deg, #eceef1 34%, #fff 46%, #fff 54%, #e6e9ed 68%);
+}
+
 /* 窄：那排笔单独一条，浮在底栏上面。 */
 @container reader-stage (max-width: 600px) {
   .reader-bottombar[data-reader-book-open] .reader-bottombar-center {
@@ -108,6 +163,11 @@
     padding: 0 10px;
     border-radius: var(--ui-radius-pill, 999px);
     transform: translateX(-50%);
+  }
+
+  /* 小面板对着整排居中：按钮在最右边，对着它就伸出屏幕了。 */
+  .reader-book-paper {
+    position: static;
   }
 }
 

@@ -45,6 +45,8 @@ export type BookStageOptions = {
   background: string;
   /** 上下让出多少（浮着的两条栏）。 */
   room: { top: number; bottom: number };
+  /** 哪种纸（folio/paper.js 的名字）。 */
+  paper: string;
   /** 不要动画（系统「减弱动态效果」）。 */
   still?: boolean;
   /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
@@ -127,7 +129,7 @@ export class BookStage {
     this.marksOf = null;
     this.wanted = new Map<number, { priority: number; height: number }>();
     this.meta = { rtl: false };
-    this.paperRes = resolvePaper({ type: "wove" });
+    this.paperRes = resolvePaper({ type: options.paper });
 
     // 第 1 页单独在右边，然后 2-3、4-5……（和双页的「封面单独」一样）。
     const d = (this.d = bookDims(options.numPages, options.aspect, this.paperRes.calRel, 1));
@@ -357,6 +359,15 @@ export class BookStage {
   }
 
   // ------------------------------------------------------------------ 纸
+  /** 换一种纸：颜色、反光、翻起来的软硬马上变，纤维等贴图下载好；书的厚度下次打开再按新纸算（和 Folio 一样）。 */
+  setPaper(type: string) {
+    if (this.paperRes.type === type) return;
+    this.paperRes = resolvePaper({ type });
+    this.applyPaper();
+    for (const leaf of this.leafOf.values()) this.ageLeaf(leaf);
+    this.invalidate();
+  }
+
   applyPaper() {
     const r = this.paperRes;
     const { Wp: W, Hp: H, leaves } = this.d;

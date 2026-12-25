@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
+import { DEFAULT_BOOK_PAPER, type ReaderBookPaper } from "../shared/state/reader-book-paper.js";
 import { loadReaderViewState, saveReaderViewState } from "../shared/state/reader-view-state.js";
 import { spreadRowOf } from "../shared/state/reader-spread.js";
 import { useBookHistory } from "./use-book-history.js";
@@ -39,6 +40,13 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const [wanted, setWanted] = useState(() => loadReaderViewState(persistenceKey)?.book === true);
   useEffect(() => setWanted(loadReaderViewState(persistenceKey)?.book === true), [persistenceKey]);
   const on = wanted && available;
+  /** 哪种纸，按书记住。 */
+  const [paper, choosePaper] = useState<ReaderBookPaper>(() => loadReaderViewState(persistenceKey)?.bookPaper ?? DEFAULT_BOOK_PAPER);
+  useEffect(() => choosePaper(loadReaderViewState(persistenceKey)?.bookPaper ?? DEFAULT_BOOK_PAPER), [persistenceKey]);
+  const setPaper = useCallback((next: ReaderBookPaper) => {
+    saveReaderViewState(persistenceKey, { bookPaper: next });
+    choosePaper(next);
+  }, [persistenceKey]);
 
   const [page, setPage] = useState(currentPage);
   /** 书现在翻在哪（刚报的，不等重画）。 */
@@ -121,8 +129,8 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   }, [on, own, pane, loadTranslatedPdf]);
 
   return useMemo(
-    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
-    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, history, handle, setOn, toggle, toggleLamp, onPage],
+    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
+    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage],
   );
 }
 

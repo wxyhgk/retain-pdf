@@ -1,4 +1,4 @@
-// 「书本」开着时底栏中间的撤销、重做；书桌上摆不下的时候（手机、竖着的平板）笔、便签和台灯的开关也立在这里。
+// 「书本」开着时底栏中间的撤销、重做、换纸；书桌上摆不下的时候（手机、竖着的平板）笔、便签和台灯的开关也立在这里。
 // 笔是同一套（components/react-pdf/InkTools）：荧光笔顺着字划就是一条高亮（和选字后点「高亮」存在一处），空白处是随手画。
 import type { ReactElement } from "react";
 import { LampDesk, Redo2, StickyNote, Undo2 } from "lucide-react";
@@ -6,12 +6,14 @@ import { Button } from "@retainpdf/ui";
 
 import { BAR_ICON } from "../components/react-pdf/bar-icon.js";
 import { InkToolRow } from "../components/react-pdf/InkTools.js";
+import { BookPaper } from "./BookPaper.js";
 import { useBookTools } from "./use-book-tools.js";
+import type { ReaderBookPaper } from "../shared/state/reader-book-paper.js";
 import type { BookHistory } from "./use-book-history.js";
 
 const TITLES = { highlighter: "荧光笔：顺着字划就是高亮，空白处随手画", eraser: "橡皮：擦笔迹和高亮（写了批注的高亮不擦）" };
 
-export function BookTray({ history, desk, lit, onLamp, sheet, onSheet }: {
+export function BookTray({ history, desk, lit, onLamp, sheet, onSheet, paper, onPaper }: {
   history: BookHistory;
   desk: boolean;
   lit: boolean;
@@ -19,6 +21,8 @@ export function BookTray({ history, desk, lit, onLamp, sheet, onSheet }: {
   /** 手里拿着一张要贴的便签。 */
   sheet: boolean;
   onSheet: (sheet: boolean) => void;
+  paper: ReaderBookPaper;
+  onPaper: (paper: ReaderBookPaper) => void;
 }): ReactElement | null {
   const { ink, notes } = useBookTools();
   if (!ink) return null;
@@ -41,6 +45,7 @@ export function BookTray({ history, desk, lit, onLamp, sheet, onSheet }: {
           <LampDesk {...BAR_ICON} aria-hidden />
         </Button>
       )}
+      <BookPaper paper={paper} onPaper={onPaper} />
     </div>
   );
 }
