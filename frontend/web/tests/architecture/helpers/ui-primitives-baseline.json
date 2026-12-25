@@ -96,10 +96,10 @@
       "input": 2
     },
     "src/features/collections/ui/CollectionsFolderView.tsx": {
-      "button": 2
+      "button": 1
     },
     "src/features/collections/ui/CollectionsGridView.tsx": {
-      "button": 4
+      "button": 2
     },
     "src/features/credentials/ui/HiddenCredentialInputs.tsx": {
       "input": 2

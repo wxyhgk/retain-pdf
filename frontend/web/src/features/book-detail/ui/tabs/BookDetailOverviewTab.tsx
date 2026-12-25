@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
 import {
   AddedAtIcon,
+  BookmarkIcon,
   CaretRightIcon,
   EditIcon,
   FailedIcon,
@@ -22,7 +23,6 @@ import {
   LoadingIcon,
   NotYetIcon,
   PagesIcon,
-  ReadDoneIcon,
   SizeIcon,
   StackIcon,
   WarnIcon,
@@ -194,7 +194,7 @@ export function BookDetailOverviewTab({
         </dl>
 
         <Row icon={StackIcon} label="合集">{collectionsSlot}</Row>
-        <Row icon={ReadDoneIcon} label="阅读状态">{readingSlot}</Row>
+        <Row icon={BookmarkIcon} label="阅读状态">{readingSlot}</Row>
       </section>
 
       {versionsSlot}

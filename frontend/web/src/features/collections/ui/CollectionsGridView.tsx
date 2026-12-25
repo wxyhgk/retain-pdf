@@ -4,7 +4,7 @@ import { EmptyState } from "@/ui/icons/EmptyState.jsx";
 import type { LibraryCardItem } from "@/platform/contracts/library-payloads.js";
 import { FolderCoverStack } from "./FolderCoverStack.jsx";
 import type { CollectionRecord } from "../domain/controller.js";
-import { AppSettingsIcon } from "@retainpdf/icons";
+import { AppSettingsIcon, ITEM_ICON, PlusIcon } from "@retainpdf/icons";
 
 type CollectionsGridViewProps = {
   collections: CollectionRecord[];
@@ -30,28 +30,16 @@ export function CollectionsGridView({
   return (
     <section id="categories-view" className="library-view categories-view collections-view" aria-label="合集" data-collections-view="true">
       <div className="categories-head collections-head">
-        <button
-          id="categories-create-btn"
-          type="button"
-          className="app-button"
-          onClick={onCreate}
-        >
-          新建合集
-        </button>
+        <Button id="categories-create-btn" variant="secondary" size="sm" onClick={onCreate}>
+          <PlusIcon {...ITEM_ICON} aria-hidden="true" />新建合集
+        </Button>
       </div>
       {loading ? (
         <div className="events-empty">正在加载合集…</div>
       ) : error ? (
         <div className="events-empty">
           <p>{error}</p>
-          <button
-            type="button"
-            className="app-button secondary"
-            style={{ marginTop: 12 }}
-            onClick={onRetry}
-          >
-            重试
-          </button>
+          <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>重试</Button>
         </div>
       ) : collections.length === 0 ? (
         <EmptyState

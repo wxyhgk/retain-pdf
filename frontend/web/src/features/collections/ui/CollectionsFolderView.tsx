@@ -1,4 +1,5 @@
 // 文件夹展开后的详情视图:返回按钮 + 标题 + loading/error/empty/书目网格。
+import { Button } from "@retainpdf/ui";
 import { EmptyState } from "@/ui/icons/EmptyState.jsx";
 import { BookCard, buildDefaultBookCardActions } from "@/features/library/index.js";
 import type { LibraryCardItem } from "@/platform/contracts/library-payloads.js";
@@ -41,14 +42,7 @@ export function CollectionsFolderView({
       ) : error ? (
         <div className="events-empty">
           <p>{error}</p>
-          <button
-            type="button"
-            className="app-button secondary"
-            style={{ marginTop: 12 }}
-            onClick={onRetry}
-          >
-            重试
-          </button>
+          <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>重试</Button>
         </div>
       ) : items.length === 0 ? (
         <EmptyState
