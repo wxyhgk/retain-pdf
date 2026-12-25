@@ -2,14 +2,15 @@ import { type ReactElement } from "react";
 import type { ReaderExtension } from "../../extensions/types.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
 export type ReaderBarPlace = "side" | "bottom" | "compare";
-/** 底栏放不下时工具分两处（ReaderZoomHud）：画笔留在栏上（"bar"），别的进「更多」（"more"，一行一个、写名字）。null：都在栏上。 */
+/** 工具分两处画：留在栏上的（"bar"：底栏的画笔、右上角的提问），别的进「更多」（"more"，一行一个、写名字）。
+ * 底栏放不下时（ReaderZoomHud）、右上角（ReaderCornerMenu）用。null：都在栏上。 */
 export declare const ReaderBarPart: import("react").Context<{
     part: "bar" | "more";
     close?: () => void;
 }>;
 export declare function ReaderBarTools({ place, active, extensions: registered, without, only, off, }: {
     place: ReaderBarPlace;
-    /** 开着哪个面板（右缘竖条的面板按钮按下）。 */
+    /** 开着哪个面板（它的按钮按下）。 */
     active?: ReaderAssistantPanel | null;
     extensions?: readonly ReaderExtension[];
     /** 这里不画的几颗（按钮的 key）：「书本」开着时画笔在中间那排，不放两份。 */

@@ -5,7 +5,7 @@ export type Box = {
     bottom: number;
 };
 export declare const CARD_GAP = 12;
-/** room 是能放的地方（顶上、底下的条和右边的竖条已经让开）；page 是出处那一页，source 是出处那一处，都是屏幕坐标。 */
+/** room 是能放的地方（顶上、底下的条和右边的尺子已经让开）；page 是出处那一页，source 是出处那一处，都是屏幕坐标。 */
 export declare function placeCard({ room, page, source, width, height }: {
     room: Box;
     page: Box | null;

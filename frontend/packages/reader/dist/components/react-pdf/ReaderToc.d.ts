@@ -1,5 +1,8 @@
 import { type ReactElement } from "react";
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
+import { type ReaderTocChapter } from "../../shared/content/reader-toc.js";
+/** 这本书的章和节：有 PDF 书签按书签，没有按认出的标题。 */
+export declare function useReaderChapters(bookmarks: readonly PdfOutlineNode[]): ReaderTocChapter[];
 export declare function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned, docked, onPinChange }: {
     /** PDF 自带的书签（有就按它列）。 */
     bookmarks: readonly PdfOutlineNode[];
