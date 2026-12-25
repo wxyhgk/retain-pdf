@@ -161,6 +161,9 @@ test("设置「总用量」后端很慢：再打开先显示上一次的数字�
   rootA.render(React.createElement(UsageSettingsPanel, { load }));
   rootB.render(React.createElement(UsageSettingsPanel, { load }));
   await waitFor(() => /正在读取用量/.test(host.textContent), "第一次显示正在读取");
+  // 请求在 effect 里发，比显示晚一点；等到第一个，再留一会儿看有没有第二个。
+  await waitFor(() => /正在读取用量/.test(extra.textContent) && calls > 0, "第一次发出请求");
+  await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(calls, 1, "同一份正在读，不发第二个请求");
   pending.shift()(first);
   await waitFor(() => /计入 29 个任务/.test(host.textContent), "读好显示");

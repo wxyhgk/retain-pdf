@@ -31,4 +31,4 @@ xcodebuild test -project frontend/ios/RetainPDF.xcodeproj -scheme RetainPDF \
   -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M4)'
 ```
 
-界面测试在 CI 上不跑（要编整个后端）。改了界面，手机、平板各跑一遍，再看看测试结果里的截图：按钮颜色、边距这些测试看不出来。
+界面测试在 CI 上不跑（要编整个后端）。改了界面，手机、平板各跑一遍（一台跑完再跑另一台，它们共用一台「电脑」，同时跑会互相打架），再看看测试结果里的截图：按钮颜色、边距这些测试看不出来。

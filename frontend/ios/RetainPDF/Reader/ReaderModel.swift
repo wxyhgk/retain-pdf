@@ -39,7 +39,7 @@ final class ReaderModel {
     var mode: Mode { didSet { remember() } }
     var wide = true
     var shown: Mode { mode == .compare && !wide ? .translated : mode }
-    var writing: NoteDraft?
+    var writing: Writing?
     private(set) var page: Int
     @ObservationIgnored private(set) var position: LocalShelf.Position
     @ObservationIgnored private var views: [Pane: Weak] = [:]
@@ -109,7 +109,8 @@ final class ReaderModel {
         // 对照时另一栏是跟着动的，它报的位置不算。
         guard byHand || shown != .compare || view.pane == .source else { return }
         self.position = position
-        if page != position.page { page = position.page }
+        let number = view.atEnd ? pageCount : position.page
+        if page != number { page = number }
         if byHand, shown == .compare { for (pane, other) in views where pane != view.pane { other.view?.go(to: position) } }
         remember()
     }
@@ -169,9 +170,9 @@ final class ReaderModel {
         changed()
     }
 
-    func write(_ entry: Annotation) { writing = NoteDraft(entry, in: notes) }
+    func write(_ entry: Annotation) { writing = Writing(NoteDraft(entry, in: notes)) }
 
-    func jotHere() { writing = NoteDraft(pane: shown.panes[0], page: page, versionID: versionID) }
+    func jotHere() { writing = Writing(NoteDraft(pane: shown.panes[0], page: page, versionID: versionID)) }
 
     func changed() { app.sync(notes) }
 
