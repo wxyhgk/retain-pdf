@@ -1,4 +1,4 @@
-import { R as p, a as r } from "./ReaderApp-Dby6Hu5a.js";
+import { R as p, a as r } from "./ReaderApp-C-w8vL2C.js";
 const e = "0.1.0-cut";
 export {
   e as READER_PACKAGE_VERSION,

@@ -1,7 +1,7 @@
 // 白板底下那条：工具、三种颜色、撤销和看全部。栏窄时一组一组往下折。
 import { memo, type ReactElement, type ReactNode } from "react";
 import {
-  ArrowIcon, BAR_ICON, CropIcon, DownloadIcon, EllipseIcon, EraserIcon, FitIcon, FormulaIcon, InkIcon, PanIcon, RectIcon, RedoIcon, SelectIcon, TextIcon, UndoIcon,
+  ArrowIcon, BAR_ICON, CropIcon, DownloadIcon, EllipseIcon, EraserIcon, FitIcon, SumIcon, InkIcon, PanIcon, RectIcon, RedoIcon, SelectIcon, TextIcon, UndoIcon,
   type Icon,
 } from "@retainpdf/icons";
 import { IconButton } from "@retainpdf/ui";
@@ -49,7 +49,7 @@ export const BoardToolbar = memo(function BoardToolbar({ tool, ink, canUndo, can
         {TOOLS.map(({ tool: name, label, Icon }) => (
           <IconButton key={name} label={label} aria-pressed={tool === name} onClick={() => onTool(name)}><Icon {...BAR_ICON} aria-hidden /></IconButton>
         ))}
-        <IconButton label="公式" onClick={onFormula}><FormulaIcon {...BAR_ICON} aria-hidden /></IconButton>
+        <IconButton label="公式" onClick={onFormula}><SumIcon {...BAR_ICON} aria-hidden /></IconButton>
         {crop ? <IconButton label={crop.why ? `从书上截一块（${crop.why}）` : "从书上截一块"} disabled={Boolean(crop.why)} onClick={crop.onCrop}><CropIcon {...BAR_ICON} aria-hidden /></IconButton> : null}
       </Group>
       <Group label="颜色">

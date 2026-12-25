@@ -1,20 +1,11 @@
 // BookCard 封面区：封面图 / PDF 占位、状态徽标、处理中 loading 与底部进度条。
 // 从 BookCard.tsx 机械拆出，DOM/class 不变。
 
-import type * as React from "react";
 import { cn } from "@retainpdf/ui/lib/utils";
 import { BadgeIcon } from "../../display/library-card-badge-icon.jsx";
 import { BookCardProcessingOverlay } from "../../display/BookCardProcessingOverlay.jsx";
 import type { LibraryCardBadge } from "../../../domain/types.js";
-
-function IconFile(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" width="34" height="34" {...props}>
-      <path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
-      <path d="M14 3v4h4" />
-    </svg>
-  );
-}
+import { COVER_ICON, PageIcon } from "@retainpdf/icons";
 
 export function BookCardCover({
   coverUrl,
@@ -35,8 +26,8 @@ export function BookCardCover({
         <div className="book-cover-placeholder relative flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-muted/60 to-background text-muted-foreground/50">
           {/* 装饰位钩子：无封面书的占位图（装饰包 ornaments.cover-placeholder） */}
           <span className="theme-ornament" data-ornament="cover-placeholder" aria-hidden="true" />
-          <IconFile aria-hidden="true" />
-          <span className="text-[10px] text-muted-foreground/60">PDF</span>
+          <PageIcon {...COVER_ICON} aria-hidden="true" />
+          <span className="text-(length:--ui-text-2xs) text-muted-foreground/60">PDF</span>
         </div>
       )}
 
@@ -48,7 +39,7 @@ export function BookCardCover({
         <div className="pointer-events-none absolute right-2 top-2 z-10 max-w-[none]">
           <span
             className={cn(
-              "book-card-status-badge inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 text-[10px] font-medium leading-none shadow-sm",
+              "book-card-status-badge inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 font-medium leading-none",
               badge.cls,
             )}
             data-badge-label={badge.label}

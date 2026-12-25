@@ -18,3 +18,8 @@ export declare const CARET_ICON: {
     readonly size: 12;
     readonly strokeWidth: 1.75;
 };
+/** 空封面、空合集这种大的：线宽跟着放大会显粗，单独收细，画出来和 16 的差不多粗。 */
+export declare const COVER_ICON: {
+    readonly size: 34;
+    readonly strokeWidth: 1.25;
+};

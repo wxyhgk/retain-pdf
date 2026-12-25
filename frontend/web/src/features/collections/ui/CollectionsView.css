@@ -5,9 +5,7 @@
  * @owns categories, category
  * @uses library-view */
 
-/* library-view 已有 order:1(见文件靠前的 app-shell-header 附近定义)——
-   categories-view / favorites-view 用同样的 order,三者互斥渲染(tab 切换),
-   不会同时出现,不需要再手动错开。 */
+/* library-view 已有 order:1，categories-view 用同样的 order：两者互斥渲染（tab 切换），不用错开。 */
 @utility categories-view {
   width: min(1120px, 100%);
   flex: 1 1 auto;
@@ -15,7 +13,7 @@
   order: 1;
   overflow-y: auto;
   scrollbar-width: none;
-  padding-bottom: 116px;
+  padding-bottom: var(--bottombar-clearance);
 
   &::-webkit-scrollbar {
     width: 0;
@@ -35,17 +33,17 @@
 @utility categories-head {
   display: flex;
   justify-content: flex-end;
-  padding: 4px 0 18px;
+  padding: 4px 0 16px;
 }
 
 @utility categories-folder-head {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 4px 0 18px;
+  gap: 12px;
+  padding: 4px 0 16px;
 
   & h2 {
-    font-size: 18px;
+    font-size: var(--ui-text-lg, 16px);
     font-weight: 700;
     color: var(--ink);
     margin: 0;
@@ -96,7 +94,7 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
   line-height: 1.3;
   color: var(--ink);
@@ -120,7 +118,7 @@
   border: var(--shape-edge-width, 1px) solid var(--shape-edge-color, var(--line));
   border-radius: var(--collection-card-manage-radius, var(--shape-radius-control, 10px));
   background: color-mix(in srgb, var(--paper) 94%, transparent);
-  box-shadow: var(--collection-card-manage-shadow, var(--shape-shadow-sm, 0 1px 4px color-mix(in srgb, var(--ink) 14%, transparent)));
+  box-shadow: var(--collection-card-manage-shadow, var(--shape-shadow-sm, var(--ui-shadow-sm)));
   color: var(--ink);
   cursor: pointer;
   opacity: 0;
@@ -162,13 +160,13 @@
       color-mix(in srgb, var(--bg) 70%, var(--paper)),
       color-mix(in srgb, var(--line) 55%, var(--bg))
     );
-  box-shadow: var(--collection-card-shadow, var(--shape-shadow-md, 0 10px 24px color-mix(in srgb, var(--ink) 8%, transparent)));
+  box-shadow: var(--collection-card-shadow, var(--shape-shadow-md, var(--ui-shadow-md)));
   transition: transform var(--ui-motion-base, 160ms) ease, box-shadow var(--ui-motion-base, 160ms) ease, border-color var(--ui-motion-base, 160ms) ease;
 
   .category-card-open:hover & {
     transform: translateY(-2px);
     border-color: var(--collection-card-hover-border-color, var(--shape-edge-color, color-mix(in srgb, var(--accent) 22%, var(--line))));
-    box-shadow: var(--collection-card-hover-shadow, var(--shape-shadow-md, 0 14px 30px color-mix(in srgb, var(--ink) 12%, transparent)));
+    box-shadow: var(--collection-card-hover-shadow, var(--shape-shadow-md, var(--ui-shadow-lg)));
   }
 }
 
@@ -179,7 +177,7 @@
   border-radius: var(--ui-radius-md, 10px);
   overflow: hidden;
   background: var(--paper);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: var(--ui-shadow-md);
   transform-origin: center bottom;
   display: grid;
   place-items: center;
@@ -223,6 +221,6 @@
   }
 
   & span {
-    font-size: 10.5px;
+    font-size: var(--ui-text-xs, 11px);
   }
 }

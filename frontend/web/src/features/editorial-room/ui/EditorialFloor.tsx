@@ -3,7 +3,7 @@
 // 每个工位显示：在不在忙、手上是哪一页、一句现在在做什么。
 
 import type { ReactNode } from "react";
-import { Archive, ClipboardList, PencilLine } from "lucide-react";
+import { ArchiveIcon, ClipboardIcon, InkIcon } from "@retainpdf/icons";
 
 import { genreText } from "../domain/narration.js";
 import { stationPages, waitingPages, type PageCard, type RoomState } from "../domain/room-state.js";
@@ -68,7 +68,7 @@ function DispatchBoard({ waiting }: { waiting: PageCard[] }) {
   const shown = waiting.slice(0, 6);
   return (
     <span className="editorial-room-kanban">
-      <ClipboardList aria-hidden="true" />
+      <ClipboardIcon aria-hidden="true" />
       <span className="editorial-room-kanban-tiles">
         {shown.map((card) => (
           <span key={card.page} className="editorial-room-kanban-tile">{card.label}</span>
@@ -174,7 +174,7 @@ export function EditorialFloor({ state }: { state: RoomState }) {
             : "等问题单"
         }
         sheet={reviser}
-        visual={<Machine icon={<PencilLine aria-hidden="true" />} busy={!!reviser && running} />}
+        visual={<Machine icon={<InkIcon aria-hidden="true" />} busy={!!reviser && running} />}
       />
       <Station
         id="archive"
@@ -185,7 +185,7 @@ export function EditorialFloor({ state }: { state: RoomState }) {
         note={`定稿 ${done.length} / ${state.pages.length || 0} 页`}
         visual={
           <span className="editorial-room-shelf">
-            <Archive aria-hidden="true" />
+            <ArchiveIcon aria-hidden="true" />
             <span className="editorial-room-shelf-pages">
               {done.map((card) => (
                 <span key={card.page} className={`editorial-room-shelf-page${card.fallback ? " has-fallback" : ""}`} title={`第 ${card.label} 页`} />

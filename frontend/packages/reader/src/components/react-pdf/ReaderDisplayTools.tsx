@@ -2,7 +2,7 @@
 // 平时一排图标；栏上放不下、进了「更多」时一行一个写名字，灰着的写原因。
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { BAR_ICON, BookIcon, DocDarkIcon, SpreadIcon, ZoomInIcon, ZoomOutIcon } from "@retainpdf/icons";
+import { BAR_ICON, BookIcon, DocDarkIcon, SpreadIcon, PlusIcon, ZoomOutIcon } from "@retainpdf/icons";
 
 import {
   readerViewportWidth,
@@ -126,7 +126,7 @@ export function ReaderZoomKeys({ mode = "compare", ...props }: {
         disabled={!canZoomIn}
         onClick={() => (book ? book.onZoom(1) : onZoomChange(stepReaderZoom(userZoom, 1)))}
       >
-        <ZoomInIcon {...BAR_ICON} aria-hidden />
+        <PlusIcon {...BAR_ICON} aria-hidden />
       </Button>
     </div>
   );

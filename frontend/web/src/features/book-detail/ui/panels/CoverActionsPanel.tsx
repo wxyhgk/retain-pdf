@@ -3,9 +3,8 @@
 // 书名 / 作者只在这里展示一次，概览不再重复。
 
 import { Button } from "@retainpdf/ui";
-import { IconCompare, IconEye } from "./ui.jsx";
 import { BookCardProcessingOverlay } from "@/features/library/index.js";
-import { Check, Copy, Hash, UserRound } from "lucide-react";
+import { CompareIcon, CopyIcon, DoneIcon, LookIcon, NumberIcon, PersonIcon } from "@retainpdf/icons";
 import { useState, type ReactNode } from "react";
 
 type CoverActionsPanelProps = {
@@ -82,7 +81,7 @@ export function CoverActionsPanel({
         {coverUrl ? null : (
           <div className="flex flex-col items-center gap-2 text-muted-foreground/60">
             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-paper/80 shadow-sm">
-              <IconEye className="h-6 w-6" />
+              <LookIcon className="h-6 w-6" />
             </span>
             <span className="text-xs tracking-wide">无封面</span>
           </div>
@@ -93,11 +92,11 @@ export function CoverActionsPanel({
         {/* 书名前不放图标：h3 是 -webkit-box 两行截断，图标会被挤成单独一行，孤零零悬在书名上方。 */}
         <h3 title={title ?? undefined}>{title || "未命名文档"}</h3>
         <p title={`${authorText}${year ? ` · ${year}` : ""}`}>
-          <UserRound aria-hidden="true" />
+          <PersonIcon aria-hidden="true" />
           <span>{authorText}{year ? ` · ${year}` : ""}</span>
         </p>
         <p title={displayJobId ? `任务 ID：${displayJobId}` : "任务 ID 读取中"}>
-          <Hash aria-hidden="true" />
+          <NumberIcon aria-hidden="true" />
           <span>{displayJobId || "任务 ID 读取中"}</span>
           {displayJobId ? (
             <button
@@ -109,8 +108,8 @@ export function CoverActionsPanel({
               aria-label={jobIdCopied ? "已复制" : "复制任务 ID"}
             >
               {jobIdCopied
-                ? <Check aria-hidden="true" className="h-3 w-3" />
-                : <Copy aria-hidden="true" className="h-3 w-3" />}
+                ? <DoneIcon aria-hidden="true" className="h-3 w-3" />
+                : <CopyIcon aria-hidden="true" className="h-3 w-3" />}
             </button>
           ) : null}
         </p>
@@ -125,8 +124,8 @@ export function CoverActionsPanel({
             aria-label={readerActionLabel}
           >
             {compareReading
-              ? <IconCompare />
-              : <IconEye />}
+              ? <CompareIcon />
+              : <LookIcon />}
             {readerActionLabel}
           </Button>
         ) : null}
@@ -137,7 +136,7 @@ export function CoverActionsPanel({
           disabled={Boolean(busy) || !documentId}
           onClick={onReadSource}
         >
-          <IconEye />
+          <LookIcon />
           查看原版
         </Button>
       </div>

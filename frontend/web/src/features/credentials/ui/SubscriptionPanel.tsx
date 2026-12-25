@@ -3,7 +3,7 @@
 //
 // 邀请码只在这个输入框和那一次请求里，交出去就清空，不记到本机。
 import { useState } from "react";
-import { LoaderCircle, Ticket, Unlink } from "lucide-react";
+import { InviteIcon, LoadingIcon, UnbindIcon } from "@retainpdf/icons";
 import { Button, Input } from "@retainpdf/ui";
 import { hasActivePeriod, needsInvite, planLabel, subscriptionProblemText } from "../domain/subscription.js";
 import { FieldLabel } from "./FieldLabel.jsx";
@@ -44,7 +44,7 @@ export function SubscriptionPanel() {
         onSubmit={(event) => { event.preventDefault(); void submit(); }}
       >
         <label>
-          <FieldLabel icon={<Ticket />}>邀请码</FieldLabel>
+          <FieldLabel icon={<InviteIcon />}>邀请码</FieldLabel>
           <Input
             id="subscription-invite-code"
             type="text"
@@ -57,7 +57,7 @@ export function SubscriptionPanel() {
           />
         </label>
         <Button id="subscription-activate" type="submit" variant="primary" disabled={Boolean(busy) || !invite.trim()}>
-          {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+          {busy ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : null}
           {busy ? "激活中…" : "激活"}
         </Button>
         {problem ? <p className="credential-subscription-problem" role="alert">{problem}</p> : null}
@@ -87,7 +87,7 @@ export function SubscriptionPanel() {
       {account && !active ? <p className="credential-subscription-note" role="status">订阅已到期。</p> : null}
       {problem ? <p className="credential-subscription-problem" role="alert">{problem}</p> : null}
       <Button id="subscription-deactivate" variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => void subscription.deactivate()}>
-        {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Unlink aria-hidden="true" />}
+        {busy ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : <UnbindIcon aria-hidden="true" />}
         解绑这台设备
       </Button>
     </div>

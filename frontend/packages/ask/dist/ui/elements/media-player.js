@@ -3,7 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
 // RetainPDF 的改动（提示文字换中文）。
 import { useEffect, useRef, useState, } from "react";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { PauseIcon, PlayIcon } from "@retainpdf/icons";
 import { flushSync } from "react-dom";
 import { cn } from "../lib/utils.js";
 import { field, inkButton, mono, paper } from "./surfaces.js";

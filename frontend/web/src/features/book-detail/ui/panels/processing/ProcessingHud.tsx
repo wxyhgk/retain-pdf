@@ -6,28 +6,28 @@
 import { BrandLogo } from "@/ui/icons/BrandLogo.jsx";
 import type { CSSProperties } from "react";
 import {
-  Check,
-  CircleDollarSign,
-  Coins,
-  Languages,
-  LoaderCircle,
-  Pause,
-  Recycle,
-  Timer,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+  CloseIcon,
+  CostIcon,
+  DoneIcon,
+  LoadingIcon,
+  PauseIcon,
+  ReuseIcon,
+  SumIcon,
+  TimerIcon,
+  TranslatedIcon,
+  WarnIcon,
+} from "@retainpdf/icons";
 
 import type { ProcessingHudModel } from "../../tabs/processing-hud-model.js";
 import type { ProcessingHeaderTone } from "./ProcessingHeader.jsx";
 
 function ToneIcon({ tone }: { tone: ProcessingHeaderTone }) {
-  if (tone === "active") return <LoaderCircle className="animate-spin" aria-hidden="true" />;
-  if (tone === "done") return <Check aria-hidden="true" />;
-  if (tone === "warn") return <TriangleAlert aria-hidden="true" />;
-  if (tone === "failed") return <X aria-hidden="true" />;
-  if (tone === "stopped") return <Pause aria-hidden="true" />;
-  return <Languages aria-hidden="true" />;
+  if (tone === "active") return <LoadingIcon className="animate-spin" aria-hidden="true" />;
+  if (tone === "done") return <DoneIcon aria-hidden="true" />;
+  if (tone === "warn") return <WarnIcon aria-hidden="true" />;
+  if (tone === "failed") return <CloseIcon aria-hidden="true" />;
+  if (tone === "stopped") return <PauseIcon aria-hidden="true" />;
+  return <TranslatedIcon aria-hidden="true" />;
 }
 
 const RING = 2 * Math.PI * 15;
@@ -66,14 +66,14 @@ export function ProcessingHud({
 
       {ocrReuse && !bootstrapping ? (
         <span className="book-detail-hud-item" data-ocr-reuse="true" title="复用已有 OCR">
-          <Recycle aria-hidden="true" />
+          <ReuseIcon aria-hidden="true" />
           <span className="sr-only">复用已有 OCR</span>
         </span>
       ) : null}
 
       {time && !bootstrapping ? (
         <span className="book-detail-hud-item" title={time.title} data-hud="time">
-          <Timer aria-hidden="true" />
+          <TimerIcon aria-hidden="true" />
           <span className="sr-only">{time.title}</span>
           <span className="book-detail-hud-num" aria-hidden="true">{time.text}</span>
         </span>
@@ -90,7 +90,7 @@ export function ProcessingHud({
 
       {tokens && !bootstrapping ? (
         <span className="book-detail-hud-item" title={tokens.title} data-hud="tokens">
-          <Coins aria-hidden="true" />
+          <SumIcon aria-hidden="true" />
           <span className="sr-only">{tokens.title}</span>
           <span className="book-detail-hud-num" aria-hidden="true">{tokens.text}</span>
         </span>
@@ -98,7 +98,7 @@ export function ProcessingHud({
 
       {model.cost && !bootstrapping ? (
         <span className="book-detail-hud-item" title={model.cost.title} data-hud="cost">
-          <CircleDollarSign aria-hidden="true" />
+          <CostIcon aria-hidden="true" />
           <span className="sr-only">{model.cost.title}</span>
           <span className="book-detail-hud-num" aria-hidden="true">{model.cost.text}</span>
         </span>

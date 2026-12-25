@@ -1,14 +1,14 @@
 import { useCallback, useState } from "react";
 import {
-  Columns2,
-  FileDown,
-  FileType2,
-  Languages,
-  LoaderCircle,
-  PackageOpen,
-  Settings2,
-  SquareM,
-} from "lucide-react";
+  BundleIcon,
+  CompareIcon,
+  LoadingIcon,
+  MarkdownIcon,
+  SettingsIcon,
+  SourceIcon,
+  TranslatedIcon,
+  WordIcon,
+} from "@retainpdf/icons";
 
 import { Button, IconButton } from "@retainpdf/ui";
 import {
@@ -43,17 +43,17 @@ import {
 } from "../../domain/word-export-settings.js";
 
 const DOWNLOADS = [
-  { id: "source", label: "原始 PDF", short: "原文", Icon: FileDown },
-  { id: "markdown", label: "Markdown", short: "MD", Icon: SquareM },
-  { id: "translated", label: "翻译 PDF", short: "译文", Icon: Languages },
-  { id: "comparison", label: "对照 PDF", short: "对照", Icon: Columns2 },
-  { id: "word", label: "Word 排版稿", short: "Word", Icon: FileType2 },
+  { id: "source", label: "原始 PDF", short: "原文", Icon: SourceIcon },
+  { id: "markdown", label: "Markdown", short: "MD", Icon: MarkdownIcon },
+  { id: "translated", label: "翻译 PDF", short: "译文", Icon: TranslatedIcon },
+  { id: "comparison", label: "对照 PDF", short: "对照", Icon: CompareIcon },
+  { id: "word", label: "Word 排版稿", short: "Word", Icon: WordIcon },
 ] satisfies Array<{
   id: ArtifactQuickDownloadId;
   label: string;
   /** 图标下面的两三个字：光有图标看不出哪个是哪个。 */
   short: string;
-  Icon: typeof FileDown;
+  Icon: typeof SourceIcon;
 }>;
 
 export function ArtifactQuickDownloads({
@@ -96,9 +96,9 @@ export function ArtifactQuickDownloads({
   return (
     <section className="book-detail-quick-downloads" aria-label="常用文件下载">
       <header>
-        <PackageOpen aria-hidden="true" />
+        <BundleIcon aria-hidden="true" />
         <span>文件下载</span>
-        {loading ? <LoaderCircle className="book-detail-quick-downloads-loader" aria-label="正在读取产物" /> : null}
+        {loading ? <LoadingIcon className="book-detail-quick-downloads-loader" aria-label="正在读取产物" /> : null}
         <IconButton
           id="book-detail-download-settings-btn"
           size="sm"
@@ -106,7 +106,7 @@ export function ArtifactQuickDownloads({
           className="book-detail-quick-downloads-settings"
           onClick={() => setSettingsOpen(true)}
         >
-          <Settings2 aria-hidden="true" />
+          <SettingsIcon aria-hidden="true" />
         </IconButton>
       </header>
       <TooltipProvider delayDuration={220}>
@@ -130,7 +130,7 @@ export function ArtifactQuickDownloads({
                       onClick={() => item && download(id, item)}
                     >
                       {downloading
-                        ? <LoaderCircle className="is-spinning" aria-hidden="true" />
+                        ? <LoadingIcon className="is-spinning" aria-hidden="true" />
                         : <Icon aria-hidden="true" />}
                       <span className="book-detail-quick-download-label" aria-hidden="true">{short}</span>
                     </button>

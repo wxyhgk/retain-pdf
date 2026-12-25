@@ -9,7 +9,7 @@ import {
   type ComponentProps,
   type RefObject,
 } from "react";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { PauseIcon, PlayIcon } from "@retainpdf/icons";
 import { flushSync } from "react-dom";
 import { cn } from "../lib/utils.js";
 import { field, inkButton, mono, paper } from "./surfaces.js";

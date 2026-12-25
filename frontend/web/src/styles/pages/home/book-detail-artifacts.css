@@ -39,7 +39,6 @@
 .book-detail-artifact-group-icon svg {
   width: 27px;
   height: 27px;
-  stroke-width: 1.5;
 }
 
 .book-detail-artifact-group-copy {
@@ -138,7 +137,6 @@
 .book-detail-artifact-item-icon svg {
   width: 22px;
   height: 22px;
-  stroke-width: 1.55;
 }
 
 .book-detail-artifact-item-copy {

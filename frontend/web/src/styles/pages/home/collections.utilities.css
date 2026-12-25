@@ -1,6 +1,5 @@
 /* 合集管理弹窗（从 components.utilities 拆出） */
 
-
 /* CollectionDialog(分类文件夹 新建/管理弹窗)——名称输入镜像
    professional-glossary-field 的字段样式(span 标题 + 12px 圆角输入),勾选
    清单是本项目第一处 checkbox 列表,没有现成样式可直接复用,新写一份和
@@ -20,7 +19,7 @@
     height: 42px;
     min-height: 42px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--ui-radius-md, 10px);
     background: var(--paper);
     color: var(--ink);
     padding: 0 12px;
@@ -29,12 +28,10 @@
   }
 }
 
-
 @utility collection-doc-picker {
   display: grid;
   gap: 8px;
 }
-
 
 @utility collection-doc-list {
   display: grid;
@@ -42,12 +39,11 @@
   max-height: 260px;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-md, 10px);
   padding: 4px;
   list-style: none;
   margin: 0;
 }
-
 
 @utility collection-doc-list-empty {
   padding: 24px 12px;
@@ -55,16 +51,15 @@
   font-size: var(--ui-text-md, 13px);
   color: var(--muted);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-md, 10px);
 }
-
 
 @utility collection-doc-item {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-sm, 6px);
   cursor: pointer;
   transition: background-color var(--ui-motion-fast, 120ms) ease;
 
@@ -84,7 +79,6 @@
   }
 }
 
-
 @utility collection-doc-title {
   min-width: 0;
   overflow: hidden;
@@ -94,20 +88,18 @@
   color: var(--ink);
 }
 
-
 @utility collection-manage-error {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--danger);
 }
-
 
 @utility collection-manage-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px 18px;
+  padding: 12px 20px 16px;
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 55%, var(--paper));
 }

@@ -107,7 +107,7 @@ export function LibraryFilterMenu({
           role="dialog"
           aria-label="筛选书库"
         >
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">处理状态</p>
+          <p className="mb-2 text-(length:--ui-text-xs) font-semibold uppercase tracking-wide text-muted-foreground">处理状态</p>
           <SegmentedControl
             size="sm"
             label="处理状态"

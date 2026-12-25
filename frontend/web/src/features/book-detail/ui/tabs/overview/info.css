@@ -48,7 +48,6 @@
 .book-detail-overview-facts [data-fact-icon] svg {
   width: 17px;
   height: 17px;
-  stroke-width: 1.8;
 }
 
 /* 每项一种颜色，取每套皮肤都有的语义色。翻译按状态：完成绿、在跑强调色、失败红、没翻灰。 */
@@ -193,7 +192,6 @@
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
-  stroke-width: 1.8;
 }
 
 .book-detail-overview-row-value {

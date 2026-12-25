@@ -3,7 +3,7 @@
 // DOM id "page-range-dialog" / "page-range-title" 为历史契约（测试与样式锚点），保留不改。
 
 import type { FormEvent } from "react";
-import { BookOpen, FileText, LayoutTemplate, Sparkles, SlidersHorizontal, Table, X } from "lucide-react";
+import { CloseIcon, DeepIcon, LayoutIcon, PagesIcon, SettingsIcon, TableIcon, TermsIcon } from "@retainpdf/icons";
 
 import { LegacyButton, Select } from "@retainpdf/ui";
 import { useStoreSnapshot } from "@/ui/hooks/use-store.js";
@@ -57,7 +57,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
       <div className="translation-options-head">
         <div>
           <h3 id="page-range-title">
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <SettingsIcon className="h-4 w-4" aria-hidden="true" />
             翻译选项
           </h3>
           <p id="page-range-limit-text">
@@ -74,7 +74,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
           aria-label="收起翻译选项"
           onClick={() => uploadViewStore.actions.closeTranslationOptions()}
         >
-          <X aria-hidden="true" />
+          <CloseIcon aria-hidden="true" />
         </LegacyButton>
       </div>
 
@@ -82,7 +82,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
         {/* 类名要单独写全：写成 `translation-options-range${…}` Tailwind 扫不出来，这条工具类就不生成（2026-11-22 修）。 */}
         <fieldset className={hidePageRange ? "translation-options-range hidden" : "translation-options-range"}>
           <legend>
-            <FileText className="h-4 w-4" aria-hidden="true" />
+            <PagesIcon className="h-4 w-4" aria-hidden="true" />
             页码范围
           </legend>
           <div>
@@ -120,7 +120,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
 
         <label className="translation-options-glossary" htmlFor="job-glossary-id">
           <span>
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
+            <TermsIcon className="h-4 w-4" aria-hidden="true" />
             术语表
           </span>
           <Select
@@ -143,7 +143,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
 
         <label className="translation-options-glossary" htmlFor="job-translation-quality">
           <span>
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <DeepIcon className="h-4 w-4" aria-hidden="true" />
             翻译质量
           </span>
           <Select
@@ -165,7 +165,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
 
         <label className="translation-options-glossary" htmlFor="job-render-engine">
           <span>
-            <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+            <LayoutIcon className="h-4 w-4" aria-hidden="true" />
             排版引擎
           </span>
           <Select
@@ -184,7 +184,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
 
         <label className="translation-options-glossary" htmlFor="job-table-translation">
           <span>
-            <Table className="h-4 w-4" aria-hidden="true" />
+            <TableIcon className="h-4 w-4" aria-hidden="true" />
             表格
           </span>
           <Select

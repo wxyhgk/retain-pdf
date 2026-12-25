@@ -3,7 +3,7 @@
 // RetainPDF 的改动（读屏的状态文字换中文）。
 
 import type { ComponentProps, ReactNode } from "react";
-import { CheckIcon, PauseIcon, RotateCcwIcon, XIcon } from "lucide-react";
+import { CloseIcon as XIcon, DoneIcon as CheckIcon, PauseIcon, RestartIcon as RotateCcwIcon } from "@retainpdf/icons";
 import { cn } from "../lib/utils.js";
 import { mono, paper } from "./surfaces.js";
 

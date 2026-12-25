@@ -1,7 +1,7 @@
 // 图标都在这里，按用途起名：换图形只改这一处。都是 lucide 的细线图标（2026-12-25 用户：阅读页退回十二月初的样子，照标志画的那套不要了）。
 // 能不重样就不重样；箭头例外：▾ ▸、上一个、返回用的是同几个。
 // /* @__PURE__ */ 是为了没用到的打包时能去掉。
-import { Activity, ArrowDown, ArrowUp, BarChart3, Book, Bookmark, BookMarked, BookOpen, BookPlus, BookText, Bot, Brain, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleHelp, CircleMinus, CircleX, Clock, CodeXml, Coins, Columns2, Contrast, Copy, Cpu, DatabaseZap, Download, Eraser, Expand, Eye, File, FileImage, FileText, Gauge, GitBranch, GitCompareArrows, GraduationCap, Hand, HardDriveUpload, Highlighter, History, Image, Info, LampDesk, Languages, Layers, ListChecks, ListFilter, ListTree, LoaderCircle, MapPin, Maximize2, MessageCircle, MessageCircleQuestion, MessagesSquare, Minimize2, Minus, MoreHorizontal, MousePointer2, MoveUpRight, NotebookPen, PanelRight, PanelRightClose, Pencil, PenLine, Pi, PieChart, Pin, PinOff, Play, Plus, Presentation, Quote, Radio, RectangleHorizontal, Redo2, RefreshCw, Scan, Search, Shapes, Sigma, SlidersHorizontal, Sparkles, Square, SquarePen, StickyNote, Terminal, Timer, Trash2, TriangleAlert, Type, Undo2, Wrench, X, Zap, ZoomIn, } from "lucide-react";
+import { Activity, Archive, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, Ban, BarChart3, Bell, Book, BookA, Bookmark, BookMarked, BookmarkPlus, BookOpen, BookOpenCheck, BookPlus, BookText, Bot, Brain, Bug, Cable, CalendarPlus, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleArrowUp, CircleDashed, CircleHelp, CircleMinus, CircleX, ClipboardList, Clock, CodeXml, Coins, Columns2, Construction, Contrast, Copy, Cpu, DatabaseZap, Download, Eraser, Expand, ExternalLink, Eye, EyeOff, File, FileArchive, FileImage, FileJson, FileStack, FileText, FileType, FileUp, Flag, Folder, FolderPlus, Gauge, GitBranch, GitCompareArrows, GraduationCap, Hand, HardDrive, HardDriveUpload, Hash, Highlighter, History, Hourglass, Image, Inbox, Info, KeyRound, LampDesk, Languages, Layers, LayoutGrid, LayoutTemplate, LibraryBig, Link2, List, ListChecks, ListFilter, ListTree, LoaderCircle, Lock, MapPin, Maximize2, MessageCircle, MessageCircleQuestion, MessagesSquare, Minimize2, Minus, MoreHorizontal, MousePointer2, MoveUpRight, NotebookPen, PackageOpen, Palette, PanelRight, PanelRightClose, Pause, Pencil, PenLine, Pi, Pickaxe, PieChart, Pin, PinOff, Play, PlugZap, Plus, Presentation, Quote, Radio, RectangleHorizontal, Recycle, Redo2, RefreshCw, RotateCcw, Save, Scan, ScanText, ScrollText, Search, Server, Settings, Shapes, ShieldCheck, Sigma, SlidersHorizontal, Sparkles, Square, SquareCheck, SquarePen, Star, StepForward, StickyNote, Table, Terminal, Ticket, Timer, Trash2, TriangleAlert, Type, Undo2, Unlink, UserRound, UsersRound, Wand2, Wifi, Wrench, X, Zap, ZoomIn, } from "lucide-react";
 import { thin } from "./thin.js";
 // —— 看哪一份、怎么排 ——
 export const SourceIcon = /* @__PURE__ */ thin(FileText);
@@ -25,7 +25,8 @@ export const DownIcon = /* @__PURE__ */ thin(ChevronDown);
 export const CaretIcon = /* @__PURE__ */ thin(ChevronDown);
 export const CaretRightIcon = /* @__PURE__ */ thin(ChevronRight);
 export const ZoomOutIcon = /* @__PURE__ */ thin(Minus);
-export const ZoomInIcon = /* @__PURE__ */ thin(Plus);
+/** 加：放大、加进来、开新的。 */
+export const PlusIcon = /* @__PURE__ */ thin(Plus);
 export const SearchIcon = /* @__PURE__ */ thin(Search);
 export const EnlargeIcon = /* @__PURE__ */ thin(ZoomIn);
 export const OutlineIcon = /* @__PURE__ */ thin(ListTree);
@@ -70,7 +71,8 @@ export const HighlightIcon = /* @__PURE__ */ thin(Highlighter);
 export const StickyIcon = /* @__PURE__ */ thin(StickyNote);
 export const CropIcon = /* @__PURE__ */ thin(Scan);
 export const LampIcon = /* @__PURE__ */ thin(LampDesk);
-export const PapersIcon = /* @__PURE__ */ thin(Layers);
+/** 叠着的几层：换纸、合集。 */
+export const StackIcon = /* @__PURE__ */ thin(Layers);
 export const ClosedBookIcon = /* @__PURE__ */ thin(Book);
 // —— 对一条东西做什么 ——
 export const EditIcon = /* @__PURE__ */ thin(Pencil);
@@ -106,7 +108,8 @@ export const FastIcon = /* @__PURE__ */ thin(Zap);
 export const ToolIcon = /* @__PURE__ */ thin(Wrench);
 export const TerminalIcon = /* @__PURE__ */ thin(Terminal);
 export const LookIcon = /* @__PURE__ */ thin(Eye);
-export const FormulaIcon = /* @__PURE__ */ thin(Sigma);
+/** 求和号：公式、总量。 */
+export const SumIcon = /* @__PURE__ */ thin(Sigma);
 export const ChartIcon = /* @__PURE__ */ thin(BarChart3);
 export const BlocksIcon = /* @__PURE__ */ thin(Shapes);
 export const ModelIcon = /* @__PURE__ */ thin(Cpu);
@@ -117,3 +120,67 @@ export const CostIcon = /* @__PURE__ */ thin(Coins);
 export const SpeedIcon = /* @__PURE__ */ thin(Gauge);
 export const TimerIcon = /* @__PURE__ */ thin(Timer);
 export const ClockIcon = /* @__PURE__ */ thin(Clock);
+// —— 书架、设置 ——
+export const LibraryIcon = /* @__PURE__ */ thin(LibraryBig);
+export const GridIcon = /* @__PURE__ */ thin(LayoutGrid);
+export const ListIcon = /* @__PURE__ */ thin(List);
+export const BatchIcon = /* @__PURE__ */ thin(SquareCheck);
+export const FolderIcon = /* @__PURE__ */ thin(Folder);
+export const AddToFolderIcon = /* @__PURE__ */ thin(FolderPlus);
+export const KeepIcon = /* @__PURE__ */ thin(BookmarkPlus);
+export const UploadIcon = /* @__PURE__ */ thin(FileUp);
+export const ArchiveIcon = /* @__PURE__ */ thin(Archive);
+export const AppSettingsIcon = /* @__PURE__ */ thin(Settings);
+export const PersonIcon = /* @__PURE__ */ thin(UserRound);
+export const PeopleIcon = /* @__PURE__ */ thin(UsersRound);
+export const NotifyIcon = /* @__PURE__ */ thin(Bell);
+export const AppearanceIcon = /* @__PURE__ */ thin(Palette);
+export const LanShareIcon = /* @__PURE__ */ thin(Wifi);
+export const UpdateIcon = /* @__PURE__ */ thin(CircleArrowUp);
+export const TermsIcon = /* @__PURE__ */ thin(BookA);
+export const LockIcon = /* @__PURE__ */ thin(Lock);
+// —— 接口设置 ——
+export const KeyIcon = /* @__PURE__ */ thin(KeyRound);
+export const InviteIcon = /* @__PURE__ */ thin(Ticket);
+export const LinkIcon = /* @__PURE__ */ thin(Link2);
+export const UnbindIcon = /* @__PURE__ */ thin(Unlink);
+export const ConnectIcon = /* @__PURE__ */ thin(PlugZap);
+export const ProtocolIcon = /* @__PURE__ */ thin(Cable);
+export const ServiceIcon = /* @__PURE__ */ thin(Server);
+export const MineIcon = /* @__PURE__ */ thin(Pickaxe);
+export const DefaultIcon = /* @__PURE__ */ thin(Star);
+export const SaveIcon = /* @__PURE__ */ thin(Save);
+export const ExternalIcon = /* @__PURE__ */ thin(ExternalLink);
+export const HideIcon = /* @__PURE__ */ thin(EyeOff);
+// —— 一本书、一次处理 ——
+export const OcrIcon = /* @__PURE__ */ thin(ScanText);
+export const LayoutIcon = /* @__PURE__ */ thin(LayoutTemplate);
+export const GoalIcon = /* @__PURE__ */ thin(Flag);
+export const QualityIcon = /* @__PURE__ */ thin(ShieldCheck);
+export const ReadDoneIcon = /* @__PURE__ */ thin(BookOpenCheck);
+export const PagesIcon = /* @__PURE__ */ thin(FileStack);
+export const SizeIcon = /* @__PURE__ */ thin(HardDrive);
+export const AddedAtIcon = /* @__PURE__ */ thin(CalendarPlus);
+export const NumberIcon = /* @__PURE__ */ thin(Hash);
+export const AutoIcon = /* @__PURE__ */ thin(Wand2);
+export const TableIcon = /* @__PURE__ */ thin(Table);
+export const ReuseIcon = /* @__PURE__ */ thin(Recycle);
+export const RestartIcon = /* @__PURE__ */ thin(RotateCcw);
+export const PauseIcon = /* @__PURE__ */ thin(Pause);
+export const WaitIcon = /* @__PURE__ */ thin(Hourglass);
+export const BannedIcon = /* @__PURE__ */ thin(Ban);
+export const NotYetIcon = /* @__PURE__ */ thin(CircleDashed);
+export const LogIcon = /* @__PURE__ */ thin(ScrollText);
+export const DebugIcon = /* @__PURE__ */ thin(Bug);
+export const TokensInIcon = /* @__PURE__ */ thin(ArrowDownToLine);
+export const TokensOutIcon = /* @__PURE__ */ thin(ArrowUpFromLine);
+// —— 文件 ——
+export const WordIcon = /* @__PURE__ */ thin(FileType);
+export const JsonIcon = /* @__PURE__ */ thin(FileJson);
+export const ZipIcon = /* @__PURE__ */ thin(FileArchive);
+export const BundleIcon = /* @__PURE__ */ thin(PackageOpen);
+// —— 编辑部 ——
+export const ClipboardIcon = /* @__PURE__ */ thin(ClipboardList);
+export const StepIcon = /* @__PURE__ */ thin(StepForward);
+export const WorkingIcon = /* @__PURE__ */ thin(Construction);
+export const InboxIcon = /* @__PURE__ */ thin(Inbox);

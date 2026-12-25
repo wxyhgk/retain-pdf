@@ -34,7 +34,7 @@ test("功能登记的分栏：id、order 不重复，图标和内容都有", asy
   ];
   for (const section of sections) {
     assert.ok(section?.id && section.label, "分栏要有 id 和 label");
-    assert.equal(typeof section.Icon, "function", `${section.id} 没有图标`);
+    assert.ok(section.Icon?.render, "图标用 @retainpdf/icons 的");
     assert.equal(typeof section.render, "function", `${section.id} 没有内容`);
     assert.ok(Number.isFinite(section.order), `${section.id} 没有 order`);
   }

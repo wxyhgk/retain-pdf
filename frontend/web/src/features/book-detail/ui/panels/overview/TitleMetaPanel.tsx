@@ -2,7 +2,7 @@
 // 只读的书名 / 作者已经在弹窗标题和左栏展示，这里只在点了「编辑信息」后出现。
 
 import { Button, Field, Input } from "@retainpdf/ui";
-import { Check, X } from "lucide-react";
+import { CloseIcon, DoneIcon } from "@retainpdf/icons";
 
 type TitleMetaPanelProps = {
   titleText: string;
@@ -35,7 +35,7 @@ export function TitleMetaPanel({
       </Field>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" size="sm" disabled={busy === "meta"} onClick={onCancelEdit}>
-          <X aria-hidden="true" />取消
+          <CloseIcon aria-hidden="true" />取消
         </Button>
         <Button
           id="book-detail-save-btn"
@@ -43,7 +43,7 @@ export function TitleMetaPanel({
           disabled={busy === "meta"}
           onClick={onSave}
         >
-          <Check aria-hidden="true" />
+          <DoneIcon aria-hidden="true" />
           {busy === "meta" ? "保存中…" : "保存"}
         </Button>
       </div>

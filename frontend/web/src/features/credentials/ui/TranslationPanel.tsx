@@ -13,7 +13,22 @@ import {
 } from "@/platform/config/providers.js";
 import { SUBSCRIPTION_LABEL, SUBSCRIPTION_PROVIDER_ID } from "@/platform/config/subscription.js";
 import { validationIcon } from "../domain/validation-icon.js";
-import { Box, Brain, Cable, Check, ChevronDown, Code2, ExternalLink, Gauge, KeyRound, Languages, Layers, Link2, PlugZap, Server, TriangleAlert } from "lucide-react";
+import {
+  CaretIcon,
+  ConnectIcon,
+  DoneIcon,
+  ExternalIcon,
+  KeyIcon,
+  LinkIcon,
+  ModelIcon,
+  ProtocolIcon,
+  ServiceIcon,
+  SettingsIcon,
+  SpeedIcon,
+  ThinkIcon,
+  TranslatedIcon,
+  WarnIcon,
+} from "@retainpdf/icons";
 import { Select as SelectPrimitive } from "radix-ui";
 import { SecretInput } from "./SecretInput.js";
 import { FieldLabel } from "./FieldLabel.jsx";
@@ -38,7 +53,7 @@ function TranslationProviderMark({ provider, compact = false, logo = provider.lo
   }
   return (
     <span className={`credential-translation-provider-logo is-custom${compact ? " is-compact" : ""}`} aria-hidden="true">
-      <Code2 />
+      <SettingsIcon />
     </span>
   );
 }
@@ -72,7 +87,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
   return (
     <section className="credential-card credential-translation-card">
       <div className="credential-card-head credential-card-head-rich">
-        <span className="credential-card-icon" aria-hidden="true"><Languages /></span>
+        <span className="credential-card-icon" aria-hidden="true"><TranslatedIcon /></span>
         <div className="credential-card-copy">
           <h3>{TRANSLATION_PROVIDER_DEFINITION.label}</h3>
         </div>
@@ -83,7 +98,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
           <p className="credential-translation-group-title">连接</p>
           <div className="credential-translation-grid">
             <label className="credential-translation-provider-field">
-              <FieldLabel icon={<Server />}>API 服务</FieldLabel>
+              <FieldLabel icon={<ServiceIcon />}>API 服务</FieldLabel>
               <SelectPrimitive.Root
                 value={subscribed ? SUBSCRIPTION_PROVIDER_ID : providerDefinition.id}
                 onValueChange={(value) => handlers?.changeTranslationProvider?.(value)}
@@ -102,7 +117,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                     <span>{subscribed ? SUBSCRIPTION_LABEL : providerDefinition.label}</span>
                   </span>
                   <SelectPrimitive.Icon asChild>
-                    <ChevronDown aria-hidden="true" />
+                    <CaretIcon aria-hidden="true" />
                   </SelectPrimitive.Icon>
                 </SelectPrimitive.Trigger>
                 <SelectPrimitive.Portal>
@@ -129,7 +144,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                             </span>
                           </SelectPrimitive.ItemText>
                           <SelectPrimitive.ItemIndicator className="credential-translation-provider-check">
-                            <Check aria-hidden="true" />
+                            <DoneIcon aria-hidden="true" />
                           </SelectPrimitive.ItemIndicator>
                         </SelectPrimitive.Item>
                       ))}
@@ -139,7 +154,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
               </SelectPrimitive.Root>
             </label>
             <label className="credential-translation-url-field" hidden={subscribed}>
-              <FieldLabel icon={<Link2 />}>API URL</FieldLabel>
+              <FieldLabel icon={<LinkIcon />}>API URL</FieldLabel>
               <input
                 id={BROWSER_IDS.modelBaseUrl}
                 type="url"
@@ -158,7 +173,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
               />
             </label>
             <label className="credential-translation-key-field" hidden={subscribed}>
-              <FieldLabel icon={<KeyRound />}>API Key</FieldLabel>
+              <FieldLabel icon={<KeyIcon />}>API Key</FieldLabel>
               <SecretInput
                 id={BROWSER_IDS.apiKey}
                 secretLabel="翻译 API Key"
@@ -177,7 +192,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
           <p className="credential-translation-group-title">模型</p>
           <div className="credential-translation-grid">
             <label className="credential-translation-model-field">
-              <FieldLabel icon={<Box />}>模型</FieldLabel>
+              <FieldLabel icon={<ModelIcon />}>模型</FieldLabel>
               <input
                 id={BROWSER_IDS.modelName}
                 type="text"
@@ -189,7 +204,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
               />
             </label>
             <label className="credential-translation-workers-field">
-              <FieldLabel icon={<Gauge />}>并发数</FieldLabel>
+              <FieldLabel icon={<SpeedIcon />}>并发数</FieldLabel>
               <input
                 id={BROWSER_IDS.translationWorkers}
                 type="number"
@@ -207,7 +222,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
             </label>
             {providerDefinition.id === "custom" ? (
               <p className="credential-custom-api-warning" role="note">
-                <TriangleAlert aria-hidden="true" />
+                <WarnIcon aria-hidden="true" />
                 自定义 API 建议并发不超过 5，过高可能导致接口异常。
               </p>
             ) : null}
@@ -235,7 +250,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
               />
             </div>
             <label className="credential-translation-models-field">
-              <FieldLabel icon={<Layers />}>其他模型（可不填）</FieldLabel>
+              <FieldLabel icon={<ModelIcon />}>其他模型（可不填）</FieldLabel>
               <Input
                 id={BROWSER_IDS.extraModels}
                 type="text"
@@ -252,7 +267,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
           <p className="credential-translation-group-title">高级</p>
           <div className="credential-translation-grid">
             <label className="credential-translation-protocol-field">
-              <FieldLabel icon={<Cable />}>接口协议</FieldLabel>
+              <FieldLabel icon={<ProtocolIcon />}>接口协议</FieldLabel>
               <span className="credential-select">
                 <select
                   id={BROWSER_IDS.translationProtocol}
@@ -265,11 +280,11 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                     <option key={option.id} value={option.id}>{`${option.label}（${option.hint}）`}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" />
+                <CaretIcon aria-hidden="true" />
               </span>
             </label>
             <label className="credential-translation-thinking-field">
-              <FieldLabel icon={<Brain />}>思考深度</FieldLabel>
+              <FieldLabel icon={<ThinkIcon />}>思考深度</FieldLabel>
               <span className="credential-select">
                 <select
                   id={BROWSER_IDS.translationThinking}
@@ -281,7 +296,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                     <option key={option.id} value={option.id}>{option.label}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" />
+                <CaretIcon aria-hidden="true" />
               </span>
             </label>
           </div>
@@ -296,7 +311,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
             disabled={pending}
             onClick={() => handlers?.validateDeepSeek?.()}
           >
-            <PlugZap aria-hidden="true" />
+            <ConnectIcon aria-hidden="true" />
             {TRANSLATION_PROVIDER_DEFINITION.validationButtonLabel}
           </button>
           <span
@@ -311,13 +326,13 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
           {providerDefinition.docsUrl ? (
             <a className="credential-card-link" href={providerDefinition.docsUrl} target="_blank" rel="noopener noreferrer">
               {providerDefinition.docsLabel}
-              <ExternalLink aria-hidden="true" />
+              <ExternalIcon aria-hidden="true" />
             </a>
           ) : null}
           {providerDefinition.billingUrl ? (
             <a className="credential-card-link" href={providerDefinition.billingUrl} target="_blank" rel="noopener noreferrer">
               {providerDefinition.billingLabel}
-              <ExternalLink aria-hidden="true" />
+              <ExternalIcon aria-hidden="true" />
             </a>
           ) : null}
           {providerDefinition.id === "deepseek" ? (
@@ -329,7 +344,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
               rel="noopener noreferrer"
             >
               DeepSeek 充值
-              <ExternalLink aria-hidden="true" />
+              <ExternalIcon aria-hidden="true" />
             </a>
           ) : (
             <span id={BROWSER_IDS.deepSeekTopUpLink} className="hidden" />

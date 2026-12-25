@@ -1,4 +1,4 @@
-import { Clock3, Copy, FileText, Link2, RefreshCw, Settings2 } from "lucide-react";
+import { ClockIcon, CopyIcon, LinkIcon, RestartIcon, SettingsIcon, SourceIcon } from "@retainpdf/icons";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@retainpdf/ui";
 import {
@@ -149,7 +149,7 @@ export function FailurePanel({
             className="button-link secondary"
             onClick={() => setLogDialogOpen(true)}
           >
-            <FileText className="h-4 w-4" aria-hidden="true" />
+            <SourceIcon className="h-4 w-4" aria-hidden="true" />
             查看错误日志
           </button>
           <span className="status-panel-note">包含错误码、阶段、Trace ID 和最近日志，可一键复制。</span>
@@ -167,7 +167,7 @@ export function FailurePanel({
                   title={ocrAmbiguityPending ? "正在处理 OCR 恢复…" : undefined}
                   onClick={() => setReceiptDialogOpen(true)}
                 >
-                  <Link2 className="h-4 w-4" aria-hidden="true" />
+                  <LinkIcon className="h-4 w-4" aria-hidden="true" />
                   绑定已有任务
                 </button>
               ) : null}
@@ -180,7 +180,7 @@ export function FailurePanel({
                   title={ocrAmbiguityPending ? "正在处理 OCR 恢复…" : undefined}
                   onClick={() => setOcrConfirmOpen(true)}
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <RestartIcon className="h-4 w-4" aria-hidden="true" />
                   重新提交 OCR
                 </button>
               ) : null}
@@ -206,7 +206,7 @@ export function FailurePanel({
                 </div>
                 {retrySeconds !== null ? (
                   <span id={ids.failure.queueCountdown} className="status-panel-note" role="status">
-                    <Clock3 className="h-4 w-4" aria-hidden="true" />
+                    <ClockIcon className="h-4 w-4" aria-hidden="true" />
                     {retrySeconds > 0 ? `预计 ${retrySeconds} 秒后自动重试` : "即将自动重试"}
                   </span>
                 ) : null}
@@ -223,7 +223,7 @@ export function FailurePanel({
                   title={retryDisabled ? retryDisabledReason : undefined}
                   onClick={() => void retryOcrImmediately()}
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <RestartIcon className="h-4 w-4" aria-hidden="true" />
                   {retryPending ? "正在重试…" : "立即重试 OCR"}
                 </button>
                 <ConfirmDialog
@@ -246,7 +246,7 @@ export function FailurePanel({
                     className="button-link secondary"
                     onClick={copyTraceId}
                   >
-                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <CopyIcon className="h-4 w-4" aria-hidden="true" />
                     复制 Trace ID
                   </button>
                 ) : null}
@@ -256,7 +256,7 @@ export function FailurePanel({
                   className="button-link secondary"
                   onClick={openProviderSettings}
                 >
-                  <Settings2 className="h-4 w-4" aria-hidden="true" />
+                  <SettingsIcon className="h-4 w-4" aria-hidden="true" />
                   切换 OCR 服务
                 </button>
                 <span id={ids.failure.traceFeedback} className="status-panel-note" role="status">

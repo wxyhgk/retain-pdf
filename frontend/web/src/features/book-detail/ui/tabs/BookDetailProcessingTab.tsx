@@ -10,7 +10,7 @@
 // 一行说明，失败时再加一张自带四个按钮的失败卡；用时写三遍，按钮散在三处。
 // 所有契约 id 和 onX 回调原样透传；数字只读传入的 ocr / translation，不编数。
 
-import { Activity, Coins, PenLine, TriangleAlert } from "lucide-react";
+import { CostIcon, InkIcon, TraceIcon, WarnIcon } from "@retainpdf/icons";
 import { UsageCompact } from "@/features/usage/index.js";
 
 import { ProcessingPipelineRail } from "../panels/processing/ProcessingPipelineRail.jsx";
@@ -233,25 +233,25 @@ export function BookDetailProcessingTab({ ocr, translation, loading = false, err
   const activityProps = { item: translationItem, timeline: jobTimeline.timeline, jobActive: translationActive, loading: bootstrapping };
   const sections: ProcessingDetailSection[] = [];
   if (failureBlocks.length) {
-    sections.push({ key: "errors", label: "错误", icon: <TriangleAlert aria-hidden="true" />, alert: true, content: <div className="book-detail-processing-errors">{failureBlocks}</div> });
+    sections.push({ key: "errors", label: "错误", icon: <WarnIcon aria-hidden="true" />, alert: true, content: <div className="book-detail-processing-errors">{failureBlocks}</div> });
   }
   if (hasEditorial) {
     sections.push({
       key: "editorial",
       label: "编辑部",
-      icon: <PenLine aria-hidden="true" />,
+      icon: <InkIcon aria-hidden="true" />,
       content: <EditorialLivePanel live={editorialLive} active={translationActive} />,
     });
   }
   if (activityLinesOf(activityProps).length) {
-    sections.push({ key: "activity", label: "活动", icon: <Activity aria-hidden="true" />, content: <ProcessingActivity {...activityProps} /> });
+    sections.push({ key: "activity", label: "活动", icon: <TraceIcon aria-hidden="true" />, content: <ProcessingActivity {...activityProps} /> });
   }
   // 用量：这一次任务的（全书累计在「概览」的「花费」）。以前是右栏单独一个页签。读到了、有记录（或读失败要给重试）才摆。
   if (usage && (!usage.model.empty || usage.error)) {
     sections.push({
       key: "usage",
       label: "本次用量",
-      icon: <Coins aria-hidden="true" />,
+      icon: <CostIcon aria-hidden="true" />,
       content: <UsageCompact model={usage.model} loading={usage.loading} error={usage.error} onRetry={usage.reload} />,
     });
   }
@@ -315,7 +315,7 @@ export function BookDetailProcessingTab({ ocr, translation, loading = false, err
           ) : null}
           {alerts.map((alert) => (
             <p key={alert.key} id={alert.id} className="book-detail-processing-alert" role="alert">
-              <TriangleAlert aria-hidden="true" />
+              <WarnIcon aria-hidden="true" />
               {alert.text}
             </p>
           ))}

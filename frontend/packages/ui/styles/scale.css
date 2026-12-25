@@ -1,4 +1,4 @@
-/* 字号、圆角、动画时长的刻度（docs/ops/planning/frontend-migration/20261031-基础组件与刻度.md，
+/* 字号、圆角、阴影、动画时长的刻度（docs/ops/planning/frontend-migration/20261031-基础组件与刻度.md，
  * 时长见 docs/ops/planning/frontend-engineering/20261225-全面收拢设计规矩.md）。
  *
  * 放在包里而不是 web 的 tokens.css：阅读器入口读的是 packages/reader 自己的 tokens，放这里每个入口都有。
@@ -8,7 +8,7 @@
  * 名字带 ui- 前缀：--text-*、--radius-* 是 Tailwind 自己的主题变量（text-sm、rounded-md 读它们），
  * 同名会把现有的 Tailwind 类改大改小。
  *
- * @owns --ui-text-*, --ui-radius-*, --ui-motion-*
+ * @owns --ui-text-*, --ui-radius-*, --ui-shadow-*, --ui-motion-*
  */
 
 :root {
@@ -24,6 +24,12 @@
   --ui-radius-md: 10px;
   --ui-radius-lg: 14px;
   --ui-radius-pill: 999px;
+
+  /* 阴影：贴在纸上的小东西（角标、分段）用 sm；书卡、小按钮用 md；悬停的书卡和浮起来的（底栏、弹出面板）用 lg。
+   * --shadow-color 是皮肤的阴影颜色。 */
+  --ui-shadow-sm: 0 1px 3px color-mix(in srgb, var(--shadow-color, #0f172a) 8%, transparent);
+  --ui-shadow-md: 0 3px 16px color-mix(in srgb, var(--shadow-color, #0f172a) 8%, transparent);
+  --ui-shadow-lg: 0 12px 36px color-mix(in srgb, var(--shadow-color, #0f172a) 13%, transparent);
 
   /* 过渡（transition）的时长：按下、变色用 fast；悬停、展开用 base；位移、进度条用 slow。
    * 翻页、抽屉这类更长的动作和循环动画不归这里。 */

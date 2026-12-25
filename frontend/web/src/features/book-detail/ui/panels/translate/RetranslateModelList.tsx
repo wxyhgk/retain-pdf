@@ -4,7 +4,7 @@
 // 最便宜的那个标「最省」。上下方向键换选项（选中跟着走），和系统单选一样只有选中那行能 Tab 到。
 // 模型来自设置里存了 key 的服务商（默认模型和「其他模型」各一行）。
 import { useRef, type KeyboardEvent } from "react";
-import { Check } from "lucide-react";
+import { DoneIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { BrandLogo } from "@/ui/icons/BrandLogo.jsx";
 import { modelLogoFor, vendorLogoForBaseUrl } from "@/platform/config/brand-logos.js";
@@ -97,7 +97,7 @@ export function RetranslateModelList({
         data-selected={selected ? "true" : undefined}
         onClick={() => onChange(option.value)}
       >
-        <span className="book-detail-model-radio" aria-hidden="true">{selected ? <Check /> : null}</span>
+        <span className="book-detail-model-radio" aria-hidden="true">{selected ? <DoneIcon /> : null}</span>
         <span className="book-detail-model-name">{label}</span>
         {option.value && currentModel && option.connection?.model === currentModel
           ? <span className="book-detail-model-tag is-current">原来用的</span>

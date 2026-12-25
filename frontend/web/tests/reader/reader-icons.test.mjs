@@ -13,8 +13,11 @@ const icons = Object.entries(pack).filter(([name]) => name.endsWith("Icon"));
 const sources = (dir) => readdirSync(new URL(`${dir}/src/`, PACKAGES), { recursive: true })
   .filter((file) => /\.tsx?$/.test(file))
   .map((file) => [`${dir}/src/${file}`, readFileSync(new URL(`${dir}/src/${file}`, PACKAGES), "utf8")]);
-// 白板包里讲解脚本的演示播放器不在阅读页里，不算。
-const users = [...sources("reader"), ...sources("ask"), ...sources("ui"), ...sources("whiteboard").filter(([file]) => file.startsWith("whiteboard/src/reading/"))];
+const WEB = new URL("../../src/", import.meta.url);
+const web = readdirSync(WEB, { recursive: true })
+  .filter((file) => /\.tsx?$/.test(file))
+  .map((file) => [`web/${file}`, readFileSync(new URL(file, WEB), "utf8")]);
+const users = [...sources("reader"), ...sources("ask"), ...sources("ui"), ...sources("whiteboard"), ...web];
 const lucide = (list) => list.flatMap(([file, text]) => (text.match(/import (?:type )?\{[^}]*\} from "lucide-react"/g) ?? []).map((line) => [file, line.match(/\{([^}]*)\}/)[1].split(",").map((name) => name.trim()).filter(Boolean).sort()]));
 
 /** 箭头共用：▾ ▸、上一个、返回、以前的。 */
@@ -38,7 +41,7 @@ test("接口和以前一样：size、className、读屏的字、ref 都接；加
   assert.match(html, /class="[^"]*mine"/);
   assert.match(html, /aria-hidden="true"/);
   assert.equal(typeof pack.CompareIcon.render, "function", "forwardRef");
-  assert.deepEqual([pack.BAR_ICON, pack.ITEM_ICON, pack.SMALL_ICON, pack.CARET_ICON].map(({ size }) => size), [16, 14, 12, 12]);
+  assert.deepEqual([pack.BAR_ICON, pack.ITEM_ICON, pack.SMALL_ICON, pack.CARET_ICON, pack.COVER_ICON].map(({ size }) => size), [16, 14, 12, 12, 34]);
   const fill = (Icon) => renderToStaticMarkup(createElement(Icon)).match(/^<svg[^>]* fill="([^"]*)"/)[1];
   assert.deepEqual([fill(pack.BookmarkIcon), fill(pack.BookmarkedIcon)], ["none", "currentColor"]);
 });
@@ -55,18 +58,27 @@ test("画了的都有人用；还没换的只有这几处，只许减", () => {
   assert.deepEqual(icons.map(([name]) => name).filter((name) => !used.has(name)), []);
   assert.deepEqual(lucide(users).sort(([a], [b]) => a.localeCompare(b)), [
     // 照搬 assistant-ui 的：语音、点赞、音视频文件、暂停这些我们没开。
-    ["ask/src/ui/elements/agent-status.tsx", ["CheckIcon", "PauseIcon", "RotateCcwIcon", "XIcon"]],
     ["ask/src/ui/elements/file.tsx", ["BracesIcon", "MusicIcon", "VideoIcon"]],
     ["ask/src/ui/elements/image.tsx", ["ImageOffIcon", "ShieldAlertIcon"]],
-    ["ask/src/ui/elements/media-player.tsx", ["PauseIcon", "PlayIcon"]],
     ["ask/src/ui/elements/thread.aui.tsx", ["AudioLinesIcon", "MicIcon", "PhoneIcon", "ThumbsDownIcon", "ThumbsUpIcon"]],
   ]);
   assert.ok(!existsSync(new URL("reader/src/shared/react/reader-icons.ts", PACKAGES)));
 });
 
-test("阅读页、问答窗里图标的大小用包里的几档，不写数字", () => {
+test("网页里不手画图标：带 <svg> 的只有编辑部的插画、流水线和进度环", () => {
+  const drawn = web.filter(([file, text]) => file.endsWith(".tsx") && /<svg[\s>]/.test(text)).map(([file]) => file).sort();
+  assert.deepEqual(drawn, [
+    "web/features/book-detail/ui/panels/processing/AssemblyLineScene.tsx",
+    "web/features/book-detail/ui/panels/processing/ProcessingHud.tsx",
+    "web/features/editorial-room/ui/EditorialFigure.tsx",
+    "web/features/editorial-room/ui/EditorialRobot.tsx",
+    "web/features/editorial-room/ui/office/EditorialOffice.tsx",
+  ]);
+});
+
+test("图标的大小用包里的几档，不写数字", () => {
   for (const [file, text] of users) {
-    // BrandIcon、AgentIcon 画的是厂商的标，另有尺寸。
-    assert.doesNotMatch(text, /<(?!Brand|Agent)\w+Icon[^>\n]* size=\{\d/, file);
+    // BrandIcon、AgentIcon 画的是厂商的标，InstrumentIcon 是空状态的插画，另有尺寸。
+    assert.doesNotMatch(text, /<(?!Brand|Agent|Instrument)\w+Icon[^>\n]* size=\{\d/, file);
   }
 });

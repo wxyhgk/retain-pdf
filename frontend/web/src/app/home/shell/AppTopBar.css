@@ -1,6 +1,6 @@
 /* 顶部导航：logo、图书馆 / 合集分栏、仓库链接。（AppTopBar / LibraryTopTabs）
  *
- * @owns topbar, app-shell-header, library-view, library-topbar, library-header-actions, library-top-tabs, library-top-tab, library-brand-link, hero, brand
+ * @owns topbar, app-shell-header, library-view, library-topbar, library-header-actions, library-top-tabs, library-top-tab, library-brand-link, hero
  * @uses button-link */
 
 @utility topbar {
@@ -22,7 +22,7 @@
   }
 
   @media (max-width: 767px) {
-    gap: 0.75rem;
+    gap: 12px;
   }
 }
 
@@ -48,7 +48,7 @@
 /* 去白卡:顶栏透明,只做 flex 布局(logo 左 + 两侧 spacer 把分栏挤到正中)。 */
 @utility library-topbar {
   justify-content: flex-start;
-  gap: 18px;
+  gap: 16px;
   padding: 2px 2px;
   background: transparent;
   border: 0;
@@ -58,14 +58,6 @@
   @media (max-width: 419px) {
     gap: 10px;
   }
-}
-
-@utility library-header-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex: 0 0 auto;
 }
 
 /* 顶部"图书馆/分类"分栏——现在是整合导航栏(library-topbar)里的一个 flex
@@ -78,13 +70,13 @@
    会隐形)——白底 + 细描边 + 轻阴影,成为顶栏中央唯一的浮起小控件。 */
 @utility library-top-tabs {
   display: inline-flex;
-  gap: var(--topbar-tabs-gap, 3px);
+  gap: var(--topbar-tabs-gap, 4px);
   padding: var(--topbar-tabs-padding, 4px);
   border-radius: var(--topbar-tabs-radius, var(--shape-radius-control, 999px));
   background: var(--topbar-tabs-bg, var(--paper));
   border: var(--topbar-tabs-border-width, var(--shape-edge-width, 1px)) solid
     var(--topbar-tabs-border-color, var(--shape-edge-color, var(--line)));
-  box-shadow: var(--topbar-tabs-shadow, var(--shape-shadow-sm, 0 1px 3px color-mix(in srgb, var(--shadow-color) 6%, transparent)));
+  box-shadow: var(--topbar-tabs-shadow, var(--shape-shadow-sm, var(--ui-shadow-sm)));
 }
 
 /* 选中态用和"添加"按钮同一套实底深色(--ink)强对比。图标化:icon + 短文字
@@ -102,8 +94,7 @@
   /* 阴影用私有变量存一份，按下时没设按下阴影就保持原样 */
   --library-top-tab-shadow: var(--topbar-tab-shadow, var(--shape-shadow-sm, none));
   box-shadow: var(--library-top-tab-shadow);
-  /* 四 tab（图书馆/合集/收藏/AI）略收紧水平 padding，窄屏不易挤换行 */
-  padding: 7px 10px;
+  padding: 6px 12px;
   font-size: var(--ui-text-md, 13px);
 
   @media (max-width: 720px) {
@@ -195,52 +186,18 @@
   min-width: 0;
 }
 
-@utility brand-mark {
-  @apply flex items-center;
-}
-
-@utility brand-title {
-  @apply text-[12px] font-medium;
-  color: var(--ink);
-  letter-spacing: 0;
-  opacity: 0.82;
-}
-
-@utility hero {
-  @apply px-2 py-0;
-  width: 100%;
-
-  .app-shell & {
-    margin-bottom: 0.35rem;
-  }
-
-  @media (max-width: 767px) {
-    & h1 {
-      font-size: 1.28rem;
-    }
-  }
-}
-
-@utility hero-single {
-  @apply text-center;
-}
-
-@utility hero-copy {
-  @apply mx-auto max-w-[560px];
-}
-
 /* 只在整合导航栏(AppTopBar.jsx)这一处使用——早期是独立占一整行的大号
    品牌标题(2.2rem),挤进现在这条和分栏/搜索框/按钮同高的紧凑导航栏后按
    比例缩小,不然视觉分量会盖过其余元素。 */
 @utility hero-repo-link {
-  @apply inline-flex items-center gap-2 text-[17px] font-semibold no-underline;
+  @apply inline-flex items-center gap-2 font-semibold no-underline;
+  font-size: var(--ui-text-lg, 16px);
   color: var(--ink);
   letter-spacing: -0.02em;
   flex: 0 0 auto;
 
   @media (max-width: 767px) {
-    font-size: 15px;
-    gap: 0.4rem;
+    gap: 6px;
   }
 }
 
@@ -261,4 +218,3 @@
     border-radius: var(--ui-radius-pill, 999px);
   }
 }
-

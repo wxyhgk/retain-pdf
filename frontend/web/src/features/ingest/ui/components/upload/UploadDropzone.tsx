@@ -3,7 +3,7 @@
 // 2026-11-20 用户：框里不要文字，没选文件只有一个上传图标（拖进来高亮），选了只显示 PDF 的名字（fileSlot，附魔卡片）。
 // 原来的提示文字（点击选择或拖到这里、最大 512MB……）只留给读屏和悬停提示。
 import { useState, type ChangeEventHandler, type MouseEventHandler, type ReactNode, type RefCallback } from "react";
-import { FileUp } from "lucide-react";
+import { UploadIcon } from "@retainpdf/icons";
 
 import type { UploadViewState } from "../../../domain/upload-store.js";
 import { FRONT_MAX_SIZE_TEXT } from "@/platform/config/upload-constants.js";
@@ -70,7 +70,7 @@ export function UploadDropzone({
         style={{ width: `${upload.uploading ? upload.progressPercent : 0}%` }}
       />
       <span id="upload-glyph" className={`upload-glyph${upload.tileEnabled && !fileSlot ? "" : " hidden"}`} aria-hidden="true">
-        <FileUp className="upload-glyph-icon" />
+        <UploadIcon className="upload-glyph-icon" />
       </span>
 
       {fileSlot}

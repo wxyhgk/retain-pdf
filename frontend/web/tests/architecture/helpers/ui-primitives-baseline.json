@@ -96,10 +96,10 @@
       "input": 2
     },
     "src/features/collections/ui/CollectionsFolderView.tsx": {
-      "button": 2
+      "button": 1
     },
     "src/features/collections/ui/CollectionsGridView.tsx": {
-      "button": 4
+      "button": 2
     },
     "src/features/credentials/ui/HiddenCredentialInputs.tsx": {
       "input": 2
@@ -245,17 +245,16 @@
       "space": 4
     },
     "../packages/ask/styles/ask/window.css": {
-      "boxShadow": 2,
+      "boxShadow": 1,
       "space": 1
     },
     "../packages/reader/styles/annotations.css": {
-      "boxShadow": 3
+      "boxShadow": 1
     },
     "../packages/reader/styles/ask-memory.css": {
       "space": 3
     },
     "../packages/reader/styles/ask-notes.css": {
-      "boxShadow": 1,
       "space": 1
     },
     "../packages/reader/styles/assistant-dock.css": {
@@ -265,32 +264,30 @@
       "motion": 1
     },
     "../packages/reader/styles/block-edit.css": {
-      "boxShadow": 2,
+      "boxShadow": 1,
       "space": 1
     },
     "../packages/reader/styles/book.css": {
-      "boxShadow": 5,
+      "boxShadow": 2,
       "space": 3,
       "motion": 3
     },
     "../packages/reader/styles/chrome.css": {
       "fontSize": 1,
-      "boxShadow": 4,
       "space": 5
     },
     "../packages/reader/styles/core/ambient-surface-home.css": {
-      "borderRadius": 1,
-      "boxShadow": 2
+      "borderRadius": 1
     },
     "../packages/reader/styles/core/download-toast.css": {
       "space": 2
     },
     "../packages/reader/styles/dialog-shell.css": {
-      "boxShadow": 3,
+      "boxShadow": 1,
       "space": 2
     },
     "../packages/reader/styles/finder.css": {
-      "boxShadow": 4,
+      "boxShadow": 1,
       "space": 5
     },
     "../packages/reader/styles/float-markdown.css": {
@@ -298,11 +295,10 @@
     },
     "../packages/reader/styles/hud.css": {
       "borderRadius": 1,
-      "boxShadow": 4,
+      "boxShadow": 1,
       "space": 1
     },
     "../packages/reader/styles/ink.css": {
-      "boxShadow": 2,
       "space": 1
     },
     "../packages/reader/styles/jumps.css": {
@@ -311,11 +307,9 @@
     },
     "../packages/reader/styles/live-translation.css": {
       "borderRadius": 1,
-      "boxShadow": 3,
       "space": 5
     },
     "../packages/reader/styles/margin.css": {
-      "boxShadow": 1,
       "space": 1
     },
     "../packages/reader/styles/markdown-blocks.css": {
@@ -324,15 +318,12 @@
     "../packages/reader/styles/markdown.css": {
       "fontSize": 4,
       "borderRadius": 1,
-      "boxShadow": 1,
       "space": 4
     },
     "../packages/reader/styles/page-split.css": {
-      "boxShadow": 1,
       "space": 4
     },
     "../packages/reader/styles/panel-shell.css": {
-      "boxShadow": 1,
       "space": 1
     },
     "../packages/reader/styles/quiz.css": {
@@ -341,7 +332,7 @@
     "../packages/reader/styles/react-pdf.css": {
       "fontSize": 1,
       "borderRadius": 5,
-      "boxShadow": 10,
+      "boxShadow": 7,
       "space": 8
     },
     "../packages/reader/styles/reader.utilities.css": {
@@ -354,7 +345,7 @@
       "motion": 1
     },
     "../packages/reader/styles/selection.css": {
-      "boxShadow": 4,
+      "boxShadow": 1,
       "space": 2
     },
     "../packages/reader/styles/side-rail.css": {
@@ -362,40 +353,30 @@
       "space": 1
     },
     "../packages/reader/styles/toc.css": {
-      "boxShadow": 2,
+      "boxShadow": 1,
       "space": 6
     },
     "../packages/reader/styles/toolball.css": {
-      "boxShadow": 3,
+      "boxShadow": 1,
       "space": 7
     },
     "../packages/reader/styles/translation-trace.css": {
-      "boxShadow": 7,
+      "boxShadow": 5,
       "space": 2,
       "motion": 2
     },
     "../packages/reader/styles/version-compare.css": {
-      "boxShadow": 1,
       "space": 3
     },
     "../packages/reader/styles/zoom.css": {
-      "boxShadow": 5,
+      "boxShadow": 1,
       "space": 1
-    },
-    "../packages/whiteboard/styles/reading-board.css": {
-      "boxShadow": 5
     },
     "../packages/whiteboard/styles/whiteboard.css": {
       "boxShadow": 1
     },
     "src/app/home/shell/AppBottomBar.css": {
-      "boxShadow": 9,
-      "space": 1
-    },
-    "src/app/home/shell/AppTopBar.css": {
-      "fontSize": 2,
-      "boxShadow": 4,
-      "space": 2
+      "boxShadow": 2
     },
     "src/app/home/shell/MockModeBanner.css": {
       "borderRadius": 2
@@ -430,7 +411,6 @@
       "space": 1
     },
     "src/features/book-detail/ui/panels/ArtifactQuickDownloads.css": {
-      "boxShadow": 5,
       "space": 6,
       "motion": 5
     },
@@ -452,16 +432,11 @@
     "src/features/book-detail/ui/tabs/overview/activity.css": {
       "space": 2
     },
-    "src/features/book-detail/ui/tabs/overview/danger.css": {
-      "boxShadow": 1
-    },
     "src/features/book-detail/ui/tabs/overview/info.css": {
-      "boxShadow": 1,
       "space": 3,
       "motion": 1
     },
     "src/features/book-detail/ui/tabs/overview/layout.css": {
-      "boxShadow": 1,
       "space": 2
     },
     "src/features/book-detail/ui/tabs/overview/quality.css": {
@@ -471,11 +446,6 @@
     "src/features/book-detail/ui/tabs/overview/versions.css": {
       "space": 1
     },
-    "src/features/collections/ui/CollectionsView.css": {
-      "fontSize": 3,
-      "boxShadow": 4,
-      "space": 4
-    },
     "src/features/credentials/ui/CredentialCard.css": {
       "fontSize": 2,
       "borderRadius": 2,
@@ -484,21 +454,18 @@
     "src/features/credentials/ui/CredentialFormFields.css": {
       "fontSize": 1,
       "borderRadius": 1,
-      "boxShadow": 5,
+      "boxShadow": 3,
       "space": 1
     },
     "src/features/credentials/ui/CredentialsWorkbench.css": {
       "fontSize": 2,
-      "boxShadow": 1,
       "space": 4
     },
     "src/features/credentials/ui/CredentialsWorkbenchInSettings.css": {
       "borderRadius": 2,
-      "boxShadow": 2,
       "space": 6
     },
     "src/features/credentials/ui/SecretInput.css": {
-      "boxShadow": 1,
       "space": 1
     },
     "src/features/credentials/ui/SubscriptionPanel.css": {
@@ -507,7 +474,7 @@
     "src/features/credentials/ui/TranslationPanel.css": {
       "fontSize": 4,
       "borderRadius": 4,
-      "boxShadow": 3,
+      "boxShadow": 1,
       "space": 8
     },
     "src/features/credentials/ui/TranslationPanelGroups.css": {
@@ -555,18 +522,16 @@
     },
     "src/features/glossaries/ui/GlossariesDialog.css": {
       "borderRadius": 6,
-      "boxShadow": 3,
       "space": 2
     },
     "src/features/glossaries/ui/GlossaryEditor.css": {
       "borderRadius": 4,
-      "boxShadow": 4,
+      "boxShadow": 2,
       "space": 4
     },
     "src/features/ingest/ui/components/upload/BatchUploadPanel.css": {
       "fontSize": 1,
-      "borderRadius": 1,
-      "boxShadow": 1
+      "borderRadius": 1
     },
     "src/features/ingest/ui/components/upload/EnchantedFile.css": {
       "boxShadow": 5,
@@ -575,7 +540,7 @@
     },
     "src/features/ingest/ui/components/upload/ProcessingChoicePanel.css": {
       "fontSize": 1,
-      "boxShadow": 7,
+      "boxShadow": 2,
       "space": 5
     },
     "src/features/ingest/ui/components/upload/UploadDropzone.css": {
@@ -606,7 +571,7 @@
     "src/features/ingest/ui/WorkflowPanel.css": {
       "fontSize": 1,
       "borderRadius": 1,
-      "boxShadow": 6,
+      "boxShadow": 2,
       "space": 3
     },
     "src/features/job-detail/ui/EventsList.css": {
@@ -621,12 +586,11 @@
     },
     "src/features/job-detail/ui/panels/OverviewPanel.css": {
       "fontSize": 2,
-      "boxShadow": 1,
       "space": 13
     },
     "src/features/job-detail/ui/status-detail-shared.css": {
       "fontSize": 4,
-      "boxShadow": 2,
+      "boxShadow": 1,
       "space": 1
     },
     "src/features/job-detail/ui/StatusDetailDialog.css": {
@@ -634,7 +598,6 @@
     },
     "src/features/job-detail/ui/StatusDetailTabs.css": {
       "fontSize": 1,
-      "boxShadow": 1,
       "space": 4
     },
     "src/features/job-detail/ui/StatusPanel.css": {
@@ -647,7 +610,6 @@
       "space": 3
     },
     "src/features/job-detail/ui/TranslationItemDetailPanel.css": {
-      "boxShadow": 1,
       "space": 2
     },
     "src/features/job-detail/ui/TranslationItemsPanel.css": {
@@ -664,9 +626,6 @@
     "src/features/jobs/ui/StageFlow.css": {
       "boxShadow": 3
     },
-    "src/features/jobs/ui/StageRetry.css": {
-      "boxShadow": 1
-    },
     "src/features/jobs/ui/StatusCard.css": {
       "boxShadow": 1
     },
@@ -674,27 +633,10 @@
       "space": 1
     },
     "src/features/jobs/ui/StatusCardBase.css": {
-      "boxShadow": 3
+      "boxShadow": 2
     },
     "src/features/lan-share/ui/LanSharePanel.css": {
       "space": 3
-    },
-    "src/features/library/ui/page/LibraryBatchToolbar.css": {
-      "boxShadow": 4,
-      "space": 1
-    },
-    "src/features/library/ui/page/RecentJobsLibrary.css": {
-      "space": 3
-    },
-    "src/features/library/ui/RecentJobsDialog.css": {
-      "boxShadow": 1,
-      "space": 11
-    },
-    "src/features/library/ui/shell/BookCard.css": {
-      "boxShadow": 9
-    },
-    "src/features/library/ui/shell/RecentJobItem.css": {
-      "boxShadow": 4
     },
     "src/features/sync/ui/SyncSettingsPanel.css": {
       "space": 1
@@ -711,15 +653,6 @@
     "src/styles/base.css": {
       "motion": 1
     },
-    "src/styles/components.css": {
-      "boxShadow": 2
-    },
-    "src/styles/components.utilities.css": {
-      "boxShadow": 6
-    },
-    "src/styles/core/ambient-surface.css": {
-      "boxShadow": 2
-    },
     "src/styles/core/decor-stage.css": {
       "fontSize": 1,
       "boxShadow": 2,
@@ -729,7 +662,7 @@
       "space": 2
     },
     "src/styles/dialog-shell.css": {
-      "boxShadow": 4,
+      "boxShadow": 2,
       "space": 1
     },
     "src/styles/pages.css": {
@@ -752,7 +685,7 @@
       "space": 2
     },
     "src/styles/pages/home/app-settings.css": {
-      "boxShadow": 8,
+      "boxShadow": 3,
       "space": 9
     },
     "src/styles/pages/home/app-update.css": {
@@ -762,12 +695,12 @@
     "src/styles/pages/home/book-detail-artifacts.css": {
       "fontSize": 5,
       "borderRadius": 1,
-      "boxShadow": 3,
+      "boxShadow": 1,
       "space": 9,
       "motion": 1
     },
     "src/styles/pages/home/book-detail-processing/assembly-line-labels.css": {
-      "boxShadow": 5,
+      "boxShadow": 3,
       "space": 4
     },
     "src/styles/pages/home/book-detail-processing/failure-card.css": {
@@ -775,7 +708,7 @@
     },
     "src/styles/pages/home/book-detail-processing/job-history.css": {
       "borderRadius": 2,
-      "boxShadow": 3,
+      "boxShadow": 2,
       "space": 6,
       "motion": 1
     },
@@ -783,7 +716,6 @@
       "space": 1
     },
     "src/styles/pages/home/book-detail-processing/processing-card.css": {
-      "boxShadow": 1,
       "space": 4
     },
     "src/styles/pages/home/book-detail-processing/processing-hud.css": {
@@ -795,31 +727,14 @@
       "space": 2,
       "motion": 1
     },
-    "src/styles/pages/home/collections.utilities.css": {
-      "fontSize": 1,
-      "borderRadius": 4,
-      "boxShadow": 1,
-      "space": 1
-    },
     "src/styles/pages/home/components.utilities.css": {
-      "boxShadow": 12,
-      "space": 1
-    },
-    "src/styles/pages/home/favorites.css": {
-      "fontSize": 3,
-      "borderRadius": 1,
-      "boxShadow": 2,
-      "space": 4
-    },
-    "src/styles/pages/home/job-ui-shared.css": {
-      "borderRadius": 1,
       "boxShadow": 3,
       "space": 1
     },
-    "src/styles/pages/home/library-search-island.css": {
-      "borderRadius": 4,
-      "boxShadow": 4,
-      "space": 2
+    "src/styles/pages/home/job-ui-shared.css": {
+      "borderRadius": 1,
+      "boxShadow": 1,
+      "space": 1
     },
     "src/styles/pages/home/settings-dialogs.css": {
       "fontSize": 1,
@@ -828,7 +743,6 @@
     "src/styles/pages/home/translation-workflow.utilities.css": {
       "fontSize": 12,
       "borderRadius": 3,
-      "boxShadow": 3,
       "space": 9
     },
     "src/ui/icons/EmptyState.css": {

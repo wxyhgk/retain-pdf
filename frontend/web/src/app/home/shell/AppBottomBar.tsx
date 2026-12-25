@@ -18,6 +18,7 @@ import { useLibrarySearchBinding } from "@/features/library/index.js";
 import { TRANSLATION_WORKFLOW_DIALOG } from "@/features/ingest/domain.js";
 import { openUserGuide } from "@/features/user-guide/index.js";
 import { Button } from "@retainpdf/ui";
+import { AppSettingsIcon, CloseIcon, HelpIcon, PlusIcon, TraceIcon } from "@retainpdf/icons";
 
 // 任务中心浮层入口事件：平台 ?tab= 白名单（platform/navigation/pages.js）没有
 // tasks 键且不可动（别的 agent 领地），故任务中心不做顶栏 Tab，走主页浮层——
@@ -55,9 +56,7 @@ export function AppBottomBar({ showSearch = true, hidden = false }) {
         data-workflow-mode={dialog.mode}
         onClick={() => workflowDialog.requestOpenUpload()}
       >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-        </svg>
+        <PlusIcon aria-hidden="true" />
         {/* 装饰位钩子：装饰包 manifest 的 ornaments 声明了才显示，不设不占位（packages/ui/styles/ornaments.css） */}
         <span className="theme-ornament" data-ornament="bottom-add" aria-hidden="true" />
       </button>
@@ -83,9 +82,7 @@ export function AppBottomBar({ showSearch = true, hidden = false }) {
               title="清除搜索"
               onClick={() => onSearchChange({ target: { value: "" } })}
             >
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-              </svg>
+              <CloseIcon aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -99,9 +96,7 @@ export function AppBottomBar({ showSearch = true, hidden = false }) {
         title="任务中心"
         onClick={openTaskCenter}
       >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M3 12h4l3 8 4-16 3 8h4" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <TraceIcon aria-hidden="true" />
         {/* 装饰位钩子，同添加钮 */}
         <span className="theme-ornament" data-ornament="bottom-tasks" aria-hidden="true" />
       </button>
@@ -114,11 +109,7 @@ export function AppBottomBar({ showSearch = true, hidden = false }) {
         aria-controls="user-guide-dialog"
         onClick={() => openUserGuide()}
       >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.65" />
-          <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.6.3-1 .8-1 1.5v.4" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
-          <circle cx="12" cy="16.6" r="0.95" fill="currentColor" />
-        </svg>
+        <HelpIcon aria-hidden="true" />
         <span className="theme-ornament" data-ornament="bottom-guide" aria-hidden="true" />
       </Button>
 
@@ -131,10 +122,7 @@ export function AppBottomBar({ showSearch = true, hidden = false }) {
         aria-controls="app-settings-dialog"
         onClick={() => settingsHub.dialogStore.open({ tab: "api" })}
       >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z" stroke="currentColor" strokeWidth="1.65" />
-          <path d="M19.1 13.2c.06-.39.09-.79.09-1.2s-.03-.81-.09-1.2l2.02-1.55-1.9-3.29-2.38.96a8.01 8.01 0 0 0-2.08-1.2L14.4 3.2h-3.8l-.36 2.52c-.75.28-1.45.69-2.08 1.2l-2.38-.96-1.9 3.29L5.9 10.8c-.06.39-.09.79-.09 1.2s.03.81.09 1.2l-2.02 1.55 1.9 3.29 2.38-.96c.63.51 1.33.92 2.08 1.2l.36 2.52h3.8l.36-2.52c.75-.28 1.45-.69 2.08-1.2l2.38.96 1.9-3.29-2.02-1.55Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" />
-        </svg>
+        <AppSettingsIcon aria-hidden="true" />
         {/* 装饰位钩子，同添加钮 */}
         <span className="theme-ornament" data-ornament="bottom-settings" aria-hidden="true" />
       </button>

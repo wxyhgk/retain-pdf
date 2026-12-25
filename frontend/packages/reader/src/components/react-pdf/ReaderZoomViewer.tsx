@@ -5,7 +5,7 @@
  * - 框里：⌘/Ctrl + 滚轮、+ / − 放大缩小，拖着或滚动看；← → 换到书里上一块 / 下一块同类的（图翻图，字翻字）；Esc 关。
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { BAR_ICON, CloseIcon, NextIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from "@retainpdf/icons";
+import { BAR_ICON, CloseIcon, NextIcon, PrevIcon, PlusIcon, ZoomOutIcon } from "@retainpdf/icons";
 import { Button, IconButton } from "@retainpdf/ui";
 
 import {
@@ -209,7 +209,7 @@ export function ReaderZoomViewer({
               {Math.round(zoom * 100)}%
             </Button>
             <IconButton variant="ghost" size="sm" label="放大" title="放大（+、⌘/Ctrl + 滚轮）" disabled={zoomIndex === ZOOM_STEPS.length - 1} onClick={() => setZoomIndex((value) => Math.min(ZOOM_STEPS.length - 1, value + 1))}>
-              <ZoomInIcon {...BAR_ICON} aria-hidden />
+              <PlusIcon {...BAR_ICON} aria-hidden />
             </IconButton>
             <IconButton variant="ghost" size="sm" label="关掉" title="关掉（Esc）" onClick={onClose}>
               <CloseIcon {...BAR_ICON} aria-hidden />

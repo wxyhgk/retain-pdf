@@ -2,7 +2,7 @@
 // debug 时换成完整信息的调试视图（EditorialRoom），带一排回放按钮（播放/暂停、单步、重来、拖进度条、倍速）。
 // 以后接真实进度时直接用 EditorialStage / EditorialRoom，不需要回放。
 
-import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
+import { PauseIcon, PlayIcon, RestartIcon, StepIcon } from "@retainpdf/icons";
 
 import type { EditorialEvent } from "../domain/events.js";
 import { REPLAY_SPEEDS } from "../domain/replay.js";
@@ -39,7 +39,7 @@ export function EditorialRoomReplay({ events, autoplay = true, speed = 1, debug 
           onClick={replay.playing ? replay.pause : replay.play}
           aria-label={replay.playing ? "暂停" : finished ? "从头播放" : "播放"}
         >
-          {replay.playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {replay.playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
           <span>{replay.playing ? "暂停" : finished ? "再播一遍" : "播放"}</span>
         </button>
         <button
@@ -50,7 +50,7 @@ export function EditorialRoomReplay({ events, autoplay = true, speed = 1, debug 
           disabled={finished}
           aria-label="下一条"
         >
-          <StepForward aria-hidden="true" />
+          <StepIcon aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -59,7 +59,7 @@ export function EditorialRoomReplay({ events, autoplay = true, speed = 1, debug 
           onClick={replay.restart}
           aria-label="从头播"
         >
-          <RotateCcw aria-hidden="true" />
+          <RestartIcon aria-hidden="true" />
         </button>
         <input
           className="editorial-room-scrubber"

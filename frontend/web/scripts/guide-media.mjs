@@ -2,7 +2,7 @@
 // 用户说明书（frontend/web/guide/）的截图和操作动画：用 mock 数据打开页面，写到 guide/images/<模块>/。
 //   - 截图 STATES → <名字>.jpg（2 倍图）
 //   - 动画 CLIPS → <名字>.webp：录一段操作（画上鼠标和点击的波纹），转成循环播放的动态 WebP
-//   - 图标 ICONS → guide/icons/<名字>.svg：从软件用的同一套图标（lucide）生成，正文里写 ![＋](icons/plus.svg)
+//   - 图标 ICONS → guide/icons/<名字>.svg：和 @retainpdf/icons 里的图形一致（lucide），正文里写 ![＋](icons/plus.svg)
 // 说明书按模块一页（guide/<模块>.md），每张图也归到一个模块（module 就是 features/ 下的目录名）。
 //   npm --prefix frontend/web run guide:media           # 全部重做
 //   npm --prefix frontend/web run guide:media -- ingest # 只做模块或名字里带 ingest 的
@@ -265,7 +265,7 @@ async function recordClip(browser, clip) {
 
 
 // —— 图标 ——
-// 说明书正文里用的小图标，和软件界面用同一套（lucide-react，软件里的版本）。名字 → lucide 图标名。
+// 说明书正文里用的小图标，和软件界面画的一样：图形照 packages/icons/src/icons.tsx，那边换了这里跟着换。名字 → lucide 图标名。
 // 灰色描边，浅色、深色主题下都看得见。
 const ICONS = {
   plus: "plus",
@@ -275,16 +275,16 @@ const ICONS = {
   search: "search",
   translate: "languages",
   options: "sliders-horizontal",
-  "read-compare": "book-open",
+  "read-compare": "columns-2",
   "read-original": "eye",
   "read-spread": "book-open",
   download: "download",
-  redo: "rotate-cw",
+  redo: "rotate-ccw",
   agent: "bot",
   ocr: "scan-text",
   upload: "file-up",
   close: "x",
-  batch: "list-checks",
+  batch: "square-check",
   collections: "layers",
   library: "library-big",
   sync: "refresh-cw",
@@ -301,7 +301,7 @@ const ICONS = {
   bookmark: "bookmark",
   edit: "pencil",
   folder: "folder-open",
-  filter: "filter",
+  filter: "list-filter",
   sort: "arrow-up-down",
   grid: "layout-grid",
 };

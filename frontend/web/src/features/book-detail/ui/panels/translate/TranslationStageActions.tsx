@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
-import { Coins, Languages, LoaderCircle, RefreshCw } from "lucide-react";
+import { CostIcon, LoadingIcon, RestartIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Button, ConfirmDialog, Select } from "@retainpdf/ui";
 import type {
   JobRetryStage,
@@ -43,7 +43,7 @@ const SHEET_ORDER: Record<string, number> = { render: 0, translation: 1 };
 export function ReprocessCost({ free, label }: { free: boolean; label?: string }) {
   return (
     <span className="book-detail-reprocess-cost" data-cost={free ? "free" : "paid"}>
-      <Coins aria-hidden="true" />
+      <CostIcon aria-hidden="true" />
       {label || (free ? "不产生费用" : "产生费用")}
     </span>
   );
@@ -69,8 +69,8 @@ type RetryOptions = {
 };
 
 function StageIcon({ stage }: { stage: JobRetryStage }) {
-  if (stage === "translation") return <Languages className="size-4" aria-hidden="true" />;
-  return <RefreshCw className="size-4" aria-hidden="true" />;
+  if (stage === "translation") return <TranslatedIcon className="size-4" aria-hidden="true" />;
+  return <RestartIcon className="size-4" aria-hidden="true" />;
 }
 
 const LOADING_ACTIONS: JobStageRetryActionView[] = [
@@ -221,7 +221,7 @@ export function TranslationStageActions({
         }}
       >
         {checking
-          ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          ? <LoadingIcon className="size-4 animate-spin" aria-hidden="true" />
           : <StageIcon stage={action.stage} />}
         <span>{pending ? "提交中…" : sheet ? "开始" : labelOf(action)}</span>
       </Button>

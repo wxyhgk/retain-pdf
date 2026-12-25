@@ -51,7 +51,6 @@
   width: 30px;
   height: 30px;
   color: var(--ink);
-  stroke-width: 1.6;
 
   .upload-tile[data-dragging] & {
     color: var(--accent);

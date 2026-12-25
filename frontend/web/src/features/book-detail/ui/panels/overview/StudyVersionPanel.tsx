@@ -1,7 +1,7 @@
 // 概览里的「学习版」卡：挑从哪一档起换、换哪些词，生成；生成好了「读学习版」。有译文的书才有。
 // 只管画，数据从 TranslationVersionsCard 来（和译文版本是同一份列表）。
 import { useState } from "react";
-import { StudyIcon } from "@retainpdf/icons";
+import { BAR_ICON, StudyIcon } from "@retainpdf/icons";
 import { Button, Checkbox, SegmentedControl } from "@retainpdf/ui";
 import type { CreateStudyVersionInput, TranslationVersionsView } from "@retainpdf/contracts/library-documents";
 
@@ -27,7 +27,7 @@ export function StudyVersionPanel({ view, busy = false, error = "", onCreate, on
   return (
     <section className="book-detail-overview-card book-detail-study" aria-label="学习版" data-book-detail-section="study">
       <div className="book-detail-overview-card-heading">
-        <h3><StudyIcon size={16} aria-hidden="true" />学习版</h3>
+        <h3><StudyIcon {...BAR_ICON} aria-hidden="true" />学习版</h3>
         {running ? <span className="book-detail-versions-sub" role="status">正在生成…</span> : null}
         {ready ? <span className="book-detail-versions-sub">{STUDY_LEVELS.find(({ value }) => value === studyLevelOf(study))?.label}</span> : null}
       </div>

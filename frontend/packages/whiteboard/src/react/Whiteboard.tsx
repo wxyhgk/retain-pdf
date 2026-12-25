@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@retainpdf/ui";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react";
+import { NextIcon, PauseIcon, PlayIcon, PrevIcon, RestartIcon } from "@retainpdf/icons";
 
 import type { BoardScript } from "../script/types.js";
 import { validateScript } from "../script/validate.js";
@@ -194,7 +194,7 @@ export function Whiteboard({
       {hideControls || stepCount === 0 ? null : (
         <div className="wb-controls">
           <Button variant="secondary" size="sm" className="wb-btn" aria-label="上一步" disabled={step <= 0} onClick={() => setStep(step - 1)}>
-            <ChevronLeft aria-hidden="true" />
+            <PrevIcon aria-hidden="true" />
           </Button>
           <Button
             variant="secondary"
@@ -204,13 +204,13 @@ export function Whiteboard({
             aria-pressed={playing}
             onClick={() => setPlaying((value) => !value)}
           >
-            {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            {playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
           </Button>
           <Button variant="secondary" size="sm" className="wb-btn" aria-label="下一步" disabled={step >= stepCount - 1} onClick={() => setStep(step + 1)}>
-            <ChevronRight aria-hidden="true" />
+            <NextIcon aria-hidden="true" />
           </Button>
           <Button variant="secondary" size="sm" className="wb-btn" aria-label="重播这一步" onClick={() => setReplayToken((value) => value + 1)}>
-            <RotateCcw aria-hidden="true" />
+            <RestartIcon aria-hidden="true" />
           </Button>
           <span className="wb-progress">{step + 1} / {stepCount}</span>
         </div>

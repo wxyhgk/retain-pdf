@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { CheckIcon, PauseIcon, RotateCcwIcon, XIcon } from "lucide-react";
+import { CloseIcon as XIcon, DoneIcon as CheckIcon, PauseIcon, RestartIcon as RotateCcwIcon } from "@retainpdf/icons";
 import { cn } from "../lib/utils.js";
 import { mono, paper } from "./surfaces.js";
 export function AgentStatus({ state, label, elapsed, trailing, className, ...props }) {
