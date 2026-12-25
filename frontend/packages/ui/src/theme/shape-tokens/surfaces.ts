@@ -21,9 +21,6 @@ export const SURFACE_SHAPE_TOKENS: ShapeToken[] = [
   { name: "--dialog-divider-width", kind: "length", description: "弹窗内分隔线粗细：标题栏下、底栏上、设置和书籍详情的左栏", fallback: "var(--shape-edge-width, 1px)" },
   { name: "--dialog-divider-color", kind: "color", description: "弹窗内分隔线颜色", fallback: "var(--shape-edge-color, var(--line))（书籍详情是 60% 的 --line）" },
   { name: "--dialog-nav-active-shadow", kind: "shadow", description: "设置弹窗左栏当前项的阴影", fallback: "var(--shape-shadow-sm, inset 0 0 0 1px var(--line), 0 1px 2px …)" },
-  { name: "--dialog-card-border-width", kind: "length", description: "书籍详情左栏阅读卡的描边粗细", fallback: "var(--shape-edge-width, 1px)" },
-  { name: "--dialog-card-border-color", kind: "color", description: "书籍详情左栏阅读卡的描边颜色", fallback: "var(--shape-edge-color, 72% 的 --line)" },
-  { name: "--dialog-card-radius", kind: "length", description: "书籍详情左栏阅读卡的圆角", fallback: "var(--shape-radius-surface, var(--ui-radius-lg))" },
   // —— 书籍详情、设置里的卡片和页签（--detail- 开头；大卡 card、小卡 tile 各一套） ——
   { name: "--detail-card-border-width", kind: "length", description: "大卡的描边粗细：详情概览卡、文件分组、进度卡、任务记录、危险区、左栏封面预览、设置启动区", fallback: "var(--shape-edge-width, 各处现在的值（多数 0，危险区和封面 1px）)" },
   { name: "--detail-card-border-color", kind: "color", description: "大卡的描边颜色", fallback: "var(--shape-edge-color, 各处现在的值（封面是 60% 的 --border）)" },
