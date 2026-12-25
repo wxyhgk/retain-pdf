@@ -1,4 +1,4 @@
-// 章节书签上写什么：章号写在小签上，剩下的是章名。「3 长程相互作用」「第三章 水」「Chapter 3」「附录 A」「IV. Results」都认。
+// 从标题里认出章号（reader-toc.ts 按它分章和节）：「3 长程相互作用」「第三章 水」「Chapter 3」「附录 A」「IV. Results」都认。
 // 都是纯函数。
 
 const DIGITS = "零一二三四五六七八九";
@@ -32,19 +32,4 @@ export function splitChapterTitle(title: string): { number: string; name: string
     if (number) return { number, name: text.slice(found[0].length).trim() };
   }
   return { number: "", name: text };
-}
-
-export type ChapterLabel = { mark: string; name: string };
-
-/**
- * 每一章的小签上写什么。书里有章号写章号，夹在里面没章号的（摘要、参考文献）写头一个字；
- * 一章都没有章号的，按次序写 1、2、3。
- */
-export function chapterLabels(titles: readonly string[]): ChapterLabel[] {
-  const split = titles.map(splitChapterTitle);
-  const numbered = split.some(({ number }) => number);
-  return split.map(({ number, name }, index) => ({
-    mark: number || (numbered ? [...name][0]?.toUpperCase() ?? "" : String(index + 1)),
-    name: name || titles[index]!.trim(),
-  }));
 }

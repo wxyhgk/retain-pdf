@@ -114,16 +114,6 @@ export function ReaderAppReactPdf() {
   // 只在这一次打开里记着（2026-11-28 左栏也是一进来收着）。
   const [tocPinned, setTocPinned] = useState(false);
   const tocDocked = tocPinned && finderState.pinned;
-  // 手机上从底栏「更多」里叫出来的目录卡（那里没有章节书签）：固定着时再点是取消固定。
-  const [tocCalled, setTocCalled] = useState(false);
-  const toggleToc = useCallback(() => {
-    if (tocPinned) setTocPinned(false);
-    else setTocCalled((called) => !called);
-  }, [tocPinned]);
-  const pinToc = useCallback((pinned: boolean) => {
-    setTocPinned(pinned);
-    setTocCalled(false);
-  }, []);
   const closeAssistant = useCallback(() => {
     setAssistantPanel(null);
   }, []);
@@ -379,7 +369,7 @@ export function ReaderAppReactPdf() {
           {/* 壳层（2026-11-28）：根节点里只有中间工作区一行（左栏、书页区、右边停靠栏），不再拿 --reader-stage-* 去算谁让谁。
               顶栏、底栏 11-28 下午起都不占行，浮在书页区的顶上、底下（ReaderWorkspaceTabs、ReaderZoomHud 画在 .reader-stage 里）。 */}
           <div className="reader-workspace">
-            {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={pinToc} /> : null}
+            {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={setTocPinned} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
             <div className="reader-stage">
               {/* 顶栏悬浮在书页区上（2026-11-28 用户：「顶部栏改成悬浮状态而不是占一栏」）：左上返回一颗、正中页签一颗。
@@ -407,8 +397,8 @@ export function ReaderAppReactPdf() {
                 } : null}
                 start={<ReaderCloseHome onBeforeClose={session.prepareClose} />}
               />
-              {/* 目录：书页区左缘一排章节书签，手机上从底栏「更多」里叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
-              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} />}
+              {/* 目录：书页区左缘一排短横线，鼠标移上去出目录卡；固定成一栏时画在上面工作区最左边。 */}
+              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
               {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
               <ReaderSideRail active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
@@ -426,7 +416,6 @@ export function ReaderAppReactPdf() {
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
                 askSlot={<ReaderBarTools place="side" only={BAR_ASK} />}
                 toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}
-                toc={{ open: tocPinned || tocCalled, bookmarks, onToggle: toggleToc }}
                 spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread }}
                 book={{
                   on: book.on,
