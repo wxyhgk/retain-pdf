@@ -7,7 +7,8 @@ import { PenLine } from "lucide-react";
 import { BAR_ICON } from "../../components/react-pdf/bar-icon.js";
 
 import { ReaderInkMenuSection, useInkShortcuts } from "../../components/react-pdf/ReaderInkPalette.js";
-import { useReaderInk, type ReaderInk } from "../../hooks/use-reader-ink.js";
+import { useToolCursor } from "../../components/react-pdf/InkTools.js";
+import { inkCss, onPane, useReaderInk, type ReaderInk } from "../../hooks/use-reader-ink.js";
 import { InkLayer } from "../../pdf/InkLayer.js";
 import { useReaderApi, useReaderContribution } from "../registry.js";
 import type { ReaderContribution, ReaderExtension } from "../types.js";
@@ -19,7 +20,7 @@ const SHORTCUTS = [
 ] as const;
 
 /** 画笔往贡献表里放的东西（单独拿出来，测试不用起整个扩展）。 */
-export function inkContribution(ink: ReaderInk): ReaderContribution {
+export function inkContribution(ink: ReaderInk, cursor?: string): ReaderContribution {
   return {
     toolbarItems: [{
       key: "ink",
@@ -30,7 +31,7 @@ export function inkContribution(ink: ReaderInk): ReaderContribution {
       mark: (
         <span className="reader-ink-mark" aria-hidden>
           <PenLine {...BAR_ICON} />
-          <span className="reader-ink-dot" style={{ background: `var(--${ink.color})` }} />
+          <span className="reader-ink-dot" style={{ background: inkCss(ink.tool === "highlighter" ? { tool: "highlighter", color: "gold" } : { tool: ink.tool === "pencil" ? "pencil" : "pen", color: ink.color }) }} />
         </span>
       ),
       place: "bottom",
@@ -40,7 +41,11 @@ export function inkContribution(ink: ReaderInk): ReaderContribution {
     }],
     menuSection: ({ page, close }) => <ReaderInkMenuSection ink={ink} page={page} onPick={close} />,
     // 离视口远的页只是占位，笔迹先不画（和以前一样只画 active 的页）。
-    pageLayer: ({ page, pane, width, height, active }) => (active ? <InkLayer page={page} pane={pane} width={width} height={height} ink={ink} /> : null),
+    pageLayer: ({ page, pane, width, height, active }) => (active ? <InkLayer page={page} pane={pane} width={width} height={height} ink={ink} cursor={cursor} /> : null),
+    book: {
+      ink,
+      paint: (page, pane) => ink.strokes.filter((stroke) => onPane(stroke, page, pane)).map((stroke) => ({ kind: "stroke", ...stroke })),
+    },
     takesPointer: Boolean(ink.tool),
     shortcuts: SHORTCUTS,
   };
@@ -50,7 +55,8 @@ function InkExtension(): ReactElement | null {
   const api = useReaderApi();
   const ink = useReaderInk(api.resetKey);
   useInkShortcuts(ink);
-  const contribution = useMemo(() => inkContribution(ink), [ink]);
+  const cursor = useToolCursor(ink);
+  const contribution = useMemo(() => inkContribution(ink, cursor), [ink, cursor]);
   useReaderContribution(contribution);
   return null;
 }

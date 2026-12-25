@@ -1,0 +1,304 @@
+/* 「书本」（src/book）：盖住上下滚的书页，压在浮着的两条栏、目录、右缘竖条下面（它们 28 起）。 */
+.reader-book {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+.reader-book-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bg, var(--reader-page-bg)); /* 桌面的颜色也从这里取 */
+  touch-action: none;
+}
+
+.reader-book-note {
+  position: absolute;
+  inset: 50% 16px auto;
+  margin: 0;
+  text-align: center;
+  font-size: var(--ui-text-sm, 13px);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* 平铺的文字层（book-text.ts）：放在屏幕外面，看不见，只给选字、出处用。 */
+.reader-book-flat {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 2000px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-book-flat-page {
+  position: absolute;
+  top: 0;
+}
+
+/* 拿着笔时别的书页不让拖选（ink.css）；这一层要让，荧光笔就是顺着字选过去的，不让选取出来的字是空的。 */
+.reader-react-root .reader-book .reader-book-flat .textLayer {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.reader-book-canvas {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 书桌上的东西（笔筒、橡皮、台灯）画在画布里，这里是盖在上面看不见的按钮（BookDesk.tsx）。 */
+.reader-book-desk {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-book-thing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-md, 10px);
+  background: transparent;
+  cursor: var(--cursor-pointer, pointer);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.reader-book-thing[hidden] {
+  display: none;
+}
+
+.reader-book-desk[data-dragging] .reader-book-thing {
+  cursor: grabbing;
+}
+
+.reader-book-thing:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 2px;
+}
+
+/* 底栏中间的撤销、重做；书桌摆不下时笔也立在这里（BookTray.tsx，笔的样子在 ink.css）。 */
+.reader-bottombar[data-reader-book-open] .reader-bottombar-center {
+  height: 48px;
+}
+
+.reader-book-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 换纸：四张小样，颜色照各种纸在书上的样子（不跟皮肤）。 */
+.reader-book-paper {
+  position: relative;
+  display: inline-flex;
+}
+
+.reader-book-paper-panel {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  padding: 6px;
+  /* 不用 transform：浮层的入场动画占着它。 */
+  translate: -50%;
+  --seg-border-width: 0;
+  --seg-shadow: none;
+  --seg-active-bg: transparent;
+  --seg-active-fg: var(--ink);
+}
+
+.reader-book-paper-panel .ui-segmented-option {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 54px;
+  height: auto;
+  padding: 8px 0 6px;
+}
+
+/* 选中的那张描一圈墨线，不垫黑块：垫了就盖过纸本身的颜色。 */
+.reader-book-paper-panel [aria-checked="true"] .reader-book-paper-swatch {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.reader-book-paper-swatch {
+  width: 30px;
+  height: 40px;
+  background: #f1ede4;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 5px -1px rgb(0 0 0 / 0.24);
+}
+
+.reader-book-paper-swatch[data-paper="bright"] {
+  background: #fbfcfe;
+}
+
+.reader-book-paper-swatch[data-paper="antique"] {
+  background: #ecdfc8;
+}
+
+.reader-book-paper-swatch[data-paper="coated"] {
+  background: linear-gradient(118deg, #eceef1 34%, #fff 46%, #fff 54%, #e6e9ed 68%);
+}
+
+/* 窄：那排笔单独一条，浮在底栏上面。 */
+@container reader-stage (max-width: 600px) {
+  .reader-bottombar[data-reader-book-open] .reader-bottombar-center {
+    height: auto;
+  }
+
+  .reader-book-tray {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    height: 46px;
+    padding: 0 10px;
+    border-radius: var(--ui-radius-pill, 999px);
+    transform: translateX(-50%);
+  }
+
+  /* 小面板对着整排居中：按钮在最右边，对着它就伸出屏幕了。 */
+  .reader-book-paper {
+    position: static;
+  }
+}
+
+/* 手机：翻页靠划，箭头收掉，给页码让地方。 */
+@container reader-stage (max-width: 460px) {
+  .reader-bottombar .reader-react-hud-turn {
+    display: none;
+  }
+}
+
+/* 浮着的几条栏在书桌上不垫白底、不描边、没有影子，图标直接落在桌面上（2026-12-25 用户：「很多按钮还是我们自己的白色的」）；
+ * 压着书页或桌上的东西时（放大、手机、把笔筒拖到竖条底下）才垫一层半透明的，看得清（bar-ground.ts 标 data-over）。 */
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end, .reader-book-tray) {
+  transition: background-color 180ms ease, opacity 180ms ease;
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* 没有白底衬着，图标颜色深一档；按下的只垫一点墨色，不用黑圆片。 */
+.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-download-trigger) {
+  color: color-mix(in srgb, var(--ink) 82%, transparent);
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-download-trigger):hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-workspace-tab.is-active, .reader-react-hud-btn[aria-pressed="true"], .reader-finder-toggle[aria-pressed="true"], .reader-bar-tool[aria-pressed="true"], .reader-panel-toggle[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.reader-stage:has(> .reader-book) .reader-bottombar-center {
+  gap: 10px;
+}
+
+/* 窄的时候底栏是一整条，垫底的是它自己，里面三段不垫（浮在它上面的那排笔也不用毛玻璃：叠在里面糊不出来）。 */
+@container reader-stage (max-width: 600px) {
+  .reader-stage:has(> .reader-book) .reader-bottombar :is(.reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .reader-stage:has(> .reader-book) .reader-bottombar-center {
+    gap: 4px;
+  }
+
+  .reader-stage:has(> .reader-book) :is(.reader-bottombar, .reader-book-tray)[data-over] {
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+  }
+}
+
+/* —— 便签 —— */
+/* 上下滚的书页在书底下：它页边的便签不出来，不然输入框两份，还抢焦点。 */
+.reader-stage:has(> .reader-book) .reader-note-pins {
+  display: none;
+}
+
+/* 正写着的那张：从书页上那么大长到能打字这么大，颜色和画在纸上的一样（纸在哪种皮肤里都是黄的，所以不跟皮肤）。 */
+.reader-book-sticky {
+  position: absolute;
+  display: grid;
+  padding: 0.82em;
+  background: linear-gradient(#f3d45f, #f8e38c 16%);
+  color: #2b2822;
+  line-height: 1.5;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 10px 22px -6px rgb(0 0 0 / 0.32);
+  transform-origin: 50% 0;
+  animation: reader-book-sticky-in 170ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes reader-book-sticky-in {
+  from { transform: scale(var(--from, 0.7)); }
+}
+
+/* 只剩字：框是便签自己。 */
+.reader-book-sticky textarea.ui-textarea {
+  display: block;
+  min-height: 4.5em;
+  max-height: 45vh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  caret-color: #2b2822;
+  font: inherit;
+  line-height: inherit;
+  outline: none;
+  resize: none;
+}
+
+.reader-book-sticky .reader-note-icon {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  color: rgb(43 40 34 / 0.55);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.reader-book-sticky:is(:hover, :focus-within) .reader-note-icon {
+  opacity: 1;
+}
+
+/* 开着看的那张卡（从回答存的、写在高亮上的、有公式的）：样子照旧，位置跟着书页上的那张。 */
+.reader-book-note {
+  position: absolute;
+  width: min(320px, calc(100% - 20px));
+}
+
+.reader-book-note .reader-note-card {
+  position: static;
+  width: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-book-sticky {
+    animation: none;
+  }
+}

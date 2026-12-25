@@ -70,6 +70,7 @@
     "pdfjs-dist": "^4.8.69",
     "react-pdf": "^9.2.1",
     "react-resizable-panels": "4.12.1",
+    "three": "0.170.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

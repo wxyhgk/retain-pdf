@@ -9,6 +9,13 @@ export type ReaderKeyboardApi = {
     currentPage: number;
     numPages: number;
     goToPage: (page: number) => void;
+    /** 「书本」开着：缩放键放大的是书。 */
+    zoomBook?: {
+        current: {
+            zoomBy: (dir: 1 | -1) => void;
+            zoomReset: () => void;
+        } | null;
+    };
     /** 「深色文档」开关（D）；不给就不拦这个键。 */
     toggleDocDark?: () => void;
     /** 眼前按几页一行排：双页时翻页键一次走一行。 */

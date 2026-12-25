@@ -12,10 +12,11 @@ import { useReaderAnnotations, type AnnotationFocus } from "../../annotations/an
 import type { ReaderHighlight } from "../../contracts/highlights.js";
 import type { ReaderHighlights } from "../../hooks/use-reader-highlights.js";
 import { READER_PAGE_ATTR, READER_PANE_ATTR } from "../../pdf/reader-dom-contract.js";
+import { pagePointOf, pageSurfaceOf } from "../../pdf/page-surface.js";
 import { pageBoxOf, selectionPageRects } from "../../pdf/selection-bands.js";
 import { findSameHighlight, highlightsOnPage, hitHighlight } from "../../shared/content/reader-highlights.js";
 import { useReaderApi, useReaderContribution } from "../registry.js";
-import type { ReaderApi, ReaderContribution, ReaderExtension, ReaderMenuItem } from "../types.js";
+import type { ReaderApi, ReaderBookMarker, ReaderContribution, ReaderExtension, ReaderMenuItem } from "../types.js";
 
 /** 一条高亮最多这么多字（后端上限 4000）。 */
 const TEXT_LIMIT = 4000;
@@ -25,25 +26,21 @@ const BAR_HALF = 104;
 
 type Picked = { highlight: ReaderHighlight; left: number; top: number };
 
-/** 右键 / 浮条上的「高亮」「批注」：现在选着书页上的字才有；选区跨页就一页划一条，批注写在第一条上。对比版本的左栏不划。
- *  annotate 不给（这里写不了字）就没有「批注」。 */
-export function highlightMenuItems(
-  api: Pick<ReaderApi, "regions" | "metadata" | "versionId">,
-  store: Pick<ReaderHighlights, "highlights" | "add">,
-  annotate: ((highlight: ReaderHighlight) => void) | null = null,
-): ReaderMenuItem[] {
+type HighlightApi = Pick<ReaderApi, "regions" | "metadata" | "versionId">;
+type HighlightStore = Pick<ReaderHighlights, "highlights" | "add">;
+
+/** 现在选着的书页上的字，一页一条；done 是都划过了。mark 划上（划完选区收掉）：每页那条，划过的是原来那条，没存成的是 null。 */
+function selectionToMark(api: HighlightApi, store: HighlightStore) {
   const picked = readPageSelection();
-  if (!picked) return [];
+  if (!picked) return null;
   const groups = selectionPageRects().filter((group) => group.pane === "source" || group.pane === "translated");
-  if (!groups.length) return [];
+  if (!groups.length) return null;
   const text = picked.text.slice(0, TEXT_LIMIT);
-  const done = groups.every((group) => findSameHighlight(store.highlights, group.page, group.pane, text));
-  /** 划上还没划的，返回第一页的那条（没划成是 null）。 */
-  const mark = async (): Promise<ReaderHighlight | null> => {
-    const marked = groups.map((group) => {
+  const sames = groups.map((group) => findSameHighlight(store.highlights, group.page, group.pane, text));
+  const mark = (): Promise<ReaderHighlight | null>[] => {
+    const marked = groups.map(async (group, index) => {
       const pane = group.pane as "source" | "translated";
-      const same = findSameHighlight(store.highlights, group.page, pane, text);
-      if (same) return same;
+      if (sames[index]) return sames[index];
       const first = group.rects[0];
       const region = nearestRegion(api.regions, api.metadata, pane, group.page, { x: first.x + Math.min(first.w, 0.01), y: first.y + first.h / 2 });
       return store.add({
@@ -57,8 +54,21 @@ export function highlightMenuItems(
       });
     });
     globalThis.getSelection?.()?.removeAllRanges();
-    return (await marked[0]) ?? null;
+    return marked;
   };
+  return { mark, sames, done: sames.every(Boolean) };
+}
+
+/** 右键 / 浮条上的「高亮」「批注」：现在选着书页上的字才有；选区跨页就一页划一条，批注写在第一条上。对比版本的左栏不划。
+ *  annotate 不给（这里写不了字）就没有「批注」。 */
+export function highlightMenuItems(
+  api: HighlightApi,
+  store: HighlightStore,
+  annotate: ((highlight: ReaderHighlight) => void) | null = null,
+): ReaderMenuItem[] {
+  const found = selectionToMark(api, store);
+  if (!found) return [];
+  const { done, mark } = found;
   return [{
     key: "highlight",
     label: done ? "已高亮" : "高亮这段",
@@ -72,7 +82,7 @@ export function highlightMenuItems(
     label: "批注这段",
     inSelectionBar: "批注",
     icon: MessageSquarePlus,
-    onSelect: () => void mark().then((highlight) => { if (highlight) annotate(highlight); }),
+    onSelect: () => void mark()[0].then((highlight) => { if (highlight) annotate(highlight); }),
   }] : [])];
 }
 
@@ -148,13 +158,19 @@ function HighlightsExtension(): ReactElement | null {
   // 点在高亮上：浮条放在点的那一处上面（固定定位）；拖选、点别处、滚动、Esc 收起。
   useEffect(() => {
     if (!shellEl || !enabled) return undefined;
+    // 书页区整个听着：「书本」盖在滚动外壳旁边，点在它上面的换成平铺的书页上的同一处。
+    const stage = shellEl.closest(".reader-stage") ?? shellEl;
     const onClick = (event: MouseEvent) => {
-      if (event.button !== 0 || !globalThis.getSelection?.()?.isCollapsed) return;
-      const slot = (event.target as Element | null)?.closest?.(`[${READER_PAGE_ATTR}][${READER_PANE_ATTR}]`);
+      if (event.button !== 0 || globalThis.getSelection?.()?.isCollapsed === false) return;
+      const at = pagePointOf(event);
+      const slot = at.target?.closest?.(`[${READER_PAGE_ATTR}][${READER_PANE_ATTR}]`);
       const box = slot ? pageBoxOf(slot) : null;
-      if (!box) return;
+      if (!box) {
+        if (pageSurfaceOf(at.target)) setPicked(null);
+        return;
+      }
       const onPage = highlightsOnPage(store.highlights, box.page, box.pane, versionId);
-      const hit = hitHighlight(onPage, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+      const hit = hitHighlight(onPage, (at.clientX - box.left) / box.width, (at.clientY - box.top) / box.height);
       setPicked(hit ? { highlight: hit, left: Math.max(BAR_HALF, event.clientX), top: Math.max(8, event.clientY - 42) } : null);
       if (hit) point(`highlight:${hit.id}`, "page");
     };
@@ -165,25 +181,43 @@ function HighlightsExtension(): ReactElement | null {
       event.stopPropagation();
       close();
     };
-    shellEl.addEventListener("click", onClick);
-    shellEl.addEventListener("scroll", close, { passive: true });
+    stage.addEventListener("click", onClick as EventListener);
+    stage.addEventListener("scroll", close, { capture: true, passive: true });
     document.addEventListener("keydown", onKey);
     return () => {
-      shellEl.removeEventListener("click", onClick);
-      shellEl.removeEventListener("scroll", close);
+      stage.removeEventListener("click", onClick as EventListener);
+      stage.removeEventListener("scroll", close, { capture: true });
       document.removeEventListener("keydown", onKey);
     };
   }, [shellEl, enabled, store.highlights, versionId, point]);
 
-  const { highlights, add } = store;
+  const { highlights, add, remove: drop } = store;
   const { regions, metadata } = api;
   const menuItems = useCallback(() => highlightMenuItems({ regions, metadata, versionId }, { highlights, add }, canWrite ? annotate : null), [regions, metadata, versionId, highlights, add, canWrite, annotate]);
+  const marker = useMemo<ReaderBookMarker>(() => ({
+    mark: async () => {
+      const found = selectionToMark({ regions, metadata, versionId }, { highlights, add });
+      if (!found) return [];
+      const marked = await Promise.all(found.mark());
+      return marked.filter((highlight, index): highlight is ReaderHighlight => Boolean(highlight) && !found.sames[index]);
+    },
+    at: (page, pane, x, y) => hitHighlight(highlightsOnPage(highlights, page, pane, versionId), x, y),
+    erasable: ({ id }) => !id.startsWith("pending-") && !annotations.some(({ highlight, note }) => highlight?.id === id && note),
+    remove: ({ id }) => drop(id),
+    restore: ({ id: _id, createdAt: _createdAt, ...input }) => add(input),
+  }), [regions, metadata, versionId, highlights, add, drop, annotations]);
   const contribution = useMemo<ReaderContribution>(() => (enabled ? {
     menuItems,
     pageLayer: ({ page, pane, width, height, active }) => (active && pane !== "compare"
       ? <HighlightLayer highlights={highlightsOnPage(highlights, page, pane, versionId)} width={width} height={height} focus={focus} shown={shown} />
       : null),
-  } : {}), [enabled, menuItems, highlights, versionId, focus]);
+    book: {
+      marker,
+      paint: (page, pane) => highlightsOnPage(highlights, page, pane, versionId).map(({ id, rects }) => ({
+        kind: "highlight", id, rects, pointed: focus?.from === "list" && focus.key === `highlight:${id}` ? focus.serial : undefined,
+      })),
+    },
+  } : {}), [enabled, menuItems, highlights, versionId, focus, marker]);
   useReaderContribution(contribution);
 
   return (

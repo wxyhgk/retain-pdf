@@ -53,6 +53,7 @@
 @import "./float-markdown.css" layer(pages);
 @import "./block-edit.css" layer(pages);
 @import "./hud.css" layer(pages);
+@import "./book.css" layer(pages);
 @import "./version-compare.css" layer(pages);
 @import "./issues.css" layer(pages);
 @import "./toolball.css" layer(pages);

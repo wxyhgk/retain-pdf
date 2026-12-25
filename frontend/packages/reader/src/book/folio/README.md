@@ -1,0 +1,28 @@
+# Folio 的书
+
+这个目录是从 [Folio](https://github.com/proclus381/folio) 搬来的：摊开的书、书页弯曲、翻页手势、纸和布的样子。
+
+- 来源提交：`a158af032972846b8e803809348fd7e8ce88d636`（2026-12-24），原来在它的 `js/` 和 `assets/` 下。
+- 许可：那个提交的仓库里没有许可证文件。用户在 X 上联系过作者，2026-12-25 转告：「同意了！可以修改」。
+  署名就是这份说明：书的样子、弯曲、翻页手势出自 Folio，改动列在下面。
+- 用到的库：`three` 0.170.0（MIT），在 `packages/reader/package.json` 里。
+
+## 改了什么
+
+没列出来的文件和原来一字不差，要跟上游更新时直接换掉就行。
+
+| 文件 | 改动 |
+|---|---|
+| `markers.js` | 书签小旗没搬，只留取景要用的 `FLAG` 尺寸 |
+| `reader-fit.js` | 书架没搬，`SHELF_Z` 写在本文件里；上下和两边让出的地方改由外面给（`app.room`） |
+| `papermaps.js`、`bookmats.js`、`binding.js` | 贴图改从 `assets.js` 取 |
+| `bookmats.js`、`leaf.js` | 加了 `lidFront`、`lidBack`：贴在书页上的便签盖住底下的字（原来画在纸上的都是叠在字上的墨） |
+| `bookmats.js`、`leaf.js`、`paper.js` | 加了 `shineK`、`groundFront`、`groundBack`：铜版纸上图有光泽、字没有，窗光和台灯在翻页时从图上扫过，摊平后只剩一点（原来台灯在书页上没有高光，图和字反光一样多）；别的纸不走这一段 |
+| `spots.js` | 从 `words.js`（没搬）里摘出来的两个方法，原样：书页上的一处和屏幕上的一点互相换算 |
+| `assets.js` | 新加的：贴图由打包器带进「书本」那一块，只在打开书本时下载；米白以外的纸选了才下载（`papermaps.js` 多一个 `await`） |
+
+没搬的：书架、封面、灯的样子和开关、书签旗、放大镜。灯照在书上的光（`booklight.js`）搬了，用的是我们自己的台灯。
+接到阅读页上的代码是我们自己写的，在上一层：
+`book-stage.ts`（渲染循环、画 PDF 页）、`use-reader-book.ts`（开关、页码对接）、`ReaderBookView.tsx`（画布和输入）、
+`desk.ts` 和 `desk-things.ts`（书桌上的笔筒、橡皮、台灯，模型是自己做的；
+`assets/tools.webp` 是从这套模型画出来的小图）。

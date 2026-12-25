@@ -12,6 +12,10 @@ import type { ReaderPaneId } from "../pdf/reader-dom-contract.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
 import type { JumpSource } from "../shared/types/reader-jump.js";
+import type { ReaderNote } from "../contracts/ask.js";
+import type { ReaderNotesState } from "../ask/notes/use-reader-notes.js";
+import type { ReaderHighlight, ReaderHighlightRect } from "../contracts/highlights.js";
+import type { InkStroke, ReaderInk } from "../hooks/use-reader-ink.js";
 
 /** 扩展能看到、能用的阅读页：正在读的书、书的块和目录、几个动作。阅读页状态变了就换一个新对象。 */
 export type ReaderApi = {
@@ -129,6 +133,42 @@ export type ReaderComparedDocument = {
   right: { name: string; createdAt: string };
 };
 
+/** 「书本」里画在纸上的一样东西（书页是贴图，pageLayer 的元素放不进去）；坐标、线宽都是这一页宽高的比例。 */
+export type ReaderBookPaint =
+  | { kind: "highlight"; id: string; rects: readonly ReaderHighlightRect[]; /** 批注面板里点了这一条（第几次点）：框一下。 */ pointed?: number }
+  | ({ kind: "stroke" } & Pick<InkStroke, "id" | "tool" | "color" | "width" | "points">);
+
+/** 「书本」里的荧光笔：顺着字划就是一条高亮。 */
+export type ReaderBookMarker = {
+  /** 现在选着的字划上，返回新划的几条（划过的不算、没存成的不算）。 */
+  mark: () => Promise<ReaderHighlight[]>;
+  /** 这一处（页宽高的比例）的高亮；没有是 null。 */
+  at: (page: number, pane: "source" | "translated", x: number, y: number) => ReaderHighlight | null;
+  /** 橡皮擦得掉吗（写了批注的不擦，免得字跟着没了）。 */
+  erasable: (highlight: ReaderHighlight) => boolean;
+  remove: (highlight: ReaderHighlight) => Promise<boolean>;
+  /** 擦掉的划回来；返回新的那条。 */
+  restore: (highlight: ReaderHighlight) => Promise<ReaderHighlight | null>;
+};
+
+/** 「书本」上的便签：阅读页那份笔记，和现在看的译文版本。 */
+export type ReaderBookNotes = {
+  state: ReaderNotesState;
+  versionId: string | null;
+  /** 批注面板里点了哪一条（第几次点）：框一下。 */
+  pointed: { id: string; serial: number } | null;
+  onBack: (note: ReaderNote) => void;
+  onCite: (ref: string) => void;
+};
+
+/** 扩展在「书本」（book/）里的那一份。 */
+export type ReaderBookContribution = {
+  paint?: (page: number, pane: "source" | "translated") => readonly ReaderBookPaint[];
+  ink?: ReaderInk;
+  marker?: ReaderBookMarker;
+  notes?: ReaderBookNotes;
+};
+
 /** 快捷键说明里列出来的一条（扩展自己监听按键，这里只是说明）。 */
 export type ReaderShortcut = { keys: string; desc: string };
 
@@ -138,6 +178,8 @@ export type ReaderContribution = {
   menuItems?: (context: ReaderMenuContext) => readonly ReaderMenuItem[];
   /** 每一页上画的一层。 */
   pageLayer?: (props: ReaderPageLayerProps) => ReactNode;
+  /** 「书本」开着时画在纸上的、拿在手里的。 */
+  book?: ReaderBookContribution;
   /** 右键菜单里菜单项下面的一块（画笔的笔和颜色那一排）：page 是右键的那一页（认不出是 0），close 收起菜单。 */
   menuSection?: (context: { page: number; close: () => void }) => ReactNode;
   /** 这个扩展正占着书页上的指针（画笔模式：拖动是画）：书页不出悬停框、双击不放大、文字层不让拖选。 */

@@ -7,6 +7,7 @@ import type { ProtectedPdfFile } from "../../pdf/useProtectedPdfFile.js";
 import type { PageRowHeights } from "../../pdf/usePageRowSync.js";
 import { READER_ZOOM_DEFAULT } from "../../pdf/reader-zoom.js";
 import { useKeepPageOnResize } from "../../hooks/use-keep-page-on-resize.js";
+import { useMiddleDragScroll } from "../../hooks/use-middle-drag-scroll.js";
 import { usePaneHorizontalSync } from "../../hooks/use-pane-horizontal-sync.js";
 import {
   READER_GRID_CLASS,
@@ -249,6 +250,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
   useKeepPageOnResize(shellEl, pageWidthBasis);
   // 对照时两栏横向一起滚（滚一栏另一栏跟着），两边看的始终是同一块。
   usePaneHorizontalSync(shellEl, presentation.compareMode);
+  useMiddleDragScroll(shellEl);
 
   // 大 PDF 有几段没取到：两栏合成一条提示，「重试」一起补取；没露出来的那栏不提。
   const [missingParts, setMissingParts] = useState<Partial<Record<ReaderPaneId, ReaderMissingPart | null>>>({});

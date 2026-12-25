@@ -142,7 +142,7 @@ test("页面结构：中间工作区（左栏、书页区、右边停靠栏）�
   // 「对照」后面的 ▾（ReaderBarTools place="compare"）跟着页签在书页区里，别的工具不放进来。
   // 「对照」后面的 ▾、底栏的画笔截图（ReaderBarTools place="compare" / "bottom"）跟着两条栏在书页区里，别的工具不放进来。
   const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf('className="reader-dock"'))
-    .replace('<ReaderBarTools place="compare" />', "").replace('<ReaderBarTools place="bottom" />', "");
+    .replace('<ReaderBarTools place="compare" />', "").replace(/<ReaderBarTools place="bottom"[^>]*\/>/, "");
   assert.doesNotMatch(stage, /<ReaderBarTools/, "书页区里又放了别的工具");
   // 2026-11-28：提问窗贴右边也画进这一栏（和 Markdown 共用），停靠栏照它的宽度；不再另留空位。
   assert.match(app, /const dockWidth = assistantOpen \? panelWidth : reserveRight;/);

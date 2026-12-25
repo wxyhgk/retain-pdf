@@ -1,14 +1,14 @@
 // 批注面板作为内置扩展（2026-12-24）：右边停靠的一个面板，第一次打开才加载。书页上的黄色、浮条在 highlights.tsx，
 // 几处共用的状态在 annotations/annotations-state.tsx。
-import { lazy, Suspense, type ReactElement } from "react";
+import { lazy, Suspense, useMemo, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { NotebookPen } from "lucide-react";
 import { AnnotationUndo } from "../../annotations/AnnotationUndo.js";
 import { ANNOTATIONS_PANEL_ID, useReaderAnnotations } from "../../annotations/annotations-state.js";
 import { useMountedSinceFirstOpen } from "../../shared/react/use-mounted-since-first-open.js";
-import { useReaderApi } from "../registry.js";
-import type { ReaderExtension, ReaderPanelTab } from "../types.js";
+import { useReaderApi, useReaderContribution } from "../registry.js";
+import type { ReaderContribution, ReaderExtension, ReaderPanelTab } from "../types.js";
 
 const ReaderAnnotationsPanel = lazy(() => import("../../annotations/AnnotationsPanel.js").then((m) => ({ default: m.ReaderAnnotationsPanel })));
 
@@ -29,8 +29,20 @@ function AnnotationsDock(): ReactElement | null {
 }
 
 function AnnotationsExtension(): ReactElement {
-  const { activePanel } = useReaderApi();
-  const { removed, undo, problem } = useReaderAnnotations();
+  const { activePanel, versionId } = useReaderApi();
+  const { removed, undo, problem, canWrite, notes, focus, bridge } = useReaderAnnotations();
+  const contribution = useMemo<ReaderContribution>(() => (canWrite ? {
+    book: {
+      notes: {
+        state: notes,
+        versionId,
+        pointed: focus?.from === "list" && focus.key.startsWith("note:") ? { id: focus.key.slice(5), serial: focus.serial } : null,
+        onBack: (note) => bridge.current.backToConversation?.(note),
+        onCite: (ref) => bridge.current.openCitation?.(ref),
+      },
+    },
+  } : {}), [canWrite, notes, versionId, focus, bridge]);
+  useReaderContribution(contribution);
   return (
     <>
       <AnnotationsDock />

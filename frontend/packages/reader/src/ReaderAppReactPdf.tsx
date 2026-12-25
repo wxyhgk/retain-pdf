@@ -51,6 +51,10 @@ import { ReaderPeekHint, useHoldPeek } from "./app/use-hold-peek.js";
 import type { JumpSource } from "./shared/types/reader-jump.js";
 import { useReaderModePersistence } from "./app/use-reader-mode-persistence.js";
 import { useReaderPdfAssets } from "./app/use-reader-pdf-assets.js";
+import { BookTray } from "./book/BookTray.js";
+import { ReaderBookView } from "./book/ReaderBookView.js";
+import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
+import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
 
 export {
@@ -60,6 +64,10 @@ export {
 } from "./app/pane-composition.js";
 
 
+/** 「书本」开着时底栏右边不画、变灰的：画笔在中间那排；截图还没接到书上。 */
+const BOOK_HAS_OWN = ["ink"];
+const BOOK_OFF = { crop: "截图：书本里还不能用" };
+
 export function ReaderAppReactPdf() {
   const c = useReaderReactController();
   const { boot, panes, session } = c;
@@ -67,8 +75,11 @@ export function ReaderAppReactPdf() {
   const journal = useJumpJournal({ shellEl: c.shell.shellEl, pane: c.panes.primaryPane, resetKey: c.viewStateKey });
   const { mark } = journal;
   const peek = useHoldPeek(journal);
+  // 「书本」开着时（book/），跳页也直接叫书翻过去。
+  const bookHandle = useRef<ReaderBookHandle | null>(null);
   const goToPageFrom = useCallback((page: number, pane?: "source" | "translated", source: JumpSource = "跳转") => {
     mark(source);
+    bookHandle.current?.goToPage(page);
     c.goToPage(page, pane);
   }, [mark, c.goToPage]);
   const jumpToBlockFrom = useCallback((itemId: string, pane?: "source" | "translated", source: JumpSource = "跳转") => {
@@ -114,20 +125,6 @@ export function ReaderAppReactPdf() {
   // 键盘与 UI 共用同一「可见模式」真源：paneComposition.visibleMode。
   // 「0」重置缩放据此取模式默认，避免与 HUD/网格显示的模式脱节。
   const { docDark, toggleDocDark } = useReaderDocTheme();
-  useReaderKeyboard({
-    toggleDocDark,
-    mode: visiblePdfMode,
-    sourceOnly: c.sourceOnly,
-    setMode: c.setModeKeepingPage,
-    userZoom: c.userZoom,
-    onZoomChange: c.onZoomChange,
-    currentPage: c.currentPage,
-    numPages: panes.hudNumPages,
-    goToPage: hudJumpPage,
-    spread: c.layoutSpread,
-    toggleSpread: c.toggleSpread,
-    enabled: c.showHud,
-  });
   const { latestLivePage, jumpToLatestLivePage, offerCompletion, setCompletionDismissedKey, sourcePaneAction } = useLiveTranslationControls(c, {
     liveTranslationVisible,
     setLiveTranslationVisible,
@@ -193,6 +190,36 @@ export function ReaderAppReactPdf() {
     }
     return translatedPdfLoad.current.promise;
   }, [translatedPdfUrl]);
+  // 「书本」：盖在书页区上的一本摊开的书（book/）；按 S 或点「双页」换回上下滚。
+  const book = useReaderBook({
+    persistenceKey: c.viewStateKey,
+    available: visiblePdfMode !== "compare" && c.showHud,
+    pane: visiblePdfMode === "translated" ? "translated" : "source",
+    documents: zoomDocuments,
+    loadTranslatedPdf,
+    currentPage: c.currentPage,
+    goToPage: c.goToPage,
+    handle: bookHandle,
+  });
+  const toggleSpread = useCallback(() => {
+    if (book.on) book.setOn(false);
+    if (!book.on || c.spread === "off") c.toggleSpread();
+  }, [book, c.spread, c.toggleSpread]);
+  useReaderKeyboard({
+    toggleDocDark: book.on ? undefined : toggleDocDark,
+    mode: visiblePdfMode,
+    sourceOnly: c.sourceOnly,
+    setMode: c.setModeKeepingPage,
+    userZoom: c.userZoom,
+    onZoomChange: c.onZoomChange,
+    zoomBook: book.on ? bookHandle : undefined,
+    currentPage: book.on ? book.page : c.currentPage,
+    numPages: panes.hudNumPages,
+    goToPage: hudJumpPage,
+    spread: book.on ? "cover" : c.layoutSpread,
+    toggleSpread,
+    enabled: c.showHud,
+  });
   const translatedPane = useMemo(
     () => ({
       canHtml: Boolean(session.translatedLayout),
@@ -296,9 +323,9 @@ export function ReaderAppReactPdf() {
   ]);
 
   const readerHud = useMemo<ReaderHudContextValue>(() => ({
-    currentPage: c.currentPage,
+    currentPage: book.on ? book.page : c.currentPage,
     numPages: panes.hudNumPages,
-  }), [c.currentPage, panes.hudNumPages]);
+  }), [book.on, book.page, c.currentPage, panes.hudNumPages]);
 
   const rootClasses = [
     READER_ROOT_CLASS,
@@ -324,7 +351,7 @@ export function ReaderAppReactPdf() {
             // 选着书页上的字：最上面是「复制」（ReaderSelectionLayer），扩展的（「高亮这段」「批注这段」「问这段」）跟在后面。
             const items = [
               ...selectionMenuItems(),
-              ...collectMenuItems(contributions, { target: event.target as Element, clientX: event.clientX, clientY: event.clientY, page: menu.page }),
+              ...collectMenuItems(contributions, { ...pagePointOf(event) as PagePoint, page: menu.page }),
             ];
             // 没有扩展往菜单里放东西：照旧是浏览器自己的菜单。
             if (!items.length && !menuSections.length) return;
@@ -370,6 +397,7 @@ export function ReaderAppReactPdf() {
               <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
               <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}
               fixedPanelWidth={panelWidth} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
+              {book.on ? <ReaderBookView book={book} /> : null}
               <ReaderReactBoot loading={boot.loading} failed={boot.failed} text={boot.text} percent={boot.percent} regionsError={Boolean(session.readerErrors.regions)} metadataError={Boolean(session.readerErrors.metadata)} onRetry={session.refreshJobArtifacts} />
               {/* 底栏也浮在书页区底下（2026-11-28 用户：「继续往下做底部栏的」）：左、中、右三颗胶囊，只盖书页区。 */}
               <ReaderZoomHud
@@ -378,8 +406,19 @@ export function ReaderAppReactPdf() {
                 bookmarkScope={c.viewStateKey}
                 startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
-                toolsSlot={<ReaderBarTools place="bottom" />}
-                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: c.toggleSpread }}
+                toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}
+                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread }}
+                book={{
+                  on: book.on,
+                  available: visiblePdfMode !== "compare",
+                  zoom: book.zoom,
+                  pageTo: book.pageTo,
+                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} sheet={book.sheet} onSheet={book.setSheet} paper={book.paper} onPaper={book.setPaper} />,
+                  onTurn: (dir) => bookHandle.current?.turn(dir),
+                  onToggle: book.toggle,
+                  onZoom: (dir) => bookHandle.current?.zoomBy(dir),
+                  onZoomReset: () => bookHandle.current?.zoomReset(),
+                }}
               />
             </div>
             {/* 右边停靠栏：Markdown 面板开着、或提问窗贴右边时实占一栏，扩展把面板画进 .reader-dock-body（api.panelHost）。

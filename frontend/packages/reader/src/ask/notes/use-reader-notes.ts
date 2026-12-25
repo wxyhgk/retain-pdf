@@ -35,6 +35,8 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   /** 正开着的那本书。存、改、删都认发起时的那本：换书的当口才存上的（关面板时收尾存的批注）不能记到新书上。 */
   const book = useRef(documentId);
   book.current = documentId;
+  const latest = useRef(notes);
+  latest.current = notes;
 
   useEffect(() => {
     setNotes([]);
@@ -109,6 +111,22 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     setOpen((current) => (current?.id === noteId ? null : current));
   }, [port, documentId]);
 
+  /** 挪到别处（「书本」上拖便签）：先挪，没存成再放回去。 */
+  const move = useCallback(async (noteId: string, anchor: ReaderNoteAnchor) => {
+    const before = latest.current.find((entry) => entry.id === noteId);
+    if (!port || !before) return;
+    const put = (anchor: ReaderNoteAnchor) => setNotes((current) => sortNotes(current.map((entry) => (entry.id === noteId ? { ...entry, anchor } : entry))));
+    setError("");
+    put(anchor);
+    try {
+      await port.update(documentId, noteId, { anchor });
+    } catch (failure) {
+      if (book.current !== documentId) return;
+      put(before.anchor);
+      setError(`便签没挪成：${failure instanceof Error ? failure.message : String(failure)}`);
+    }
+  }, [port, documentId]);
+
   /** 右键「在这里记一笔」：先放一张没存的，开着改。 */
   const startDraft = useCallback((anchor: ReaderNoteAnchor) => {
     setDraft(anchor);
@@ -121,8 +139,8 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   }, []);
 
   return useMemo(
-    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, remove, startDraft, close }),
-    [port, notes, open, draft, error, load, reload, create, save, updateBody, remove, startDraft, close],
+    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, move, remove, /** 直接删，不给「撤销」那一句（批注那层把 remove 换成了能撤销的）。 */ drop: remove, startDraft, close }),
+    [port, notes, open, draft, error, load, reload, create, save, updateBody, move, remove, startDraft, close],
   );
 }
 

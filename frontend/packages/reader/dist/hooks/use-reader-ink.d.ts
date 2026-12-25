@@ -1,4 +1,4 @@
-export type InkTool = "pen" | "highlighter" | "eraser";
+export type InkTool = "pen" | "pencil" | "highlighter" | "eraser";
 /** 笔迹画在哪一栏：原文、译文，或「对比版本」时左栏放的另一份译文。 */
 export type InkPane = "source" | "translated" | "compare";
 export type InkStroke = {
@@ -13,13 +13,9 @@ export type InkStroke = {
     /** [x, y] 按页宽、页高的比例。 */
     points: Array<[number, number]>;
 };
-export type InkColor = {
-    key: string;
-    label: string;
-};
-/** 颜色用皮肤里的语义色名（CSS 变量），换皮肤跟着变。 */
-export declare const INK_COLORS: readonly InkColor[];
 export declare const INK_WIDTH: Record<Exclude<InkTool, "eraser">, number>;
+/** 铅笔只有石墨灰；别的颜色是皮肤里的语义色名。 */
+export declare function inkCss(stroke: Pick<InkStroke, "tool" | "color">): string;
 /** 橡皮擦的半径，按页宽的比例。 */
 export declare const ERASER_RADIUS = 0.015;
 /** 橡皮擦过的笔迹：任何一个点离擦的位置不到半径（按页宽算，y 按页高换算成同一尺度）就擦掉。 */
@@ -35,7 +31,10 @@ export type ReaderInk = {
     strokes: InkStroke[];
     setTool: (tool: InkTool | null) => void;
     setColor: (color: string) => void;
-    add: (stroke: Omit<InkStroke, "id">) => void;
+    /** 画一笔，返回它的编号。 */
+    add: (stroke: Omit<InkStroke, "id">) => string;
+    /** 擦掉的几笔放回来（编号不变）。 */
+    restore: (strokes: readonly InkStroke[]) => void;
     erase: (ids: readonly string[]) => void;
     undo: () => void;
     /** 清掉这一页的笔迹（几栏都清）。 */

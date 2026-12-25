@@ -1,5 +1,5 @@
 /* 画笔（InkLayer.tsx、ReaderInkPalette.tsx）：每页盖一张 SVG 画笔迹；画笔模式下它接住拖动、鼠标变十字。
- * 右键书页弹出的小菜单和画笔模式下左下角常驻的一条是同一排图标按钮。 */
+ * 右键书页弹出的小菜单和底栏「画笔 ▾」弹出来的是同一排。 */
 
 .reader-ink-layer {
   position: absolute;
@@ -97,8 +97,7 @@
   font-weight: 500;
 }
 
-.reader-ink-tool,
-.reader-ink-color {
+.reader-ink-tool {
   display: inline-grid;
   place-items: center;
   width: 34px;
@@ -111,8 +110,7 @@
   cursor: pointer;
 }
 
-.reader-ink-tool:hover,
-.reader-ink-color:hover {
+.reader-ink-tool:hover {
   background: color-mix(in srgb, var(--ink) 6%, var(--paper));
 }
 
@@ -121,16 +119,47 @@
   color: var(--paper);
 }
 
-/* 颜色：一个实心圆点（颜色由 style 里的 color 给），选中的外面一圈。 */
-.reader-ink-color span {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--ui-radius-pill, 999px);
-  background: currentColor;
+/* 那套笔（InkTools.tsx）：立着，下半截裁在栏里；拿在手里的往上抽出来一截。 */
+.reader-ink-pen {
+  position: relative;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: var(--cursor-pointer, pointer);
+  clip-path: inset(-30px 0 0 0);
 }
 
-.reader-ink-color[aria-pressed="true"] span {
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px currentColor;
+.reader-ink-pen canvas {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 66px;
+  height: 66px;
+  transform: translate(-50%, 6px);
+  transition: transform 240ms cubic-bezier(0.3, 1.35, 0.5, 1);
+  filter: drop-shadow(0 0 1.2px rgb(40 36 28 / 0.42)); /* 橡皮和栏一样白 */
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .reader-ink-pen:hover canvas {
+    transform: translate(-50%, 2px);
+  }
+}
+
+.reader-ink-pen[aria-pressed="true"] canvas {
+  transform: translate(-50%, -10px);
+}
+
+.reader-ink-pen:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-ink-pen canvas { transition: none; }
 }
 
 .reader-ink-sep {
