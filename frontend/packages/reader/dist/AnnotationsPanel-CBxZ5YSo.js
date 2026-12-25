@@ -2,7 +2,7 @@ import { jsxs as T, jsx as n } from "react/jsx-runtime";
 import { useState as I, useRef as B, useEffect as S, memo as te, useMemo as U, useCallback as $ } from "react";
 import { Textarea as ne, Button as x, Input as ae } from "@retainpdf/ui";
 import { R as oe } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { P as D, i as re, A as ie, h as le, N as se, j as ce, u as _, k as de, l as ue, m as K } from "./ReaderApp-Bq3fZibj.js";
+import { P as D, i as re, A as ie, h as le, N as se, j as ce, u as _, k as de, l as ue, m as K } from "./ReaderApp-Dby6Hu5a.js";
 import { AskIcon as me, ITEM_ICON as R, EditIcon as pe, CopyIcon as G, DeleteIcon as he, FilterIcon as fe, DoneIcon as ge, DownloadIcon as be } from "@retainpdf/icons";
 async function W(a) {
   var r, o;
@@ -263,4 +263,4 @@ function Ae({ open: a, onClose: e }) {
 export {
   $e as ReaderAnnotationsPanel
 };
-//# sourceMappingURL=AnnotationsPanel-DgJ5Xu1X.js.map
+//# sourceMappingURL=AnnotationsPanel-CBxZ5YSo.js.map
