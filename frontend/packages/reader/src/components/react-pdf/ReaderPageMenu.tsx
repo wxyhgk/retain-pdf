@@ -75,7 +75,7 @@ export function ReaderPageMenu({
               key={action.key}
               className="reader-ink-menu-action"
               role="menuitem"
-              title={action.disabled ?? action.hint}
+              title={action.disabled || action.hint}
               disabled={Boolean(action.disabled)}
               onClick={() => {
                 action.onSelect();

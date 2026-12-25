@@ -1,8 +1,17 @@
 /* 批注面板（src/annotations/，2026-12-24）：右边停靠栏里一条流。只有黑白灰，唯一的颜色是高亮那根细黄线；
  * 动作按钮鼠标移上去、键盘走到时才出。便签和图标按钮的底子在 ask-notes.css。 */
-.reader-annotations .reader-notes-panel-toolbar {
+.reader-annotation-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
   min-height: 45px;
   padding: 0 8px 0 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  background: var(--paper);
 }
 
 /* 列表自己滚，「记一笔」停在底下。 */
@@ -21,14 +30,6 @@
   padding: 0 0 16px;
 }
 
-.reader-annotation-toolbar {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
 .reader-annotation-toolbar .ui-input {
   flex: 1;
   min-width: 0;
@@ -40,6 +41,13 @@
   color: var(--muted);
   font-size: var(--ui-text-sm, 12px);
   font-variant-numeric: tabular-nums;
+}
+
+.reader-annotation-total strong {
+  margin-right: 6px;
+  color: var(--ink);
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 650;
 }
 
 .reader-annotations .reader-note-icon[aria-pressed="true"] {
@@ -59,9 +67,14 @@
   list-style: none;
 }
 
+/* 滚到某一页、某一条时，停在顶上那一行下面。 */
+.reader-annotation-list > li {
+  scroll-margin-top: 45px;
+}
+
 .reader-annotation-page {
   position: sticky;
-  top: 0;
+  top: 45px;
   z-index: 1;
   display: block;
   width: 100%;
@@ -204,8 +217,8 @@
 }
 
 /* 输入的地方和左栏的搜索框一个样子：浅底、没有描边，光标在里面才出一根细边。 */
-.reader-annotations .ui-input[type],
-.reader-annotations .ui-textarea {
+:is(.reader-annotations, .reader-quiz-card) .ui-input,
+:is(.reader-annotations, .reader-quiz-card) .ui-textarea {
   padding-inline: 8px;
   border: 1px solid transparent;
   border-radius: var(--ui-radius-sm, 6px);
@@ -213,8 +226,8 @@
   box-shadow: none;
 }
 
-.reader-annotations .ui-input[type]:focus,
-.reader-annotations .ui-textarea:focus {
+:is(.reader-annotations, .reader-quiz-card) .ui-input:focus,
+:is(.reader-annotations, .reader-quiz-card) .ui-textarea:focus {
   border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   outline: none;
 }

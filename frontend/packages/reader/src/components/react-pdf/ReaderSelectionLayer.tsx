@@ -334,7 +334,7 @@ function ReaderSelectionBar({ bar, onDone, ref }: {
           <Button
             key={action.key}
             className="reader-selection-action"
-            title={action.disabled ?? (action.hint ? `${action.label}（${action.hint}）` : action.label)}
+            title={action.disabled || (action.hint ? `${action.label}（${action.hint}）` : action.label)}
             disabled={Boolean(action.disabled)}
             onClick={() => {
               onDone();

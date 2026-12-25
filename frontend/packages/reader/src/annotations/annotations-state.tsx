@@ -43,6 +43,10 @@ export type ReaderAnnotationsState = {
   remove: (entry: ReaderAnnotation) => Promise<void>;
   removed: RemovedAnnotations | null;
   undo: () => void;
+  /** 别的扩展删了东西也走这一条「已删除 · 撤销」。 */
+  offerUndo: (label: string, restore: () => Promise<void>) => void;
+  /** 面板最上面留给复习的地方（quiz/）：面板开着才有元素；占着时批注那一行跟在它下面。 */
+  top: { host: HTMLElement | null; setHost: (host: HTMLElement | null) => void; taken: boolean; setTaken: (taken: boolean) => void };
   /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
   problem: string;
   bridge: { current: AnnotationBridge };
@@ -82,6 +86,9 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
   const [editing, setEditing] = useState<string | null>(null);
   const { removed, offerUndo, undo } = useAnnotationUndo(resetKey);
   const [problem, setProblem] = useState("");
+  const [topHost, setTopHost] = useState<HTMLElement | null>(null);
+  const [topTaken, setTopTaken] = useState(false);
+  const top = useMemo(() => ({ host: topHost, setHost: setTopHost, taken: topTaken, setTaken: setTopTaken }), [topHost, topTaken]);
   useEffect(() => {
     setFocus(null);
     setEditing(null);
@@ -171,8 +178,8 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
 
   const canHighlight = Boolean(ports.highlights && documentId);
   const value = useMemo<ReaderAnnotationsState>(
-    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, remove, removed, undo, problem, bridge }),
-    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, remove, removed, undo, problem],
+    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, remove, removed, undo, offerUndo, top, problem, bridge }),
+    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, remove, removed, undo, offerUndo, top, problem],
   );
   return <AnnotationsContext.Provider value={value}>{children}</AnnotationsContext.Provider>;
 }

@@ -6,8 +6,11 @@ import { mergeSelectionRects, type SelectionRect } from "../shared/content/selec
 
 /** 选区在书页文字层里的部分，按行收成色带（屏幕坐标）；每个字框先裁到它那一栏露出来的范围里（对照时栏可能左右滚着）。 */
 export function selectionBands(selection: Selection | null): SelectionRect[] {
-  if (!selection || selection.isCollapsed || !selection.rangeCount) return [];
-  const range = selection.getRangeAt(0);
+  return !selection || selection.isCollapsed || !selection.rangeCount ? [] : rangeBands(selection.getRangeAt(0));
+}
+
+/** 一段范围（不一定是用户选的，考考我标出处那一句也用）按行收成色带。 */
+export function rangeBands(range: Range): SelectionRect[] {
   const common = range.commonAncestorContainer;
   const nodes: Text[] = common.nodeType === 3 ? [common as Text] : (() => {
     const out: Text[] = [];

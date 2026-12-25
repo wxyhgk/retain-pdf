@@ -8,8 +8,10 @@ import type { ReaderAnnotationFilter } from "../shared/content/reader-annotation
 /** 超过这么多条才出搜索和筛选。 */
 export const SEARCH_FROM = 10;
 
-export function AnnotationToolbar({ total, query, onQuery, filter, onFilter, copied, onCopy, onDownload }: {
+export function AnnotationToolbar({ total, titled = false, query, onQuery, filter, onFilter, copied, onCopy, onDownload }: {
   total: number;
+  /** 上面还有复习：这一行写明「批注」。 */
+  titled?: boolean;
   query: string;
   onQuery: (query: string) => void;
   filter: ReaderAnnotationFilter;
@@ -24,7 +26,7 @@ export function AnnotationToolbar({ total, query, onQuery, filter, onFilter, cop
     <div className="reader-annotation-toolbar">
       {searchable ? (
         <Input type="search" size="sm" value={query} placeholder={`在 ${total} 条里找`} aria-label="搜批注" onChange={(event) => onQuery(event.target.value)} />
-      ) : <span className="reader-annotation-total">{total ? `${total} 条` : ""}</span>}
+      ) : <span className="reader-annotation-total">{titled ? <strong>批注</strong> : null}{total ? `${total} 条` : ""}</span>}
       {searchable ? (
         <Button className="reader-note-icon" aria-label="只看写了字的" title={filter === "written" ? "全部都看" : "只看写了字的"} aria-pressed={filter === "written"} onClick={() => onFilter(filter === "written" ? "all" : "written")}>
           <FilterIcon {...ITEM_ICON} aria-hidden />

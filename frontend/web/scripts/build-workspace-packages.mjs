@@ -6,6 +6,7 @@ const buildOrder = [
   "@retainpdf/contracts",
   "@retainpdf/domain",
   "@retainpdf/icons",
+  "@retainpdf/quiz",
   "@retainpdf/ui",
   "@retainpdf/whiteboard",
   "@retainpdf/ask",

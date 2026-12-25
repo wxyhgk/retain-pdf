@@ -31,6 +31,7 @@
 - `frontend/web/src/styles/`
 - `frontend/packages/reader/`
 - `frontend/packages/icons/`（自己的图标，照 logo 的画法；约定见包里的 README）
+- `frontend/packages/quiz/`（题库和复习的规则：出题、校验、排期、认习题；文件分工见包里的 README）
 - `frontend/packages/ui/`
 - `frontend/packages/whiteboard/`（白板）
 

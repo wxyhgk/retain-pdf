@@ -39,6 +39,15 @@ export type ReaderAnnotationsState = {
     remove: (entry: ReaderAnnotation) => Promise<void>;
     removed: RemovedAnnotations | null;
     undo: () => void;
+    /** 别的扩展删了东西也走这一条「已删除 · 撤销」。 */
+    offerUndo: (label: string, restore: () => Promise<void>) => void;
+    /** 面板最上面留给复习的地方（quiz/）：面板开着才有元素；占着时批注那一行跟在它下面。 */
+    top: {
+        host: HTMLElement | null;
+        setHost: (host: HTMLElement | null) => void;
+        taken: boolean;
+        setTaken: (taken: boolean) => void;
+    };
     /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
     problem: string;
     bridge: {

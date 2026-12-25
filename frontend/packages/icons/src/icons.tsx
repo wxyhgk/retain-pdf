@@ -88,6 +88,8 @@ export const AnnotateIcon = /* @__PURE__ */ icon(
   line("M7 8h10M7 12.2h4.8", 1.7),
   solid("M19.3 11.7 22 14.4l-6 6-2.7-2.7ZM12.3 18.9 14.8 21.4 11.5 22.2Z"),
 );
+/** 考考我：会的一行打勾，还没做的一行是方块。 */
+export const QuizIcon = /* @__PURE__ */ icon(frame(BOX), bold("M5.7 8.4l1.9 1.9 3.3-3.8", 1.9), solid("M6 14h4v4H6Z"), line("M13 8.6h5M13 16h5", 1.6));
 export const HtmlPageIcon = /* @__PURE__ */ icon(
   solid("M6 2.7h12a3.8 3.8 0 0 1 3.8 3.8v1.3H2.2V6.5A3.8 3.8 0 0 1 6 2.7Z"),
   frame("M3 9.8h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"),

@@ -1,3 +1,5 @@
+import type { LearningStorePort } from "@retainpdf/quiz";
+
 import type { ReaderAskPort } from "./ask.js";
 import type { ReaderHighlightsPort } from "./highlights.js";
 import type { ReaderTranslationTracePort } from "./translation-trace.js";
@@ -91,6 +93,8 @@ export type ReaderSessionDataPort = {
   translationTrace?: ReaderTranslationTracePort | null;
   /** 选中高亮（2026-12-03，存数据库）：浮条上的「高亮」、书页上的黄色。宿主不提供时没有高亮。 */
   highlights?: ReaderHighlightsPort | null;
+  /** 题库和作答存哪（考考我、复习）。不给就存在浏览器里（IndexedDB）；null 是这里没有这个功能。 */
+  learning?: LearningStorePort | null;
   /** 这本书的几份译文（顶栏「对比版本」）。宿主不提供时没有这个按钮。 */
   translationVersions?: ReaderTranslationVersionsPort | null;
   /** 这次任务里要人看一眼的段落（底栏「待处理」）：没翻成的、质检挑出问题的。宿主不提供时没有这个按钮。 */
