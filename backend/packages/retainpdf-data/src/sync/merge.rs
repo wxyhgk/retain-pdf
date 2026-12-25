@@ -396,6 +396,21 @@ pub(super) fn first_version(
     version
 }
 
+/// 升级以后表里多出来、这样东西的记账里还没有的列,值还是默认的:不是谁改的,时钟配成最早的。
+/// 不这样的话它会跟着整张表的时钟,或者当成本机刚改的,盖掉别的设备在这一列上真的改动。
+pub(super) fn untouched_new_columns(kind: &str, rows: &SyncRows, recorded: &SyncRows, device: &str) -> Clocks {
+    let known = |table: &str, column: &str| {
+        recorded.get(table).and_then(|list| list.first()).map_or(true, |row| row.contains_key(column))
+    };
+    fields(kind, rows, &[])
+        .into_iter()
+        .filter(|(field, value)| {
+            field.split_once('.').is_some_and(|(table, column)| !known(table, column)) && is_default(kind, field, value, rows)
+        })
+        .map(|(field, _)| (field, baseline(1, device)))
+        .collect()
+}
+
 fn is_default(kind: &str, field: &str, value: &Value, rows: &SyncRows) -> bool {
     let empty = match value {
         Value::Null => true,
@@ -408,6 +423,7 @@ fn is_default(kind: &str, field: &str, value: &Value, rows: &SyncRows) -> bool {
     }
     match (kind, field) {
         ("document", "item_files.reading_status") => value == "unread",
+        ("book_note", "item_notes.important") | ("book_highlight", "item_annotations.important") => value.as_i64() == Some(0),
         // 书目整张一个字段:书名是自动取的、别的都没填过。
         ("document", "item_references") => {
             let Some(row) = rows.get("item_references").and_then(|list| list.first()) else { return true };

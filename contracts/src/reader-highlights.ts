@@ -8,7 +8,11 @@
  * Endpoint input, query, and output DTOs published by reader-highlights.v1.schema.json.
  */
 export type ReaderHighlightsSchema =
-  CreateHighlightInput | HighlightDeleteResultView | HighlightListView | HighlightRecord;
+  | CreateHighlightInput
+  | HighlightDeleteResultView
+  | HighlightListView
+  | HighlightRecord
+  | PatchHighlightInput;
 /**
  * 划在哪一栏：source 原文 / translated 译文。
  */
@@ -29,6 +33,10 @@ export interface CreateHighlightInput {
   translation_version_id?: string | null;
   item_id?: string | null;
   color?: HighlightColor | null;
+  /**
+   * 标成重点；不给是 false。
+   */
+  important?: boolean;
 }
 /**
  * 这一页上的一个框，都是这一页宽高的比例（0–1）。
@@ -80,5 +88,15 @@ export interface HighlightRecord {
    */
   text: string;
   color: HighlightColor;
+  /**
+   * 用户标成了重点（2026-12-26 起；以前的都是 false）。
+   */
+  important: boolean;
   created_at: string;
+}
+/**
+ * 给了的才改；现在只能改是不是重点。
+ */
+export interface PatchHighlightInput {
+  important?: boolean;
 }

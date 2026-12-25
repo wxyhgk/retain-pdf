@@ -42,6 +42,9 @@ pub struct CreateNoteInput {
     pub conversation_id: Option<String>,
     #[serde(default)]
     pub message_id: Option<String>,
+    /// 标成重点；不给是 false。
+    #[serde(default)]
+    pub important: bool,
 }
 
 /// `PATCH /documents/:document_id/notes/:note_id`：给了的才改；`translation_version_id`、`item_id`、`point` 给 null 是清掉。
@@ -62,6 +65,8 @@ pub struct PatchNoteInput {
     pub point: Option<Option<NotePointInput>>,
     #[serde(default)]
     pub selected_text: Option<String>,
+    #[serde(default)]
+    pub important: Option<bool>,
 }
 
 /// 字段在就是 `Some`（null 是 `Some(None)`），不在由 `#[serde(default)]` 给 `None`。
@@ -167,6 +172,7 @@ pub fn create_note_view(deps: &LibraryDeps<'_>, document_id: &str, payload: &Cre
         body: checked_body(&payload.body)?,
         conversation_id: checked_id(payload.conversation_id.as_deref(), "conversation_id")?,
         message_id: checked_id(payload.message_id.as_deref(), "message_id")?,
+        important: payload.important,
     };
     match deps.db.create_note(&new, MAX_NOTES_PER_DOCUMENT)? {
         NoteCreated::Created(note) => Ok(note),
@@ -197,6 +203,7 @@ pub fn patch_note_view(deps: &LibraryDeps<'_>, document_id: &str, note_id: &str,
         item_id: payload.item_id.as_ref().map(|id| checked_id(id.as_deref(), "item_id")).transpose()?,
         point,
         selected_text: payload.selected_text.as_deref().map(str::trim).map(checked_selected_text).transpose()?,
+        important: payload.important,
     };
     deps.db.update_note(document_id, note_id, &changes)?.ok_or_else(|| note_not_found(document_id, note_id))
 }

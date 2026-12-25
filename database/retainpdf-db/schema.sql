@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 54
+-- user_version 55
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -358,6 +358,7 @@ TABLE item_annotations
   rects_json TEXT NOT NULL
   sort_y REAL NOT NULL
   quote_exact TEXT NOT NULL DEFAULT ''
+  important INTEGER NOT NULL DEFAULT 0
   FOREIGN KEY (file_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE CASCADE
   FOREIGN KEY (item_id) REFERENCES library_items(item_id) ON UPDATE NO ACTION ON DELETE CASCADE
   FOREIGN KEY (translation_version_id) REFERENCES translation_versions(version_id) ON UPDATE NO ACTION ON DELETE SET NULL
@@ -420,6 +421,7 @@ TABLE item_notes
   body TEXT NOT NULL
   source_conversation_id TEXT
   source_message_id TEXT
+  important INTEGER NOT NULL DEFAULT 0
   FOREIGN KEY (file_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE CASCADE
   FOREIGN KEY (item_id) REFERENCES library_items(item_id) ON UPDATE NO ACTION ON DELETE CASCADE
   FOREIGN KEY (source_conversation_id) REFERENCES ask_conversations(conversation_id) ON UPDATE NO ACTION ON DELETE SET NULL

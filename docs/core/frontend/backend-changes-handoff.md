@@ -12,6 +12,21 @@
 
 ---
 
+## 笔记和高亮标成「重点」（feat/note-highlight-important）
+
+2026-12-26，只增不改，不接也不受影响。字段名就用前端提的 `important`。说明见 [阅读页笔记](../../api/13-书库/06-阅读页笔记.md)、
+[阅读页选中高亮](../../api/13-书库/07-阅读页选中高亮.md)。
+
+| 地方 | 旧写法 | 新写法 |
+|---|---|---|
+| 笔记、高亮的记录（列表、新建、修改的返回） | 没有 | 多一个布尔 `important`，以前的都是 `false` |
+| `createReaderNote`、`createReaderHighlight` | 没有 | 可以带 `important`，不给是 `false`；撤销删除重新建时照原来的带上 |
+| `updateReaderNote` | 没有 | 可以带 `important`，给了才改 |
+| 标高亮 | 没有接口 | `PATCH /documents/:document_id/highlights/:highlight_id`，请求 `{"important": true}`，返回改后的那条高亮 |
+
+接的时候在 `reader-highlights.v1` 契约两份里给新端点加 `client_name: "updateReaderHighlight"`，重新生成客户端，一起合；登记表里这条的
+`by(none)` 改成 `by(web)` 由后端改，说一声就行。
+
 ## 桌面安装包带上订阅中转地址（fix/title-hint-resume）
 
 2026-12-25，用户要的。后端不用改，桌面壳起后端时多传一个环境变量。

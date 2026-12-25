@@ -460,6 +460,7 @@ pub(super) fn add_note(deps: &LibraryDeps<'_>, caller: &ControlCaller, args: &Va
                 selected_text: None,
                 conversation_id: None,
                 message_id: None,
+                important: false,
             },
         ))
     })();

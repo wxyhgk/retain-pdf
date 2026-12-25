@@ -34,6 +34,8 @@ pub struct NoteRecord {
     /// 选中的字；没选是空串。
     pub selected_text: String,
     pub body: String,
+    /// 用户标成了重点。
+    pub important: bool,
     pub conversation_id: Option<String>,
     pub message_id: Option<String>,
     pub created_at: String,
@@ -50,6 +52,7 @@ pub struct NewNote<'a> {
     pub point: Option<NotePoint>,
     pub selected_text: &'a str,
     pub body: &'a str,
+    pub important: bool,
     pub conversation_id: Option<&'a str>,
     pub message_id: Option<&'a str>,
 }
@@ -64,6 +67,7 @@ pub struct NoteChanges<'a> {
     pub item_id: Option<Option<&'a str>>,
     pub point: Option<Option<NotePoint>>,
     pub selected_text: Option<&'a str>,
+    pub important: Option<bool>,
 }
 
 pub enum NoteCreated {
@@ -75,7 +79,7 @@ pub enum NoteCreated {
 }
 
 const NOTE_COLUMNS: &str = "n.item_id, n.file_id, n.pane, n.page, n.translation_version_id, n.block_id, n.point_x, n.point_y,
-     n.quote_exact, n.body, n.source_conversation_id, n.source_message_id, i.created_at, i.updated_at";
+     n.quote_exact, n.body, n.source_conversation_id, n.source_message_id, i.created_at, i.updated_at, n.important";
 
 fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
     let point_x: Option<f64> = row.get(6)?;
@@ -94,6 +98,7 @@ fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
         message_id: row.get(11)?,
         created_at: row.get(12)?,
         updated_at: row.get(13)?,
+        important: row.get(14)?,
     })
 }
 
@@ -165,8 +170,8 @@ impl Db {
         )?;
         tx.execute(
             "INSERT INTO item_notes (item_id, file_id, pane, page, translation_version_id, block_id, point_x, point_y, quote_exact, body,
-                 source_conversation_id, source_message_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 source_conversation_id, source_message_id, important)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 note_id,
                 new.document_id,
@@ -180,6 +185,7 @@ impl Db {
                 new.body,
                 conversation_id,
                 message_id,
+                new.important,
             ],
         )?;
         let record = load_note(&tx, new.document_id, &note_id)?.context("load inserted note")?;
@@ -239,6 +245,9 @@ impl Db {
         }
         if let Some(text) = changes.selected_text {
             set("quote_exact", &text)?;
+        }
+        if let Some(important) = changes.important {
+            set("important", &important)?;
         }
         tx.execute("UPDATE library_items SET updated_at = ?1 WHERE item_id = ?2", params![now_iso(), note_id])?;
         let record = load_note(&tx, document_id, note_id)?;

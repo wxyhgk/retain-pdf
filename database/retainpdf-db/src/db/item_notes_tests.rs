@@ -38,6 +38,7 @@ fn note<'a>(document_id: &'a str, page: u32, y: Option<f64>, body: &'a str) -> N
         body,
         conversation_id: Some("conv-missing"),
         message_id: None,
+        important: false,
     }
 }
 
@@ -128,5 +129,31 @@ fn deleting_the_book_takes_its_notes_with_it() {
     assert_eq!(count("SELECT COUNT(*) FROM item_notes"), 1);
     assert_eq!(count("SELECT COUNT(*) FROM library_items WHERE item_type = 'note'"), 1, "no orphan note items");
     assert_eq!(db.list_notes(&kept).unwrap()[0].body, "留着");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// v54 的库升上来:以前的笔记、高亮都不是重点,能标上。
+#[test]
+fn marks_from_before_v55_are_not_important() {
+    let (root, db) = fixture("important");
+    let document = book(&db, "u1");
+    let old = created(db.create_note(&note(&document, 1, Some(0.2), "旧的"), 10).unwrap());
+    {
+        let conn = db.connect().unwrap();
+        conn.execute_batch(
+            "ALTER TABLE item_notes DROP COLUMN important; ALTER TABLE item_annotations DROP COLUMN important; PRAGMA user_version = 54;",
+        )
+        .unwrap();
+    }
+    let db = Db::new(root.join("db.sqlite"), root.join("data"));
+    db.init().unwrap();
+    assert_eq!(db.list_notes(&document).unwrap(), [old.clone()]);
+    assert!(!old.important);
+    let marked = db.update_note(&document, &old.note_id, &NoteChanges { important: Some(true), ..Default::default() }).unwrap().unwrap();
+    assert!(marked.important);
+    let edited = db.update_note(&document, &old.note_id, &NoteChanges { body: Some("改正文"), ..Default::default() }).unwrap().unwrap();
+    assert!(edited.important, "not given, not changed");
+    let new = NewNote { important: true, ..note(&document, 2, None, "新的") };
+    assert!(created(db.create_note(&new, 10).unwrap()).important);
     let _ = std::fs::remove_dir_all(root);
 }

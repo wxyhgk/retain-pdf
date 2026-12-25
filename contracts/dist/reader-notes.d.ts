@@ -20,6 +20,10 @@ export interface CreateNoteInput {
     selected_text?: string | null;
     conversation_id?: string | null;
     message_id?: string | null;
+    /**
+     * 标成重点；不给是 false。
+     */
+    important?: boolean;
 }
 /**
  * 页内位置，占整页的比例（0–1），画便签用。
@@ -73,6 +77,10 @@ export interface NoteRecord {
      */
     body: string;
     /**
+     * 用户标成了重点（2026-12-26 起；以前的都是 false）。
+     */
+    important: boolean;
+    /**
      * 从哪个对话存的；自己记的、对话删了是 null。
      */
     conversation_id: string | null;
@@ -94,4 +102,5 @@ export interface PatchNoteInput {
     item_id?: string | null;
     point?: NotePoint | null;
     selected_text?: string;
+    important?: boolean;
 }

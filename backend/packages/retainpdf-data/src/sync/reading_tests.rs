@@ -48,6 +48,7 @@ impl Device {
             body,
             conversation_id: None,
             message_id: None,
+            important: false,
         };
         match self.db.create_note(&new, 1000).unwrap() {
             NoteCreated::Created(note) => note.note_id,
@@ -57,6 +58,16 @@ impl Device {
 
     fn write_note(&self, book: &str, id: &str, body: &str) {
         self.db.update_note(book, id, &NoteChanges { body: Some(body), ..Default::default() }).unwrap().expect("note is there");
+    }
+
+    fn mark_note(&self, id: &str, important: bool) {
+        let changes = NoteChanges { important: Some(important), ..Default::default() };
+        self.db.update_note(BOOK, id, &changes).unwrap().expect("note is there");
+    }
+
+    /// 书上唯一的那条笔记、那条高亮是不是重点。
+    fn marks(&self) -> (bool, bool) {
+        (self.db.list_notes(BOOK).unwrap()[0].important, self.db.list_highlights(BOOK).unwrap()[0].important)
     }
 
     fn bodies(&self, book: &str) -> Vec<String> {
@@ -75,6 +86,7 @@ impl Device {
             rects: &[HighlightRect { x: 0.1, y: 0.2, w: 0.3, h: 0.01 }],
             text,
             color: "yellow",
+            important: false,
         };
         match self.db.create_highlight(&new, 1000).unwrap() {
             HighlightCreated::Created(highlight) => highlight.highlight_id,
@@ -891,6 +903,72 @@ fn columns_the_other_version_does_not_have_are_not_lost() {
     }
     assert_same(&[a, b], "columns");
     fs::remove_dir_all(base).unwrap();
+}
+
+/// 标成重点(v55)跟着同步;两台各改各的,重点和正文都留下。
+#[test]
+fn important_marks_travel_and_survive_other_edits() {
+    let (base, _folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let (note, highlight) = (a.note(BOOK, "原来的"), a.highlight(BOOK, "x"));
+    settle(&[a, b]);
+    b.db.set_highlight_important(BOOK, &highlight, true).unwrap().unwrap();
+    b.mark_note(&note, true);
+    pause();
+    a.write_note(BOOK, &note, "a 改正文");
+    settle(&[a, b]);
+    for device in [a, b] {
+        assert_eq!(device.marks(), (true, true));
+        assert_eq!(device.bodies(BOOK), ["a 改正文"]);
+    }
+    a.db.set_highlight_important(BOOK, &highlight, false).unwrap().unwrap();
+    settle(&[a, b]);
+    assert_eq!((a.marks(), b.marks()), ((true, false), (true, false)));
+    assert_same(&[a, b], "important");
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 两台都是升级上来的(记账里还没有「重点」这一列):一台标了重点,另一台在那之后改过、升级后这一列还是默认的「不是」,
+/// 不能把标的盖掉。不论谁先同步、另一台的改动发没发出去。
+#[test]
+fn a_new_column_left_at_its_default_never_overrides_a_real_mark() {
+    for (edit_sent_first, b_first) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (base, _folder, devices) = with_book(&["a", "b"]);
+        let (a, b) = (&devices[0], &devices[1]);
+        let (note, highlight) = (a.note(BOOK, "原来的"), a.highlight(BOOK, "x"));
+        let old = |device: &Device| {
+            for table in ["item_notes", "item_annotations"] {
+                device.conn().execute_batch(&format!("ALTER TABLE {table} DROP COLUMN important")).unwrap();
+            }
+        };
+        let upgrade = |device: &Device| {
+            for table in ["item_notes", "item_annotations"] {
+                device.conn().execute_batch(&format!("ALTER TABLE {table} ADD COLUMN important INTEGER NOT NULL DEFAULT 0")).unwrap();
+            }
+            device.db.sync_state_set("schema_version", "54").unwrap();
+        };
+        old(a);
+        old(b);
+        settle(&[a, b]);
+
+        upgrade(a);
+        a.db.set_highlight_important(BOOK, &highlight, true).unwrap().unwrap();
+        a.mark_note(&note, true);
+        pause();
+        b.conn().execute("UPDATE item_notes SET body = 'b 改正文'", []).unwrap();
+        b.conn().execute("UPDATE item_annotations SET quote_exact = 'y'", []).unwrap();
+        if edit_sent_first {
+            b.sync();
+        }
+        upgrade(b);
+        if b_first { settle(&[b, a]) } else { settle(&[a, b]) }
+        for device in [a, b] {
+            assert_eq!(device.marks(), (true, true), "sent first {edit_sent_first}, b first {b_first}");
+            assert_eq!(device.bodies(BOOK), ["b 改正文"]);
+        }
+        assert_same(&[a, b], "new column");
+        fs::remove_dir_all(base).unwrap();
+    }
 }
 
 /// 备份的那一刻正在答:恢复出来的半截算没答完,不盖掉别的设备上答完的那份。

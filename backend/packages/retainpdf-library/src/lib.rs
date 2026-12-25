@@ -98,8 +98,8 @@ pub use book_export::FolderRefreshReport;
 pub use library_refresh::{spawn_library_refresh, LibraryRefreshDeps, LibraryRefreshReport, LibraryRefresher};
 pub use media::{open_document_file, DocumentFile};
 pub use highlights::{
-    create_highlight_view, delete_highlight_view, list_highlights_view, CreateHighlightInput, HighlightDeleteResultView,
-    HighlightListView, HighlightRectInput, MAX_HIGHLIGHTS_PER_DOCUMENT,
+    create_highlight_view, delete_highlight_view, list_highlights_view, patch_highlight_view, CreateHighlightInput,
+    HighlightDeleteResultView, HighlightListView, HighlightRectInput, PatchHighlightInput, MAX_HIGHLIGHTS_PER_DOCUMENT,
 };
 /// 高亮的记录就是接口返回的形状。
 pub use retainpdf_data::db::{HighlightRect, HighlightRecord};

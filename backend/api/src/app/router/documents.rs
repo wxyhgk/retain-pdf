@@ -60,7 +60,7 @@ crate::endpoints! {
     GET "/api/v1/documents/:document_id/notes" => notes::list_notes_route, signed by(web, cli, agent);
     /// 记一条笔记（钉在书页的一处：页、原文 / 译文、块、页内位置、选中的字；从哪个对话存的）
     POST "/api/v1/documents/:document_id/notes" => notes::create_note_route, signed by(web, cli, agent);
-    /// 改一条笔记的正文、位置
+    /// 改一条笔记的正文、位置、是不是重点
     PATCH "/api/v1/documents/:document_id/notes/:note_id" => notes::patch_note_route, signed by(web, cli, agent);
     /// 删一条笔记（进回收站）
     DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web, cli, agent);
@@ -68,6 +68,8 @@ crate::endpoints! {
     GET "/api/v1/documents/:document_id/highlights" => highlights::list_highlights_route, signed by(web);
     /// 划一条高亮（原文 / 译文、页、这一页上的框、选中的字、颜色）
     POST "/api/v1/documents/:document_id/highlights" => highlights::create_highlight_route, signed by(web);
+    /// 改一条高亮（现在只能标成重点、取消重点）
+    PATCH "/api/v1/documents/:document_id/highlights/:highlight_id" => highlights::patch_highlight_route, signed by(none);
     /// 删一条高亮（进回收站）
     DELETE "/api/v1/documents/:document_id/highlights/:highlight_id" => highlights::delete_highlight_route, signed by(web);
     /// 这本书的手写笔迹（按页、画的时刻排；可以只要几页，一段一段取）

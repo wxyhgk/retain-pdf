@@ -8,13 +8,15 @@ use super::job_view_contract::{assert_exact_object_keys, contract};
 use super::jobs_common::test_state;
 use super::library_documents_contract::assert_request_fields_match;
 use super::library_paging::{seed_document, send};
-use crate::models::api::CreateHighlightInput;
+use crate::models::api::{CreateHighlightInput, PatchHighlightInput};
 
 const CONTRACT: &str = "reader-highlights.v1.schema.json";
 
 #[test]
 fn request_body_accepts_exactly_the_contract_fields() {
-    assert_request_fields_match::<CreateHighlightInput>(&contract(CONTRACT), "CreateHighlightInput");
+    let contract = contract(CONTRACT);
+    assert_request_fields_match::<CreateHighlightInput>(&contract, "CreateHighlightInput");
+    assert_request_fields_match::<PatchHighlightInput>(&contract, "PatchHighlightInput");
 }
 
 fn assert_highlight(highlight: &Value, contract: &Value, path: &str) {
@@ -83,6 +85,47 @@ async fn highlights_are_listed_in_page_order_and_go_to_the_trash() {
 }
 
 #[tokio::test]
+async fn a_highlight_can_be_marked_important() {
+    let state = test_state("reader-highlights-important");
+    let contract = contract(CONTRACT);
+    let document = seed_document(&state, b"a book");
+    let other = seed_document(&state, b"another book");
+    let base = format!("/api/v1/documents/{document}/highlights");
+    let body = json!({"pane": "source", "page": 1, "rects": [rect(0.5)], "text": "x"});
+    let (_, created) = send(&state, "POST", &base, Some(body.clone())).await;
+    assert_eq!(created["data"]["important"], false, "{created}");
+    let one = format!("{base}/{}", created["data"]["highlight_id"].as_str().unwrap());
+
+    let (status, marked) = send(&state, "PATCH", &one, Some(json!({"important": true}))).await;
+    assert_eq!(status, StatusCode::OK, "{marked}");
+    assert_highlight(&marked["data"], &contract, "patched");
+    let mut expected = created["data"].clone();
+    expected["important"] = json!(true);
+    assert_eq!(marked["data"], expected);
+    // 什么都不给就原样返回
+    let (_, same) = send(&state, "PATCH", &one, Some(json!({}))).await;
+    assert_eq!(same["data"], expected);
+    let (_, listed) = send(&state, "GET", &base, None).await;
+    assert_eq!(listed["data"]["highlights"][0], expected);
+
+    // 撤销删除是重新建一条,带上重点
+    let mut again = body;
+    again["important"] = json!(true);
+    let (_, again) = send(&state, "POST", &base, Some(again)).await;
+    assert_eq!(again["data"]["important"], true, "{again}");
+
+    for (body, why) in [(json!({"important": "yes"}), "not a bool"), (json!({"text": "y"}), "only important can change")] {
+        assert_eq!(send(&state, "PATCH", &one, Some(body)).await.0, StatusCode::BAD_REQUEST, "{why}");
+    }
+    let elsewhere = one.replace(&document, &other);
+    assert_eq!(send(&state, "PATCH", &elsewhere, Some(json!({"important": false}))).await.0, StatusCode::NOT_FOUND);
+    send(&state, "DELETE", &one, None).await;
+    for body in [json!({"important": false}), json!({})] {
+        assert_eq!(send(&state, "PATCH", &one, Some(body)).await.0, StatusCode::NOT_FOUND);
+    }
+}
+
+#[tokio::test]
 async fn bad_highlights_are_refused() {
     let state = test_state("reader-highlights-bad");
     let document = seed_document(&state, b"a book");
@@ -129,7 +172,7 @@ async fn a_full_book_refuses_more_highlights_with_highlight_limit() {
     let state = test_state("reader-highlights-limit");
     let document = seed_document(&state, b"a full book");
     let rects = [HighlightRect { x: 0.1, y: 0.1, w: 0.1, h: 0.1 }];
-    let new = NewHighlight { document_id: &document, pane: "source", page: 1, translation_version_id: None, item_id: None, rects: &rects, text: "x", color: "yellow" };
+    let new = NewHighlight { document_id: &document, pane: "source", page: 1, translation_version_id: None, item_id: None, rects: &rects, text: "x", color: "yellow", important: false };
     let seeded = match state.db.create_highlight(&new, MAX_HIGHLIGHTS_PER_DOCUMENT).unwrap() {
         retainpdf_data::db::HighlightCreated::Created(highlight) => highlight,
         _ => panic!("expected a highlight"),

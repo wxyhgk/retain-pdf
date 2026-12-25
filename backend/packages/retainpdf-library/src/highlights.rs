@@ -43,6 +43,17 @@ pub struct CreateHighlightInput {
     /// 不给是 `yellow`。
     #[serde(default)]
     pub color: Option<String>,
+    /// 标成重点；不给是 false。
+    #[serde(default)]
+    pub important: bool,
+}
+
+/// `PATCH /documents/:document_id/highlights/:highlight_id`：给了的才改；现在只能改是不是重点。
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PatchHighlightInput {
+    #[serde(default)]
+    pub important: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -121,6 +132,10 @@ fn checked_version<'a>(deps: &LibraryDeps<'_>, document_id: &str, version: Optio
     Ok(Some(version))
 }
 
+fn highlight_not_found(document_id: &str, highlight_id: &str) -> AppError {
+    AppError::not_found(format!("highlight not found on document {document_id}: {highlight_id}"))
+}
+
 pub fn list_highlights_view(deps: &LibraryDeps<'_>, document_id: &str) -> Result<HighlightListView, AppError> {
     deps.db.get_document(document_id).map_err(|error| AppError::from_lookup(error, format!("document not found: {document_id}")))?;
     Ok(HighlightListView { highlights: deps.db.list_highlights(document_id)? })
@@ -140,6 +155,7 @@ pub fn create_highlight_view(deps: &LibraryDeps<'_>, document_id: &str, payload:
         rects: &rects,
         text: checked_text(&payload.text)?,
         color: checked_color(payload.color.as_deref())?,
+        important: payload.important,
     };
     match deps.db.create_highlight(&new, MAX_HIGHLIGHTS_PER_DOCUMENT)? {
         HighlightCreated::Created(highlight) => Ok(highlight),
@@ -152,9 +168,22 @@ pub fn create_highlight_view(deps: &LibraryDeps<'_>, document_id: &str, payload:
     }
 }
 
+pub fn patch_highlight_view(
+    deps: &LibraryDeps<'_>,
+    document_id: &str,
+    highlight_id: &str,
+    payload: &PatchHighlightInput,
+) -> Result<HighlightRecord, AppError> {
+    let highlight = match payload.important {
+        Some(important) => deps.db.set_highlight_important(document_id, highlight_id, important)?,
+        None => deps.db.get_highlight(document_id, highlight_id)?,
+    };
+    highlight.ok_or_else(|| highlight_not_found(document_id, highlight_id))
+}
+
 pub fn delete_highlight_view(deps: &LibraryDeps<'_>, document_id: &str, highlight_id: &str) -> Result<HighlightDeleteResultView, AppError> {
     if !deps.db.trash_highlight(document_id, highlight_id)? {
-        return Err(AppError::not_found(format!("highlight not found on document {document_id}: {highlight_id}")));
+        return Err(highlight_not_found(document_id, highlight_id));
     }
     Ok(HighlightDeleteResultView { highlight_id: highlight_id.to_string(), deleted: true })
 }
