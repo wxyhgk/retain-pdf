@@ -12,6 +12,17 @@
 
 ---
 
+## 桌面安装包带上订阅中转地址（fix/title-hint-resume）
+
+2026-12-25，用户要的。后端不用改，桌面壳起后端时多传一个环境变量。
+
+| 地方 | 旧写法 | 新写法 |
+|---|---|---|
+| `frontend/desktop/src/main/backend-env.js` 的 `buildBackendEnv` | 没有这一项，`GET /api/v1/subscription` 的 `available` 是 `false` | `RUST_API_SUBSCRIPTION_RELAY_URL` 默认 `https://api.retainpdf.wxyhgk.com`，环境变量里给了就用给的 |
+| `backend-env.test.mjs` | — | 默认值、环境变量优先各一条 |
+
+带上后设置里会出现「RetainPDF 订阅」。
+
 ## 订阅：续跑只扣剩下的、不用确认重复计费，全来自缓存的不扣（feat/subscription-resume-price）
 
 2026-12-25，只增不改。`GET /jobs/:job_id/actions/resume` 多一个字段 `subscription_charge`（契约 `job-actions.v1` 的 `ResumeSubscriptionCharge`，
