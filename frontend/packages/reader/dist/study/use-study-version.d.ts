@@ -10,9 +10,10 @@ export type StudyToggle = {
 };
 export declare function isReadingStudy({ study, readingVersionId }: Pick<ReaderTranslationVersions, "study" | "readingVersionId">, jobId: string): boolean;
 /** 没有学习版是 null。 */
-export declare function useStudyVersion({ documentId, jobId, versions }: {
+export declare function useStudyVersion({ documentId, jobId, versions, page }: {
     documentId: string;
     jobId: string;
-    versions: ReaderTranslationVersions;
+    versions: ReaderTranslationVersions; /** 现在读到的页：换过去还停在这里。 */
+    page: number;
 }): StudyToggle | null;
 //# sourceMappingURL=use-study-version.d.ts.map

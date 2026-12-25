@@ -28,8 +28,8 @@ export declare function versionsPort(): ReaderTranslationVersionsPort | null;
 export declare function asComparePaneRegions(regions: readonly ReaderRegion[]): ReaderRegion[];
 /** 正在读的任务在哪一份里；找不到（合并出来的虚拟任务）用书的当前版本。 */
 export declare function readingVersionOf(versions: readonly ReaderVersionOption[], jobId: string, currentVersionId: string | null): string;
-/** 把地址里的 job_id 换掉（保留读到的页），阅读页按地址重新载入。 */
-export declare function readerUrlWithJob(href: string, jobId: string): string;
+/** 把地址里的 job_id 换掉，阅读页按地址重新载入。page 是现在读到的页（1 起）；不给就用地址里的，那个要停一会儿才跟上。 */
+export declare function readerUrlWithJob(href: string, jobId: string, page?: number): string;
 export type ReaderTranslationVersions = {
     versions: ReaderVersionOption[];
     /** 正在读的那一份（任务落在哪一份；找不到用书的当前版本）；没有是空串。 */
