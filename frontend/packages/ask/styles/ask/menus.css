@@ -14,7 +14,7 @@
   gap: 4px;
   min-width: 0;
   height: 28px;
-  padding: 0 7px;
+  padding: 0 8px;
   border-radius: var(--ui-radius-sm, 6px);
   color: color-mix(in srgb, var(--ink) 70%, var(--muted));
   list-style: none;
@@ -42,7 +42,7 @@
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--shadow-color, var(--ink)) 16%, transparent);
+  box-shadow: var(--ui-shadow-lg);
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);
   cursor: default;
@@ -53,7 +53,7 @@
   align-items: flex-start;
   gap: 8px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 8px;
   border: 0;
   border-radius: var(--ui-radius-sm, 6px);
   background: transparent;

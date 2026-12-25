@@ -42,7 +42,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
@@ -57,7 +57,7 @@
 
 .ask-openui-fallback ul {
   margin: 6px 0;
-  padding-left: 18px;
+  padding-left: 16px;
   color: var(--danger, var(--ink));
 }
 

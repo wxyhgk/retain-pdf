@@ -62,7 +62,7 @@ export function TodoList({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-[13.5px] font-medium">{title}</span>
+          <span className="text-[length:var(--ui-text-md,13px)] font-medium">{title}</span>
           {description ? (
             <p className="text-muted-foreground text-xs leading-4 break-words">
               {description}
@@ -88,7 +88,7 @@ export function TodoList({
             item.status !== "active" &&
             item.status !== "failed";
           const rowClassName =
-            "fade-in slide-in-from-bottom-1 animate-in fill-mode-both flex items-start gap-2.5 py-0.5 text-[13.5px] duration-300 motion-reduce:animate-none";
+            "fade-in slide-in-from-bottom-1 animate-in fill-mode-both flex items-start gap-2.5 py-0.5 text-[length:var(--ui-text-md,13px)] duration-300 motion-reduce:animate-none";
           const row = (
             <>
               <span

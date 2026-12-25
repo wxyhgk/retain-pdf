@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
-export declare const paper = "bg-background border border-border/60 dark:bg-popover";
-export declare const floating = "bg-background border border-border/60 dark:bg-popover";
+export declare const paper = "bg-popover border border-border/60";
+export declare const floating = "bg-popover border border-border/60";
 export declare const field = "bg-foreground/[0.04] forced-colors:border dark:bg-foreground/[0.06]";
 export declare const fieldInteractive = "bg-foreground/[0.04] transition-colors hover:bg-foreground/[0.07] forced-colors:border dark:bg-foreground/[0.06] dark:hover:bg-foreground/[0.09]";
 export declare const pressable = "transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] motion-reduce:transition-none";

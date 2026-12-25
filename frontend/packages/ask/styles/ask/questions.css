@@ -2,6 +2,8 @@
 .ask-question {
   /* 输入框上面那一行是横排的（出处、带上……），问题卡片占满一整行。 */
   flex: 1 0 100%;
+  /* 「其他」那个输入框和上面几个选项一样的圆角。 */
+  --field-radius: var(--ui-radius-sm, 6px);
   box-sizing: border-box;
   display: grid;
   gap: 8px;
@@ -24,7 +26,7 @@
 
 .ask-question-head svg {
   flex: none;
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--accent);
 }
 

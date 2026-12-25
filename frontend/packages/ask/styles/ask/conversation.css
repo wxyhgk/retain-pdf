@@ -9,7 +9,7 @@
   flex: none;
   align-items: center;
   gap: 2px;
-  padding: 2px 7px 2px 5px;
+  padding: 2px 8px 2px 6px;
   border: 0;
   border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -117,8 +117,8 @@
 .ask-starter {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
+  gap: 6px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
@@ -243,7 +243,7 @@
   gap: 6px;
   min-width: 0;
   margin: 2px 0;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--ink);
@@ -313,7 +313,7 @@
 }
 
 .ask-pending-starters .ask-starter {
-  padding: 3px 9px;
+  padding: 4px 10px;
 }
 
 /* 已经带着出处时书页上又选了一处（ContextOfferBar，2026-11-27）：一行小字和两个小按钮，不悄悄换掉已经带着的。 */
@@ -372,7 +372,7 @@
   background: var(--paper);
   color: var(--muted);
   font-size: var(--ui-text-xs, 11px);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: var(--ui-shadow-sm);
 }
 
 .ask-wide-open:hover {
@@ -404,10 +404,6 @@
   align-items: center;
   gap: 4px 10px;
   min-width: 0;
-}
-
-.ask-composer-bars:not(:empty) {
-  margin: 0 0 6px;
 }
 
 .ask-composer-bars > .ask-pending {
