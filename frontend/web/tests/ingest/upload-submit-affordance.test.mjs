@@ -51,7 +51,7 @@ test("提交按钮禁用时看得出不能点：透明度降低 + not-allowed �
 test("提示行有样式：小号灰字，动作是链接式按钮而不是裸按钮", () => {
   const hint = utilityBlock("submit-hint");
   assert.ok(hint, "没有 .submit-hint 的样式，浏览器按 16px 默认段落渲染");
-  const size = Number(hint.match(/font-size:\s*([\d.]+)px/)?.[1] ?? 16);
+  const size = Number(hint.match(/font-size:\s*(?:var\(--ui-text-[\w-]+,\s*)?([\d.]+)px/)?.[1] ?? 16);
   assert.ok(size <= 13, `提示字号 ${size}px，和正文抢视线`);
   assert.match(hint, /color:\s*var\(--muted\)/);
 
