@@ -28,7 +28,7 @@
   overflow-x: auto;
   scrollbar-width: none;
   gap: 4px;
-  padding: 3px;
+  padding: 4px;
   border: var(--detail-tabs-border-width, var(--shape-edge-width, 1px)) solid var(--detail-tabs-border-color, var(--shape-edge-color, var(--line)));
   border-radius: var(--detail-tabs-radius, var(--shape-radius-control, 11px));
   background: color-mix(in srgb, var(--ink) 4%, transparent);
@@ -39,10 +39,10 @@
   flex: 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   min-height: 30px;
-  padding: 4px 13px;
+  padding: 4px 12px;
   border: 0;
   border-radius: var(--detail-tab-radius, var(--shape-radius-control, 8px));
   white-space: nowrap;
@@ -53,9 +53,9 @@
   color: var(--muted);
   background: transparent;
   transition:
-    background-color 150ms var(--ease-out),
-    color 150ms var(--ease-out),
-    transform 160ms var(--ease-out);
+    background-color var(--ui-motion-base, 160ms) var(--ease-out),
+    color var(--ui-motion-base, 160ms) var(--ease-out),
+    transform var(--ui-motion-base, 160ms) var(--ease-out);
 }
 
 .book-detail-right-tab:active {
@@ -88,7 +88,7 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding-right: 5px;
+  padding-right: 4px;
   padding-bottom: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;

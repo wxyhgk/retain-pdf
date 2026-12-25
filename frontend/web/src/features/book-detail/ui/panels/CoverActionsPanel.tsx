@@ -4,7 +4,7 @@
 
 import { Button } from "@retainpdf/ui";
 import { BookCardProcessingOverlay } from "@/features/library/index.js";
-import { CompareIcon, CopyIcon, DoneIcon, LookIcon, NumberIcon, PersonIcon } from "@retainpdf/icons";
+import { COVER_ICON, CompareIcon, CopyIcon, DoneIcon, LookIcon, NumberIcon, PageIcon, PersonIcon } from "@retainpdf/icons";
 import { useState, type ReactNode } from "react";
 
 type CoverActionsPanelProps = {
@@ -80,8 +80,8 @@ export function CoverActionsPanel({
       >
         {coverUrl ? null : (
           <div className="flex flex-col items-center gap-2 text-muted-foreground/60">
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-paper/80 shadow-sm">
-              <LookIcon className="h-6 w-6" />
+            <span className="flex h-12 w-12 items-center justify-center rounded-(--ui-radius-md) bg-paper/80 shadow-(--ui-shadow-sm)">
+              <PageIcon {...COVER_ICON} className="size-6" />
             </span>
             <span className="text-xs tracking-wide">无封面</span>
           </div>

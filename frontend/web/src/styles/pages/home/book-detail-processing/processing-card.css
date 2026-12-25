@@ -4,7 +4,7 @@
   container-type: inline-size;
   display: grid;
   gap: 12px;
-  padding: 15px;
+  padding: 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 0)) solid var(--detail-card-border-color, var(--shape-edge-color, transparent));
   border-radius: var(--book-detail-processing-radius);
   background: var(--book-detail-processing-surface);
@@ -17,7 +17,7 @@
 .book-detail-reprocess-list {
   display: grid;
   margin: 0;
-  padding: 4px 14px;
+  padding: 4px 16px;
   list-style: none;
   border-radius: var(--ui-radius-lg);
   background: var(--paper);
@@ -27,7 +27,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 0;
+  padding: 12px 0;
   border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
@@ -39,7 +39,7 @@
   display: grid;
   flex: 1 1 auto;
   min-width: 0;
-  gap: 3px;
+  gap: 4px;
 }
 
 .book-detail-reprocess-copy {

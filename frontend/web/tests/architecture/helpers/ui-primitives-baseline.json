@@ -410,42 +410,6 @@
     "src/features/backup/ui/BackupPanel.css": {
       "space": 1
     },
-    "src/features/book-detail/ui/panels/ArtifactQuickDownloads.css": {
-      "space": 6,
-      "motion": 5
-    },
-    "src/features/book-detail/ui/shell/BookDetailLeftReading.css": {
-      "space": 1
-    },
-    "src/features/book-detail/ui/shell/BookDetailShell.css": {
-      "fontSize": 1,
-      "space": 7
-    },
-    "src/features/book-detail/ui/shell/BookDetailShellResponsive.css": {
-      "space": 8,
-      "motion": 4
-    },
-    "src/features/book-detail/ui/tabs/BookDetailRightTabs.css": {
-      "space": 4,
-      "motion": 3
-    },
-    "src/features/book-detail/ui/tabs/overview/activity.css": {
-      "space": 2
-    },
-    "src/features/book-detail/ui/tabs/overview/info.css": {
-      "space": 3,
-      "motion": 1
-    },
-    "src/features/book-detail/ui/tabs/overview/layout.css": {
-      "space": 2
-    },
-    "src/features/book-detail/ui/tabs/overview/quality.css": {
-      "space": 4,
-      "motion": 1
-    },
-    "src/features/book-detail/ui/tabs/overview/versions.css": {
-      "space": 1
-    },
     "src/features/credentials/ui/CredentialCard.css": {
       "fontSize": 2,
       "borderRadius": 2,
@@ -689,40 +653,12 @@
       "boxShadow": 1,
       "space": 7
     },
-    "src/styles/pages/home/book-detail-artifacts.css": {
-      "fontSize": 5,
-      "borderRadius": 1,
-      "boxShadow": 1,
-      "space": 9,
-      "motion": 1
-    },
     "src/styles/pages/home/book-detail-processing/assembly-line-labels.css": {
-      "boxShadow": 3,
-      "space": 4
-    },
-    "src/styles/pages/home/book-detail-processing/failure-card.css": {
-      "space": 6
+      "boxShadow": 2
     },
     "src/styles/pages/home/book-detail-processing/job-history.css": {
-      "borderRadius": 2,
-      "boxShadow": 2,
-      "space": 6,
-      "motion": 1
-    },
-    "src/styles/pages/home/book-detail-processing/layout.css": {
-      "space": 1
-    },
-    "src/styles/pages/home/book-detail-processing/processing-card.css": {
-      "space": 4
-    },
-    "src/styles/pages/home/book-detail-processing/processing-hud.css": {
-      "boxShadow": 1,
-      "space": 2,
-      "motion": 1
-    },
-    "src/styles/pages/home/book-detail-processing/retranslate-model.css": {
-      "space": 2,
-      "motion": 1
+      "borderRadius": 1,
+      "boxShadow": 2
     },
     "src/styles/pages/home/components.utilities.css": {
       "boxShadow": 3,
@@ -768,7 +704,6 @@
     "book_detail_overview_text_btn",
     "book_detail_quick_download_btn",
     "book_detail_read_source_btn",
-    "book_detail_reading_btn",
     "book_detail_restart_translation_btn",
     "book_detail_resume_cancelled_btn",
     "book_detail_retry_failed_btn",

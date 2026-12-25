@@ -8,13 +8,13 @@
 .book-detail-cover-preview {
   border: var(--detail-card-border-width, var(--shape-edge-width, 1px)) solid var(--detail-card-border-color, var(--shape-edge-color, color-mix(in oklab, var(--border) 60%, transparent)));
   border-radius: var(--detail-card-radius, var(--shape-radius-surface, 16px));
-  box-shadow: var(--detail-card-shadow, var(--shape-shadow-md, 0 16px 36px color-mix(in srgb, var(--shadow-color) 16%, transparent)));
+  box-shadow: var(--detail-card-shadow, var(--shape-shadow-md, var(--ui-shadow-lg)));
 }
 
 .book-detail-quick-downloads {
   display: grid;
-  gap: 7px;
-  padding: 9px 10px 10px;
+  gap: 8px;
+  padding: 10px;
   border: var(--detail-tile-border-width, var(--shape-edge-width, 1px)) solid var(--detail-tile-border-color, var(--shape-edge-color, color-mix(in srgb, var(--line) 72%, transparent)));
   border-radius: var(--detail-tile-radius, var(--shape-radius-surface, var(--ui-radius-lg)));
   background: color-mix(in srgb, var(--paper) 76%, transparent);
@@ -59,13 +59,13 @@
 .book-detail-export-settings {
   display: grid;
   margin-top: 10px;
-  gap: 7px;
+  gap: 8px;
 }
 
 .book-detail-export-settings-option {
   display: grid;
   gap: 2px;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border: var(--detail-tile-border-width, var(--shape-edge-width, 1px)) solid var(--detail-tile-border-color, var(--shape-edge-color, color-mix(in srgb, var(--line) 75%, transparent)));
   border-radius: var(--detail-tile-radius, var(--shape-radius-surface, var(--ui-radius-md)));
   color: var(--ink);
@@ -73,8 +73,8 @@
   background: var(--paper);
   box-shadow: var(--detail-tile-shadow, var(--shape-shadow-sm, none));
   transition:
-    border-color 150ms var(--ease-out),
-    background-color 150ms var(--ease-out);
+    border-color var(--ui-motion-base, 160ms) var(--ease-out),
+    background-color var(--ui-motion-base, 160ms) var(--ease-out);
 }
 
 .book-detail-export-settings-option > strong {
@@ -107,7 +107,7 @@
 .book-detail-quick-download-btn {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   width: 100%;
   height: 46px;
   align-items: center;
@@ -117,11 +117,11 @@
   border-radius: var(--detail-tile-radius, var(--shape-radius-control, 9px));
   color: var(--ink);
   background: var(--paper);
-  box-shadow: var(--detail-tile-shadow, var(--shape-shadow-sm, 0 3px 10px color-mix(in srgb, var(--shadow-color) 7%, transparent)));
+  box-shadow: var(--detail-tile-shadow, var(--shape-shadow-sm, var(--ui-shadow-sm)));
   transition:
-    border-color 150ms var(--ease-out),
-    background-color 150ms var(--ease-out),
-    transform 150ms var(--ease-out);
+    border-color var(--ui-motion-base, 160ms) var(--ease-out),
+    background-color var(--ui-motion-base, 160ms) var(--ease-out),
+    transform var(--ui-motion-base, 160ms) var(--ease-out);
 }
 
 /* 触屏会在点按时触发 hover，导致位移/底色"粘住"。只给精确指针设备。 */

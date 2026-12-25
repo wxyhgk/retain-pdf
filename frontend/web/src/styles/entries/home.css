@@ -129,14 +129,12 @@
 /* 原 book-detail-shell.css 按组件拆分（顺序与拆分前一致）。 */
 @import "../../features/book-detail/ui/shell/BookDetailShell.css" layer(pages);
 @import "../../features/book-detail/ui/panels/ArtifactQuickDownloads.css" layer(pages);
-@import "../../features/book-detail/ui/shell/BookDetailLeftReading.css" layer(pages);
 @import "../../features/book-detail/ui/tabs/BookDetailRightTabs.css" layer(pages);
 @import "../../features/book-detail/ui/shell/BookDetailShellResponsive.css" layer(pages);
 /* 概览页签：layout 定义卡片底与标题，必须在最前；responsive 必须在最后。 */
 @import "../../features/book-detail/ui/tabs/overview/layout.css" layer(pages);
 @import "../../features/book-detail/ui/tabs/overview/info.css" layer(pages);
 @import "../../features/book-detail/ui/tabs/overview/versions.css" layer(pages);
-@import "../../features/book-detail/ui/tabs/overview/activity.css" layer(pages);
 @import "../../features/book-detail/ui/tabs/overview/quality.css" layer(pages);
 @import "../../features/book-detail/ui/tabs/history.css" layer(pages);
 @import "../../features/book-detail/ui/tabs/terms.css" layer(pages);

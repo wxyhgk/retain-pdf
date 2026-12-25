@@ -42,11 +42,11 @@ export function PageSpecInput({ value, pageCount, onChange, label = "页码", id
           className="w-44"
           data-page-spec-input="true"
         />
-        <span className="text-[11px] text-muted-foreground/70">/ {pageCount || "?"} 页</span>
+        <span className="text-(length:--ui-text-xs) text-muted-foreground/70">/ {pageCount || "?"} 页</span>
       </div>
       {preview ? (
         <span
-          className={preview.ok ? "text-[11px] text-muted-foreground" : "text-[11px] text-destructive"}
+          className={preview.ok ? "text-(length:--ui-text-xs) text-muted-foreground" : "text-(length:--ui-text-xs) text-destructive"}
           data-page-spec-preview={preview.ok ? "ok" : "error"}
           role={preview.ok ? undefined : "alert"}
         >

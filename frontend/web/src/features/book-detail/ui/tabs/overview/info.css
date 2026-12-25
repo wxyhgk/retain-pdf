@@ -116,7 +116,7 @@
   display: inline-block;
   width: 13px;
   height: 13px;
-  margin-left: 5px;
+  margin-left: 6px;
   color: var(--warn);
   vertical-align: -1px;
 }
@@ -152,7 +152,7 @@
   height: 14px;
   flex: 0 0 auto;
   color: var(--muted);
-  transition: transform 160ms var(--ease-out);
+  transition: transform var(--ui-motion-base, 160ms) var(--ease-out);
 }
 
 .book-detail-overview-status-link:hover svg {
@@ -183,7 +183,7 @@
 .book-detail-overview-row-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--muted);
   font-size: var(--ui-text-sm);
 }
@@ -203,15 +203,11 @@
   font-size: var(--ui-text-sm);
 }
 
-.book-detail-reading-btn {
-  min-width: 48px;
-}
-
 /* 阅读状态三个选项：前面各一个小图标（未读书签、在读翻开的书、读完打勾的书）。 */
 .book-detail-reading-option {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .book-detail-reading-option svg {

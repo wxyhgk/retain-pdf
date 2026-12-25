@@ -13,7 +13,7 @@
 .book-detail-overview-card {
   display: grid;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 0)) solid var(--detail-card-border-color, var(--shape-edge-color, transparent));
   border-radius: var(--detail-card-radius, var(--shape-radius-surface, 18px));
   background: color-mix(in srgb, var(--bg) 55%, var(--paper));
@@ -31,7 +31,7 @@
 .book-detail-overview-card-heading h3 {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   margin: 0;
   color: var(--ink);
   font-size: var(--ui-text-md);
