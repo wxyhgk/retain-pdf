@@ -1,6 +1,8 @@
 export declare const SourceIcon: import("./create-icon.js").Icon;
 export declare const CompareIcon: import("./create-icon.js").Icon;
 export declare const TranslatedIcon: import("./create-icon.js").Icon;
+/** 学习版：译文里夹着一块英文词。 */
+export declare const StudyIcon: import("./create-icon.js").Icon;
 /** 一张有字的纸（logo 去掉 R）。 */
 export declare const PageIcon: import("./create-icon.js").Icon;
 export declare const VersionsIcon: import("./create-icon.js").Icon;

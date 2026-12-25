@@ -1,4 +1,4 @@
-import type { AddCollectionDocumentsInput, ApplyDocumentMetadataSuggestionInput, CollectionDeleteResultView, CollectionDocumentRemoveResultView, CollectionListView, CollectionRecord, CreateCollectionInput, CreateDocumentMetadataSuggestionInput, CreateJobInput, CreateTagInput, DeleteDocumentQuery, DocumentDeleteResultView, DocumentFilesView, DocumentJobListView, DocumentListView, DocumentMetadataSuggestionApplyView, DocumentMetadataSuggestionListView, DocumentMetadataSuggestionView, DocumentReadingQuery, DocumentReadingView, DocumentRecord, JobSubmissionView, ListDocumentJobsQuery, ListDocumentMetadataSuggestionsQuery, ListDocumentsQuery, PatchCollectionInput, PatchDocumentInput, PatchTagInput, PatchTranslationVersionInput, SearchQuery, SearchResultView, SetCurrentTranslationVersionInput, SetDocumentTagsInput, TagDeleteResultView, TagListView, TagRecord, TranslationCoverageView, TranslationVersionsQuery, TranslationVersionsView } from "@retainpdf/contracts/library-documents";
+import type { AddCollectionDocumentsInput, ApplyDocumentMetadataSuggestionInput, CollectionDeleteResultView, CollectionDocumentRemoveResultView, CollectionListView, CollectionRecord, CreateCollectionInput, CreateDocumentMetadataSuggestionInput, CreateJobInput, CreateStudyVersionInput, CreateTagInput, DeleteDocumentQuery, DocumentDeleteResultView, DocumentFilesView, DocumentJobListView, DocumentListView, DocumentMetadataSuggestionApplyView, DocumentMetadataSuggestionListView, DocumentMetadataSuggestionView, DocumentReadingQuery, DocumentReadingView, DocumentRecord, JobSubmissionView, ListDocumentJobsQuery, ListDocumentMetadataSuggestionsQuery, ListDocumentsQuery, PatchCollectionInput, PatchDocumentInput, PatchTagInput, PatchTranslationVersionInput, SearchQuery, SearchResultView, SetCurrentTranslationVersionInput, SetDocumentTagsInput, StudyVersionCreatedView, TagDeleteResultView, TagListView, TagRecord, TranslationCoverageView, TranslationVersionsQuery, TranslationVersionsView } from "@retainpdf/contracts/library-documents";
 import { type RequestOptions } from "../request.js";
 /** GET /api/v1/documents */
 export declare function listDocuments(apiPrefix: string | undefined, args?: {
@@ -127,3 +127,8 @@ export declare function setDocumentTags(apiPrefix: string | undefined, args: {
     document_id: string;
     body: SetDocumentTagsInput;
 }, options?: RequestOptions): Promise<DocumentRecord>;
+/** POST /api/v1/documents/:document_id/study-version */
+export declare function createStudyVersion(apiPrefix: string | undefined, args: {
+    document_id: string;
+    body: CreateStudyVersionInput;
+}, options?: RequestOptions): Promise<StudyVersionCreatedView>;

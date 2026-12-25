@@ -1,7 +1,7 @@
 import { e as R, m as U, a as j, b as y, n as z, p as E, r as I, c as S, d as v, f as B, s as F, w as H } from "../markdown-math-B8jhIfTG.js";
-import { n as f } from "../reader-regions-BmqHsJ-I.js";
-import { a as P } from "../reader-regions-BmqHsJ-I.js";
-import { b as h, r as p } from "../reader-blocks-DasBcCfQ.js";
+import { n as f } from "../reader-regions-H_s1GroA.js";
+import { a as P } from "../reader-regions-H_s1GroA.js";
+import { b as h, r as p } from "../reader-blocks-pepSVAxm.js";
 function g(a, o) {
   const n = o.replace(/^\s*\(\s*|\s*\)\s*$/g, "").trim();
   if (!n) return a;

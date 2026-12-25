@@ -25,6 +25,16 @@ export type ReaderRegion = {
     continuationGroupId?: string;
     /** 组内成员各自那一截译文；translated.text 在组内每个成员上都是整段。 */
     translatedBlockText?: string;
+    /** 学习版：这一块译文里换进来的英文词（别的版本没有）。 */
+    studyWords?: ReaderStudyWord[];
+};
+/** 换进译文的一个英文词。range 是在这一块译文（translatedBlockText，没有就是 translated.text）里的起止，按 UTF-16 数。 */
+export type ReaderStudyWord = {
+    word: string;
+    lemma: string;
+    zh: string;
+    kind: "general" | "term";
+    range: [number, number];
 };
 export type ReaderRegionKind = "formula" | "table" | "figure" | "text" | "region";
 export type ReaderPageMetadata = {

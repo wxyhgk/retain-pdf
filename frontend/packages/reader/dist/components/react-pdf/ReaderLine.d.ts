@@ -2,7 +2,7 @@ import { type ReactElement, type ReactNode } from "react";
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import { type ReaderHudBook, type ReaderHudSpread } from "./ReaderDisplayTools.js";
 import type { ReaderFinderTab } from "./ReaderFinder.js";
-import { type ReaderWorkspaceMode, type ReaderWorkspaceTabsProps } from "./ReaderWorkspaceTabs.js";
+import { type ReaderView, type ReaderWorkspaceTabsProps } from "./ReaderWorkspaceTabs.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
 /** 四个角（ReaderCorners）收的是同一份。 */
 export type ReaderLineProps = ReaderWorkspaceTabsProps & {
@@ -30,6 +30,6 @@ export type ReaderLineProps = ReaderWorkspaceTabsProps & {
     notice?: ReactNode;
 };
 /** 只写当前的看法，点一下换下一种（不能用的跳过去）。 */
-export declare function nextWorkspace(mode: ReaderWorkspaceMode, disabled: (id: ReaderWorkspaceMode) => boolean): ReaderWorkspaceMode;
+export declare function nextView<View extends Pick<ReaderView, "active" | "disabled">>(views: readonly View[]): View | null;
 export declare function ReaderLine(props: ReaderLineProps): ReactElement;
 //# sourceMappingURL=ReaderLine.d.ts.map

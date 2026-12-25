@@ -1,4 +1,4 @@
-import type { ReaderVersionOption } from "../contracts/session.js";
+import type { ReaderStudyVersion, ReaderTranslationVersionsPort, ReaderVersionOption } from "../contracts/session.js";
 import { type ReaderRegion } from "../shared/data/reader-regions.js";
 export type ComparedVersion = {
     versionId: string;
@@ -23,6 +23,7 @@ export type VersionCompare = {
     /** 「用这一份」。 */
     adopt: () => Promise<void>;
 };
+export declare function versionsPort(): ReaderTranslationVersionsPort | null;
 /** 左栏当原文栏用：source 换成那一份的译文（位置一样，只换字）。 */
 export declare function asComparePaneRegions(regions: readonly ReaderRegion[]): ReaderRegion[];
 /** 正在读的任务在哪一份里；找不到（合并出来的虚拟任务）用书的当前版本。 */
@@ -33,6 +34,10 @@ export type ReaderTranslationVersions = {
     versions: ReaderVersionOption[];
     /** 正在读的那一份（任务落在哪一份；找不到用书的当前版本）；没有是空串。 */
     readingVersionId: string;
+    /** 这本书阅读用的那一份；null 是自动。 */
+    currentVersionId: string | null;
+    /** 生成过的学习版；没有是 null。 */
+    study: ReaderStudyVersion | null;
 };
 /** 这本书的几份译文和正在读哪一份：阅读页自己的（提问要记读的是哪份、对比版本要列出来），2026-11-27 从对比版本里拆出。 */
 export declare function useReaderTranslationVersions({ documentId, jobId }: {
@@ -43,5 +48,5 @@ export declare function useReaderTranslationVersions({ documentId, jobId }: {
 export declare function useReaderVersionCompare({ documentId, jobId, versions, readingVersionId }: {
     documentId: string;
     jobId: string;
-} & ReaderTranslationVersions): VersionCompare;
+} & Pick<ReaderTranslationVersions, "versions" | "readingVersionId">): VersionCompare;
 //# sourceMappingURL=use-reader-version-compare.d.ts.map
