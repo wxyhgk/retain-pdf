@@ -281,7 +281,7 @@ async fn control_tree_edits_are_confirmed_through_the_session() {
         let control = world.control.clone();
         tokio::spawn(async move { control.ask(&token, "改第 1 页的译文".into(), "p001-b0001".into(), "旧".into(), "新".into()).await })
     };
-    assert_eq!(edit(token.clone()).await.unwrap(), PermissionAnswer::Reject, "nobody is being answered");
+    assert_eq!(edit(token.clone()).await.unwrap().answer, PermissionAnswer::Reject, "nobody is being answered");
 
     handle.prompt(prompt("slow 200 0.05")).await.unwrap();
     until(&handle, "answering", |state| state.turn.as_ref().is_some_and(|turn| !turn.text().is_empty())).await;
@@ -291,19 +291,77 @@ async fn control_tree_edits_are_confirmed_through_the_session() {
     assert!(matches!(&state.turn.unwrap().tool(&card).unwrap().1.content[0],
         super::super::view::ToolContent::Diff { path, old_text, new_text } if path == "p001-b0001" && old_text == "旧" && new_text == "新"));
     handle.answer(&state.requests[0].request_id, AnswerInput { option_id: Some("allow_once".into()), ..Default::default() }).await.unwrap();
-    assert_eq!(asking.await.unwrap(), PermissionAnswer::AllowOnce);
-    assert_eq!(handle.snapshot().turn.unwrap().tool(&card).unwrap().1.status, ToolStatus::Completed);
+    let asked = asking.await.unwrap();
+    assert_eq!(asked.answer, PermissionAnswer::AllowOnce);
+    // 同意了只是在改；真改成了才完成，没过检查的是失败、写明原因
+    let status = |state: &SessionSnapshot| state.turn.as_ref().unwrap().tool(&card).unwrap().1.status;
+    assert_eq!(status(&handle.snapshot()), ToolStatus::InProgress);
+    asked.report.done(Err("公式丢了".into()));
+    let state = until(&handle, "settled", |state| status(state).finished()).await;
+    assert_eq!(status(&state), ToolStatus::Failed);
+    assert!(matches!(&state.turn.unwrap().tool(&card).unwrap().1.content[..],
+        [super::super::view::ToolContent::Diff { .. }, super::super::view::ToolContent::Text { text }] if text.contains("公式丢了")));
+    let asking = edit(token.clone());
+    let state = until(&handle, "asked for another edit", |state| state.requests.len() == 1).await;
+    let second = state.requests[0].tool_call_id.clone().unwrap();
+    handle.answer(&state.requests[0].request_id, AnswerInput { option_id: Some("allow_once".into()), ..Default::default() }).await.unwrap();
+    asking.await.unwrap().report.done(Ok(()));
+    until(&handle, "done", |state| state.turn.as_ref().unwrap().tool(&second).unwrap().1.status == ToolStatus::Completed).await;
 
     // 停下：没答的当没同意，卡片是 failed
     let asking = edit(token.clone());
     let state = until(&handle, "asked again", |state| state.requests.len() == 1).await;
     handle.cancel().await.unwrap();
-    assert_eq!(asking.await.unwrap(), PermissionAnswer::Reject);
+    assert_eq!(asking.await.unwrap().answer, PermissionAnswer::Reject);
     let card = state.requests[0].tool_call_id.clone().unwrap();
     assert_eq!(handle.snapshot().turn.unwrap().tool(&card).unwrap().1.status, ToolStatus::Failed);
     until(&handle, "cancelled", finished).await;
     world.sessions.close(&handle.session_id).await.unwrap();
     assert!(world.control.is_empty(), "the token dies with the agent");
+}
+
+/// 只报「还在跑」、没说是什么的工具不画；我们的读书工具写人话，后来的更新也不改回去。
+#[tokio::test]
+async fn tool_cards_say_something() {
+    let world = world("");
+    let handle = world.open().await;
+    let turn = ask(&handle, "tick").await;
+    assert_eq!((turn.blocks.len(), turn.text().as_str()), (1, "好了"));
+    let turn = ask(&handle, "book").await;
+    let tool = turn.tool("b1").unwrap().1;
+    assert_eq!((tool.title.as_str(), tool.kind.as_str(), tool.status), ("读第 12 页", "read", ToolStatus::Completed));
+}
+
+/// 按停止时 agent 正在跑的命令一起结束，agent 自己和它早就起着的东西留着，接着能问。
+#[cfg(unix)]
+#[tokio::test]
+async fn stop_ends_the_command_the_agent_was_running() {
+    let world = world("");
+    let handle = world.open().await;
+    // 先答一问再等一会儿：agent 自己起的帮手（像 MCP 服务）比命令早
+    ask(&handle, "say").await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    handle.prompt(prompt("command")).await.unwrap();
+    let state = until(&handle, "running", |state| state.turn.as_ref().is_some_and(|turn| turn.text().contains(' '))).await;
+    let pids: Vec<u32> = state.turn.unwrap().text().split(' ').map(|pid| pid.parse().unwrap()).collect();
+    let alive = |pid: u32| retainpdf_proc::process_start(pid).is_some() && !zombie(pid);
+    assert!(alive(pids[0]) && alive(pids[1]));
+    handle.cancel().await.unwrap();
+    assert_eq!(until(&handle, "cancelled", finished).await.turn.unwrap().status, TurnStatus::Cancelled);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while alive(pids[1]) {
+        assert!(std::time::Instant::now() < deadline, "the command is still running");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(alive(pids[0]), "the agent's own helper stays");
+    assert_eq!(ask(&handle, "say").await.status, TurnStatus::Complete);
+}
+
+/// 没人收尸的也算死了（假 agent 不收自己起的命令）。
+#[cfg(unix)]
+fn zombie(pid: u32) -> bool {
+    let state = std::process::Command::new("ps").args(["-o", "state=", "-p", &pid.to_string()]).output().unwrap().stdout;
+    state.is_empty() || state.starts_with(b"Z")
 }
 
 /// 上下文占用缺字段时留旧值；每轮的用量是这一轮的，不往上加。

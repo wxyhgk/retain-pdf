@@ -82,6 +82,21 @@ impl ProcessTree {
         alive
     }
 
+    /// 从 `since`（Unix 秒）起才起来的那些，连同它们的子孙，单独成一棵：能只结束它们、留下根进程和早就在的。
+    pub fn started_since(&mut self, since: f64) -> ProcessTree {
+        self.refresh();
+        let mut newer = ProcessTree::new(0, None, false);
+        newer.known = self
+            .known
+            .iter()
+            .filter(|(pid, token)| {
+                **pid != self.root && crate::process_start(**pid).is_some_and(|start| start.token == **token && start.started_unix_secs >= since)
+            })
+            .map(|(pid, token)| (*pid, token.clone()))
+            .collect();
+        newer
+    }
+
     fn signal_all(&self, signal: libc::c_int) {
         for pid in self.alive() {
             let _ = unsafe { libc::kill(pid as libc::pid_t, signal) };
@@ -121,6 +136,11 @@ impl ProcessTree {
         (self.trust_root && crate::worker_process_exists(self.root)).then_some(self.root).into_iter().collect()
     }
 
+    /// Windows 上列不出子孙：空的，什么都不结束。
+    pub fn started_since(&mut self, _since: f64) -> ProcessTree {
+        ProcessTree::new(0, None, false)
+    }
+
     pub fn terminate_blocking(&mut self, _grace: Duration) -> Vec<u32> {
         if self.trust_root {
             let _ = crate::terminate_job_process_tree_windows(self.root);
@@ -135,6 +155,10 @@ impl ProcessTree {
 
     pub fn alive(&self) -> Vec<u32> {
         Vec::new()
+    }
+
+    pub fn started_since(&mut self, _since: f64) -> ProcessTree {
+        ProcessTree::new(0, None, false)
     }
 
     pub fn terminate_blocking(&mut self, _grace: Duration) -> Vec<u32> {
@@ -291,6 +315,26 @@ mod tests {
         assert_eq!(tree.terminate_blocking(Duration::from_millis(200)), Vec::<u32>::new());
         root.wait().unwrap();
         assert!(list::entry(grandchildren[0]).is_none());
+    }
+
+    /// 只结束后来才起的：根进程和早就在的子进程都留着。
+    #[test]
+    fn only_what_started_later_is_ended() {
+        let script = "import subprocess, sys, time\n\
+            sleep = lambda: subprocess.Popen(['sleep', '60'], start_new_session=True, stdout=subprocess.DEVNULL).pid\n\
+            early = sleep(); time.sleep(2.2)\n\
+            print(early, sleep(), flush=True)\n\
+            time.sleep(60)";
+        let marker = format!("RETAINPDF_TREE_TEST=c{}", std::process::id());
+        let (mut root, pids) = spawn_group(script, &marker);
+        let started = crate::process_start(pids[1]).unwrap().started_unix_secs;
+        let mut tree = ProcessTree::new(root.id(), Some(marker), true);
+        let mut later = tree.started_since(started - 1.0);
+        assert_eq!(later.alive(), [pids[1]]);
+        assert_eq!(later.terminate_blocking(Duration::from_secs(2)), Vec::<u32>::new());
+        assert!(list::entry(pids[1]).is_none() && list::entry(pids[0]).is_some() && list::entry(root.id()).is_some());
+        assert_eq!(tree.terminate_blocking(Duration::from_secs(2)), Vec::<u32>::new());
+        root.wait().unwrap();
     }
 
     /// 根进程先退出、孙进程挂到 1 号下面：靠环境里的记号找到。根进程的号不可信时也只靠它，不动别的进程。

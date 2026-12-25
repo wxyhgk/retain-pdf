@@ -66,13 +66,14 @@ impl Actor {
             return;
         }
         let card = self.next_id("retainpdf-control");
+        let diff = ToolContent::Diff { path: ask.item_id, old_text: ask.old_text, new_text: ask.new_text };
         let patch = ToolPatch {
             id: card.clone(),
             announced: true,
             title: Some(ask.title.clone()),
             kind: Some("edit".into()),
             status: Some(ToolStatus::Pending),
-            content: Some(vec![ToolContent::Diff { path: ask.item_id, old_text: ask.old_text, new_text: ask.new_text }]),
+            content: Some(vec![diff.clone()]),
             ..Default::default()
         };
         self.on_content(AgentUpdate::Tool(Box::new(patch)));
@@ -86,7 +87,26 @@ impl Actor {
             schema: None,
             created_at: now(),
         };
-        self.open_request(request, Pending::Control { reply: ask.reply, card });
+        self.open_request(request, Pending::Control { reply: ask.reply, outcome: ask.outcome, edit: EditCard { id: card, diff } });
+    }
+
+    /// 用户同意的那一处改完了，或者没改成（没过检查……）：卡片这时才定状态。
+    pub(super) fn on_edit_finished(&mut self, edit: EditCard, result: Result<(), String>) {
+        let mut patch = ToolPatch { id: edit.id, status: Some(ToolStatus::Completed), ..Default::default() };
+        if let Err(problem) = result {
+            patch.status = Some(ToolStatus::Failed);
+            patch.content = Some(vec![edit.diff, ToolContent::Text { text: format!("没改成：{problem}") }]);
+        }
+        self.update_card(patch);
+    }
+
+    fn update_card(&mut self, patch: ToolPatch) {
+        let events = self.feed.with(|state| {
+            state.turn.as_ref().map(|view| tool_events(view, &mut self.retired, patch, &now())).unwrap_or_default()
+        });
+        for event in events {
+            self.emit(event);
+        }
     }
 
     pub(super) fn on_answer(&mut self, request_id: &str, answer: &AnswerInput) -> Result<RequestResolution, AppError> {
@@ -132,20 +152,18 @@ impl Actor {
                     let _ = agent.connection.respond(&id, result);
                 }
             }
-            Pending::Control { reply, card } => {
+            Pending::Control { reply, outcome, edit } => {
                 let decision = match answer.option_id.as_deref() {
                     Some("allow_once") => PermissionAnswer::AllowOnce,
                     Some("allow_always") => PermissionAnswer::AllowAlways,
                     _ => PermissionAnswer::Reject,
                 };
                 let _ = reply.send(decision);
-                let status = if decision == PermissionAnswer::Reject { ToolStatus::Failed } else { ToolStatus::Completed };
-                let patch = ToolPatch { id: card, status: Some(status), ..Default::default() };
-                let events = self.feed.with(|state| {
-                    state.turn.as_ref().map(|view| tool_events(view, &mut self.retired, patch, &now())).unwrap_or_default()
-                });
-                for event in events {
-                    self.emit(event);
+                let rejected = decision == PermissionAnswer::Reject;
+                let status = if rejected { ToolStatus::Failed } else { ToolStatus::InProgress };
+                self.update_card(ToolPatch { id: edit.id.clone(), status: Some(status), ..Default::default() });
+                if !rejected {
+                    self.edits.push(outcome, edit);
                 }
             }
         }

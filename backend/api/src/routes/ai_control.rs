@@ -118,12 +118,14 @@ pub async fn invoke_route(
         ControlInvoke::Done(view) => return Ok(ok_json(view)),
         ControlInvoke::Confirm(request) => request,
     };
+    let mut report = None;
     if let (true, Some(token)) = (request.ask_user, token.as_deref()) {
-        let answer = state
+        let asked = state
             .control_sessions
             .ask(token, request.title.clone(), request.item_id.clone(), request.expected_old_text.clone(), request.new_text.clone())
             .await;
-        match answer {
+        report = Some(asked.report);
+        match asked.answer {
             PermissionAnswer::Reject => {
                 let call = caller.clone();
                 let view = run_library_blocking(&state, move |library| Ok(control_revise_rejected(library, &call, &request))).await?;
@@ -140,7 +142,17 @@ pub async fn invoke_route(
         }
     }
     let result = revise(&state, &headers, &request).await;
-    Ok(ok_json(run_library_blocking(&state, move |library| Ok(control_revise_result(library, &caller, &request, result))).await?))
+    let written = result.is_ok();
+    let view = run_library_blocking(&state, move |library| Ok(control_revise_result(library, &caller, &request, result))).await;
+    if let Some(report) = report {
+        // 提问窗里那张卡片这时才定状态；没写入的原因用给 agent 的那段话
+        report.done(match &view {
+            _ if written => Ok(()),
+            Ok(view) => Err(view.text.trim_start_matches("没有写入：").to_string()),
+            Err(error) => Err(error.to_string()),
+        });
+    }
+    Ok(ok_json(view?))
 }
 
 async fn revise(state: &AppState, headers: &HeaderMap, request: &ControlReviseRequest) -> Result<serde_json::Value, AppError> {

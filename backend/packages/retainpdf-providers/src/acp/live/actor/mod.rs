@@ -32,6 +32,8 @@ use super::view::{
 };
 use super::wire::Inbound;
 use super::LiveLimits;
+use crate::acp::control::{EditOutcome, PendingEdits};
+use crate::acp::tool_titles::ToolTitles;
 use crate::acp::{ControlSessions, PermissionAnswer, PermissionAsk};
 
 /// 记住最近多少个答过的请求（后答的要告诉它是谁答的）。
@@ -85,7 +87,13 @@ enum Pending {
     /// agent 问的：回给它（它的请求编号）。
     Agent(Value),
     /// 控制树问的（改译文）：回给控制树，再把卡片定状态。
-    Control { reply: oneshot::Sender<PermissionAnswer>, card: String },
+    Control { reply: oneshot::Sender<PermissionAnswer>, outcome: EditOutcome, edit: EditCard },
+}
+
+/// 改译文的卡片：编号和画的「旧 → 新」。
+struct EditCard {
+    id: String,
+    diff: ToolContent,
 }
 
 struct ConfigCall {
@@ -135,6 +143,9 @@ pub(super) struct Actor {
     /// 起 agent 的时候用户又改了设置：起好以后再设一次。
     config_changed_while_starting: bool,
     retired: RetiredTools,
+    /// 用户同意了、还在改的译文。
+    edits: PendingEdits<EditCard>,
+    titles: ToolTitles,
     saving: Option<JoinHandle<()>>,
     lingering: Lingering,
     crashes: VecDeque<Instant>,
@@ -211,6 +222,8 @@ impl Actor {
             config_calls: HashMap::new(),
             config_changed_while_starting: false,
             retired: RetiredTools::default(),
+            edits: PendingEdits::default(),
+            titles: ToolTitles::default(),
             saving: None,
             lingering,
             crashes: VecDeque::new(),
@@ -245,6 +258,7 @@ impl Actor {
                     Some(ask) => self.on_control_ask(ask),
                     None => self.asks = None,
                 },
+                (edit, result) = self.edits.next() => self.on_edit_finished(edit, result),
                 _ = tokio::time::sleep_until(wake) => {
                     if self.on_tick().await {
                         self.close("idle").await;

@@ -50,6 +50,8 @@ pub struct LiveLimits {
     pub set_config: Duration,
     /// 取消以后最多等 agent 这么久。
     pub cancel_grace: Duration,
+    /// 按停止时 agent 正在跑命令的：给它这么久自己收，还在的由后端结束。
+    pub command_grace: Duration,
     /// 上一轮结束后，agent 安静这么久才发下一问（它迟到的内容不算进新的一轮）；一直不安静最多等 `settle_max`。
     pub settle_quiet: Duration,
     pub settle_max: Duration,
@@ -84,6 +86,7 @@ impl Default for LiveLimits {
             open_session: Duration::from_secs(60),
             set_config: Duration::from_secs(15),
             cancel_grace: Duration::from_secs(10),
+            command_grace: Duration::from_secs(1),
             settle_quiet: Duration::from_millis(150),
             settle_max: Duration::from_secs(1),
             save_every: Duration::from_secs(2),
