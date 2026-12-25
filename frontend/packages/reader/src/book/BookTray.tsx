@@ -9,11 +9,12 @@ import { InkToolRow } from "../components/react-pdf/InkTools.js";
 import { BookPaper } from "./BookPaper.js";
 import { useBookTools } from "./use-book-tools.js";
 import type { ReaderBookPaper } from "../shared/state/reader-book-paper.js";
+import type { BookLight } from "./use-reader-book.js";
 import type { BookHistory } from "./use-book-history.js";
 
 const TITLES = { highlighter: "荧光笔：顺着字划就是高亮，空白处随手画", eraser: "橡皮：擦笔迹和高亮（写了批注的高亮不擦）" };
 
-export function BookTray({ history, desk, lit, onLamp, sheet, onSheet, paper, onPaper, shut, onShut }: {
+export function BookTray({ history, desk, lit, onLamp, sheet, onSheet, light, onLight, paper, onPaper, shut, onShut }: {
   history: BookHistory;
   desk: boolean;
   lit: boolean;
@@ -21,6 +22,8 @@ export function BookTray({ history, desk, lit, onLamp, sheet, onSheet, paper, on
   /** 手里拿着一张要贴的便签。 */
   sheet: boolean;
   onSheet: (sheet: boolean) => void;
+  light: BookLight;
+  onLight: (next: Partial<BookLight>) => void;
   paper: ReaderBookPaper;
   onPaper: (paper: ReaderBookPaper) => void;
   /** 书合着。 */
@@ -48,7 +51,7 @@ export function BookTray({ history, desk, lit, onLamp, sheet, onSheet, paper, on
           <LampDesk {...BAR_ICON} aria-hidden />
         </Button>
       )}
-      <BookPaper paper={paper} onPaper={onPaper} />
+      <BookPaper paper={paper} onPaper={onPaper} light={light} lit={lit} onLight={onLight} />
       <Button className="reader-react-hud-btn reader-book-shut" aria-label="合上书" title={shut ? "翻开" : "合上书"} aria-pressed={shut} onClick={onShut}>
         <Book {...BAR_ICON} aria-hidden />
       </Button>

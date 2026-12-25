@@ -2,7 +2,7 @@ import { jsxs as Q, jsx as g } from "react/jsx-runtime";
 import { useRef as T, useState as z, useEffect as ee, useMemo as $e } from "react";
 import { Search as Ee, ChevronUp as Le, ChevronDown as Ue, ListTree as Re } from "lucide-react";
 import { R as Ie } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { l as be, m as he, n as se, o as oe, p as fe, q as De } from "./ReaderApp-9WJWD6DG.js";
+import { l as be, m as he, n as se, o as oe, p as fe, q as De } from "./ReaderApp-DoX3bvfS.js";
 import { e as me, m as xe, a as we } from "./markdown-math-B8jhIfTG.js";
 import { n as ze } from "./markdown-payload-kK3ewW_I.js";
 import { r as Pe, b as Te } from "./reader-blocks-DasBcCfQ.js";
@@ -769,4 +769,4 @@ export {
   Ve as isProtectedMarkdownAssetUrl,
   ge as startMarkdownImageLoading
 };
-//# sourceMappingURL=ReaderMarkdownPanel-D1OwyXEy.js.map
+//# sourceMappingURL=ReaderMarkdownPanel-CZ52558_.js.map

@@ -1,15 +1,25 @@
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderBookPaper } from "../shared/state/reader-book-paper.js";
+import type { RoomLamp, RoomWindow } from "../shared/state/reader-book-light.js";
+export type BookLight = {
+    lamp: RoomLamp;
+    window: RoomWindow;
+};
 export type ReaderBookHandle = {
     goToPage: (page: number) => void;
     turn: (dir: 1 | -1) => void;
     zoomBy: (dir: 1 | -1) => void;
     zoomReset: () => void;
     toggleLamp: () => void;
+    /** 换桌上的灯、换窗外的天。 */
+    setLight: (next: Partial<BookLight>) => void;
     /** 合上、翻开。 */
     toggleShut: () => void;
 };
 type ReaderBookOptions = {
+    documentId: string;
+    /** 任务自带的书名（封面先用书库里的，use-book-title.ts）；没有是空的。 */
+    jobTitle: string;
     persistenceKey: string;
     /** 只在原文、译文里能用（对照是两栏）。 */
     available: boolean;
@@ -26,8 +36,9 @@ type ReaderBookOptions = {
         current: ReaderBookHandle | null;
     };
 };
-export declare function useReaderBook({ persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions): {
+export declare function useReaderBook({ documentId, jobTitle, persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions): {
     on: boolean;
+    title: string;
     pane: "source" | "translated";
     pdf: RegionPdfDocument;
     page: number;
@@ -53,7 +64,12 @@ export declare function useReaderBook({ persistenceKey, available, pane, documen
     onPage: (next: number, to: number) => void;
     onZoom: import("react").Dispatch<import("react").SetStateAction<number>>;
     onDesk: import("react").Dispatch<import("react").SetStateAction<boolean>>;
-    onLit: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+    lamp: "candle" | "desk" | "oil";
+    window: "day" | "fire" | "rain" | "sun";
+    setLight: (next: Partial<BookLight>) => void;
+    onLight: (now: BookLight & {
+        lit: boolean;
+    }) => void;
 };
 export type ReaderBookState = ReturnType<typeof useReaderBook>;
 export {};

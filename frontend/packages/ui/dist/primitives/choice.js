@@ -12,6 +12,8 @@ export function Checkbox({ label, className, ...props }) {
 export function SegmentedControl({ value, options, onChange, label, size = "md", columns, disabled = false, className, }) {
     const group = useRef(null);
     const enabled = options.filter((option) => !option.disabled);
+    // 一个都没选中时，按 Tab 也要进得来：停在第一个上。
+    const anyChecked = options.some((option) => option.value === value);
     function onKeyDown(event) {
         const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
         if (!step || !enabled.length)
@@ -25,7 +27,7 @@ export function SegmentedControl({ value, options, onChange, label, size = "md",
     }
     return (_jsx("div", { ref: group, className: cn("ui-segmented", className), role: "radiogroup", "aria-label": label, "data-size": size, "data-layout": columns ? "grid" : undefined, style: columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined, children: options.map((option) => {
             const checked = option.value === value;
-            return (_jsx("button", { type: "button", role: "radio", "aria-checked": checked, tabIndex: checked ? 0 : -1, className: "ui-segmented-option", "data-segment-value": option.value, disabled: disabled || option.disabled, onClick: () => onChange(option.value), onKeyDown: onKeyDown, ...option.props, children: option.label }, option.value));
+            return (_jsx("button", { type: "button", role: "radio", "aria-checked": checked, tabIndex: checked || (!anyChecked && option === enabled[0]) ? 0 : -1, className: "ui-segmented-option", "data-segment-value": option.value, disabled: disabled || option.disabled, onClick: () => onChange(option.value), onKeyDown: onKeyDown, ...option.props, children: option.label }, option.value));
         }) }));
 }
 //# sourceMappingURL=choice.js.map

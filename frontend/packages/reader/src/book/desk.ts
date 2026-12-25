@@ -8,8 +8,10 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { NOTE } from "./book-notes.js";
 import { CUP, ERASER, LAMP, PAD, PEN_LONG, makeCup, makeEraser, makeLamp, makePad, makePen, makeSheet, penShadow, softSpot, type PenKind } from "./desk-things.js";
-import { roomUniforms } from "./folio/room.js";
+import { CANDLE } from "./folio/lights.js";
 import { DAY, roomLight } from "./folio/roomlight.js";
+import { RoomLights } from "./room-lights.js";
+import { normalizeRoomLamp, normalizeRoomWindow, type RoomLamp, type RoomWindow } from "../shared/state/reader-book-light.js";
 
 export type DeskThing = "cup" | "eraser" | "lamp" | "pad";
 /** 笔筒里的一支；每种颜色的钢笔各是一支。 */
@@ -40,6 +42,9 @@ const ERASER_TURN = -1.2;
 const LAMP_COLOR = new THREE.Color(1, 0.74, 0.48);
 const LAMP_HIGH = 31;
 const LAMP_POWER = 2500;
+/** 蜡烛、油灯画多大（和台灯的底座差不多宽），多高（没缩小时，厘米）。 */
+const FLAME_SIZE = 0.52;
+const FLAME_TALL = { oil: 15, candle: CANDLE.socket + CANDLE.full + 3 };
 
 const THINGS = ["cup", "eraser", "lamp", "pad"] as const;
 /** 各有多大（半宽，厘米）：foot 是不能压着书的那一圈，box 是和别的东西叠没叠，near 是指没指着，aside 是往边上让的时候往里留多少。 */
@@ -55,7 +60,7 @@ const PAD_TURN = 0.09;
 type Layout = "sides" | "ends";
 /** 从书边算：在左边还是右边、离书边多远、多高（书高的一半是 1）。 */
 type Spot = { side: 1 | -1; out: number; up: number };
-type Saved = { lit?: boolean } & { [key in Layout]?: { [key in DeskThing]?: Spot } };
+type Saved = { lit?: boolean; lamp?: RoomLamp; window?: RoomWindow } & { [key in Layout]?: { [key in DeskThing]?: Spot } };
 type XY = { x: number; y: number };
 type Hand = { b: number; raise: number; hover: number };
 
@@ -101,7 +106,11 @@ export class Desk {
   private sheet = makeSheet();
   private sheetShade: any;
   private sheetHand: Hand = { b: 0, raise: 0, hover: 0 };
-  private lights: { key: any; sky: any; lamp: any };
+  private lights: { key: any; sky: any; lamp: any; far: any };
+  /** 窗光、炉火、蜡烛、油灯。 */
+  private room: RoomLights;
+  /** 火苗、雨、树影自己在动：一秒要画几次。 */
+  fps = 0;
   private ground: any;
   private underPen: any;
   private halo: any;
@@ -132,7 +141,10 @@ export class Desk {
     room.dispose();
     maker.dispose();
 
-    this.level = this.saved.lit ? 1 : 0;
+    this.room = new RoomLights(stage.app, Boolean(stage.options.still));
+    stage.app.lighting = this.room;
+    this.scene.add(this.room.group);
+    this.level = this.saved.lit && this.lamp === "desk" ? 1 : 0;
     const cup = new THREE.Group();
     const tilted = new THREE.Group();
     tilted.rotation.x = CUP_TILT;
@@ -172,7 +184,10 @@ export class Desk {
     key.shadow.radius = 9;
     lamp.shadow.radius = 7;
     this.group.add(sky);
-    this.lights = { key, sky, lamp };
+    // 窗、炉火照在桌上的东西上：只添颜色和明暗，影子还是天光的那一份。
+    const far = new THREE.DirectionalLight("#fff", 0);
+    this.group.add(far, far.target);
+    this.lights = { key, sky, lamp, far };
 
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 120), new THREE.ShadowMaterial({ opacity: 0.26 }));
     this.ground.receiveShadow = true;
@@ -209,6 +224,14 @@ export class Desk {
 
   get lit(): boolean {
     return Boolean(this.saved.lit);
+  }
+
+  get lamp(): RoomLamp {
+    return normalizeRoomLamp(this.saved.lamp);
+  }
+
+  get window(): RoomWindow {
+    return normalizeRoomWindow(this.saved.window);
   }
 
   // ------------------------------------------------------------------ 摆在哪
@@ -418,6 +441,14 @@ export class Desk {
     return Boolean(this.on && this.held && this.pointer);
   }
 
+  /** 换一样灯就点着它；换窗外的天，台灯先关上（它亮着是夜里，看不见窗外）。 */
+  setLight(next: { lamp?: RoomLamp; window?: RoomWindow }): void {
+    const lit = next.lamp ? true : this.lamp === "desk" ? false : this.lit;
+    this.saved = { ...this.saved, ...next, lit };
+    this.save();
+    this.touch();
+  }
+
   toggleLamp(): void {
     this.saved = { ...this.saved, lit: !this.saved.lit };
     this.press = 1;
@@ -466,7 +497,9 @@ export class Desk {
     move(this.sheetHand, "pad");
     for (const thing of THINGS) this.tuck[thing] = ease(this.tuck[thing], this.crowded(thing) ? 1 : 0, 11);
     // 灯丝：亮得快，灭得慢一点。
-    this.level = ease(this.level, this.lit ? 1 : 0, this.lit ? 9 : 6);
+    const bulb = this.lit && this.lamp === "desk" && this.room.deskFree;
+    this.level = ease(this.level, bulb ? 1 : 0, bulb ? 9 : 6);
+    this.fps = this.room.update(this.window, this.lamp, this.lit, this.level);
     this.press = ease(this.press, 0, 9);
     this.pose();
     if (busy) this.stale = true;
@@ -628,36 +661,46 @@ export class Desk {
     const { app } = stage;
     const on = level;
     // 开了灯屋里就暗下来；深色皮肤里是夜里。
-    const day = 1 - on * (this.dark ? 0.93 : 0.7);
-    roomLight.dome.value.set(DAY.dome[0] * day, DAY.dome[1] * day, DAY.dome[2] * (day + 0.03 * on));
-    roomLight.key.value.set(DAY.key[0], DAY.key[1], DAY.key[2]).multiplyScalar(Math.max(0, day - 0.08 * on));
+    const { day, key, tint, night } = this.room.room(on, this.dark);
+    roomLight.dome.value.set(DAY.dome[0] * day * tint[0], DAY.dome[1] * day * tint[1], DAY.dome[2] * (day * tint[2] + 0.03 * on));
+    roomLight.key.value.set(DAY.key[0], DAY.key[1], DAY.key[2]).multiplyScalar(Math.max(0, key - 0.08 * on));
     const frame = stage.lightFrame.matrix;
     const s = _a.setFromMatrixScale(frame).x;
-    app.lighting.slots[1] = light;
-    const { lamp } = lights;
+    const { lamp, far } = lights;
     const up = this.group.position.z;
     light.pos.copy(lamp.position).setZ(lamp.position.z + up).applyMatrix4(frame);
     light.size = 5 * s;
     light.cone.dir.copy(lamp.target.position).sub(lamp.position).normalize().transformDirection(frame);
-    const power = LAMP_POWER * on * on * s * s;
-    roomLight.flameC.value[1].set(LAMP_COLOR.r, LAMP_COLOR.g, LAMP_COLOR.b).multiplyScalar(power);
-    roomUniforms.roomGlow.value.copy(roomLight.flameC.value[1]).multiplyScalar(1 / 3000);
+    const size = this.size * FLAME_SIZE;
+    this.room.stand(this.lamp, frame, this.at.lamp, size, up);
+    this.room.place(frame, this.at.lamp, size, up, on > 0.01 || !this.room.far ? { light, color: LAMP_COLOR, power: LAMP_POWER * on * on } : null);
 
-    lights.key.intensity = 2.3 * day;
-    lights.sky.intensity = 1.1 * day + 0.12 * on;
-    this.scene.environmentIntensity = 0.55 * day + 0.1 * on;
-    lamp.intensity = 3.4 * LAMP_HIGH * LAMP_HIGH * s * s * on * on;
-    lights.key.shadow.intensity = 1 - on;
-    lamp.shadow.intensity = on;
+    const { flame, far: window } = this.room;
+    lights.key.intensity = 2.3 * key;
+    lights.sky.intensity = 1.1 * day + 0.12 * night;
+    this.scene.environmentIntensity = 0.55 * day + 0.1 * night;
+    // 火苗和台灯不会一起亮：桌上的东西用同一盏来照。
+    const burn = flame ? flame.level * flame.flame.glow : 0;
+    lamp.color.copy(flame && burn > on ? flame.color : LAMP_COLOR);
+    lamp.intensity = 3.4 * LAMP_HIGH * LAMP_HIGH * s * s * Math.max(on * on, 0.7 * burn);
+    lights.key.shadow.intensity = 1 - night;
+    lamp.shadow.intensity = night;
+    far.intensity = window && on < 0.01 ? 1.5 * window.power * window.from.out : 0;
+    if (window) {
+      far.color.copy(window.color);
+      far.position.set(-window.from.side, window.from.up, window.from.out).multiplyScalar(60);
+    }
     // 深色皮肤的桌面太黑，灯照上去也得看得出一圈亮。
-    stage.model.mats.table.uniforms.black.value = this.dark ? 0.6 * on : 0;
-    this.ground.material.opacity = 0.26 + (this.dark ? 0.3 : 0.16) * on;
+    stage.model.mats.table.uniforms.black.value = this.dark ? 0.6 * night : 0;
+    this.ground.material.opacity = 0.26 + (this.dark ? 0.3 : 0.16) * night;
+    this.things.lamp.visible = this.lamp === "desk";
     const { glass } = this.things.lamp.userData;
     glass.emissiveIntensity = 0.72 * on;
     this.halo.position.copy(LAMP.head).setX(this.headX).multiplyScalar(this.size).add(this.things.lamp.position);
     this.halo.scale.setScalar(15 * this.size);
     this.halo.material.opacity = (this.dark ? 0.3 : 0.2) * on;
     this.halo.visible = on > 0.01;
+    this.room.draw(app.renderer, this.lamp, this.layout !== null);
     if (this.stale) {
       this.stale = false;
       app.renderer.shadowMap.needsUpdate = true;
@@ -745,7 +788,13 @@ export class Desk {
     if (this.things.pad.visible) block("pad", at(this.things.pad, 0, 0, PAD.high), PAD.wide * 1.08, PAD.wide * 1.08);
     block("eraser", at(eraser, 0, 0, 0.6), ERASER.long * 0.85, ERASER.long * 1.1);
     block("lamp", at(lamp, 0, 0, 0.5), 2 * LAMP.foot + 0.4, 2 * LAMP.foot + 0.4);
-    block("shade", at(lamp, this.headX, LAMP.head.y, LAMP.head.z + 1), 2 * LAMP.shade + 0.3, 2 * LAMP.shade + 0.3);
+    if (this.lamp === "desk") block("shade", at(lamp, this.headX, LAMP.head.y, LAMP.head.z + 1), 2 * LAMP.shade + 0.3, 2 * LAMP.shade + 0.3);
+    else {
+      const tall = FLAME_TALL[this.lamp] * FLAME_SIZE;
+      const low = at(lamp, 0, 0, 0);
+      const high = at(lamp, 0, 0, tall);
+      spots.push({ key: "shade", x: (low[0] + high[0]) / 2, y: (low[1] + high[1]) / 2, w: 3.4 * k * cm, h: Math.hypot(low[0] - high[0], low[1] - high[1]) + 1.5 * k * cm, turn: Math.atan2(high[1] - low[1], high[0] - low[0]) + Math.PI / 2 });
+    }
     return spots;
   }
 
@@ -769,6 +818,7 @@ export class Desk {
   }
 
   dispose(): void {
+    this.room.dispose();
     this.scene.environment?.dispose();
     this.group.traverse((part: any) => {
       for (const material of [part.material].flat()) {

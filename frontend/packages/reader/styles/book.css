@@ -192,6 +192,26 @@
   background: linear-gradient(118deg, #eceef1 34%, #fff 46%, #fff 54%, #e6e9ed 68%);
 }
 
+/* 窗外的天、桌上的灯：两排字，选中的垫一块浅底。 */
+.reader-book-light {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  --seg-active-bg: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.reader-book-light .ui-segmented {
+  width: 100%;
+}
+
+.reader-book-paper-panel .reader-book-light .ui-segmented-option {
+  width: auto;
+  border-radius: var(--ui-radius-sm, 6px);
+  padding: 7px 0;
+}
+
 /* 窄：那排笔单独一条，浮在底栏上面。 */
 @container reader-stage (max-width: 600px) {
   .reader-bottombar[data-reader-book-open] .reader-bottombar-center {
