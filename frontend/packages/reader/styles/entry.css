@@ -42,7 +42,8 @@
 @import "./layout.css" layer(pages);
 @import "./chrome.css" layer(pages);
 @import "./finder.css" layer(pages);
-@import "./toc-minimap.css" layer(pages);
+@import "./toc.css" layer(pages);
+@import "./chapter-tabs.css" layer(pages);
 @import "./side-rail.css" layer(pages);
 @import "./selection.css" layer(pages);
 @import "./assistant-dock.css" layer(pages);
@@ -69,6 +70,7 @@
 @import "./ask-marks.css" layer(pages);
 @import "./ask-notes.css" layer(pages);
 @import "./margin.css" layer(pages);
+@import "./ribbon.css" layer(pages);
 /* 批注面板（src/annotations/，2026-12-24） */
 @import "./annotations.css" layer(pages);
 /* 考考我和复习（src/quiz/，2026-12-25） */

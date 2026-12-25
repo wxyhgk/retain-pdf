@@ -1,4 +1,4 @@
-// 左栏（搜索 / 书签 / 待改；目录 2026-11-28 挪去书页区左缘的 ReaderTocMinimap，从 ReaderAppReactPdf 拆出，2026-11-27；状态在 use-reader-finder）。
+// 左栏（搜索 / 书签 / 待改；目录 2026-11-28 挪去书页区左缘的 ReaderToc，从 ReaderAppReactPdf 拆出，2026-11-27；状态在 use-reader-finder）。
 // 2026-11-28 起开关在顶栏左段（ReaderFinderToggles 由阅读页摆），这里只画中间工作区里的那一栏；
 // 待处理的数据和 N / Shift+N 也由阅读页拿（useReaderIssueNav），顶栏的角标和这里的列表用同一份。
 import type { ReactElement } from "react";

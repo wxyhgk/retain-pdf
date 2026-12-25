@@ -229,7 +229,7 @@ test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（b
   assert.match(read(files.ink), /<InkIcon \{\.\.\.BAR_ICON\} \/>\s*<span className="reader-ink-dot"/, "画笔是钢笔图标加笔色小点");
   assert.match(declaration(["side-rail.css"], ".reader-side-rail", "border-radius"), /--reader-tab-radius/, "右缘竖条和页签胶囊一个圆角");
   assert.doesNotMatch(read(files.download), /ChevronDown|reader-download-trigger-caret/, "下载只是一个图标");
-  assert.doesNotMatch(css("toc-minimap.css"), /reader-react-scroll-shell/, "目录不再切书页左边");
+  assert.doesNotMatch(css("toc.css"), /reader-react-scroll-shell/, "目录不再切书页左边");
 });
 
 test("书页区右缘的竖条（2026-11-28 用户：顶栏右边的 AI 回答 / Markdown、下载挪到右侧，悬浮）：浮在书页区右边竖着居中，不占栏；面板按钮在上、一道细线、下载在下，下载往左弹", () => {

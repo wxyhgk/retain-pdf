@@ -1,0 +1,38 @@
+/* 夹了书签的那一页，页顶垂下来的红丝带（src/margin/PageRibbon.tsx，2026-12-25）。在书页右边的白边里，不压字。 */
+.reader-ribbon {
+  position: absolute;
+  z-index: 6;
+  top: -3px;
+  right: 2.6%;
+  width: 13px;
+  height: 78px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, #7a1f22, #a32e31 28%, #96282b 62%, #741c1f);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%);
+  transform-origin: top;
+  animation: reader-ribbon-drop 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  cursor: pointer;
+  transition: height 140ms ease;
+}
+
+.reader-ribbon:hover,
+.reader-ribbon:focus-visible {
+  height: 86px;
+  background: linear-gradient(90deg, #7a1f22, #a32e31 28%, #96282b 62%, #741c1f);
+}
+
+@keyframes reader-ribbon-drop {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-ribbon {
+    animation: none;
+    transition: none;
+  }
+}

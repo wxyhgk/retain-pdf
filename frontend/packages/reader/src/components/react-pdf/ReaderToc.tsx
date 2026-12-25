@@ -1,18 +1,18 @@
-// 书页区左缘的目录（2026-11-28 照原型 reader-prototype.html「适配百页大书的左侧 Minimap 目录」）：
-// 平时只是一排极淡的短横线（章长、节短，当前节墨色、当前章深灰）；鼠标移上去（或键盘 Tab 到）换成目录卡，
-// 当前章展开、别的章收着（▸ / ▾），页码只在悬停和当前那一行出；条目多（> 15）时卡片顶上有过滤框，光标在框里时卡片不收。
-// 固定（2026-11-28 用户：「目录的弹窗增加一个 pin 按钮，这样就能左侧固定了」）：卡片顶上的图钉（顶栏的「目录」按钮同一天去掉了）。
-// 屏够宽（≥ 900，和左栏同一条线）时固定成中间工作区最左边实占的一栏（docked，书页往右让），短横线不再画；
-// 窄屏固定只是卡片一直开着（浮在书页上），按 Esc 收起。再点图钉或顶栏按钮取消。
-// 以前目录是左栏的一个页签（11-27），要先点开左栏再切页签，还占着左边 300px。
-// 数据（章 + 节、眼下在哪、画哪几根）在 shared/content/reader-toc.ts。
+// 目录（2026-11-28 照原型 reader-prototype.html；2026-12-25 左缘的短横线换成章节书签）：
+// 平时书页区左缘是一排章节书签（ReaderChapterTabs）；底下那条线的「目录」叫出目录卡，卡片开着时书签让开：
+// 当前章展开、别的章收着（▸ / ▾），页码只在悬停和当前那一行出；条目多（> 15）时卡片顶上有过滤框。
+// 固定（2026-11-28 用户：「目录的弹窗增加一个 pin 按钮，这样就能左侧固定了」）：卡片顶上的图钉。
+// 屏够宽（≥ 900，和左栏同一条线）时固定成中间工作区最左边实占的一栏（docked，书页往右让），书签不再画；
+// 窄屏固定只是卡片一直开着（浮在书页上），按 Esc 收起。再点图钉或「目录」取消。
+// 数据（章 + 节、眼下在哪）在 shared/content/reader-toc.ts。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { CARET_ICON, CaretIcon, CaretRightIcon, CloseIcon, ITEM_ICON, PinIcon, PinnedIcon, SMALL_ICON, SearchIcon } from "@retainpdf/icons";
 import { Button, Input } from "@retainpdf/ui";
 
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import { readerOutline } from "../../shared/content/reader-find.js";
-import { filterToc, readerToc, tocBars, tocCurrent, tocSize, TOC_FILTER_MIN, type ReaderTocChapter, type ReaderTocNode } from "../../shared/content/reader-toc.js";
+import { filterToc, readerToc, tocCurrent, tocSize, TOC_FILTER_MIN, type ReaderTocChapter, type ReaderTocNode } from "../../shared/content/reader-toc.js";
+import { ReaderChapterTabs } from "./ReaderChapterTabs.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 
 const NO_REGIONS: never[] = [];
@@ -23,7 +23,7 @@ export function useReaderChapters(bookmarks: readonly PdfOutlineNode[]): ReaderT
   return useMemo(() => readerToc(bookmarks, readerOutline(regions)), [bookmarks, regions]);
 }
 
-export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = false, docked = false, onPinChange, called = false, onCalledChange }: {
+export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, docked = false, onPinChange, called = false, onCalledChange, tucked = false }: {
   /** PDF 自带的书签（有就按它列）。 */
   bookmarks: readonly PdfOutlineNode[];
   onJumpPage: (page: number) => void;
@@ -31,18 +31,19 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
   onJumpBlock: (itemId: string) => void;
   /** 固定了（卡片顶上的图钉）：卡片一直开着。 */
   pinned?: boolean;
-  /** 固定成实占的一栏（屏够宽时阅读页把它摆进中间工作区最左边）：不画短横线，只画卡片的内容。 */
+  /** 固定成实占的一栏（屏够宽时阅读页把它摆进中间工作区最左边）：不画书签，只画卡片的内容。 */
   docked?: boolean;
   /** 点图钉；浮着固定时在卡片里按 Esc 是 false。 */
   onPinChange?: (pinned: boolean) => void;
   /** 底下那条线的「目录」叫出来的：卡片开着，点别处、按 Esc、跳过去就收。 */
   called?: boolean;
   onCalledChange?: (called: boolean) => void;
+  /** 章节书签一直收成窄边（「书本」）。 */
+  tucked?: boolean;
 }): ReactElement | null {
   const currentPage = useReaderHudContext()?.currentPage ?? 1;
   const chapters = useReaderChapters(bookmarks);
   const current = useMemo(() => tocCurrent(chapters, currentPage), [chapters, currentPage]);
-  const bars = useMemo(() => tocBars(chapters, current), [chapters, current]);
   const total = tocSize(chapters);
   const [query, setQuery] = useState("");
   const shown = useMemo(() => filterToc(chapters, query), [chapters, query]);
@@ -54,7 +55,7 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
     if (current.chapterId && !expanded.has(current.chapterId)) setExpanded((set) => new Set(set).add(current.chapterId!));
     scrollToCurrent.current = true;
   };
-  // 一固定就和悬停一样：展开当前章、滚到当前节（固定成一栏是新挂上的，也走这里）。
+  // 一打开就展开当前章、滚到当前节（固定成一栏是新挂上的，也走这里）。
   useEffect(() => {
     if (pinned || docked || called) open();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在固定、叫出来的那一下
@@ -90,10 +91,13 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
     else next.add(id);
     return next;
   });
-  const jump = (node: ReaderTocNode, chapterId: string) => {
-    setExpanded((set) => (set.has(chapterId) ? set : new Set(set).add(chapterId)));
+  const go = (node: ReaderTocNode) => {
     if (node.itemId) onJumpBlock(node.itemId);
     else if (node.page !== null) onJumpPage(node.page);
+  };
+  const jump = (node: ReaderTocNode, chapterId: string) => {
+    setExpanded((set) => (set.has(chapterId) ? set : new Set(set).add(chapterId)));
+    go(node);
     if (called) onCalledChange?.(false);
   };
   const filtering = Boolean(query.trim());
@@ -183,27 +187,21 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
       </nav>
     );
   }
+  const isShown = pinned || called;
   return (
     <nav
       ref={root}
-      className="reader-toc-minimap"
+      className="reader-toc"
       aria-label="目录"
-      data-pinned={pinned || called ? "true" : undefined}
-      onPointerEnter={pinned ? undefined : open}
       onKeyDown={(event) => {
         if (pinned && event.key === "Escape") onPinChange?.(false);
       }}
-      // 只在焦点从外面进来时算「打开」（在卡片里 Tab 来 Tab 去不再滚回当前节）。
-      onFocus={(event) => {
-        if (!pinned && !event.currentTarget.contains(event.relatedTarget as Node | null)) open();
-      }}
     >
-      <div className="reader-toc-bars" tabIndex={0} aria-label={`目录，${total} 条（移上去或按 Tab 展开）`}>
-        {bars.map((bar) => <span key={bar.id} className="reader-toc-bar" data-kind={bar.kind} data-state={bar.state || undefined} aria-hidden />)}
-      </div>
-      <div className="reader-toc-card" data-compact={total <= TOC_FILTER_MIN ? "true" : undefined}>
-        {content}
-      </div>
+      {isShown ? (
+        <div className="reader-toc-card" data-compact={total <= TOC_FILTER_MIN ? "true" : undefined}>
+          {content}
+        </div>
+      ) : <ReaderChapterTabs chapters={chapters} current={current} page={currentPage} tucked={tucked} onJump={go} />}
     </nav>
   );
 }

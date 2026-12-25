@@ -32,8 +32,8 @@ const REGIONS = [
 
 test("目录：标题块按顺序，译文优先，跨栏重复的去掉，带原文的页", () => {
   assert.deepEqual(readerOutline(REGIONS), [
-    { itemId: "p001-b0000", level: 1, page: 1, text: "第 15 章" },
-    { itemId: "p003-b0000", level: 2, page: 3, text: "15.1 从头算方法" },
+    { itemId: "p001-b0000", level: 1, page: 1, text: "第 15 章", original: "Chapter 15" },
+    { itemId: "p003-b0000", level: 2, page: 3, text: "15.1 从头算方法", original: "15.1 Ab initio" },
     { itemId: "p009-b0000", level: 2, page: 9, text: "15.2 Semiempirical" },
   ]);
   assert.deepEqual(readerOutline([REGIONS[1]]), [], "没有标题块就是空的");

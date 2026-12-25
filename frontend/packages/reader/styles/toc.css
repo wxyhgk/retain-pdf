@@ -1,58 +1,18 @@
-/* 书页区左缘的目录（ReaderTocMinimap.tsx，2026-11-28 照原型 reader-prototype.html）：
- * 平时一排极淡的短横线，竖着居中贴在书页区左边；移上去（或 Tab 到、光标在过滤框里）换成目录卡。
- * 只用墨色的深浅：没有彩色，当前节墨色、当前章深灰、别的淡灰。 */
-/* 短横线直接浮在整块阅读区背景的左边缘，书页不让位（2026-11-28：以前有目录时滚动容器左边硬切 48px，留下一道缝）。 */
-.reader-toc-minimap {
+/* 目录（ReaderToc.tsx）：书页区左缘，平时是章节书签（chapter-tabs.css），叫出来时是目录卡。
+ * 只用墨色的深浅：当前节墨色、别的灰。 */
+.reader-toc {
   position: absolute;
-  top: 50%;
-  left: var(--reader-bar-edge, 12px);
   z-index: 30;
-  transform: translateY(-50%);
-}
-
-.reader-toc-bars {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 9px;
-  padding: 12px 8px;
-  border-radius: var(--ui-radius-sm, 6px);
-  cursor: pointer;
-  transition: opacity 140ms ease;
-}
-
-.reader-toc-bars:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
-}
-
-.reader-toc-bar {
-  display: block;
-  height: 2.5px;
-  border-radius: var(--ui-radius-pill, 999px);
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-  transition: background 150ms ease, width 150ms ease;
-}
-
-.reader-toc-bar[data-kind="h1"] {
-  width: 16px;
-}
-
-.reader-toc-bar[data-kind="h2"] {
-  width: 9px;
-}
-
-.reader-toc-bar[data-state="chapter"] {
-  background: color-mix(in srgb, var(--ink) 36%, transparent);
-}
-
-.reader-toc-bar[data-state="current"] {
-  background: var(--ink);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 .reader-toc-card {
   position: absolute;
   top: 50%;
-  left: 0;
+  left: var(--reader-bar-edge, 12px);
   display: flex;
   flex-direction: column;
   width: 268px;
@@ -63,31 +23,22 @@
   box-shadow:
     0 18px 44px color-mix(in srgb, var(--shadow-color, var(--ink)) 12%, transparent),
     0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 5%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-50%) scale(0.96);
+  pointer-events: auto;
+  translate: 0 -50%;
   transform-origin: left center;
-  transition: opacity 150ms ease, transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: reader-toc-in 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes reader-toc-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 .reader-toc-card[data-compact="true"] {
   height: auto;
   max-height: min(480px, 72vh);
-}
-
-/* 顶栏「目录」钉住了（data-pinned）、鼠标在上面，或键盘焦点在里面（:focus-visible：鼠标点一条跳过去不算，移开就收；光标在过滤框里算，打字时不收）。 */
-.reader-toc-minimap[data-pinned="true"] .reader-toc-card,
-.reader-toc-minimap:hover .reader-toc-card,
-.reader-toc-minimap:has(:focus-visible) .reader-toc-card {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(-50%) scale(1);
-}
-
-.reader-toc-minimap[data-pinned="true"] .reader-toc-bars,
-.reader-toc-minimap:hover .reader-toc-bars,
-.reader-toc-minimap:has(:focus-visible) .reader-toc-bars {
-  opacity: 0;
 }
 
 /* 卡片顶上一行：「目录」和图钉（2026-11-28 用户要的：点了固定在左边）。 */
@@ -149,7 +100,8 @@
   color: var(--muted);
 }
 
-.reader-toc-filter-input {
+/* 多带一层：阅读页没有 --ui-text-sm，Input 自己的 sm 字号落空，会变成 16px。 */
+.reader-toc-filter .reader-toc-filter-input {
   flex: 1;
   min-width: 0;
   height: 24px;
@@ -296,30 +248,18 @@
   text-align: center;
 }
 
-/* 太窄的书页区（手机）：短横线贴边，待在纸的白边上；卡片别比书页区还宽。 */
-@container reader-stage (max-width: 600px) {
-  .reader-toc-minimap {
-    left: 0;
-  }
-
-  /* 压在纸上：深色皮肤里短横线是浅色的，垫一块纸色才看得见（和右边竖条的把手对称）。 */
-  .reader-toc-bars {
-    padding: 10px 5px;
-    border-radius: 0 var(--ui-radius-md, 8px) var(--ui-radius-md, 8px) 0;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-  }
-}
-
+/* 太窄的书页区（手机）：卡片别比书页区还宽。 */
 @container reader-stage (max-width: 420px) {
   .reader-toc-card {
-    width: min(268px, calc(100cqi - 16px));
+    width: min(268px, calc(100cqi - 24px));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reader-toc-card,
-  .reader-toc-bars,
-  .reader-toc-bar,
+  .reader-toc-card {
+    animation: none;
+  }
+
   .reader-toc-entry,
   .reader-toc-page {
     transition: none;

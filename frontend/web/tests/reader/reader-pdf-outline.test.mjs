@@ -1,4 +1,4 @@
-/** 目录读 PDF 自带的书签（issue #146、#133）：读书签、算眼下在哪一节。目录怎么画（书页区左缘的 Minimap）见 reader-toc-minimap.test.mjs。 */
+/** 目录读 PDF 自带的书签（issue #146、#133）：读书签、算眼下在哪一节。目录怎么画（书页区左缘的 Minimap）见 reader-toc.test.mjs。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 

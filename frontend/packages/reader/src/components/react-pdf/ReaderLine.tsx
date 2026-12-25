@@ -22,7 +22,7 @@ import { ReaderFinderToggles, type ReaderFinderTab } from "./ReaderFinder.js";
 import { ReaderPageNumber } from "./ReaderPageNumber.js";
 import { ReaderRuler } from "./ReaderRuler.js";
 import { ReaderShortcutsHelp } from "./ReaderShortcutsHelp.js";
-import { useReaderChapters } from "./ReaderTocMinimap.js";
+import { useReaderChapters } from "./ReaderToc.js";
 import { isReaderWorkspaceDisabled, READER_WORKSPACES, ReaderLiveStrip, type ReaderWorkspaceMode, type ReaderWorkspaceTabsProps } from "./ReaderWorkspaceTabs.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
