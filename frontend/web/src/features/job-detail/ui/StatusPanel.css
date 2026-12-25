@@ -71,7 +71,7 @@
 @utility status-orbit {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   transform: scale(0.72);
   opacity: 0;
@@ -89,7 +89,7 @@
 @utility status-core {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   inset: 19px;
   background: var(--ink);
   box-shadow: 0 0 0 10px color-mix(in srgb, var(--ink) 6%, transparent);

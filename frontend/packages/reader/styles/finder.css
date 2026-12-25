@@ -314,7 +314,7 @@
   background: color-mix(in srgb, var(--ink) 72%, var(--paper));
   box-shadow: 0 0 0 1.5px var(--paper);
   color: var(--paper);
-  font-size: var(--ui-text-2xs, 9px);
+  font-size: var(--ui-text-2xs, 10px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 13px;

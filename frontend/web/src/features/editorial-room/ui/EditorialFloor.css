@@ -22,9 +22,9 @@
   border-radius: var(--editorial-room-radius);
   background: var(--editorial-room-card);
   transition:
-    border-color 260ms var(--ease-out),
-    box-shadow 260ms var(--ease-out),
-    background 260ms var(--ease-out);
+    border-color var(--ui-motion-slow, 220ms) var(--ease-out),
+    box-shadow var(--ui-motion-slow, 220ms) var(--ease-out),
+    background var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 /* 工位之间的箭头（最后一个没有）。 */
@@ -58,7 +58,7 @@
 
 .editorial-room-station-head strong {
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -67,10 +67,10 @@
 .editorial-room-station-kind {
   flex: none;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--muted);
   background: var(--bg);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
   line-height: 16px;
 }
 
@@ -100,7 +100,7 @@
   border: 1px dashed var(--line);
   border-radius: 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   opacity: 0.7;
 }
 
@@ -111,7 +111,7 @@
 .editorial-room-station-note {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   line-height: 1.45;
 }
 
@@ -153,7 +153,7 @@
   gap: 7px;
   padding: 9px 11px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
 }
 
@@ -161,9 +161,9 @@
   width: 13px;
   height: 13px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
-  transition: background 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+  transition: background var(--ui-motion-slow, 220ms) var(--ease-out), box-shadow var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 .editorial-room-lamp.is-ok.is-lit {
@@ -218,7 +218,7 @@
   border-radius: 4px;
   color: var(--ink);
   background: var(--paper);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
   font-variant-numeric: tabular-nums;
 }
 

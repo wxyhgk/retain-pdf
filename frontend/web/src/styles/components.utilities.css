@@ -10,7 +10,7 @@
   .translation-items-pagination & {
     min-height: 34px;
     padding-inline: 12px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
   font: inherit;
   @apply inline-flex min-h-12 items-center justify-center px-5 text-[15px] font-semibold no-underline transition;
@@ -126,7 +126,7 @@
   }
 
   .detail-item & {
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.25rem;
     letter-spacing: 0.01em;
     color: var(--muted);
@@ -136,7 +136,7 @@
   color: var(--muted);
 
   .failure-hero-card & {
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.25rem;
     letter-spacing: 0.01em;
     color: var(--danger);
@@ -144,7 +144,7 @@
   }
 
   .info-row & {
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.25rem;
     letter-spacing: 0.01em;
     color: var(--muted);

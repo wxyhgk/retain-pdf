@@ -34,7 +34,7 @@
 @utility empty-state-hint {
   margin: 0;
   max-width: 28em;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   line-height: 1.55;
   color: var(--muted);
 }

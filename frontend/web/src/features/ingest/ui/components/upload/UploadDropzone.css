@@ -19,10 +19,10 @@
   gap: 12px;
   min-height: 34px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 500;
 
   & i {
@@ -41,10 +41,10 @@
   border-radius: 26px;
   cursor: pointer;
   transition:
-    border-color 0.18s ease,
-    transform 0.18s ease,
-    box-shadow 0.18s ease,
-    background 0.18s ease;
+    border-color var(--ui-motion-base, 160ms) ease,
+    transform var(--ui-motion-base, 160ms) ease,
+    box-shadow var(--ui-motion-base, 160ms) ease,
+    background var(--ui-motion-base, 160ms) ease;
   background:
     radial-gradient(
       circle at 50% 0%,
@@ -122,7 +122,7 @@
     background: transparent;
     padding: 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.5;
   }
 
@@ -146,7 +146,7 @@
   justify-content: center;
   width: 56px;
   height: 56px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
   position: relative;
   box-shadow: inset 0 0 0 1px var(--line);
@@ -213,7 +213,7 @@
   width: 0%;
   border-radius: inherit;
   background: var(--ink);
-  transition: width 0.2s ease;
+  transition: width var(--ui-motion-slow, 220ms) ease;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
@@ -228,8 +228,8 @@
     opacity: 0.28;
     transform: scale(0.98);
     transition:
-      opacity 0.18s ease,
-      transform 0.18s ease;
+      opacity var(--ui-motion-base, 160ms) ease,
+      transform var(--ui-motion-base, 160ms) ease;
   }
 }
 
@@ -262,7 +262,7 @@
     background: transparent;
     padding: 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.5;
   }
 }
@@ -280,7 +280,7 @@
 @utility progress-track {
   height: 10px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--line);
 }
 
@@ -289,5 +289,5 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent) 0%, var(--accent) 100%);
-  transition: width 0.2s ease;
+  transition: width var(--ui-motion-slow, 220ms) ease;
 }

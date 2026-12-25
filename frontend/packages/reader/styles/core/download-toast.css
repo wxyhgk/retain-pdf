@@ -27,7 +27,7 @@
 
 
 @utility download-toast-title {
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 700;
   color: var(--ink);
   line-height: 1.3;
@@ -35,7 +35,7 @@
 
 
 @utility download-toast-status {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: color-mix(in srgb, var(--ink) 65%, var(--muted));
   line-height: 1.4;
 }
@@ -44,7 +44,7 @@
 @utility download-toast-track {
   height: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--line);
 }
 
@@ -56,8 +56,8 @@
   border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, var(--paper)), var(--accent));
   transition:
-    width 0.18s ease,
-    background 0.18s ease;
+    width var(--ui-motion-base, 160ms) ease,
+    background var(--ui-motion-base, 160ms) ease;
 
   .download-toast-card[data-tone='success'] & {
     background: linear-gradient(90deg, var(--ok), var(--ok));
@@ -70,7 +70,7 @@
 
 
 @utility download-toast-meta {
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   color: var(--muted);
   line-height: 1.35;
 }

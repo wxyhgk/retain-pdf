@@ -21,8 +21,8 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, filter 120ms ease,
-    box-shadow 120ms ease, transform 120ms ease;
+  transition: background-color var(--ui-motion-fast, 120ms) ease, border-color var(--ui-motion-fast, 120ms) ease, color var(--ui-motion-fast, 120ms) ease, filter var(--ui-motion-fast, 120ms) ease,
+    box-shadow var(--ui-motion-fast, 120ms) ease, transform var(--ui-motion-fast, 120ms) ease;
 }
 
 .ui-button[data-size="sm"] {

@@ -29,9 +29,9 @@
 .translation-workflow-card .upload-tile {
   min-height: 210px;
   transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    box-shadow 160ms ease;
+    border-color var(--ui-motion-base, 160ms) ease,
+    background var(--ui-motion-base, 160ms) ease,
+    box-shadow var(--ui-motion-base, 160ms) ease;
 }
 
 .translation-workflow-card .upload-tile[data-dragging] {

@@ -23,21 +23,21 @@
   & input {
     min-height: 36px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: var(--ui-radius-md, 10px);
     border: 1px solid var(--line);
     background: var(--paper);
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
   }
 
   & select {
     min-height: 36px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: var(--ui-radius-md, 10px);
     border: 1px solid var(--line);
     background: var(--paper);
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
   }
 
   @media (max-width: 720px) {

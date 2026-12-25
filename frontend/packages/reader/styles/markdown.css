@@ -203,7 +203,7 @@
 
 .reader-markdown-content h1 {
   margin-top: 0.2em;
-  font-size: 20px;
+  font-size: var(--ui-text-xl, 20px);
 }
 
 .reader-markdown-content h2 {
@@ -238,16 +238,16 @@
 
 .reader-markdown-content code {
   padding: 1px 5px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .reader-markdown-content pre {
   margin: 0 0 0.85em;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   overflow-x: auto;
 }
@@ -261,7 +261,7 @@
   display: block;
   max-width: 100%;
   margin: 0.5em auto 0.85em;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
 }
 
 .reader-markdown-content table {
@@ -293,7 +293,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 /* MathJax SVG：行内/块级公式 */
@@ -333,11 +333,11 @@
   display: inline-block;
   max-width: 100%;
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   white-space: pre-wrap;
   word-break: break-word;
 }

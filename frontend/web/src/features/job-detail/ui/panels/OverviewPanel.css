@@ -42,7 +42,7 @@
 }
 
 .detail-item .label {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   letter-spacing: 0.01em;
   color: var(--muted);
   text-transform: uppercase;
@@ -92,7 +92,7 @@
   & h3 {
     margin: 0;
     color: var(--ink);
-    font-size: 14px;
+    font-size: var(--ui-text-base, 14px);
     font-weight: 600;
     letter-spacing: -0.02em;
   }
@@ -100,14 +100,14 @@
   & p {
     margin: 2px 0 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.5;
   }
 
   & .button-link {
     min-height: 30px;
     padding: 5px 10px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     gap: 5px;
   }
 }
@@ -133,7 +133,7 @@
   & .info-value {
     min-width: 0;
     color: var(--ink);
-    font-size: 14px;
+    font-size: var(--ui-text-base, 14px);
     font-weight: 550;
     line-height: 1.4;
   }

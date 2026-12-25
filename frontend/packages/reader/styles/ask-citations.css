@@ -11,7 +11,7 @@
 
 .reader-cite-preview-box {
   position: absolute;
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--warn) 32%, transparent);
   mix-blend-mode: multiply;
 }
@@ -25,7 +25,7 @@
 
 .reader-cite-flash span {
   position: absolute;
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--warn) 32%, transparent);
   mix-blend-mode: multiply;
   animation: reader-cite-flash 4.2s ease forwards;

@@ -71,5 +71,5 @@
   align-items: center;
   justify-content: center;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }

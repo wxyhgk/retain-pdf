@@ -133,7 +133,7 @@
     max-width: var(--status-ring-column-width, 128px);
     overflow: hidden;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     font-weight: 650;
     line-height: 1.25;
     text-align: center;

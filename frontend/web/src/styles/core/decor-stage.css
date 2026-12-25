@@ -28,7 +28,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transition: transform 0.25s var(--ease-out);
+  transition: transform var(--ui-motion-slow, 220ms) var(--ease-out);
   will-change: transform;
 }
 
@@ -143,11 +143,11 @@
   max-width: 250px;
   padding: 10px 14px;
   border: 1px solid var(--ornament-line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-color) 14%, transparent);
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   line-height: 1.8;
   text-align: left;
   pointer-events: none;
@@ -156,7 +156,7 @@
 .decor-quote {
   padding: 18px 12px;
   border: 1px solid var(--ornament-line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--paper) 82%, transparent);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent);
   color: var(--ink);

@@ -35,7 +35,7 @@
 
 @utility favorites-subtitle {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   line-height: 1.5;
   color: var(--muted);
 }
@@ -59,7 +59,7 @@
   padding: 14px 16px;
   cursor: pointer;
   box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-color) 4%, transparent);
-  transition: transform 0.12s var(--ease-out), box-shadow 0.15s ease, border-color 0.15s ease;
+  transition: transform var(--ui-motion-fast, 120ms) var(--ease-out), box-shadow var(--ui-motion-base, 160ms) ease, border-color var(--ui-motion-base, 160ms) ease;
 
   &:hover {
     border-color: color-mix(in srgb, var(--ink) 18%, var(--line));
@@ -82,8 +82,8 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
+  border-radius: var(--ui-radius-pill, 999px);
+  font-size: var(--ui-text-xs, 11px);
   font-weight: 600;
   color: var(--muted);
   background: var(--bg);
@@ -91,13 +91,13 @@
 }
 
 @utility favorites-card-page {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--muted);
 }
 
 @utility favorites-card-quote {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   line-height: 1.55;
   color: var(--ink);
   display: -webkit-box;
@@ -125,7 +125,7 @@
 @utility favorites-empty-icon {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg, 14px);
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -149,7 +149,7 @@
 @utility favorites-empty-hint {
   margin: 0;
   max-width: 28em;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   line-height: 1.55;
   color: var(--muted);
 }

@@ -15,7 +15,7 @@
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
 }
 
@@ -32,9 +32,9 @@
   color: var(--ink);
   background: var(--paper);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   cursor: pointer;
-  transition: background 160ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background var(--ui-motion-base, 160ms) var(--ease-out), transform var(--ui-motion-fast, 120ms) var(--ease-out);
 }
 
 .editorial-room-control:hover:not(:disabled) {
@@ -73,7 +73,7 @@
 
 .editorial-room-count {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -81,7 +81,7 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
 }
 
@@ -89,13 +89,13 @@
   height: 26px;
   padding: 0 9px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--muted);
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   cursor: pointer;
-  transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
+  transition: background var(--ui-motion-base, 160ms) var(--ease-out), color var(--ui-motion-base, 160ms) var(--ease-out);
 }
 
 .editorial-room-speed.is-active {
@@ -136,7 +136,7 @@
 .editorial-room-demo-head p {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 @media (max-width: 640px) {

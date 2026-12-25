@@ -36,7 +36,7 @@
 .editorial-room-stage-count {
   flex: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -44,7 +44,7 @@
   display: block;
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
 }
 
@@ -73,7 +73,7 @@
 .editorial-room-stage-now {
   margin-right: auto;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .editorial-room-stage-now.is-stopped {
@@ -89,10 +89,10 @@
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--ink);
   background: var(--gold-weak);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   animation: editorial-room-slide-down 320ms var(--ease-out);
 }
 

@@ -8,7 +8,7 @@
   margin: 0 0 4px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-  border-radius: var(--ui-radius-md, 8px);
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--accent) 5%, var(--paper));
   animation: ask-question-in 200ms ease-out;
 }
@@ -64,7 +64,7 @@
   color: var(--ink);
   text-align: left;
   cursor: var(--cursor-pointer, pointer);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color var(--ui-motion-fast, 120ms) ease, background-color var(--ui-motion-fast, 120ms) ease;
 }
 
 .ask-question-choice small {

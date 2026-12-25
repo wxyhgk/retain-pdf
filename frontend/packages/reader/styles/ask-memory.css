@@ -9,7 +9,7 @@
 .reader-memory-note {
   margin: 0;
   color: var(--muted);
-  font-size: var(--ui-text-sm, 13px);
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }
 
@@ -46,7 +46,7 @@
 .reader-memory-text {
   margin: 0 0 4px;
   color: var(--ink);
-  font-size: var(--ui-text-sm, 13px);
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -185,6 +185,6 @@
   margin: 8px 0;
   padding: 0 14px;
   color: var(--danger, var(--ink));
-  font-size: var(--ui-text-sm, 13px);
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }

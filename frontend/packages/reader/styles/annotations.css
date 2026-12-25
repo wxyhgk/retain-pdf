@@ -178,7 +178,7 @@
   background: var(--paper);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-annotation:hover .reader-annotation-actions,

@@ -7,7 +7,7 @@
   height: 70px;
   overflow: visible;
   opacity: 0.55;
-  transition: opacity 260ms var(--ease-out);
+  transition: opacity var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 .editorial-room-fig.is-busy {

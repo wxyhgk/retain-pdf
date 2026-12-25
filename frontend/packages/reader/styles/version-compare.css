@@ -90,7 +90,7 @@
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--reader-row-on);
   color: var(--ink);
-  font-size: var(--ui-text-2xs, 11px);
+  font-size: var(--ui-text-2xs, 10px);
   font-weight: 600;
 }
 
@@ -189,7 +189,7 @@
 
 .reader-version-watermark em {
   color: color-mix(in srgb, var(--ink) 30%, transparent);
-  font-size: var(--ui-text-2xs, 11px);
+  font-size: var(--ui-text-2xs, 10px);
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.22em;

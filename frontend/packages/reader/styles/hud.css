@@ -196,7 +196,7 @@
   min-width: 64px;
   padding: 0 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -211,11 +211,11 @@
   border-radius: var(--reader-hud-key-radius, var(--shape-radius-control, 999px));
   background: transparent;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  transition: background 120ms ease, transform 100ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease, transform var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-react-hud-btn:hover:not(:disabled) {
@@ -245,7 +245,7 @@
 
 .reader-react-hud-zoom-label {
   min-width: 48px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -254,7 +254,7 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
 }
 .reader-react-hud-page-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -276,7 +276,7 @@
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -287,7 +287,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .reader-react-hud-page-suffix {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--muted, var(--muted));
@@ -298,7 +298,7 @@
 }
 .reader-react-shortcuts-btn {
   font-weight: 800;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 .reader-react-shortcuts-btn.is-active {
   background: color-mix(in srgb, var(--ink) 10%, transparent);

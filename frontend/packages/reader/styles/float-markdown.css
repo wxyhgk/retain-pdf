@@ -2,7 +2,7 @@
 
 /* 悬浮窗内 Markdown / AI 内容 */
 .reader-float-markdown-content {
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   line-height: 1.55;
   color: var(--ink);
 }
@@ -15,7 +15,7 @@
   padding: 12px 16px 24px;
 }
 .reader-notes-panel--workspace .reader-markdown-content {
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   line-height: 1.68;
 }
 /* 逗号列表逐段带命名空间前缀（css-page-namespace 测试逐段校验），:where 保持特异性不变 */

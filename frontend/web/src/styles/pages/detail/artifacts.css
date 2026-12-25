@@ -29,7 +29,7 @@
   justify-content: center;
   min-width: 74px;
   padding: 0.18rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   font-size: 0.78rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;

@@ -7,14 +7,14 @@
 @utility info-value {
   .translation-summary-card & {
     min-width: 0;
-    font-size: 20px;
+    font-size: var(--ui-text-xl, 20px);
     font-weight: 700;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
 
   .info-row.translation-detail-row & {
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     text-align: right;
   }
 
@@ -54,7 +54,7 @@
   .translation-debug-subhead & {
     text-align: right;
   }
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--muted);
 }
 
@@ -90,7 +90,7 @@
   }
 
   &.translation-detail-row .info-value {
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     text-align: right;
   }
   @apply grid gap-1 rounded-[14px] px-4 py-3;
@@ -100,7 +100,7 @@
   min-height: 56px;
 
   & .label {
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     letter-spacing: 0.01em;
     color: var(--muted);
     text-transform: uppercase;

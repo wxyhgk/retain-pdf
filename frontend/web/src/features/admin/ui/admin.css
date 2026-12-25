@@ -34,7 +34,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   font-weight: 700;
 }
 
@@ -50,7 +50,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   text-align: left;
   cursor: pointer;
 }
@@ -95,7 +95,7 @@
 .admin-empty {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }
 
@@ -129,7 +129,7 @@
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .admin-toolbar input:focus,

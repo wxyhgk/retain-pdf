@@ -21,7 +21,7 @@
   min-width: 820px;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 
   & .glossary-col-source {
     width: 18%;
@@ -102,18 +102,18 @@
     /* 词条格子用的是基础组件 Input，压掉它的 36px 最小高度，和同行的下拉一样高。 */
     min-height: 0;
     height: 24px;
-    border-radius: 6px;
+    border-radius: var(--ui-radius-sm, 6px);
     padding: 0 5px;
-    font-size: 10px;
+    font-size: var(--ui-text-2xs, 10px);
   }
 
   & select {
     min-width: 0;
     width: 100%;
     height: 24px;
-    border-radius: 6px;
+    border-radius: var(--ui-radius-sm, 6px);
     padding: 0 5px;
-    font-size: 10px;
+    font-size: var(--ui-text-2xs, 10px);
   }
 }
 
@@ -126,7 +126,7 @@
     min-height: 26px;
     padding-inline: 8px;
     border-radius: 7px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     font-weight: 550;
   }
 
@@ -145,7 +145,7 @@
     min-height: 26px;
     padding-inline: 8px;
     border-radius: 7px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     font-weight: 550;
   }
   justify-content: flex-end;
@@ -171,7 +171,7 @@
     min-height: 26px;
     padding-inline: 8px;
     border-radius: 7px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     font-weight: 550;
   }
 }
@@ -207,7 +207,7 @@
   &::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--ink) 18%, transparent);
     border: 2px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-pill, 999px);
     background-clip: padding-box;
   }
 }
@@ -263,8 +263,8 @@
   min-width: 22px;
   min-height: 22px;
   padding: 0;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--ui-radius-sm, 6px);
+  font-size: var(--ui-text-md, 13px);
   line-height: 1;
 }
 

@@ -117,7 +117,7 @@
 @utility status-progress-bar-fill {
   @apply block h-full rounded-[inherit] bg-[var(--status-progress-indicator-color)];
   width: var(--status-progress-percent);
-  transition: width 0.25s ease;
+  transition: width var(--ui-motion-slow, 220ms) ease;
 
   .status-progress-bar.is-indeterminate & {
     animation: status-progress-indeterminate 1.2s ease-in-out infinite;
@@ -175,7 +175,7 @@
     max-width: var(--status-ring-column-width, 128px);
     overflow: hidden;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     font-weight: 650;
     line-height: 1.25;
     text-align: center;
@@ -245,7 +245,7 @@
   .status-card & {
     height: var(--status-progress-track-height, 5px);
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-pill, 999px);
     background: var(--line);
   }
 }
@@ -256,7 +256,7 @@
     height: 100%;
     border-radius: inherit;
     background: var(--ink);
-    transition: width 0.25s ease;
+    transition: width var(--ui-motion-slow, 220ms) ease;
   }
 
   .status-card &.is-indeterminate {

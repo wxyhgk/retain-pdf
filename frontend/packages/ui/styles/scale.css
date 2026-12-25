@@ -1,4 +1,5 @@
-/* 字号、圆角的刻度（docs/ops/planning/frontend-migration/20261031-基础组件与刻度.md）。
+/* 字号、圆角、动画时长的刻度（docs/ops/planning/frontend-migration/20261031-基础组件与刻度.md，
+ * 时长见 docs/ops/planning/frontend-engineering/20261225-全面收拢设计规矩.md）。
  *
  * 放在包里而不是 web 的 tokens.css：阅读器入口读的是 packages/reader 自己的 tokens，放这里每个入口都有。
  * 皮肤可以在自己的 [data-theme] 块里覆盖。组件形态变量 --btn-radius、--panel-radius 照旧在
@@ -7,7 +8,7 @@
  * 名字带 ui- 前缀：--text-*、--radius-* 是 Tailwind 自己的主题变量（text-sm、rounded-md 读它们），
  * 同名会把现有的 Tailwind 类改大改小。
  *
- * @owns --ui-text-*, --ui-radius-*
+ * @owns --ui-text-*, --ui-radius-*, --ui-motion-*
  */
 
 :root {
@@ -23,4 +24,19 @@
   --ui-radius-md: 10px;
   --ui-radius-lg: 14px;
   --ui-radius-pill: 999px;
+
+  /* 过渡（transition）的时长：按下、变色用 fast；悬停、展开用 base；位移、进度条用 slow。
+   * 翻页、抽屉这类更长的动作和循环动画不归这里。 */
+  --ui-motion-fast: 120ms;
+  --ui-motion-base: 160ms;
+  --ui-motion-slow: 220ms;
+}
+
+/* 系统里开了「减少动态效果」：过渡一律当场到位。留 0.01ms 而不是 0，transitionend 照样会来。 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-motion-fast: 0.01ms;
+    --ui-motion-base: 0.01ms;
+    --ui-motion-slow: 0.01ms;
+  }
 }

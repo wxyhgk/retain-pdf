@@ -45,7 +45,7 @@
   color: var(--muted);
   box-shadow: none;
   cursor: pointer;
-  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 160ms var(--ease-out);
+  transition: background-color var(--ui-motion-base, 160ms) var(--ease-out), color var(--ui-motion-base, 160ms) var(--ease-out), transform var(--ui-motion-base, 160ms) var(--ease-out);
 
   &:hover {
     background: color-mix(in srgb, var(--ink) 6%, transparent);

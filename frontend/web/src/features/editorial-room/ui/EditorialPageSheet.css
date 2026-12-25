@@ -44,7 +44,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 2px 4px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .editorial-room-sheet-head strong {
@@ -53,15 +53,15 @@
 
 .editorial-room-sheet-attempt {
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--warn);
   background: var(--warn-weak);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 }
 
 .editorial-room-sheet-stage {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 }
 
 /* 还没质检时：稿纸上几行字，翻译中一行行写出来 */
@@ -80,7 +80,7 @@
   display: flex;
   height: 5px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
 }
 

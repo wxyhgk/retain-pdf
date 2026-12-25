@@ -20,18 +20,18 @@
 .admin-facts > div {
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
 }
 
 .admin-facts dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .admin-facts dd {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: var(--ui-text-lg, 16px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -40,7 +40,7 @@
   display: block;
   margin-top: 2px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .admin-card {
@@ -60,7 +60,7 @@
 .admin-card h2 small {
   margin-left: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 400;
 }
 
@@ -83,7 +83,7 @@
 .admin-charge {
   margin-left: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .admin-muted {

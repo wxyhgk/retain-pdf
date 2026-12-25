@@ -35,7 +35,7 @@
   min-height: var(--status-retry-btn-min-height, 24px);
   max-height: var(--status-retry-btn-min-height, 24px);
   padding: 0 var(--status-retry-btn-padding, 10px);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   border: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink);
@@ -46,9 +46,9 @@
   cursor: pointer;
   box-shadow: none;
   transition:
-    background 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    background var(--ui-motion-base, 160ms) ease,
+    border-color var(--ui-motion-base, 160ms) ease,
+    color var(--ui-motion-base, 160ms) ease;
 
   &:hover:not(:disabled) {
     border-color: var(--ink);

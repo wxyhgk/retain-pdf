@@ -86,14 +86,14 @@
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   border: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.2;
   white-space: nowrap;
 }
 
 @utility status-detail-job-id {
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 @utility status-detail-head-icon {

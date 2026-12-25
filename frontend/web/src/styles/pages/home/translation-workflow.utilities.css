@@ -219,7 +219,7 @@
   & p {
     margin: 5px 0 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.5;
   }
 }
@@ -248,7 +248,7 @@
     margin-bottom: 8px;
     padding: 0;
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     font-weight: 600;
   }
 
@@ -260,7 +260,7 @@
 
   & label {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     font-weight: 600;
   }
 
@@ -273,7 +273,7 @@
     border-radius: 12px;
     background: var(--paper);
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     text-align: center;
     box-shadow: none;
   }
@@ -296,7 +296,7 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     font-weight: 600;
     color: var(--ink);
   }
@@ -311,13 +311,13 @@
     color: var(--ink);
     padding: 0 12px;
     box-shadow: none;
-    font-size: 14px;
+    font-size: var(--ui-text-base, 14px);
     font-weight: 400;
   }
 
   & small {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.5;
   }
 }

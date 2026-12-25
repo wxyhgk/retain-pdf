@@ -9,7 +9,7 @@
 
 .admin-invite-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 600;
   letter-spacing: 0.03em;
   user-select: all;

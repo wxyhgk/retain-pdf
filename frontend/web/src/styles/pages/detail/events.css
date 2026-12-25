@@ -21,24 +21,24 @@
 
 .detail-page .detail-stage-title,
 .detail-page .detail-event-title {
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   font-weight: 600;
 }
 
 .detail-page .detail-stage-meta,
 .detail-page .detail-event-meta {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--muted);
 }
 
 .detail-page .detail-event-payload {
   margin: 10px 0 0;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg, 14px);
   background: var(--ink);
   color: var(--paper);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
