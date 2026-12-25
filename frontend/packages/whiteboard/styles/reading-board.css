@@ -1,0 +1,283 @@
+/* 阅读页的白板。不进 reader.css：和 Excalidraw 的样式一起跟着白板那一块按需加载。只用皮肤变量。 */
+
+.rb-board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Excalidraw 自己的界面整层藏掉（撤销、重做按钮还在里面，给我们代点）。画布、选中框、右键菜单、文字编辑框不在这一层。 */
+.rb-board .excalidraw :is(.layer-ui__wrapper, .App-bottom-bar, .FixedSideContainer, .mobile-misc-tools-container) {
+  display: none;
+}
+
+.rb-board .excalidraw {
+  --color-primary: var(--ink);
+  --color-selection: var(--ink);
+}
+
+.rb-board .excalidraw .excalidraw-container,
+.rb-board .excalidraw:focus,
+.rb-board .excalidraw-container:focus {
+  outline: none;
+}
+
+.rb-board[data-over-link] .excalidraw canvas {
+  cursor: pointer !important;
+}
+
+/* 右键菜单只留用得上的几样；别的要么没有对应的界面，要么会往外导出。 */
+.rb-board .excalidraw .context-menu > li:not([data-testid="cut"], [data-testid="copy"], [data-testid="paste"], [data-testid="copyAsPng"], [data-testid="group"], [data-testid="ungroup"], [data-testid="bringToFront"], [data-testid="sendToBack"], [data-testid="duplicateSelection"], [data-testid="deleteSelectedElements"], [data-testid="selectAll"]),
+.rb-board .excalidraw .context-menu > hr {
+  display: none;
+}
+
+/* —— 底下：字幕、提示，工具条 —— */
+.rb-foot {
+  position: absolute;
+  z-index: 5;
+  right: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.rb-foot > * {
+  pointer-events: auto;
+}
+
+.rb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+  max-width: 100%;
+  padding: 4px;
+  border: var(--reader-pop-edge, 1px solid var(--line));
+  border-radius: var(--reader-card-radius, var(--ui-radius-lg, 14px));
+  background: var(--paper);
+  box-shadow: var(--reader-pop-shadow, none);
+}
+
+.rb-tools-group {
+  display: flex;
+  max-width: 100%;
+}
+
+.rb-tools .ui-icon-button {
+  border-radius: var(--reader-menu-radius, var(--ui-radius-md, 10px));
+}
+
+.rb-tools .ui-icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rb-tools .ui-icon-button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.rb-tools .ui-icon-button:disabled {
+  opacity: 0.35;
+}
+
+.rb-tools .rb-ink {
+  width: 28px;
+}
+
+.rb-ink span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+/* 深色主题里画布是反色画的，色点跟着反，点的和画出来的是同一个颜色。 */
+.rb-board:has(.excalidraw.theme--dark) .rb-ink span {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+.rb-tools .rb-ink[aria-pressed="true"] {
+  background: none;
+}
+
+.rb-ink[aria-pressed="true"] span {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 触屏：按钮 40px 见方；手机上一组十个放不下时一起窄一点，高度不变，不切掉两头。 */
+@media (pointer: coarse) {
+  .rb-tools .ui-icon-button {
+    flex: 0 1 40px;
+    width: 40px;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+  }
+}
+
+.rb-say,
+.rb-notice {
+  box-sizing: border-box;
+  width: min(100%, 460px);
+  padding: 10px 12px;
+  border: var(--reader-pop-edge, 1px solid var(--line));
+  border-radius: var(--reader-card-radius, var(--ui-radius-lg, 14px));
+  background: var(--paper);
+  box-shadow: var(--reader-pop-shadow, none);
+  font-size: var(--ui-text-md, 13px);
+  line-height: 1.6;
+}
+
+.rb-say p {
+  margin: 0;
+}
+
+.rb-say-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.rb-say-foot span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.rb-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+}
+
+.rb-notice span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* —— 写公式的框 —— */
+.rb-formula {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100% - 16px);
+  padding: 10px;
+  border: var(--reader-pop-edge, 1px solid var(--line));
+  border-radius: var(--reader-card-radius, var(--ui-radius-lg, 14px));
+  background: var(--paper);
+  box-shadow: var(--reader-pop-shadow, none);
+}
+
+.rb-formula-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rb-formula-foot span,
+.wbm-preview-error {
+  color: var(--danger);
+  font-size: var(--ui-text-sm, 12px);
+  overflow-wrap: anywhere;
+}
+
+.wbm-editor {
+  position: relative;
+}
+
+.wbm-preview {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+}
+
+.wbm-preview-math {
+  display: block;
+  text-align: center;
+}
+
+.wbm-preview-math svg {
+  display: inline-block;
+  overflow: visible;
+}
+
+.wbm-preview-note {
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.wbm-editor .wbm-editor-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--ui-text-md, 13px);
+  line-height: 1.6;
+  resize: none;
+  overflow: hidden;
+}
+
+.wbm-editor .wbm-editor-input:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.wbm-menu {
+  position: absolute;
+  z-index: 4;
+  max-height: 280px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: var(--reader-pop-edge, 1px solid var(--line));
+  border-radius: var(--reader-menu-radius, var(--ui-radius-md, 10px));
+  background: var(--paper);
+  box-shadow: var(--reader-pop-shadow, none);
+}
+
+.wbm-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: var(--ui-radius-sm, 6px);
+  cursor: pointer;
+}
+
+.wbm-menu-item.is-active {
+  background: var(--reader-row-on, color-mix(in srgb, var(--ink) 8%, transparent));
+}
+
+.wbm-menu-name {
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.wbm-menu-preview {
+  color: var(--ink);
+}

@@ -14,7 +14,8 @@ import {
   sanitizeMathSvg,
   setWhiteboardMathEngine,
 } from "../../../packages/whiteboard/src/math/engine.ts";
-import { BoardSvg, levelYs, arrowEnds } from "../../../packages/whiteboard/src/react/BoardSvg.tsx";
+import { BoardSvg, arrowEnds } from "../../../packages/whiteboard/src/react/BoardSvg.tsx";
+import { levelYs } from "../../../packages/whiteboard/src/render/levels.ts";
 
 const fixedMath = () => ({ w: 200, h: 40 });
 

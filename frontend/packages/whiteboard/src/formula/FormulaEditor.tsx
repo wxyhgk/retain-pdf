@@ -1,16 +1,18 @@
-// 白板上写字的框：直接写 Markdown，公式写在 `$…$` / `$$…$$` 里。为了公式好打：
-// - 光标在公式里时，公式在光标上方实时画出来（写错时留着上一次画对的，停手一秒才说哪错了——照 notes-studio）；
+// 写一条公式的框：里面就是 LaTeX，不带 `$`。
+// - 公式在框上方实时画出来（写错时留着上一次画对的，停手一秒才说哪错了——照 notes-studio）；
 // - 打 `\fr` 出补全菜单（带公式预览），↑↓ 选、回车 / Tab 填进去，`\frac{|}{}` 光标停在第一个空里；
-// - `$` 自带收尾、`{` 自带 `}`、Tab 跳到下一个空 / 跳出公式、空 `{}` 退格一起删（math-typing.ts）。
-// Esc 或 ⌘/Ctrl+回车 写完；点到框外也算写完（由外面的白板决定）。
+// - `{` 自带 `}`、Tab 跳到下一个空、空 `{}` 退格一起删（formula-typing.ts）。
+// Esc 或 ⌘/Ctrl+回车 写完。
+//
+// 以前这个框写的是 Markdown，公式外面包着 `$$`：刚打出 `\` 时文字是 `\$$`，收尾的 `$$` 被当成转义，
+// 整段连 `$$` 一起算进公式，预览里就冒出「$$」，还被记成「上一次画对的」（2026-12-25 改成框里只有公式）。
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { applyCompletion, completeLatex, completionQuery, latexCommands, type LatexCommand } from "../math/latex-assist.js";
+import { applyCompletion, completeLatex, completionQuery, deleteBracePair, latexCommands, typeBrace, type LatexCommand, type LatexEdit } from "../math/latex-assist.js";
 import { loadMathEngine, mathEngineReady, mathHtmlNow } from "../math/engine.js";
-import { mathAtCaret } from "../markdown/math-markdown.js";
 import { caretCoordinates, type CaretPoint } from "./caret-coordinates.js";
-import { applyTextEdit, planBackspace, planBrace, planDollar, planTab, type TextEdit } from "./math-typing.js";
+import { applyTextEdit, bareTex, planTab } from "./formula-typing.js";
 
 const COMMANDS = latexCommands();
 /** 公式写错时等多久才说（打到一半总是错的）。 */
@@ -18,14 +20,13 @@ const ERROR_DELAY_MS = 1000;
 /** 补全菜单的宽度：放得下命令名和它画出来的样子。 */
 const MENU_WIDTH = 240;
 
-export type MathMarkdownEditorProps = {
+export type FormulaEditorProps = {
   value: string;
   onChange: (value: string) => void;
   /** Esc、⌘/Ctrl+回车：写完了。 */
   onDone?: () => void;
   autoFocus?: boolean;
   placeholder?: string;
-  className?: string;
 };
 
 function useMathEngine(): boolean {
@@ -43,7 +44,12 @@ function useMathEngine(): boolean {
   return ready;
 }
 
-export function MathMarkdownEditor({ value, onChange, onDone, autoFocus, placeholder, className }: MathMarkdownEditorProps) {
+/** 预览画什么：能画对就画；正在打命令、写错了，都留着上一次画对的。 */
+export function previewOf(rendered: { html?: string } | null, typingCommand: boolean, lastGood: string): string {
+  return typingCommand ? lastGood : rendered?.html ?? lastGood;
+}
+
+export function FormulaEditor({ value, onChange, onDone, autoFocus, placeholder }: FormulaEditorProps) {
   const ready = useMathEngine();
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const [caret, setCaret] = useState(value.length);
@@ -74,51 +80,45 @@ export function MathMarkdownEditor({ value, onChange, onDone, autoFocus, placeho
     setCaret(end);
   }, [autoFocus]);
 
-  const math = useMemo(() => mathAtCaret(value, caret), [value, caret]);
-
   // 命令补全：光标前是 `\字母`。
-  const query = math ? completionQuery(math.tex, caret - math.innerFrom) : null;
-  const queryKey = query && math ? `${math.innerFrom + query.from}:${query.prefix}` : null;
+  const query = completionQuery(value, caret);
+  const queryKey = query ? `${query.from}:${query.prefix}` : null;
   const options: LatexCommand[] = query && queryKey !== dismissedQuery ? completeLatex(query.prefix, COMMANDS) : [];
-  // 光标处公式的预览：画得出就更新，画不出留着上一次的，停手一秒再说错在哪。
-  const [lastGood, setLastGood] = useState<{ key: number; html: string } | null>(null);
+  const typingCommand = options.length > 0;
+
+  const tex = useMemo(() => bareTex(value), [value]);
+  const [lastGood, setLastGood] = useState("");
   const [error, setError] = useState("");
-  const rendered = ready && math && math.tex.trim() ? mathHtmlNow(math.tex, math.display) : null;
+  const rendered = ready && tex ? mathHtmlNow(tex, true) : null;
   useEffect(() => {
-    if (!math) {
-      setLastGood(null);
+    if (!tex) {
+      setLastGood("");
       setError("");
       return undefined;
     }
     // 正在打命令时（菜单开着）画出来的是半截命令，不当成「画对的」。
-    if (rendered?.html && !options.length) {
-      setLastGood({ key: math.innerFrom, html: rendered.html });
+    if (rendered?.html) {
+      if (!typingCommand) setLastGood(rendered.html);
       setError("");
       return undefined;
     }
     if (!rendered?.error) return undefined;
     const timer = setTimeout(() => setError(rendered.error ?? ""), ERROR_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [math?.innerFrom, math?.tex, rendered?.html, rendered?.error, options.length]);
-  const previous = lastGood && math && lastGood.key === math.innerFrom ? lastGood.html : "";
-  // 正在打命令（\fr…）时公式必然画不对：只给上一次画对的，不给一片红。
-  const previewHtml = options.length ? previous : rendered?.html ?? previous;
-  const showError = Boolean(error) && !options.length && !rendered?.html;
+  }, [tex, rendered?.html, rendered?.error, typingCommand]);
+  const previewHtml = previewOf(rendered, typingCommand, lastGood);
+  const showError = Boolean(error) && !typingCommand && !rendered?.html;
 
   useEffect(() => setMenuIndex(0), [queryKey]);
 
   useLayoutEffect(() => {
-    if (!ref.current || (!math && !options.length)) {
-      setPoint(null);
-      return;
-    }
-    setPoint(caretCoordinates(ref.current, caret));
-  }, [caret, value, Boolean(math), options.length]);
+    setPoint(ref.current && typingCommand ? caretCoordinates(ref.current, caret) : null);
+  }, [caret, value, typingCommand]);
 
-  const apply = (edit: TextEdit) => {
+  const apply = (edit: LatexEdit) => {
     const next = applyTextEdit(value, edit);
     if (next === value) {
-      // 只挪光标（Tab 跳到下一个空、跳过收尾的 $）：文字没变就不会重新渲染，直接挪。
+      // 只挪光标（Tab 跳到下一个空）：文字没变就不会重新渲染，直接挪。
       ref.current?.setSelectionRange(edit.caret, edit.caret);
       setCaret(edit.caret);
       return;
@@ -128,24 +128,21 @@ export function MathMarkdownEditor({ value, onChange, onDone, autoFocus, placeho
   };
 
   const accept = (command: LatexCommand) => {
-    if (!math || !query) return;
-    const edit = applyCompletion(math.tex, query, command);
-    apply({ from: edit.from + math.innerFrom, to: edit.to + math.innerFrom, insert: edit.insert, caret: edit.caret + math.innerFrom });
+    if (query) apply(applyCompletion(value, query, command));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const area = event.currentTarget;
-    const start = area.selectionStart;
-    const end = area.selectionEnd;
+    const start = event.currentTarget.selectionStart;
+    const end = event.currentTarget.selectionEnd;
     if (event.nativeEvent.isComposing) return;
-    if (options.length) {
+    if (typingCommand) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         const step = event.key === "ArrowDown" ? 1 : -1;
         setMenuIndex((index) => (index + step + options.length) % options.length);
         return;
       }
-      if (event.key === "Enter" || event.key === "Tab") {
+      if ((event.key === "Enter" && !event.metaKey && !event.ctrlKey) || event.key === "Tab") {
         event.preventDefault();
         accept(options[Math.min(menuIndex, options.length - 1)]);
         return;
@@ -162,10 +159,9 @@ export function MathMarkdownEditor({ value, onChange, onDone, autoFocus, placeho
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    let edit: TextEdit | null = null;
-    if (event.key === "$") edit = planDollar(value, start, end);
-    else if (event.key === "{" || event.key === "}") edit = planBrace(value, start, end, event.key);
-    else if (event.key === "Backspace") edit = planBackspace(value, start, end);
+    let edit: LatexEdit | null = null;
+    if (event.key === "{" || event.key === "}") edit = typeBrace(value, start, end, event.key);
+    else if (event.key === "Backspace") edit = deleteBracePair(value, start, end);
     else if (event.key === "Tab" && !event.shiftKey) edit = planTab(value, start);
     if (edit) {
       event.preventDefault();
@@ -178,15 +174,20 @@ export function MathMarkdownEditor({ value, onChange, onDone, autoFocus, placeho
   };
 
   return (
-    <div className={`wbm-editor${className ? ` ${className}` : ""}`}>
+    <div className="wbm-editor">
+      <div className={`wbm-preview${showError ? " has-error" : ""}`} aria-live="polite">
+        {!ready ? <span className="wbm-preview-note">正在加载公式…</span> : null}
+        {previewHtml ? <span className="wbm-preview-math" dangerouslySetInnerHTML={{ __html: previewHtml }} /> : null}
+        {showError ? <span className="wbm-preview-error">{error}</span> : null}
+      </div>
       <textarea
         ref={ref}
         className="wbm-editor-input"
         value={value}
         rows={1}
         spellCheck={false}
-        placeholder={placeholder ?? "写点什么……公式用 $…$，单独一块用 $$"}
-        aria-label="写字（Markdown，公式用 $…$）"
+        placeholder={placeholder ?? "\\frac{a}{b}"}
+        aria-label="公式（LaTeX）"
         onChange={(event) => {
           setCaret(event.target.selectionStart);
           onChange(event.target.value);
@@ -196,24 +197,13 @@ export function MathMarkdownEditor({ value, onChange, onDone, autoFocus, placeho
         onClick={syncCaret}
         onSelect={syncCaret}
       />
-      {math && point && (previewHtml || showError || !ready) ? (
-        <div
-          className={`wbm-preview${math.display ? " is-display" : ""}${showError ? " has-error" : ""}`}
-          style={{ left: Math.max(0, point.left - 8), top: point.top }}
-          aria-live="polite"
-        >
-          {!ready ? <span className="wbm-preview-note">正在加载公式…</span> : null}
-          {previewHtml ? <span className="wbm-preview-math" dangerouslySetInnerHTML={{ __html: previewHtml }} /> : null}
-          {showError ? <span className="wbm-preview-error">{error}</span> : null}
-        </div>
-      ) : null}
-      {options.length && point ? (
+      {typingCommand && point ? (
         <ul
           className="wbm-menu"
           role="listbox"
           aria-label="LaTeX 命令"
-          // 不超出卡片右边（白板会把超出去的裁掉）。
-          style={{ left: Math.max(0, Math.min(point.left, (ref.current?.clientWidth ?? 0) - MENU_WIDTH)), top: point.top + point.height + 4, width: MENU_WIDTH }}
+          // 不超出框的右边。
+          style={{ left: Math.max(0, Math.min(point.left, (ref.current?.clientWidth ?? 0) - MENU_WIDTH)), top: (ref.current?.offsetTop ?? 0) + point.top + point.height + 4, width: MENU_WIDTH }}
         >
           {options.map((command, index) => {
             const preview = ready && command.preview ? mathHtmlNow(command.preview, false) : null;

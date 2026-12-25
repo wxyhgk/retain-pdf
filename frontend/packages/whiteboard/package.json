@@ -2,10 +2,11 @@
   "name": "@retainpdf/whiteboard",
   "version": "0.1.0",
   "private": false,
-  "description": "RetainPDF 白板讲解板：把 Teaching Agent 写的 JSON 讲解脚本一步一步画出来（docs/ops/planning/learning-system/20261125-白板讲解板.md）",
+  "description": "RetainPDF 白板：阅读页的白板（Excalidraw 包一层，按需加载），和把 AI 写的 JSON 讲解脚本一步一步画出来的播放器",
   "type": "module",
   "sideEffects": [
-    "./styles/*.css"
+    "./styles/*.css",
+    "./dist/reading/index.js"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,11 +15,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./reading": {
+      "types": "./dist/reading/index.d.ts",
+      "import": "./dist/reading/index.js"
+    },
     "./styles.css": "./styles/whiteboard.css"
   },
   "files": [
     "dist",
-    "styles"
+    "styles",
+    "THIRD_PARTY_LICENSES.txt"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",
@@ -33,9 +39,10 @@
     "react-dom": "^19.0.0"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "@retainpdf/icons": "0.1.0",
     "@retainpdf/ui": "0.1.0",
-    "mathjax-full": "^3.2.1",
-    "marked": "^18.0.6"
+    "mathjax-full": "^3.2.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.17",

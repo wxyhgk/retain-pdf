@@ -3,6 +3,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
+import { whiteboardBundlePlugin } from "./whiteboard-bundle.mjs";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendRoot = path.resolve(__dirname, "..");
@@ -176,7 +178,7 @@ function bundleOptions({ entry, out }) {
     nodePaths: [path.join(frontendRoot, "node_modules")],
     // Reader 与其它 workspace 包一样只通过 package.json exports 消费；
     // 禁止在宿主构建里维护第二份 subpath→源码路径映射。
-    plugins: [jsToTsResolvePlugin(), ignoreKatexCssImportPlugin()],
+    plugins: [jsToTsResolvePlugin(), ignoreKatexCssImportPlugin(), whiteboardBundlePlugin()],
     define: {
       PACKAGE_VERSION: JSON.stringify(resolveMathJaxPackageVersion()),
     },
@@ -221,4 +223,6 @@ if (watchMode) {
   for (const page of PAGE_BUNDLES) {
     await build(bundleOptions(page));
   }
+  // 白板里的 Excalidraw（MIT）要求带着许可声明走。
+  fs.copyFileSync(path.join(frontendRoot, "../packages/whiteboard/THIRD_PARTY_LICENSES.txt"), path.join(outdir, "THIRD_PARTY_LICENSES.txt"));
 }
