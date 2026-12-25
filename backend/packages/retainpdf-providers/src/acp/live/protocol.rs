@@ -307,6 +307,19 @@ pub struct ToolPatch {
     pub memory: Option<Value>,
 }
 
+impl ToolPatch {
+    /// 除了编号、状态什么都没带。
+    pub fn says_nothing(&self) -> bool {
+        self.name.is_none()
+            && self.title.is_none()
+            && self.locations.as_ref().is_none_or(Vec::is_empty)
+            && self.input.is_none()
+            && self.output.is_none()
+            && self.content.as_ref().is_none_or(Vec::is_empty)
+            && self.memory.is_none()
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UsagePatch {
     /// 这一轮的用量（键见 [`turn_usage`]），给了的才换；各家报的都是这一轮的数，不往上加。

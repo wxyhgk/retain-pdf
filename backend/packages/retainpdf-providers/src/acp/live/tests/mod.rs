@@ -126,6 +126,7 @@ struct World {
 fn quick() -> LiveLimits {
     LiveLimits {
         cancel_grace: Duration::from_millis(400),
+        command_grace: Duration::from_millis(100),
         save_every: Duration::from_millis(50),
         stdin_grace: Duration::from_millis(200),
         term_grace: Duration::from_millis(300),

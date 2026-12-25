@@ -23,6 +23,7 @@ mod openui;
 mod pi;
 mod registry;
 mod summarize;
+mod tool_titles;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

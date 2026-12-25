@@ -19,6 +19,9 @@ cancelled = threading.Event()
 answers: dict = {}
 answered = threading.Condition()
 turn = 0
+# 一起来就有的帮手（像 MCP 服务），自立进程组；拿着它的 stdin，假 agent 没了它也走（测试结束时不会等收尾）
+helper = subprocess.Popen(["cat"], start_new_session=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+HELPER = helper.pid
 
 
 def raw(data: bytes) -> None:
@@ -103,6 +106,20 @@ def run_prompt(request_id, params) -> None:
         text(session, "这一轮")
     elif name == "nothing":
         pass
+    elif name == "command":
+        # 跑一条命令；按停止时只结束这一轮，命令自己不收（Codex 就是这样）
+        update(session, "tool_call", toolCallId="cmd", title="sleep 60", kind="execute", status="in_progress", rawInput={"command": "sleep 60"})
+        process = subprocess.Popen(["sleep", "60"], start_new_session=True, stdout=subprocess.DEVNULL)
+        text(session, f"{HELPER} {process.pid}")
+        cancelled.wait()
+    elif name == "tick":
+        update(session, "tool_call_update", toolCallId="bg-1", status="in_progress")
+        text(session, "好了")
+    elif name == "book":
+        update(session, "tool_call", toolCallId="b1", title="execute", kind="execute", status="in_progress", rawInput={})
+        update(session, "tool_call_update", toolCallId="b1", rawInput={"code": "tools.retainpdf.read_pages({pages:[12]})"})
+        update(session, "tool_call_update", toolCallId="b1", title="execute", status="completed")
+        text(session, "读完了")
     elif name == "swallow":
         # 模型报了错，自己不说，照样报正常结束；报错写在后端给的文件里（pi-acp 加我们的扩展就是这样）
         with open(os.environ["RETAIN_PI_ERROR_FILE"], "w", encoding="utf-8") as file:

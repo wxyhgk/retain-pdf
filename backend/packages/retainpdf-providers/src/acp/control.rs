@@ -7,7 +7,10 @@
 //! 方案 docs/ops/planning/reader-ask/20261129-AI控制树.md、20261129-用户定：AI控制树.md。
 
 use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -41,6 +44,57 @@ pub struct PermissionAsk {
     pub old_text: String,
     pub new_text: String,
     pub reply: oneshot::Sender<PermissionAnswer>,
+    /// 用户同意以后，改成了没有（没改成带原因）。卡片等它来了才定状态（2026-12-25；以前一点「改」就画成完成，
+    /// 译文没过检查也看不出来）。
+    pub outcome: EditOutcome,
+}
+
+pub type EditOutcome = oneshot::Receiver<Result<(), String>>;
+
+/// 问过用户的结果：怎么答的；同意了的，改完用 `report` 说一声成没成。
+pub struct Asked {
+    pub answer: PermissionAnswer,
+    pub report: EditReport,
+}
+
+pub struct EditReport(Option<oneshot::Sender<Result<(), String>>>);
+
+impl EditReport {
+    pub fn done(mut self, result: Result<(), String>) {
+        if let Some(sender) = self.0.take() {
+            let _ = sender.send(result);
+        }
+    }
+}
+
+/// 同意了、还在改的几处，等哪个先有结果。`T` 是认卡片用的。
+pub struct PendingEdits<T>(Vec<(EditOutcome, T)>);
+
+impl<T> Default for PendingEdits<T> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<T> PendingEdits<T> {
+    pub fn push(&mut self, outcome: EditOutcome, card: T) {
+        self.0.push((outcome, card));
+    }
+
+    /// 没有在等的就一直不返回（放在 `select!` 里）。中途丢掉不丢结果。
+    pub async fn next(&mut self) -> (T, Result<(), String>) {
+        std::future::poll_fn(|cx| {
+            for index in 0..self.0.len() {
+                if let Poll::Ready(result) = Pin::new(&mut self.0[index].0).poll(cx) {
+                    let (_, card) = self.0.swap_remove(index);
+                    // 改的那一头没说结果就没了（请求断了）
+                    return Poll::Ready((card, result.unwrap_or_else(|_| Err("没等到结果，看一眼这一块的译文改了没有".into()))));
+                }
+            }
+            Poll::Pending
+        })
+        .await
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,17 +192,19 @@ impl ControlSessions {
     }
 
     /// 经这条连接的桥问用户；连接断了、没人回、超时都当没同意。
-    pub async fn ask(&self, token: &str, title: String, item_id: String, old_text: String, new_text: String) -> PermissionAnswer {
+    pub async fn ask(&self, token: &str, title: String, item_id: String, old_text: String, new_text: String) -> Asked {
+        let rejected = || Asked { answer: PermissionAnswer::Reject, report: EditReport(None) };
         let Some(sender) = self.lock().get(token.trim()).map(|entry| entry.asks.clone()) else {
-            return PermissionAnswer::Reject;
+            return rejected();
         };
         let (reply, answer) = oneshot::channel();
-        if sender.send(PermissionAsk { title, item_id, old_text, new_text, reply }).await.is_err() {
-            return PermissionAnswer::Reject;
+        let (report, outcome) = oneshot::channel();
+        if sender.send(PermissionAsk { title, item_id, old_text, new_text, reply, outcome }).await.is_err() {
+            return rejected();
         }
         match tokio::time::timeout(ASK_TIMEOUT, answer).await {
-            Ok(Ok(answer)) => answer,
-            _ => PermissionAnswer::Reject,
+            Ok(Ok(answer)) => Asked { answer, report: EditReport(Some(report)) },
+            _ => rejected(),
         }
     }
 }
@@ -182,7 +238,17 @@ mod tests {
         let ask = registration.asks.recv().await.unwrap();
         assert_eq!((ask.title.as_str(), ask.item_id.as_str(), ask.new_text.as_str()), ("改第 1 页的译文", "p001-b0001", "新"));
         ask.reply.send(PermissionAnswer::AllowOnce).unwrap();
-        assert_eq!(asking.await.unwrap(), PermissionAnswer::AllowOnce);
+        let asked = asking.await.unwrap();
+        assert_eq!(asked.answer, PermissionAnswer::AllowOnce);
+        // 改完说一声成没成；没说就没了的，当没改成
+        let mut edits = PendingEdits::default();
+        edits.push(ask.outcome, "a");
+        asked.report.done(Err("没过检查".into()));
+        assert_eq!(edits.next().await, ("a", Err("没过检查".to_string())));
+        let (gone, outcome) = oneshot::channel();
+        edits.push(outcome, "b");
+        drop(gone);
+        assert!(matches!(edits.next().await, ("b", Err(_))));
 
         // 桥没回就断了：当没同意
         let token = registration.token.clone();
@@ -191,13 +257,13 @@ mod tests {
             tokio::spawn(async move { sessions.ask(&token, "t".into(), "i".into(), "o".into(), "n".into()).await })
         };
         drop(registration.asks.recv().await.unwrap());
-        assert_eq!(asking.await.unwrap(), PermissionAnswer::Reject);
+        assert_eq!(asking.await.unwrap().answer, PermissionAnswer::Reject);
 
         let token = registration.token.clone();
         drop(registration);
         assert_eq!(sessions.get(&token), None);
         assert!(sessions.is_empty());
-        assert_eq!(sessions.ask(&token, "t".into(), "i".into(), "o".into(), "n".into()).await, PermissionAnswer::Reject);
+        assert_eq!(sessions.ask(&token, "t".into(), "i".into(), "o".into(), "n".into()).await.answer, PermissionAnswer::Reject);
     }
 
     #[test]

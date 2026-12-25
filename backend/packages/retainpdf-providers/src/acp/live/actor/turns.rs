@@ -2,6 +2,22 @@
 
 use super::*;
 
+/// 这一轮里还在跑的命令（`execute`、参数里有 `command` 的工具），最早一个是什么时候开始的（Unix 秒，往前留一秒：
+/// 进程可能先起、消息后到，Linux 上进程的启动时间也只准到一秒内）。没有在跑命令就没有。只有这种工具会起进程；
+/// OpenCode 的 `execute` 是一段脚本（`code`），不算。
+fn command_running_since(turn: &TurnView) -> Option<f64> {
+    turn.blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::ToolCall(tool) if tool.kind == "execute" && !tool.status.finished() && tool.input.get("command").is_some() => {
+                chrono::DateTime::parse_from_rfc3339(&tool.started_at).ok()
+            }
+            _ => None,
+        })
+        .map(|started| started.timestamp_millis() as f64 / 1000.0 - 1.0)
+        .min_by(f64::total_cmp)
+}
+
 impl Actor {
     /// 问先落库，再去找 agent。库不收（对话归档了……）就没有这一轮。
     pub(super) async fn start_turn(&mut self, prompt_id: String, prompt: PromptInput) -> Result<PromptAccepted, AppError> {
@@ -219,9 +235,12 @@ impl Actor {
         turn.cancel_by = Some(Instant::now() + self.limits.cancel_grace);
         self.emit(SessionEvent::TurnPhase { phase: TurnPhase::Cancelling });
         self.cancel_requests();
+        let command_since = self.feed.with(|state| state.turn.as_ref().and_then(command_running_since));
         let told = self.agent.as_ref().map(|agent| agent.connection.notify("session/cancel", json!({"sessionId": agent.session_id})));
         if !matches!(told, Some(Ok(()))) {
             self.on_agent_gone(false).await;
+        } else if let (Some(agent), Some(since)) = (&self.agent, command_since) {
+            agent.child.end_commands_since(since, self.limits.command_grace, self.limits.term_grace);
         }
     }
 

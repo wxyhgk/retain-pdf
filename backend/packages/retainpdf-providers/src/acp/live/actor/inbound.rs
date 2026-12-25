@@ -20,7 +20,11 @@ impl Actor {
     }
 
     pub(super) fn on_update(&mut self, params: &Value) {
-        let Some((session, update)) = protocol::parse_update(params) else { return };
+        let mut params = params.clone();
+        if let Some(update) = params.get_mut("update") {
+            self.titles.rewrite(update);
+        }
+        let Some((session, update)) = protocol::parse_update(&params) else { return };
         let Some(agent) = &self.agent else { return };
         if session != agent.session_id {
             return;

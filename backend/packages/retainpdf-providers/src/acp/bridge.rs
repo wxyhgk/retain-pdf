@@ -17,7 +17,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
-use super::control::{PermissionAnswer, PermissionAsk};
+use super::control::{EditOutcome, PendingEdits, PermissionAnswer, PermissionAsk};
+use super::tool_titles::ToolTitles;
 
 pub const MCP_SERVER_NAME: &str = "retainpdf";
 const AGENT_KEY_ENV: &str = "RETAINPDF_AGENT_KEY";
@@ -245,6 +246,15 @@ fn line_text(mut line: Vec<u8>) -> String {
     String::from_utf8(line).unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
+/// agent 用我们的读书工具时，标题换成人话（[`ToolTitles`]）；不用改返回 None。
+fn friendly_titles(titles: &mut ToolTitles, line: &str) -> Option<String> {
+    if !line.contains("\"tool_call") {
+        return None;
+    }
+    let mut message: Value = serde_json::from_str(line).ok()?;
+    titles.rewrite(message.pointer_mut("/params/update")?).then(|| message.to_string())
+}
+
 /// 这次交给 agent 的环境变量里的密钥原文（按名字认）。
 fn env_secrets(env: &[(String, String)]) -> Vec<String> {
     env.iter()
@@ -270,14 +280,29 @@ async fn next_ask(asks: &mut Option<mpsc::Receiver<PermissionAsk>>) -> Option<Pe
 
 /// 桥替控制树向浏览器要的确认（2026-11-29）：先发一条 `tool_call`（编辑卡片，旧译文 → 新译文），再发 `session/request_permission`
 /// 问这张卡片（改 / 以后都不用问 / 不改）。编号是桥自己的（`retainpdf-control-N`），浏览器的回答按编号认出来、不转给 agent；
-/// 回答以后补一条 `tool_call_update`（同意 completed，不同意 failed）。客户端 `session/cancel` 了、连接断了，没回的都当没同意。
+/// 不同意补一条 `failed`；同意先是 `in_progress`，真改完了才 `completed`，没改成（没过检查……）是 `failed` 带原因。客户端 `session/cancel` 了、连接断了，没回的都当没同意。
 #[derive(Default)]
 pub struct PermissionRelay {
     /// 最近一次看到的 ACP 会话（客户端发的 `sessionId`、agent 回 `session/new` 的结果）：卡片发到它。
     session_id: Option<String>,
     next: u64,
-    /// 编号 → (回答通道, 卡片编号, 会话)。
-    pending: HashMap<String, (tokio::sync::oneshot::Sender<PermissionAnswer>, String, String)>,
+    /// 编号 → 等用户答的。
+    pending: HashMap<String, PendingAsk>,
+    /// 用户同意了、还在改的。
+    edits: PendingEdits<EditCard>,
+}
+
+struct PendingAsk {
+    reply: tokio::sync::oneshot::Sender<PermissionAnswer>,
+    outcome: EditOutcome,
+    card: EditCard,
+}
+
+/// 一张改译文的卡片：在哪个会话、画的什么。
+struct EditCard {
+    session: String,
+    tool_call_id: String,
+    diff: Value,
 }
 
 /// 客户端发来的一条：是桥要的确认的回答（不转给 agent，回这几行给客户端），还是照常转（先给客户端这几行，可能是空的）。
@@ -289,11 +314,22 @@ pub enum ClientMessage {
 pub const CONTROL_REQUEST_PREFIX: &str = "retainpdf-control-";
 
 impl PermissionRelay {
-    fn card_update(session: &str, tool_call_id: &str, status: &str) -> String {
-        json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": session, "update": {
-            "sessionUpdate": "tool_call_update", "toolCallId": tool_call_id, "status": status,
-        }}})
-        .to_string()
+    fn card_update(card: &EditCard, status: &str, problem: Option<&str>) -> String {
+        let mut update = json!({"sessionUpdate": "tool_call_update", "toolCallId": card.tool_call_id, "status": status});
+        if let Some(problem) = problem {
+            // `content` 是整个换掉的：把「旧 → 新」一起带上
+            update["content"] = json!([card.diff, {"type": "content", "content": {"type": "text", "text": problem}}]);
+        }
+        json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": card.session, "update": update}}).to_string()
+    }
+
+    /// 等哪一处改完了：要发给客户端的一行。没有在改的就一直等着。
+    async fn next_finished(&mut self) -> String {
+        let (card, result) = self.edits.next().await;
+        match result {
+            Ok(()) => Self::card_update(&card, "completed", None),
+            Err(problem) => Self::card_update(&card, "failed", Some(&format!("没改成：{problem}"))),
+        }
     }
 
     /// 要发给客户端的几行；没有会话可问就直接当没同意。
@@ -304,11 +340,11 @@ impl PermissionRelay {
         };
         self.next += 1;
         let id = format!("{CONTROL_REQUEST_PREFIX}{}", self.next);
+        let diff = json!({"type": "diff", "path": ask.item_id, "oldText": ask.old_text, "newText": ask.new_text});
         let tool_call = json!({
-            "toolCallId": id, "title": ask.title, "kind": "edit", "status": "pending",
-            "content": [{"type": "diff", "path": ask.item_id, "oldText": ask.old_text, "newText": ask.new_text}],
+            "toolCallId": id, "title": ask.title, "kind": "edit", "status": "pending", "content": [diff],
         });
-        let card = json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": session, "update": {
+        let announce = json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": session, "update": {
             "sessionUpdate": "tool_call",
             "toolCallId": tool_call["toolCallId"], "title": tool_call["title"], "kind": "edit", "status": "pending",
             "content": tool_call["content"],
@@ -322,8 +358,9 @@ impl PermissionRelay {
                 {"optionId": "reject_once", "name": "不改", "kind": "reject_once"},
             ],
         }});
-        self.pending.insert(id.clone(), (ask.reply, id, session));
-        vec![card.to_string(), request.to_string()]
+        let card = EditCard { session, tool_call_id: id.clone(), diff };
+        self.pending.insert(id, PendingAsk { reply: ask.reply, outcome: ask.outcome, card });
+        vec![announce.to_string(), request.to_string()]
     }
 
     /// agent 发来的一行：记下 `session/new` 结果里的会话。
@@ -346,7 +383,7 @@ impl PermissionRelay {
         let method = message.get("method").and_then(Value::as_str);
         if method.is_none() {
             if let Some(id) = message.get("id").and_then(Value::as_str).filter(|id| id.starts_with(CONTROL_REQUEST_PREFIX)) {
-                let Some((reply, tool_call_id, session)) = self.pending.remove(id) else { return ClientMessage::Answered(Vec::new()) };
+                let Some(PendingAsk { reply, outcome, card }) = self.pending.remove(id) else { return ClientMessage::Answered(Vec::new()) };
                 let answer = match message.pointer("/result/outcome/optionId").and_then(Value::as_str) {
                     Some("allow_once") if message.pointer("/result/outcome/outcome").and_then(Value::as_str) == Some("selected") => {
                         PermissionAnswer::AllowOnce
@@ -357,19 +394,23 @@ impl PermissionRelay {
                     _ => PermissionAnswer::Reject,
                 };
                 let _ = reply.send(answer);
-                let status = if answer == PermissionAnswer::Reject { "failed" } else { "completed" };
-                return ClientMessage::Answered(vec![Self::card_update(&session, &tool_call_id, status)]);
+                let status = if answer == PermissionAnswer::Reject { "failed" } else { "in_progress" };
+                let line = Self::card_update(&card, status, None);
+                if answer != PermissionAnswer::Reject {
+                    self.edits.push(outcome, card);
+                }
+                return ClientMessage::Answered(vec![line]);
             }
             return ClientMessage::Forward(Vec::new());
         }
         if method == Some("session/cancel") {
             let session = message.pointer("/params/sessionId").and_then(Value::as_str).unwrap_or("").to_string();
-            let ids: Vec<String> = self.pending.iter().filter(|(_, (_, _, owner))| *owner == session).map(|(id, _)| id.clone()).collect();
+            let ids: Vec<String> = self.pending.iter().filter(|(_, ask)| ask.card.session == session).map(|(id, _)| id.clone()).collect();
             let mut lines = Vec::new();
             for id in ids {
-                if let Some((reply, tool_call_id, session)) = self.pending.remove(&id) {
+                if let Some(PendingAsk { reply, card, .. }) = self.pending.remove(&id) {
                     let _ = reply.send(PermissionAnswer::Reject);
-                    lines.push(Self::card_update(&session, &tool_call_id, "failed"));
+                    lines.push(Self::card_update(&card, "failed", None));
                 }
             }
             return ClientMessage::Forward(lines);
@@ -448,6 +489,7 @@ pub async fn run_bridge_with_asks(
     let mut client_gone = false;
     let mut filter = defaults.hide_model_option.then(ConfigFilter::default);
     let mut relay = PermissionRelay::default();
+    let mut titles = ToolTitles::default();
     loop {
         tokio::select! {
             ask = next_ask(&mut asks) => match ask {
@@ -464,6 +506,12 @@ pub async fn run_bridge_with_asks(
                 }
                 None => asks = None,
             },
+            line = relay.next_finished() => {
+                if outgoing.send(BridgeOut::Text(line)).await.is_err() {
+                    client_gone = true;
+                    break;
+                }
+            }
             message = incoming.recv() => match message {
                 Some(text) => {
                     match relay.client(&text) {
@@ -516,6 +564,7 @@ pub async fn run_bridge_with_asks(
                         continue;
                     }
                     let line = filter.as_mut().and_then(|filter| filter.filter_agent(&line)).unwrap_or(line);
+                    let line = friendly_titles(&mut titles, &line).unwrap_or(line);
                     relay.agent(&line);
                     if outgoing.send(BridgeOut::Text(line)).await.is_err() {
                         client_gone = true;
@@ -672,7 +721,43 @@ mod tests {
 
     fn ask(title: &str) -> (PermissionAsk, tokio::sync::oneshot::Receiver<PermissionAnswer>) {
         let (reply, answer) = tokio::sync::oneshot::channel();
-        (PermissionAsk { title: title.into(), item_id: "p012-b0003".into(), old_text: "旧".into(), new_text: "新".into(), reply }, answer)
+        (PermissionAsk { title: title.into(), item_id: "p012-b0003".into(), old_text: "旧".into(), new_text: "新".into(), reply, outcome: tokio::sync::oneshot::channel().1 }, answer)
+    }
+
+    /// 同意以后真改成了才算完成；没过检查的是失败，带原因，「旧 → 新」还在。
+    #[tokio::test]
+    async fn an_approved_edit_settles_when_it_is_really_done() {
+        let mut relay = PermissionRelay::default();
+        relay.agent(r#"{"jsonrpc":"2.0","id":1,"result":{"sessionId":"s1"}}"#);
+        for (index, result) in [Ok(()), Err("公式丢了".to_string())].into_iter().enumerate() {
+            let (reply, _answer) = tokio::sync::oneshot::channel();
+            let (report, outcome) = tokio::sync::oneshot::channel();
+            relay.ask(PermissionAsk { title: "t".into(), item_id: "p1".into(), old_text: "旧".into(), new_text: "新".into(), reply, outcome });
+            let id = format!("retainpdf-control-{}", index + 1);
+            relay.client(&json!({"jsonrpc": "2.0", "id": id, "result": {"outcome": {"outcome": "selected", "optionId": "allow_once"}}}).to_string());
+            let failed = result.is_err();
+            report.send(result).unwrap();
+            let line: Value = serde_json::from_str(&relay.next_finished().await).unwrap();
+            let update = &line["params"]["update"];
+            assert_eq!(update["toolCallId"], id);
+            assert_eq!(update["status"], if failed { "failed" } else { "completed" });
+            if failed {
+                assert_eq!(update["content"][0]["newText"], "新");
+                assert!(update["content"][1]["content"]["text"].as_str().unwrap().contains("公式丢了"));
+            }
+        }
+    }
+
+    #[test]
+    fn our_tools_get_readable_titles_on_the_way_through() {
+        let mut titles = ToolTitles::default();
+        let line = json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {
+            "sessionUpdate": "tool_call", "toolCallId": "t", "title": "execute", "kind": "execute",
+            "rawInput": {"code": "tools.retainpdf.read_pages({pages:[12]})"}}}}).to_string();
+        let changed: Value = serde_json::from_str(&friendly_titles(&mut titles, &line).unwrap()).unwrap();
+        assert_eq!(changed["params"]["update"]["title"], "读第 12 页");
+        assert_eq!(friendly_titles(&mut titles, r#"{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk"}}}"#), None);
+        assert_eq!(friendly_titles(&mut titles, r#"{"broken "tool_call"#), None);
     }
 
     #[test]
@@ -697,7 +782,7 @@ mod tests {
         // 浏览器的回答：不转给 agent，补一条卡片状态
         let reply = r#"{"jsonrpc":"2.0","id":"retainpdf-control-1","result":{"outcome":{"outcome":"selected","optionId":"allow_always"}}}"#;
         let ClientMessage::Answered(lines) = relay.client(reply) else { panic!("should not reach the agent") };
-        assert_eq!(serde_json::from_str::<Value>(&lines[0]).unwrap()["params"]["update"]["status"], "completed");
+        assert_eq!(serde_json::from_str::<Value>(&lines[0]).unwrap()["params"]["update"]["status"], "in_progress");
         assert_eq!(answer.try_recv().unwrap(), PermissionAnswer::AllowAlways);
 
         // 停下：没回的都当没同意

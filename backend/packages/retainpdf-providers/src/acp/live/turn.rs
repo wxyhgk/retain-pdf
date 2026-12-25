@@ -104,6 +104,11 @@ pub fn tool_events(turn: &TurnView, retired: &mut RetiredTools, patch: ToolPatch
             // 有的 agent 每轮从头编号：重新宣布的是新的
             retired.0.remove(&patch.id);
         }
+        if !patch.announced && patch.says_nothing() && !patch.status.is_some_and(ToolStatus::finished) {
+            // 没见过的工具只报一声「还在跑」（Claude Code 后台任务的计时）：没有东西可画。
+            // 先说完成、后宣布的不能丢
+            return Vec::new();
+        }
         let status = patch.status.unwrap_or(ToolStatus::Pending);
         let title = patch.title.or_else(|| patch.name.clone()).unwrap_or_else(|| "工具".into());
         let kind = patch.kind.unwrap_or_else(|| "other".into());

@@ -43,6 +43,8 @@ enum Progress {
 
 /// 一个开着的 agent 进程。丢掉它就开始收尾。
 pub struct AgentChild {
+    pid: u32,
+    run_id: String,
     stop: mpsc::Sender<()>,
     progress: watch::Receiver<Progress>,
     stderr: Arc<Mutex<VecDeque<String>>>,
@@ -69,6 +71,33 @@ impl AgentChild {
     /// stderr 最后几行（遮过密钥）里的最后一行。
     pub fn last_stderr(&self) -> Option<String> {
         self.stderr.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).back().cloned()
+    }
+
+    /// 按了停止、agent 还在跑命令：`since`（Unix 秒）起才起来的进程，等 `patience` 还没走就结束掉。ACP 的取消只结束这一轮，
+    /// 有的 agent（Codex）起的命令会一直跑到自己完。agent 自己和它早就起着的东西（MCP 服务……）不碰。
+    pub fn end_commands_since(&self, since: f64, patience: Duration, grace: Duration) {
+        let (pid, marker) = (self.pid, marker(&self.run_id));
+        tokio::spawn(async move {
+            // 现在就认清是哪几个：等完了再认，会把下一问起的命令也算进来
+            let found = tokio::task::spawn_blocking(move || ProcessTree::new(pid, Some(marker), true).started_since(since)).await;
+            let Ok(mut commands) = found else { return };
+            if commands.alive().is_empty() {
+                return;
+            }
+            tokio::time::sleep(patience).await;
+            let ended = tokio::task::spawn_blocking(move || {
+                let left = commands.alive();
+                if !left.is_empty() {
+                    commands.terminate_blocking(grace);
+                }
+                left
+            });
+            if let Ok(left) = ended.await {
+                if !left.is_empty() {
+                    tracing::info!("ended {} process(es) an ask agent left running after the user pressed stop", left.len());
+                }
+            }
+        });
     }
 
     /// 退出了没有、怎么退的；还没退就等一小会儿（stdout 先关、进程后没是常事）。
@@ -168,6 +197,7 @@ pub async fn spawn(
             }
         }
     });
+    let marked = run_id.clone();
     let (stop, stopping) = mpsc::channel(1);
     let (progress, watching) = watch::channel(Progress::Running);
     let record = AskAgentProcessRecord {
@@ -188,7 +218,7 @@ pub async fn spawn(
     };
     let graces = (limits.stdin_grace, limits.term_grace);
     tokio::spawn(supervise(child, tree, stopping, progress, stderr_task, scratch, store, record.run_id, graces, recorded));
-    Ok(Spawned { child: AgentChild { stop, progress: watching, stderr }, stdin, stdout })
+    Ok(Spawned { child: AgentChild { pid, run_id: marked, stop, progress: watching, stderr }, stdin, stdout })
 }
 
 struct Scratch(Option<std::path::PathBuf>);
