@@ -1,6 +1,7 @@
 export type StageForm = "wide" | "tight" | "phone";
+/** 字段叫 shape 不叫 form：压缩后的 `x.form!==` 会被 Tailwind 扫成类名 `form!`，主页样式里就多出一条。 */
 export type StageRoom = {
-    form: StageForm; /** 书页两边各空多宽（取窄的那边，像素）。 */
+    shape: StageForm; /** 书页两边各空多宽（取窄的那边，像素）。 */
     side: number;
 };
 /** 四个角一行放得下要这么宽。 */
