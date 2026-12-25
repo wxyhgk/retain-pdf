@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { LoaderCircle, Ticket, Unlink } from "lucide-react";
 import { Button, Input } from "@retainpdf/ui";
-import { needsInvite, planLabel, subscriptionProblemText } from "../domain/subscription.js";
+import { hasActivePeriod, needsInvite, planLabel, subscriptionProblemText } from "../domain/subscription.js";
 import { FieldLabel } from "./FieldLabel.jsx";
 import { useCredentialsController } from "./useCredentialsController.js";
 import { useSubscription } from "./use-subscription.js";
@@ -67,13 +67,14 @@ export function SubscriptionPanel() {
 
   const account = view.account;
   const plan = planLabel(account?.plan);
+  const active = hasActivePeriod(view);
   const total = Math.max(0, account?.credits_total ?? 0);
   const left = Math.max(0, account?.credits_left ?? 0);
   const until = dateText(account?.period_ends_at ?? null);
   const problem = error || (view.error ? subscriptionProblemText(view.error.code) : "");
   return (
     <div className="credential-subscription-account" data-subscription-state="active">
-      {account && plan ? (
+      {active ? (
         <>
           <p className="credential-subscription-credits">
             <strong>{left.toLocaleString("en-US")}</strong>
@@ -83,7 +84,7 @@ export function SubscriptionPanel() {
           <p className="credential-subscription-note">{[plan, until ? `${until}到期` : ""].filter(Boolean).join(" · ")}</p>
         </>
       ) : null}
-      {account && !plan ? <p className="credential-subscription-note" role="status">订阅已到期。</p> : null}
+      {account && !active ? <p className="credential-subscription-note" role="status">订阅已到期。</p> : null}
       {problem ? <p className="credential-subscription-problem" role="alert">{problem}</p> : null}
       <Button id="subscription-deactivate" variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => void subscription.deactivate()}>
         {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Unlink aria-hidden="true" />}

@@ -31,6 +31,11 @@ export function planLabel(plan: unknown): string {
   return PLAN_LABELS[id] || id;
 }
 
+/** 有没有生效的这一期。到期以后中转照样回以前的档位，靠到期日是空的来认（2026-12-25 联调查到）。 */
+export function hasActivePeriod(view: SubscriptionView | null): boolean {
+  return Boolean(view?.account?.plan && view.account.period_ends_at);
+}
+
 /** 查额度没查成时给用户看的一句。 */
 export function subscriptionProblemText(code: unknown): string {
   if (code === "device_revoked") return "这台设备已被解绑，请重新激活。";
