@@ -30,6 +30,7 @@
 - `frontend/web/src/platform/`、`frontend/web/src/ui/`
 - `frontend/web/src/styles/`
 - `frontend/packages/reader/`
+- `frontend/packages/icons/`（自己的图标，照 logo 的画法；约定见包里的 README）
 - `frontend/packages/ui/`
 - `frontend/packages/whiteboard/`（白板讲解板）
 
