@@ -58,8 +58,32 @@ RELAY_KEY_ANTHROPIC=… RELAY_KEY_ZHIPU=… \
 retainpdf-relay serve --listen 127.0.0.1:8790
 ```
 
-部署（还没做，部署前和用户确认域名、端口、放哪台）：只监听本机，前面一个自动签证书的反向代理只开 HTTPS；
-用单独的系统用户跑，key 放在只有它能读的环境文件里（systemd `EnvironmentFile`，权限 600）；每个 key 在服务商控制台设花费上限和告警。
+## 部署
+
+2026-12-25 部署了内测用的一台。文件在 [`deploy/`](deploy/)，照这个样子装（Ubuntu 22.04，已有 nginx 和 certbot）：
+
+| 放到服务器哪里 | 是什么 |
+|---|---|
+| `/opt/retainpdf-relay/` | 程序 `retainpdf-relay`、`backup.py` |
+| `/etc/retainpdf-relay/relay.env` | `RELAY_DB=/var/lib/retainpdf-relay/relay.sqlite`、`RELAY_LISTEN=127.0.0.1:8790`、`RELAY_PUBLIC_URL=https://<域名>`、`RUST_LOG=info` |
+| `/etc/retainpdf-relay/keys.env` | `RELAY_KEY_ANTHROPIC=`、`RELAY_KEY_ZHIPU=`；`root:root` 600，目录 700。**只在服务器上填**，改了要 `systemctl restart retainpdf-relay` |
+| `/etc/systemd/system/` | `retainpdf-relay.service`（专用系统用户、出错自动重启、内存上限 700 MB）、`retainpdf-relay-backup.service` 和 `.timer`（每天 04:20，留 14 份，在 `/var/lib/retainpdf-relay/backups`） |
+| `/usr/local/sbin/retainpdf-relay-admin` | 后台命令，用中转自己的用户跑：`retainpdf-relay-admin accounts`。**不要用 root 直接跑程序改库**，文件归属会变 |
+| `/etc/nginx/sites-available/retainpdf-relay` | `nginx-site.conf`，`RELAY_DOMAIN` 换成域名；激活接口每个 IP 每分钟 10 次 |
+
+1. 编译（在开发机上，不占服务器）：装 `ziglang`、`cargo-zigbuild`（pip 装进单独的 venv 就行），
+   `cargo zigbuild --locked --release -p retainpdf-relay --target x86_64-unknown-linux-gnu.2.35`（末尾是服务器的 glibc 版本，`ldd --version` 看）。
+2. `useradd --system --no-create-home --shell /usr/sbin/nologin retainpdf-relay`，照上表放好文件，
+   `systemctl daemon-reload && systemctl enable --now retainpdf-relay retainpdf-relay-backup.timer`。
+3. 证书：nginx 站点先只放 80 端口那个 `server`，建 `/var/www/retainpdf-relay-acme`，重新加载后
+   `certbot certonly --webroot -w /var/www/retainpdf-relay-acme -d <域名> --deploy-hook 'systemctl reload nginx'`，再换成完整的站点。续期是自动的。
+4. 看：`curl https://<域名>/healthz` 回 `ok`；8790 从外面连不上。
+5. 填 key、`tier-set` 三档、`invite-create`。
+
+更新程序：传上去、`install` 换掉 `/opt/retainpdf-relay/retainpdf-relay`、`systemctl restart retainpdf-relay`；重启会断开正在转发的请求（客户端会重试）。
+
+每个 key 单独给中转建，在服务商控制台设花费上限和告警。备份和库在同一块硬盘上，防得住改坏、防不住硬盘坏；正式收费前要往别处再存一份，
+也最好换一台只跑中转的服务器。
 
 ## 测试
 

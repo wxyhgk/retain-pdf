@@ -1,0 +1,35 @@
+[Unit]
+Description=RetainPDF relay (sells translation by the page)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=retainpdf-relay
+Group=retainpdf-relay
+EnvironmentFile=/etc/retainpdf-relay/relay.env
+# Provider keys. Read by systemd as root, so the file itself can stay root:root 600.
+EnvironmentFile=/etc/retainpdf-relay/keys.env
+ExecStart=/opt/retainpdf-relay/retainpdf-relay serve
+Restart=always
+RestartSec=3
+StateDirectory=retainpdf-relay
+StateDirectoryMode=0700
+UMask=0077
+# A scanned book is up to 67 MB in one request; past this the relay restarts and the other services on the machine keep running.
+MemoryMax=700M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

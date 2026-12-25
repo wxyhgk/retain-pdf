@@ -1,0 +1,3 @@
+#!/bin/sh
+# 后台命令：用中转自己的用户跑，库文件的归属才不会变。例：retainpdf-relay-admin accounts
+exec runuser -u retainpdf-relay -- env RELAY_DB=/var/lib/retainpdf-relay/relay.sqlite /opt/retainpdf-relay/retainpdf-relay admin "$@"
