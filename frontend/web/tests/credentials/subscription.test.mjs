@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { waitFor } from "../helpers/async.mjs";
 import { DOM_GLOBAL_KEYS, click, makeDom } from "../helpers/dom.mjs";
-import { createSubscriptionController, needsInvite, planLabel, SETTLE_DELAY_MS } from "../../src/features/credentials/domain/subscription.js";
+import { createSubscriptionController, hasActivePeriod, needsInvite, planLabel, SETTLE_DELAY_MS } from "../../src/features/credentials/domain/subscription.js";
 import { createBrowserCredentialSaveFlow } from "../../src/features/credentials/domain/save-flow.js";
 
 const INACTIVE = { available: true, activated: false, device_name: null, activated_at: null, account: null, error: null };
@@ -73,6 +73,12 @@ test("任务跑完：等后端结清再查，连着跑完几本只查一次；�
   subject.refreshAfterJob();
   subject.dispose();
   assert.equal(timers[2].live, false);
+});
+
+test("到期了：中转照样回以前的档位，靠到期日是空的来认", () => {
+  assert.equal(hasActivePeriod(ACTIVE), true);
+  assert.equal(hasActivePeriod({ ...ACTIVE, account: { plan: "basic", period_ends_at: null, credits_total: 0, credits_left: 0 } }), false);
+  assert.equal(hasActivePeriod({ ...ACTIVE, account: null }), false);
 });
 
 test("档位名：没见过的原样写", () => {

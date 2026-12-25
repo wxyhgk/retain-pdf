@@ -149,7 +149,10 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
           <Select
             id="job-translation-quality"
             value={workflow.preferences.translationQuality}
-            onChange={(event) => workflowView.setPreference("translationQuality", event.target.value)}
+            onChange={(event) => {
+              workflowView.setPreference("translationQuality", event.target.value);
+              features.workflowFeature?.refreshSubmitControls?.();
+            }}
           >
             <option value="standard">普通</option>
             <option value="terms">统一术语</option>

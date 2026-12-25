@@ -33,6 +33,7 @@ import { translationProcessModel } from "../../domain/translation-process-model.
 import { liveCountOf, liveStageKey, processingHeadOf, progressOf, unifiedPercentOf, upstreamWaitNoticeOf } from "./processing-summary-model.js";
 import type { BookDetailProcessingTabProps } from "./processing-tab-types.js";
 import { ProcessingHeadTools } from "../panels/processing/ProcessingHeadTools.jsx";
+import { restartCostText } from "../../domain/subscription-cost.js";
 import { stationActionsOf } from "./processing-station-actions.jsx";
 import { useJobTimeline } from "../use-job-timeline.js";
 import { useStreamProgress } from "../use-stream-progress.js";
@@ -136,7 +137,12 @@ export function BookDetailProcessingTab({ ocr, translation, loading = false, err
 
   // 状态行的主按钮：停下的翻译任务按续跑计划；只有 OCR 失败时是「重新 OCR」。
   const stopped = translationStopped
-    ? stoppedTranslationAction({ resume: translation?.resume, onRestart: translation?.onTranslate, restarting: translation?.busy === "translate" })
+    ? stoppedTranslationAction({
+      resume: translation?.resume,
+      onRestart: translation?.onTranslate,
+      restarting: translation?.busy === "translate",
+      restartCost: subscribed ? restartCostText(translation) : "",
+    })
     : { primary: null, notice: "" };
   const ocrRetry = ocr?.onOcr ? { label: "重新 OCR", hint: "重新识别版面和文字。", onClick: ocr.onOcr, pending: Boolean(ocr?.pending) } : null;
   const ocrIsPrimary = !translationStopped && ocrFailureShown;

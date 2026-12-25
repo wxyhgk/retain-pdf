@@ -22,16 +22,19 @@ export type JobFailurePrimaryAction = {
   hint?: string;
 };
 
-const RESTART_HINT = "会重新执行 OCR、翻译和排版，费用重新计算。";
+const restartHint = (cost: string) => `会重新执行 OCR、翻译和排版，${cost || "费用重新计算"}。`;
 
 export function stoppedTranslationAction({
   resume,
   onRestart,
   restarting = false,
+  restartCost = "",
 }: {
   resume?: BookDetailResumeState | null;
   onRestart?: () => void | Promise<unknown>;
   restarting?: boolean;
+  /** 走订阅时从头来要扣几页额度；不走订阅是空串。 */
+  restartCost?: string;
 }): { primary: JobFailurePrimaryAction | null; notice: string } {
   if (!resume) return { primary: null, notice: "" };
   if (resume.loading) {
@@ -59,7 +62,7 @@ export function stoppedTranslationAction({
     return {
       primary: {
         label: "从 OCR 重新开始",
-        hint: `${described.unavailableReason}${RESTART_HINT}`,
+        hint: `${described.unavailableReason}${restartHint(restartCost)}`,
         onClick: onRestart,
         pending: restarting,
         pendingLabel: "提交中…",

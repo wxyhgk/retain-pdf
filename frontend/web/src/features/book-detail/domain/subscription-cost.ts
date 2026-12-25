@@ -11,6 +11,11 @@ export function pagesToProcess(range: { rangeOn?: boolean; pageSpec?: string; pa
   return picked.ok ? picked.pages.length : 0;
 }
 
+/** 翻译整本（或选定的页），还没翻过和从头再来都一样：照设置里的翻译方式算。 */
+export function restartCostText(translation: { rangeOn?: boolean; pageSpec?: string; pageCount?: number; agentByDefault?: boolean }): string {
+  return subscriptionCostText(pagesToProcess(translation), translation.agentByDefault ? "agent" : "standard");
+}
+
 /** 重新翻译按哪种扣：选了翻译方式照选的，「沿用原来的」照原任务。 */
 export function retranslateMode(quality: string, currentAgent: boolean): SubscriptionMode {
   if (quality) return quality === "refined" ? "agent" : "standard";

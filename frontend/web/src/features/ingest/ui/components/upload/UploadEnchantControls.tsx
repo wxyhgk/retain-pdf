@@ -107,6 +107,7 @@ function ModelPicker() {
 
 function EngineToggle() {
   const workflowView = useIngestWorkflowView();
+  const { features } = useIngestServices();
   const workflow = useStoreSnapshot(workflowView.store);
   const quality = workflow.preferences.translationQuality;
   const agent = isAgentTranslation(quality);
@@ -115,6 +116,8 @@ function EngineToggle() {
     const next = qualityForEngine(value, quality);
     if (next === quality) return;
     workflowView.setPreference("translationQuality", next);
+    // 走订阅时 agent 1 页扣 3 个：要扣几页那一句跟着重画。
+    features.workflowFeature?.refreshSubmitControls?.();
     if (next === "refined") {
       toast("Agent 翻译", {
         id: "upload-agent-hint",
