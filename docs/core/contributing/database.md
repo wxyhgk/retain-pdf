@@ -92,7 +92,8 @@
   主键（书，客户端给的编号），不是书库条目；只有加和真删，删书跟着删，不同步，比对工具不导出。
 - 多设备同步的数据库一侧在 `db/sync.rs`（机制写在文件开头），阅读页那几种（v52：笔记、高亮、对话、消息、记忆）写进本机时要多算的在
   `db/sync/local_view.rs`。给同步的表加列默认会发出去：只在本机有意义的登记在 `local_only_columns`，指向本机可能没有的行的外键登记在
-  `soft_refs` 并照 v52 加两个触发器。消息先后看 `order_key`，`seq` 只在本机有效。
+  `soft_refs` 并照 v52 加两个触发器。加的列有默认值、默认值不是空的，在同步的 `sync/merge.rs` 的 `is_default` 里写明默认值
+  （例子是 v55 的 `important`），不然刚升级的设备会拿默认值盖掉别的设备真改过的。消息先后看 `order_key`，`seq` 只在本机有效。
 - `db/documents/*`：文档、搜索、回填和文档行读取。（AI 对话、AI 计算、AI 改写文档和收藏的表、模块 2026-11-20 删了，v31）
 - `db/pipeline/*`：pipeline attempt、dispatch、stage、unit、event 与事务写入；读取和迁移写入不得重新揉回一个大文件。
 

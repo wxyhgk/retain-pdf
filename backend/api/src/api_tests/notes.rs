@@ -72,6 +72,15 @@ async fn notes_are_pinned_to_the_page_listed_in_order_and_go_to_the_trash() {
     assert_eq!((changed["body"].as_str(), changed["point"].clone(), changed["item_id"].clone()), (Some("改过了"), Value::Null, Value::Null));
     assert_eq!(changed["selected_text"], "选中的一段", "not given, not changed");
 
+    // 标成重点：给了才改；不给的时候建出来不是重点，建的时候也能直接标
+    assert_eq!(changed["important"], false);
+    let (_, marked) = send(&state, "PATCH", &format!("{base}/{lower_id}"), Some(json!({"important": true}))).await;
+    assert_eq!((marked["data"]["important"].clone(), marked["data"]["body"].as_str()), (json!(true), Some("改过了")), "{marked}");
+    let (_, kept) = send(&state, "PATCH", &format!("{base}/{lower_id}"), Some(json!({"body": "又改了"}))).await;
+    assert_eq!(kept["data"]["important"], true);
+    let (_, again) = send(&state, "POST", &format!("/api/v1/documents/{other}/notes"), Some(json!({"pane": "source", "page": 1, "body": "x", "important": true}))).await;
+    assert_eq!(again["data"]["important"], true, "{again}");
+
     // 别的书上看不到、改不了、删不了
     let elsewhere = format!("/api/v1/documents/{other}/notes/{lower_id}");
     assert_eq!(send(&state, "PATCH", &elsewhere, Some(json!({"body": "x"}))).await.0, StatusCode::NOT_FOUND);

@@ -16,8 +16,8 @@ use super::files::{
 };
 use super::folder::{hex, FolderBackend};
 use super::merge::{
-    clock_of, conflict_copy, fields, first_version, join, keeps_deleted_content, same_files, Clocks, Origin, Version,
-    FILES_FIELD,
+    clock_of, conflict_copy, fields, first_version, join, keeps_deleted_content, same_files, untouched_new_columns, Clocks,
+    Origin, Version, FILES_FIELD,
 };
 use super::store::{Backend, BlobLocation, DeviceState, Segment, SyncStore, SYNC_FORMAT_VERSION};
 use super::{ChangeRecord, SyncFileEntry};
@@ -803,17 +803,22 @@ impl SyncEngine {
             // 只有变了的字段换新时钟。
             (Some(s), _) => {
                 let base: SyncRows = serde_json::from_str(&s.base_json).unwrap_or_default();
-                let known = parse_clocks(&s.clocks_json);
+                let mut known = parse_clocks(&s.clocks_json);
+                let untouched = untouched_new_columns(&item.kind, &rows, &base, device);
                 let before = fields(&item.kind, &base, &[]);
                 let same_manifest = same_files(&files, &entries_of(&s.files));
                 let changed: BTreeSet<String> = fields(&item.kind, &rows, &files)
                     .into_iter()
                     .filter(|(field, value)| {
+                        if untouched.contains_key(field) {
+                            return false;
+                        }
                         let same = if field == FILES_FIELD { same_manifest } else { before.get(field) == Some(value) };
                         !same || clock_of(&known, field).is_none()
                     })
                     .map(|(field, _)| field)
                     .collect();
+                known.extend(untouched);
                 if changed.is_empty() && !s.digest.is_empty() && !used {
                     return Ok(None); // 只是记的大小不一样
                 }
@@ -1134,9 +1139,13 @@ impl SyncEngine {
             let content = keeps_deleted_content(kind).then(|| recorded_content(kind, &state)).flatten();
             return Ok(Local { content, tombstone: Some(state.clock), files: state.files, ..Local::default() });
         }
-        let content = self
-            .local_content(kind, &record.key, &state)?
-            .map(|rows| Version::new(kind, rows, entries_of(&state.files), &parse_clocks(&state.clocks_json), &state.clock));
+        let device = self.device_id()?;
+        let content = self.local_content(kind, &record.key, &state)?.map(|rows| {
+            let recorded: SyncRows = serde_json::from_str(&state.base_json).unwrap_or_default();
+            let mut clocks = parse_clocks(&state.clocks_json);
+            clocks.extend(untouched_new_columns(kind, &rows, &recorded, &device));
+            Version::new(kind, rows, entries_of(&state.files), &clocks, &state.clock)
+        });
         Ok(Local { content, unsent: state.digest.is_empty(), files: state.files, ..Local::default() })
     }
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "retainpdf/contracts/reader-notes/v1",
   "title": "阅读页笔记（reader notes）",
-  "description": "阅读页笔记（2026-11-29，书库条目模型第 5c 步，数据库 v48）：AI 回答底下「存成笔记」、右键「在这里记一笔」，笔记钉在书页的一处（页、原文 / 译文、块、页内位置、选中的字），正文 Markdown，记着从哪个对话存的。一条笔记是书库主表 library_items 的一行（item_type = note，挂在这本书的文献条目下面）加子表 item_notes 一行；删是进回收站（列表不再出现）；删书跟着删；2026-12-24 起进多设备同步（两台设备同时改了正文，没留在原处的那份另存成一条）。生产者：backend/packages/retainpdf-library/src/notes.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_notes.rs（存取），backend/api/src/routes/notes.rs（处理函数）；backend/api/src/api_tests/notes.rs 钉键集合。消费者：@retainpdf/contracts/reader-notes，阅读页的笔记。成功响应包在 {code, message, data} 里，本契约描述 data 部分。四个端点都有 client_name（listReaderNotes、createReaderNote、updateReaderNote、deleteReaderNote），前端照它生成请求客户端。上限：一本书最多 2000 条（不算回收站里的，多了 409 note_limit），正文最多 20000 字、不能是空的，选中的字最多 4000 字；超了 400。方案 docs/ops/planning/database-redesign/20261129-书库条目第5c步：阅读页笔记.md，接口说明 docs/api/13-书库/ 下的「阅读页笔记」。",
+  "description": "阅读页笔记（2026-11-29，书库条目模型第 5c 步，数据库 v48）：AI 回答底下「存成笔记」、右键「在这里记一笔」，笔记钉在书页的一处（页、原文 / 译文、块、页内位置、选中的字），正文 Markdown，记着从哪个对话存的，能标成重点（important，2026-12-26，数据库 v55）。一条笔记是书库主表 library_items 的一行（item_type = note，挂在这本书的文献条目下面）加子表 item_notes 一行；删是进回收站（列表不再出现）；删书跟着删；2026-12-24 起进多设备同步（两台设备同时改了正文，没留在原处的那份另存成一条）。生产者：backend/packages/retainpdf-library/src/notes.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/item_notes.rs（存取），backend/api/src/routes/notes.rs（处理函数）；backend/api/src/api_tests/notes.rs 钉键集合。消费者：@retainpdf/contracts/reader-notes，阅读页的笔记。成功响应包在 {code, message, data} 里，本契约描述 data 部分。四个端点都有 client_name（listReaderNotes、createReaderNote、updateReaderNote、deleteReaderNote），前端照它生成请求客户端。上限：一本书最多 2000 条（不算回收站里的，多了 409 note_limit），正文最多 20000 字、不能是空的，选中的字最多 4000 字；超了 400。方案 docs/ops/planning/database-redesign/20261129-书库条目第5c步：阅读页笔记.md，接口说明 docs/api/13-书库/ 下的「阅读页笔记」。",
   "base_path": "/api/v1",
   "endpoints": [
     {
@@ -32,7 +32,7 @@
       "input": "PatchNoteInput",
       "output": "NoteRecord",
       "rust_view": "NoteRecord",
-      "note": "改正文、位置：给了的才改，translation_version_id、item_id、point 给 null 是清掉。updated_at 换成现在。不在这本书上、在回收站里 404。"
+      "note": "改正文、位置、是不是重点：给了的才改，translation_version_id、item_id、point 给 null 是清掉。updated_at 换成现在。不在这本书上、在回收站里 404。"
     },
     {
       "method": "DELETE",
@@ -87,6 +87,7 @@
         "point",
         "selected_text",
         "body",
+        "important",
         "conversation_id",
         "message_id",
         "created_at",
@@ -142,6 +143,10 @@
         "body": {
           "type": "string",
           "description": "正文，Markdown。"
+        },
+        "important": {
+          "type": "boolean",
+          "description": "用户标成了重点（2026-12-26 起；以前的都是 false）。"
         },
         "conversation_id": {
           "type": [
@@ -241,6 +246,10 @@
             "string",
             "null"
           ]
+        },
+        "important": {
+          "type": "boolean",
+          "description": "标成重点；不给是 false。"
         }
       }
     },
@@ -286,6 +295,9 @@
         "selected_text": {
           "type": "string",
           "maxLength": 4000
+        },
+        "important": {
+          "type": "boolean"
         }
       }
     },

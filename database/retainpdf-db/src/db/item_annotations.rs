@@ -2,7 +2,7 @@
 //! 挂在这本书的文献条目下面），位置和选中的字在 `item_annotations`（`annotation_type = 'highlight'`）。删是进回收站（主表写
 //! `deleted_at`），列表不出现。照笔记（`item_notes.rs`）的做法。
 //!
-//! 这里只管行：建、列、删。校验（框的个数和比例、字数、版本是不是这本书的）在书库包的 `highlights.rs`。
+//! 这里只管行：建、列、标成重点、删。校验（框的个数和比例、字数、版本是不是这本书的）在书库包的 `highlights.rs`。
 
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
@@ -38,6 +38,8 @@ pub struct HighlightRecord {
     pub text: String,
     /// 现在只有 `yellow`。
     pub color: String,
+    /// 用户标成了重点。
+    pub important: bool,
     pub created_at: String,
 }
 
@@ -51,6 +53,7 @@ pub struct NewHighlight<'a> {
     pub rects: &'a [HighlightRect],
     pub text: &'a str,
     pub color: &'a str,
+    pub important: bool,
 }
 
 pub enum HighlightCreated {
@@ -62,7 +65,7 @@ pub enum HighlightCreated {
 }
 
 const HIGHLIGHT_COLUMNS: &str = "a.item_id, a.file_id, a.pane, a.page, a.translation_version_id, a.block_id, a.rects_json,
-     a.quote_exact, a.color, i.created_at";
+     a.quote_exact, a.color, i.created_at, a.important";
 
 fn row_to_highlight(row: &rusqlite::Row<'_>) -> rusqlite::Result<HighlightRecord> {
     let rects_json: String = row.get(6)?;
@@ -79,6 +82,7 @@ fn row_to_highlight(row: &rusqlite::Row<'_>) -> rusqlite::Result<HighlightRecord
         text: row.get(7)?,
         color: row.get(8)?,
         created_at: row.get(9)?,
+        important: row.get(10)?,
     })
 }
 
@@ -128,8 +132,8 @@ impl Db {
         )?;
         tx.execute(
             "INSERT INTO item_annotations (item_id, file_id, annotation_type, color, pane, page, translation_version_id, block_id,
-                 rects_json, sort_y, quote_exact)
-             VALUES (?1, ?2, 'highlight', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 rects_json, sort_y, quote_exact, important)
+             VALUES (?1, ?2, 'highlight', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 highlight_id,
                 new.document_id,
@@ -141,6 +145,7 @@ impl Db {
                 rects_json,
                 first.y,
                 new.text,
+                new.important,
             ],
         )?;
         let record = load_highlight(&tx, new.document_id, &highlight_id)?.context("load inserted highlight")?;
@@ -164,6 +169,20 @@ impl Db {
     pub fn get_highlight(&self, document_id: &str, highlight_id: &str) -> Result<Option<HighlightRecord>> {
         let conn = self.connect()?;
         load_highlight(&conn, document_id, highlight_id)
+    }
+
+    /// 标成重点、取消重点，返回改后的。不在这本书上、在回收站里返回 None。
+    pub fn set_highlight_important(&self, document_id: &str, highlight_id: &str, important: bool) -> Result<Option<HighlightRecord>> {
+        let mut conn = self.connect()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if load_highlight(&tx, document_id, highlight_id)?.is_none() {
+            return Ok(None);
+        }
+        tx.execute("UPDATE item_annotations SET important = ?1 WHERE item_id = ?2", params![important, highlight_id])?;
+        tx.execute("UPDATE library_items SET updated_at = ?1 WHERE item_id = ?2", params![now_iso(), highlight_id])?;
+        let record = load_highlight(&tx, document_id, highlight_id)?;
+        tx.commit()?;
+        Ok(record)
     }
 
     /// 删一条：进回收站（主表写 `deleted_at`）。不在这本书上、已经在回收站里返回 false。

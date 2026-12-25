@@ -71,8 +71,8 @@
 - [元数据建议](13-书库/03-元数据建议.md)
 - [字体与运行资源](13-书库/04-字体与运行资源.md)
 - [书文件夹](13-书库/05-书文件夹.md)：`POST /book-folder/export`，把书库导出成给 AI 读的 Markdown（`<数据目录>/books/`）
-- [阅读页笔记](13-书库/06-阅读页笔记.md)：`/documents/{document_id}/notes` 按书列、建、改、删（进回收站），笔记钉在书页的一处；契约 `reader-notes.v1`（2026-11-29）
-- [阅读页选中高亮](13-书库/07-阅读页选中高亮.md)：`/documents/{document_id}/highlights` 按书列、划、删（进回收站），一条高亮是一页上的几个框 + 选中的字 + 颜色；契约 `reader-highlights.v1`（2026-12-03）
+- [阅读页笔记](13-书库/06-阅读页笔记.md)：`/documents/{document_id}/notes` 按书列、建、改、删（进回收站），笔记钉在书页的一处，可以标成重点；契约 `reader-notes.v1`（2026-11-29）
+- [阅读页选中高亮](13-书库/07-阅读页选中高亮.md)：`/documents/{document_id}/highlights` 按书列、划、标成重点、删（进回收站），一条高亮是一页上的几个框 + 选中的字 + 颜色；契约 `reader-highlights.v1`（2026-12-03）
 - [阅读页手写笔迹](13-书库/08-阅读页手写笔迹.md)：`/documents/{document_id}/ink` 一段一段取、`…/ink/changes` 成批存加和删，编号客户端给、重发不会重复；契约 `reader-ink.v1`（2026-12-25，前端还没接）
 - [学习版的词](13-书库/09-学习版的词.md)：学习版的英文词点过几次、见过几次，成批记、按词汇总、点击明细；契约 `study-words.v1`（2026-12-25，前端还没接）
 - [凭据](14-凭据/01-凭据.md)：`/credentials`，契约 `credentials.v1`

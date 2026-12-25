@@ -31,7 +31,7 @@ fn rects(y: f64) -> Vec<HighlightRect> {
 }
 
 fn highlight<'a>(document_id: &'a str, page: u32, rects: &'a [HighlightRect], text: &'a str) -> NewHighlight<'a> {
-    NewHighlight { document_id, pane: "source", page, translation_version_id: None, item_id: Some("p002-b0003"), rects, text, color: "yellow" }
+    NewHighlight { document_id, pane: "source", page, translation_version_id: None, item_id: Some("p002-b0003"), rects, text, color: "yellow", important: false }
 }
 
 fn created(result: HighlightCreated) -> HighlightRecord {
@@ -115,5 +115,25 @@ fn deleting_the_book_takes_its_highlights_with_it() {
     assert_eq!(count("SELECT COUNT(*) FROM item_annotations"), 1);
     assert_eq!(count("SELECT COUNT(*) FROM library_items WHERE item_type = 'annotation'"), 1, "no orphan highlight items");
     assert_eq!(db.list_highlights(&kept).unwrap()[0].text, "留着");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_highlight_can_be_marked_important_and_back() {
+    let (root, db) = fixture("important");
+    let (document, other) = (book(&db, "u1"), book(&db, "u2"));
+    let boxes = rects(0.5);
+    let plain = created(db.create_highlight(&highlight(&document, 1, &boxes, "一"), 10).unwrap());
+    let kept = created(db.create_highlight(&NewHighlight { important: true, ..highlight(&document, 2, &boxes, "二") }, 10).unwrap());
+    assert_eq!((plain.important, kept.important), (false, true));
+    db.connect().unwrap().execute("DELETE FROM sync_dirty", []).unwrap();
+    let marked = db.set_highlight_important(&document, &plain.highlight_id, true).unwrap().unwrap();
+    assert_eq!(marked, HighlightRecord { important: true, ..plain.clone() });
+    assert_eq!(dirty(&db), [("book_highlight".to_string(), plain.highlight_id.clone())]);
+    assert_eq!(db.set_highlight_important(&document, &plain.highlight_id, false).unwrap().unwrap(), plain);
+    // 别的书上、回收站里的改不了
+    assert!(db.set_highlight_important(&other, &plain.highlight_id, true).unwrap().is_none());
+    assert!(db.trash_highlight(&document, &plain.highlight_id).unwrap());
+    assert!(db.set_highlight_important(&document, &plain.highlight_id, true).unwrap().is_none());
     let _ = std::fs::remove_dir_all(root);
 }
