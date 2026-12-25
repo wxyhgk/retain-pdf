@@ -24,7 +24,7 @@
   gap: 6px;
   align-items: flex-start;
   padding: 8px 10px;
-  border-radius: var(--detail-note-radius, var(--shape-radius-control, 8px));
+  border-radius: var(--detail-note-radius, var(--shape-radius-control, var(--ui-radius-sm, 6px)));
   color: var(--ink);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   font-size: var(--ui-text-sm);

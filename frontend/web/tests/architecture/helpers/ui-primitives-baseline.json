@@ -614,6 +614,9 @@
     "src/styles/base.css": {
       "motion": 1
     },
+    "src/styles/components.css": {
+      "radiusFallback": 1
+    },
     "src/styles/core/decor-stage.css": {
       "fontSize": 1,
       "boxShadow": 2,
@@ -624,7 +627,8 @@
     },
     "src/styles/dialog-shell.css": {
       "boxShadow": 2,
-      "space": 1
+      "space": 1,
+      "radiusFallback": 1
     },
     "src/styles/pages.css": {
       "fontSize": 2,
@@ -671,7 +675,8 @@
     },
     "src/styles/pages/home/settings-dialogs.css": {
       "fontSize": 1,
-      "space": 6
+      "space": 6,
+      "radiusFallback": 4
     },
     "src/styles/pages/home/translation-workflow.utilities.css": {
       "fontSize": 12,

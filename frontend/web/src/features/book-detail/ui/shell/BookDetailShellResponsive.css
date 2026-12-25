@@ -29,6 +29,10 @@
   }
 }
 @media (max-width: 719px) {
+  .book-detail-dialog-title {
+    padding: 16px 48px 12px 12px;
+  }
+
   #book-detail-dialog.book-detail-dialog {
     width: calc(100dvw - 20px);
     height: calc(100dvh - 20px);
@@ -43,7 +47,7 @@
 
   .book-detail-shell-left {
     max-height: 45dvh;
-    padding: 12px 48px 12px 12px;
+    padding: 12px;
     overflow-y: auto;
     border-right: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);

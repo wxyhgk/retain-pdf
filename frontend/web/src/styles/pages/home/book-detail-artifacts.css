@@ -11,7 +11,7 @@
 .book-detail-artifact-group {
   padding: 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 0)) solid var(--detail-card-border-color, var(--shape-edge-color, transparent));
-  border-radius: var(--detail-card-radius, var(--shape-radius-surface, 24px));
+  border-radius: var(--detail-card-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   background: color-mix(in srgb, var(--bg) 58%, var(--paper));
   box-shadow: var(--detail-card-shadow, var(--shape-shadow-md, none));
 }
@@ -30,7 +30,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border-radius: var(--detail-icon-radius, var(--shape-radius-control, 17px));
+  border-radius: var(--detail-icon-radius, var(--shape-radius-control, var(--ui-radius-md, 10px)));
   color: var(--ink);
   background: var(--paper);
   box-shadow: var(--ui-shadow-sm);
@@ -118,7 +118,7 @@
   gap: 10px;
   padding: 8px;
   border: var(--detail-tile-border-width, var(--shape-edge-width, 0)) solid var(--detail-tile-border-color, var(--shape-edge-color, transparent));
-  border-radius: var(--detail-tile-radius, var(--shape-radius-surface, 17px));
+  border-radius: var(--detail-tile-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   background: var(--paper);
   box-shadow: var(--detail-tile-shadow, var(--shape-shadow-sm, none));
 }
@@ -129,7 +129,7 @@
   height: 42px;
   align-items: center;
   justify-content: center;
-  border-radius: var(--detail-icon-radius, var(--shape-radius-control, 13px));
+  border-radius: var(--detail-icon-radius, var(--shape-radius-control, var(--ui-radius-md, 10px)));
   color: var(--ink);
   background: color-mix(in srgb, var(--bg) 82%, var(--paper));
 }
@@ -201,7 +201,7 @@
   min-width: 0;
   padding: 10px 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 1px)) dashed var(--detail-card-border-color, var(--shape-edge-color, color-mix(in srgb, var(--line) 70%, transparent)));
-  border-radius: var(--detail-card-radius, var(--shape-radius-surface, 20px));
+  border-radius: var(--detail-card-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
 }
 
 .book-detail-artifact-debug > summary {

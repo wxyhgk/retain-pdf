@@ -15,7 +15,7 @@
   gap: 12px;
   padding: 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 0)) solid var(--detail-card-border-color, var(--shape-edge-color, transparent));
-  border-radius: var(--detail-card-radius, var(--shape-radius-surface, 18px));
+  border-radius: var(--detail-card-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   background: color-mix(in srgb, var(--bg) 55%, var(--paper));
   box-shadow: var(--detail-card-shadow, var(--shape-shadow-md, none));
 }

@@ -113,6 +113,6 @@
   .book-detail-processing-card {
     gap: 10px;
     padding: 12px;
-    border-radius: var(--detail-card-radius, var(--shape-radius-surface, 18px));
+    border-radius: var(--detail-card-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   }
 }

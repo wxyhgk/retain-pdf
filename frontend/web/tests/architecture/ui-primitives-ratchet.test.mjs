@@ -39,6 +39,8 @@ const CSS_PATTERNS = {
 // 间距只用这几档（px）。别的数按出现次数记。
 const SPACE_STEPS = new Set([0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64]);
 const SPACE_DECL = /(?<![\w-])(?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)*\s*:\s*([^;}]+)/g;
+const RADIUS_STEPS = new Set([6, 10, 14, 999]);
+const RADIUS_FALLBACK = /var\(--shape-radius-[a-z]+,\s*(\d+)px\)/g;
 const TRANSITION_DECL = /(?<![\w-])transition(?:-duration)?\s*:\s*([^;}]+)/g;
 
 /** 去掉 var(--x, 后备值)：里面的数不算写死。 */
@@ -59,7 +61,9 @@ function countOffScale(css) {
   const motion = [...css.matchAll(TRANSITION_DECL)]
     .flatMap(([, value]) => value.split(/,(?![^(]*\))/))
     .filter((part) => !part.includes("var(--ui-motion-") && /(?<![\w.-])(?!0m?s)\d*\.?\d+m?s\b/.test(withoutVars(part))).length;
-  return { ...(space ? { space } : {}), ...(motion ? { motion } : {}) };
+  // 圆角的后备值写成刻度外的数也算：默认皮肤没设 --shape-radius-*，用的正是后备值。
+  const radiusFallback = [...css.matchAll(RADIUS_FALLBACK)].filter(([, px]) => !RADIUS_STEPS.has(Number(px))).length;
+  return { ...(space ? { space } : {}), ...(motion ? { motion } : {}), ...(radiusFallback ? { radiusFallback } : {}) };
 }
 const BUTTON_CLASS_NAME = /\b[a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:btn|button)\b/g;
 // baseline 里的类名把 - 存成 _：这个文件在 Tailwind 的自动扫描范围里，原样写类名会让同名的 @utility

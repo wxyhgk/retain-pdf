@@ -101,7 +101,7 @@ const STATES = [
     run: async (page) => {
       await bookCard(page).click();
       await page.waitForTimeout(700);
-      await page.getByRole("tab", { name: /历史/ }).first().click();
+      await page.getByRole("tab", { name: /任务记录/ }).first().click();
       await page.waitForTimeout(700);
     },
   },
