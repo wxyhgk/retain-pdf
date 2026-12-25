@@ -17,6 +17,7 @@ import {
   FRONT_MAX_BYTES,
 } from "@/platform/config/upload-constants.js";
 import { getOcrProviderDefinition, ocrMaxBytes, ocrMaxPages } from "@/platform/config/providers.js";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
 import { savePersistedDeveloperStoredConfig } from "@/platform/config/persisted-config.js";
 import {
   UploadStatePort,
@@ -75,6 +76,8 @@ type CreateWorkflowAndUploadArgs = {
   setText: (id: string, value?: unknown) => void;
   fetchGlossaries: NonNullable<CreateHomeCompositionOptions["fetchGlossaries"]>;
   submitUploadRequest: NonNullable<CreateHomeCompositionOptions["submitUploadRequest"]>;
+  /** 「RetainPDF 订阅」这一期还剩多少页额度；不知道是 null。 */
+  subscriptionCreditsLeft?: () => number | null;
 };
 
 export function createWorkflowAndUpload({
@@ -88,6 +91,7 @@ export function createWorkflowAndUpload({
   setText,
   fetchGlossaries,
   submitUploadRequest,
+  subscriptionCreditsLeft,
 }: CreateWorkflowAndUploadArgs): {
   workflowFeature: WorkflowFeature;
   uploadFeature: UploadFeature;
@@ -128,7 +132,8 @@ export function createWorkflowAndUpload({
 
   const isOcrOnly = () => Boolean(workflowView.isOcrOnly?.() ?? false);
   // 这次用的 OCR（弹窗里选的，没选照设置里的）：一本能收几页跟着它（PaddleOCR 999、MinerU 600、GLM-OCR 不限）。
-  const currentOcrProvider = () => workflowView.uploadOcrProvider?.()
+  // 走订阅时后端换成 GLM-OCR，按它的上限。
+  const currentOcrProvider = () => (isSubscriptionSelected() ? "glm_ocr" : "") || workflowView.uploadOcrProvider?.()
     || credentialsStatePort.getCredentials()?.ocrProvider || defaultOcrProvider();
 
   const workflowFeature = mountWorkflowFeature({
@@ -155,6 +160,7 @@ export function createWorkflowAndUpload({
     readSubmitValues,
     renderPageRangeSummary: () => mountedFeature(features, "uploadFeature").renderPageRangeSummary(),
     hasBrowserCredentials: () => {
+      if (isSubscriptionSelected()) return true;
       if (isOcrOnly()) {
         const credentials = credentialsStatePort.getCredentials();
         const chosen = workflowView.uploadOcrProvider?.() || "";
@@ -169,6 +175,8 @@ export function createWorkflowAndUpload({
     apiPrefix: API_PREFIX,
     setText,
     isOcrOnly,
+    usesSubscription: isSubscriptionSelected,
+    subscriptionCreditsLeft,
   }) as WorkflowFeature;
 
   // mountUploadFeature 签名要求 state，但 uploadStatePort 在运行时已足够；下层 nocheck 签名未放宽。

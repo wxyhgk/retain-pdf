@@ -174,6 +174,8 @@ export type LibraryController = {
     documentId?: string | null,
     payload?: TranslateDocumentPayload | OcrDocumentPayload,
   ) => Promise<JobSubmissionView | null>;
+  /** 什么都不选时，这次提交用不用翻译 agent（照上次添加书选的那种）。 */
+  translatesWithAgent: () => boolean;
   getDocumentJobs: (
     documentId?: string | null,
   ) => Promise<{ items: DocumentJobSummary[] }>;
@@ -236,6 +238,7 @@ export type LibraryActions = RecentJobActions & {
   translateDocument: LibraryController["translateDocument"];
   ocrDocument: LibraryController["ocrDocument"];
   submitDocument: LibraryController["submitDocument"];
+  translatesWithAgent: LibraryController["translatesWithAgent"];
   getDocumentJobs: LibraryController["getDocumentJobs"];
   getDocumentByJobId: LibraryController["getDocumentByJobId"];
   getJobStageActions: LibraryController["getJobStageActions"];

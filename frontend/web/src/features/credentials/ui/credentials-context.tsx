@@ -8,6 +8,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { CredentialsState } from "@/features/credentials/domain/state.js";
 import type { mountBrowserCredentialsFeature } from "@/features/credentials/domain/browser.js";
+import type { SubscriptionController } from "@/features/credentials/domain/subscription.js";
 import type { createCredentialsViewFeature } from "@/features/credentials/domain/credentials-view-store.js";
 
 /** 组件只读取快照并订阅变化，宿主提供满足这两个方法的 store 即可。 */
@@ -23,6 +24,8 @@ export type CredentialsServices = {
   view: ReturnType<typeof createCredentialsViewFeature>;
   /** 凭据状态 store，组件只做快照读取与订阅（宿主可只提供这两个方法）。 */
   credentialsStatePort: { store: CredentialsReadStore };
+  /** 「RetainPDF 订阅」的账号；单独挂载的宿主可以不给，那就没有这一项。 */
+  subscription?: SubscriptionController | null;
 };
 
 const CredentialsServicesContext = createContext<CredentialsServices | null>(null);

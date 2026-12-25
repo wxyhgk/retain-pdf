@@ -10,6 +10,7 @@ export function RetranslateModelSelect({
   disabled = false,
   size = "sm",
   priceOf,
+  settingsLabel = "",
 }: {
   options: readonly RetranslateModelOption[];
   value: string;
@@ -18,6 +19,8 @@ export function RetranslateModelSelect({
   size?: "sm" | "md";
   /** 这一项大概要花多少（「约 ¥1.20–1.80」）；没有估价给空串。 */
   priceOf?: (value: string) => string;
+  /** 第一项换个说法：设置里选的是「RetainPDF 订阅」。 */
+  settingsLabel?: string;
 }) {
   if (options.length <= 1) return null;
   return (
@@ -32,10 +35,11 @@ export function RetranslateModelSelect({
       onChange={(event) => onChange(event.target.value)}
     >
       {options.map((option) => {
+        const label = option.value || !settingsLabel ? option.label : `模型：${settingsLabel}`;
         const price = option.value && priceOf ? priceOf(option.value) : "";
         return (
           <option key={option.value || "keep"} value={option.value}>
-            {price ? `${option.label}　${price}` : option.label}
+            {price ? `${label}　${price}` : label}
           </option>
         );
       })}

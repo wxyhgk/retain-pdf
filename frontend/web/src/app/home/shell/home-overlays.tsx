@@ -6,7 +6,7 @@
 // 再在 HOME_OVERLAYS 里加一行。顺序就是挂载顺序：Radix 弹窗按挂载先后叠，后挂的在上面。
 
 import { Suspense, lazy, useCallback, useEffect, useState, type ComponentType } from "react";
-import { useHomeBookDetail, useHomeCollections, useHomeGlossaries } from "../home-services-context.js";
+import { useHomeBookDetail, useHomeCollections, useHomeCredentials, useHomeGlossaries } from "../home-services-context.js";
 import { useLibraryServices } from "@/features/library/index.js";
 import { GlossariesDialog } from "@/features/glossaries/index.js";
 import { StatusDetailDialog } from "@/features/job-detail/index.js";
@@ -16,6 +16,8 @@ import { JobFinishNotifier, type FinishedJob } from "@/features/notify/index.js"
 import { UserGuideHost } from "@/features/user-guide/index.js";
 import { DownloadToastHost } from "@/ui/download-toast/DownloadToastHost.jsx";
 import { useDialogState } from "@/ui/hooks/use-dialog-state.js";
+import { useAppEvent } from "@/ui/hooks/use-app-event.js";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
 import { APP_EVENTS } from "@/platform/contracts/app-contract.js";
 import { EXTRA_BOOK_DETAIL_TABS } from "./book-detail-tabs.js";
 
@@ -65,6 +67,10 @@ function BookDetailDialogSlot() {
 // 任务跑完的提醒：点「去阅读」进阅读器，失败的点「查看」打开书籍详情（和点网格卡片同一条路）。
 function JobFinishNotifierSlot() {
   const library = useLibraryServices();
+  // 走订阅时额度跟着任务变：打开添加 PDF 的窗口查一次，任务跑完、后端结清以后再查一次。
+  const { subscription } = useHomeCredentials();
+  const refreshCredits = useCallback(() => { if (isSubscriptionSelected()) subscription?.refreshAfterJob(); }, [subscription]);
+  useAppEvent(APP_EVENTS.openTranslationWorkflow, () => { if (isSubscriptionSelected()) void subscription?.refresh(); });
   const openJob = useCallback((job: FinishedJob) => {
     if (job.status === "succeeded") {
       globalThis.document.dispatchEvent(new globalThis.CustomEvent(APP_EVENTS.openReaderRequested, {
@@ -74,7 +80,7 @@ function JobFinishNotifierSlot() {
     }
     library.actions.openBookDetail({ job_id: job.jobId, status: "failed" });
   }, [library]);
-  return <JobFinishNotifier onOpenJob={openJob} />;
+  return <JobFinishNotifier onOpenJob={openJob} onJobFinished={refreshCredits} />;
 }
 
 /** 挂载顺序就是这张表的顺序。 */

@@ -1,3 +1,5 @@
+import { subscriptionCostText, subscriptionCredits, type SubscriptionMode } from "@/platform/config/subscription.js";
+
 const DEEPSEEK_PAGE_PRICE_CNY = 0.015;
 const DEEPSEEK_BUDGET_BUFFER = 1.1;
 const DEEPSEEK_TOP_UP_URL = "https://platform.deepseek.com/top_up";
@@ -18,6 +20,32 @@ function pageRangeCount(pageRanges = "", uploadedPageCount = 0) {
     return total;
   }
   return Math.max(0, end - start + 1);
+}
+
+/** 走「RetainPDF 订阅」时提交前那一句：要扣几页额度、还剩几页。只提醒，不拦（真的不够后端会拒）。 */
+export function resolveSubscriptionBudgetState({
+  pageRanges = "",
+  uploadedPageCount = 0,
+  mode = "standard",
+  creditsLeft = null,
+}: {
+  pageRanges?: string;
+  uploadedPageCount?: number;
+  mode?: SubscriptionMode;
+  /** 这一期还剩多少页额度；不知道是 null。 */
+  creditsLeft?: number | null;
+} = {}) {
+  const pageCount = pageRangeCount(pageRanges, uploadedPageCount);
+  const cost = subscriptionCostText(pageCount, mode);
+  const short = creditsLeft !== null && creditsLeft < subscriptionCredits(pageCount, mode);
+  const left = creditsLeft === null ? "" : `，${short ? "只剩" : "还剩"} ${creditsLeft.toLocaleString("en-US")}`;
+  return {
+    visible: Boolean(cost),
+    blocking: false,
+    tone: cost && short ? "error" : "",
+    message: cost ? `${cost}${left}` : "",
+    topUpUrl: "",
+  };
 }
 
 function money(value: unknown) {

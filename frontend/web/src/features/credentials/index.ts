@@ -24,6 +24,7 @@ export {
   applyDefaultCredentialInputs,
   createCredentialRuntimeEnvPort,
   createCredentialsViewFeature,
+  createSubscriptionController,
   defaultCredentialsStatePort,
   mountBrowserCredentialsFeature,
   readHiddenCredentialDomInputs,
@@ -35,6 +36,7 @@ export type {
   CredentialsStatePort,
   HandlersBag,
   OpenCredentialDialogOptions,
+  SubscriptionController,
   UpdateCredentialGateViewOptions,
 } from "./domain.js";
 

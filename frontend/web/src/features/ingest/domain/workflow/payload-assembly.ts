@@ -10,6 +10,7 @@ import {
   buildTranslationPayload as buildTranslationPayloadRequest,
   type WorkflowDeveloperConfig,
 } from "./payload.js";
+import { subscriptionOcr, subscriptionTranslation } from "./subscription-payload.js";
 import type { WorkflowConstants, WorkflowRunPayload, WorkflowSubmitValues } from "./contracts.js";
 import { isZhipuBaseUrl, normalizeOcrProvider } from "@/platform/config/providers.js";
 
@@ -35,6 +36,8 @@ export interface CreateWorkflowPayloadAssemblyOptions {
   uploadTranslationOverride?: () => Record<string, string> | null;
   /** 上传弹窗这次选的 OCR（空 = 照设置里的），也只用在上传提交。 */
   uploadOcrProvider?: () => string;
+  /** 设置里选的是「RetainPDF 订阅」：翻译和 OCR 都不带自己的 Key，上传弹窗里挑的模型、OCR 也不算。 */
+  usesSubscription?: () => boolean;
 }
 
 export function createWorkflowPayloadAssembly({
@@ -52,6 +55,7 @@ export function createWorkflowPayloadAssembly({
   readSubmitValues,
   uploadTranslationOverride,
   uploadOcrProvider,
+  usesSubscription = () => false,
 }: CreateWorkflowPayloadAssemblyOptions) {
   const { WORKFLOW_BOOK, WORKFLOW_TRANSLATE } = constants;
   const WORKFLOW_OCR = (constants as { WORKFLOW_OCR?: string }).WORKFLOW_OCR || "ocr";
@@ -79,6 +83,7 @@ export function createWorkflowPayloadAssembly({
     pageRanges: string | undefined,
     submitValues: WorkflowSubmitValues = currentWorkflowSubmitValues(),
   ) {
+    if (usesSubscription()) return subscriptionOcr(pageRanges);
     return buildOcrPayloadRequest({
       pageRanges,
       ocrProvider: submitValues.ocrProvider,
@@ -93,7 +98,7 @@ export function createWorkflowPayloadAssembly({
     developerConfig: WorkflowDeveloperConfig,
     submitValues: WorkflowSubmitValues = currentWorkflowSubmitValues(),
   ) {
-    return buildTranslationPayloadRequest({
+    const translation = buildTranslationPayloadRequest({
       developerConfig,
       translationCredentialRef: submitValues.translationCredentialRef,
       modelApiKey: submitValues.modelApiKey,
@@ -101,6 +106,7 @@ export function createWorkflowPayloadAssembly({
       preferences: submitValues.preferences,
       constants,
     });
+    return usesSubscription() ? subscriptionTranslation(translation) : translation;
   }
 
   function buildRenderPayload(
@@ -140,18 +146,24 @@ export function createWorkflowPayloadAssembly({
     };
   }
 
+  // 只做 OCR 的任务没有翻译段；走订阅时要靠它告诉后端。
+  function ocrOnlySubscription() {
+    return usesSubscription() ? { translation: { subscription: true } } : {};
+  }
+
   // 馆藏文档 OCR-only：只复用 OCR 凭据，不携带翻译模型配置。
   // source.upload_id 由文档级后端接口安全注入。
   function buildOcrJobConfig(pageRanges = "") {
     return {
       workflow: WORKFLOW_OCR,
       ocr: buildOcrPayload(pageRanges, currentWorkflowSubmitValues()),
+      ...ocrOnlySubscription(),
     };
   }
 
   // 上传弹窗选了模型：整套换掉（地址、模型、key、协议、思考深度），和重新翻译换模型一样；带了 key 就不再带 credential_ref。
   function withUploadModel<T extends object>(translation: T): T {
-    const override = uploadTranslationOverride?.();
+    const override = usesSubscription() ? null : uploadTranslationOverride?.();
     if (!override) return translation;
     const { credential_ref: _ignored, ...rest } = translation as T & { credential_ref?: unknown };
     return { ...rest, ...override } as T;
@@ -183,6 +195,7 @@ export function createWorkflowPayloadAssembly({
     };
     if (ocrOnly) {
       payload.ocr = buildOcrPayload(pageRanges, submitValues);
+      Object.assign(payload, ocrOnlySubscription());
       return payload;
     }
     if (workflow === WORKFLOW_BOOK || workflow === WORKFLOW_TRANSLATE) {

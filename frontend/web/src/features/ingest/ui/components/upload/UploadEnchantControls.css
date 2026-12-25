@@ -54,6 +54,12 @@
   height: 16px;
 }
 
+/* 走订阅时模型和 OCR 不能在这里挑。 */
+.upload-enchant-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .upload-enchant-chip[data-active] > .upload-enchant-logo:first-child {
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gold) 55%, transparent));
 }

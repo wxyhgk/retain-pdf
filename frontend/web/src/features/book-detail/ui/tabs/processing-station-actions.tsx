@@ -10,6 +10,7 @@ import { Languages, ScanText } from "lucide-react";
 
 import type { JobRetryStage } from "@/platform/api/index.js";
 import { PageSpecInput } from "../panels/PageSpecInput.js";
+import { subscriptionCostText, pagesToProcess } from "../../domain/subscription-cost.js";
 import { ReprocessCost, TranslationStageActions } from "../panels/translate/TranslationStageActions.jsx";
 import type { StationAction } from "../panels/processing/ProcessingPipelineRail.jsx";
 import type { StationKey } from "../../domain/assembly-line-model.js";
@@ -20,13 +21,21 @@ export function stationActionsOf({
   translation,
   translationStopped,
   currentModel = "",
+  currentAgent = false,
+  subscribed = false,
 }: {
   ocr: BookDetailOcrPanelProps;
   translation: BookDetailTranslationPanelProps;
   translationStopped: boolean;
   /** 这本书现在用的模型（进度页 HUD 上那个）；不知道是空串。 */
   currentModel?: string;
+  /** 这本书现在的译文是翻译 agent 翻的。 */
+  currentAgent?: boolean;
+  /** 设置里选着「RetainPDF 订阅」：费用写成要扣几页额度。 */
+  subscribed?: boolean;
 }): Partial<Record<StationKey, StationAction>> {
+  const ocrCost = subscribed ? subscriptionCostText(pagesToProcess(ocr || {}), "ocr") : "";
+  const restartCost = subscribed ? subscriptionCostText(pagesToProcess(translation), translation?.agentByDefault ? "agent" : "standard") : "";
   // OCR 指定页码挨着「重新 OCR」。
   const ocrOptions = (
     <div className="book-detail-ocr-range">
@@ -53,7 +62,7 @@ export function stationActionsOf({
     <li className="book-detail-reprocess-row" data-reprocess-stage="ocr">
       <div className="book-detail-reprocess-copy" title="重新识别版面和文字。之后要重新翻译，新结果才会用上。">
         <strong><ScanText aria-hidden="true" />重新 OCR</strong>
-        <ReprocessCost free={false} label="之后要重新翻译" />
+        <ReprocessCost free={false} label={ocrCost ? `${ocrCost}，之后要重新翻译` : "之后要重新翻译"} />
         {ocrOptions}
       </div>
       <div className="book-detail-reprocess-controls">
@@ -74,7 +83,7 @@ export function stationActionsOf({
     <li className="book-detail-reprocess-row" data-reprocess-stage="restart">
       <div className="book-detail-reprocess-copy" title="重新执行 OCR、翻译和排版，费用重新计算。">
         <strong><Languages aria-hidden="true" />从头翻译整本</strong>
-        <ReprocessCost free={false} label="费用重新计算" />
+        <ReprocessCost free={false} label={restartCost || "费用重新计算"} />
       </div>
       <div className="book-detail-reprocess-controls">
         <Button
@@ -104,6 +113,8 @@ export function stationActionsOf({
       onRetry={translation?.onRetryStage}
       estimate={translation?.estimateRetranslate}
       currentModel={currentModel}
+      currentAgent={currentAgent || Boolean(translation?.agentByDefault)}
+      pageCount={translation?.pageCount}
       extraRows={extraRows}
     />
   );

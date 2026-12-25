@@ -2,14 +2,18 @@
 // 纯读逻辑，供 vault / dialog-flow / save-flow 共用。
 
 import { normalizeOcrProvider, ocrKeyBorrowable } from "@/platform/config/providers.js";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
 import type { CredentialsFields, CredentialsStatePort } from "./state.js";
 
 export function createCredentialAccess({
   credentialsStatePort,
   defaultPaddleToken,
+  usesSubscription = isSubscriptionSelected,
 }: {
   credentialsStatePort: CredentialsStatePort;
   defaultPaddleToken?: () => string;
+  /** 选了「RetainPDF 订阅」：翻译和 OCR 都不用自己的 Key，两样都算齐。 */
+  usesSubscription?: () => boolean;
 }) {
   function readCurrentCredentials(): CredentialsFields {
     return credentialsStatePort.getCredentials();
@@ -20,10 +24,11 @@ export function createCredentialAccess({
   }
 
   function hasBrowserCredentials(): boolean {
-    return Boolean(credentialsStatePort.hasComplete?.({ defaultPaddleToken }));
+    return usesSubscription() || Boolean(credentialsStatePort.hasComplete?.({ defaultPaddleToken }));
   }
 
   function hasOcrCredentials(): boolean {
+    if (usesSubscription()) return true;
     const credentials = readCurrentCredentials();
     return Boolean(
       credentials.ocrCredentialRef

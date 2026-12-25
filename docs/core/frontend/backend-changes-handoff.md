@@ -115,6 +115,8 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 
 ## RetainPDF 订阅：订阅任务（feat/subscription-jobs）
 
+> 前端已接（2026-12-25，`feat/subscription-ui`），怎么接的见 [前端怎么接](../../ops/planning/translation-subscription/20261225-前端怎么接.md)。
+
 2026-12-04，只增不改，见 [RetainPDF 订阅](../../api/17-订阅/01-订阅账号.md#选订阅提交任务)。契约 `create-job.v1`（`library-documents.v1` 抄的那份同步改了）的
 `TranslationInput` 加了 `subscription`（布尔，默认 false），`OcrInput` 加了 `glm_api_url`（只有后端填，前端不用管）。
 
@@ -128,11 +130,13 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 
 ## RetainPDF 订阅：账号（feat/subscription-account）
 
+> 前端已接（2026-12-25，`feat/subscription-ui`），见上一节。
+
 2026-12-04，只增不改，见 [RetainPDF 订阅：账号](../../api/17-订阅/01-订阅账号.md)，方案
 [按页卖翻译的订阅](../../ops/planning/translation-subscription/README.md)（2026-12-04 用户定的客户端接入规则在 PR #288 的决定记录里）。
 用户定的：订阅在设置里**当一个服务商选**（选了它提交的翻译都走订阅，OCR 也跟着走中转；换回自己的 key 就是再选别的服务商），
 不在每次提交时单独选。选订阅提交任务（开单、按页结算）见下一节「订阅任务」。
-契约 `subscription.v1`（三条都还没有 `client_name`，前端接时说一声，后端在单独的提交里加，和生成的客户端一起合）。
+契约 `subscription.v1`（三条的 `client_name` 2026-12-25 加了：`getSubscription`、`activateSubscription`、`deactivateSubscription`）。
 
 | 文件 | 现在 | 要改成 |
 |---|---|---|

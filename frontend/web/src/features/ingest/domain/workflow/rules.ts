@@ -40,6 +40,8 @@ export function buildDeveloperConfigWithDefaults({
     translationProfiles: source.translationProfiles && typeof source.translationProfiles === "object"
       ? source.translationProfiles
       : {},
+    // 选了「RetainPDF 订阅」（platform/config/subscription.ts）。没选时不写这个字段。
+    ...(source.useSubscription === true ? { useSubscription: true } : {}),
     renderSourceJobId: `${source.renderSourceJobId || ""}`.trim(),
     // normalizeMathMode 的上游实现已归一到 TRANSLATION_MATH_MODES 两个值，这里收窄到契约类型。
     mathMode: normalizeMathMode(source.mathMode) as WorkflowDeveloperConfig["mathMode"],

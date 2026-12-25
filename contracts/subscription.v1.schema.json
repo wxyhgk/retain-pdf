@@ -8,6 +8,7 @@
     {
       "method": "GET",
       "path": "/api/v1/subscription",
+      "client_name": "getSubscription",
       "transport": "json",
       "output": "SubscriptionView",
       "rust_view": "SubscriptionView",
@@ -16,6 +17,7 @@
     {
       "method": "POST",
       "path": "/api/v1/subscription/activate",
+      "client_name": "activateSubscription",
       "transport": "json",
       "input": "ActivateSubscriptionInput",
       "output": "SubscriptionView",
@@ -25,6 +27,7 @@
     {
       "method": "DELETE",
       "path": "/api/v1/subscription",
+      "client_name": "deactivateSubscription",
       "transport": "json",
       "output": "SubscriptionView",
       "rust_view": "SubscriptionView",

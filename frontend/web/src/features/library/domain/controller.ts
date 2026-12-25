@@ -13,6 +13,7 @@ import type {
   LibraryController,
   LibraryControllerDeps,
   ReloadRecentJobsOptions,
+  TranslateDocumentPayload,
 } from "./types.js";
 import { APP_EVENTS } from "@/platform/contracts/app-contract.js";
 import { createAttachJobProgress } from "./documents/attach-progress.js";
@@ -115,6 +116,7 @@ export function createLibraryController({
     storeOnly: storeUploadedDocumentOnly,
     translateDocument: submit.translateDocument,
     ocrDocument: submit.ocrDocument,
+    translatesWithAgent: () => (buildTranslateConfig?.("") as TranslateDocumentPayload | undefined)?.translation?.engine === "agent",
     getDocumentJobs: jobActions.getDocumentJobs,
     getDocumentByJobId: jobActions.getDocumentByJobId,
     getJobStageActions: jobActions.getJobStageActions,

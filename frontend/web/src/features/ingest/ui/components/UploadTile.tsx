@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type MouseEvent
 import { toast } from "sonner";
 
 import { useStoreSnapshot } from "@/ui/hooks/use-store.js";
+import { useSubscriptionSelected } from "@/ui/hooks/use-subscription-selected.js";
+import { subscriptionCostText } from "@/platform/config/subscription.js";
 import { APP_EVENTS } from "@/platform/contracts/app-contract.js";
 import {
   useHomeCredentialsViewStore,
@@ -56,6 +58,9 @@ export function HeroUpload() {
   const upload = useStoreSnapshot(uploadViewStore);
   const workflow = useStoreSnapshot(workflowView.store);
   const credentialsView = useStoreSnapshot(credentialsViewStore);
+
+  // 走「RetainPDF 订阅」：弹窗里挑过的模型、OCR 不算。
+  const subscribed = useSubscriptionSelected();
 
   // —— 一次上传多本：选了不止一个文件时换成每本一行的列表 ——
   const [batchSession, setBatchSession] = useState<BatchUploadSession | null>(null);
@@ -163,6 +168,11 @@ export function HeroUpload() {
           onSubmit={handleBatchSubmit}
           onStoreOnly={handleBatchStoreOnly}
           onReset={handleBatchReset}
+          costNote={subscribed ? subscriptionCostText(
+            // 只做 OCR 每 3 页一个，按每本取整再加；差一两个没关系，先按总页数写。
+            batch.items.reduce((sum, item) => sum + (item.uploadId && item.status !== "submitted" ? item.pageCount : 0), 0),
+            workflow.ocrOnly ? "ocr" : isAgentTranslation(workflow.preferences.translationQuality) ? "agent" : "standard",
+          ) : ""}
           optionsSlot={<TranslationOptionsPanel hidePageRange />}
         />
         <CredentialGateNotice
@@ -176,9 +186,9 @@ export function HeroUpload() {
   // 附魔卡片：选好（或正在传）的文件只写名字；翻译模式下底部选的模型、Agent、页数叠在卡片上。
   const fileName = `${upload.labelTitle || ""}`.trim();
   const agent = isAgentTranslation(workflow.preferences.translationQuality);
-  const chosenModel = workflow.uploadModel.split("::").slice(1).join("::");
+  const chosenModel = subscribed ? "" : workflow.uploadModel.split("::").slice(1).join("::");
   // 换过的 OCR（选回设置里那家时 uploadOcr 是空串，不算）。
-  const ocrChoice = workflow.uploadOcr
+  const ocrChoice = workflow.uploadOcr && !subscribed
     ? workflowView.uploadOcrChoices().find((choice) => choice.id === workflow.uploadOcr)
     : undefined;
   const pages = pageRangeLabel(upload.pageRangeStart, upload.pageRangeEnd, upload.pageRangeMax || upload.uploadedPageCount);

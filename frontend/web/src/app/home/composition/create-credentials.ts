@@ -25,12 +25,19 @@ import {
   setDesktopConfigured,
 } from "@/platform/desktop/state.js";
 import {
+  activateSubscription,
   createCredential,
+  deactivateSubscription,
+  fetchSubscription,
   updateCredential,
   validateMineruToken,
   validatePaddleToken,
 } from "@/platform/api/index.js";
-import { createCredentialsViewFeature } from "@/features/credentials/index.js";
+import {
+  createCredentialsViewFeature,
+  createSubscriptionController,
+  type SubscriptionController,
+} from "@/features/credentials/index.js";
 import type {
   BrowserCredentialsFeature,
   CreateHomeCompositionOptions,
@@ -73,12 +80,21 @@ export function createCredentials({
   browserCredentialsFeature: BrowserCredentialsFeature;
   credentialsView: CredentialsViewBag;
   settingsHubDialogStore: DialogStore<SettingsHubDialogPayload>;
+  subscription: SubscriptionController;
 } {
   // payload 承载"打开时激活哪个 tab"（api/glossary/update），默认 api。
   const settingsHubDialogStore = createDialogStore<SettingsHubDialogPayload>({ tab: "api" });
   const credentialsView = createCredentialsViewFeature({
     closeDialog: () => settingsHubDialogStore.close(),
   });
+
+  // 「RetainPDF 订阅」的账号。额度变了，上传窗口里「要扣几页、还剩几页」那一句跟着重画。
+  const subscription = createSubscriptionController({
+    fetchView: () => fetchSubscription(API_PREFIX),
+    activateDevice: (inviteCode) => activateSubscription(API_PREFIX, inviteCode),
+    deactivateDevice: () => deactivateSubscription(API_PREFIX),
+  });
+  subscription.store.subscribe(() => features.workflowFeature?.refreshSubmitControls());
 
   // 返回 Promise 并由调用方 await：桌面端这条是异步 IPC 写 snapshot，
   // 此前 `void` 掉会让模型名 / API URL / 并发数 / 各服务商 profile 的落盘
@@ -168,11 +184,13 @@ export function createCredentials({
     setupModePort: {
       currentSetupMode: () => credentialsView.store.getSnapshot().setupMode,
     },
+    subscriptionActivated: subscription.isActivated,
   }) as BrowserCredentialsFeature;
 
   return {
     browserCredentialsFeature,
     credentialsView: credentialsView as CredentialsViewBag,
     settingsHubDialogStore,
+    subscription,
   };
 }

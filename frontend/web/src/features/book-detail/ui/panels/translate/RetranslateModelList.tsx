@@ -44,6 +44,7 @@ export function RetranslateModelList({
   priceOf,
   currentModel = "",
   settingsModel = "",
+  settingsLabel = "",
 }: {
   options: readonly RetranslateModelOption[];
   value: string;
@@ -54,6 +55,8 @@ export function RetranslateModelList({
   currentModel?: string;
   /** 设置里的默认模型：什么都不选时用它，第一行写出来。 */
   settingsModel?: string;
+  /** 第一行整句换掉：设置里选的是「RetainPDF 订阅」，没有哪个模型可写。 */
+  settingsLabel?: string;
 }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   if (options.length <= 1) return null;
@@ -114,7 +117,7 @@ export function RetranslateModelList({
       data-retranslate-model-list="true"
       onKeyDown={move}
     >
-      {row(options.find((option) => option.value === KEEP_MODEL) || { value: KEEP_MODEL, label: "", connection: null }, settingsModel ? `用设置里的默认（${settingsModel}）` : "用设置里的默认模型")}
+      {row(options.find((option) => option.value === KEEP_MODEL) || { value: KEEP_MODEL, label: "", connection: null }, settingsLabel || (settingsModel ? `用设置里的默认（${settingsModel}）` : "用设置里的默认模型"))}
       {groups.map((group) => (
         <div key={group.key} className="book-detail-model-group" role="presentation" data-model-group={group.label}>
           <div className="book-detail-model-group-head" aria-hidden="true">

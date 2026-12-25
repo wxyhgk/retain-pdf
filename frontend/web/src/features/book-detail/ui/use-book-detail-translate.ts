@@ -2,6 +2,10 @@
 // 进度只在 bd-job-status-inner，不打开工作流弹窗。
 
 import { usePageRange } from "./use-page-range.js";
+import { fetchSubscription } from "@/platform/api/index.js";
+import { API_PREFIX } from "@/platform/config/api-constants.js";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
+import { creditsShortText } from "../domain/subscription-cost.js";
 import { reusableOcrJobId } from "@/features/library/domain.js";
 import type {
   DocumentJobSummary,
@@ -40,6 +44,7 @@ export function useBookDetailTranslate({
       documentId?: string | null,
       payload?: TranslateDocumentPayload | OcrDocumentPayload,
     ) => Promise<JobSubmissionView | null>;
+    translatesWithAgent?: () => boolean;
   };
   withBusy: (key: string, fn: () => Promise<void>, fail: string) => Promise<void>;
   setError: (message: string) => void;
@@ -55,6 +60,13 @@ export function useBookDetailTranslate({
     validateRange,
   } = usePageRange({ open, documentId, pageCount });
 
+  // 走「RetainPDF 订阅」时现问一次还剩几页额度；没问到就照常交，由后端说了算。
+  async function shortOfCredits(pages: number): Promise<string> {
+    if (!isSubscriptionSelected()) return "";
+    const view = await fetchSubscription(API_PREFIX).catch(() => null);
+    return creditsShortText(pages, actions.translatesWithAgent?.() ? "agent" : "standard", view?.account?.credits_left);
+  }
+
   async function handleTranslate() {
     const payload: TranslateDocumentPayload = {};
     const artifactJobId = reusableOcrJobId(reusableOcrJob);
@@ -63,6 +75,7 @@ export function useBookDetailTranslate({
       payload.source = { artifact_job_id: artifactJobId };
       payload.translation = { page_ranges: [] };
     }
+    let pickedPages = 0;
     if (rangeOn) {
       const checked = validateRange();
       if (!checked.valid) {
@@ -75,6 +88,7 @@ export function useBookDetailTranslate({
         // 混合范围、或超出这份 OCR 覆盖的页，后端按连续段拆成几个任务（library/translate_plan.rs）：
         // 有 OCR 整段覆盖的复用它，没有的那段重新 OCR。回包里 sibling_job_ids 是拆出来的其余任务。
         payload.translation = { page_ranges: checked.pages };
+        pickedPages = checked.pages.length;
       } else {
         // 无可复用 OCR：ocr.page_ranges 会让 runner 先把 PDF 裁成子集
         // （ocr_flow/transport.rs 的 prepare_uploaded_source_pdf），
@@ -97,6 +111,8 @@ export function useBookDetailTranslate({
       await withBusy(
         "translate",
         async () => {
+          const short = pickedPages ? await shortOfCredits(pickedPages) : "";
+          if (short) throw new Error(short);
           // promoteDocumentToJob：改详情 payload + silent attachJobProgress
           // 不 openTranslationWorkflow
           const result = await actions.submitDocument(documentId, payload);

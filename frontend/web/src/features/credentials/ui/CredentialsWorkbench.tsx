@@ -14,7 +14,7 @@ import { OcrPanels, TranslationPanel } from "./ProviderPanels.jsx";
 import { Button } from "@retainpdf/ui";
 import { DialogFooter } from "@retainpdf/ui";
 import { FormStatusLine } from "@retainpdf/ui";
-import { Check, Pickaxe, Save, ScanLine, ScanText } from "lucide-react";
+import { Check, Info, Pickaxe, Save, ScanLine, ScanText } from "lucide-react";
 import { OCR_PROVIDER_DEFINITIONS } from "@/platform/config/providers.js";
 import { isLanSharedPage } from "@/platform/config/runtime.js";
 import { ChoiceTiles } from "./ChoiceTiles.jsx";
@@ -101,8 +101,13 @@ export function CredentialsWorkbench() {
                   <h3>OCR 识别</h3>
                 </div>
               </div>
-              {/* 服务商是一排图标卡片（以前是卡片头右边的下拉框）；id 留在外框上。 */}
-              <div id={BROWSER_IDS.ocrProviderSelect} className="credential-ocr-provider-tiles">
+              {view.subscriptionSelected ? (
+                <p className="credential-ocr-hint" role="note" data-credential-ocr-subscription>
+                  <Info aria-hidden="true" />OCR 也走 RetainPDF 订阅，不用另填 Token。
+                </p>
+              ) : null}
+              {/* 选了订阅只是藏起来，填过的 Token 都留着。服务商是一排图标卡片（以前是卡片头右边的下拉框）；id 留在外框上。 */}
+              <div id={BROWSER_IDS.ocrProviderSelect} className="credential-ocr-provider-tiles" hidden={view.subscriptionSelected}>
                 <ChoiceTiles
                   label="OCR 提供商"
                   value={credentials.ocrProvider}
@@ -117,7 +122,7 @@ export function CredentialsWorkbench() {
                   }))}
                 />
               </div>
-              <OcrPanels />
+              <div hidden={view.subscriptionSelected}><OcrPanels /></div>
             </section>
             <TranslationPanel footerAction={saveAction} />
           </div>

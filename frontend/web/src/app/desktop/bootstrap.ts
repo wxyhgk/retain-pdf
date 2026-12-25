@@ -10,6 +10,7 @@ import {
   setDeveloperConfig,
   isDesktopConfigured,
 } from "@/platform/desktop/state.js";
+import { subscriptionSelectedIn } from "@/platform/config/subscription.js";
 import { APP_EVENTS } from "@/platform/contracts/app-contract.js";
 
 export function showDesktopUi() {
@@ -43,7 +44,9 @@ export async function bootstrapDesktop(initialConfig = null, options: DesktopBoo
   // 齐全本身就是已配置，这样现有装机下次启动就自愈，不必再存一遍。
   setDesktopConfigured(
     state,
-    Boolean(payload.firstRunCompleted) || hasDesktopCredentials(payload.browserConfig),
+    Boolean(payload.firstRunCompleted)
+      || hasDesktopCredentials(payload.browserConfig)
+      || subscriptionSelectedIn(payload.developerConfig),
   );
   if (!isDesktopConfigured(state)) {
     (options.openSetupDialog || openSetupDialog)();

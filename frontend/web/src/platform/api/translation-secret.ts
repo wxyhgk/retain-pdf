@@ -7,15 +7,21 @@
 // 放在接口层而不是各个入口：首页的失败卡片、书籍详情的「重新处理」和「从断点继续」、独立详情页，
 // 都经过这里，不会漏。当前设置从用户保存的配置里读（和提交新任务用的是同一份）。
 //
+// 设置里选了「RetainPDF 订阅」时不带密钥，改带 subscription: true：原任务用的是自己的 Key，这次也走订阅
+// （后端另开一单）。只重新渲染不调模型，不带。
+//
 // 只在接口地址一致时才换：换成别家接口的密钥，和原任务的接口对不上。读不到原任务就不换。
 import { fetchJobPayload } from "@retainpdf/api/jobs";
 
 import { loadBrowserStoredConfig, loadDeveloperStoredConfig } from "../config/persisted-config.js";
+import { isSubscriptionSelected } from "../config/subscription.js";
 
 export type CurrentTranslationSecret = {
   baseUrl?: string | null;
   modelApiKey?: string | null;
   translationCredentialRef?: string | null;
+  /** 设置里选的是「RetainPDF 订阅」。 */
+  subscription?: boolean;
 };
 
 type Body = Record<string, unknown>;
@@ -41,7 +47,8 @@ export function withCurrentTranslationSecret(
   const overrides = asRecord(body.overrides);
   const translation = asRecord(overrides.translation);
   // 调用方已经指定了密钥（比如「重新翻译」整段换成当前配置），不再动。
-  if (text(translation.api_key) || text(translation.credential_ref)) return body;
+  if (text(translation.api_key) || text(translation.credential_ref) || typeof translation.subscription === "boolean") return body;
+  if (current?.subscription) return { ...body, overrides: { ...overrides, translation: { ...translation, subscription: true } } };
   const targetBaseUrl = text(translation.base_url) || sourceBaseUrl;
   if (!current || !sameTranslationEndpoint(current.baseUrl, targetBaseUrl)) return body;
   const apiKey = text(current.modelApiKey);
@@ -58,6 +65,7 @@ export function readStoredTranslationSecret(): CurrentTranslationSecret {
     baseUrl: text(developer.baseUrl),
     modelApiKey: text(credentials.modelApiKey),
     translationCredentialRef: text(credentials.translationCredentialRef),
+    subscription: isSubscriptionSelected(),
   };
 }
 
@@ -74,6 +82,7 @@ export function createTranslationSecretInjector({
   return async (jobId, apiPrefix, body) => {
     try {
       const current = readCurrent();
+      if (jobId && current?.subscription) return withCurrentTranslationSecret(body, { current });
       if (!jobId || !current || !(text(current.modelApiKey) || text(current.translationCredentialRef))) return body;
       const job = asRecord(await readJob(jobId, apiPrefix));
       const sourceBaseUrl = text(asRecord(asRecord(job.request_payload).translation).base_url);

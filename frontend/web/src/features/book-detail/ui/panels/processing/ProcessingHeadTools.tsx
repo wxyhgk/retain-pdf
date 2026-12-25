@@ -14,7 +14,9 @@ import { useContext } from "react";
 import { FileText, Hash, Info, Languages, LoaderCircle, ScanText, Square } from "lucide-react";
 import { Button, IconButton } from "@retainpdf/ui";
 
+import { useSubscriptionSelected } from "@/ui/hooks/use-subscription-selected.js";
 import { HomeStatusDetailContext } from "@/ui/context/home-services-context.js";
+import { pagesToProcess, subscriptionCostText } from "../../../domain/subscription-cost.js";
 import { BookTranslateProgressPanel } from "../translate/TranslateProgress.jsx";
 import { PrimaryActionButton, type JobFailurePrimaryAction } from "./stopped-translation.jsx";
 import type { BookDetailOcrPanelProps, BookDetailTranslationPanelProps } from "../../tabs/processing-tab-types.js";
@@ -67,6 +69,14 @@ export function ProcessingHeadTools({
   const canTranslate = launch && !bootstrapping && Boolean(translation?.canTranslate);
   const rangeOn = Boolean(translation?.rangeOn);
 
+  // 走「RetainPDF 订阅」：按钮旁写要扣几页额度。这里没有翻译方式可挑，照设置里的那种。
+  const subscribed = useSubscriptionSelected();
+  const translateCost = subscribed && canTranslate
+    ? subscriptionCostText(pagesToProcess(translation), translation?.agentByDefault ? "agent" : "standard")
+    : "";
+  const ocrCost = subscribed ? subscriptionCostText(pagesToProcess(ocr || {}), "ocr") : "";
+  const ocrLabel = `${ocr?.job ? "重新 OCR" : "只做 OCR"}${ocrCost ? `，${ocrCost}` : ""}`;
+
   const toggleRange = () => {
     const next = !rangeOn;
     translation?.onRangeOnChange?.(next);
@@ -115,6 +125,7 @@ export function ProcessingHeadTools({
         </>
       ) : null}
 
+      {translateCost ? <span className="book-detail-processing-cost" data-subscription-cost>{translateCost}</span> : null}
       {canTranslate ? (
         <Button
           id="book-detail-translate-btn"
@@ -134,7 +145,7 @@ export function ProcessingHeadTools({
       {launch ? (
         <IconButton
           id="book-detail-start-ocr-btn"
-          label={bootstrapping ? "读取中…" : ocr?.pending ? "提交中…" : ocr?.job ? "重新 OCR" : "只做 OCR"}
+          label={bootstrapping ? "读取中…" : ocr?.pending ? "提交中…" : ocrLabel}
           disabled={bootstrapping || Boolean(ocr?.pending) || Boolean(busy)}
           onClick={ocr?.onOcr}
         >

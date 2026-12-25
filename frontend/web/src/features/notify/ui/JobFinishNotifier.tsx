@@ -23,6 +23,8 @@ import { readJobFinishNotifyEnabled } from "../domain/notify-prefs.js";
 export type JobFinishNotifierProps = {
   /** 打开这本书：成功的去阅读，失败的看详情。由主页接线。 */
   onOpenJob: (job: FinishedJob) => void;
+  /** 有任务跑完了（成功、失败都算），不管提醒开没开。 */
+  onJobFinished?: () => void;
 };
 
 function notificationApi(): NotificationApi | null {
@@ -44,9 +46,11 @@ async function listByIds(jobIds: string[]): Promise<WatchedJob[]> {
   return Array.isArray(page?.items) ? page.items : [];
 }
 
-export function JobFinishNotifier({ onOpenJob }: JobFinishNotifierProps) {
+export function JobFinishNotifier({ onOpenJob, onJobFinished }: JobFinishNotifierProps) {
   const openRef = useRef(onOpenJob);
   openRef.current = onOpenJob;
+  const finishedRef = useRef(onJobFinished);
+  finishedRef.current = onJobFinished;
   const watcherRef = useRef<JobFinishWatcher | null>(null);
   const askedPermissionRef = useRef(false);
 
@@ -64,7 +68,14 @@ export function JobFinishNotifier({ onOpenJob }: JobFinishNotifierProps) {
       },
       openJob: (job) => openRef.current(job),
     });
-    const watcher = createJobFinishWatcher({ listRecent, listByIds, onFinished: delivery.deliver });
+    const watcher = createJobFinishWatcher({
+      listRecent,
+      listByIds,
+      onFinished: (job) => {
+        finishedRef.current?.();
+        delivery.deliver(job);
+      },
+    });
     watcherRef.current = watcher;
     watcher.start();
     return () => {

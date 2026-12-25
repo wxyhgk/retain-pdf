@@ -1,6 +1,6 @@
 import { useReducer } from "react";
 import { BrandLogo } from "@/ui/icons/BrandLogo.jsx";
-import { vendorLogoForBaseUrl, type BrandLogo as BrandLogoEntry } from "@/platform/config/brand-logos.js";
+import { RETAINPDF_LOGO, vendorLogoForBaseUrl, type BrandLogo as BrandLogoEntry } from "@/platform/config/brand-logos.js";
 import { CREDENTIAL_DOM_IDS } from "./credentials-dom-ids.js";
 import { useCredentialsController } from "./useCredentialsController.js";
 import {
@@ -11,12 +11,15 @@ import {
   TRANSLATION_THINKING_OPTIONS,
   TRANSLATION_PROVIDER_OPTIONS,
 } from "@/platform/config/providers.js";
+import { SUBSCRIPTION_LABEL, SUBSCRIPTION_PROVIDER_ID } from "@/platform/config/subscription.js";
 import { validationIcon } from "../domain/validation-icon.js";
 import { Box, Brain, Cable, Check, ChevronDown, Code2, ExternalLink, Gauge, KeyRound, Languages, Layers, Link2, PlugZap, Server, TriangleAlert } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 import { SecretInput } from "./SecretInput.js";
 import { FieldLabel } from "./FieldLabel.jsx";
 import { Input } from "@retainpdf/ui";
+import { SubscriptionPanel } from "./SubscriptionPanel.jsx";
+import { useSubscription } from "./use-subscription.js";
 import { ProviderModelPicker } from "./ProviderModelPicker.jsx";
 import { parseModelList } from "../domain/translation-profile.js";
 
@@ -45,6 +48,10 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
   const translationProvider = `${view.translationProvider || "custom"}`;
   const providerDefinition = getTranslationProviderDefinition(translationProvider);
   const fixedBaseUrl = providerDefinition.id !== "custom";
+  // 「RetainPDF 订阅」：这个版本接了订阅服务才列出来；已经选着的一定列着，不然没法看到自己选的是什么。
+  const { state: subscriptionState } = useSubscription();
+  const subscribed = Boolean(view.subscriptionSelected);
+  const subscriptionListed = subscribed || Boolean(subscriptionState.view?.available);
   // 自定义接口填了哪家的地址就显示哪家的标志。地址框是非受控的（表单同步直接写值），渲染时读它当前的值，
   // 用户每敲一下 bump 一次让这里重新读。
   const [, bumpBaseUrl] = useReducer((count: number) => count + 1, 0);
@@ -78,7 +85,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
             <label className="credential-translation-provider-field">
               <FieldLabel icon={<Server />}>API 服务</FieldLabel>
               <SelectPrimitive.Root
-                value={providerDefinition.id}
+                value={subscribed ? SUBSCRIPTION_PROVIDER_ID : providerDefinition.id}
                 onValueChange={(value) => handlers?.changeTranslationProvider?.(value)}
               >
                 <SelectPrimitive.Trigger
@@ -87,8 +94,12 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                   aria-label="翻译 API 服务商"
                 >
                   <span className="credential-translation-provider-value">
-                    <TranslationProviderMark provider={providerDefinition} compact logo={fixedBaseUrl ? providerDefinition.logo : customLogo} />
-                    <span>{providerDefinition.label}</span>
+                    <TranslationProviderMark
+                      provider={providerDefinition}
+                      compact
+                      logo={subscribed ? RETAINPDF_LOGO : fixedBaseUrl ? providerDefinition.logo : customLogo}
+                    />
+                    <span>{subscribed ? SUBSCRIPTION_LABEL : providerDefinition.label}</span>
                   </span>
                   <SelectPrimitive.Icon asChild>
                     <ChevronDown aria-hidden="true" />
@@ -102,7 +113,10 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                     align="start"
                   >
                     <SelectPrimitive.Viewport className="credential-translation-provider-viewport">
-                      {TRANSLATION_PROVIDER_OPTIONS.map((provider) => (
+                      {[
+                        ...(subscriptionListed ? [{ id: SUBSCRIPTION_PROVIDER_ID, label: SUBSCRIPTION_LABEL, logo: RETAINPDF_LOGO }] : []),
+                        ...TRANSLATION_PROVIDER_OPTIONS,
+                      ].map((provider) => (
                         <SelectPrimitive.Item
                           key={provider.id}
                           value={provider.id}
@@ -110,7 +124,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                         >
                           <SelectPrimitive.ItemText>
                             <span className="credential-translation-provider-option-copy">
-                              <TranslationProviderMark provider={provider} />
+                              <TranslationProviderMark provider={providerDefinition} logo={provider.logo ?? null} />
                               <span>{provider.label}</span>
                             </span>
                           </SelectPrimitive.ItemText>
@@ -124,7 +138,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                 </SelectPrimitive.Portal>
               </SelectPrimitive.Root>
             </label>
-            <label className="credential-translation-url-field">
+            <label className="credential-translation-url-field" hidden={subscribed}>
               <FieldLabel icon={<Link2 />}>API URL</FieldLabel>
               <input
                 id={BROWSER_IDS.modelBaseUrl}
@@ -143,7 +157,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
                 }}
               />
             </label>
-            <label className="credential-translation-key-field">
+            <label className="credential-translation-key-field" hidden={subscribed}>
               <FieldLabel icon={<KeyRound />}>API Key</FieldLabel>
               <SecretInput
                 id={BROWSER_IDS.apiKey}
@@ -157,7 +171,9 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
             </label>
           </div>
         </div>
-        <div className="credential-translation-group" data-credential-group="model">
+        {subscribed ? <SubscriptionPanel /> : null}
+        {/* 选了订阅，自己那家的框只藏不卸：里面是非受控的输入，卸掉就丢了填过的。 */}
+        <div className="credential-translation-group" data-credential-group="model" hidden={subscribed}>
           <p className="credential-translation-group-title">模型</p>
           <div className="credential-translation-grid">
             <label className="credential-translation-model-field">
@@ -232,7 +248,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
             </label>
           </div>
         </div>
-        <div className="credential-translation-group" data-credential-group="advanced">
+        <div className="credential-translation-group" data-credential-group="advanced" hidden={subscribed}>
           <p className="credential-translation-group-title">高级</p>
           <div className="credential-translation-grid">
             <label className="credential-translation-protocol-field">
@@ -272,7 +288,7 @@ export function TranslationPanel({ footerAction = null }: { footerAction?: React
         </div>
       </div>
       <div className="credential-card-footer">
-        <div className="credential-card-actions">
+        <div className="credential-card-actions" hidden={subscribed}>
           <button
             id={BROWSER_IDS.deepSeekValidateButton}
             type="button"

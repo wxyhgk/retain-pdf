@@ -149,6 +149,7 @@ test("重新翻译：书详情里选了的模型连接、翻译方式盖在设�
     thinking: "off",
     engine: "agent",
     workers: 8,
+    subscription: false,
   }, "选的整套盖住设置；设置里的 credential_ref 没带");
 
   await actions.retryJobStage("job-old", "translation", {});
