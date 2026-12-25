@@ -14,9 +14,10 @@ import { OcrPanels, TranslationPanel } from "./ProviderPanels.jsx";
 import { Button } from "@retainpdf/ui";
 import { DialogFooter } from "@retainpdf/ui";
 import { FormStatusLine } from "@retainpdf/ui";
-import { DoneIcon, InfoIcon, MineIcon, OcrIcon, SaveIcon } from "@retainpdf/icons";
+import { DoneIcon, MineIcon, OcrIcon, SaveIcon } from "@retainpdf/icons";
 import { OCR_PROVIDER_DEFINITIONS } from "@/platform/config/providers.js";
 import { isLanSharedPage } from "@/platform/config/runtime.js";
+import { AccessCard } from "./AccessCard.jsx";
 import { ChoiceTiles } from "./ChoiceTiles.jsx";
 
 const { browser: BROWSER_IDS } = CREDENTIAL_DOM_IDS;
@@ -94,20 +95,16 @@ export function CredentialsWorkbench() {
       <div className="credential-panels">
         <div className="credential-panel is-active" data-credential-panel="api">
           <div className="credential-card-grid credential-card-grid-compact credential-api-grid">
-            <section className="credential-card credential-ocr-card">
+            <AccessCard disabled={saving} footerAction={saveAction} />
+            <section className="credential-card credential-ocr-card" hidden={view.subscriptionSelected}>
               <div className="credential-card-head credential-card-head-rich">
                 <span className="credential-card-icon" aria-hidden="true"><OcrIcon /></span>
                 <div className="credential-card-copy">
                   <h3>OCR 识别</h3>
                 </div>
               </div>
-              {view.subscriptionSelected ? (
-                <p className="credential-ocr-hint" role="note" data-credential-ocr-subscription>
-                  <InfoIcon aria-hidden="true" />OCR 也走 RetainPDF 订阅，不用另填 Token。
-                </p>
-              ) : null}
-              {/* 选了订阅只是藏起来，填过的 Token 都留着。服务商是一排图标卡片（以前是卡片头右边的下拉框）；id 留在外框上。 */}
-              <div id={BROWSER_IDS.ocrProviderSelect} className="credential-ocr-provider-tiles" hidden={view.subscriptionSelected}>
+              {/* 服务商是一排图标卡片（以前是卡片头右边的下拉框）；id 留在外框上。 */}
+              <div id={BROWSER_IDS.ocrProviderSelect} className="credential-ocr-provider-tiles">
                 <ChoiceTiles
                   label="OCR 提供商"
                   value={credentials.ocrProvider}
@@ -122,9 +119,9 @@ export function CredentialsWorkbench() {
                   }))}
                 />
               </div>
-              <div hidden={view.subscriptionSelected}><OcrPanels /></div>
+              <OcrPanels />
             </section>
-            <TranslationPanel footerAction={saveAction} />
+            <TranslationPanel footerAction={view.subscriptionSelected ? null : saveAction} />
           </div>
         </div>
       </div>

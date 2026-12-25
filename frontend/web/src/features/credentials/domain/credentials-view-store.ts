@@ -51,7 +51,7 @@ export type CredentialsViewState = {
   deepSeek: CredentialsMessage;
   deepSeekTopUpVisible: boolean;
   translationProvider: string;
-  /** 「API 服务」里现在选的是「RetainPDF 订阅」（还没保存也算）。translationProvider 照旧记着自己的那家。 */
+  /** 接口设置里现在选的是「RetainPDF 订阅」（还没保存也算）。translationProvider 照旧记着自己的那家。 */
   subscriptionSelected: boolean;
   dialogStatus: CredentialsMessage;
   /** 只读态,供 UploadTile 订阅决定上传瓦片锁定/credential-gate 可见性 */

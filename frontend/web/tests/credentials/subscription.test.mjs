@@ -150,3 +150,47 @@ test("设置里那一块：没激活填邀请码，激活后顺手保存；激�
     root.unmount();
   }
 });
+
+test("接口设置最上面选订阅还是自己的 Key：没接订阅服务就没有这张卡；还在填邀请码时没有保存按钮", async () => {
+  const dom = makeDom("", { keys: [...DOM_GLOBAL_KEYS, "localStorage"] });
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { AccessCard } = await import("../../src/features/credentials/ui/AccessCard.jsx");
+  const { CredentialsProvider } = await import("../../src/features/credentials/ui/credentials-context.jsx");
+  const { createCredentialsViewFeature } = await import("../../src/features/credentials/index.js");
+  const render = (fetchView) => {
+    const { subject } = controller({ fetchView });
+    const view = createCredentialsViewFeature({ closeDialog() {} });
+    const picked = [];
+    view.viewPort.bindEvents?.({ changeTranslationProvider: (id) => { picked.push(id); view.viewPort.setSubscriptionSelected(id === "retainpdf_subscription"); } });
+    view.viewPort.setTranslationProvider?.("deepseek");
+    const host = dom.window.document.createElement("div");
+    dom.window.document.body.appendChild(host);
+    const root = createRoot(host);
+    const footerAction = React.createElement("button", { type: "button", id: "save" }, "保存");
+    root.render(React.createElement(CredentialsProvider, { value: { feature: {}, view, credentialsStatePort: { store: { getSnapshot: () => ({}), subscribe: () => () => {} } }, subscription: subject } }, React.createElement(AccessCard, { footerAction })));
+    return { host, root, subject, picked, option: (name) => host.querySelector(`[data-credential-access-option="${name}"]`) };
+  };
+
+  const without = render(async () => ({ ...INACTIVE, available: false }));
+  await waitFor(() => without.subject.store.getSnapshot().view);
+  assert.equal(without.host.innerHTML, "");
+  without.root.unmount();
+
+  const card = render(async () => INACTIVE);
+  try {
+    await waitFor(() => card.option("subscription"));
+    assert.equal(card.option("own").getAttribute("aria-checked"), "true", "默认还是自己的 Key");
+    click(dom, card.option("subscription"));
+    await waitFor(() => card.host.querySelector("#subscription-invite-code"));
+    assert.equal(card.host.querySelector("#save"), null);
+    assert.doesNotMatch(card.host.textContent, /¥|购买/, "不写价格，不放购买");
+    await card.subject.activate("inv_test");
+    await waitFor(() => card.host.querySelector("#save"));
+    click(dom, card.option("own"));
+    await waitFor(() => !card.host.querySelector('[data-subscription-state]'));
+    assert.deepEqual(card.picked, ["retainpdf_subscription", "deepseek"], "换回来还是原来那家");
+  } finally {
+    card.root.unmount();
+  }
+});

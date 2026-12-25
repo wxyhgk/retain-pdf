@@ -24,8 +24,8 @@ function model(file: string, name: string, mono = false): BrandLogo {
   return { src: `src/assets/models/${file}.svg`, mono, name };
 }
 
-/** 自己的标志：设置里「RetainPDF 订阅」那一项、上传窗口的按钮。 */
-export const RETAINPDF_LOGO: BrandLogo = { src: "src/assets/RetainPDF-logo.svg", mono: false, name: "RetainPDF" };
+/** 自己的标志（单色，跟着文字颜色画，深色皮肤下也看得见）：设置里「RetainPDF 订阅」那一项、上传窗口的按钮。 */
+export const RETAINPDF_LOGO: BrandLogo = { src: "src/assets/RetainPDF-logo.svg", mono: true, name: "RetainPDF" };
 
 /** 厂商（接口服务商、OCR 服务商）。 */
 export const VENDOR_LOGOS = {
