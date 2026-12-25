@@ -1,6 +1,6 @@
 import { type ReactElement } from "react";
 import type { ReaderInk } from "../../hooks/use-reader-ink.js";
-/** 画笔那一排：右键菜单里（画笔扩展登记的 menuSection；菜单本身是 ReaderPageMenu）和底栏「画笔 ▾」弹出来的都是它。 */
+/** 画笔那一排：右键菜单里（画笔扩展登记的 menuSection；菜单本身是 ReaderPageMenu）。 */
 export declare function ReaderInkMenuSection({ ink, page, onPick }: {
     ink: ReaderInk;
     page?: number;

@@ -7,7 +7,7 @@
   position: absolute;
   top: 50%;
   right: var(--reader-bar-edge, 12px);
-  /* 比浮着的顶栏、底栏（29）低一档：底栏右边的快捷键说明、画笔 ▾ 往上弹时盖在竖条上（2026-11-28 底栏挪进书页区时改，以前 30）。 */
+  /* 比浮着的顶栏、底栏（29）低一档：底栏右边的快捷键说明往上弹时盖在竖条上（2026-11-28 底栏挪进书页区时改，以前 30）。 */
   z-index: 28;
   padding: var(--reader-bar-pad, 3px);
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));

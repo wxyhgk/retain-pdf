@@ -31,8 +31,8 @@ test("三维那部分只在打开书本时下载：页面里没有一处直接 i
 });
 
 test("开关在底栏、对照时变灰；开着时缩放键和翻页键动的是书", () => {
-  const hud = read("src/components/react-pdf/ReaderZoomHud.tsx");
-  assert.match(hud, /reader-react-hud-book"[\s\S]*?disabled=\{!props\.book\.available\}/);
+  const display = read("src/components/react-pdf/ReaderDisplayTools.tsx");
+  assert.match(display, /reader-react-hud-book"[\s\S]*?disabled=\{!props\.book\.available\}/);
   const app = read("src/ReaderAppReactPdf.tsx");
   assert.match(app, /zoomBook: book\.on \? bookHandle : undefined,/);
   assert.match(app, /bookHandle\.current\?\.goToPage\(page\);/);

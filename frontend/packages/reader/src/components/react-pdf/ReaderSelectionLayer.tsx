@@ -29,8 +29,10 @@ const TEXT_LAYER = ".textLayer";
 /** 浮条离选区多远、多高（放不下上面就放下面）。 */
 const BAR_GAP = 8;
 const BAR_HEIGHT = 34;
-/** 书页区顶上浮着的返回、页签占的那一条（chrome.css 的 --reader-float-bar-room）：浮条不往那里放。 */
-const TOP_ROOM = 56;
+/** 浮条离书页区上边至少这么远；「书本」顶上浮着返回、页签那一条，要多让一些。底下让出那条线（react-pdf.css）。 */
+const TOP_ROOM = 16;
+const BOOK_TOP_ROOM = 56;
+const BOTTOM_ROOM = 56;
 /** 写在左边白边里：一行多高、离字多远、纸上至少要空多宽（整列都在纸上，不跨到书桌上去）。 */
 const ASIDE_ROW = 28;
 const ASIDE_GAP = 18;
@@ -221,7 +223,7 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
       setBar(null);
       return;
     }
-    // 浮条在选区第一行上面、按选区横向居中；上面放不下（顶上浮着返回和页签）就放到最后一行下面。
+    // 浮条在选区第一行上面、按选区横向居中；上面放不下就放到最后一行下面。
     const first = bands[0];
     const last = bands[bands.length - 1];
     const left = (Math.min(...bands.map((band) => band.left)) + Math.max(...bands.map((band) => band.right))) / 2 - origin.left;
@@ -240,10 +242,10 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
         // 「提问」那几个字对着选中的那一行，一列的中间；贴着书页区上下边时往里收。
         const tall = (actions.length + 1) * ASIDE_ROW;
         const middle = (first.top + first.bottom) / 2 - origin.top;
-        at = { left: edge - origin.left, top: Math.min(Math.max(middle - tall / 2, TOP_ROOM), origin.height - tall - TOP_ROOM) };
+        at = { left: edge - origin.left, top: Math.min(Math.max(middle - tall / 2, TOP_ROOM), origin.height - tall - BOTTOM_ROOM) };
       } else {
         const width = barRef.current?.offsetWidth || 220;
-        at = { left: Math.min(Math.max(left, width / 2 + 8), origin.width - width / 2 - 8), top: above >= TOP_ROOM ? above : last.bottom - origin.top + BAR_GAP };
+        at = { left: Math.min(Math.max(left, width / 2 + 8), origin.width - width / 2 - 8), top: above >= (surface ? BOOK_TOP_ROOM : TOP_ROOM) ? above : last.bottom - origin.top + BAR_GAP };
       }
       if (current && current.text === picked.text && current.aside === aside && Math.abs(current.left - at.left) < 0.5 && Math.abs(current.top - at.top) < 0.5) return current;
       return { aside, ...at, text: picked.text, page: picked.page, pane: picked.pane, actions };

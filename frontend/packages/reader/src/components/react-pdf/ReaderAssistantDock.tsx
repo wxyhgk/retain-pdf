@@ -23,6 +23,7 @@
  */
 import { BAR_ICON, CloseIcon, ITEM_ICON } from "@retainpdf/icons";
 import type { ReactElement } from "react";
+import { ReaderBarItem } from "./ReaderBarMore.js";
 import { useReaderContext } from "./reader-context.js";
 import { readerDockTabs, type ReaderDockTab } from "./reader-dock-tabs.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
@@ -63,6 +64,8 @@ export type ReaderAssistantDockProps = {
 export function ReaderPanelToggles(props: Pick<ReaderAssistantDockProps, "active" | "sourceOnly" | "onSelect" | "onClose"> & {
   /** 只画这几个（底栏工具里按扩展分开排）；不给是全部。 */
   tabs?: readonly ReaderDockTab[];
+  /** 在「更多」里：一行一个、写名字；点了收起来。 */
+  close?: () => void;
 }): ReactElement {
   const ctx = useReaderContext();
   const { active } = props;
@@ -76,18 +79,19 @@ export function ReaderPanelToggles(props: Pick<ReaderAssistantDockProps, "active
         const disabled = needsJob && sourceOnly;
         const name = open ? `收起${label}` : `打开${label}`;
         return (
-          <button
+          <ReaderBarItem
             key={id}
-            type="button"
+            name={props.close ? label : undefined}
+            note={disabled ? "需打开任务阅读" : undefined}
             className="reader-panel-toggle"
             aria-label={name}
             aria-pressed={open}
             title={disabled ? `${label} 需打开任务阅读` : label}
             disabled={disabled}
-            onClick={() => (open ? onClose() : onSelect(id))}
+            onClick={() => { if (open) onClose(); else onSelect(id); props.close?.(); }}
           >
             <Icon className="reader-close-home-icon" {...BAR_ICON} aria-hidden />
-          </button>
+          </ReaderBarItem>
         );
       })}
     </>

@@ -2,6 +2,19 @@ import { type ReactElement, type ReactNode } from "react";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
 export type ReaderWorkspaceView = "reading" | "compare" | "markdown" | "ai";
 export type ReaderWorkspaceMode = "source" | "compare" | "translated";
+export declare const READER_WORKSPACES: readonly [{
+    readonly id: "source";
+    readonly label: "原文";
+    readonly Icon: import("@retainpdf/icons").Icon;
+}, {
+    readonly id: "compare";
+    readonly label: "对照";
+    readonly Icon: import("@retainpdf/icons").Icon;
+}, {
+    readonly id: "translated";
+    readonly label: "译文";
+    readonly Icon: import("@retainpdf/icons").Icon;
+}];
 export type ReaderWorkspaceTabsProps = {
     mode: ReaderWorkspaceMode;
     documentReady: boolean;
@@ -37,5 +50,7 @@ export declare function isReaderWorkspaceDisabled(input: {
     sourceViewOnly: boolean;
     liveTranslationAvailable: boolean;
 }): boolean;
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderLine）。 */
+export declare function ReaderLiveStrip({ liveTranslation, completion }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null;
 export declare function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactElement;
 //# sourceMappingURL=ReaderWorkspaceTabs.d.ts.map
