@@ -19,6 +19,8 @@ export function noteFailure(status: number, payload: any): Error {
       ? "钉的那版译文不是这本书的，换到原文上再存"
       : status === 404
         ? "这条笔记不在了（可能在别处删了），刷新一下"
+        : status === 400 && /unknown field `important`/.test(JSON.stringify(payload ?? ""))
+          ? "后端版本太旧，还标不了重点，更新或重启一下后端"
         : `${(typeof payload?.message === "string" && payload.message) || (typeof payload?.error?.message === "string" && payload.error.message) || "笔记没存成，请稍后重试"}(${status})`;
   return Object.assign(new Error(message), { status });
 }
@@ -27,8 +29,8 @@ const options = { onError: noteFailure };
 
 export const readerNotesPort: ReaderNotesPort = {
   list: async (documentId) => ((await listReaderNotes(API_PREFIX, { document_id: documentId }, options)).notes || []).map(fromNoteRecord),
-  create: async ({ documentId, anchor, body, source }) =>
-    fromNoteRecord(await createReaderNote(API_PREFIX, { document_id: documentId, body: createNoteBody({ anchor, body, source }) }, options)),
+  create: async ({ documentId, anchor, body, source, important }) =>
+    fromNoteRecord(await createReaderNote(API_PREFIX, { document_id: documentId, body: createNoteBody({ anchor, body, source, important }) }, options)),
   update: async (documentId, noteId, patch) =>
     fromNoteRecord(await updateReaderNote(API_PREFIX, { document_id: documentId, note_id: noteId, body: patchNoteBody(patch) }, options)),
   remove: async (documentId, noteId) => {

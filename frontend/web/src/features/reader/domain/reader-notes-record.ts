@@ -18,6 +18,7 @@ export function fromNoteRecord(record: NoteRecord): ReaderNote {
       selectedText: record.selected_text || "",
     },
     body: record.body,
+    important: record.important === true,
     source: record.conversation_id && record.message_id ? { conversationId: record.conversation_id, messageId: record.message_id } : null,
     createdAt: record.created_at,
     updatedAt: record.updated_at,
@@ -36,17 +37,20 @@ export function anchorBody(anchor: ReaderNoteAnchor) {
   };
 }
 
-export function createNoteBody(input: { anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"] }): CreateNoteInput {
+export function createNoteBody(input: { anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"]; important?: boolean }): CreateNoteInput {
   return {
     ...anchorBody(input.anchor),
     body: input.body,
     ...(input.source ? { conversation_id: input.source.conversationId, message_id: input.source.messageId } : {}),
+    // 只在标了的时候带：旧后端不认这个字段，照旧能存。
+    ...(input.important ? { important: true } : {}),
   };
 }
 
-export function patchNoteBody(patch: { body?: string; anchor?: ReaderNoteAnchor }): PatchNoteInput {
+export function patchNoteBody(patch: { body?: string; anchor?: ReaderNoteAnchor; important?: boolean }): PatchNoteInput {
   return {
     ...(patch.anchor ? anchorBody(patch.anchor) : {}),
     ...(patch.body !== undefined ? { body: patch.body } : {}),
+    ...(patch.important !== undefined ? { important: patch.important } : {}),
   };
 }

@@ -22,6 +22,8 @@ export type ReaderAnnotation = {
   quote: string;
   /** 自己写的（Markdown）；只划了没写是空的。 */
   body: string;
+  /** 标成了重点：高亮带批注的记在高亮上（认成一条以前笔记自己标过的也算）。 */
+  important: boolean;
   highlight: ReaderHighlight | null;
   note: ReaderNote | null;
   favorite: ReaderFavorite | null;
@@ -62,20 +64,20 @@ export function buildAnnotations({ highlights, notes, favorites = [] }: {
     if (note) taken.add(note.id);
     return {
       key: `highlight:${highlight.id}`, kind: "highlight", page: highlight.page, pane: highlight.pane, y: highlight.rects[0]?.y ?? 0,
-      quote: compact(highlight.text), body: note?.body ?? "", highlight, note, favorite: null,
+      quote: compact(highlight.text), body: note?.body ?? "", important: highlight.important === true || note?.important === true, highlight, note, favorite: null,
     };
   });
   for (const note of notes) {
     if (taken.has(note.id)) continue;
     out.push({
       key: `note:${note.id}`, kind: "note", page: note.anchor.page, pane: note.anchor.pane, y: note.anchor.point?.y ?? 0,
-      quote: compact(note.anchor.selectedText), body: note.body, highlight: null, note, favorite: null,
+      quote: compact(note.anchor.selectedText), body: note.body, important: note.important === true, highlight: null, note, favorite: null,
     });
   }
   for (const favorite of favorites) {
     out.push({
       key: `favorite:${favorite.id}`, kind: "favorite", page: favorite.page, pane: favorite.pane, y: 0,
-      quote: compact(favorite.text), body: "", highlight: null, note: null, favorite,
+      quote: compact(favorite.text), body: "", important: false, highlight: null, note: null, favorite,
     });
   }
   const at = (entry: ReaderAnnotation) => entry.highlight?.createdAt || entry.note?.createdAt || entry.favorite?.createdAt || "";

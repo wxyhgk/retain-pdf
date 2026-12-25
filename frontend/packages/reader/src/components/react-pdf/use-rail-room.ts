@@ -19,7 +19,13 @@ export function isRailTight(gutter: number, pageWidth: number, railWidth: number
 
 /** changes：会让书页变宽变窄的东西（缩放、换模式）变了就再量。notes：这会儿页边写着旁注。 */
 export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string, notes = false): boolean {
+  return useRailGutter(rail, changes, notes).tight;
+}
+
+/** 同上，另外给出书页右边空着多宽（像素；「书本」里是 0）。 */
+export function useRailGutter(rail: RefObject<HTMLElement | null>, changes: string, notes = false): { tight: boolean; gutter: number } {
   const [tight, setTight] = useState(false);
+  const [gutter, setGutter] = useState(0);
   // 整个有多宽、离右边多远：只在没收起来的时候量得到，记着。
   const need = useRef(0);
   useLayoutEffect(() => {
@@ -31,12 +37,15 @@ export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string
       if (!host.hasAttribute("data-tight")) need.current = area.right - host.getBoundingClientRect().left;
       if (stage.querySelector(":scope > .reader-book")) {
         setTight(area.width <= BOOK_NARROW_PX);
+        setGutter(0);
         return;
       }
       // 最后三张里最靠右的：对照时右边那一栏排在后面，双页一行两张。
       const pages = [...stage.querySelectorAll(pageSlotSelector())].slice(-3).map((page) => page.getBoundingClientRect());
       const right = Math.max(...pages.map((page) => page.right));
-      if (pages.length) setTight(isRailTight(area.right - right, pages[0].width, need.current, notes));
+      if (!pages.length) return;
+      setTight(isRailTight(area.right - right, pages[0].width, need.current, notes));
+      setGutter(Math.max(0, Math.floor(area.right - right)));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -47,5 +56,5 @@ export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string
     for (const part of stage.querySelectorAll(`.${READER_GRID_CLASS}, .${READER_PDF_PANE_CLASS}`)) watch.observe(part);
     return () => watch.disconnect();
   }, [rail, changes, notes]);
-  return tight;
+  return { tight, gutter };
 }

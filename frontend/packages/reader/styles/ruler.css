@@ -1,5 +1,5 @@
 /* 全书的尺子（src/ruler/，2026-12-26）：书页区右边从上到下一条，长度固定，就是整本书。
- * 灰线越长那里记得越多，黑三角是现在读到的地方；停在哪一段，左边出那几页的笔记。只有划过的那个点是黄的。 */
+ * 灰线越长那里记得越多，黑三角是现在读到的地方；停在哪一段，左边出那几页的笔记。黄的只有两样：划过的那个点、标成重点的线。 */
 .reader-ruler {
   position: absolute;
   top: calc(var(--reader-float-bar-room, 56px) + 4px);
@@ -62,6 +62,39 @@
 .reader-ruler[data-open="find"] .reader-ruler-tick[data-near] {
   height: 3px;
   background: var(--ink);
+}
+
+/* 标成重点的：黄线，找东西时也不变黑。 */
+.reader-ruler .reader-ruler-tick[data-important],
+.reader-ruler[data-open="find"] .reader-ruler-tick[data-important] {
+  height: 3px;
+  background: rgb(255, 212, 0);
+}
+
+/* 重点的名字：没有底，写在尺子左边。 */
+.reader-ruler-name {
+  position: absolute;
+  right: calc(100% + 4px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 400;
+}
+
+.reader-ruler-name:hover,
+.reader-ruler-name:focus-visible {
+  background: none;
+  color: var(--ink);
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .reader-ruler-now {
@@ -190,6 +223,16 @@
   min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reader-ruler-entry .reader-ruler-page {
+  min-width: 20px;
+  text-align: right;
+}
+
+.reader-ruler-flag {
+  flex: none;
+  color: var(--ink);
 }
 
 .reader-ruler-mark {

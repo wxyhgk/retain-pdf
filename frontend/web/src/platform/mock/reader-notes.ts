@@ -18,10 +18,10 @@ function checkBody(body: string): string {
 
 export const mockReaderNotes: ReaderNotesPort = {
   list: async (documentId) => notes.filter((note) => note.documentId === documentId).map((note) => ({ ...note })),
-  create: async ({ documentId, anchor, body, source }) => {
+  create: async ({ documentId, anchor, body, source, important }) => {
     seq += 1;
     const at = now();
-    const note: ReaderNote = { id: `note-${seq}`, documentId, anchor: { ...anchor }, body: checkBody(body), source: source ?? null, createdAt: at, updatedAt: at };
+    const note: ReaderNote = { id: `note-${seq}`, documentId, anchor: { ...anchor }, body: checkBody(body), important: important ?? false, source: source ?? null, createdAt: at, updatedAt: at };
     notes.push(note);
     return { ...note };
   },
@@ -29,6 +29,7 @@ export const mockReaderNotes: ReaderNotesPort = {
     const note = notes.find((entry) => entry.id === noteId && entry.documentId === documentId);
     if (!note) throw new Error("没有这条笔记");
     if (patch.body !== undefined) note.body = checkBody(patch.body);
+    if (patch.important !== undefined) note.important = patch.important;
     if (patch.anchor) note.anchor = { ...patch.anchor };
     note.updatedAt = now();
     return { ...note };

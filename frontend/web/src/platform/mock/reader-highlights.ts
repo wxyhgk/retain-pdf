@@ -15,8 +15,14 @@ export const mockReaderHighlights: ReaderHighlightsPort = {
     if ([...text].length > 4000) throw new Error("一条高亮最多 4000 字");
     if (!input.rects.length || input.rects.length > 200) throw new Error("高亮的位置不对");
     seq += 1;
-    const highlight: ReaderHighlight = { ...input, text, id: `hl-${seq}`, createdAt: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
+    const highlight: ReaderHighlight = { ...input, important: input.important ?? false, text, id: `hl-${seq}`, createdAt: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
     store.set(documentId, [...(store.get(documentId) ?? []), highlight]);
+    return { ...highlight };
+  },
+  update: async (documentId, highlightId, { important }) => {
+    const highlight = (store.get(documentId) ?? []).find(({ id }) => id === highlightId);
+    if (!highlight) throw new Error("没有这条高亮");
+    highlight.important = important;
     return { ...highlight };
   },
   remove: async (documentId, highlightId) => {

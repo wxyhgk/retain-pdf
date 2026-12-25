@@ -5,7 +5,8 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 
 import { buildAnnotations, noteAnchorOfHighlight } from "../../../packages/reader/src/shared/content/reader-annotations.ts";
-import { findRulerEntries, groupByChapter, nextRecordedPage, rulerEntries, rulerSpot, rulerTicks, sectionAt, SPOT_MOST, spotEntries } from "../../../packages/reader/src/shared/content/reader-ruler.ts";
+import { findRulerEntries, groupByChapter, nextRecordedPage, rulerEntries, rulerNames, rulerSpot, rulerTicks, sectionAt, SPOT_MOST, spotEntries } from "../../../packages/reader/src/shared/content/reader-ruler.ts";
+import { marginSpace, namesRoom } from "../../../packages/reader/src/margin/margin-place.ts";
 import { addReaderCopy, announceReaderCopy, COPIES_MOST, readReaderCopies } from "../../../packages/reader/src/shared/state/reader-copies.ts";
 import { installReaderDom } from "../helpers/dom.mjs";
 
@@ -28,7 +29,7 @@ test("尺子不随笔记变长：记得再多，线也只落在这么高里；�
   const ticks = rulerTicks(many, 300, 420);
   assert.ok(ticks.length <= 60 && ticks.every(({ row }) => row >= 0 && row < 60));
   assert.equal(Math.max(...ticks.map(({ weight }) => weight)), 1);
-  assert.deepEqual(rulerTicks(entriesOf({ notes: [note("n", { page: 300 }, "x")] }), 300, 420), [{ row: 59, weight: 0.25 }]);
+  assert.deepEqual(rulerTicks(entriesOf({ notes: [note("n", { page: 300 }, "x")] }), 300, 420), [{ row: 59, weight: 0.25, important: false }]);
   assert.deepEqual(rulerTicks(many, 300, 0), []);
 });
 
@@ -60,6 +61,33 @@ test("找笔记：几个词都要有，写了字的连书上那段一起搜；�
   assert.deepEqual(groupByChapter(list, []).map(({ title }) => title), [""]);
 });
 
+const flagged = (entry) => ({ ...entry, important: true });
+
+test("重点：画黄线、一直写着名字；挨得太近的合成一个记个数，标得再多名字也不叠；卡片里先留它", () => {
+  const list = entriesOf({ highlights: [flagged(highlight("a", 100, "交换作用")), highlight("b", 100, "普通的")], notes: [flagged(note("n", { page: 101 }, "写的")), flagged(note("m", { page: 200 }, "远的"))] });
+  assert.deepEqual(rulerNames(list, 300, 420).map(({ entry, row, more }) => [entry.title, row, more]), [["交换作用", 19, 1], ["远的", 39, 0]]);
+  assert.deepEqual(rulerTicks(list, 300, 420).map(({ row, important }) => [row, important]), [[19, true], [20, true], [39, true]]);
+  const all = entriesOf({ notes: Array.from({ length: 300 }, (_, index) => flagged(note(`n${index}`, { page: index + 1 }, "x"))) });
+  assert.ok(rulerNames(all, 300, 420).length <= 420 / 20);
+  assert.deepEqual(rulerNames(all, 300, 0), []);
+  assert.deepEqual(findRulerEntries(list, "important", "").map(({ title }) => title), ["交换作用", "写的", "远的"]);
+  const crowded = entriesOf({ highlights: [flagged(highlight("z", 5, "重点的", 0.9))], notes: Array.from({ length: 8 }, (_, index) => note(`n${index}`, { page: 5 }, `写${index}`)) });
+  assert.equal(spotEntries(crowded, { from: 5, to: 5 }).shown.at(-1).title, "重点的");
+});
+
+test("名字写在页边放得下的地方：旁注先占，让得出来才让；放不下就只有黄线", () => {
+  assert.equal(namesRoom(332, false), 150);
+  assert.equal(namesRoom(120, false), 0);
+  assert.equal(namesRoom(332, true), 0, "旁注已经把页边占满了");
+  assert.equal(marginSpace(332, "right", true).width, marginSpace(332).width, "让不出来就照旧");
+  for (let blank = 0; blank <= 900; blank += 1) {
+    const names = namesRoom(blank, true);
+    const margin = marginSpace(blank, "right", names > 0);
+    assert.equal(margin.room, marginSpace(blank).room, `${blank}：为了写名字把旁注挤没了`);
+    if (names) assert.ok(margin.width + names + 44 <= blank, `${blank}：名字和旁注叠在一起`);
+  }
+});
+
 test("最近复制：同一段再复制挪到最前，超过上限丢最早的，坏数据当没有", () => {
   const kept = new Map();
   const storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
@@ -85,7 +113,7 @@ async function withRuler(run) {
   const { getReaderAdapters, setReaderAdapters } = await import("../../../packages/reader/src/adapters.ts");
   const before = getReaderAdapters();
   const a = highlight("a", 40, "每个电子只感受到平均作用");
-  const highlights = { list: async () => [a, highlight("b", 90, "相关能量")], create: async (input) => input, remove: async () => {} };
+  const highlights = { list: async () => [a, flagged(highlight("b", 90, "相关能量"))], create: async (input) => input, remove: async () => {} };
   const notes = { list: async () => [note("n", { page: 41 }, "符号不一样")], create: async (input) => input, update: async () => ({}), remove: async () => {} };
   const host = document.createElement("div");
   host.innerHTML = '<div class="reader-stage"><div id="shell"></div></div><div id="app"></div>';
@@ -140,6 +168,8 @@ test("真挂上：鼠标停住出那几页的，点一条切到那一栏跳过�
     const word = (label) => [...host.querySelectorAll(".reader-ruler-filter")].find((button) => button.textContent === label);
     assert.equal(host.querySelectorAll(".reader-ruler-row").length, 3);
     assert.equal(track.querySelectorAll(".reader-ruler-tick").length, all, "还没找，照旧整本");
+    await act(async () => word("重点").click());
+    assert.deepEqual([...track.querySelectorAll(".reader-ruler-tick")].map((tick) => tick.dataset.important), ["true"]);
     await act(async () => word("批注").click());
     assert.equal(track.querySelectorAll(".reader-ruler-tick").length, 1);
     await act(async () => announceReaderCopy({ text: "复制的一段", page: 7, pane: "source" }));

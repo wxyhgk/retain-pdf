@@ -33,7 +33,7 @@ export function ReaderAnnotationsPanel(props: PanelProps): ReactElement {
 function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
   const { title, versionId, visibleMode, currentPage } = useReaderApi();
   const jump = useAnnotationJump();
-  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge, top } = useReaderAnnotations();
+  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, setImportant, remove, bridge, top } = useReaderAnnotations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReaderAnnotationFilter>("all");
   const [copied, setCopied] = useState(false);
@@ -60,6 +60,7 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
     point(entry.key, "list");
   }, [jumpTo, point]);
   const onRemove = useCallback((entry: ReaderAnnotation) => void remove(entry).catch(() => {}), [remove]);
+  const onImportant = useCallback((entry: ReaderAnnotation) => void setImportant(entry, !entry.important), [setImportant]);
   const { create } = notes;
   const jot = useCallback(async (page: number, body: string) => {
     const pane = visibleMode === "translated" ? "translated" : "source";
@@ -111,6 +112,7 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
             setEditing={setEditing}
             saver={saver}
             notesReady={notes.load.status === "ready"}
+            onImportant={onImportant}
             onRemove={onRemove}
             onJump={onJump}
             bridge={bridge}

@@ -24,5 +24,5 @@ export async function fetchReaderMetadata(jobId: string, apiPrefix?: string): Pr
   );
 }
 
-// 阅读页选中高亮（契约 reader-highlights.v1，2026-12-03）：按书列、划、删（删是进回收站）；一本书最多 5000 条（409 highlight_limit）。
-export { createReaderHighlight, deleteReaderHighlight, listReaderHighlights } from "./generated/reader-highlights.js";
+// 阅读页选中高亮（契约 reader-highlights.v1，2026-12-03）：按书列、划、标重点、删（删是进回收站）；一本书最多 5000 条（409 highlight_limit）。
+export { createReaderHighlight, deleteReaderHighlight, listReaderHighlights, updateReaderHighlight } from "./generated/reader-highlights.js";

@@ -21,12 +21,12 @@ const BETWEEN = 8;
 const WIRE = { start: -12, lane: 4, end: 21 };
 const NONE = marginSpace(0);
 
-function useMarginSpace(host: RefObject<HTMLElement | null>, width: number): MarginSpace {
+function useMarginSpace(host: RefObject<HTMLElement | null>, width: number, names: boolean): MarginSpace {
   const [space, setSpace] = useState(NONE);
   useLayoutEffect(() => {
     const slot = host.current?.parentElement ?? null;
     const measure = () => setSpace((current) => {
-      const next = measureMargin(slot);
+      const next = measureMargin(slot, names);
       return next.room === current.room && next.side === current.side && next.width === current.width ? current : next;
     });
     measure();
@@ -36,7 +36,7 @@ function useMarginSpace(host: RefObject<HTMLElement | null>, width: number): Mar
     const observer = new ResizeObserver(() => flushSync(measure));
     observer.observe(pane);
     return () => observer.disconnect();
-  }, [host, width]);
+  }, [host, width, names]);
   return space;
 }
 
@@ -121,9 +121,15 @@ function useLineTap(host: RefObject<HTMLElement | null>, on: boolean, entries: r
   }, [host, on]);
 }
 
-export function MarginNotes({ entries, height, width }: { entries: readonly ReaderMarginEntry[]; width: number; height: number }): ReactElement {
+export function MarginNotes({ entries, height, width, names = false }: {
+  entries: readonly ReaderMarginEntry[];
+  width: number;
+  height: number;
+  /** 右边尺子旁边写着重点的名字：让出一条。 */
+  names?: boolean;
+}): ReactElement {
   const host = useRef<HTMLDivElement | null>(null);
-  const { room, side, width: wide } = useMarginSpace(host, width);
+  const { room, side, width: wide } = useMarginSpace(host, width, names);
   const open = entries.find((entry) => entry.open) ?? null;
   const spread = room === "wide" ? open?.key ?? null : null;
   const [body, tall] = useHeight(spread);
@@ -216,11 +222,12 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
 export function marginLayer(contributions: ReaderContributions, single: boolean): ReaderPageLayer[] {
   const all = contributions.flatMap(({ contribution }) => contribution.margin ?? []);
   if (!all.length) return [];
+  const names = contributions.some(({ contribution }) => contribution.rulerNames);
   return [{
     id: "margin",
     render: ({ page, pane, width, height }) => {
       const here = marginOnPage(all, page, pane, single);
-      return here.length ? <MarginNotes entries={here} width={width} height={height} /> : null;
+      return here.length ? <MarginNotes entries={here} width={width} height={height} names={names} /> : null;
     },
   }];
 }

@@ -179,6 +179,8 @@ export type ReaderNote = {
   documentId: string;
   anchor: ReaderNoteAnchor;
   body: string;
+  /** 用户标成了重点。 */
+  important: boolean;
   source?: { conversationId: string; messageId: string } | null;
   createdAt: string;
   updatedAt: string;
@@ -187,8 +189,8 @@ export type ReaderNote = {
 /** 笔记存库（后端接口到了以前，网页只有演示模式给）。 */
 export type ReaderNotesPort = {
   list: (documentId: string) => Promise<ReaderNote[]>;
-  create: (input: { documentId: string; anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"] }) => Promise<ReaderNote>;
-  update: (documentId: string, noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor }) => Promise<ReaderNote>;
+  create: (input: { documentId: string; anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"]; important?: boolean }) => Promise<ReaderNote>;
+  update: (documentId: string, noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor; important?: boolean }) => Promise<ReaderNote>;
   /** 删掉（后端是进回收站）。 */
   remove: (documentId: string, noteId: string) => Promise<void>;
 };
