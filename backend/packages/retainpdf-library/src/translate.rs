@@ -158,6 +158,8 @@ fn submit_segments(
     ordered.sort_by_key(|(segment, _)| !matches!(segment, SegmentPlan::FreshOcr { .. }));
     for (segment, segment_request) in &ordered {
         match segment {
+            // 走「RetainPDF 订阅」的不用给 OCR 设置：建任务时换成中转的
+            SegmentPlan::FreshOcr { .. } if segment_request.translation.subscription => {}
             SegmentPlan::FreshOcr { first, last } => {
                 validate_provider_credentials(segment_request)
                     .and_then(|()| validate_ocr_credential_reference(segment_request, deps.data_root))

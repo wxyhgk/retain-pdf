@@ -45,8 +45,8 @@ impl SubscriptionOrderMode {
     }
 }
 
-/// 任务成功时怎么结：新任务按选中的页（用户定的「成功就按选中的页扣」）；原地续跑、精修按这次实际用量（页已经在上一次
-/// 结过一部分，再按全书的页扣就重了）。
+/// 任务成功时怎么结：新的翻译任务按选中的页（用户定的「成功就按选中的页扣」）；原地续跑、精修按这次实际用量（页已经在上一次
+/// 结过一部分，再按全书的页扣就重了）；只做 OCR 的也按用量，即中转看到的 OCR 页数（本机缓存里有的页不扣）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SubscriptionSettleRule {
