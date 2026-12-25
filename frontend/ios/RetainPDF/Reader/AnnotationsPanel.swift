@@ -32,7 +32,7 @@ struct AnnotationsPanel: View {
                     Section {
                         ForEach(group.items) { entry in row(entry).listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)) }
                     } header: {
-                        Text("第 \(group.page) 页").listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        Text(verbatim: "第 \(group.page) 页").listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     }
                 }
             }

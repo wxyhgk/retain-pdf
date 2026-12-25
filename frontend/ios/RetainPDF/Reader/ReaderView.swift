@@ -59,9 +59,11 @@ private struct ReaderScreen: View {
                 Button("批注", systemImage: "highlighter") { listing.toggle() }
             }
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("\(model.page) / \(model.pageCount)") {
+                Button {
                     pageText = ""
                     asking = true
+                } label: {
+                    Text(verbatim: "\(model.page) / \(model.pageCount)")
                 }
                 .monospacedDigit()
                 .accessibilityIdentifier("page")
@@ -84,7 +86,7 @@ private struct ReaderScreen: View {
         }
         .onChange(of: wide, initial: true) { _, wide in model.wide = wide }
         .alert("到第几页", isPresented: $asking) {
-            TextField("1–\(model.pageCount)", text: $pageText).keyboardType(.numberPad)
+            TextField(String("1–\(model.pageCount)"), text: $pageText).keyboardType(.numberPad)
             Button("取消", role: .cancel) {}
             Button("去") {
                 if let page = Int(pageText) { model.go(to: LocalShelf.Position(page: min(max(page, 1), max(model.pageCount, 1)), y: 0)) }

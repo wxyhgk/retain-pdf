@@ -121,7 +121,12 @@ public struct APIClient: Sendable {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var hash = SHA256()
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { hash.update(data: chunk) }
+        // 读一块放一块：不放的话几百兆的书会整个堆在内存里。
+        while try autoreleasepool(invoking: {
+            guard let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty else { return false }
+            hash.update(data: chunk)
+            return true
+        }) {}
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
@@ -204,7 +209,11 @@ public struct APIClient: Sendable {
         try output.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safe)\"\r\nContent-Type: application/pdf\r\n\r\n".utf8))
         let input = try FileHandle(forReadingFrom: file)
         defer { try? input.close() }
-        while let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty { try output.write(contentsOf: chunk) }
+        while try autoreleasepool(invoking: {
+            guard let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty else { return false }
+            try output.write(contentsOf: chunk)
+            return true
+        }) {}
         try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
     }
 

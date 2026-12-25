@@ -14,6 +14,16 @@ final class PaneDocument {
         self.versionID = versionID
     }
 
+    /// 缩放按多数页的宽度算：书里夹着一张特别宽的折页时，按最宽的算整本会缩成一条。隔着取几十页看中间那个数，几千页的书也不慢。
+    private(set) lazy var typicalWidth: CGFloat = {
+        let count = document.pageCount
+        let widths = stride(from: 0, to: count, by: max(count / 40, 1)).compactMap { document.page(at: $0) }.map { page in
+            let box = page.bounds(for: .cropBox)
+            return page.rotation % 180 == 0 ? box.width : box.height
+        }.sorted()
+        return widths.isEmpty ? 0 : widths[widths.count / 2]
+    }()
+
     static func geometry(_ page: PDFPage) -> PageGeometry { PageGeometry(cropBox: page.bounds(for: .cropBox), rotation: page.rotation) }
 
     func page(_ number: Int) -> PDFPage? {
@@ -32,12 +42,7 @@ final class PaneDocument {
             let rects = highlight.rects.map { geometry.page($0) }
             guard var bounds = rects.first else { continue }
             for rect in rects { bounds = bounds.union(rect) }
-            let mark = PDFAnnotation(bounds: bounds, forType: .highlight, withProperties: nil)
-            mark.color = UIColor(red: 1, green: 0.84, blue: 0.2, alpha: 0.55)
-            mark.quadrilateralPoints = rects.flatMap { rect in
-                [CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY)]
-                    .map { NSValue(cgPoint: CGPoint(x: $0.x - bounds.minX, y: $0.y - bounds.minY)) }
-            }
+            let mark = HighlightMark(bounds: bounds, rects: rects)
             page.addAnnotation(mark)
             drawn[highlight.id] = (highlight, mark, page)
         }
@@ -51,6 +56,28 @@ final class PaneDocument {
                 point.x >= $0.x - slack && point.x <= $0.x + $0.w + slack && point.y >= $0.y - slack && point.y <= $0.y + $0.h + slack
             }
         }.max { $0.createdAt < $1.createdAt }
+    }
+}
+
+/// 自己画的高亮。不用系统的高亮批注：PDFKit 会给它弹自己的菜单（高亮标记、移除），和我们的抢，改了也存不下来。
+nonisolated final class HighlightMark: PDFAnnotation {
+    private let rects: [CGRect]
+
+    init(bounds: CGRect, rects: [CGRect]) {
+        self.rects = rects
+        super.init(bounds: bounds, forType: PDFAnnotationSubtype(rawValue: "/RetainHighlight"), withProperties: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// 系统在后台线程上画页面。坐标要自己换算：裁过边、转过的页，不换算会画到别处。
+    override func draw(with box: PDFDisplayBox, in context: CGContext) {
+        context.saveGState()
+        page?.transform(context, for: box)
+        context.setBlendMode(.multiply)
+        context.setFillColor(CGColor(red: 1, green: 0.84, blue: 0.2, alpha: 0.55))
+        context.fill(rects)
+        context.restoreGState()
     }
 }
 
@@ -71,6 +98,11 @@ final class ReaderPDFView: PDFView, UIEditMenuInteractionDelegate {
     var onHighlight: ((HighlightAction, Highlight) -> Void)?
     /// 屏幕上沿对着哪；第二个参数是不是手指推的（不是的话别去带另一栏）。
     var onMove: ((LocalShelf.Position, Bool) -> Void)?
+    /// 到底了：最后一页比屏幕矮时顶不到上沿，页码要写最后一页。
+    var atEnd: Bool {
+        guard let scroller else { return false }
+        return scroller.contentOffset.y + scroller.bounds.height - scroller.adjustedContentInset.bottom >= scroller.contentSize.height - 2
+    }
     var place = LocalShelf.Position(page: 1, y: 0)
 
     private var watching: NSKeyValueObservation?
@@ -130,13 +162,19 @@ final class ReaderPDFView: PDFView, UIEditMenuInteractionDelegate {
             waiting = false
             laidOut = bounds.size
             layoutDocumentView()
-            let fit = scaleFactorForSizeToFit
-            if fit > 0 {
-                minScaleFactor = fit
+            let widest = scaleFactorForSizeToFit
+            if widest > 0 {
+                let across = (content?.typicalWidth ?? 0) * (displayMode == .twoUpContinuous ? 2 : 1)
+                // 只在有特别宽的页时放大；差一点点的照系统的来，免得左右能晃。
+                let fit = across > 0 && widest * across < bounds.width * 0.85 ? bounds.width / across * 0.98 : widest
+                minScaleFactor = widest
                 maxScaleFactor = fit * 6
                 scaleFactor = fit
             }
             layoutIfNeeded()
+            if let scroller, scroller.contentSize.width > scroller.bounds.width {
+                scroller.contentOffset.x = (scroller.contentSize.width - scroller.bounds.width) / 2
+            }
             go(to: place)
             steady = true
             onMove?(place, false)

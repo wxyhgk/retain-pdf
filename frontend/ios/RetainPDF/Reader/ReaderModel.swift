@@ -109,7 +109,8 @@ final class ReaderModel {
         // 对照时另一栏是跟着动的，它报的位置不算。
         guard byHand || shown != .compare || view.pane == .source else { return }
         self.position = position
-        if page != position.page { page = position.page }
+        let number = view.atEnd ? pageCount : position.page
+        if page != number { page = number }
         if byHand, shown == .compare { for (pane, other) in views where pane != view.pane { other.view?.go(to: position) } }
         remember()
     }
