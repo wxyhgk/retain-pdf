@@ -97,6 +97,7 @@ import XCTest
         shot("按页记的")
     }
 
+    /// iOS 18.3 的平板模拟器上，切回来时测试工具自己有时会崩（栈顶是 XCTAutomationSupport 的 runtime_issue_os_log_fault_callback），重跑就行。
     func test4_切到后台再回来_写的字还在() {
         app.buttons["批注"].firstMatch.tap()
         app.buttons["在这一页记一条"].tap()
@@ -104,16 +105,19 @@ import XCTest
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         let text = "half \(Int.random(in: 1000...9999))"
         note.typeText(text)
-        XCUIDevice.shared.press(.home)
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
         sleep(3)
         app.activate()
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertEqual(note.value as? String, text)
+        note.tap() // 平板上那张会重建，光标没了；点回去落在哪不一定，所以下面不管先后。
         note.typeText(" done")
         app.buttons["完成"].tap()
         if !app.buttons["在这一页记一条"].waitForExistence(timeout: 2) { app.buttons["批注"].firstMatch.tap() }
-        XCTAssertTrue(row(text + " done").waitForExistence(timeout: 5))
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "annotation").containing(NSPredicate(format: "label CONTAINS %@", text)).count, 1, "中途存过的和最后存的是同一条")
+        XCTAssertTrue(row(text).waitForExistence(timeout: 5))
+        let saved = app.descendants(matching: .any).matching(identifier: "annotation").containing(NSPredicate(format: "label CONTAINS %@", text))
+        XCTAssertEqual(saved.count, 1, "中途存过的和最后存的是同一条")
+        XCTAssertTrue(saved.firstMatch.label.contains("done"), "回来以后写的也要在")
     }
 
     func test5_横屏对照_转回来_双页() {

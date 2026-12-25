@@ -39,7 +39,7 @@ final class ReaderModel {
     var mode: Mode { didSet { remember() } }
     var wide = true
     var shown: Mode { mode == .compare && !wide ? .translated : mode }
-    var writing: NoteDraft?
+    var writing: Writing?
     private(set) var page: Int
     @ObservationIgnored private(set) var position: LocalShelf.Position
     @ObservationIgnored private var views: [Pane: Weak] = [:]
@@ -170,9 +170,9 @@ final class ReaderModel {
         changed()
     }
 
-    func write(_ entry: Annotation) { writing = NoteDraft(entry, in: notes) }
+    func write(_ entry: Annotation) { writing = Writing(NoteDraft(entry, in: notes)) }
 
-    func jotHere() { writing = NoteDraft(pane: shown.panes[0], page: page, versionID: versionID) }
+    func jotHere() { writing = Writing(NoteDraft(pane: shown.panes[0], page: page, versionID: versionID)) }
 
     func changed() { app.sync(notes) }
 

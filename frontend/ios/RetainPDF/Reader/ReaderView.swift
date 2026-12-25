@@ -78,7 +78,7 @@ private struct ReaderScreen: View {
         .sheet(isPresented: Binding { listing && width != .regular } set: { listing = $0 }) {
             AnnotationsPanel(model: model) { listing = false }.presentationDetents([.medium, .large])
         }
-        .sheet(item: $model.writing) { NoteEditor(model: model, draft: $0) }
+        .sheet(item: $model.writing) { NoteEditor(model: model, writing: $0) }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let unsaved = model.notes.unsaved {
                 Text(unsaved).font(.footnote).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(.bar)

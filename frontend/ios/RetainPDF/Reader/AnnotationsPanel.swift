@@ -109,26 +109,32 @@ struct AnnotationsPanel: View {
     }
 }
 
+/// 正在写的一条。放在 `ReaderModel` 上，不放在写字的那张里：平板退到后台时系统会把那张重建（iOS 18.3 实测），放在里面字就清空了。
+@Observable final class Writing: Identifiable {
+    var draft: NoteDraft
+    var text: String
+
+    init(_ draft: NoteDraft) {
+        self.draft = draft
+        text = draft.original
+    }
+}
+
 /// 写一条。切到别的 App 就先存一次，系统把 App 收掉也不丢字；点「取消」恢复原样。
 struct NoteEditor: View {
     let model: ReaderModel
-    @State private var draft: NoteDraft
-    @State private var text: String
+    @Bindable var writing: Writing
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @FocusState private var focused: Bool
 
-    init(model: ReaderModel, draft: NoteDraft) {
-        self.model = model
-        _draft = State(initialValue: draft)
-        _text = State(initialValue: draft.original)
-    }
+    private var draft: NoteDraft { writing.draft }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 if !draft.quote.isEmpty { Text(draft.quote).font(.callout).foregroundStyle(.secondary).lineLimit(3) }
-                TextEditor(text: $text).focused($focused).scrollContentBackground(.hidden).accessibilityIdentifier("note")
+                TextEditor(text: $writing.text).focused($focused).scrollContentBackground(.hidden).accessibilityIdentifier("note")
             }
             .padding()
             .navigationTitle(draft.quote.isEmpty ? "第 \(draft.page) 页" : "批注")
@@ -136,14 +142,14 @@ struct NoteEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") {
-                        model.notes.cancel(&draft)
+                        model.notes.cancel(&writing.draft)
                         model.changed()
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
-                        model.notes.save(text, in: &draft, final: true)
+                        model.notes.save(writing.text, in: &writing.draft, final: true)
                         model.changed()
                         dismiss()
                     }
@@ -151,11 +157,11 @@ struct NoteEditor: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .interactiveDismissDisabled(text != draft.original)
+        .interactiveDismissDisabled(writing.text != draft.original)
         .onAppear { focused = true }
         .onChange(of: phase) { _, phase in
             guard phase != .active else { return }
-            model.notes.save(text, in: &draft, final: false)
+            model.notes.save(writing.text, in: &writing.draft, final: false)
             model.changed()
         }
     }
