@@ -12,6 +12,16 @@ class TranslationPolicyHint:
     style_hint: str
 
 
+def append_style_hint(existing: object, hint: str) -> str:
+    """把一条写法提示接在已有的后面，同样的行只留一份。
+
+    续跑从断点读回来的块已经带着上一次加的提示。再加一遍，提示词和缓存键都会变：
+    译好的标题对不上缓存，要重新问模型，走订阅时原本免费的重新翻译也会照整篇扣。
+    按行去重，以前的断点里已经写重复的也一起变回一份。
+    """
+    return "\n".join(dict.fromkeys(f"{existing or ''}\n{hint}".strip().splitlines()))
+
+
 def apply_policy_hints(payload: list[dict], hints: list[TranslationPolicyHint]) -> int:
     if not hints:
         return 0
@@ -24,8 +34,7 @@ def apply_policy_hints(payload: list[dict], hints: list[TranslationPolicyHint]) 
         if hint is None:
             continue
 
-        existing = str(item.get("translation_style_hint", "") or "").strip()
-        item["translation_style_hint"] = f"{existing}\n{hint.style_hint}".strip() if existing else hint.style_hint
+        item["translation_style_hint"] = append_style_hint(item.get("translation_style_hint"), hint.style_hint)
         item["translation_structure_kind"] = hint.structure_kind
 
         metadata = dict(item.get("metadata", {}) or {})
@@ -36,4 +45,4 @@ def apply_policy_hints(payload: list[dict], hints: list[TranslationPolicyHint]) 
     return applied
 
 
-__all__ = ["TranslationPolicyHint", "apply_policy_hints"]
+__all__ = ["TranslationPolicyHint", "append_style_hint", "apply_policy_hints"]
