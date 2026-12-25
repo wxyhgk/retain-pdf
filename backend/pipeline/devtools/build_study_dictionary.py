@@ -1,4 +1,4 @@
-"""从 ECDICT 生成学习版（英语学习）用的词库 ``retainpdf_pipeline/study/data/words.tsv.xz``。
+"""从 ECDICT 生成学习版（英语学习）用的词库 ``retainpdf_pipeline/study/lexicon/words.tsv.xz``。
 
 ECDICT：https://github.com/skywind3000/ECDICT ，MIT 许可，``ecdict.csv`` 约 66 MB，不进仓库；这里只留用得上的：
 
@@ -19,7 +19,7 @@ import lzma
 import re
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[1] / "retainpdf_pipeline" / "study" / "data" / "words.tsv.xz"
+OUTPUT = Path(__file__).resolve().parents[1] / "retainpdf_pipeline" / "study" / "lexicon" / "words.tsv.xz"
 MAX_SENSE_CHARS = 8
 _NOISE = re.compile(r"\[[^\]]*\]|\([^)]*\)|（[^）]*）|【[^】]*】|<[^>]*>|\b[a-z]+\.")
 _SPLIT = re.compile(r"[,;，；、\s:：/]+")

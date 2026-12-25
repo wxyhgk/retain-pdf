@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "words.tsv.xz"
+DATA_PATH = Path(__file__).resolve().parent / "lexicon" / "words.tsv.xz"
 
 #: 难度，从低到高。选了某一档，就用这一档和更难的词。
 LEVELS = ("cet4", "cet6", "ielts")

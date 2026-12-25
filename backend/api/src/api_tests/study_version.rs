@@ -103,6 +103,10 @@ async fn a_study_version_is_its_own_version_and_changes_nothing_else() {
     assert_eq!((status, &body["error"]["details"]["reason"]), (StatusCode::CONFLICT, &json!("study_version_running")), "{body}");
 
     finish(&state, &job_id);
+    // 建任务的时间只到秒：把第一次挪早，下面第二次生成才分得出先后
+    let mut first = state.db.get_job(&job_id).unwrap();
+    first.created_at = "2026-11-02T00:00:00Z".to_string();
+    state.db.save_job(&first).unwrap();
     // 自动模式、书卡、有没有新版本、覆盖统计：都和没有学习版一样
     assert_eq!(ok(&app, "GET", &reading_uri, json!({})).await["job_id"], "job-book");
     assert_eq!(ok(&app, "GET", &format!("/api/v1/documents/{document_id}"), json!({})).await["active_job_id"], "job-book");
