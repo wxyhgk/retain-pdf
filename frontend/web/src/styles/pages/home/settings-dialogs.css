@@ -1,70 +1,12 @@
-/* 凭据 / 开发者 / 术语表三个对话框共用的外壳与表单（desktop-shell 覆盖、对话框头、开发者面板）。
+/* 弹窗里「标题 + 一句说明」的头（现在只有术语表弹窗在用）。
  * 不属于某一个组件，所以留在 styles 下的共享层。 */
-
-/* desktop-shell/body 基准在 dialog-shell.css；此处仅凭据/开发者对话框覆盖 */
-#browser-credentials-dialog .desktop-shell {
-  min-height: 0;
-  max-height: min(580px, calc(100vh - 20px));
-  max-height: min(580px, calc(100dvh - 20px));
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-#developer-dialog .desktop-shell {
-  overflow: visible;
-}
-
-#developer-dialog .desktop-body {
-  overflow: visible;
-}
-
-#browser-credentials-dialog .desktop-body {
-  gap: 6px;
-  padding: 9px 10px 10px;
-  min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
-
-@utility developer-panels {
-  #developer-dialog & {
-    overflow: visible;
-  }
-  min-height: 220px;
-}
-
-@utility developer-panel {
-  #developer-dialog & {
-    overflow: visible;
-  }
-
-  &:not(.is-active) {
-    display: none;
-  }
-}
-
-@utility compact-card {
-  #developer-dialog & {
-    overflow: visible;
-  }
-  gap: 9px;
-  padding: 12px;
-  border-radius: var(--detail-card-radius, var(--shape-radius-surface, 16px));
-}
-
-#browser-credentials-dialog .desktop-head {
-  min-height: 36px;
-  padding: 7px 10px;
-}
-
-.glossary-manager-dialog .desktop-head {
-  padding: 12px 16px;
-}
 
 @utility credential-dialog-head {
   & h2 {
-    font-size: 0.84rem;
+    font-size: var(--ui-text-lg, 16px);
     font-weight: 600;
     letter-spacing: -0.02em;
+    line-height: 1.2;
     color: var(--ink);
   }
 
@@ -73,79 +15,5 @@
     font-size: var(--ui-text-sm, 12px);
     line-height: 1.35;
     color: var(--muted);
-  }
-
-  .glossary-manager-dialog & h2 {
-    font-size: var(--ui-text-lg, 16px);
-    line-height: 1.2;
-  }
-}
-
-@utility credential-dialog-body {
-  gap: 10px;
-}
-
-@utility credential-dialog-note {
-  margin: 0;
-  font-size: var(--ui-text-sm, 12px);
-  line-height: 1.55;
-  color: var(--muted);
-}
-
-@layer components {
-  #developer-dialog {
-    width: min(520px, calc(100vw - 24px));
-    width: min(520px, calc(100dvw - 24px));
-  }
-
-  #developer-auth-dialog {
-    width: min(420px, calc(100vw - 24px));
-    width: min(420px, calc(100dvw - 24px));
-  }
-
-  #developer-auth-dialog label {
-    gap: 8px;
-    font-size: var(--ui-text-md, 13px);
-  }
-
-  #developer-auth-dialog input[type="password"] {
-    height: 42px;
-    min-height: 42px;
-    border-radius: var(--field-radius, var(--shape-radius-control, 16px));
-    padding: 0 14px;
-    font-size: var(--ui-text-base, 14px);
-  }
-
-  #developer-dialog label {
-    gap: 6px;
-    font-size: var(--ui-text-md, 13px);
-  }
-
-  #developer-dialog label > span {
-    font-weight: 550;
-  }
-
-  #developer-dialog input[type="text"],
-  #developer-dialog input[type="number"] {
-    height: 42px;
-    min-height: 42px;
-    border-radius: var(--field-radius, var(--shape-radius-control, 16px));
-    padding: 0 14px;
-    font-size: var(--ui-text-base, 14px);
-  }
-
-  #browser-credentials-dialog label {
-    gap: 3px;
-    font-size: var(--ui-text-xs, 11px);
-  }
-
-  #browser-credentials-dialog input[type="text"],
-  #browser-credentials-dialog input[type="password"],
-  #browser-credentials-dialog select {
-    height: 30px;
-    min-height: 30px;
-    border-radius: var(--field-radius, var(--shape-radius-control, 9px));
-    padding: 0 10px;
-    font-size: var(--ui-text-xs, 11px);
   }
 }

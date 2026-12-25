@@ -16,7 +16,7 @@
   grid-template-columns: auto 1fr;
   gap: 4px 10px;
   align-items: baseline;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-lg);
 }

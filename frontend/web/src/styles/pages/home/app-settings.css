@@ -34,7 +34,7 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
-  padding: 16px 11px;
+  padding: 16px 10px;
   border-right: var(--dialog-divider-width, var(--shape-edge-width, 1px)) solid var(--dialog-divider-color, var(--shape-edge-color, var(--line)));
   background: color-mix(in srgb, var(--bg) 72%, var(--paper));
 
@@ -55,7 +55,7 @@
   & button {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     min-height: 32px;
     padding: 0 10px;
     border: 0;
@@ -99,7 +99,7 @@
     background: var(--paper);
     box-shadow: var(
       --dialog-nav-active-shadow,
-      var(--shape-shadow-sm, inset 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--shadow-color) 6%, transparent))
+      var(--shape-shadow-sm, inset 0 0 0 1px var(--line), var(--ui-shadow-sm))
     );
   }
 }
@@ -116,14 +116,14 @@
 
 @utility app-settings-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 12px;
+  right: 12px;
   z-index: 2;
 }
 
 @utility app-settings-panel {
   /* 切区微升进场（hidden→显示重播动画，形成内容区过渡节奏） */
-  animation: dialog-body-in 220ms var(--ease-out) both;
+  animation: dialog-body-in var(--ui-motion-slow, 220ms) var(--ease-out) both;
 
   &[hidden] {
     display: none;
@@ -131,7 +131,7 @@
 }
 
 @utility app-settings-pane-head {
-  margin: 0 0 10px;
+  margin: 0 0 16px;
   padding-right: 40px; /* 给右上关闭钮让位 */
 
   & h3 {
@@ -142,6 +142,14 @@
     color: var(--ink);
     font-size: var(--ui-text-lg);
     font-weight: 700;
+  }
+
+  /* 这一栏是干什么的，一句话：比标题轻两档。 */
+  & p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: var(--ui-text-sm);
+    line-height: 1.6;
   }
 }
 
@@ -179,7 +187,7 @@
   }
 
   .app-settings-pane {
-    padding: 16px 14px 20px;
+    padding: 16px 16px 20px;
   }
 }
 
@@ -187,9 +195,9 @@
 @utility app-settings-launcher {
   display: grid;
   justify-items: start;
-  gap: 14px;
+  gap: 16px;
   max-width: 460px;
-  padding: 18px;
+  padding: 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 1px)) solid var(--detail-card-border-color, var(--shape-edge-color, var(--line)));
   border-radius: var(--detail-card-radius, var(--shape-radius-surface, var(--ui-radius-lg)));
   box-shadow: var(--detail-card-shadow, var(--shape-shadow-md, none));
@@ -206,7 +214,7 @@
 
 @utility theme-appearance {
   display: grid;
-  gap: 18px;
+  gap: 20px;
 }
 
 @utility theme-appearance-group {
@@ -247,7 +255,7 @@
 
   &:hover {
     border-color: var(--detail-tile-border-color, var(--shape-edge-color, color-mix(in srgb, var(--accent) 35%, var(--line))));
-    box-shadow: var(--detail-tile-shadow, var(--shape-shadow-sm, 0 6px 18px color-mix(in srgb, var(--shadow-color) 8%, transparent)));
+    box-shadow: var(--detail-tile-shadow, var(--shape-shadow-sm, var(--ui-shadow-md)));
   }
 
   &:active {
@@ -258,7 +266,7 @@
     border-color: var(--accent);
     box-shadow:
       inset 0 0 0 1px var(--accent),
-      var(--detail-tile-shadow, var(--shape-shadow-sm, 0 6px 18px color-mix(in srgb, var(--shadow-color) 8%, transparent)));
+      var(--detail-tile-shadow, var(--shape-shadow-sm, var(--ui-shadow-md)));
   }
 }
 
@@ -268,7 +276,7 @@
   position: relative;
   display: block;
   aspect-ratio: 16 / 9;
-  padding: 9px 10px 0;
+  padding: 10px 10px 0;
   border: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
   border-radius: var(--ui-radius-md);
   overflow: hidden;
@@ -281,9 +289,9 @@
   width: 74%;
   height: 100%;
   margin-inline: auto;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border-radius: var(--ui-radius-sm) var(--ui-radius-sm) 0 0;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 7%, transparent);
+  box-shadow: var(--ui-shadow-sm);
 }
 
 @utility theme-option-swatch-bar {
@@ -321,7 +329,12 @@
 @utility theme-option-copy {
   display: grid;
   gap: 1px;
-  padding: 0 3px;
+  padding: 0 4px;
+
+  /* 选中时名字右边放勾，说明别伸到它底下。 */
+  .theme-option.is-selected & {
+    padding-right: 32px;
+  }
 
   & strong {
     color: var(--ink);
@@ -341,8 +354,8 @@
 
 @utility theme-option-check {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  right: 12px;
+  bottom: 16px;
   display: grid;
   place-items: center;
   width: 20px;
@@ -352,7 +365,7 @@
   color: var(--paper);
   font-size: var(--ui-text-sm);
   font-weight: 700;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--shadow-color) 18%, transparent);
+  box-shadow: var(--ui-shadow-sm);
 }
 
 /* —— 外观：渲染字体（下拉用 @retainpdf/ui 的 Select）—— */

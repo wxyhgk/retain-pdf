@@ -20,7 +20,7 @@ export const SURFACE_SHAPE_TOKENS: ShapeToken[] = [
   { name: "--dialog-title-weight", kind: "number", description: "弹窗标题字重", fallback: "var(--shape-heading-weight, 600)" },
   { name: "--dialog-divider-width", kind: "length", description: "弹窗内分隔线粗细：标题栏下、底栏上、设置和书籍详情的左栏", fallback: "var(--shape-edge-width, 1px)" },
   { name: "--dialog-divider-color", kind: "color", description: "弹窗内分隔线颜色", fallback: "var(--shape-edge-color, var(--line))（书籍详情是 60% 的 --line）" },
-  { name: "--dialog-nav-active-shadow", kind: "shadow", description: "设置弹窗左栏当前项的阴影", fallback: "var(--shape-shadow-sm, inset 0 0 0 1px var(--line), 0 1px 2px …)" },
+  { name: "--dialog-nav-active-shadow", kind: "shadow", description: "设置弹窗左栏当前项的阴影", fallback: "var(--shape-shadow-sm, inset 0 0 0 1px var(--line), var(--ui-shadow-sm))" },
   // —— 书籍详情、设置里的卡片和页签（--detail- 开头；大卡 card、小卡 tile 各一套） ——
   { name: "--detail-card-border-width", kind: "length", description: "大卡的描边粗细：详情概览卡、文件分组、进度卡、任务记录、危险区、左栏封面预览、设置启动区", fallback: "var(--shape-edge-width, 各处现在的值（多数 0，危险区和封面 1px）)" },
   { name: "--detail-card-border-color", kind: "color", description: "大卡的描边颜色", fallback: "var(--shape-edge-color, 各处现在的值（封面是 60% 的 --border）)" },
@@ -41,8 +41,8 @@ export const SURFACE_SHAPE_TOKENS: ShapeToken[] = [
   // —— 浮层面（筛选菜单、下载进度 toast） ——
   { name: "--floating-border-width", kind: "length", description: "浮层面描边粗细", fallback: "var(--shape-edge-width, 1px)" },
   { name: "--floating-border-color", kind: "color", description: "浮层面描边颜色", fallback: "var(--shape-edge-color, 10% 的 --ink)" },
-  { name: "--floating-radius", kind: "length", description: "浮层面圆角", fallback: "var(--shape-radius-surface, 18px)" },
-  { name: "--floating-shadow", kind: "shadow", description: "浮层面阴影", fallback: "var(--shape-shadow-md, 0 16px 40px color-mix(in srgb, var(--shadow-color) 16%, transparent))" },
+  { name: "--floating-radius", kind: "length", description: "浮层面圆角", fallback: "var(--shape-radius-surface, var(--ui-radius-lg))" },
+  { name: "--floating-shadow", kind: "shadow", description: "浮层面阴影", fallback: "var(--shape-shadow-md, var(--ui-shadow-lg))" },
   { name: "--floating-blur", kind: "length", description: "浮层面的背景模糊半径，0 即不模糊", fallback: "18px" },
   // —— Tooltip、Toast ——
   { name: "--tooltip-radius", kind: "length", description: "Tooltip 圆角", fallback: "calc(var(--radius) - 2px)" },

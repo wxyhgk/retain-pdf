@@ -62,12 +62,12 @@
   }
 
   & th {
-    padding: 3px;
+    padding: 4px;
     border-bottom: 1px solid var(--line);
   }
 
   & td {
-    padding: 3px;
+    padding: 4px;
     border-bottom: 1px solid var(--line);
   }
 
@@ -103,7 +103,7 @@
     min-height: 0;
     height: 24px;
     border-radius: var(--ui-radius-sm, 6px);
-    padding: 0 5px;
+    padding: 0 6px;
     font-size: var(--ui-text-2xs, 10px);
   }
 
@@ -112,7 +112,7 @@
     width: 100%;
     height: 24px;
     border-radius: var(--ui-radius-sm, 6px);
-    padding: 0 5px;
+    padding: 0 6px;
     font-size: var(--ui-text-2xs, 10px);
   }
 }
@@ -125,7 +125,7 @@
   & button {
     min-height: 26px;
     padding-inline: 8px;
-    border-radius: 7px;
+    border-radius: var(--ui-radius-sm, 6px);
     font-size: var(--ui-text-xs, 11px);
     font-weight: 550;
   }
@@ -144,15 +144,19 @@
   & button {
     min-height: 26px;
     padding-inline: 8px;
-    border-radius: 7px;
+    border-radius: var(--ui-radius-sm, 6px);
     font-size: var(--ui-text-xs, 11px);
     font-weight: 550;
   }
   justify-content: flex-end;
   min-height: 30px;
-  padding-top: 2px;
   border-top: 1px solid var(--line);
   background: var(--paper);
+
+  /* 压掉弹窗底栏的大留白：保存钮和上面的「删除」右边对齐。 */
+  .glossary-editor-panel & {
+    padding: 8px 0 0;
+  }
 
   & .upload-status {
     flex: 1;
@@ -170,7 +174,7 @@
   & button {
     min-height: 26px;
     padding-inline: 8px;
-    border-radius: 7px;
+    border-radius: var(--ui-radius-sm, 6px);
     font-size: var(--ui-text-xs, 11px);
     font-weight: 550;
   }
@@ -220,7 +224,7 @@
   overflow-y: visible;
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--ui-radius-md, 10px);
 }
 
 @utility glossary-col-source {

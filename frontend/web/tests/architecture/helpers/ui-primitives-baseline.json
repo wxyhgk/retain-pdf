@@ -407,39 +407,8 @@
       "boxShadow": 1,
       "space": 4
     },
-    "src/features/backup/ui/BackupPanel.css": {
-      "space": 1
-    },
-    "src/features/credentials/ui/CredentialCard.css": {
-      "fontSize": 2,
-      "borderRadius": 2,
-      "space": 5
-    },
     "src/features/credentials/ui/CredentialFormFields.css": {
-      "fontSize": 1,
-      "borderRadius": 1,
-      "boxShadow": 3,
-      "space": 1
-    },
-    "src/features/credentials/ui/CredentialsWorkbench.css": {
-      "fontSize": 2,
-      "space": 4
-    },
-    "src/features/credentials/ui/CredentialsWorkbenchInSettings.css": {
-      "borderRadius": 2,
-      "space": 6
-    },
-    "src/features/credentials/ui/SecretInput.css": {
-      "space": 1
-    },
-    "src/features/credentials/ui/TranslationPanel.css": {
-      "fontSize": 4,
-      "borderRadius": 4,
-      "boxShadow": 1,
-      "space": 8
-    },
-    "src/features/credentials/ui/TranslationPanelGroups.css": {
-      "space": 3
+      "boxShadow": 2
     },
     "src/features/editorial-room/ui/EditorialFloor.css": {
       "borderRadius": 4,
@@ -481,14 +450,8 @@
     "src/features/editorial-room/ui/office/props/props.css": {
       "motion": 2
     },
-    "src/features/glossaries/ui/GlossariesDialog.css": {
-      "borderRadius": 6,
-      "space": 2
-    },
     "src/features/glossaries/ui/GlossaryEditor.css": {
-      "borderRadius": 4,
-      "boxShadow": 2,
-      "space": 4
+      "boxShadow": 2
     },
     "src/features/ingest/ui/components/upload/BatchUploadPanel.css": {
       "fontSize": 1,
@@ -596,26 +559,12 @@
     "src/features/jobs/ui/StatusCardBase.css": {
       "boxShadow": 2
     },
-    "src/features/lan-share/ui/LanSharePanel.css": {
-      "space": 3
-    },
-    "src/features/sync/ui/SyncSettingsPanel.css": {
-      "space": 1
-    },
-    "src/features/usage/ui/usage.css": {
-      "fontSize": 1,
-      "borderRadius": 1,
-      "space": 5
-    },
     "src/features/user-guide/ui/UserGuideDialog.css": {
       "boxShadow": 1,
       "space": 11
     },
     "src/styles/base.css": {
       "motion": 1
-    },
-    "src/styles/components.css": {
-      "radiusFallback": 1
     },
     "src/styles/core/decor-stage.css": {
       "fontSize": 1,
@@ -626,9 +575,7 @@
       "space": 2
     },
     "src/styles/dialog-shell.css": {
-      "boxShadow": 2,
-      "space": 1,
-      "radiusFallback": 1
+      "boxShadow": 2
     },
     "src/styles/pages.css": {
       "fontSize": 2,
@@ -650,12 +597,10 @@
       "space": 2
     },
     "src/styles/pages/home/app-settings.css": {
-      "boxShadow": 3,
-      "space": 9
+      "boxShadow": 1
     },
     "src/styles/pages/home/app-update.css": {
-      "boxShadow": 1,
-      "space": 7
+      "boxShadow": 1
     },
     "src/styles/pages/home/book-detail-processing/assembly-line-labels.css": {
       "boxShadow": 2
@@ -672,11 +617,6 @@
       "borderRadius": 1,
       "boxShadow": 1,
       "space": 1
-    },
-    "src/styles/pages/home/settings-dialogs.css": {
-      "fontSize": 1,
-      "space": 6,
-      "radiusFallback": 4
     },
     "src/styles/pages/home/translation-workflow.utilities.css": {
       "fontSize": 12,

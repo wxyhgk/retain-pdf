@@ -123,6 +123,43 @@ const STATES = [
     },
   },
   {
+    name: "settings-usage",
+    url: "/index.html?mock=done",
+    run: async (page) => {
+      await page.click("[aria-label='设置']");
+      await page.click("[data-settings-tab='usage']");
+      await page.waitForTimeout(900);
+    },
+  },
+  {
+    name: "settings-update",
+    url: "/index.html?mock=done",
+    run: async (page) => {
+      await page.click("[aria-label='设置']");
+      await page.click("[data-settings-tab='update']");
+      await page.waitForTimeout(900);
+    },
+  },
+  {
+    name: "glossaries",
+    url: "/index.html?mock=done",
+    run: async (page) => {
+      await page.click("[aria-label='设置']");
+      await page.click("[data-settings-tab='glossary']");
+      await page.waitForTimeout(900);
+      await page.getByRole("button", { name: "打开术语表" }).click();
+      await page.waitForTimeout(700);
+    },
+  },
+  {
+    name: "upload",
+    url: "/index.html?mock=done",
+    run: async (page) => {
+      await page.click("#library-add-pdf-btn");
+      await page.waitForTimeout(900);
+    },
+  },
+  {
     // 翻译中打开阅读页：mock 的实时译文按 0→2→1→3 逐页出来，等四页都到了再截，前后才能比
     name: "reader",
     url: "/index.html?mock=translate",
