@@ -139,6 +139,9 @@ export declare const ExternalIcon: import("./thin.js").Icon;
 export declare const HideIcon: import("./thin.js").Icon;
 export declare const OcrIcon: import("./thin.js").Icon;
 export declare const LayoutIcon: import("./thin.js").Icon;
+/** 标成重点；涂实的是已经标了。 */
+export declare const ImportantIcon: import("./thin.js").Icon;
+export declare const ImportantOnIcon: import("./thin.js").Icon;
 export declare const GoalIcon: import("./thin.js").Icon;
 export declare const QualityIcon: import("./thin.js").Icon;
 export declare const ReadDoneIcon: import("./thin.js").Icon;

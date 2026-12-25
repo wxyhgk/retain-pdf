@@ -10,10 +10,12 @@ export type RulerEntry = {
     /** 在这一页多高（0–1）。 */
     y: number;
     title: string;
+    /** 标成了重点：尺子上画黄线，旁边一直写着名字。 */
+    important: boolean;
     /** 批注面板里的同一条；问过的没有。 */
     annotation: ReaderAnnotation | null;
 };
-export type RulerFilter = "all" | "note" | "highlight" | "ask" | "copied";
+export type RulerFilter = "all" | "important" | "note" | "highlight" | "ask" | "copied";
 /** 问过的一处（页边旁注里 kind 是 ask 的那些）。 */
 export type RulerAsked = {
     key: string;
@@ -29,9 +31,19 @@ export declare function rulerAt(page: number, y: number, pageCount: number): num
 export declare const RULER_STEP = 7;
 export type RulerTick = {
     row: number; /** 多长（0–1，1 是最长）。 */
-    weight: number;
+    weight: number; /** 里头有标成重点的。 */
+    important: boolean;
 };
 export declare function rulerTicks(entries: readonly RulerEntry[], pageCount: number, height: number): RulerTick[];
+/** 名字一行多高（像素）：排得再密也不叠。 */
+export declare const NAME_ROW = 20;
+export type RulerName = {
+    entry: RulerEntry;
+    row: number; /** 挨得太近、没写出来的还有几条。 */
+    more: number;
+};
+/** 标成重点的一直写着名字；和上一个挨得太近的不另写，只在它后面记个数，所以标得再多也只有尺子这么高。 */
+export declare function rulerNames(entries: readonly RulerEntry[], pageCount: number, height: number): RulerName[];
 export type RulerSpot = {
     from: number;
     to: number;
@@ -40,7 +52,7 @@ export type RulerSpot = {
 export declare function rulerSpot(ratio: number, pageCount: number, height: number): RulerSpot;
 /** 停住出的卡片最多列几条。 */
 export declare const SPOT_MOST = 5;
-/** 这几页的笔记：多了先留自己写的，再是问过的、划过的；留下的照旧按书页排。more 是没列出来的几条。 */
+/** 这几页的笔记：多了先留重点，再是自己写的，再是问过的、划过的；留下的照旧按书页排。more 是没列出来的几条。 */
 export declare function spotEntries(entries: readonly RulerEntry[], { from, to }: RulerSpot): {
     shown: RulerEntry[];
     more: number;

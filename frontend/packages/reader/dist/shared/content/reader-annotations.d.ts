@@ -16,6 +16,8 @@ export type ReaderAnnotation = {
     quote: string;
     /** 自己写的（Markdown）；只划了没写是空的。 */
     body: string;
+    /** 标成了重点：高亮带批注的记在高亮上（认成一条以前笔记自己标过的也算）。 */
+    important: boolean;
     highlight: ReaderHighlight | null;
     note: ReaderNote | null;
     favorite: ReaderFavorite | null;

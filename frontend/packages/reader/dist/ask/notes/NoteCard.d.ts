@@ -10,11 +10,16 @@ export declare function NoteBody({ body, onCite }: {
     body: string;
     onCite?: (ref: string) => void;
 }): ReactElement;
-export declare function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
+export declare function NoteCard({ note, anchor, editing, notes, important, onBack, onCite }: {
     note: ReaderNote | null;
     anchor: ReaderNoteAnchor;
     editing: boolean;
     notes: ReaderNotesState;
+    /** 能标重点的地方才给（「书本」上的便签不给，在批注面板里标）。 */
+    important?: {
+        on: boolean;
+        toggle: () => void;
+    };
     onBack?: (note: ReaderNote) => void;
     onCite?: (ref: string) => void;
 }): ReactElement;

@@ -24,10 +24,11 @@ export declare function useReaderNotes({ port, documentId, resetKey }: {
     setError: import("react").Dispatch<import("react").SetStateAction<string>>;
     load: ReaderLoadState;
     reload: () => void;
-    create: (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => Promise<ReaderNote>;
+    create: (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"], important?: boolean) => Promise<ReaderNote>;
     save: (noteId: string, body: string) => Promise<void>;
     updateBody: (noteId: string, body: string) => Promise<ReaderNote>;
     move: (noteId: string, anchor: ReaderNoteAnchor) => Promise<void>;
+    setImportant: (noteId: string, important: boolean) => Promise<void>;
     remove: (noteId: string) => Promise<void>;
     drop: (noteId: string) => Promise<void>;
     startDraft: (anchor: ReaderNoteAnchor) => void;
