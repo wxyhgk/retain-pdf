@@ -60,14 +60,6 @@
   height: 14px;
 }
 
-.book-detail-pipeline-mark-idle {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--ui-radius-pill);
-  background: currentColor;
-  opacity: 0.4;
-}
-
 /* 完成：墨色描边 + 对勾（不用绿色）。 */
 .book-detail-pipeline-stage.is-done .book-detail-pipeline-dot {
   border-color: var(--ink);

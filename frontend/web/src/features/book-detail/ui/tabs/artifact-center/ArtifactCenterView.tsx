@@ -235,8 +235,8 @@ export function ArtifactCenterView({
           </ul>
         </details>
       ) : null}
-      {loading ? <p className="text-[10px] text-muted-foreground" role="status">正在读取任务产物…</p> : null}
-      {error ? <p className="text-[10px] text-destructive" role="alert">{error}</p> : null}
+      {loading ? <p className="text-(length:--ui-text-2xs) text-muted-foreground" role="status">正在读取任务产物…</p> : null}
+      {error ? <p className="text-(length:--ui-text-2xs) text-destructive" role="alert">{error}</p> : null}
     </div>
   );
 }

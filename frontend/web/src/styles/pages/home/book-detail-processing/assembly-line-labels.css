@@ -2,10 +2,6 @@
  * 点开 ↻ 后画面下面的清单，以及细节区的「活动」。画面本身在 assembly-line.css。
  */
 
-.book-detail-pipeline-spin {
-  animation: book-detail-line-spin 1s linear infinite;
-}
-
 /* —— 各站：徽标（这一站自己的图标，状态靠颜色）、角上的 ↻，下面一列小标签（用时、页数、模型、token） ——
  * 宽屏、手机都挂在画面上（以前手机上排成一列字放在画面下面）。字都在悬停和读屏里。 */
 
@@ -43,7 +39,7 @@
   width: 30px;
   height: 30px;
   border-width: 2px;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--shadow-color) 14%, transparent);
+  box-shadow: var(--ui-shadow-md);
 }
 
 .book-detail-line .book-detail-pipeline-dot svg {
@@ -75,7 +71,7 @@
   border-color: var(--danger);
   color: var(--paper);
   background: var(--danger);
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 18%, transparent), 0 4px 12px color-mix(in srgb, var(--shadow-color) 14%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 18%, transparent), var(--ui-shadow-md);
 }
 
 .book-detail-line .book-detail-pipeline-stage.is-open .book-detail-pipeline-dot {
@@ -104,7 +100,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding: 0;
 }
 
@@ -112,7 +108,7 @@
   display: inline-flex;
   min-height: 18px;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding: 0 6px;
   border-radius: var(--ui-radius-pill);
   color: var(--ink);
@@ -187,7 +183,7 @@
 
 .book-detail-line-activity ol {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -229,7 +225,7 @@
 /* 窄的时候画面矮，前两站的标签会伸出画面顶上，压到 HUD 条：上面留一段空。 */
 @container (max-width: 519px) {
   .book-detail-line {
-    margin-top: 36px;
+    margin-top: 32px;
   }
 }
 

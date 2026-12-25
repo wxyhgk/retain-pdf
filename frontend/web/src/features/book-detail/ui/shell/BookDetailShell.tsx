@@ -58,7 +58,7 @@ export function BookDetailShell({
             </DialogTitle>
             <DialogCloseButton
               id="book-detail-close-btn"
-              className="absolute right-5 top-5 z-[2]"
+              className="absolute right-3 top-2 z-[2]"
             />
 
             <div className="book-detail-shell-grid">

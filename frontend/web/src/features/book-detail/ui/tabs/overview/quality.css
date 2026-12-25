@@ -24,7 +24,7 @@
   gap: 6px;
   align-items: flex-start;
   padding: 8px 10px;
-  border-radius: var(--detail-note-radius, var(--shape-radius-control, 8px));
+  border-radius: var(--detail-note-radius, var(--shape-radius-control, var(--ui-radius-sm, 6px)));
   color: var(--ink);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   font-size: var(--ui-text-sm);
@@ -64,7 +64,7 @@
 
 .book-detail-quality-row dd {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
   margin: 0;
 }
@@ -89,7 +89,7 @@
 .book-detail-quality-row-toggles {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 4px 12px;
 }
 
 .book-detail-quality-row-toggle {
@@ -112,7 +112,7 @@
 .book-detail-quality-row-toggle svg {
   width: 13px;
   height: 13px;
-  transition: transform 120ms ease;
+  transition: transform var(--ui-motion-fast, 120ms) ease;
 }
 
 .book-detail-quality-row-toggle[aria-expanded="true"] svg {
@@ -225,7 +225,7 @@
 /* 「改这段译文」窗口。 */
 .book-detail-edit-translation-form {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   margin-top: 12px;
 
   & h4 {
@@ -263,7 +263,7 @@
 
 .book-detail-edit-translation-issues {
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding-left: 20px;
   color: var(--danger);
   font-size: var(--ui-text-sm);
 }

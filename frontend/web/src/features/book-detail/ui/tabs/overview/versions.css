@@ -60,7 +60,7 @@
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 .book-detail-versions-newer-text svg {

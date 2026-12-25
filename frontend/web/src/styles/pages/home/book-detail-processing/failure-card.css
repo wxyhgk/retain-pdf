@@ -4,7 +4,7 @@
 .book-detail-failure-card {
   display: grid;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid color-mix(in srgb, var(--danger) 22%, var(--line));
   border-radius: var(--ui-radius-lg);
   background: var(--paper);
@@ -52,8 +52,8 @@
   display: inline-flex;
   min-height: 24px;
   align-items: center;
-  gap: 5px;
-  padding: 0 9px;
+  gap: 6px;
+  padding: 0 10px;
   border-radius: var(--ui-radius-pill);
   color: var(--ink);
   background: var(--book-detail-shade-0);
@@ -83,11 +83,11 @@
 .book-detail-failure-hint {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
+  gap: 6px;
 }
 
 .book-detail-failure-hint svg {
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 /* 服务商错误码目录里对应的那条提示：谁家、什么码，加一句该怎么办。 */
@@ -105,7 +105,7 @@
 
 .book-detail-failure-cause {
   margin: 0;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--ui-radius-sm);
   color: var(--ink);
   background: var(--book-detail-shade-0);

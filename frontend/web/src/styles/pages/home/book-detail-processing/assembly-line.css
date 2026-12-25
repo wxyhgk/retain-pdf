@@ -186,7 +186,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .book-detail-line-scene *,
-  .book-detail-pipeline-spin,
   .book-detail-line-activity-dot {
     animation: none !important;
   }

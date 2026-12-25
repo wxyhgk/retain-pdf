@@ -4,7 +4,7 @@
 .book-detail-job-history {
   display: grid;
   gap: 10px;
-  padding: 14px 15px;
+  padding: 16px;
   border: var(--detail-card-border-width, var(--shape-edge-width, 0)) solid var(--detail-card-border-color, var(--shape-edge-color, transparent));
   border-radius: var(--book-detail-processing-radius);
   background: var(--book-detail-processing-surface);
@@ -34,7 +34,7 @@
   border-right: 1.5px solid var(--muted);
   border-bottom: 1.5px solid var(--muted);
   transform: rotate(45deg) translateY(-2px);
-  transition: transform 160ms ease;
+  transition: transform var(--ui-motion-base, 160ms) ease;
 }
 
 .book-detail-job-history[open] > summary::after {
@@ -53,7 +53,7 @@
   grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: start;
   gap: 10px;
-  padding: 9px 0;
+  padding: 10px 0;
   border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
@@ -66,8 +66,8 @@
   display: block;
   width: 10px;
   min-height: 10px;
-  margin-top: 3px;
-  border-radius: 3px;
+  margin-top: 4px;
+  border-radius: 2px;
   background: var(--book-detail-shade-0);
 }
 
@@ -120,7 +120,7 @@
 /* 成功但没翻全：「16 个内容块保留原文」。 */
 .book-detail-job-history-warning {
   width: fit-content;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: var(--ui-radius-pill);
   color: var(--ink);
   background: var(--warn-weak);
@@ -131,7 +131,7 @@
 /* 失败原因一句话；原始错误收在展开里，等宽、可折行，不撑破卡片。 */
 .book-detail-job-history-failure {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   color: var(--ink);
   font-size: var(--ui-text-2xs);
   line-height: 1.45;
@@ -148,7 +148,7 @@
   margin-top: 4px;
   padding: 6px 8px;
   overflow-wrap: anywhere;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-sm, 6px);
   color: var(--muted);
   background: var(--book-detail-shade-0);
   font-size: var(--ui-text-2xs);

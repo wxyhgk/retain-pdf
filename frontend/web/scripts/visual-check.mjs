@@ -86,6 +86,26 @@ const STATES = [
     },
   },
   {
+    name: "detail-files",
+    url: "/index.html?mock=done",
+    run: async (page) => {
+      await bookCard(page).click();
+      await page.waitForTimeout(700);
+      await page.getByRole("tab", { name: /文件/ }).first().click();
+      await page.waitForTimeout(700);
+    },
+  },
+  {
+    name: "detail-history",
+    url: "/index.html?mock=done",
+    run: async (page) => {
+      await bookCard(page).click();
+      await page.waitForTimeout(700);
+      await page.getByRole("tab", { name: /任务记录/ }).first().click();
+      await page.waitForTimeout(700);
+    },
+  },
+  {
     name: "settings",
     url: "/index.html?mock=done",
     run: async (page) => {
