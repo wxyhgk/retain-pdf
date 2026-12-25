@@ -404,7 +404,7 @@ async fn an_order_survives_the_token_changing_while_it_is_being_settled() {
     assert_eq!(credits_left(), 400);
 }
 
-/// 任务刚跑完、还没结单时设备被解绑（后台解绑，或在本机解绑）：单留着、凭证先删，重新激活后接着结，不会在中转那边一直
+/// 任务刚跑完、还没结单时中转不认这台设备了（账号停用），或在本机解绑：单留着、凭证先删，重新激活后接着结，不会在中转那边一直
 /// 开着占名额；中转不认的令牌不会每 20 秒再问一遍；过了 24 小时中转自己收了，记录才删。
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_order_left_open_by_an_unbind_is_closed_after_activating_again() {
@@ -428,13 +428,13 @@ async fn an_order_left_open_by_an_unbind_is_closed_after_activating_again() {
     let credentials = || crate::list_credentials(&root.0).unwrap().credentials.len();
     activate_subscription(&root.0, Some(&url), activation(&invite)).await.unwrap();
 
-    for revoked_by_admin in [true, false] {
+    for refused_by_relay in [true, false] {
         open_order_of_a_gone_job(&db, &root);
         assert_eq!(credentials(), 2);
         let token = stored_token(&root);
         let asked = closes.load(Ordering::SeqCst);
-        if revoked_by_admin {
-            store.unbind_devices(&account, Utc::now()).unwrap();
+        if refused_by_relay {
+            store.set_account_status(&account, "disabled").unwrap();
         } else {
             deactivate_subscription(&root.0, Some(&url)).unwrap();
         }
@@ -442,10 +442,11 @@ async fn an_order_left_open_by_an_unbind_is_closed_after_activating_again() {
             assert_eq!(settle_subscription_orders(&db, &root.0).await, 0);
         }
         assert_eq!((credits_left(), records().len(), credentials()), (390, 1, 0));
-        assert_eq!(closes.load(Ordering::SeqCst) - asked, usize::from(revoked_by_admin), "不认的令牌只问一次");
+        assert_eq!(closes.load(Ordering::SeqCst) - asked, usize::from(refused_by_relay), "不认的令牌只问一次");
         assert!(!std::fs::read_to_string(&records()[0]).unwrap().contains(&token), "记录里没有令牌");
 
-        if revoked_by_admin {
+        if refused_by_relay {
+            store.set_account_status(&account, "active").unwrap();
             deactivate_subscription(&root.0, Some(&url)).unwrap();
         }
         activate_subscription(&root.0, Some(&url), activation(&invite)).await.unwrap();

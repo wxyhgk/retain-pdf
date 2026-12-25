@@ -16,7 +16,7 @@
 | `GET` | `/v1/me` | 设备令牌 | 档位、本期到哪天、本期页额度、剩余 |
 | `POST` | `/v1/orders` | 设备令牌 | 开单 `{mode: classic\|agent\|ocr, pages, job_ref?}`，预扣页额度：普通 1 页 1 个、agent 1 页 3 个、只做 OCR 每 3 页 1 个（向上取整，这种单只能调 GLM-OCR）；额度不够 `402`；同时最多 3 单 |
 | `POST` | `/v1/orders/{id}/settle` | 设备令牌 | `{translated_pages}`：按 `min(预扣, 计费页 × 倍数)` 扣，计费页不超过中转看到的 OCR 页数 |
-| `POST` | `/v1/orders/{id}/cancel` | 设备令牌 | 任务失败或取消：按这单已用 token 折成页扣（和超时同一个算法、不超过预扣），其余退回；没用 token 的全退（2026-12-04 起，以前全退） |
+| `POST` | `/v1/orders/{id}/cancel` | 设备令牌 | 任务失败或取消：按这单已用 token 折成页扣（和超时同一个算法、不超过预扣），其余退回；没用 token 的全退（2026-12-04 起，以前全退）。单已经结掉的（`settle` 也一样）`409 order_closed`，`error.credits_charged` 是那时扣了多少 |
 | `POST` | `/relay/anthropic/v1/messages` | 单的凭证（`x-api-key`） | 转到这一档的 Anthropic 连接 |
 | `POST` | `/relay/openai/v1/chat/completions`、`/relay/openai/v1/responses` | 单的凭证（`Bearer`） | 转到这一档的 OpenAI 协议连接 |
 | `POST` | `/relay/glm/api/paas/v4/layout_parsing` | 单的凭证（`Bearer`） | 转到 GLM-OCR；OCR 页数到了这单的页数就拒绝 |
@@ -26,7 +26,8 @@
 
 **激活能重试**（2026-12-24 起）：`device_key` 是客户端本机生成、本机保存的随机密钥（43–200 个字母、数字、`_`、`-`，不合规 `400`）。
 绑着的设备就是这把密钥时换发新令牌、旧令牌当场作废，设备、额度、进行中的单都不变；密钥不同、没带密钥都是 `409`，不按设备名认。
-后台解绑（`device-unbind`）以后按新绑定走，吊销的令牌不复活；不想让某人再用就停用账号。库里 `devices.device_key_hash` 一列，
+后台解绑（`device-unbind`）以后按新绑定走，吊销的令牌不复活；还开着的单当场按用量结掉（同取消，2026-12-25 起，以前要等 24 小时），
+旧电脑上还在跑的任务随之停下，所以换电脑前先让用户等任务跑完；不想让某人再用就停用账号。库里 `devices.device_key_hash` 一列，
 老库打开时自动补上。取舍见 [邀请码激活可以重试](../../docs/ops/planning/translation-subscription/20261224-邀请码激活可以重试.md)。
 
 ## 后台命令

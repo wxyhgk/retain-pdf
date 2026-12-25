@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use retainpdf_relay::store::{Route, Store};
+use retainpdf_relay::store::{Route, Store, Unbound};
 use retainpdf_relay::{app, AppState};
 
 const KEY_A: &str = "dkey_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -58,6 +58,20 @@ impl Relay {
 
     async fn me(&self, token: &str) -> (StatusCode, Value) {
         call(&self.router, "GET", "/v1/me", Some(token), None).await
+    }
+
+    /// 普通翻译一档：每页上限 3 万 token，平常用量 1 万。
+    fn set_classic_route(&self) {
+        self.store
+            .set_route(&Route {
+                tier: "classic".into(),
+                protocol: "anthropic".into(),
+                base_url: "https://upstream.invalid/v1".into(),
+                model: "test-model".into(),
+                key_env: "RELAY_TEST_UNSET_KEY".into(),
+                per_page_tokens: 30_000,
+            })
+            .unwrap();
     }
 
     /// (设备一共几行, 没吊销的几行)。
@@ -123,17 +137,7 @@ async fn the_same_device_key_gets_a_new_token_and_the_old_one_stops_working() {
 #[tokio::test]
 async fn an_order_opened_before_the_token_changed_still_works_and_settles() {
     let relay = Relay::new("order");
-    relay
-        .store
-        .set_route(&Route {
-            tier: "classic".into(),
-            protocol: "anthropic".into(),
-            base_url: "https://upstream.invalid/v1".into(),
-            model: "test-model".into(),
-            key_env: "RELAY_TEST_UNSET_KEY".into(),
-            per_page_tokens: 30_000,
-        })
-        .unwrap();
+    relay.set_classic_route();
     let old = relay.token(Some(KEY_A)).await;
     let (status, order) = call(&relay.router, "POST", "/v1/orders", Some(&old), Some(json!({"mode": "classic", "pages": 10}))).await;
     assert_eq!(status, StatusCode::OK, "{order}");
@@ -338,4 +342,51 @@ async fn the_database_keeps_only_the_hash_of_the_device_key() {
         assert!(!text.contains(secret), "stored in clear");
     }
     assert!(text.contains(&retainpdf_relay::secrets::hash_token(KEY_A)));
+}
+
+/// 换电脑：后台解绑时，旧电脑没结的单当场按用量结掉，新电脑马上有全部名额和没用掉的页；旧单的凭证不能再用。
+#[tokio::test]
+async fn an_admin_unbind_closes_open_orders_so_a_new_computer_starts_clean() {
+    let relay = Relay::new("unbind-orders");
+    relay.set_classic_route();
+    let (bystander, invite) = relay.store.create_account("basic", 1, "other", Utc::now()).unwrap();
+    let other = activate(&relay.router, &invite, Some(KEY_B)).await.1["device_token"].as_str().unwrap().to_string();
+    let open = |token: String, pages: i64| {
+        let router = relay.router.clone();
+        async move { call(&router, "POST", "/v1/orders", Some(&token), Some(json!({"mode": "classic", "pages": pages}))).await }
+    };
+    assert_eq!(open(other.clone(), 5).await.0, StatusCode::OK);
+
+    let old = relay.token(Some(KEY_A)).await;
+    let mut orders = Vec::new();
+    for _ in 0..3 {
+        orders.push(open(old.clone(), 10).await.1);
+    }
+    assert_eq!(open(old.clone(), 10).await.0, StatusCode::TOO_MANY_REQUESTS);
+    // 第一单用了 2.5 万 token：折 3 页
+    let used = relay.store.order_by_token(orders[0]["order_token"].as_str().unwrap()).unwrap().unwrap();
+    let usage = retainpdf_relay::proxy::Usage { input: 25_000, ..Default::default() };
+    relay.store.record_usage(&used, "classic", "test-model", 200, &usage, Utc::now()).unwrap();
+
+    assert_eq!(relay.store.unbind_devices(&relay.account, Utc::now()).unwrap(), Unbound { devices: 1, orders: 3 });
+    // 再来一次什么都不剩；别人的单没动
+    assert_eq!(relay.store.unbind_devices(&relay.account, Utc::now()).unwrap(), Unbound { devices: 0, orders: 0 });
+    assert_eq!(relay.store.me(&bystander, Utc::now()).unwrap().credits_left, 395);
+
+    let new = relay.token(Some(KEY_B)).await;
+    assert_eq!(relay.me(&new).await.1["credits_left"], 397);
+    for _ in 0..3 {
+        assert_eq!(open(new.clone(), 10).await.0, StatusCode::OK);
+    }
+    // 旧单：凭证作废；再结是 409，带上解绑时扣了多少
+    let token = orders[0]["order_token"].as_str().unwrap();
+    let (status, _) = call(&relay.router, "POST", "/relay/anthropic/v1/messages", Some(token), Some(json!({"messages": []}))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    for (order, charged) in [(&orders[0], 3), (&orders[1], 0)] {
+        let uri = format!("/v1/orders/{}/settle", order["order_id"].as_str().unwrap());
+        let (status, body) = call(&relay.router, "POST", &uri, Some(&new), Some(json!({"translated_pages": 10}))).await;
+        assert_eq!((status, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("order_closed")));
+        assert_eq!(body["error"]["credits_charged"], charged, "{body}");
+    }
+    assert_eq!(relay.me(&new).await.1["credits_left"], 367);
 }
