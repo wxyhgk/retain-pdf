@@ -156,3 +156,22 @@ test("选纸的小面板：点了马上换、面板还开着；Esc 只收面板�
     dom.window.close();
   }
 });
+
+test("铜版纸的反光：只有铜版开，底色认得出发黄的扫描件，满版照片、深色封面不当成纸", async () => {
+  const papers = read("src/book/folio/paper.js");
+  assert.deepEqual([...papers.matchAll(/^\s*(\w+): \{ label: .*\bshine: 1\b/gm)].map(([, name]) => name), ["coated"]);
+  assert.match(read("src/book/folio/bookmats.js"), /if \(shineK > 0\.0\) \{/);
+  const { groundFrom, WHITE } = await import("../../../packages/reader/src/book/page-ground.ts");
+  const W = 48;
+  const H = 64;
+  const page = (at) => Array.from({ length: W * H }, (_, i) => [...at(i % W, Math.floor(i / W)), 255]).flat();
+  const near = (got, want) => got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.02, `${got} ≠ ${want}`));
+  near(groundFrom(page(() => [255, 255, 255]), W, H), WHITE);
+  // 黄底、中间是字和图、最外面一格是扫描的黑边。
+  const scan = page((x, y) => (x === 0 ? [20, 20, 20] : x > 8 && x < 40 && y > 8 && y < 56 ? [60, 70, 60] : [214, 192, 146]));
+  near(groundFrom(scan, W, H), [0.672, 0.527, 0.287]);
+  // 上面天、下面山的满版照片：页边什么颜色都有。
+  assert.deepEqual(groundFrom(page((x, y) => (y < 26 ? [90, 130 + y, 210] : [40, 80, 30 + (x % 9)])), W, H), WHITE);
+  assert.deepEqual(groundFrom(page(() => [24, 26, 40]), W, H), WHITE);
+  assert.deepEqual(groundFrom([], 0, 0), WHITE);
+});

@@ -22,6 +22,7 @@ import { View } from "./folio/reader-view.js";
 import { canvasTexture, standInPage } from "./folio/textures.js";
 import { Turning } from "./folio/turning.js";
 import { Desk } from "./desk.js";
+import { groundOf, WHITE } from "./page-ground.js";
 import { paintMarks, type BookMarks, type PaperBox } from "./book-paint.js";
 
 const FOV = 18;
@@ -59,7 +60,7 @@ export type BookStageOptions = {
   onFrame?: () => void;
 };
 
-type PageImage = { tex: THREE.Texture | null; h: number };
+type PageImage = { tex: THREE.Texture | null; h: number; ground: number[] };
 type MarksLayer = { canvas: HTMLCanvasElement; tex: THREE.Texture; key: string; lids: number[][] };
 
 export class BookStage {
@@ -519,6 +520,8 @@ export class BookStage {
     leaf.setPages(pic(front), pic(back), marks(front), marks(back));
     const lids = (n: number | null) => (n ? this.layers.get(n)?.lids ?? [] : []);
     leaf.setLids(lids(front), lids(back));
+    const ground = (n: number | null) => (n && this.pages.get(n)?.ground) || WHITE;
+    leaf.setGrounds(ground(front), ground(back));
     this.ageLeaf(leaf);
   }
 
@@ -586,6 +589,7 @@ export class BookStage {
   }
 
   showPage(n: number, canvas: HTMLCanvasElement, height: number) {
+    const ground = groundOf(canvas);
     const tex = canvasTexture(canvas, { aniso: this.app.maxAniso });
     // 传到显卡以后画布就用不着了，马上放掉它的内存。
     tex.onUpdate = () => {
@@ -593,7 +597,7 @@ export class BookStage {
       tex.onUpdate = null;
     };
     this.pages.get(n)?.tex?.dispose();
-    this.pages.set(n, { tex, h: height });
+    this.pages.set(n, { tex, h: height, ground });
     this.refreshMarks(n);
     const leaf = this.leafOf.get(this.leafWith(n));
     if (leaf) this.assignLeafTextures(leaf);

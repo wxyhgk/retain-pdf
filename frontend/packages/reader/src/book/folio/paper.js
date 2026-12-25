@@ -35,7 +35,7 @@ export const PAPER_TYPES = {
   laid: { label: 'Laid', note: 'Mould-made cotton rag: long fibres lying every which way, cloudy formation, laid and chain lines (clearest in light through a lifted page) and a deckled fore-edge.', gsm: 90, range: [70, 120], bulk: 1.5, opacity: 0.955, E: 1.2, m: 1.125, tint: '#f1e7d3', shade: 0.75, surface: 0.7852, tooth: 0.409, cockle: 0.05, roughness: 0.88, sheen: 0.1205, ink: [0.016, 0.65, 0.0055, 0.03, 0.3, 0.8, 0.12], lignin: 0.15, laid: 1, deckle: 1 },
   bible: { label: 'Bible', note: 'Very thin, filled and calendered: fine, smooth and supple, with a little sheen; the other side shows through more. Gilt edges.', gsm: 36, range: [28, 50], bulk: 1.15, opacity: 0.88, E: 1, m: 0.45, tint: '#eff0f2', shade: 0.2, surface: 0.5966, tooth: 0.159, cockle: 0.06, roughness: 0.79, sheen: 0.2289, ink: [0.011, 0.5, 0.0025, 0.024, 0.08, 0.5, 0.3], lignin: 0.3, edge: 'gilt' },
   news: { label: 'Newsprint', note: 'Groundwood and recycled pulp: short fibre fragments and fines, dark shives and ink flecks, cloudy and grey; it browns fastest of all.', gsm: 45, range: [40, 60], bulk: 1.8, opacity: 0.94, E: 0.7, m: 0.5625, tint: '#d8d7d3', shade: 0.55, surface: 0.7405, tooth: 0.327, cockle: 0.06, roughness: 0.88, sheen: 0.1205, ink: [0.018, 0.7, 0.007, 0.06, 0.28, 0.9, 0.08], lignin: 1 },
-  coated: { label: 'Coated', note: 'A pigment coating hides the fibres: bright and smooth, a coating’s fine peel, silk sheen (Sheen goes from matte to gloss).', gsm: 115, range: [90, 170], bulk: 0.85, opacity: 0.975, E: 1.6, m: 1.4375, tint: '#f0f2f5', shade: 0.1, surface: 0.4357, tooth: 0.071, cockle: 0.025, roughness: 0.57, sheen: 0.494, ink: [0.008, 0.35, 0.001, 0.012, 0, 0.2, 0.8], lignin: 0.25, glossMottle: 0.6 },
+  coated: { label: 'Coated', note: 'A pigment coating hides the fibres: bright and smooth, a coating’s fine peel, silk sheen (Sheen goes from matte to gloss).', gsm: 115, range: [90, 170], bulk: 0.85, opacity: 0.975, E: 1.6, m: 1.4375, tint: '#f0f2f5', shade: 0.1, surface: 0.4357, tooth: 0.071, cockle: 0.025, roughness: 0.57, sheen: 0.494, ink: [0.008, 0.35, 0.001, 0.012, 0, 0.2, 0.8], lignin: 0.25, glossMottle: 0.6, shine: 1 },
 };
 
 /**
@@ -318,6 +318,7 @@ export function resolvePaper(p, { scanTone = null, lived = 0, type = false, stro
     edgeColor: ratio(face, BASE.tint), // the block's edges: the pages' colour (browned and greyed further by years.js)
     edge: T.edge || 'plain',
     glossMottle: T.glossMottle || 0,
+    shine: T.shine || 0, // RetainPDF: its pictures shine
     // a scan's own paper (linear), divided out of what shows through from the other side
     pagePaper: scan ? new THREE.Color(scanTone) : new THREE.Color(1, 1, 1),
   };
@@ -354,6 +355,7 @@ export function applyPaper(u, r, pageW, pageH) {
   u.pageSize.value.set(pageW, pageH);
   u.pagePaper.value.copy(r.pagePaper);
   u.glossMottle.value = r.glossMottle;
+  u.shineK.value = r.shine;
   u.paperRough.value = r.roughness;
   u.skinK.value.fromArray(r.skin || [0, 0, 0, 0]);
   u.skinMean.value.set(r.skinMean);

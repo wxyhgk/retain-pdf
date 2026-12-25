@@ -54,6 +54,12 @@ export class Leaf extends LeafMesh {
       uniform.value.forEach((r, i) => (lids[i] ? r.set(...lids[i]) : r.set(0, 0, 0, 0)));
   }
 
+  /** RetainPDF: the colour of its two sides where nothing is printed, linear [r, g, b]. */
+  setGrounds(front, back) {
+    this.u.groundFront.value.fromArray(front);
+    this.u.groundBack.value.fromArray(back);
+  }
+
   /** What years and hands left on it; null: nothing, and it only waves a little (`cockle`: how much). */
   setPast(past, cockle = 0) {
     const { u } = this;

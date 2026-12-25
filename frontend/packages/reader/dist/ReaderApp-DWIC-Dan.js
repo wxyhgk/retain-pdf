@@ -7382,7 +7382,7 @@ function tb({ saved: e, onShow: t, onDone: n }) {
     e.error
   ] }) }, e.serial) : null;
 }
-const nb = yo(() => import("./ReaderAskPanel-BXklbWr5.js"));
+const nb = yo(() => import("./ReaderAskPanel-zXRrsZSV.js"));
 function rb({
   port: e,
   notes: t,
@@ -7712,7 +7712,7 @@ function Lc(e) {
   const t = A(!1);
   return e && (t.current = !0), t.current;
 }
-const ub = yo(() => import("./AnnotationsPanel-ClXgJFLw.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), Cc = { id: Wo, label: "批注", short: "批注", Icon: To, needsJob: !1, width: 340 };
+const ub = yo(() => import("./AnnotationsPanel-DNemoa2h.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), Cc = { id: Wo, label: "批注", short: "批注", Icon: To, needsJob: !1, width: 340 };
 function db() {
   const e = tt(), t = e.activePanel === Cc.id;
   if (!Lc(t)) return null;
@@ -8821,7 +8821,7 @@ function lw() {
   const n = Gb(t), r = K(() => cw(t, n), [t, n]);
   return Mt(r), null;
 }
-const uw = { id: "ink", title: "画笔", Component: lw }, dw = yo(() => import("./ReaderMarkdownPanel-BHjQr5HU.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Xc = { id: "markdown", label: "Markdown", short: "MD", Icon: ku, needsJob: !0 };
+const uw = { id: "ink", title: "画笔", Component: lw }, dw = yo(() => import("./ReaderMarkdownPanel-D6nXLXu4.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Xc = { id: "markdown", label: "Markdown", short: "MD", Icon: ku, needsJob: !0 };
 function fw() {
   const e = tt(), t = e.activePanel === Xc.id;
   if (!Lc(t)) return null;
@@ -14667,7 +14667,7 @@ function MS({ book: e }) {
       things: F.desk.spots().map(({ x: Y, y: re, w: ge, h: ue }) => ({ left: Y - ge / 2, right: Y + ge / 2, top: re - ue / 2, bottom: re + ue / 2 }))
     }), ie = () => F == null ? void 0 : F.setBackground(getComputedStyle(H).backgroundColor), B = new MutationObserver(ie);
     (async () => {
-      const [{ BookStage: Y }, re] = await Promise.all([import("./book-stage-Bols-c_D.js"), PS(n, t)]);
+      const [{ BookStage: Y }, re] = await Promise.all([import("./book-stage-DV-bdsvv.js"), PS(n, t)]);
       if (V) return;
       F = x.current = new Y({
         canvas: H,
@@ -15255,4 +15255,4 @@ export {
   tt as u,
   Pl as v
 };
-//# sourceMappingURL=ReaderApp-xPgeQ01g.js.map
+//# sourceMappingURL=ReaderApp-DWIC-Dan.js.map

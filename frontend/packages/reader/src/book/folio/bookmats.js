@@ -199,6 +199,7 @@ export function paperUniforms(paper) {
       throughK: { value: new THREE.Vector3(0.012, 0, 0.055) },
       // … what its black gives back, how much of the pits it misses, how unevenly it lies, how much it shines
       inkBlack: { value: new THREE.Vector4(0.045, 0.2, 0.3, 0.3) },
+      shineK: { value: 0 }, // RetainPDF: how much its pictures shine (coated paper only)
       glossMottle: { value: 0 }, // coated paper: glossier on the coating's peaks, duller in its hollows
       laidK: { value: 0 }, // laid and chain lines (laid paper)
       // papyrus, parchment and the like (paper.js, SKINS): their own colour, a picture, and its mean; is there one, is the
@@ -222,6 +223,8 @@ export function leafUniforms() {
     inkBack: { value: clearInk },
     lidFront: { value: Array.from({ length: LIDS }, () => new THREE.Vector4()) }, // RetainPDF: notes stuck on, over the print
     lidBack: { value: Array.from({ length: LIDS }, () => new THREE.Vector4()) },
+    groundFront: { value: new THREE.Color(1, 1, 1) }, // RetainPDF: the page's own ground (a scan's is yellow or grey), so that it isn't taken for a picture
+    groundBack: { value: new THREE.Color(1, 1, 1) },
     paperSeed: { value: new THREE.Vector2() }, // every sheet is cut from a different part of the roll
     laid2: { value: new THREE.Vector3() }, // … and was laid on a little off for its second side: right, up, turned (−1 … 1)
     tStain: { value: CLEAN }, // what years and hands left on it (years.js) …
@@ -285,6 +288,8 @@ uniform sampler2D inkFront;
 uniform sampler2D inkBack;
 uniform vec4 lidFront[${LIDS}];
 uniform vec4 lidBack[${LIDS}];
+uniform vec3 groundFront;
+uniform vec3 groundBack;
 uniform sampler2D paperNear;
 uniform sampler2D paperFar;
 ${LEAF_YEARS_GLSL}
@@ -308,6 +313,7 @@ uniform vec4 printK;
 uniform vec3 throughK;
 uniform vec4 inkBlack;
 uniform float glossMottle;
+uniform float shineK;
 uniform float laidK;
 uniform float side;
 uniform vec3 leafTint;
@@ -373,6 +379,26 @@ vec3 airLight(float ch, vec3 n, vec3 n0) {
   vec3 e = d.rgb * (1.0 + 0.45 * dot(n - n0, keyDir));
   return e + keyE * keyK * (broad(dot(n, keyDir)) * w.x * nearer(vP)) + bothLamps(flameOn(flameP0, flame0, n, w.y) + off.x * flame0, flameOn(flameP1, flame1, n, w.z) * shadeAtLamp(vP) * beamAt(vP) + off.y * flame1);
 }
+// RetainPDF: how much of this spot is picture (0 … 1): what lies on the 3½ mm around it. Lines of type never cover
+// more than a fifth or so of that, a photograph or a chart's filled shapes most of it.
+float pictureAt(sampler2D map, vec2 uv, vec3 ground) {
+  float lod = log2(max(1.0, 0.35 * float(textureSize(map, 0).y) / pageSize.y));
+  vec3 t = textureLod(map, uv, lod).rgb / ground;
+  return smoothstep(0.24, 0.46, 1.0 - min(t.r, min(t.g, t.b)));
+}
+// RetainPDF: the reading lamp mirrored in the page: a broad warm patch, as large as its shade is. sees: how much of it gets here.
+vec3 lampGlint(vec3 n, vec3 w, float rough, float sees) {
+  vec3 l = normalize(flameP1.xyz - vP);
+  vec3 h = normalize(l + w);
+  float a = rough * rough;
+  float nh = max(0.0, dot(n, h));
+  float lh = max(0.1, dot(l, h));
+  float d = nh * nh * (a * a - 1.0) + 1.0;
+  float fresnel = 0.04 + 0.96 * pow(1.0 - lh, 5.0);
+  return flameOn(flameP1, flame1, n, sees) * (shadeAtLamp(vP) * beamAt(vP) * fresnel * a * a / (4.0 * d * d * lh * lh * (rough + 0.5)));
+}
+// RetainPDF: light it may add at most, so that what is printed there can still be read. All its colours are held back alike.
+vec3 heldTo(vec3 g, float most) { return g * most / (most + max(g.r, max(g.g, g.b))); }
 // Where there's ink, for the relief: a scan's grain and stains press nothing in.
 vec4 inkAt(vec4 lum) {
   return smoothstep(vec4(0.2), vec4(0.75), 1.0 - lum);
@@ -698,6 +724,29 @@ void main() {
   // a glossy (coated) paper mirrors the room a little, a matte one (book wove) not at all; dried ink does, on any
   float roomGloss = smoothstep(0.7, 0.3, paperRough);
   roomGloss = mix(roomGloss, max(roomGloss, inkBlack.w), smoothstep(0.25, 0.85, inked));
+  // RetainPDF: on coated paper the pictures shine and the type next to them doesn't. Lying flat they keep a trace of it; while
+  // the leaf turns, the window and the lamp sweep across them.
+  if (shineK > 0.0) {
+    vec3 w = normalize(eye - vP);
+    float pic = shineK * (1.0 - lid) * (front ? pictureAt(mapFront, puv, groundFront) : pictureAt(mapBack, puv, groundBack));
+#ifdef AIR
+    float lampSees = mix(pocketSees(chart + (front ? 0.0 : 1.0), vLc).z, 1.0, abs(vRest));
+#else
+    float lampSees = leafShade(vP).z;
+#endif
+    // (by how steeply the paper stands, not by whether it is in the air: so nothing jumps as a leaf comes to rest, and
+    // the bend beside the gutter keeps its line of light)
+    float lift = smoothstep(0.04, 0.24, length(n0.xy));
+    float rough = mix(paperRough, 0.32, pic);
+    vec3 m = normalize(n0 + mix(1.0, 0.4, pic) * (n - n0)); // (four inks fill the coating's peel)
+    float nv = clamp(dot(m, w), 0.02, 1.0);
+    vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    vec2 fab = vec2(-1.04, 1.04) * (min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y) + r.zw;
+    vec3 shine = open * folioRoomEnv(toWorld * reflect(-w, m), rough) * (0.04 * fab.x + fab.y);
+    shine *= mix(0.3, mix(0.4, 1.0, lift), pic);
+    shine += lampGlint(m, w, mix(0.6, 0.32, pic), lampSees) * mix(0.02, 0.24, lift) * mix(0.2, 1.0, pic); // (it stands right over the page: flat, it would lie on the same picture all evening)
+    c += heldTo(shine, mix(0.05, 0.6, pic));
+  } else
   if (roomGloss > 0.01) {
     vec3 w = normalize(eye - vP);
     float rough = mix(paperRough * (1.0 - glossMottle * (fibres.b - 0.5) * 1.4), min(0.74 * paperRough, 0.5), smoothstep(0.4, 0.88, inked));

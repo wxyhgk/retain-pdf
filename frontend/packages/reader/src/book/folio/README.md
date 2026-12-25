@@ -17,6 +17,7 @@
 | `reader-fit.js` | 书架没搬，`SHELF_Z` 写在本文件里；上下和两边让出的地方改由外面给（`app.room`） |
 | `papermaps.js`、`bookmats.js`、`binding.js` | 贴图改从 `assets.js` 取 |
 | `bookmats.js`、`leaf.js` | 加了 `lidFront`、`lidBack`：贴在书页上的便签盖住底下的字（原来画在纸上的都是叠在字上的墨） |
+| `bookmats.js`、`leaf.js`、`paper.js` | 加了 `shineK`、`groundFront`、`groundBack`：铜版纸上图有光泽、字没有，窗光和台灯在翻页时从图上扫过，摊平后只剩一点（原来台灯在书页上没有高光，图和字反光一样多）；别的纸不走这一段 |
 | `spots.js` | 从 `words.js`（没搬）里摘出来的两个方法，原样：书页上的一处和屏幕上的一点互相换算 |
 | `assets.js` | 新加的：贴图由打包器带进「书本」那一块，只在打开书本时下载；米白以外的纸选了才下载（`papermaps.js` 多一个 `await`） |
 
