@@ -32,7 +32,7 @@ export type ReaderAnnotationsState = {
     /** 面板里正在写的那一条。 */
     editing: string | null;
     setEditing: Dispatch<SetStateAction<string | null>>;
-    /** 打开面板，开始给这条高亮写批注。 */
+    /** 开始给这条高亮写批注：页边够宽就写在页边（margin/），不够宽、面板已经开着就写在面板里。 */
     annotate: (highlight: ReaderHighlight) => void;
     /** 草稿、排队存、没存成的原因。 */
     saver: AnnotationSaver;
@@ -47,6 +47,11 @@ export type ReaderAnnotationsState = {
         setHost: (host: HTMLElement | null) => void;
         taken: boolean;
         setTaken: (taken: boolean) => void;
+    };
+    /** 页边开着的是哪条问过的、做过的题（笔记开没开在 notes.open）；页边同一时间只开一条。 */
+    margin: {
+        open: string | null;
+        setOpen: (key: string | null) => void;
     };
     /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
     problem: string;

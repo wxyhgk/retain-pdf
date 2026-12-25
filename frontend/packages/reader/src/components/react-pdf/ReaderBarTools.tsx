@@ -1,10 +1,10 @@
-// 书页区右缘竖条、底栏右边的工具（2026-11-28 起三行壳层：顶栏、底栏都是全宽实占位的栏）。按钮来自贡献表，按 place 分：
-// - 书页区右缘的竖条（place 不写或 "side"，ReaderSideRail）：打开面板的——提问，后面跟着扩展带的面板（Markdown）。
-//   2026-11-28 以前在顶栏右边的浅灰胶囊里，用户要顶栏右边空出来、挪到右侧悬浮；
-// - 底栏右边（"bottom"）：在书页上动手的——画笔 ▾（钢笔右下角一个当前笔色的小点，▾ 弹出笔型、颜色、撤销）、截图；
-// 两条栏只用图标、一个尺寸（@retainpdf/icons），名字在 aria-label 和悬停里（2026-11-28 用户）。
-// - 「对照」后面（"compare"）：换对照看法的——对比版本，只画一个 ▾（2026-11-28 从顶栏右边挪过来，那里只留提问 / Markdown）。
-// 带 popup 的点了弹出（右缘往左弹、对照后面往下弹、底栏往上弹），点外面、Esc 收起。提问排第一（11-27 那 7 条意见里第 1 条是「入口太隐蔽」）。
+// 扩展登记的按钮，按 place 分几组：
+// - 打开面板的（place 不写或 "side"）——提问，后面跟着扩展带的面板（Markdown、批注、白板）；
+// - 在书页上动手的（"bottom"）——画笔（钢笔右下角一个当前笔色的小点）、截图；
+// - 「对照」后面（"compare"）——对比版本，只画一个 ▾。
+// 上下滚的书页都在底下那条线上（ReaderLine）；「书本」开着时前两组分在右缘竖条（ReaderSideRail）、底栏右边（ReaderZoomHud）。
+// 只用图标、一个尺寸（@retainpdf/icons），名字在 aria-label 和悬停里（2026-11-28 用户）。
+// 带 popup 的点了弹出，点外面、Esc 收起。提问排第一（11-27 那 7 条意见里第 1 条是「入口太隐蔽」）。
 //
 // 以前（11-20）是右下角一颗黑色小球、（11-27）是底栏浮条里竖线后面一组，都浮在书页上。
 // 2026-09 删过一个圆钮：两个启动器各管一半，开着面板时圆钮被 CSS 藏掉、里面的功能进不去。这里几组各管各的，面板开着时都在。
@@ -32,7 +32,7 @@ function toolOrder(extensions: readonly ReaderExtension[]): readonly ReaderExten
 
 export type ReaderBarPlace = "side" | "bottom" | "compare";
 
-/** 底栏放不下时工具分两处（ReaderZoomHud）：画笔留在栏上（"bar"），别的进「更多」（"more"，一行一个、写名字）。null：都在栏上。 */
+/** 栏上放不下时工具分两处（ReaderZoomHud、ReaderLine）：画笔留在栏上（"bar"），别的进「更多」（"more"，一行一个、写名字）。null：都在栏上。 */
 export const ReaderBarPart = createContext<{ part: "bar" | "more"; close?: () => void } | null>(null);
 const STAYS = ["ink"];
 
@@ -55,14 +55,14 @@ export function ReaderBarTools({
   /** 变灰的几颗和原因。 */
   off?: Readonly<Record<string, string>>;
 }): ReactElement | null {
-  // 右缘竖条：提问排第一；底栏照扩展登记的顺序（画笔 ▾、截图）。
+  // 面板那一组提问排第一；书页工具照扩展登记的顺序（画笔、截图）。
   const extensions = place === "side" ? toolOrder(registered) : registered;
-  // 开着哪颗按钮的弹出（扩展 id + 按钮 key + popup / dropdown）。
+  // 开着哪颗按钮的弹出（扩展 id + 按钮 key）。
   const [menu, setMenu] = useState<string | null>(null);
   const contributions = useReaderContributions();
   const split = useContext(ReaderBarPart);
-  const part = place === "bottom" ? split?.part : undefined;
-  const here = (key: string) => !part || STAYS.includes(key) === (part === "bar");
+  const part = place === "compare" ? undefined : split?.part;
+  const here = (key: string) => place !== "bottom" || !part || STAYS.includes(key) === (part === "bar");
   const itemsOf = (id: string): readonly ReaderToolbarItem[] =>
     (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place && !without?.includes(item.key) && (!only || only.includes(item.key)) && here(item.key));
   const close = () => setMenu(null);
@@ -70,8 +70,7 @@ export function ReaderBarTools({
     if (!menu) return null;
     for (const { id } of extensions) {
       for (const item of itemsOf(id)) {
-        if (`${id}:${item.key}:popup` === menu && item.popup) return item.popup(close);
-        if (`${id}:${item.key}:dropdown` === menu && item.dropdown) return item.dropdown(close);
+        if (`${id}:${item.key}` === menu && item.popup) return item.popup(close);
       }
     }
     return null;
@@ -103,7 +102,7 @@ export function ReaderBarTools({
           const key = `${extension.id}:${item.key}`;
           const Icon = item.Icon;
           return (
-            <span key={key} className="reader-bar-tool-group" data-has-dropdown={item.dropdown ? "true" : undefined}>
+            <span key={key} className="reader-bar-tool-group">
               <ReaderBarItem
                 name={part === "more" ? item.label : undefined}
                 note={off?.[item.key]?.split("：").pop()}
@@ -111,12 +110,12 @@ export function ReaderBarTools({
                 aria-label={item.label}
                 title={off?.[item.key] ?? (item.title || item.label)}
                 disabled={Boolean(off?.[item.key])}
-                aria-pressed={Boolean(item.pressed) || menu === `${key}:popup`}
-                aria-expanded={item.popup ? menu === `${key}:popup` : undefined}
+                aria-pressed={Boolean(item.pressed) || menu === key}
+                aria-expanded={item.popup ? menu === key : undefined}
                 data-bar-tool={item.key}
                 onClick={() => {
                   if (item.popup) {
-                    setMenu((current) => (current === `${key}:popup` ? null : `${key}:popup`));
+                    setMenu((current) => (current === key ? null : key));
                     return;
                   }
                   item.onClick?.();
@@ -126,22 +125,10 @@ export function ReaderBarTools({
               >
                 {place === "compare" ? <CaretIcon {...CARET_ICON} aria-hidden /> : (item.mark ?? <Icon {...BAR_ICON} aria-hidden />)}
               </ReaderBarItem>
-              {item.dropdown ? (
-                <Button
-                  className="reader-bar-tool-caret"
-                  aria-label={`${item.label}：选项`}
-                  title={`${item.label}的选项`}
-                  aria-expanded={menu === `${key}:dropdown`}
-                  data-bar-tool-caret={item.key}
-                  onClick={() => setMenu((current) => (current === `${key}:dropdown` ? null : `${key}:dropdown`))}
-                >
-                  <CaretIcon {...CARET_ICON} aria-hidden />
-                </Button>
-              ) : null}
             </span>
           );
         })}
-        {tabs.length ? <ReaderPanelToggles active={active} tabs={tabs} /> : null}
+        {tabs.length ? <ReaderPanelToggles active={active} tabs={tabs} close={part === "more" ? split?.close ?? (() => {}) : undefined} /> : null}
       </Fragment>
     );
   }).filter(Boolean);

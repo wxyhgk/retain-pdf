@@ -86,7 +86,7 @@ test("书页上那几句亮一下：只在那一页画，框按这一页画出�
 });
 
 test("笔记里的出处：[[…]] 画成按先后编号的角标，行内代码里的不动；后端字段换成阅读页的", async () => {
-  const { citeMarks } = await import("../../../packages/reader/src/ask/notes/ReaderNotePins.tsx");
+  const { citeMarks } = await import("../../../packages/reader/src/ask/notes/NoteCard.tsx");
   const html = citeMarks("见[[p012-b0003#2]]和[[p013-b0001]]，又见[[p012-b0003#2]]；代码 `[[p1-b1]]`");
   assert.equal((html.match(/<sup class="reader-note-cite"/g) || []).length, 3);
   assert.match(html, /data-ref="p012-b0003#2"[^>]*>1<\/sup>和<sup[^>]*data-ref="p013-b0001"[^>]*>2</);

@@ -4,7 +4,7 @@ import type { ReaderMenuContext, ReaderMenuItem } from "../extensions/types.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
-import type { AskMark } from "./ReaderAskMarks.js";
+import { type AskMark } from "./use-ask-marks.js";
 import type { ReaderNotesState } from "./notes/use-reader-notes.js";
 import type { ReaderNote } from "../contracts/ask.js";
 import type { JumpSource } from "../shared/types/reader-jump.js";
@@ -41,6 +41,10 @@ export declare function useReaderAsk({ port, notes, documentId, jobId, versionId
     panelHost?: HTMLElement | null;
 }): {
     marks: AskMark[];
+    pointOf: (itemId: string | null, pane: "source" | "translated", page: number) => {
+        x: number;
+        y: number;
+    };
     onMark: (mark: AskMark) => Promise<void>;
     menuItems: (context: ReaderMenuContext) => ReaderMenuItem[];
     panel: ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;

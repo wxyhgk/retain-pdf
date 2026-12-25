@@ -1,0 +1,154 @@
+// 自己写的，写在页边（margin/）：高亮上的批注、右键记的一笔、从回答存的，点字就地改，点到别处就存。
+// 怎么存、没存成留着，和批注面板是同一套（use-annotation-saver），两边不会同时开着编辑框。
+import { useMemo, useRef, useState, type ReactElement } from "react";
+import { Button, Textarea } from "@retainpdf/ui";
+
+import { NoteBody, NoteCard } from "../ask/notes/NoteCard.js";
+import { DRAFT_NOTE_ID, noteTitle, type ReaderNotesState } from "../ask/notes/use-reader-notes.js";
+import type { ReaderMarginEntry } from "../extensions/types.js";
+import { useReaderApi } from "../extensions/registry.js";
+import type { ReaderAnnotation } from "../shared/content/reader-annotations.js";
+import { isComposingKey } from "../shared/composing-key.js";
+import { AnnotationEditor } from "./AnnotationEditor.js";
+import { ANNOTATIONS_PANEL_ID, useReaderAnnotations, type ReaderAnnotationsState } from "./annotations-state.js";
+
+function MarginAnnotation({ entry, writing, focused, state, onDone }: {
+  entry: ReaderAnnotation;
+  writing: boolean;
+  focused: boolean;
+  state: Pick<ReaderAnnotationsState, "saver" | "setEditing" | "remove" | "bridge" | "canWrite">;
+  /** 写完了：留着看，还是整条收起。 */
+  onDone: () => void;
+}): ReactElement {
+  const { saver, setEditing, remove, bridge, canWrite } = state;
+  const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
+  const quote = entry.quote ? <p className="reader-margin-quote">{entry.quote}</p> : null;
+  if (writing) {
+    return <>{quote}<AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={focused} onDone={onDone} /></>;
+  }
+  return (
+    <>
+      {quote}
+      <div
+        className="reader-margin-text"
+        onClick={(event) => {
+          // 点链接、点出处角标、拖选字都不算要改。
+          if (!canWrite || (event.target as Element).closest("a, sup.reader-note-cite") || globalThis.getSelection?.()?.isCollapsed === false) return;
+          setEditing(entry.key);
+        }}
+      >
+        <NoteBody body={entry.body} onCite={(ref) => bridge.current.openCitation?.(ref)} />
+      </div>
+      <div className="reader-margin-words">
+        {canWrite ? <Button className="reader-margin-word" onClick={() => setEditing(entry.key)}>改</Button> : null}
+        <Button className="reader-margin-word" onClick={() => void remove(entry).catch(() => {})}>删</Button>
+        {source ? <Button className="reader-margin-word" title="打开对话，滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}>回到对话</Button> : null}
+      </div>
+    </>
+  );
+}
+
+/** 右键「在这里记一笔」还没存的：点到别处、Esc、⌘Enter 都算写完，空着就不要了。 */
+function MarginDraft({ notes }: { notes: ReaderNotesState }): ReactElement {
+  const [text, setText] = useState("");
+  const saving = useRef(false);
+  const finish = async () => {
+    if (saving.current) return;
+    if (!text.trim()) {
+      notes.close();
+      return;
+    }
+    saving.current = true;
+    // 没存成的原因在 notes.error，框和字都留着。
+    await notes.save(DRAFT_NOTE_ID, text.trim()).catch(() => {});
+    saving.current = false;
+  };
+  return (
+    <div className="reader-annotation-editor">
+      <Textarea
+        autoFocus
+        rows={3}
+        value={text}
+        placeholder="写点什么（Markdown，公式写 $…$）"
+        aria-label="笔记"
+        onChange={(event) => setText(event.target.value)}
+        // 切到别的窗口也会失焦：不算写完。
+        onBlur={() => { if (document.hasFocus()) void finish(); }}
+        onKeyDown={(event) => {
+          if (isComposingKey(event.nativeEvent)) return;
+          if (event.key === "Escape" || (event.key === "Enter" && (event.metaKey || event.ctrlKey))) {
+            event.preventDefault();
+            event.stopPropagation();
+            void finish();
+          }
+        }}
+      />
+      {notes.error ? <p className="reader-annotation-failure" role="alert">没存成：{notes.error}</p> : null}
+    </div>
+  );
+}
+
+/** 写了字的都在页边有一条；只划了没写的不占地方。 */
+export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
+  const { activePanel } = useReaderApi();
+  const { annotations, notes, editing, setEditing, saver, remove, bridge, canWrite } = useReaderAnnotations();
+  const { open, draft, setOpen, close } = notes;
+  // 面板开着时在面板里写。
+  const inPanel = activePanel === ANNOTATIONS_PANEL_ID;
+  return useMemo<ReaderMarginEntry[]>(() => {
+    if (!canWrite) return [];
+    const state = { saver, setEditing, remove, bridge, canWrite };
+    const onBack = (note: Parameters<NonNullable<typeof bridge.current.backToConversation>>[0]) => bridge.current.backToConversation?.(note);
+    const onCite = (ref: string) => bridge.current.openCitation?.(ref);
+    const list = annotations.flatMap((entry): ReaderMarginEntry[] => {
+      const { key, note, page, pane, y } = entry;
+      const focused = !inPanel && editing === key;
+      const failed = !inPanel && Boolean(saver.failures[key]);
+      const writing = focused || failed;
+      if (!note && !writing) return [];
+      const shown = writing || Boolean(note && open?.id === note.id);
+      const collapse = () => {
+        setEditing((current) => (current === key ? null : current));
+        close();
+      };
+      const title = note ? noteTitle(note.body, 80) : "正在写";
+      return [{
+        key, kind: "note", page, pane, y, title,
+        label: `${note ? "笔记" : "批注"}：${title}`,
+        open: shown,
+        toggle: (next) => {
+          if (!next) collapse();
+          else if (note) {
+            setEditing(null);
+            setOpen({ id: note.id, editing: false });
+          }
+        },
+        body: (room) => {
+          const written = (
+            <MarginAnnotation
+              entry={entry}
+              writing={writing}
+              focused={focused}
+              state={state}
+              onDone={() => setEditing((current) => (current === key ? null : current))}
+            />
+          );
+          if (room === "wide") return written;
+          return note && !writing
+            ? <NoteCard note={note} anchor={note.anchor} editing={open?.editing ?? false} notes={notes} onBack={bridge.current.backToConversation ? onBack : undefined} onCite={onCite} />
+            : <div className="reader-note-card reader-floating-surface">{written}</div>;
+        },
+      }];
+    });
+    if (draft) {
+      list.push({
+        key: `note:${DRAFT_NOTE_ID}`, kind: "note", page: draft.page, pane: draft.pane, y: draft.point?.y ?? 0.04,
+        title: "正在记", label: "正在记的这一笔",
+        open: open?.id === DRAFT_NOTE_ID,
+        toggle: (next) => { if (!next) close(); },
+        body: (room) => (room === "wide" ? <MarginDraft notes={notes} /> : <NoteCard note={null} anchor={draft} editing notes={notes} />),
+      });
+    }
+    return list;
+  }, [annotations, notes, open, draft, setOpen, close, editing, setEditing, saver, remove, bridge, canWrite, inPanel]);
+}

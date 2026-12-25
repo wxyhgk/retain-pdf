@@ -10,16 +10,18 @@
 //   公式里上下标、组合符号不再一截一截、高低不齐；
 // - 松手后选区上面一条小浮条：复制 · 高亮 · 批注 · 提问 · 白板（后几个是扩展的右键项里标了 inSelectionBar 的）。「收藏」2026-12-24 并进高亮：
 //   以前收的还在批注面板里。
+//   书页左边空得下时（2026-12-25），浮条换成一列字，写在选中那一行左边的白边里，不盖住上下的字；空不下照旧浮在选区上面。
 // 以前（11-20 起）书页上选字只留浏览器自己的复制，不弹东西；11-27 起提问窗开着时选字会悄悄带进提问，11-28 去掉了。
 import { useCallback, useEffect, useRef, useState, type ReactElement, type Ref } from "react";
 import { AskIcon, CopyIcon, DoneIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderMenuContext, ReaderMenuItem } from "../../extensions/types.js";
-import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
+import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_PDF_PANE_CLASS, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
 import { selectionCleanText, selectionLayerOf } from "../../pdf/page-selection.js";
 import { pageSurfaceOf } from "../../pdf/page-surface.js";
 import { selectionBands } from "../../pdf/selection-bands.js";
+import { textColumn } from "../../margin/text-column.js";
 import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-text.js";
 
 /** pdf.js 的文字层：行内公式整个选只在这一层认（HTML 页照版面画的那层里公式本来就是一整个）。 */
@@ -27,8 +29,14 @@ const TEXT_LAYER = ".textLayer";
 /** 浮条离选区多远、多高（放不下上面就放下面）。 */
 const BAR_GAP = 8;
 const BAR_HEIGHT = 34;
-/** 书页区顶上浮着的返回、页签占的那一条（chrome.css 的 --reader-float-bar-room）：浮条不往那里放。 */
-const TOP_ROOM = 56;
+/** 浮条离书页区上边至少这么远；「书本」顶上浮着返回、页签那一条，要多让一些。底下让出那条线（react-pdf.css）。 */
+const TOP_ROOM = 16;
+const BOOK_TOP_ROOM = 56;
+const BOTTOM_ROOM = 56;
+/** 写在左边白边里：一行多高、离字多远、纸上至少要空多宽（整列都在纸上，不跨到书桌上去）。 */
+const ASIDE_ROW = 28;
+const ASIDE_GAP = 18;
+const ASIDE_FROM = 54;
 
 export type ReaderPageSelection = {
   /** 收拾过的字。 */
@@ -148,7 +156,30 @@ export function snapSelectionToFormulas(selection: Selection | null): boolean {
   return true;
 }
 
-type Bar = { left: number; top: number; text: string; page: number; pane: "source" | "translated"; actions: ReaderMenuItem[] };
+/** 这一页每段字离页左边多远（占页宽的比例）；滚动时不用再量。 */
+type TextLefts = { layer: Element; width: number; lefts: number[] };
+
+/** 选中的字左边的白边里写得下一列菜单吗：写得下返回那一列的右边（屏幕坐标）。 */
+function asideEdge(layer: Element, at: number, known: { current: TextLefts | null }): number | null {
+  const slot = layer.closest(`[${READER_PAGE_ATTR}]`);
+  const pane = slot?.closest(`.${READER_PDF_PANE_CLASS}`);
+  // 双页时左边那页的白边是写旁注的；手指选字时浮条要跟着手。
+  if (!slot || !pane || slot.closest("[data-reader-spread]") || globalThis.matchMedia?.("(pointer: coarse)").matches) return null;
+  const page = slot.getBoundingClientRect();
+  if (known.current?.layer !== layer || Math.abs(known.current.width - page.width) > 1) {
+    const lefts = [...layer.querySelectorAll("span, text")].flatMap((element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 1 && rect.height > 1 ? [rect.left - page.left] : [];
+    });
+    known.current = { layer, width: page.width, lefts };
+  }
+  const column = textColumn(known.current.lefts, at - page.left, page.width);
+  if (!column?.first) return null;
+  const edge = page.left + column.left - ASIDE_GAP;
+  return edge - Math.max(page.left, pane.getBoundingClientRect().left) >= ASIDE_FROM ? edge : null;
+}
+
+type Bar = { /** 写在左边白边里的一列；不是就浮在选区上面。 */ aside: boolean; left: number; top: number; text: string; page: number; pane: "source" | "translated"; actions: ReaderMenuItem[] };
 
 export function ReaderSelectionLayer({ menuItemsAt }: {
   /** 扩展的右键项（取标了 inSelectionBar 的放进浮条）。 */
@@ -163,6 +194,7 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
   menuItemsRef.current = menuItemsAt;
   const [bar, setBar] = useState<Bar | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
+  const lefts = useRef<TextLefts | null>(null);
 
   const draw = useCallback(() => {
     frame.current = 0;
@@ -191,12 +223,12 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
       setBar(null);
       return;
     }
-    // 浮条在选区第一行上面、按选区横向居中；上面放不下（顶上浮着返回和页签）就放到最后一行下面。
+    // 浮条在选区第一行上面、按选区横向居中；上面放不下就放到最后一行下面。
     const first = bands[0];
     const last = bands[bands.length - 1];
     const left = (Math.min(...bands.map((band) => band.left)) + Math.max(...bands.map((band) => band.right))) / 2 - origin.left;
     const above = first.top - origin.top - BAR_GAP - BAR_HEIGHT;
-    const top = above >= TOP_ROOM ? above : last.bottom - origin.top + BAR_GAP;
+    const edge = surface ? null : asideEdge(picked.layer, first.left, lefts);
     setBar((current) => {
       const actions = current && current.text === picked.text ? current.actions : menuItemsRef.current({
         target: picked.layer,
@@ -204,10 +236,19 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
         clientY: (flat[0].top + flat[0].bottom) / 2,
         page: picked.page,
       }).filter((item) => item.inSelectionBar);
-      const width = barRef.current?.offsetWidth || 220;
-      const clamped = Math.min(Math.max(left, width / 2 + 8), origin.width - width / 2 - 8);
-      if (current && current.text === picked.text && Math.abs(current.left - clamped) < 0.5 && Math.abs(current.top - top) < 0.5) return current;
-      return { left: clamped, top, text: picked.text, page: picked.page, pane: picked.pane, actions };
+      const aside = edge !== null;
+      let at = { left: 0, top: 0 };
+      if (aside) {
+        // 「提问」那几个字对着选中的那一行，一列的中间；贴着书页区上下边时往里收。
+        const tall = (actions.length + 1) * ASIDE_ROW;
+        const middle = (first.top + first.bottom) / 2 - origin.top;
+        at = { left: edge - origin.left, top: Math.min(Math.max(middle - tall / 2, TOP_ROOM), origin.height - tall - BOTTOM_ROOM) };
+      } else {
+        const width = barRef.current?.offsetWidth || 220;
+        at = { left: Math.min(Math.max(left, width / 2 + 8), origin.width - width / 2 - 8), top: above >= (surface ? BOOK_TOP_ROOM : TOP_ROOM) ? above : last.bottom - origin.top + BAR_GAP };
+      }
+      if (current && current.text === picked.text && current.aside === aside && Math.abs(current.left - at.left) < 0.5 && Math.abs(current.top - at.top) < 0.5) return current;
+      return { aside, ...at, text: picked.text, page: picked.page, pane: picked.pane, actions };
     });
   }, []);
 
@@ -312,6 +353,7 @@ function ReaderSelectionBar({ bar, onDone, ref }: {
     <div
       ref={ref}
       className="reader-selection-bar"
+      data-aside={bar.aside ? "true" : undefined}
       role="toolbar"
       aria-label="选中的字"
       style={{ left: bar.left, top: bar.top }}

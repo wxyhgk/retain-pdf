@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { Button, Textarea } from "@retainpdf/ui";
 import { DeleteIcon, SMALL_ICON } from "@retainpdf/icons";
 
-import { NoteCard } from "../ask/notes/ReaderNotePins.js";
+import { NoteCard } from "../ask/notes/NoteCard.js";
 import { DRAFT_NOTE_ID } from "../ask/notes/use-reader-notes.js";
 import type { ReaderNote, ReaderNoteAnchor } from "../contracts/ask.js";
 import type { ReaderBookNotes } from "../extensions/types.js";

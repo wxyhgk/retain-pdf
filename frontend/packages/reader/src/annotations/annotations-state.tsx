@@ -10,6 +10,8 @@ import type { ReaderHighlight, ReaderHighlightsPort } from "../contracts/highlig
 import { ReaderExtensionOutlets, useReaderApi } from "../extensions/registry.js";
 import type { ReaderExtension } from "../extensions/types.js";
 import { readerSessionDataPort } from "../external.js";
+import { measureMargin } from "../margin/margin-place.js";
+import { pageSelector } from "../pdf/reader-dom-contract.js";
 import { useReaderFavorites } from "../hooks/use-reader-favorites.js";
 import { useReaderHighlights, type ReaderHighlights } from "../hooks/use-reader-highlights.js";
 import { annotatesHighlight, buildAnnotations, noteAnchorOfHighlight, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
@@ -36,7 +38,7 @@ export type ReaderAnnotationsState = {
   /** 面板里正在写的那一条。 */
   editing: string | null;
   setEditing: Dispatch<SetStateAction<string | null>>;
-  /** 打开面板，开始给这条高亮写批注。 */
+  /** 开始给这条高亮写批注：页边够宽就写在页边（margin/），不够宽、面板已经开着就写在面板里。 */
   annotate: (highlight: ReaderHighlight) => void;
   /** 草稿、排队存、没存成的原因。 */
   saver: AnnotationSaver;
@@ -47,6 +49,8 @@ export type ReaderAnnotationsState = {
   offerUndo: (label: string, restore: () => Promise<void>) => void;
   /** 面板最上面留给复习的地方（quiz/）：面板开着才有元素；占着时批注那一行跟在它下面。 */
   top: { host: HTMLElement | null; setHost: (host: HTMLElement | null) => void; taken: boolean; setTaken: (taken: boolean) => void };
+  /** 页边开着的是哪条问过的、做过的题（笔记开没开在 notes.open）；页边同一时间只开一条。 */
+  margin: { open: string | null; setOpen: (key: string | null) => void };
   /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
   problem: string;
   bridge: { current: AnnotationBridge };
@@ -70,7 +74,7 @@ function hostPorts() {
 }
 
 export function ReaderAnnotationsProvider({ children }: { children: ReactNode }): ReactElement {
-  const { documentId, resetKey, openPanel } = useReaderApi();
+  const { documentId, resetKey, openPanel, activePanel, shellEl } = useReaderApi();
   const ports = useMemo(hostPorts, []);
   const highlights = useReaderHighlights(ports.highlights, documentId);
   const stored = useReaderNotes({ port: ports.notes, documentId, resetKey });
@@ -84,6 +88,7 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
   const bridge = useRef<AnnotationBridge>({});
   const [focus, setFocus] = useState<AnnotationFocus | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [marginOpen, setMarginOpen] = useState<string | null>(null);
   const { removed, offerUndo, undo } = useAnnotationUndo(resetKey);
   const [problem, setProblem] = useState("");
   const [topHost, setTopHost] = useState<HTMLElement | null>(null);
@@ -92,6 +97,7 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
   useEffect(() => {
     setFocus(null);
     setEditing(null);
+    setMarginOpen(null);
     setProblem("");
   }, [resetKey]);
   useEffect(() => {
@@ -104,12 +110,29 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
     serial.current += 1;
     setFocus({ key, from, serial: serial.current });
   }, []);
+  const { close: closeNote, open: openNote } = stored;
+  const setMargin = useCallback((key: string | null) => {
+    setMarginOpen(key);
+    if (key) {
+      closeNote();
+      setEditing(null);
+    }
+  }, [closeNote]);
+  // 打开了一条笔记、开始写：问过的、做过的那条收起来。
+  useEffect(() => {
+    if (openNote || editing) setMarginOpen(null);
+  }, [openNote, editing]);
+  const margin = useMemo(() => ({ open: marginOpen, setOpen: setMargin }), [marginOpen, setMargin]);
   const annotate = useCallback((highlight: ReaderHighlight) => {
     const key = `highlight:${highlight.id}`;
+    closeNote();
     setEditing(key);
+    // 「书本」盖着平铺的书页时页边看不见，写在面板里。
+    const flat = shellEl?.closest(".reader-stage")?.querySelector(":scope > .reader-book") ? null : shellEl;
+    if (activePanel !== ANNOTATIONS_PANEL_ID && flat && measureMargin(flat.querySelector(pageSelector(highlight.page, highlight.pane))).room === "wide") return;
     point(key, "page");
     openPanel(ANNOTATIONS_PANEL_ID);
-  }, [openPanel, point]);
+  }, [openPanel, point, activePanel, shellEl, closeNote]);
 
   const canWrite = Boolean(ports.notes && documentId);
   const { create, updateBody, remove: dropNote } = stored;
@@ -178,8 +201,8 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
 
   const canHighlight = Boolean(ports.highlights && documentId);
   const value = useMemo<ReaderAnnotationsState>(
-    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, remove, removed, undo, offerUndo, top, problem, bridge }),
-    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, remove, removed, undo, offerUndo, top, problem],
+    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, remove, removed, undo, offerUndo, top, margin, problem, bridge }),
+    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, remove, removed, undo, offerUndo, top, margin, problem],
   );
   return <AnnotationsContext.Provider value={value}>{children}</AnnotationsContext.Provider>;
 }

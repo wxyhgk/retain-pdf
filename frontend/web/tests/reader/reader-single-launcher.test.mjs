@@ -99,7 +99,7 @@ test("**只有一个**启动器：顶栏右段的面板按钮（2026-11-28 三�
   // 2026-11-28 起面板按钮在书页区右缘的竖条（ReaderSideRail，用户要的；类名不是以前删掉的 .reader-assistant-rail，那是两个启动器之一）。
   const rail = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderSideRail.tsx", import.meta.url), "utf8");
   assert.match(rail, /<ReaderBarTools place="side" active=\{active\} \/>/, "右缘竖条没挂面板那一组");
-  assert.match(APP, /<ReaderSideRail active=\{assistantPanel\} \/>/, "阅读页没挂右缘竖条");
+  assert.match(APP, /\{book\.on \? <ReaderSideRail active=\{assistantPanel\} \/> : null\}/, "「书本」开着时没挂右缘竖条，或者平时也挂了：和底下那条线两份");
   assert.match(APP, /toolsSlot=\{<ReaderBarTools place="bottom"[^>]*\/>\}/, "底栏没挂书页工具");
   assert.equal((APP.match(/<ReaderPanelToggles\b/g) || []).length, 0, "阅读页另外又摆了一份面板按钮：两个启动器");
   assert.match(all, /\.reader-assistant-dock-tabs\b/, "启动器的 tab 条样式没了");
@@ -202,8 +202,11 @@ test("三路下载仍然可达，而且不在启动器里 —— 它不该和面
   // 2026-11-28 起下载在书页区右缘的竖条最下面（ReaderSideRail，以前在顶栏右段），「返回主页」是书页区左上浮着的那一颗（start）。
   const rail = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderSideRail.tsx", import.meta.url), "utf8");
   assert.match(rail, /<ReaderDownloadActions\s*\/>/, "右缘竖条没有下载");
+  const line = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderLine.tsx", import.meta.url), "utf8");
+  assert.equal((line.match(/<ReaderDownloadActions\s*\/>/g) || []).length, 2, "底下那条线：放得下时在线上，放不下时在「更多」里");
+  assert.match(line, /<ReaderBarTools place="side" active=\{props\.panel\} \/>/, "底下那条线没挂面板那一组");
   assert.match(APP, /<ReaderSideRail\b/, "阅读页没挂右缘竖条");
-  assert.match(APP, /start=\{<ReaderCloseHome\b/, "左上没有「返回主页」");
+  assert.match(APP, /start: <ReaderCloseHome\b/, "左上没有「返回主页」");
   // 下载不能被 dock 的开合影响 —— 圆钮当年就死在这一点上。
   const all = allStyles();
   for (const rule of allRules(all)) {

@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState, type ReactElement } from "react";
 import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
-import { NoteBody } from "../ask/notes/ReaderNotePins.js";
+import { NoteBody } from "../ask/notes/NoteCard.js";
 import { copyText } from "./copy-text.js";
 import { annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";

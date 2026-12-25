@@ -1,16 +1,10 @@
 // 题卡中间那一块：题干、怎么答、答错的提示、答完的解释。五种题都在这里。
-import { useMemo, useRef, type ReactElement } from "react";
+import { useMemo, type ReactElement } from "react";
 import { BLANK, blankResults, hasReference, selfJudged, type Question, type QuizAnswer, type Round } from "@retainpdf/quiz";
 import { CloseIcon, DoneIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button, Input, Textarea } from "@retainpdf/ui";
 
-import { useMarkdownBody } from "../shared/react/use-markdown-body.js";
-
-export function QuizText({ body, inline = false, className = "" }: { body: string; inline?: boolean; className?: string }): ReactElement {
-  const host = useRef<HTMLDivElement | null>(null);
-  useMarkdownBody(host, body, { inline });
-  return <div ref={host} className={`reader-quiz-text ${className}`.trim()} />;
-}
+import { QuizText } from "./QuizText.js";
 
 type Choice = { key: string; letter: ReactElement | string; text: string; answer: QuizAnswer; correct: boolean };
 

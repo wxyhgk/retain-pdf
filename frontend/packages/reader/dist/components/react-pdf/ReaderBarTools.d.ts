@@ -2,7 +2,7 @@ import { type ReactElement } from "react";
 import type { ReaderExtension } from "../../extensions/types.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
 export type ReaderBarPlace = "side" | "bottom" | "compare";
-/** 底栏放不下时工具分两处（ReaderZoomHud）：画笔留在栏上（"bar"），别的进「更多」（"more"，一行一个、写名字）。null：都在栏上。 */
+/** 栏上放不下时工具分两处（ReaderZoomHud、ReaderLine）：画笔留在栏上（"bar"），别的进「更多」（"more"，一行一个、写名字）。null：都在栏上。 */
 export declare const ReaderBarPart: import("react").Context<{
     part: "bar" | "more";
     close?: () => void;

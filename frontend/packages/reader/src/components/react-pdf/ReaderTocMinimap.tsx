@@ -12,12 +12,18 @@ import { Button, Input } from "@retainpdf/ui";
 
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import { readerOutline } from "../../shared/content/reader-find.js";
-import { filterToc, readerToc, tocBars, tocCurrent, tocSize, TOC_FILTER_MIN, type ReaderTocNode } from "../../shared/content/reader-toc.js";
+import { filterToc, readerToc, tocBars, tocCurrent, tocSize, TOC_FILTER_MIN, type ReaderTocChapter, type ReaderTocNode } from "../../shared/content/reader-toc.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 
 const NO_REGIONS: never[] = [];
 
-export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = false, docked = false, onPinChange }: {
+/** 这本书的章和节：有 PDF 书签按书签，没有按认出的标题。目录和底下那条线（尺子上的章）用同一份。 */
+export function useReaderChapters(bookmarks: readonly PdfOutlineNode[]): ReaderTocChapter[] {
+  const regions = useReaderContext()?.regions ?? NO_REGIONS;
+  return useMemo(() => readerToc(bookmarks, readerOutline(regions)), [bookmarks, regions]);
+}
+
+export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = false, docked = false, onPinChange, called = false, onCalledChange }: {
   /** PDF 自带的书签（有就按它列）。 */
   bookmarks: readonly PdfOutlineNode[];
   onJumpPage: (page: number) => void;
@@ -29,10 +35,12 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
   docked?: boolean;
   /** 点图钉；浮着固定时在卡片里按 Esc 是 false。 */
   onPinChange?: (pinned: boolean) => void;
+  /** 底下那条线的「目录」叫出来的：卡片开着，点别处、按 Esc、跳过去就收。 */
+  called?: boolean;
+  onCalledChange?: (called: boolean) => void;
 }): ReactElement | null {
-  const regions = useReaderContext()?.regions ?? NO_REGIONS;
   const currentPage = useReaderHudContext()?.currentPage ?? 1;
-  const chapters = useMemo(() => readerToc(bookmarks, readerOutline(regions)), [bookmarks, regions]);
+  const chapters = useReaderChapters(bookmarks);
   const current = useMemo(() => tocCurrent(chapters, currentPage), [chapters, currentPage]);
   const bars = useMemo(() => tocBars(chapters, current), [chapters, current]);
   const total = tocSize(chapters);
@@ -48,9 +56,27 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
   };
   // 一固定就和悬停一样：展开当前章、滚到当前节（固定成一栏是新挂上的，也走这里）。
   useEffect(() => {
-    if (pinned || docked) open();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在固定的那一下
-  }, [pinned, docked]);
+    if (pinned || docked || called) open();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在固定、叫出来的那一下
+  }, [pinned, docked, called]);
+  const root = useRef<HTMLElement | null>(null);
+  const dismiss = useRef(onCalledChange);
+  dismiss.current = onCalledChange;
+  useEffect(() => {
+    if (!called) return undefined;
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Element;
+      // 点的是「目录」按钮自己：由它收。
+      if (!root.current?.contains(target) && !target.closest?.("[data-toc-key]")) dismiss.current?.(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") dismiss.current?.(false); };
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [called]);
   useLayoutEffect(() => {
     if (!scrollToCurrent.current) return;
     scrollToCurrent.current = false;
@@ -68,6 +94,7 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
     setExpanded((set) => (set.has(chapterId) ? set : new Set(set).add(chapterId)));
     if (node.itemId) onJumpBlock(node.itemId);
     else if (node.page !== null) onJumpPage(node.page);
+    if (called) onCalledChange?.(false);
   };
   const filtering = Boolean(query.trim());
   const row = (node: ReaderTocNode, chapterId: string) => (
@@ -158,9 +185,10 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
   }
   return (
     <nav
+      ref={root}
       className="reader-toc-minimap"
       aria-label="目录"
-      data-pinned={pinned ? "true" : undefined}
+      data-pinned={pinned || called ? "true" : undefined}
       onPointerEnter={pinned ? undefined : open}
       onKeyDown={(event) => {
         if (pinned && event.key === "Escape") onPinChange?.(false);

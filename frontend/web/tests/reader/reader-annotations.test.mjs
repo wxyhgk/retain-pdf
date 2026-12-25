@@ -79,17 +79,22 @@ async function withPanel(run, { highlights = mockReaderHighlights, notes = mockR
     const { ReaderExtensionsProvider, createContributionStore } = await import("../../../packages/reader/src/extensions/registry.tsx");
     const { ReaderAnnotationsProvider, useReaderAnnotations } = await import("../../../packages/reader/src/annotations/annotations-state.tsx");
     const { ReaderAnnotationsPanel } = await import("../../../packages/reader/src/annotations/AnnotationsPanel.tsx");
+    const { useAnnotationMargin } = await import("../../../packages/reader/src/annotations/AnnotationMargin.tsx");
     const { AnnotationUndo } = await import("../../../packages/reader/src/annotations/AnnotationUndo.tsx");
     const jumps = [];
     let state;
+    let margin;
+    let opened = 0;
     let closed = 0;
     const api = {
       documentId, resetKey: `document:${documentId}`, title: "", versionId: null, visibleMode: "source",
-      currentPage: () => 4, goToPage: (...args) => jumps.push(args), setWorkspace: (mode) => jumps.push([mode]), openPanel() {},
+      currentPage: () => 4, goToPage: (...args) => jumps.push(args), setWorkspace: (mode) => jumps.push([mode]), openPanel() { opened += 1; },
     };
     function Body({ open }) {
       state = useReaderAnnotations();
-      return h(React.Fragment, null, h(ReaderAnnotationsPanel, { open, onClose: () => { closed += 1; } }), h(AnnotationUndo, { removed: state.removed, onUndo: state.undo }));
+      margin = useAnnotationMargin();
+      // 面板关着时画页边开着的那几条（页边够宽的样子）。
+      return h(React.Fragment, null, open ? null : margin.filter((entry) => entry.open).map((entry) => h("aside", { key: entry.key }, entry.body("wide"))), h(ReaderAnnotationsPanel, { open, onClose: () => { closed += 1; } }), h(AnnotationUndo, { removed: state.removed, onUndo: state.undo }));
     }
     const store = createContributionStore();
     const root = createRoot(document.getElementById("root"));
@@ -114,7 +119,7 @@ async function withPanel(run, { highlights = mockReaderHighlights, notes = mockR
       await act(async () => document.querySelector(selector).dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })));
       await settle();
     };
-    await run({ click, type, press, render, settle, jumps, act, get state() { return state; }, get closed() { return closed; } });
+    await run({ click, type, press, render, settle, jumps, act, get state() { return state; }, get margin() { return margin; }, get opened() { return opened; }, get closed() { return closed; } });
     await act(async () => root.unmount());
     await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
@@ -367,4 +372,67 @@ test("记一笔连着记：存完接着写还有「记下」和页码；存的�
     await ui.press(JOT, "Enter", { metaKey: true });
     assert.deepEqual(await bodies(documentId), ["一", "二"]);
   }, { documentId, notes: port });
+});
+
+/** 假的书页区：书页右边空着 blank 像素。 */
+function shellWith(blank) {
+  const shell = document.createElement("div");
+  shell.innerHTML = '<div class="reader-react-pdf-pane"><div class="reader-react-pdf-page-slot" data-reader-page="1" data-reader-pane="source"></div></div>';
+  const rect = (left, right) => ({ left, right, width: right - left, top: 0, bottom: 900, height: 900 });
+  shell.firstChild.getBoundingClientRect = () => rect(0, 1000 + blank);
+  shell.firstChild.firstChild.getBoundingClientRect = () => rect(300, 1000);
+  return shell;
+}
+
+test("页边够宽：批注直接写在页边，不开面板；只划了没写的不占页边；写完露出头一行", async () => {
+  const documentId = "ann-margin";
+  const made = await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "子" });
+  await withPanel(async (ui) => {
+    await ui.render(false, { shellEl: shellWith(380) });
+    assert.equal(ui.margin.length, 0);
+    await ui.act(async () => ui.state.annotate(ui.state.highlights.highlights[0]));
+    assert.equal(ui.opened, 0);
+    assert.deepEqual(ui.margin.map(({ key, open }) => [key, open]), [[`highlight:${made.id}`, true]]);
+    await ui.type("aside textarea", "写在边上");
+    await ui.press("aside textarea", "Escape");
+    assert.deepEqual((await mockReaderNotes.list(documentId)).map(({ body }) => body), ["写在边上"]);
+    assert.deepEqual(ui.margin.map(({ title, open }) => [title, open]), [["写在边上", false]], "写完收成一行");
+    await ui.act(async () => ui.margin[0].toggle(true));
+    assert.match(document.querySelector("aside").textContent, /子写在边上\s*改删/);
+    await ui.act(async () => ui.state.margin.setOpen("ask:1"));
+    assert.equal(ui.margin[0].open, false, "页边同一时间只开一条");
+    await ui.act(async () => ui.margin[0].toggle(true));
+    assert.equal(ui.state.margin.open, null);
+  }, { documentId });
+});
+
+test("页边不够宽、面板已经开着：照旧写在面板里", async () => {
+  const documentId = "ann-margin-narrow";
+  await mockReaderHighlights.create(documentId, { ...plain, page: 1, text: "丑" });
+  await withPanel(async (ui) => {
+    await ui.render(false, { shellEl: shellWith(40) });
+    await ui.act(async () => ui.state.annotate(ui.state.highlights.highlights[0]));
+    assert.equal(ui.opened, 1);
+    await ui.render(true, { shellEl: shellWith(380), activePanel: "annotations" });
+    await ui.act(async () => ui.state.annotate(ui.state.highlights.highlights[0]));
+    assert.equal(ui.opened, 2);
+    assert.equal(ui.margin.length, 0, "面板里写着时页边不再开一份");
+  }, { documentId });
+});
+
+test("右键记的一笔写在页边：点到别处就存，空着就不要了", async () => {
+  const documentId = "ann-margin-draft";
+  await withPanel(async (ui) => {
+    await ui.render(false);
+    const anchor = { page: 2, pane: "source", point: { x: 0.2, y: 0.6 }, itemId: null, selectedText: "" };
+    await ui.act(async () => ui.state.notes.startDraft(anchor));
+    assert.deepEqual(ui.margin.map(({ key, y, open }) => [key, y, open]), [["note:draft", 0.6, true]]);
+    await ui.press("aside textarea", "Escape");
+    assert.equal(ui.margin.length, 0);
+    await ui.act(async () => ui.state.notes.startDraft(anchor));
+    await ui.type("aside textarea", "记一下");
+    await ui.press("aside textarea", "Enter", { metaKey: true });
+    assert.deepEqual((await mockReaderNotes.list(documentId)).map(({ body, anchor: { page } }) => [body, page]), [["记一下", 2]]);
+    assert.deepEqual(ui.margin.map(({ title }) => title), ["记一下"]);
+  }, { documentId });
 });

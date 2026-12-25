@@ -9,7 +9,7 @@ export type ReaderWorkspaceView = "reading" | "compare" | "markdown" | "ai";
 export type ReaderWorkspaceMode = "source" | "compare" | "translated";
 
 // 只画图标，名字在悬停和读屏里（2026-11-28 用户：先试过只写字，又要回图标、去掉字；顶栏、底栏都只用图标，见 @retainpdf/icons）。
-const WORKSPACES = [
+export const READER_WORKSPACES = [
   { id: "source", label: "原文", Icon: SourceIcon },
   { id: "compare", label: "对照", Icon: CompareIcon },
   { id: "translated", label: "译文", Icon: TranslatedIcon },
@@ -74,6 +74,55 @@ export function isReaderWorkspaceDisabled(input: {
   return false;
 }
 
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderLine）。 */
+export function ReaderLiveStrip({ liveTranslation = null, completion = null }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null {
+  if (liveTranslation) {
+    const liveCopy = liveTranslationStatusCopy(liveTranslation.state);
+    return (
+      <div className="reader-live-strip">
+        <button
+          type="button"
+          className={`reader-live-translation-toggle is-${liveTranslation.state.connection}${liveTranslation.visible ? " is-active" : ""}`}
+          aria-pressed={liveTranslation.visible}
+          aria-label={liveTranslation.visible ? "隐藏实时译文" : "显示实时译文"}
+          title={liveTranslation.state.error
+            || `${liveCopy}，${liveTranslation.visible ? "点一下看原文" : "点一下叠上译文"}`}
+          onClick={liveTranslation.onToggle}
+        >
+          <LiveIcon {...BAR_ICON} aria-hidden />
+          <span className="reader-live-translation-toggle-label">{liveCopy}</span>
+        </button>
+        {liveTranslation.latestPage
+          && liveTranslation.onJumpToLatest
+          && liveTranslation.latestPage !== liveTranslation.currentPage ? (
+            <Button
+              className="reader-live-translation-toggle reader-live-jump"
+              aria-label={`跳到最新译好的第 ${liveTranslation.latestPage} 页`}
+              title={`跳到最新译好的第 ${liveTranslation.latestPage} 页`}
+              onClick={liveTranslation.onJumpToLatest}
+            >
+              <ArrowDownIcon {...BAR_ICON} aria-hidden />
+              <span className="reader-live-translation-toggle-label">跳到最新</span>
+            </Button>
+          ) : null}
+      </div>
+    );
+  }
+  if (!completion) return null;
+  return (
+    <div className="reader-live-strip">
+      <Button
+        className="reader-live-translation-toggle is-done"
+        title="翻译完成，左右对照看最终译文"
+        onClick={completion.onOpenCompare}
+      >
+        <FinishedIcon {...BAR_ICON} aria-hidden />
+        <span className="reader-live-translation-toggle-label">翻译完成 · 看对照</span>
+      </Button>
+    </div>
+  );
+}
+
 export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactElement {
   const ctx = useReaderContext();
   const {
@@ -84,7 +133,6 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
     completion = null,
   } = props;
   const sourceViewOnly = props.sourceViewOnly ?? ctx?.sourceViewOnly ?? false;
-  const liveCopy = liveTranslation ? liveTranslationStatusCopy(liveTranslation.state) : "";
   const bar = useRef<HTMLElement | null>(null);
   const shown = useTopBarReveal(bar, mode);
   return (
@@ -99,7 +147,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
       {/* 进度那一组挂在页签右边（相对这一层定位），页签照旧居中（左右两段同宽的网格）。 */}
       <div className="reader-workspace-center">
         <div className="reader-workspace-tabs" role="tablist" aria-label="阅读工作区">
-          {WORKSPACES.map(({ id, label, Icon }) => {
+          {READER_WORKSPACES.map(({ id, label, Icon }) => {
             const active = mode === id;
             const disabled = isReaderWorkspaceDisabled({
               id,
@@ -126,46 +174,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
             );
           })}
         </div>
-        {liveTranslation ? (
-          <div className="reader-live-strip">
-            <button
-              type="button"
-              className={`reader-live-translation-toggle is-${liveTranslation.state.connection}${liveTranslation.visible ? " is-active" : ""}`}
-              aria-pressed={liveTranslation.visible}
-              aria-label={liveTranslation.visible ? "隐藏实时译文" : "显示实时译文"}
-              title={liveTranslation.state.error
-                || `${liveCopy}，${liveTranslation.visible ? "点一下看原文" : "点一下叠上译文"}`}
-              onClick={liveTranslation.onToggle}
-            >
-              <LiveIcon {...BAR_ICON} aria-hidden />
-              <span className="reader-live-translation-toggle-label">{liveCopy}</span>
-            </button>
-            {liveTranslation.latestPage
-              && liveTranslation.onJumpToLatest
-              && liveTranslation.latestPage !== liveTranslation.currentPage ? (
-                <Button
-                  className="reader-live-translation-toggle reader-live-jump"
-                  aria-label={`跳到最新译好的第 ${liveTranslation.latestPage} 页`}
-                  title={`跳到最新译好的第 ${liveTranslation.latestPage} 页`}
-                  onClick={liveTranslation.onJumpToLatest}
-                >
-                  <ArrowDownIcon {...BAR_ICON} aria-hidden />
-                  <span className="reader-live-translation-toggle-label">跳到最新</span>
-                </Button>
-              ) : null}
-          </div>
-        ) : completion ? (
-          <div className="reader-live-strip">
-            <Button
-              className="reader-live-translation-toggle is-done"
-              title="翻译完成，左右对照看最终译文"
-              onClick={completion.onOpenCompare}
-            >
-              <FinishedIcon {...BAR_ICON} aria-hidden />
-              <span className="reader-live-translation-toggle-label">翻译完成 · 看对照</span>
-            </Button>
-          </div>
-        ) : null}
+        <ReaderLiveStrip liveTranslation={liveTranslation} completion={completion} />
       </div>
       {/* 右段空着（提问、Markdown、下载在书页区右缘的竖条），只为让页签居中。 */}
       <span className="reader-workspace-end" aria-hidden="true" />

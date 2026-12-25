@@ -1,4 +1,4 @@
-/** 考考我和复习接在阅读页上（2026-12-25）：点一下出题、答错标出处、做过的留小圆点、同一段不重复花钱、复习排在批注面板最上面。
+/** 考考我和复习接在阅读页上（2026-12-25）：点一下出题、答错标出处、做过的写在页边、同一段不重复花钱、复习排在批注面板最上面。
  * 书和 AI 的回答都是编的。 */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ test("材料用正在读的那一栏；没译文的公式给原文，页码不�
   assert.deepEqual(blocksUnder(REGIONS, METADATA, [{ page: 1, pane: "source", rects: [{ x: 0.2, y: 0.22, w: 0.3, h: 0.02 }, { x: 0.1, y: 0.42, w: 0.2, h: 0.02 }] }]), ["b1", "b2"]);
 });
 
-test("出处画在开着的那一栏：是出题那一栏就标那一句，不是就标整块；圆点按出处那一块合成一个", () => {
+test("出处画在开着的那一栏：是出题那一栏就标那一句，不是就标整块；做过的按出处那一块合成一条", () => {
   const source = { ref: "b1", page: 1, quote: "水流得更快", pane: "translated" };
   assert.equal(spotOf(source, view).quote, "水流得更快");
   assert.deepEqual([spotOf(source, { ...view, visibleMode: "source" }).pane, spotOf(source, { ...view, visibleMode: "source" }).quote], ["source", ""]);
@@ -147,8 +147,9 @@ async function withReader(run, { ask = null, learning = createMemoryStore(), ove
       const found = await until(() => [...document.querySelectorAll(`${scope} button`)].find((button) => !button.disabled && (button.textContent.includes(text) || button.getAttribute("aria-label") === text)), `「${text}」`);
       await act(async () => found.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     };
-    const pageLayer = () => store.getSnapshot()[0].contribution.pageLayer?.({ page: 1, pane: "translated", width: 600, height: 800, active: true })?.props ?? { marks: [], dots: [] };
-    await run({ item, click, until, act, pageLayer, jumps, learning, card: () => document.querySelector(".reader-quiz-card")?.textContent ?? "", start: () => act(async () => item().onSelect()) });
+    const pageLayer = () => store.getSnapshot()[0].contribution.pageLayer?.({ page: 1, pane: "translated", width: 600, height: 800, active: true })?.props ?? { marks: [] };
+    const margin = () => store.getSnapshot()[0].contribution.margin ?? [];
+    await run({ item, click, until, act, pageLayer, margin, jumps, learning, card: () => document.querySelector(".reader-quiz-card")?.textContent ?? "", start: () => act(async () => item().onSelect()) });
     await act(async () => root.unmount());
   } finally {
     setReaderAdapters(before);
@@ -165,7 +166,7 @@ test("做不了就灰着、说为什么；宿主不要这个功能就没有", as
   await withReader(async ({ item }) => assert.equal(item(), undefined), { learning: null });
 });
 
-test("出题、答错标出处、再选对、存下来、留圆点；同一段再点不再问 AI；删了能撤销", async () => {
+test("出题、答错标出处、再选对、存下来、写在页边；同一段再点不再问 AI；删了能撤销", async () => {
   const ai = fakeAsk([choice]);
   await withReader(async (ui) => {
     await ui.until(() => !ui.item().disabled, "题库");
@@ -185,7 +186,7 @@ test("出题、答错标出处、再选对、存下来、留圆点；同一段�
     assert.deepEqual(await records(), [["right", "hard", 1]], "同一轮只有一条");
     await ui.click("好了");
     assert.equal(ui.card(), "");
-    assert.deepEqual([ui.pageLayer().dots.length, ui.pageLayer().dots[0].left], [1, 0]);
+    assert.deepEqual(ui.margin().map(({ label }) => label), ["做过 1 题，都会了"]);
     await ui.start();
     await ui.until(() => ui.card().includes("为什么更急"), "存着的题");
     assert.equal(ai.prompts.length, 1);
@@ -193,7 +194,7 @@ test("出题、答错标出处、再选对、存下来、留圆点；同一段�
     await ui.until(() => document.querySelector(".reader-note-saved"), "撤销");
     assert.equal((await ui.learning.load("doc")).questions.length, 0);
     await ui.click("撤销", ".reader-note-saved");
-    await ui.until(() => ui.pageLayer().dots.length, "圆点回来");
+    await ui.until(() => ui.margin().length, "页边那条回来");
     assert.equal((await ui.learning.load("doc")).attempts.length, 1);
   }, { ask: ai.port });
 });

@@ -59,7 +59,7 @@ test("快捷键 D、底栏开关都接上了", () => {
   assert.equal(matchReaderKeyBinding("d")?.action, "doc-dark");
   assert.equal(matchReaderKeyBinding("D")?.action, "doc-dark");
   const read = (p) => readFileSync(new URL(`../../../../frontend/packages/reader/src/${p}`, import.meta.url), "utf8");
-  assert.match(read("components/react-pdf/ReaderZoomHud.tsx"), /aria-pressed=\{ctx\.docDark/);
+  assert.match(read("components/react-pdf/ReaderDisplayTools.tsx"), /aria-pressed=\{ctx\.docDark/);
   assert.match(read("ReaderAppReactPdf.tsx"), /useReaderDocTheme\(\)/);
   assert.match(read("hooks/use-reader-keyboard.ts"), /binding\.action === "doc-dark"/);
 });

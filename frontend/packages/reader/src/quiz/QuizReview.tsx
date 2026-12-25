@@ -7,7 +7,7 @@ import { Button } from "@retainpdf/ui";
 
 import { useReaderApi } from "../extensions/registry.js";
 import { blockText, exerciseBlocks, sectionRanges } from "./quiz-blocks.js";
-import { QuizText } from "./QuizQuestion.js";
+import { QuizText } from "./QuizText.js";
 import type { QuizBook } from "./use-quiz-book.js";
 
 /** 收着时今天、以后各露几道。 */
