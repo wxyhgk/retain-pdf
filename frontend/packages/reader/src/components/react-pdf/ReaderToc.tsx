@@ -19,7 +19,7 @@ import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 const NO_REGIONS: never[] = [];
 
 /** 这本书的章和节：有 PDF 书签按书签，没有按认出的标题。 */
-function useReaderChapters(bookmarks: readonly PdfOutlineNode[]): ReaderTocChapter[] {
+export function useReaderChapters(bookmarks: readonly PdfOutlineNode[]): ReaderTocChapter[] {
   const regions = useReaderContext()?.regions ?? NO_REGIONS;
   return useMemo(() => readerToc(bookmarks, readerOutline(regions)), [bookmarks, regions]);
 }

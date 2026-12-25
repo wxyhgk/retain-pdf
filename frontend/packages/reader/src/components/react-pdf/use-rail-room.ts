@@ -1,5 +1,5 @@
-// 右缘竖条放得下吗（2026-12-25：手机上、窄窗口的对照里，竖条盖着正文每行的最后几个字）：
-// 量书页右边空着多少，加上纸自己的白边，不够一条竖条宽就收成贴边的一个小把手（ReaderSideRail）。
+// 右边浮着的东西（右上角的胶囊、全书的尺子）放得下吗（2026-12-25：手机上、窄窗口的对照里，它们盖着正文每行的最后几个字）：
+// 量书页右边空着多少，加上纸自己的白边，不够它宽就收窄：胶囊收成贴边的小把手，尺子贴着白边、线短一半。
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { pageSlotSelector, READER_GRID_CLASS, READER_PDF_PANE_CLASS } from "../../pdf/reader-dom-contract.js";
@@ -9,7 +9,7 @@ const PAPER_MARGIN = 0.06;
 /** 「书本」开着时书页区窄于这个数，书就顶到两边了（和 book.css 换排法的宽度一样）。 */
 const BOOK_NARROW_PX = 600;
 
-/** 页边写着旁注（margin/）时，竖条不能盖住书页外面的号码：号码这一列这么宽（margin.css）。 */
+/** 页边写着旁注（margin/）时，胶囊不能盖住书页外面的号码：号码这一列这么宽（margin.css）。 */
 const NUMBERS_PX = 34;
 
 export function isRailTight(gutter: number, pageWidth: number, railWidth: number, notes = false): boolean {
@@ -20,7 +20,7 @@ export function isRailTight(gutter: number, pageWidth: number, railWidth: number
 /** changes：会让书页变宽变窄的东西（缩放、换模式）变了就再量。notes：这会儿页边写着旁注。 */
 export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string, notes = false): boolean {
   const [tight, setTight] = useState(false);
-  // 竖条整条有多宽、离右边多远：只在没收起来的时候量得到，记着。
+  // 整个有多宽、离右边多远：只在没收起来的时候量得到，记着。
   const need = useRef(0);
   useLayoutEffect(() => {
     const host = rail.current;

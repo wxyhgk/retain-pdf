@@ -221,7 +221,7 @@
   animation-delay: min(calc(var(--reader-html-order, 0) * 18ms), 600ms);
 }
 
-/* 右缘竖条「HTML 页」点开的小菜单：关 / 画译文 / 画原文。 */
+/* 右上角「⋯」里「HTML 页」展开的几行：关 / 画译文 / 画原文。 */
 .reader-html-page-menu {
   display: grid;
   min-width: 120px;

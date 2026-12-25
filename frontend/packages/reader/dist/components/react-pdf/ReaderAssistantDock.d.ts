@@ -22,6 +22,8 @@ export type ReaderAssistantDockProps = {
 export declare function ReaderPanelToggles(props: Pick<ReaderAssistantDockProps, "active" | "sourceOnly" | "onSelect" | "onClose"> & {
     /** 只画这几个（底栏工具里按扩展分开排）；不给是全部。 */
     tabs?: readonly ReaderDockTab[];
+    /** 图标后面写名字（在「⋯」里一行一个），用不了的原因写在名字底下。 */
+    named?: boolean;
 }): ReactElement;
 /** 面板开着时顶上的 tab 条和关闭；关着时什么都不画（按钮在顶栏托盘里，见 ReaderPanelToggles）。 */
 export declare function ReaderAssistantDock(props: ReaderAssistantDockProps): ReactElement | null;

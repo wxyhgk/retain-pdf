@@ -7,7 +7,7 @@ const CHECK_MS = 120;
 /** 和桌上的东西只是挨着不算（按钮的范围比画出来的大一圈，栏的边上也没有图标）。 */
 const TOUCH_PX = 12;
 const BARS = [
-  ".reader-workspace-start", ".reader-workspace-tabs", ".reader-side-rail", ".reader-book-tray",
+  ".reader-workspace-start", ".reader-workspace-tabs", ".reader-corner-menu", ".reader-book-tray",
   ".reader-bottombar", ".reader-bottombar-start", ".reader-bottombar-center", ".reader-bottombar-end",
 ].join(", ");
 

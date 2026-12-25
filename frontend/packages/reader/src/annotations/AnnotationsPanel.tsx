@@ -11,9 +11,7 @@ import { AnnotationComposer } from "./AnnotationComposer.js";
 import { AnnotationList } from "./AnnotationList.js";
 import { AnnotationToolbar, SEARCH_FROM } from "./AnnotationToolbar.js";
 import { useReaderAnnotations } from "./annotations-state.js";
-
-/** 窄屏面板铺满书页：跳过去就要收起，不然看不到（和 assistant-dock.css 的断点一致）。 */
-const COVERS_PAGE = "(max-width: 899px)";
+import { listCoversPage, useAnnotationJump } from "./use-annotation-jump.js";
 
 function saveMarkdown(markdown: string, title: string): void {
   const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
@@ -33,7 +31,8 @@ export function ReaderAnnotationsPanel(props: PanelProps): ReactElement {
 }
 
 function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
-  const { title, versionId, visibleMode, setWorkspace, goToPage, currentPage } = useReaderApi();
+  const { title, versionId, visibleMode, currentPage } = useReaderApi();
+  const jump = useAnnotationJump();
   const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge, top } = useReaderAnnotations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReaderAnnotationFilter>("all");
@@ -53,10 +52,9 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
   }, [annotations, searchable, filter, query, editing, saver.failures]);
 
   const jumpTo = useCallback((page: number, pane?: "source" | "translated") => {
-    if (pane && visibleMode !== "compare" && visibleMode !== pane) setWorkspace(pane);
-    goToPage(page, pane, "批注");
-    if (globalThis.matchMedia?.(COVERS_PAGE).matches) onClose();
-  }, [visibleMode, setWorkspace, goToPage, onClose]);
+    jump(page, pane);
+    if (listCoversPage()) onClose();
+  }, [jump, onClose]);
   const onJump = useCallback((entry: ReaderAnnotation) => {
     jumpTo(entry.page, entry.pane);
     point(entry.key, "list");

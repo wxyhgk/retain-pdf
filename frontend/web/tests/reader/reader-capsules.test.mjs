@@ -61,7 +61,7 @@ test("翻译完成的提示挂在页签右边，点了去对照", async () => {
 
 test("接线：三处胶囊一直画，不看是不是「书本」；「书本」里画笔在中间那排，右下角不再放一份；跳页走「页码」的足迹", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
-  for (const name of ["ReaderWorkspaceTabs", "ReaderSideRail", "ReaderZoomHud"]) {
+  for (const name of ["ReaderWorkspaceTabs", "ReaderCornerMenu", "ReaderZoomHud"]) {
     assert.equal(app.split(`<${name}`).length - 1, 1, name);
     assert.doesNotMatch(app, new RegExp(`(?:\\?|&&) \\(?\\s*<${name}`), `${name} 有条件才画`);
   }

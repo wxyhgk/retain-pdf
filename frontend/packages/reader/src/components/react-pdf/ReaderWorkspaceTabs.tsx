@@ -214,7 +214,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
         </div>
         <ReaderLiveStrip liveTranslation={liveTranslation} completion={completion} />
       </div>
-      {/* 右段空着（提问、Markdown、下载在书页区右缘的竖条），只为让页签居中。 */}
+      {/* 右段空着（提问和「⋯」是右上角单独一颗胶囊，读的时候不藏），只为让页签居中。 */}
       <span className="reader-workspace-end" aria-hidden="true" />
     </header>
   );

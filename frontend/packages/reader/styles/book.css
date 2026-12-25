@@ -1,4 +1,4 @@
-/* 「书本」（src/book）：盖住上下滚的书页，压在浮着的两条栏、目录、右缘竖条下面（它们 28 起）。 */
+/* 「书本」（src/book）：盖住上下滚的书页，压在浮着的两条栏、目录、右上角胶囊下面（它们 28 起）。 */
 .reader-book {
   position: absolute;
   inset: 0;
@@ -242,29 +242,29 @@
 }
 
 /* 浮着的几条栏在书桌上不垫白底、不描边、没有影子，图标直接落在桌面上（2026-12-25 用户：「很多按钮还是我们自己的白色的」）；
- * 压着书页或桌上的东西时（放大、手机、把笔筒拖到竖条底下）才垫一层半透明的，看得清（bar-ground.ts 标 data-over）。 */
-.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end) {
+ * 压着书页或桌上的东西时（放大、手机、把笔筒拖到胶囊底下）才垫一层半透明的，看得清（bar-ground.ts 标 data-over）。 */
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-corner-menu, .reader-bottombar, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 
-.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end, .reader-book-tray) {
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-corner-menu, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end, .reader-book-tray) {
   transition: background-color var(--ui-motion-base, 160ms) ease, opacity var(--ui-motion-base, 160ms) ease;
 }
 
-.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-corner-menu, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
 
 /* 没有白底衬着，图标颜色深一档；按下的只垫一点墨色，不用黑圆片。 */
-.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-download-trigger) {
+.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle) {
   color: color-mix(in srgb, var(--ink) 82%, transparent);
 }
 
-.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-download-trigger):hover:not(:disabled) {
+.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle):hover:not(:disabled) {
   color: var(--ink);
 }
 

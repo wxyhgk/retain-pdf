@@ -23,6 +23,7 @@ import { pageSurfaceOf } from "../../pdf/page-surface.js";
 import { selectionBands } from "../../pdf/selection-bands.js";
 import { textColumn } from "../../margin/text-column.js";
 import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-text.js";
+import { announceReaderCopy } from "../../shared/state/reader-copies.js";
 
 /** pdf.js 的文字层：行内公式整个选只在这一层认（HTML 页照版面画的那层里公式本来就是一整个）。 */
 const TEXT_LAYER = ".textLayer";
@@ -85,13 +86,20 @@ export async function copySelectionText(text: string): Promise<boolean> {
   }
 }
 
+/** 复制书页上选的字，复制成了记进「最近复制」（右边的尺子里）。 */
+export async function copyPicked({ text, page, pane }: Pick<ReaderPageSelection, "text" | "page" | "pane">): Promise<boolean> {
+  const ok = await copySelectionText(text);
+  if (ok) announceReaderCopy({ text, page, pane });
+  return ok;
+}
+
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
 
 /** 右键时选着书页上的字：菜单最上面的「复制」（「高亮这段」「批注这段」「问这段」是扩展的，跟在后面）。 */
 export function selectionMenuItems(): ReaderMenuItem[] {
   const picked = readPageSelection();
   if (!picked) return [];
-  return [{ key: "copy", label: "复制", hint: IS_MAC ? "⌘C" : "Ctrl+C", onSelect: () => { void copySelectionText(picked.text); } }];
+  return [{ key: "copy", label: "复制", hint: IS_MAC ? "⌘C" : "Ctrl+C", onSelect: () => { void copyPicked(picked); } }];
 }
 
 // —— 行内公式：选区的头尾撑到整个公式 ——
@@ -289,6 +297,7 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
       if (!picked || !event.clipboardData) return;
       event.clipboardData.setData("text/plain", picked.text);
       event.preventDefault();
+      announceReaderCopy({ text: picked.text, page: picked.page, pane: picked.pane });
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && settled.current) {
@@ -363,7 +372,7 @@ function ReaderSelectionBar({ bar, onDone, ref }: {
         className="reader-selection-action"
         title={IS_MAC ? "复制（⌘C）" : "复制（Ctrl+C）"}
         onClick={() => {
-          void copySelectionText(bar.text).then((ok) => setCopied(ok));
+          void copyPicked(bar).then((ok) => setCopied(ok));
         }}
       >
         {copied ? <DoneIcon {...ITEM_ICON} aria-hidden /> : <CopyIcon {...ITEM_ICON} aria-hidden />}
