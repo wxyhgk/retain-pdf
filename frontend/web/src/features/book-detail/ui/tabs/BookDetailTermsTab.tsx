@@ -4,7 +4,7 @@
 // （SaveTermsGlossaryDialog），在「设置 → 术语表」里改，翻译时选它。
 import { useEffect, useState } from "react";
 import { Button, Input, SegmentedControl } from "@retainpdf/ui";
-import { BookmarkPlus, Check } from "lucide-react";
+import { DoneIcon, GlossaryIcon } from "@retainpdf/icons";
 
 import { createGlossaryApi, fetchJobData } from "@/platform/api/index.js";
 import { APP_EVENTS } from "@/platform/contracts/app-contract.js";
@@ -140,14 +140,14 @@ export function BookDetailTermsTab({
           <span className="book-detail-terms-sub">{counts.all} 个 · 冲突 {data.conflicts.length} 处</span>
           {counts.lock + counts.keep_original + counts.free > 0 ? (
             <Button variant="secondary" size="sm" id="book-detail-save-terms" className="book-detail-terms-save" onClick={() => setSaveOpen(true)}>
-              <BookmarkPlus aria-hidden="true" />
+              <GlossaryIcon aria-hidden="true" />
               存为我的术语表
             </Button>
           ) : null}
         </div>
         {saved ? (
           <p className="book-detail-terms-saved" data-terms-saved="true" role="status">
-            <Check aria-hidden="true" />
+            <DoneIcon aria-hidden="true" />
             <span>已存为术语表「{saved.name}」，共 {saved.count} 条。翻译时在选项里选它就能用。</span>
             {onOpenGlossarySettings ? (
               <Button variant="ghost" size="sm" className="book-detail-terms-saved-edit" onClick={onOpenGlossarySettings}>去改</Button>

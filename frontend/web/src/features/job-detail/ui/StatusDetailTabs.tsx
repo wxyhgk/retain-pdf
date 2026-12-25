@@ -1,4 +1,4 @@
-import { Activity, CircleAlert, Gauge, Wrench } from "lucide-react";
+import { SpeedIcon, ToolIcon, TraceIcon, WarnIcon } from "@retainpdf/icons";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { StatusDetailOverviewHook } from "./useStatusDetailOverview.js";
 import { STATUS_DETAIL_DIALOG_IDS } from "../domain/status-detail-dom-ids.js";
@@ -10,15 +10,15 @@ import { TranslationPanel } from "./panels/TranslationPanel.jsx";
 type TabDefinition = {
   key: "overview" | "failure" | "events" | "translation";
   label: string;
-  icon: typeof Gauge;
+  icon: typeof SpeedIcon;
   advanced?: boolean;
 };
 
 const TABS: TabDefinition[] = [
-  { key: "overview", label: "概览", icon: Gauge },
-  { key: "failure", label: "问题", icon: CircleAlert },
-  { key: "events", label: "活动", icon: Activity },
-  { key: "translation", label: "诊断", icon: Wrench, advanced: true },
+  { key: "overview", label: "概览", icon: SpeedIcon },
+  { key: "failure", label: "问题", icon: WarnIcon },
+  { key: "events", label: "活动", icon: TraceIcon },
+  { key: "translation", label: "诊断", icon: ToolIcon, advanced: true },
 ];
 
 type StatusDetailTabsProps = Pick<

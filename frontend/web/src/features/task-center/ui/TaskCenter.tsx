@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JobListItemView } from "@retainpdf/contracts/job-status";
-import {
-  Activity,
-  Ban,
-  CheckCircle2,
-  Clock3,
-  LoaderCircle,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
+import { BannedIcon, ClockIcon, FinishedIcon, LoadingIcon, RetryIcon, TraceIcon, WarnIcon } from "@retainpdf/icons";
 import { toast } from "sonner";
 import { TaskRow } from "./TaskRow.js";
 import { useTaskCenterAutoRefresh } from "./use-task-center-discovery.js";
@@ -29,12 +21,12 @@ import {
 import { isActiveJobStatus } from "@retainpdf/domain/job";
 
 const GROUP_ICONS = {
-  running: Activity,
-  queued: Clock3,
-  failed: TriangleAlert,
-  completed: CheckCircle2,
-  canceled: Ban,
-} satisfies Record<TaskCenterGroupKey, typeof Activity>;
+  running: TraceIcon,
+  queued: ClockIcon,
+  failed: WarnIcon,
+  completed: FinishedIcon,
+  canceled: BannedIcon,
+} satisfies Record<TaskCenterGroupKey, typeof TraceIcon>;
 
 export type TaskCenterOpenBookDetailInput = {
   job_id?: string;
@@ -215,7 +207,7 @@ export function TaskCenter({ onOpenBookDetail }: TaskCenterProps) {
           disabled={refreshing}
           onClick={() => void load()}
         >
-          <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} />
+          <RetryIcon className={`size-4${refreshing ? " animate-spin" : ""}`} />
           刷新
         </button>
       </header>
@@ -238,17 +230,17 @@ export function TaskCenter({ onOpenBookDetail }: TaskCenterProps) {
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" /> 正在读取任务…
+          <LoadingIcon className="size-4 animate-spin" /> 正在读取任务…
         </div>
       ) : error && items.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-          <TriangleAlert className="size-7 text-muted-foreground" />
+          <WarnIcon className="size-7 text-muted-foreground" />
           <p className="text-sm text-foreground">{error}</p>
           <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm" onClick={() => void load()}>重新加载</button>
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-          <Clock3 className="size-7 text-muted-foreground" />
+          <ClockIcon className="size-7 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">暂无处理任务</p>
           <p className="text-xs text-muted-foreground">上传 PDF 并执行 OCR 或翻译后，任务会出现在这里。</p>
         </div>

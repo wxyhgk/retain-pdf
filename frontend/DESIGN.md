@@ -19,7 +19,7 @@
 
 - 按钮、输入框、下拉、勾选、分段选择用 `@retainpdf/ui`，不手写，不新造 `*-btn`、`*-button` 类名。
 - 弹窗、菜单的键盘和焦点交给 Radix，不自己处理 Esc。
-- 新代码的图标用 `@retainpdf/icons`，不再引 lucide。
+- 图标都用 `@retainpdf/icons`：一个用途一个图形，线宽 1.75；不引 lucide，不手写 `<svg>`。
 
 ## 每个界面都要有
 

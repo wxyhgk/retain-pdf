@@ -2,7 +2,7 @@
 // 更新日期 + 右侧眼睛(快速阅读)。点行 → 书籍详情弹窗。数据/动作与卡片一致。
 
 import { memo } from "react";
-import type { KeyboardEvent, MouseEvent, SVGProps } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { IconButton, cn } from "@retainpdf/ui";
 import { formatZhDateCompact } from "@/platform/utils/datetime.js";
 import { cardSignatureOf } from "./BookCard.jsx";
@@ -16,6 +16,7 @@ import type { LibraryCardItem } from "../../domain/types.js";
 import {
   recentJobTitle,
 } from "../../domain/card/recent-job-card-presenter.js";
+import { DoneIcon, ITEM_ICON, LookIcon, PageIcon, SMALL_ICON } from "@retainpdf/icons";
 
 function formatDate(value: string | null | undefined) {
   const raw = `${value || ""}`.trim();
@@ -35,29 +36,6 @@ type BookListRowProps = {
   selected?: boolean;
   onToggleSelect?: (documentId: string) => void;
 };
-
-function IconEye() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" width="15" height="15">
-      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
-      <circle cx="12" cy="12" r="2.6" />
-    </svg>
-  );
-}
-function IconFile() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" width="18" height="18">
-      <path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" /><path d="M14 3v4h4" />
-    </svg>
-  );
-}
-function IconCheck(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" width="12" height="12" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="m5 12 5 5L20 7" />
-    </svg>
-  );
-}
 
 /**
  * memo 比较：与 BookCard 同策略——回调引用比对 + item 展示签名（cardSignatureOf）比对；
@@ -149,7 +127,7 @@ function BookListRowImpl({
           "mt-1 flex h-5 w-5 shrink-0 items-center justify-center self-start rounded-full border transition-colors",
           selected ? "border-foreground bg-foreground text-background" : "border-border bg-paper text-transparent",
         )} aria-hidden>
-          <IconCheck />
+          <DoneIcon {...SMALL_ICON} />
         </div>
       ) : null}
 
@@ -157,7 +135,7 @@ function BookListRowImpl({
         {coverUrl ? (
           <img src={coverUrl} alt="" className="h-full w-full bg-paper object-contain" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-muted/60 to-background text-muted-foreground/45"><IconFile /></div>
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-muted/60 to-background text-muted-foreground/45"><PageIcon {...ITEM_ICON} /></div>
         )}
         {processing ? <BookCardProcessingOverlay compact /> : null}
         {badge && !processing ? (
@@ -185,7 +163,7 @@ function BookListRowImpl({
       {batchMode ? null : (
         <div className="flex shrink-0 items-center self-center">
           <IconButton variant="secondary" className="recent-job-reader" label={readPresentation.label} onClick={handleEye}>
-            <IconEye />
+            <LookIcon {...ITEM_ICON} />
           </IconButton>
         </div>
       )}

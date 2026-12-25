@@ -6,7 +6,7 @@
 // - 页数：卡片后面错开两张纸，左下挂一条书签写着页码；
 // 叠得越多，卡片的光越亮一点（data-level）。每加一项闪一下（shimmer 扫过），之后静止；
 // 系统开了「减少动态效果」就都不动。
-import { Bot, FileStack, FileText } from "lucide-react";
+import { BotIcon, PagesIcon, SourceIcon } from "@retainpdf/icons";
 import type { BrandLogo as BrandLogoEntry } from "@/platform/config/brand-logos.js";
 import { BrandLogo } from "@/ui/icons/BrandLogo.jsx";
 
@@ -49,7 +49,7 @@ export function EnchantedFile({ name, enchants, uploading = false }: { name: str
       {enchants.pages ? <span className="upload-file-sheets" aria-hidden="true" /> : null}
       <div className="upload-file-card" title={name}>
         <span className="upload-file-icon" aria-hidden="true">
-          <FileText />
+          <SourceIcon />
           {enchants.ocr ? (
             <span className="upload-file-ocr" title={`OCR：${enchants.ocr.label}`}>
               {enchants.ocr.logo ? <BrandLogo className="upload-file-ocr-logo" logo={enchants.ocr.logo} /> : null}
@@ -67,13 +67,13 @@ export function EnchantedFile({ name, enchants, uploading = false }: { name: str
         ) : null}
         {enchants.pages ? (
           <span className="upload-file-ribbon">
-            <FileStack aria-hidden="true" />
+            <PagesIcon aria-hidden="true" />
             {enchants.pages}
           </span>
         ) : null}
         {enchants.agent ? (
           <span className="upload-file-agent" title="Agent 翻译">
-            <Bot aria-hidden="true" />
+            <BotIcon aria-hidden="true" />
           </span>
         ) : null}
       </div>

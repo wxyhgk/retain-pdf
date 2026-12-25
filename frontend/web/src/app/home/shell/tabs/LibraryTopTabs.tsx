@@ -7,36 +7,8 @@
 
 import { useHomeTabVisible } from "@/features/auth/index.js";
 import { Tabs as TabsPrimitive } from "radix-ui";
+import { LibraryIcon, StackIcon } from "@retainpdf/icons";
 
-// 图书馆:书脊排列在书架上
-function IconLibrary() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m16 6 4 14" />
-      <path d="M12 6v14" />
-      <path d="M8 8v12" />
-      <path d="M4 4v16" />
-    </svg>
-  );
-}
-// 合集:多层叠书
-function IconLayers() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
-      <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
-      <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
-    </svg>
-  );
-}
-// 收藏:书签(段落级摘录/笔记,与合集=文档分组区分)
-function IconBookmark() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-    </svg>
-  );
-}
 // 命名统一：UI tab key "categories" == Domain "collections" == 视图 "CategoriesView/CollectionsView" 三名一物。
 // 契约：DOM id `library-top-tab-categories` 与 activeTab === "categories" 为历史契约（tests/home-app-component.test.mjs
 // 断言该 id），不可改为 "collections" —— 功能等同于 collections。详见 `features/collections` 与
@@ -45,8 +17,8 @@ function IconBookmark() {
 // categories-view DOM id / CSS .categories-*。
 export const COLLECTIONS_TAB_KEY = "categories"; // 领域名 collections，UI 契约名 categories
 const TABS = [
-  { key: "library", label: "图书馆", Icon: IconLibrary },
-  { key: COLLECTIONS_TAB_KEY, label: "合集", Icon: IconLayers },
+  { key: "library", label: "图书馆", Icon: LibraryIcon },
+  { key: COLLECTIONS_TAB_KEY, label: "合集", Icon: StackIcon },
 ];
 
 export function LibraryTopTabs({ active, onChange }: { active: string; onChange: (key: string) => void }) {

@@ -1,20 +1,20 @@
 // 书籍详情「进度」页细节区的「用量」：一排带图标的数字（花费、输入、输出、缓存命中、思考、合计），
 // 下面按环节一行一条条形。数字的名字和精确值在悬停里，画面上只留图标和数。
 // 以前这是右栏单独一个「用量」页签，五个数字各占一张小卡，标题都写成字。
-import { ArrowDownToLine, ArrowUpFromLine, Brain, CircleDollarSign, Info, Sigma, Zap } from "lucide-react";
+import { CacheReadIcon, CostIcon, InfoIcon, SumIcon, ThinkIcon, TokensInIcon, TokensOutIcon } from "@retainpdf/icons";
 import type { ComponentType } from "react";
 import { Button } from "@retainpdf/ui";
 
 import type { UsageMetric, UsageViewModel } from "../domain/usage-view-model.js";
 
 const METRIC_ICON: Record<string, ComponentType<{ "aria-hidden"?: boolean | "true" }>> = {
-  cost: CircleDollarSign,
-  input: ArrowDownToLine,
-  output: ArrowUpFromLine,
-  cache: Zap,
-  reasoning: Brain,
-  cache_write: Zap,
-  total: Sigma,
+  cost: CostIcon,
+  input: TokensInIcon,
+  output: TokensOutIcon,
+  cache: CacheReadIcon,
+  reasoning: ThinkIcon,
+  cache_write: CacheReadIcon,
+  total: SumIcon,
 };
 
 function metricTitle(metric: UsageMetric): string {
@@ -48,7 +48,7 @@ export function UsageCompact({
     <div className="usage-compact" data-usage-summary="true">
       <ul className="usage-compact-metrics" aria-label="用量">
         {metrics.map((metric) => {
-          const Icon = METRIC_ICON[metric.key] || Sigma;
+          const Icon = METRIC_ICON[metric.key] || SumIcon;
           return (
             <li
               key={metric.key}
@@ -78,7 +78,7 @@ export function UsageCompact({
         </ol>
       ) : null}
       {model.notes.length ? (
-        <p className="usage-compact-note"><Info aria-hidden="true" />{model.notes.join(" ")}</p>
+        <p className="usage-compact-note"><InfoIcon aria-hidden="true" />{model.notes.join(" ")}</p>
       ) : null}
     </div>
   );

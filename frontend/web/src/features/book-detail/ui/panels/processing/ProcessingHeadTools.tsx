@@ -11,7 +11,7 @@
 // book-detail-retry-failed-btn、book-detail-resume-cancelled-btn、book-detail-status-section。
 
 import { useContext } from "react";
-import { FileText, Hash, Info, Languages, LoaderCircle, ScanText, Square } from "lucide-react";
+import { InfoIcon, LoadingIcon, LogIcon, NumberIcon, OcrIcon, StopIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Button, IconButton } from "@retainpdf/ui";
 
 import { useSubscriptionSelected } from "@/ui/hooks/use-subscription-selected.js";
@@ -107,7 +107,7 @@ export function ProcessingHeadTools({
           disabled={Boolean(ocr?.cancelling)}
           onClick={() => ocr?.onCancel?.(ocrJobId)}
         >
-          {ocr?.cancelling ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Square aria-hidden="true" />}
+          {ocr?.cancelling ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : <StopIcon aria-hidden="true" />}
         </IconButton>
       ) : null}
 
@@ -120,8 +120,8 @@ export function ProcessingHeadTools({
       ) : null}
       {translationStopped && openDetail ? (
         <>
-          <IconButton label="查看日志" onClick={() => openDetail("failure")}><FileText aria-hidden="true" /></IconButton>
-          <IconButton label="任务详情" onClick={() => openDetail("overview")}><Info aria-hidden="true" /></IconButton>
+          <IconButton label="查看日志" onClick={() => openDetail("failure")}><LogIcon aria-hidden="true" /></IconButton>
+          <IconButton label="任务详情" onClick={() => openDetail("overview")}><InfoIcon aria-hidden="true" /></IconButton>
         </>
       ) : null}
 
@@ -134,7 +134,7 @@ export function ProcessingHeadTools({
           disabled={Boolean(busy)}
           onClick={translation?.onTranslate}
         >
-          <Languages aria-hidden="true" />
+          <TranslatedIcon aria-hidden="true" />
           {busy === "translate"
             ? "提交中…"
             : rangeOn
@@ -149,7 +149,7 @@ export function ProcessingHeadTools({
           disabled={bootstrapping || Boolean(ocr?.pending) || Boolean(busy)}
           onClick={ocr?.onOcr}
         >
-          {ocr?.pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ScanText aria-hidden="true" />}
+          {ocr?.pending ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : <OcrIcon aria-hidden="true" />}
         </IconButton>
       ) : null}
       {launch && !bootstrapping ? (
@@ -159,7 +159,7 @@ export function ProcessingHeadTools({
           aria-pressed={rangeOn}
           onClick={toggleRange}
         >
-          <Hash aria-hidden="true" />
+          <NumberIcon aria-hidden="true" />
         </IconButton>
       ) : null}
     </>

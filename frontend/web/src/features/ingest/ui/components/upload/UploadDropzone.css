@@ -162,7 +162,6 @@
   width: 34px;
   height: 34px;
   color: var(--ink);
-  stroke-width: 1.6;
 }
 
 @utility upload-meta {

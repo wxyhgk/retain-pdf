@@ -14,7 +14,7 @@ import { OcrPanels, TranslationPanel } from "./ProviderPanels.jsx";
 import { Button } from "@retainpdf/ui";
 import { DialogFooter } from "@retainpdf/ui";
 import { FormStatusLine } from "@retainpdf/ui";
-import { Check, Info, Pickaxe, Save, ScanLine, ScanText } from "lucide-react";
+import { DoneIcon, InfoIcon, MineIcon, OcrIcon, SaveIcon } from "@retainpdf/icons";
 import { OCR_PROVIDER_DEFINITIONS } from "@/platform/config/providers.js";
 import { isLanSharedPage } from "@/platform/config/runtime.js";
 import { ChoiceTiles } from "./ChoiceTiles.jsx";
@@ -28,7 +28,7 @@ const SAVED_FEEDBACK_MS = 1600;
 /** OCR 服务商卡片上的图：有官方标志用标志（GLM-OCR 是智谱），没有就用一个线条图标。 */
 function OcrProviderIcon({ providerId, logo }: { providerId: string; logo?: BrandLogoEntry | null }) {
   if (logo) return <BrandLogo className="credential-choice-tile-logo" logo={logo} />;
-  return providerId === "mineru" ? <Pickaxe /> : <ScanLine />;
+  return providerId === "mineru" ? <MineIcon /> : <OcrIcon />;
 }
 
 export function CredentialsWorkbench() {
@@ -77,7 +77,7 @@ export function CredentialsWorkbench() {
         aria-busy={saving}
         onClick={() => handlers?.save?.()}
       >
-        {savedPulse && !saving ? <Check aria-hidden="true" /> : <Save aria-hidden="true" />}
+        {savedPulse && !saving ? <DoneIcon aria-hidden="true" /> : <SaveIcon aria-hidden="true" />}
         {saveLabel}
       </Button>
     </DialogFooter>
@@ -96,14 +96,14 @@ export function CredentialsWorkbench() {
           <div className="credential-card-grid credential-card-grid-compact credential-api-grid">
             <section className="credential-card credential-ocr-card">
               <div className="credential-card-head credential-card-head-rich">
-                <span className="credential-card-icon" aria-hidden="true"><ScanText /></span>
+                <span className="credential-card-icon" aria-hidden="true"><OcrIcon /></span>
                 <div className="credential-card-copy">
                   <h3>OCR 识别</h3>
                 </div>
               </div>
               {view.subscriptionSelected ? (
                 <p className="credential-ocr-hint" role="note" data-credential-ocr-subscription>
-                  <Info aria-hidden="true" />OCR 也走 RetainPDF 订阅，不用另填 Token。
+                  <InfoIcon aria-hidden="true" />OCR 也走 RetainPDF 订阅，不用另填 Token。
                 </p>
               ) : null}
               {/* 选了订阅只是藏起来，填过的 Token 都留着。服务商是一排图标卡片（以前是卡片头右边的下拉框）；id 留在外框上。 */}

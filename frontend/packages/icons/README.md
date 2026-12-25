@@ -1,6 +1,6 @@
 # @retainpdf/icons
 
-阅读页、提问窗、白板用的图标，都在这一个包里：按用途起名，图形是 [lucide](https://lucide.dev) 的细线图标，不带样式。
+整个网页（书架、书详情、设置、阅读页、提问窗、白板）用的图标，都在这一个包里：按用途起名，图形是 [lucide](https://lucide.dev) 的细线图标，不带样式。
 
 ```tsx
 import { CompareIcon, BAR_ICON } from "@retainpdf/icons";
@@ -24,6 +24,7 @@ import { CompareIcon, BAR_ICON } from "@retainpdf/icons";
   | `ITEM_ICON` | 14 | 菜单、选区浮条、列表里的一条、书页上的小按钮 |
   | `SMALL_ICON` | 12 | 挤在一行小字里的 |
   | `CARET_ICON` | 12 | 只给 ▾ ▸（`CaretIcon`、`CaretRightIcon`） |
+  | `COVER_ICON` | 34 | 空封面、空文件夹这种大的；线宽 1.25，放大了才不显粗 |
 
-- 线宽一律 1.75。「加过了」是同一个图形涂实（`BookmarkedIcon`）；开着关着的靠按钮自己的底色分（深色文档）。
+- 线宽一律 1.75（`COVER_ICON` 除外），样式表里不改 `stroke-width`；填色圆点里 10–14px 的小勾例外，细了看不清。「加过了」是同一个图形涂实（`BookmarkedIcon`）；开着关着的靠按钮自己的底色分（深色文档）。
 - 改完 `npm run build --workspace @retainpdf/icons`；`dist/` 要提交。

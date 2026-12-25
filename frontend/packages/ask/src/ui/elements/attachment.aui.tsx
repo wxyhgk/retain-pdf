@@ -11,7 +11,7 @@ import {
 } from "react";
 import {
   CloseIcon as XIcon,
-  ZoomInIcon as PlusIcon,
+  PlusIcon,
   PageIcon as FileText,
   LoadingIcon as Loader2Icon,
   WarnIcon as AlertCircleIcon,

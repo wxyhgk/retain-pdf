@@ -28,7 +28,7 @@
 // 本文件只负责 [1] 的入口转发:handleSubmit 成功→ bridge.submitForm 接管
 // [2]-[5];失败→ 浏览器默认提交被阻止,停留本视图。
 
-import { Languages, ScanSearch } from "lucide-react";
+import { OcrIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useStoreSnapshot } from "@/ui/hooks/use-store.js";
 import {
@@ -93,11 +93,11 @@ export function WorkflowPanel({ hiddenInputsSlot = null }: { hiddenInputsSlot?: 
       >
         <TabsPrimitive.List id="ocr-only-toggle" className="upload-workflow-mode-tabs-list" aria-label="工作流模式">
           <TabsPrimitive.Trigger value="translate" className="upload-workflow-mode-tab" aria-label="翻译模式">
-            <Languages aria-hidden="true" />
+            <TranslatedIcon aria-hidden="true" />
             翻译
           </TabsPrimitive.Trigger>
           <TabsPrimitive.Trigger value="ocr" className="upload-workflow-mode-tab" aria-label="仅 OCR 模式">
-            <ScanSearch aria-hidden="true" />
+            <OcrIcon aria-hidden="true" />
             仅 OCR
           </TabsPrimitive.Trigger>
         </TabsPrimitive.List>

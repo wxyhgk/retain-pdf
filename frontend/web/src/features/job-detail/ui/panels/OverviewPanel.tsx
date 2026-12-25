@@ -1,12 +1,4 @@
-import {
-  Activity,
-  Clock3,
-  Download,
-  History,
-  RotateCcw,
-  SlidersHorizontal,
-  Timer,
-} from "lucide-react";
+import { ClockIcon, DownloadIcon, HistoryIcon, RestartIcon, SettingsIcon, TimerIcon, TraceIcon } from "@retainpdf/icons";
 import { useArtifactDownloadBusy } from "@/features/artifacts/index.js";
 import {
   useHomeArtifactDownloads,
@@ -25,7 +17,7 @@ type DetailItemProps = {
   id: string;
   label: string;
   value: string;
-  icon?: typeof Clock3;
+  icon?: typeof ClockIcon;
   optional?: boolean;
   compact?: boolean;
 };
@@ -67,7 +59,7 @@ function OverviewMarkdownBundleLink() {
       aria-disabled={enabled ? "false" : "true"}
       data-url={ready && url ? url : ""}
     >
-      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+      <DownloadIcon className="h-3.5 w-3.5" aria-hidden="true" />
       {label}
     </a>
   );
@@ -87,27 +79,27 @@ export function OverviewPanel({ overview, active }: OverviewPanelProps) {
       <section className="status-detail-section">
         <div className="status-detail-section-head">
           <div className="status-detail-section-title">
-            <Activity aria-hidden="true" />
+            <TraceIcon aria-hidden="true" />
             <h3>运行概览</h3>
           </div>
           <OverviewMarkdownBundleLink />
         </div>
         <div className="status-detail-current-stage">
-          <Activity aria-hidden="true" />
+          <TraceIcon aria-hidden="true" />
           <span className="label">当前</span>
           <span id={ids.runtime.currentStage} className="info-value">{runtime.currentStage}</span>
         </div>
         <div className="status-detail-metrics-grid">
-          <DetailItem id={ids.runtime.stageElapsed} label="本阶段" value={runtime.stageElapsed} icon={Clock3} compact />
-          <DetailItem id={ids.runtime.totalElapsed} label="总耗时" value={runtime.totalElapsed} icon={Timer} compact />
-          <DetailItem id={ids.runtime.retryCount} label="重试" value={runtime.retryCount} icon={RotateCcw} compact />
+          <DetailItem id={ids.runtime.stageElapsed} label="本阶段" value={runtime.stageElapsed} icon={ClockIcon} compact />
+          <DetailItem id={ids.runtime.totalElapsed} label="总耗时" value={runtime.totalElapsed} icon={TimerIcon} compact />
+          <DetailItem id={ids.runtime.retryCount} label="重试" value={runtime.retryCount} icon={RestartIcon} compact />
         </div>
         <div className="status-detail-secondary-meta">
           <DetailItem id={ids.runtime.lastTransition} label="最近切换" value={runtime.lastTransition} optional compact />
           <DetailItem id={ids.runtime.terminalReason} label="终态原因" value={runtime.terminalReason} optional compact />
         </div>
         <details className="status-detail-technical-details status-detail-runtime-details">
-          <summary><SlidersHorizontal aria-hidden="true" />运行参数</summary>
+          <summary><SettingsIcon aria-hidden="true" />运行参数</summary>
           <div className="status-detail-runtime-grid">
             <DetailItem id={ids.runtime.inputProtocol} label="输入协议" value={runtime.inputProtocol} compact />
             <DetailItem id={ids.runtime.stageSpecVersion} label="阶段协议" value={runtime.stageSpecVersion} compact />
@@ -118,7 +110,7 @@ export function OverviewPanel({ overview, active }: OverviewPanelProps) {
       <section className="status-detail-section detail-stage-panel">
         <div className="status-detail-section-head">
           <div className="status-detail-section-title">
-            <History aria-hidden="true" />
+            <HistoryIcon aria-hidden="true" />
             <h3>过程时间线</h3>
           </div>
         </div>

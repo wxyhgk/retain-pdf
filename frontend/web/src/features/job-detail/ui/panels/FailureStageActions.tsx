@@ -4,7 +4,7 @@
 // 恢复目录表，本组件连阶段名都不认识，文案（label / noteText）全部由后端和
 // failure-recovery-stages 的纯函数给出。
 
-import { RefreshCw } from "lucide-react";
+import { RestartIcon } from "@retainpdf/icons";
 import { useState } from "react";
 import { ConfirmDialog } from "@retainpdf/ui";
 import type { FailureRecoveryStage } from "../../domain/dialog/failure-recovery.js";
@@ -66,7 +66,7 @@ export function FailureStageActions({ hint, stages, retryStage }: FailureStageAc
               title={disabled ? item.noteText : undefined}
               onClick={() => void runStage(item.stage)}
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <RestartIcon className="h-4 w-4" aria-hidden="true" />
               {pendingStage === item.stage ? "正在重试…" : item.label}
             </button>
             <span id={`failure-stage-note-${item.stage}`} className="status-panel-note">

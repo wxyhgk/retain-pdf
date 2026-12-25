@@ -1,7 +1,7 @@
 // 书详情「进度」面板里的编辑部：翻译 agent 任务才出现，画面就是用户视图 EditorialStage。
 // 任务在跑时跟着真实事件动；跑完 / 停下后停在最后的样子，可以点「回放」从头看一遍（循环播放）。
 import { useState } from "react";
-import { History, Square } from "lucide-react";
+import { HistoryIcon, StopIcon } from "@retainpdf/icons";
 
 import { LegacyButton } from "@retainpdf/ui";
 
@@ -26,7 +26,7 @@ export function EditorialLivePanel({ live, active }: { live: EditorialLive | nul
             data-editorial-live-replay={showReplay ? "on" : "off"}
             onClick={() => setReplaying((on) => !on)}
           >
-            {showReplay ? <Square aria-hidden="true" /> : <History aria-hidden="true" />}
+            {showReplay ? <StopIcon aria-hidden="true" /> : <HistoryIcon aria-hidden="true" />}
             {showReplay ? "停止回放" : "回放这次翻译"}
           </LegacyButton>
         </div>

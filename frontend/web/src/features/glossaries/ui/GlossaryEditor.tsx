@@ -5,7 +5,7 @@
 // glossaries-store.js 的 draft.entries,每格是受控 input/select,onChange 直接
 // 写 store(updateEntryField),不再手写行级 DOM 增删。
 
-import { X } from "lucide-react";
+import { CloseIcon } from "@retainpdf/icons";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, Input } from "@retainpdf/ui";
 import { EmptyState } from "@/ui/icons/EmptyState.jsx";
@@ -129,7 +129,7 @@ export function GlossaryEditor({ entries, structureRevision, onFieldChange, onRe
                   aria-label="删除词条"
                   onClick={() => onRemoveRow(index)}
                 >
-                  <X className="h-4 w-4" />
+                  <CloseIcon className="h-4 w-4" />
                 </button>
               </td>
             </tr>

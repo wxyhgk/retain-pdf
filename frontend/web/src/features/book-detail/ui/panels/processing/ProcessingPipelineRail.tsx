@@ -18,7 +18,19 @@
 import { BrandLogo } from "@/ui/icons/BrandLogo.jsx";
 import type { BrandLogo as BrandLogoEntry } from "@/platform/config/brand-logos.js";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Clock3, Coins, Cpu, FileText, Flag, Languages, Layers, RotateCcw, ScanText, TriangleAlert, X } from "lucide-react";
+import {
+  ClockIcon,
+  CloseIcon,
+  GoalIcon,
+  LayoutIcon,
+  ModelIcon,
+  OcrIcon,
+  RestartIcon,
+  SourceIcon,
+  SumIcon,
+  TranslatedIcon,
+  WarnIcon,
+} from "@retainpdf/icons";
 import { IconButton } from "@retainpdf/ui";
 
 import type { LibraryCardItem } from "@/platform/contracts/library-payloads.js";
@@ -60,12 +72,12 @@ function ocrStateOf(ocrStatus: StatusTone): StationState {
 }
 
 /** 徽标里画这一站自己的图标；状态靠徽标的颜色、在跑时的转圈外环和失败时的红色区分。 */
-const STATION_GLYPH: Record<StationKey, typeof FileText> = {
-  prepare: FileText,
-  ocr: ScanText,
-  translate: Languages,
-  render: Layers,
-  done: Flag,
+const STATION_GLYPH: Record<StationKey, typeof SourceIcon> = {
+  prepare: SourceIcon,
+  ocr: OcrIcon,
+  translate: TranslatedIcon,
+  render: LayoutIcon,
+  done: GoalIcon,
 };
 
 /** 站下面的一个小标签：图标（或服务商标志）+ 数，整句在悬停里。由调用方给（processingHudModel().stationChips）。 */
@@ -73,10 +85,10 @@ export type StationChipView = { key: string; kind: "pages" | "model" | "tokens";
 
 function ChipIcon({ chip }: { chip: StationChipView }) {
   if (chip.kind === "model") {
-    return chip.logo ? <BrandLogo logo={chip.logo} /> : <Cpu aria-hidden="true" />;
+    return chip.logo ? <BrandLogo logo={chip.logo} /> : <ModelIcon aria-hidden="true" />;
   }
-  if (chip.kind === "tokens") return <Coins aria-hidden="true" />;
-  return <FileText aria-hidden="true" />;
+  if (chip.kind === "tokens") return <SumIcon aria-hidden="true" />;
+  return <SourceIcon aria-hidden="true" />;
 }
 
 const CAPABILITY: Partial<Record<StationKey, string>> = { ocr: "ocr", translate: "translation" };
@@ -221,7 +233,7 @@ export function ProcessingPipelineRail({
                     data-station-action={station.key}
                     onClick={() => setOpenKey((key) => (key === station.key ? "" : station.key))}
                   >
-                    <RotateCcw aria-hidden="true" />
+                    <RestartIcon aria-hidden="true" />
                   </IconButton>
                 ) : null}
                 <span className="book-detail-pipeline-copy">
@@ -237,7 +249,7 @@ export function ProcessingPipelineRail({
                   ) : null}
                   {time ? (
                     <span className="book-detail-pipeline-chip book-detail-pipeline-time" data-stage-time={station.key} title={time.title}>
-                      <Clock3 aria-hidden="true" />
+                      <ClockIcon aria-hidden="true" />
                       <span className="sr-only">{time.title}</span>
                       <span aria-hidden="true">{time.text}</span>
                     </span>
@@ -251,7 +263,7 @@ export function ProcessingPipelineRail({
                   ))}
                   {station.key === "translate" && translateWarning && !loading ? (
                     <span className="book-detail-pipeline-chip is-warning" data-stage-warning="translate" title={translateWarning}>
-                      <TriangleAlert aria-hidden="true" />
+                      <WarnIcon aria-hidden="true" />
                       <span className="sr-only">{translateWarning}</span>
                     </span>
                   ) : null}
@@ -266,7 +278,7 @@ export function ProcessingPipelineRail({
           <div className="book-detail-station-panel-head">
             <strong>{STATIONS.find((station) => station.key === opened)?.label}</strong>
             <IconButton size="sm" label="收起" className="book-detail-station-panel-close" onClick={() => setOpenKey("")}>
-              <X aria-hidden="true" />
+              <CloseIcon aria-hidden="true" />
             </IconButton>
           </div>
           {stationActions[opened]?.content}

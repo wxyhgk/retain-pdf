@@ -3,7 +3,7 @@
 // 勾要用的几个，标一个默认，点「用这几个」写回「模型」「其他模型」两栏；再点「保存接口」才落盘。
 // 服务商不支持列模型、Key 不对时就地说原因，手填那两栏照样能用。
 import { useMemo, useState } from "react";
-import { Download, Star } from "lucide-react";
+import { DefaultIcon, DownloadIcon } from "@retainpdf/icons";
 import { Button, Checkbox, Input } from "@retainpdf/ui";
 import {
   fetchTranslationProviderModels,
@@ -85,7 +85,7 @@ export function ProviderModelPicker({
     <div className="credential-model-picker" data-provider-model-picker="true">
       <div className="credential-model-picker-head">
         <Button variant="secondary" size="sm" pending={loading} onClick={() => { void pull(); }} data-provider-model-action="pull">
-          <Download aria-hidden="true" />
+          <DownloadIcon aria-hidden="true" />
           从服务商拉取模型
         </Button>
         {status ? (
@@ -114,7 +114,7 @@ export function ProviderModelPicker({
                   <Checkbox className="credential-model-picker-check" label={model.id} checked={checked} onChange={(event) => toggle(model.id, event.target.checked)} />
                   {price ? <span className="credential-model-picker-price">{price}</span> : <span className="credential-model-picker-price is-empty">查不到价</span>}
                   {isDefault ? (
-                    <span className="credential-model-picker-default"><Star aria-hidden="true" />默认</span>
+                    <span className="credential-model-picker-default"><DefaultIcon aria-hidden="true" />默认</span>
                   ) : (
                     <Button
                       variant="ghost"

@@ -20,7 +20,18 @@
  */
 import { Button, IconButton } from "@retainpdf/ui";
 import { useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { Ban, Check, ChevronDown, Coins, Copy, LoaderCircle, RotateCcw, Server, Settings2, TriangleAlert } from "lucide-react";
+import {
+  BannedIcon,
+  CaretIcon,
+  CopyIcon,
+  CostIcon,
+  DoneIcon,
+  LoadingIcon,
+  RestartIcon,
+  ServiceIcon,
+  SettingsIcon,
+  WarnIcon,
+} from "@retainpdf/icons";
 
 import { HomeSettingsHubContext } from "@/ui/context/home-services-context.js";
 import { copyText } from "@/platform/utils/clipboard.js";
@@ -114,22 +125,22 @@ export function JobFailureCard({
   return (
     <section className="book-detail-failure-card" data-job-failure="true" aria-label="失败诊断">
       <header className="book-detail-failure-head">
-        <TriangleAlert className="book-detail-failure-icon" aria-hidden="true" />
+        <WarnIcon className="book-detail-failure-icon" aria-hidden="true" />
         <h4>{advice.title}</h4>
         <span className="book-detail-failure-tools">
           {action}
           <IconButton size="sm" label={copied ? "已复制" : "复制诊断信息"} onClick={() => void copy()}>
-            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copied ? <DoneIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
           </IconButton>
         </span>
       </header>
 
       <p className="book-detail-failure-chips">
         {subtitle ? (
-          <span className="book-detail-failure-chip" data-failure-chip="source"><Server aria-hidden="true" />{subtitle}</span>
+          <span className="book-detail-failure-chip" data-failure-chip="source"><ServiceIcon aria-hidden="true" />{subtitle}</span>
         ) : null}
         <span className="book-detail-failure-chip" data-failure-chip="retry" data-retry-helps={advice.retryLikelyHelps ? "true" : "false"}>
-          {advice.retryLikelyHelps ? <RotateCcw aria-hidden="true" /> : <Ban aria-hidden="true" />}
+          {advice.retryLikelyHelps ? <RestartIcon aria-hidden="true" /> : <BannedIcon aria-hidden="true" />}
           {advice.retryLikelyHelps ? "重试多半有用" : "重试解决不了"}
         </span>
       </p>
@@ -138,7 +149,7 @@ export function JobFailureCard({
       {advice.retryLikelyHelps ? null : <p className="book-detail-failure-action">{advice.action}</p>}
       {openSettings ? (
         <Button variant="secondary" size="sm" className="book-detail-failure-settings" data-failure-open-settings="true" onClick={openSettings}>
-          <Settings2 aria-hidden="true" />
+          <SettingsIcon aria-hidden="true" />
           {advice.settingsAction}
         </Button>
       ) : null}
@@ -157,7 +168,7 @@ export function JobFailureCard({
       ) : null}
 
       {hint ? (
-        <p className="book-detail-failure-hint" data-failure-hint="true"><Coins aria-hidden="true" />{hint}</p>
+        <p className="book-detail-failure-hint" data-failure-hint="true"><CostIcon aria-hidden="true" />{hint}</p>
       ) : notice ? (
         <p className="book-detail-failure-hint" data-failure-notice="true">{notice}</p>
       ) : null}
@@ -167,7 +178,7 @@ export function JobFailureCard({
 
       {loadDetail && jobId && !expanded ? (
         <Button variant="ghost" size="sm" className="book-detail-failure-expand" disabled={loadingDetail} onClick={() => void expand()}>
-          {loadingDetail ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          {loadingDetail ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : <CaretIcon aria-hidden="true" />}
           {loadingDetail ? "读取中…" : "完整错误"}
         </Button>
       ) : null}

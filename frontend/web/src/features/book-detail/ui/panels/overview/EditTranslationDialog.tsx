@@ -19,7 +19,7 @@ import {
   FormStatusLine,
   Textarea,
 } from "@retainpdf/ui";
-import { Sparkles } from "lucide-react";
+import { DeepIcon } from "@retainpdf/icons";
 
 import {
   fetchTranslationItem,
@@ -196,7 +196,7 @@ export function EditTranslationDialog({
           </DialogBody>
           <DialogFooter>
             <Button variant="ghost" size="sm" id="book-detail-edit-translation-replay" disabled={loading || Boolean(busy)} pending={busy === "replay"} onClick={() => void replay()}>
-              <Sparkles aria-hidden="true" />
+              <DeepIcon aria-hidden="true" />
               重翻这一段
             </Button>
             <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={onClose}>取消</Button>

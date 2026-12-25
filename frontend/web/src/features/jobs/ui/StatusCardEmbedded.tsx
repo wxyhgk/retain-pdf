@@ -5,7 +5,7 @@
 // 一个隐藏的容器里：store 往这些 id 写字（setText），状态卡组件测试也按它们检查轮询和阶段选择。
 import { useState } from "react";
 import { StageFlow } from "./StageFlow.jsx";
-import { Info, LoaderCircle, Square } from "lucide-react";
+import { InfoIcon, LoadingIcon, StopIcon } from "@retainpdf/icons";
 import { ConfirmDialog, IconButton } from "@retainpdf/ui";
 import { buildProgressRenderModel, type ProgressRenderModelInput } from "../domain/progress-model.js";
 import { StatusCardIdsContext } from "./status-card-ids-context.js";
@@ -157,7 +157,7 @@ export function StatusCardEmbedded({
           className="bd-job-status-btn bd-job-status-btn-primary"
           onClick={openDetail}
         >
-          <Info aria-hidden="true" />
+          <InfoIcon aria-hidden="true" />
         </IconButton>
         <IconButton
           id={ids.cancelButton}
@@ -167,7 +167,7 @@ export function StatusCardEmbedded({
           disabled={!cancelEnabled || cancelDisabled}
           onClick={() => setConfirmCancel(true)}
         >
-          {cancel.busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Square aria-hidden="true" />}
+          {cancel.busy ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : <StopIcon aria-hidden="true" />}
         </IconButton>
 
         <div className="hidden" aria-hidden="true">

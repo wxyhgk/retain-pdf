@@ -27,8 +27,7 @@ import { ProcessingTabWithUsage } from "./ProcessingTabWithUsage.jsx";
 import { DocumentCostFact } from "@/features/usage/index.js";
 import { BookDetailHistoryTab } from "./tabs/BookDetailHistoryTab.jsx";
 import { qualityBookDetailTab, termsBookDetailTab } from "./tabs/standalone-tabs.jsx";
-import { BookIcon, FileIcon, ProcessingIcon } from "./tabs/tab-icons.jsx";
-import { Clock3 } from "lucide-react";
+import { ClockIcon, ClosedBookIcon, SourceIcon, TranslatedIcon } from "@retainpdf/icons";
 import type { BookDetailTab } from "@/ui/book-detail/book-detail-tab.js";
 import { ReadingStatusPanel } from "./panels/more/ReadingStatusPanel.jsx";
 import { CollectionsPanel } from "./panels/more/CollectionsPanel.jsx";
@@ -277,7 +276,7 @@ export function BookDetailDialog({ extraTabs = [] }: BookDetailDialogProps = {})
           // extraTabs 是别的功能登记的。页签外壳按 order 排（见 ui/book-detail/book-detail-tab.ts）。
           tabs={[
             {
-              id: "overview", label: "概览", title: "文档概览", Icon: BookIcon, order: 10,
+              id: "overview", label: "概览", title: "文档概览", Icon: ClosedBookIcon, order: 10,
               render: ({ selectTab }) => (
                 <BookDetailOverviewTab
                   pageCount={docState.pageCount}
@@ -321,7 +320,7 @@ export function BookDetailDialog({ extraTabs = [] }: BookDetailDialogProps = {})
               ),
             },
             {
-              id: "processing", label: "进度", title: "文档进度", Icon: ProcessingIcon, order: 20,
+              id: "processing", label: "进度", title: "文档进度", Icon: TranslatedIcon, order: 20,
               render: ({ activeTab }) => (
                 <ProcessingTabWithUsage
                   documentId={documentId}
@@ -356,7 +355,7 @@ export function BookDetailDialog({ extraTabs = [] }: BookDetailDialogProps = {})
               ),
             },
             {
-              id: "artifacts", label: "文件", title: "文件与产物", Icon: FileIcon, order: 30,
+              id: "artifacts", label: "文件", title: "文件与产物", Icon: SourceIcon, order: 30,
               render: () => (
                 <BookDetailArtifactsTab
                   onOpenSource={openSource}
@@ -368,7 +367,7 @@ export function BookDetailDialog({ extraTabs = [] }: BookDetailDialogProps = {})
             qualityBookDetailTab,
             termsBookDetailTab,
             {
-              id: "history", label: "历史", title: "任务记录", Icon: Clock3, order: 60, lazy: true,
+              id: "history", label: "历史", title: "任务记录", Icon: ClockIcon, order: 60, lazy: true,
               render: () => <BookDetailHistoryTab coverage={coverage} addedAt={docState.doc?.added_at} />,
             },
             ...extraTabs,

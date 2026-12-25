@@ -7,10 +7,9 @@
 
 import { useMemo } from "react";
 import type { SettingsSection } from "@/ui/settings/settings-section.js";
-import { AppUpdateBanner, AppUpdateSettingsIcon } from "@/features/app-update/index.js";
-import { CredentialsSettingsIcon, CredentialsWorkbench } from "@/features/credentials/index.js";
+import { AppUpdateBanner } from "@/features/app-update/index.js";
+import { CredentialsWorkbench } from "@/features/credentials/index.js";
 import { CREDENTIAL_DOM_IDS } from "@/features/credentials/ui/credentials-dom-ids.js";
-import { GlossariesSettingsIcon } from "@/features/glossaries/index.js";
 import { APP_SETTINGS_DIALOG_IDS, CommandLinePanel, appearanceSettingsSection } from "@/features/settings/index.js";
 import { backupSettingsSection } from "@/features/backup/index.js";
 import { syncSettingsSection } from "@/features/sync/index.js";
@@ -19,10 +18,11 @@ import { isDesktopHostAvailable } from "@/platform/desktop/host.js";
 import { isLanSharedPage } from "@/platform/config/runtime.js";
 import { usageSettingsSection } from "@/features/usage/index.js";
 import { notifySettingsSection } from "@/features/notify/index.js";
-import { AdminConsoleEntry, AdminSettingsIcon } from "@/features/admin/index.js";
-import { AccountPanel, AccountSettingsIcon, hiddenSettingsTabs, isAdmin, isMultiUser, useAuthSession } from "@/features/auth/index.js";
+import { AdminConsoleEntry } from "@/features/admin/index.js";
+import { AccountPanel, hiddenSettingsTabs, isAdmin, isMultiUser, useAuthSession } from "@/features/auth/index.js";
 import { Button } from "@retainpdf/ui";
 import { useHomeAppUpdate, useHomeCredentials, useHomeGlossaries } from "../home-services-context.js";
+import { KeyIcon, PeopleIcon, PersonIcon, TermsIcon, UpdateIcon } from "@retainpdf/icons";
 
 /** 功能自己登记好的分栏（不要主页服务）。加一个这样的分栏 = 这里加一行。 */
 const FEATURE_SECTIONS: readonly SettingsSection[] = [
@@ -51,7 +51,7 @@ export function useHomeSettingsSections(): SettingsSection[] {
         id: "account",
         guide: null,
         label: "账户",
-        Icon: AccountSettingsIcon,
+        Icon: PersonIcon,
         order: 10,
         description: "当前登录的账号。",
         render: () => <AccountPanel />,
@@ -60,7 +60,7 @@ export function useHomeSettingsSections(): SettingsSection[] {
         id: "admin",
         guide: null,
         label: "账号管理",
-        Icon: AdminSettingsIcon,
+        Icon: PeopleIcon,
         order: 20,
         description: "账号由管理员创建，初始密码交给用户，用户首次登录时改成自己的密码。",
         render: () => <AdminConsoleEntry />,
@@ -69,7 +69,7 @@ export function useHomeSettingsSections(): SettingsSection[] {
         id: "api",
         guide: "credentials",
         label: "接口设置",
-        Icon: CredentialsSettingsIcon,
+        Icon: KeyIcon,
         order: 30,
         // 首次配置门：本弹窗停在这一栏，多一句引导（id 是凭据测试的契约）。
         subtitle: ({ setupMode }) => (setupMode
@@ -84,7 +84,7 @@ export function useHomeSettingsSections(): SettingsSection[] {
         id: "glossary",
         guide: "glossaries",
         label: "术语表",
-        Icon: GlossariesSettingsIcon,
+        Icon: TermsIcon,
         order: 40,
         description: "维护术语偏好，翻译时优先使用你的术语。",
         lazy: false,
@@ -107,7 +107,7 @@ export function useHomeSettingsSections(): SettingsSection[] {
         id: "update",
         guide: "app-update",
         label: "更新",
-        Icon: AppUpdateSettingsIcon,
+        Icon: UpdateIcon,
         order: 100,
         description: "查看当前版本，并从 GitHub Releases 重新检查更新。",
         // 更新横幅一直挂着（#app-update-btn 是测试契约，后台自检和它挂不挂无关）；命令行工具只在选中时画。

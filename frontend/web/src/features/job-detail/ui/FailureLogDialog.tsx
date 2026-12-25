@@ -1,4 +1,4 @@
-import { ClipboardCheck, Copy, FileWarning } from "lucide-react";
+import { CopyIcon, DoneIcon, LogIcon } from "@retainpdf/icons";
 import { useEffect, useState } from "react";
 import { LegacyButton } from "@retainpdf/ui";
 import {
@@ -59,7 +59,7 @@ export function FailureLogDialog({
           <DialogHeader>
             <div className="status-detail-log-heading">
               <span className="status-detail-log-icon" aria-hidden="true">
-                <FileWarning />
+                <LogIcon />
               </span>
               <div>
                 <DialogTitle>错误日志</DialogTitle>
@@ -78,7 +78,7 @@ export function FailureLogDialog({
               {copyState === "copied" ? "已复制，可直接粘贴给开发人员。" : copyState === "failed" ? "复制失败，请手动选择日志。" : "日志已自动隐藏可能的密钥。"}
             </span>
             <LegacyButton id={ids.copyLogButton} type="button" onClick={handleCopy}>
-              {copyState === "copied" ? <ClipboardCheck /> : <Copy />}
+              {copyState === "copied" ? <DoneIcon /> : <CopyIcon />}
               {copyState === "copied" ? "已复制" : "复制日志"}
             </LegacyButton>
           </DialogFooter>

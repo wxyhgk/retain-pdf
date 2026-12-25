@@ -1,6 +1,6 @@
 // 车间旁边的三样东西：术语表白板（带版本号、最近几次改动、歧义单）、「待人看」筐、筹备中的工位。
 
-import { Construction, Inbox, Presentation } from "lucide-react";
+import { BoardIcon, InboxIcon, WorkingIcon } from "@retainpdf/icons";
 
 import { checkCodeText, glossaryActionText } from "../domain/narration.js";
 import type { RoomState } from "../domain/room-state.js";
@@ -23,7 +23,7 @@ export function GlossaryBoard({ state }: { state: RoomState }) {
       data-editorial-glossary-version={glossary.version}
     >
       <header className="editorial-room-panel-head">
-        <Presentation aria-hidden="true" />
+        <BoardIcon aria-hidden="true" />
         <strong>术语表</strong>
         <span key={glossary.version} className="editorial-room-board-version">
           第 {glossary.version} 版
@@ -65,7 +65,7 @@ export function FallbackBasket({ state }: { state: RoomState }) {
   return (
     <section className="editorial-room-basket" aria-label="待人看" data-editorial-basket={basket.length}>
       <header className="editorial-room-panel-head">
-        <Inbox aria-hidden="true" />
+        <InboxIcon aria-hidden="true" />
         <strong>待人看</strong>
         <span className="editorial-room-basket-count">{basket.length}</span>
       </header>
@@ -89,7 +89,7 @@ export function PlannedStations() {
   return (
     <section className="editorial-room-planned" aria-label="筹备中的工位">
       <header className="editorial-room-panel-head">
-        <Construction aria-hidden="true" />
+        <WorkingIcon aria-hidden="true" />
         <strong>筹备中</strong>
       </header>
       <ul>

@@ -3,7 +3,7 @@
 // 上面书名和进度，中间是 2.5D 的编辑部全景（office/EditorialOffice），底下一行「正在……」，
 // 术语表改了、有块退回原文时各出一句轻提示。细节都在悬停提示里；完整信息见 EditorialRoom（调试视图）。
 
-import { BookMarked } from "lucide-react";
+import { BookIcon } from "@retainpdf/icons";
 
 import { stopReasonText } from "../domain/narration.js";
 import { roomTotals, stationPages, type RoomState } from "../domain/room-state.js";
@@ -63,7 +63,7 @@ export function EditorialStage({ state }: { state: RoomState }) {
         </span>
         {glossaryFresh ? (
           <span key={state.glossary.version} className="editorial-room-stage-chip" data-editorial-glossary-hint="true">
-            <BookMarked aria-hidden="true" />
+            <BookIcon aria-hidden="true" />
             术语表已更新
           </span>
         ) : null}

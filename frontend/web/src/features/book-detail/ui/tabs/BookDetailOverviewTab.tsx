@@ -12,21 +12,21 @@
 import type { ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
 import {
-  BookOpenCheck,
-  CalendarPlus,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  FileStack,
-  FolderHeart,
-  HardDrive,
-  Info,
-  LoaderCircle,
-  Pencil,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+  AddedAtIcon,
+  CaretRightIcon,
+  EditIcon,
+  FailedIcon,
+  FinishedIcon,
+  type Icon,
+  InfoIcon,
+  LoadingIcon,
+  NotYetIcon,
+  PagesIcon,
+  ReadDoneIcon,
+  SizeIcon,
+  StackIcon,
+  WarnIcon,
+} from "@retainpdf/icons";
 import { TitleMetaPanel } from "../panels/overview/TitleMetaPanel.jsx";
 import { formatZhDate } from "@/platform/utils/datetime.js";
 
@@ -85,7 +85,7 @@ function formatDate(value: unknown) {
 
 
 /** 信息区一格：图标、名字、值。图标放在 data-fact-icon 的小方块里（花费那格由 usage 的 DocumentCostFact 照这个样子画）。 */
-function Fact({ id, icon: Icon, label, tone, children }: { id: string; icon: LucideIcon; label: string; tone?: string; children: ReactNode }) {
+function Fact({ id, icon: Icon, label, tone, children }: { id: string; icon: Icon; label: string; tone?: string; children: ReactNode }) {
   return (
     <div data-book-detail-fact={id} data-tone={tone}>
       <span data-fact-icon={id} aria-hidden="true"><Icon /></span>
@@ -96,9 +96,9 @@ function Fact({ id, icon: Icon, label, tone, children }: { id: string; icon: Luc
 }
 
 /** 翻译状态的图标：完成打勾、在跑转圈、失败叹号，其余（没翻、取消）虚线圈。 */
-const STATUS_ICON: Record<string, LucideIcon> = { done: CircleCheck, active: LoaderCircle, failed: CircleAlert };
+const STATUS_ICON: Record<string, Icon> = { done: FinishedIcon, active: LoadingIcon, failed: FailedIcon };
 
-function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+function Row({ icon: Icon, label, children }: { icon: Icon; label: string; children: ReactNode }) {
   return (
     <div className="book-detail-overview-row">
       <span className="book-detail-overview-row-label"><Icon aria-hidden="true" />{label}</span>
@@ -135,7 +135,7 @@ export function BookDetailOverviewTab({
   const translationHint = translationStatus.tone === "muted" && ocrStatus.tone !== "muted"
     ? `OCR ${ocrStatus.label}`
     : "";
-  const StatusIcon = STATUS_ICON[translationStatus.tone] || CircleDashed;
+  const StatusIcon = STATUS_ICON[translationStatus.tone] || NotYetIcon;
   return (
     <div
       className="book-detail-tab-overview"
@@ -147,7 +147,7 @@ export function BookDetailOverviewTab({
         data-book-detail-section="management"
       >
         <div className="book-detail-overview-card-heading">
-          <h3><Info aria-hidden="true" />文档信息</h3>
+          <h3><InfoIcon aria-hidden="true" />文档信息</h3>
           {!editing ? (
             <Button
               id="book-detail-edit-btn"
@@ -156,7 +156,7 @@ export function BookDetailOverviewTab({
               className="book-detail-overview-text-btn"
               onClick={onStartEdit}
             >
-              <Pencil aria-hidden="true" />编辑信息
+              <EditIcon aria-hidden="true" />编辑信息
             </Button>
           ) : null}
         </div>
@@ -174,9 +174,9 @@ export function BookDetailOverviewTab({
         {error ? <p className="book-detail-overview-error" role="alert">{error}</p> : null}
 
         <dl className="book-detail-overview-facts">
-          <Fact id="pages" icon={FileStack} label="页数">{pageCount ? `${pageCount} 页` : "—"}</Fact>
-          <Fact id="size" icon={HardDrive} label="大小">{sizeText || "—"}</Fact>
-          <Fact id="added" icon={CalendarPlus} label="入库">{dateText || "—"}</Fact>
+          <Fact id="pages" icon={PagesIcon} label="页数">{pageCount ? `${pageCount} 页` : "—"}</Fact>
+          <Fact id="size" icon={SizeIcon} label="大小">{sizeText || "—"}</Fact>
+          <Fact id="added" icon={AddedAtIcon} label="入库">{dateText || "—"}</Fact>
           <Fact id="translation" icon={StatusIcon} label="翻译" tone={translationStatus.tone}>
             <button
               id="book-detail-overview-process-btn"
@@ -186,15 +186,15 @@ export function BookDetailOverviewTab({
               title="查看进度"
             >
               <span>{translationStatus.label}</span>
-              <ChevronRight aria-hidden="true" />
+              <CaretRightIcon aria-hidden="true" />
             </button>
             {translationHint ? <small>{translationHint}</small> : null}
           </Fact>
           {costSlot}
         </dl>
 
-        <Row icon={FolderHeart} label="合集">{collectionsSlot}</Row>
-        <Row icon={BookOpenCheck} label="阅读状态">{readingSlot}</Row>
+        <Row icon={StackIcon} label="合集">{collectionsSlot}</Row>
+        <Row icon={ReadDoneIcon} label="阅读状态">{readingSlot}</Row>
       </section>
 
       {versionsSlot}
@@ -204,7 +204,7 @@ export function BookDetailOverviewTab({
       {dangerSlot ? (
         <section className="book-detail-overview-danger" aria-label="危险操作">
           <div>
-            <h3><TriangleAlert aria-hidden="true" />危险操作</h3>
+            <h3><WarnIcon aria-hidden="true" />危险操作</h3>
             <p>删除这本书会一并删除它的任务和文件，无法恢复。</p>
           </div>
           {dangerSlot}

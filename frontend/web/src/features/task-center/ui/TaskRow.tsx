@@ -1,6 +1,6 @@
 // 任务中心的一行：文档名、流程、状态、进度，以及打开 / 取消 / 重试按钮。从 TaskCenter.tsx 拆出。
 import type { JobListItemView } from "@retainpdf/contracts/job-status";
-import { FileText, LoaderCircle, RotateCcw, Square } from "lucide-react";
+import { LoadingIcon, RestartIcon, SourceIcon, StopIcon } from "@retainpdf/icons";
 import { isActiveJobStatus } from "@retainpdf/domain/job";
 import { formatZhDateTime } from "@/platform/utils/datetime.js";
 import {
@@ -41,7 +41,7 @@ export function TaskRow({ job, busyAction, onOpen, onCancel, onRetry }: {
     >
       <div className="flex min-w-0 items-start gap-3">
         <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-          <FileText className="size-4" aria-hidden="true" />
+          <SourceIcon className="size-4" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -83,7 +83,7 @@ export function TaskRow({ job, busyAction, onOpen, onCancel, onRetry }: {
             disabled={busy}
             onClick={() => onCancel(job)}
           >
-            {busyAction === "cancel" ? <LoaderCircle className="size-3.5 animate-spin" /> : <Square className="size-3.5" />}
+            {busyAction === "cancel" ? <LoadingIcon className="size-3.5 animate-spin" /> : <StopIcon className="size-3.5" />}
             {busyAction === "cancel" ? "取消中" : "取消任务"}
           </button>
         ) : null}
@@ -94,7 +94,7 @@ export function TaskRow({ job, busyAction, onOpen, onCancel, onRetry }: {
             disabled={busy}
             onClick={() => onRetry(job)}
           >
-            {busyAction === "retry" ? <LoaderCircle className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
+            {busyAction === "retry" ? <LoadingIcon className="size-3.5 animate-spin" /> : <RestartIcon className="size-3.5" />}
             重试
           </button>
         ) : null}

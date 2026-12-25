@@ -8,7 +8,7 @@
 // 契约：标题带 data-processing-unified-status；「N 个内容块没能翻译出来」的提醒是 .book-detail-processing-warning。
 
 import type { ReactNode } from "react";
-import { Hourglass, TriangleAlert } from "lucide-react";
+import { WaitIcon, WarnIcon } from "@retainpdf/icons";
 
 export type ProcessingHeaderTone = "active" | "done" | "warn" | "failed" | "stopped" | "idle";
 
@@ -53,7 +53,7 @@ export function ProcessingHeader({
 
       {!bootstrapping && waitNotice ? (
         <p className="book-detail-processing-warning" role="status" data-upstream-wait="true">
-          <Hourglass aria-hidden="true" />
+          <WaitIcon aria-hidden="true" />
           {waitNotice}
         </p>
       ) : null}
@@ -62,7 +62,7 @@ export function ProcessingHeader({
 
       {!bootstrapping && tone !== "active" && keptOriginBlocks > 0 ? (
         <p className="book-detail-processing-warning" role="note" data-kept-origin-blocks={keptOriginBlocks}>
-          <TriangleAlert aria-hidden="true" />
+          <WarnIcon aria-hidden="true" />
           {`${keptOriginBlocks} 个内容块没能翻译出来，重新翻译可以补齐`}
         </p>
       ) : null}

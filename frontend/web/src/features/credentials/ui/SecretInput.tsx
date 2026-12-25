@@ -3,7 +3,7 @@ import {
   useState,
   type InputHTMLAttributes,
 } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { HideIcon, LookIcon } from "@retainpdf/icons";
 
 type SecretInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
   secretLabel: string;
@@ -35,7 +35,7 @@ export const SecretInput = forwardRef<HTMLInputElement, SecretInputProps>(
           disabled={disabled}
           onClick={() => setRevealed((current) => !current)}
         >
-          {revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          {revealed ? <HideIcon aria-hidden="true" /> : <LookIcon aria-hidden="true" />}
         </button>
       </span>
     );

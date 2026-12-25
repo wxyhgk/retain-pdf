@@ -7,7 +7,7 @@
  *   - 计划还在读 → 按钮转圈占位，不让人先点了整本重翻。
  * 以前失败卡片的「重试」不分情况一律是「翻译整本」。 */
 import { Button } from "@retainpdf/ui";
-import { LoaderCircle, Play, RotateCcw } from "lucide-react";
+import { LoadingIcon, PlayIcon, RestartIcon } from "@retainpdf/icons";
 
 import { describeResume } from "../../../domain/job-resume-model.js";
 import type { BookDetailResumeState } from "../../use-book-detail-resume.js";
@@ -91,7 +91,7 @@ export function PrimaryActionButton({
   kind?: "retry" | "resume";
   variant?: "primary" | "secondary";
 }) {
-  const Icon = kind === "resume" ? Play : RotateCcw;
+  const Icon = kind === "resume" ? PlayIcon : RestartIcon;
   return (
     <Button
       id={id}
@@ -100,7 +100,7 @@ export function PrimaryActionButton({
       title={action.hint || undefined}
       onClick={() => void action.onClick()}
     >
-      {action.pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Icon aria-hidden="true" />}
+      {action.pending ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : <Icon aria-hidden="true" />}
       {action.pending ? action.pendingLabel || "提交中…" : action.label}
     </Button>
   );

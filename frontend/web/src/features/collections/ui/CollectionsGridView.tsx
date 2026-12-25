@@ -4,6 +4,7 @@ import { EmptyState } from "@/ui/icons/EmptyState.jsx";
 import type { LibraryCardItem } from "@/platform/contracts/library-payloads.js";
 import { FolderCoverStack } from "./FolderCoverStack.jsx";
 import type { CollectionRecord } from "../domain/controller.js";
+import { AppSettingsIcon } from "@retainpdf/icons";
 
 type CollectionsGridViewProps = {
   collections: CollectionRecord[];
@@ -86,10 +87,7 @@ export function CollectionsGridView({
                   onManage(collection);
                 }}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z" stroke="currentColor" strokeWidth="1.65" fill="none" />
-                  <path d="M19.1 13.2c.06-.39.09-.79.09-1.2s-.03-.81-.09-1.2l2.02-1.55-1.9-3.29-2.38.96a8.01 8.01 0 0 0-2.08-1.2L14.4 3.2h-3.8l-.36 2.52c-.75.28-1.45.69-2.08 1.2l-2.38-.96-1.9 3.29L5.9 10.8c-.06.39-.09.79-.09 1.2s.03.81.09 1.2l-2.02 1.55 1.9 3.29 2.38-.96c.63.51 1.33.92 2.08 1.2l.36 2.52h3.8l.36-2.52c.75-.28 1.45-.69 2.08-1.2l2.38.96 1.9-3.29-2.02-1.55Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" fill="none" />
-                </svg>
+                <AppSettingsIcon aria-hidden="true" />
               </button>
             </div>
           ))}

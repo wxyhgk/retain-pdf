@@ -6,7 +6,7 @@ import {
 import { useCredentialsController } from "./useCredentialsController.js";
 import { OCR_PROVIDER_DEFINITIONS } from "@/platform/config/providers.js";
 import { validationIcon } from "../domain/validation-icon.js";
-import { ExternalLink, Info, KeyRound, PlugZap } from "lucide-react";
+import { ConnectIcon, ExternalIcon, InfoIcon, KeyIcon } from "@retainpdf/icons";
 import { SecretInput } from "./SecretInput.js";
 import { FieldLabel } from "./FieldLabel.jsx";
 import {
@@ -39,7 +39,7 @@ export function OcrPanels() {
             hidden={!active}
           >
             <label>
-              <FieldLabel icon={<KeyRound />}>{provider.tokenLabel}</FieldLabel>
+              <FieldLabel icon={<KeyIcon />}>{provider.tokenLabel}</FieldLabel>
               <SecretInput
                 id={credentialTokenInputId(provider.id)}
                 secretLabel={provider.tokenLabel}
@@ -51,7 +51,7 @@ export function OcrPanels() {
               />
             </label>
             {!provider.supportsValidation ? (
-              <p className="credential-ocr-hint"><Info aria-hidden="true" />{provider.validationUnavailableMessage}</p>
+              <p className="credential-ocr-hint"><InfoIcon aria-hidden="true" />{provider.validationUnavailableMessage}</p>
             ) : null}
             <div className="credential-card-footer">
               <div className="credential-card-actions">
@@ -63,7 +63,7 @@ export function OcrPanels() {
                     disabled={validation.tone === "pending"}
                     onClick={() => handlers?.validateOcr?.()}
                   >
-                    <PlugZap aria-hidden="true" />
+                    <ConnectIcon aria-hidden="true" />
                     {provider.validationButtonLabel}
                   </button>
                 ) : null}
@@ -79,7 +79,7 @@ export function OcrPanels() {
                 </span>
                 <a className="credential-card-link" href={provider.docsUrl} target="_blank" rel="noopener noreferrer">
                   {provider.docsLabel}
-                  <ExternalLink aria-hidden="true" />
+                  <ExternalIcon aria-hidden="true" />
                 </a>
               </div>
             </div>

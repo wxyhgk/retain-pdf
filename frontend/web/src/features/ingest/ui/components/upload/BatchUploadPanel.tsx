@@ -3,7 +3,7 @@
 // 展示组件：只收 props 发回调。按钮都是 type="button"——外层是单本提交用的 #job-form。
 
 import type { ReactNode } from "react";
-import { Bot, Languages, Loader2, ScanSearch, SlidersHorizontal } from "lucide-react";
+import { BotIcon, LoadingIcon, OcrIcon, SettingsIcon, TranslatedIcon } from "@retainpdf/icons";
 import { summarizeBatch, type BatchItem, type BatchState } from "../../../domain/upload/batch-session.js";
 
 type BatchUploadPanelProps = {
@@ -111,7 +111,7 @@ export function BatchUploadPanel({
           onClick={onToggleOptions}
           data-batch-action="options"
         >
-          <SlidersHorizontal aria-hidden="true" />
+          <SettingsIcon aria-hidden="true" />
           选项
         </button>
         <button
@@ -132,7 +132,7 @@ export function BatchUploadPanel({
           data-batch-action="submit"
           {...(busy ? { "data-busy": "1" } : {})}
         >
-          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : ocrOnly ? <ScanSearch aria-hidden="true" /> : agent ? <Bot aria-hidden="true" /> : <Languages aria-hidden="true" />}
+          {busy ? <LoadingIcon className="animate-spin" aria-hidden="true" /> : ocrOnly ? <OcrIcon aria-hidden="true" /> : agent ? <BotIcon aria-hidden="true" /> : <TranslatedIcon aria-hidden="true" />}
           {busy ? "提交中…" : submitLabel}
         </button>
       </div>

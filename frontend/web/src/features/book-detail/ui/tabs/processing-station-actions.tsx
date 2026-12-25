@@ -6,7 +6,7 @@
 
 import type { ReactNode } from "react";
 import { Button, Checkbox } from "@retainpdf/ui";
-import { Languages, ScanText } from "lucide-react";
+import { OcrIcon, TranslatedIcon } from "@retainpdf/icons";
 
 import type { JobRetryStage } from "@/platform/api/index.js";
 import { PageSpecInput } from "../panels/PageSpecInput.js";
@@ -61,7 +61,7 @@ export function stationActionsOf({
   const ocrRow = (
     <li className="book-detail-reprocess-row" data-reprocess-stage="ocr">
       <div className="book-detail-reprocess-copy" title="重新识别版面和文字。之后要重新翻译，新结果才会用上。">
-        <strong><ScanText aria-hidden="true" />重新 OCR</strong>
+        <strong><OcrIcon aria-hidden="true" />重新 OCR</strong>
         <ReprocessCost free={false} label={ocrCost ? `${ocrCost}，之后要重新翻译` : "之后要重新翻译"} />
         {ocrOptions}
       </div>
@@ -72,7 +72,7 @@ export function stationActionsOf({
           disabled={Boolean(ocr?.pending) || Boolean(translation?.busy)}
           onClick={ocr?.onOcr}
         >
-          <ScanText aria-hidden="true" />
+          <OcrIcon aria-hidden="true" />
           <span>{ocr?.pending ? "提交中…" : "开始"}</span>
         </Button>
       </div>
@@ -82,7 +82,7 @@ export function stationActionsOf({
   const restartRow = translationStopped ? (
     <li className="book-detail-reprocess-row" data-reprocess-stage="restart">
       <div className="book-detail-reprocess-copy" title="重新执行 OCR、翻译和排版，费用重新计算。">
-        <strong><Languages aria-hidden="true" />从头翻译整本</strong>
+        <strong><TranslatedIcon aria-hidden="true" />从头翻译整本</strong>
         <ReprocessCost free={false} label={restartCost || "费用重新计算"} />
       </div>
       <div className="book-detail-reprocess-controls">

@@ -1,4 +1,4 @@
-import { Link2 } from "lucide-react";
+import { LinkIcon } from "@retainpdf/icons";
 import { useEffect, useState } from "react";
 
 import { LegacyButton } from "@retainpdf/ui";
@@ -68,7 +68,7 @@ export function OcrReceiptBindingDialog({
           <DialogHeader>
             <div className="app-confirm-heading">
               <span className="app-confirm-icon" aria-hidden="true">
-                <Link2 className="h-4 w-4" />
+                <LinkIcon className="h-4 w-4" />
               </span>
               <div>
                 <DialogTitle>绑定已有 OCR 任务</DialogTitle>

@@ -6,7 +6,7 @@
 // 缺文件 / 上传中不出 hint：上方拖放区（大加号 + 「单个 PDF / 最大 512MB」
 // / 上传进度）已经把这件事说清楚，再来一行等于同一屏说两遍。
 import type { ReactNode } from "react";
-import { BookmarkPlus, Bot, Languages, Loader2, ScanSearch, SlidersHorizontal } from "lucide-react";
+import { BotIcon, KeepIcon, LoadingIcon, OcrIcon, SettingsIcon, TranslatedIcon } from "@retainpdf/icons";
 import { APP_EVENTS } from "@/platform/contracts/app-contract.js";
 
 type ProcessingChoicePanelProps = {
@@ -77,7 +77,7 @@ export function ProcessingChoicePanel({
           title="更多选项：术语表、翻译质量、排版引擎、表格"
           onClick={onToggleTranslationOptions}
         >
-          <SlidersHorizontal aria-hidden="true" />
+          <SettingsIcon aria-hidden="true" />
         </button>
         <button
           id="store-only-btn"
@@ -87,7 +87,7 @@ export function ProcessingChoicePanel({
           title="只加入书架，稍后再处理"
           onClick={onStoreOnly}
         >
-          <BookmarkPlus aria-hidden="true" />
+          <KeepIcon aria-hidden="true" />
           仅收藏
         </button>
         <button
@@ -99,13 +99,13 @@ export function ProcessingChoicePanel({
           title={submitTitle}
         >
           {submitBusy ? (
-            <Loader2 className="animate-spin" aria-hidden="true" />
+            <LoadingIcon className="animate-spin" aria-hidden="true" />
           ) : ocrOnly ? (
-            <ScanSearch aria-hidden="true" />
+            <OcrIcon aria-hidden="true" />
           ) : agentSubmit ? (
-            <Bot aria-hidden="true" />
+            <BotIcon aria-hidden="true" />
           ) : (
-            <Languages aria-hidden="true" />
+            <TranslatedIcon aria-hidden="true" />
           )}
           {submitBusy ? "提交中…" : ocrOnly ? "开始 OCR" : agentSubmit ? "Agent 翻译" : submitLabel || "直接翻译"}
         </button>

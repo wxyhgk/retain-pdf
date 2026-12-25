@@ -43,7 +43,6 @@
   width: 15px;
   height: 15px;
   color: var(--muted);
-  stroke-width: 1.7;
 }
 
 /* 「编辑信息」是 @retainpdf/ui 的 Button（ghost、sm），平时淡一点，悬停变墨色。 */

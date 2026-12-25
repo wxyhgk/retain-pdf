@@ -3,7 +3,7 @@
 // 总数来自 quality-summary，明细来自通用取数接口（quality-list-loader.ts）。
 import { useEffect, useState } from "react";
 import { Button, IconButton } from "@retainpdf/ui";
-import { ChevronDown, PenLine, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CaretIcon, InkIcon, QualityIcon, WarnIcon } from "@retainpdf/icons";
 
 import { fetchQualitySummary } from "@/platform/api/index.js";
 import type { QualitySummaryView } from "@/platform/api/index.js";
@@ -66,7 +66,7 @@ function ItemList({ jobId, documentId, link, loadItems, onEdit }: {
             </button>
             {onEdit && item.itemId ? (
               <IconButton size="sm" label="改这段译文" className="book-detail-quality-list-edit" data-quality-edit={item.itemId} onClick={() => onEdit(item)}>
-                <PenLine aria-hidden="true" />
+                <InkIcon aria-hidden="true" />
               </IconButton>
             ) : null}
           </li>
@@ -151,7 +151,7 @@ export function QualityPanel({
   return (
     <section className="book-detail-overview-card book-detail-quality-card" aria-label="译文质量" data-book-quality="true">
       <div className="book-detail-overview-card-heading">
-        <h3><ShieldCheck aria-hidden="true" />译文质量</h3>
+        <h3><QualityIcon aria-hidden="true" />译文质量</h3>
         {model.attentionCount ? <span className="book-detail-quality-attention">{model.attentionCount} 处要看</span> : null}
       </div>
       {error ? <p className="book-detail-quality-list-note" role="alert">{error}</p> : null}
@@ -170,7 +170,7 @@ export function QualityPanel({
       {model.warnings.length ? (
         <ul className="book-detail-quality-warnings">
           {model.warnings.map((warning) => (
-            <li key={warning}><TriangleAlert aria-hidden="true" />{warning}</li>
+            <li key={warning}><WarnIcon aria-hidden="true" />{warning}</li>
           ))}
         </ul>
       ) : null}
@@ -200,7 +200,7 @@ export function QualityPanel({
                         onClick={() => setOpenKey((current) => (current === key ? "" : key))}
                       >
                         {link.label}
-                        <ChevronDown aria-hidden="true" />
+                        <CaretIcon aria-hidden="true" />
                       </button>
                     );
                   })}

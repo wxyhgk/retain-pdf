@@ -4,21 +4,21 @@
 
 import { Button } from "@retainpdf/ui";
 import {
-  Archive,
-  Bot,
-  Bug,
-  ChevronRight,
-  Download,
-  ExternalLink,
-  File,
-  FileArchive,
-  FileCode,
-  FileJson,
-  FileText,
-  FileType,
-  ScanText,
-  TriangleAlert,
-} from "lucide-react";
+  ArchiveIcon,
+  BotIcon,
+  CaretRightIcon,
+  DebugIcon,
+  DownloadIcon,
+  ExternalIcon,
+  JsonIcon,
+  MarkdownIcon,
+  OcrIcon,
+  PageIcon,
+  SourceIcon,
+  WarnIcon,
+  WordIcon,
+  ZipIcon,
+} from "@retainpdf/icons";
 
 import {
   formatArtifactBytes,
@@ -30,22 +30,22 @@ import {
 } from "../../../domain/artifact-center-model.js";
 
 const SECTION_ICONS = {
-  source: FileText,
-  ocr: ScanText,
-  translation: Archive,
-  diagnostics: TriangleAlert,
-  agent: Bot,
-} satisfies Record<ArtifactCenterGroupId, typeof FileText>;
+  source: SourceIcon,
+  ocr: OcrIcon,
+  translation: ArchiveIcon,
+  diagnostics: WarnIcon,
+  agent: BotIcon,
+} satisfies Record<ArtifactCenterGroupId, typeof SourceIcon>;
 
 /** 按文件类型给图标：一排全是同一个 `{}` 时，PDF 和日志看起来没区别。 */
 function iconForKind(kind: string) {
   const normalized = `${kind || ""}`.toUpperCase();
-  if (normalized === "PDF") return FileText;
-  if (normalized === "MD" || normalized === "MARKDOWN") return FileCode;
-  if (normalized === "ZIP") return FileArchive;
-  if (normalized === "JSON" || normalized === "JSONL") return FileJson;
-  if (normalized === "DOCX" || normalized === "DOC") return FileType;
-  return File;
+  if (normalized === "PDF") return SourceIcon;
+  if (normalized === "MD" || normalized === "MARKDOWN") return MarkdownIcon;
+  if (normalized === "ZIP") return ZipIcon;
+  if (normalized === "JSON" || normalized === "JSONL") return JsonIcon;
+  if (normalized === "DOCX" || normalized === "DOC") return WordIcon;
+  return PageIcon;
 }
 
 /** 尝试次数只在大于 1 时才有信息量（「第 1 次尝试」等于没说）。 */
@@ -118,7 +118,7 @@ function ArtifactRow({
             variant="ghost" size="sm" className="book-detail-artifact-action"
             onClick={() => onPreview(item)}
           >
-            <ExternalLink aria-hidden="true" />
+            <ExternalIcon aria-hidden="true" />
             <small>查看</small>
           </Button>
         ) : null}
@@ -128,7 +128,7 @@ function ArtifactRow({
           aria-label={`下载${item.label}`}
           onClick={() => onDownload(item)}
         >
-          <Download aria-hidden="true" />
+          <DownloadIcon aria-hidden="true" />
           <small>{downloading ? "下载中" : "下载"}</small>
         </Button>
       </div>
@@ -183,7 +183,7 @@ export function ArtifactCenterView({
                   variant="ghost" size="sm" className="book-detail-artifact-group-open"
                   onClick={() => onOpenJob(previewJob.jobId)}
                 >
-                  <ExternalLink aria-hidden="true" />
+                  <ExternalIcon aria-hidden="true" />
                   <small>查看</small>
                 </Button>
               ) : null}
@@ -215,8 +215,8 @@ export function ArtifactCenterView({
       {layout.debug.length ? (
         <details className="book-detail-artifact-debug" data-artifact-group="debug">
           <summary>
-            <ChevronRight className="book-detail-artifact-debug-chevron" aria-hidden="true" />
-            <Bug aria-hidden="true" />
+            <CaretRightIcon className="book-detail-artifact-debug-chevron" aria-hidden="true" />
+            <DebugIcon aria-hidden="true" />
             <span>调试文件</span>
             <small>{layout.debug.length} 个 · 事件日志、请求记录、OCR 原始数据和旧任务的文件，排查问题时才用得上</small>
           </summary>
