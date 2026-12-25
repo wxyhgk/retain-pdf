@@ -237,11 +237,24 @@ final class ReaderPDFView: PDFView, UIEditMenuInteractionDelegate {
 
     @objc private func tap(_ gesture: UITapGestureRecognizer) {
         let point = gesture.location(in: self)
-        guard currentSelection == nil, let document, let page = page(for: point, nearest: false),
-              let hit = content?.highlight(at: PaneDocument.geometry(page).fraction(convert(point, to: page)), page: document.index(for: page) + 1)
-        else { return }
+        var hit: Highlight?
+        if let document, let page = page(for: point, nearest: false) {
+            hit = content?.highlight(at: PaneDocument.geometry(page).fraction(convert(point, to: page)), page: document.index(for: page) + 1)
+        }
+        // PDFKit 点别处不会取消选字，要替它取消。点在选中的普通字上不动，不然双击选的字马上又没了。
+        if let selection = currentSelection, !selection.pages.isEmpty {
+            if hit == nil, covers(selection, point) { return }
+            clearSelection()
+        }
+        guard let hit else { return }
         tapped = hit
         highlightMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
+    }
+
+    private func covers(_ selection: PDFSelection, _ point: CGPoint) -> Bool {
+        selection.selectionsByLine().contains { line in
+            line.pages.contains { convert(line.bounds(for: $0), from: $0).insetBy(dx: -6, dy: -6).contains(point) }
+        }
     }
 
     override func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
