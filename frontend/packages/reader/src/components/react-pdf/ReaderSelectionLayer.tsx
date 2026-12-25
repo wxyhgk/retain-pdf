@@ -8,7 +8,7 @@
 // - 选区的头或尾落在行内公式里，松手时撑到整个公式（formulaRunAt）；
 // - 选区自己画：每行一条齐整的浅冷色色带（mergeSelectionRects），浏览器按字画的那层在文字层里是透明的，
 //   公式里上下标、组合符号不再一截一截、高低不齐；
-// - 松手后选区上面一条小浮条：复制 · 高亮 · 批注 · 提问（后三个是扩展的右键项里标了 inSelectionBar 的）。「收藏」2026-12-24 并进高亮：
+// - 松手后选区上面一条小浮条：复制 · 高亮 · 批注 · 提问 · 白板（后几个是扩展的右键项里标了 inSelectionBar 的）。「收藏」2026-12-24 并进高亮：
 //   以前收的还在批注面板里。
 // 以前（11-20 起）书页上选字只留浏览器自己的复制，不弹东西；11-27 起提问窗开着时选字会悄悄带进提问，11-28 去掉了。
 import { useCallback, useEffect, useRef, useState, type ReactElement, type Ref } from "react";
@@ -334,7 +334,8 @@ function ReaderSelectionBar({ bar, onDone, ref }: {
           <Button
             key={action.key}
             className="reader-selection-action"
-            title={action.hint ? `${action.label}（${action.hint}）` : action.label}
+            title={action.disabled ?? (action.hint ? `${action.label}（${action.hint}）` : action.label)}
+            disabled={Boolean(action.disabled)}
             onClick={() => {
               onDone();
               action.onSelect();

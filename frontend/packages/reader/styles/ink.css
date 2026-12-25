@@ -85,7 +85,13 @@
   cursor: var(--cursor-pointer, pointer);
 }
 
-.reader-ink-menu-action:hover,
+.reader-ink-menu-action:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.reader-ink-menu-action:hover:not(:disabled),
 .reader-ink-menu-action:focus-visible {
   background: var(--reader-row-hover);
   outline: none;

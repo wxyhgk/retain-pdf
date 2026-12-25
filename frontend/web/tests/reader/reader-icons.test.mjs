@@ -13,7 +13,8 @@ const icons = Object.entries(pack).filter(([name]) => name.endsWith("Icon"));
 const sources = (dir) => readdirSync(new URL(`${dir}/src/`, PACKAGES), { recursive: true })
   .filter((file) => /\.tsx?$/.test(file))
   .map((file) => [`${dir}/src/${file}`, readFileSync(new URL(`${dir}/src/${file}`, PACKAGES), "utf8")]);
-const users = [...sources("reader"), ...sources("ask"), ...sources("ui")];
+// 白板包里讲解脚本的演示播放器不在阅读页里，不算。
+const users = [...sources("reader"), ...sources("ask"), ...sources("ui"), ...sources("whiteboard").filter(([file]) => file.startsWith("whiteboard/src/reading/"))];
 const lucide = (list) => list.flatMap(([file, text]) => (text.match(/import (?:type )?\{[^}]*\} from "lucide-react"/g) ?? []).map((line) => [file, line.match(/\{([^}]*)\}/)[1].split(",").map((name) => name.trim()).filter(Boolean).sort()]));
 
 test("一个图形只给一个用途；照 logo 画：线端切平，没有圆头圆角的细线", () => {

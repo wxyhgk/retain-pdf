@@ -30,7 +30,7 @@ export function pageUnder(x: number, y: number, root: Document = document) {
   return null;
 }
 
-export function ReaderAskCrop({ onDone, onCancel }: { onDone: (result: AskCropResult) => void; onCancel: () => void }): ReactElement {
+export function ReaderAskCrop({ onDone, onCancel, then = "带进提问" }: { onDone: (result: AskCropResult) => void; onCancel: () => void; /** 松开以后怎么样（白板用它截图时是「放上白板」）。 */ then?: string }): ReactElement {
   const [drag, setDrag] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
   const start = useRef<ReturnType<typeof pageUnder> | null>(null);
   const overlay = useRef<HTMLDivElement | null>(null);
@@ -88,7 +88,7 @@ export function ReaderAskCrop({ onDone, onCancel }: { onDone: (result: AskCropRe
         onDone({ page: hit.page, pane: hit.pane, region, canvas: hit.canvas, point: { x: from.x, y: from.y, target: hit.slot } });
       }}
     >
-      <p className="reader-ask-crop-hint">在书页上拖出一块，松开就带进提问 · Esc 取消</p>
+      <p className="reader-ask-crop-hint">在书页上拖出一块，松开就{then} · Esc 取消</p>
       {box ? <div className="reader-ask-crop-box" style={box} /> : null}
     </div>
   );

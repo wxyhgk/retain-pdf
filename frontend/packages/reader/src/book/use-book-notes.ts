@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { ReaderNoteAnchor } from "../contracts/ask.js";
 import type { ReaderBookNotes } from "../extensions/types.js";
 import type { ReaderInk } from "../hooks/use-reader-ink.js";
+import { isReaderPanelTarget } from "../hooks/use-reader-keyboard.js";
 import type { HandNotes } from "./book-hand.js";
 import { isRich, isSheet, measureNote, noteAt, placeNotes, sheetAnchor, type PlacedNote } from "./book-notes.js";
 import type { BookStage } from "./book-stage.js";
@@ -87,7 +88,7 @@ export function useBookNotes(options: BookNotesOptions) {
   useEffect(() => {
     if (!sheet) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || isReaderPanelTarget(event.target)) return;
       event.stopImmediatePropagation();
       setSheet(false);
     };
@@ -104,7 +105,7 @@ export function useBookNotes(options: BookNotesOptions) {
       return undefined;
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || isReaderPanelTarget(event.target)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       live.current.notes?.state.close();
