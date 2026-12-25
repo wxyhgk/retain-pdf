@@ -1,0 +1,117 @@
+/* 手机上书页从一行裂开，旁注写在缝里（src/margin/PageSplit.tsx，2026-12-25）。
+ * 缝里露出来的是书桌；上下两半的断口各一条墨线，上面那条在说的那几个字底下顶出一个小尖。
+ * 缝下面那半页是抄的一份，盖在原来的上面。 */
+.reader-split {
+  --margin-print: "Songti SC", STSong, "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  --margin-quiet: color-mix(in srgb, var(--ink) 56%, transparent);
+  position: absolute;
+  z-index: 9;
+  right: 0;
+  left: 0;
+}
+
+/* 后面的页让开。 */
+.reader-react-pdf-page-slot:has(> .reader-split) { transition: margin-bottom 240ms var(--ease-out, ease-out); }
+
+/* 手指点过那一段留下的框和工具：裂开时收起来，不然被断口切成一半。 */
+.reader-react-pdf-page-slot:has(> .reader-split) > .reader-text-hover-layer {
+  display: none;
+}
+
+/* 号码画在抄的那半页上面。 */
+.reader-margin[data-room="split"] {
+  z-index: 10;
+}
+
+.reader-margin[data-room="split"] .reader-margin-item {
+  transition: top 240ms var(--ease-out, ease-out);
+}
+
+.reader-split-gap {
+  position: relative;
+  overflow: clip;
+  border-block: 1px solid var(--ink);
+  box-sizing: border-box;
+  background: var(--bg, var(--reader-page-bg));
+  color: var(--ink);
+  transition: height 240ms var(--ease-out, ease-out);
+}
+
+/* 上面那条断口的小尖：指着说的那几个字。 */
+.reader-split-notch {
+  position: absolute;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--ink);
+  border-right: 0;
+  border-bottom: 0;
+  background: linear-gradient(135deg, var(--bg, var(--reader-page-bg)) 50%, transparent 50%);
+  rotate: 45deg;
+  transition: opacity 120ms ease;
+}
+
+.reader-split-notch[data-flat="true"] { opacity: 0; }
+
+.reader-split-note {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 18px 20px 14px;
+  font-size: var(--ui-text-lg, 16px);
+  line-height: 1.75;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.reader-split[data-kind="ask"] .reader-split-note { font-family: var(--margin-print); }
+.reader-split-note .reader-note-body { max-height: none; font-size: inherit; line-height: inherit; }
+.reader-split-note .reader-margin-quote { font-size: var(--ui-text-md, 14px); }
+.reader-split-note .reader-margin-quiet { font-size: var(--ui-text-md, 13px); }
+
+/* 手指点的：高一点，字大一点。 */
+.reader-split-note .reader-margin-words {
+  gap: 22px;
+  min-height: 32px;
+  padding-inline-end: 64px;
+  align-items: center;
+}
+
+.reader-split-note .reader-margin-word {
+  height: 32px;
+  font-size: var(--ui-text-md, 14px);
+}
+
+.reader-split-note .reader-split-close {
+  position: absolute;
+  right: 20px;
+  bottom: 14px;
+  color: var(--ink);
+}
+
+/* 在写字：「合上」自己占一行。 */
+.reader-split-note:not(:has(.reader-margin-words)) { padding-bottom: 50px; }
+
+.reader-split-below {
+  position: relative;
+  overflow: clip;
+  background: var(--reader-page, var(--paper));
+  box-shadow: var(--reader-sheet-shadow, none);
+}
+
+.reader-split-copy {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-react-pdf-page-slot:has(> .reader-split),
+  .reader-split-gap,
+  .reader-margin[data-room="split"] .reader-margin-item { transition: none; }
+}
+
+@media print {
+  .reader-split { display: none; }
+}

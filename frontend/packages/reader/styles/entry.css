@@ -70,6 +70,7 @@
 @import "./ask-marks.css" layer(pages);
 @import "./ask-notes.css" layer(pages);
 @import "./margin.css" layer(pages);
+@import "./page-split.css" layer(pages);
 @import "./ribbon.css" layer(pages);
 /* 批注面板（src/annotations/，2026-12-24） */
 @import "./annotations.css" layer(pages);
