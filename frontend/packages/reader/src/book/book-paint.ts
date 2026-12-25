@@ -1,6 +1,7 @@
 // 画在书页纸上的东西：高亮、笔迹、选区。画成和纸一样大的一张透明图，贴在书页上，跟着纸弯、跟着翻过去；
 // 墨怎么吃进纸里是 folio/bookmats.js 的事（浅的当荧光笔，深又不满的当铅笔，深的当墨水）。
 import type { ReaderBookPaint } from "../extensions/types.js";
+import { NOTE, NOTE_FONT, type PlacedNote } from "./book-notes.js";
 import type { PageRect } from "../pdf/selection-bands.js";
 import { INK_WIDTH } from "../hooks/use-reader-ink.js";
 
@@ -10,12 +11,17 @@ export type PaperBox = { x: number; y: number; w: number; h: number };
 /** 一页上要画的全部；key 一样就不用重画。 */
 export type BookMarks = {
   paints: readonly ReaderBookPaint[];
+  /** 贴在这一页上的便签：盖住底下的字（stage 把它们的位置交给书页的材质）。 */
+  notes?: readonly PlacedNote[];
   selection?: { rects: readonly PageRect[]; tone: "pick" | "mark"; ends?: boolean } | null;
   key: string;
 };
 
 const YELLOW = "rgba(255, 240, 130, 0.8)";
 const PICKED = "rgba(134, 178, 232, 0.55)";
+const STICKY = ["#f7d85f", "#fbe68c"];
+const STICKY_INK = "#2b2822";
+const POINTED = "rgba(24, 23, 22, 0.55)";
 const HANDLE = "rgba(34, 92, 176, 0.96)";
 const GRAPHITE = "rgba(48, 48, 52, 0.78)";
 
@@ -32,16 +38,17 @@ export function paintMarks(ctx: CanvasRenderingContext2D, box: PaperBox, marks: 
     ctx.fillStyle = fill;
     ctx.fill();
   };
+  // 高亮在最下面，便签压着它，笔迹写在便签上面。
+  for (const paint of marks.paints) if (paint.kind === "highlight") {
+    wash(paint.rects, YELLOW);
+    if (!paint.pointed) continue;
+    ctx.strokeStyle = POINTED;
+    ctx.lineWidth = W / 500;
+    for (const rect of paint.rects) ctx.strokeRect(X(rect.x), Y(rect.y), rect.w * box.w * W, rect.h * box.h * H);
+  }
+  for (const note of marks.notes ?? []) paintNote(ctx, note, X(note.box.x), Y(note.box.y), note.box.w * box.w * W, note.box.h * box.h * H, box.w * W);
   for (const paint of marks.paints) {
-    if (paint.kind === "highlight") {
-      wash(paint.rects, YELLOW);
-      if (paint.pointed) {
-        ctx.strokeStyle = "rgba(24, 23, 22, 0.55)";
-        ctx.lineWidth = W / 500;
-        for (const rect of paint.rects) ctx.strokeRect(X(rect.x), Y(rect.y), rect.w * box.w * W, rect.h * box.h * H);
-      }
-      continue;
-    }
+    if (paint.kind !== "stroke") continue;
     const { points } = paint;
     if (!points.length) continue;
     ctx.beginPath();
@@ -77,4 +84,36 @@ export function paintMarks(ctx: CanvasRenderingContext2D, box: PaperBox, marks: 
     ctx.arc(X(x), up < 0 ? Y(y) - bar : Y(y + h) + bar, bar * 2.6, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** 一张便签（或露在页边的小头）；unit 是页宽多少像素。 */
+function paintNote(ctx: CanvasRenderingContext2D, note: PlacedNote, x: number, y: number, w: number, h: number, unit: number): void {
+  const sheet = note.kind === "sheet";
+  ctx.save();
+  // 影子用中灰：太深的会被当成铅笔，颗粒感很重（folio/bookmats.js）。下边翘着一点，影子往下多一些。
+  ctx.shadowColor = `rgba(150, 144, 134, ${note.lifted ? 0.95 : 0.8})`;
+  ctx.shadowBlur = unit * (note.lifted ? 0.03 : sheet ? 0.013 : 0.006);
+  ctx.shadowOffsetY = unit * (note.lifted ? 0.014 : sheet ? 0.005 : 0.002);
+  const fill = ctx.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, STICKY[0]);
+  fill.addColorStop(sheet ? 0.16 : 1, STICKY[1]);
+  fill.addColorStop(1, STICKY[1]);
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  if (sheet) {
+    const size = NOTE.font * unit;
+    ctx.fillStyle = STICKY_INK;
+    ctx.font = `${size}px ${NOTE_FONT}`;
+    ctx.textBaseline = "middle";
+    note.lines.forEach((line, i) => ctx.fillText(line, x + NOTE.pad * unit, y + NOTE.pad * unit + (i + 0.5) * size * NOTE.line));
+  } else {
+    // 小头上三道短线：里面有字。
+    ctx.fillStyle = "rgba(43, 40, 34, 0.6)";
+    for (const [i, long] of [0.52, 0.52, 0.34].entries()) ctx.fillRect(x + 0.24 * w, y + (0.3 + 0.2 * i) * h - unit * 0.001, long * w, unit * 0.002);
+  }
+  if (!note.pointed) return;
+  ctx.strokeStyle = POINTED;
+  ctx.lineWidth = unit / 500;
+  ctx.strokeRect(x, y, w, h);
 }

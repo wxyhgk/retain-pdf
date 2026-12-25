@@ -41,6 +41,9 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const on = wanted && available;
 
   const [page, setPage] = useState(currentPage);
+  /** 书现在翻在哪（刚报的，不等重画）。 */
+  const shown = useRef(page);
+  shown.current = page;
   /** 眼前右边那一页（一次看一页时就是 page）。 */
   const [pageTo, setPageTo] = useState(currentPage);
   const [zoom, setZoom] = useState(1);
@@ -48,9 +51,12 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const [desk, setDesk] = useState(false);
   /** 台灯开着。 */
   const [lit, setLit] = useState(false);
+  /** 手里拿着一张要贴的便签。 */
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => setSheet(false), [on, pane, persistenceKey]);
   const toggleLamp = useCallback(() => handle.current?.toggleLamp(), [handle]);
   const history = useBookHistory(on, `${persistenceKey}:${pane}`);
-  const below = useRef({ page: currentPage, goToPage, syncedAt: 0 });
+  const below = useRef({ page: currentPage, goToPage, syncedAt: -Infinity });
   below.current.page = currentPage;
   below.current.goToPage = goToPage;
   const downTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -77,6 +83,10 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const onPage = useCallback((next: number, to: number) => {
     setPage(next);
     setPageTo(to);
+    // 没翻动（刚摊开时也会报一次）：不用叫底下跟。不然书比「回到上次读到的地方」先画好时，会把底下拽回第一页。
+    const same = spreadRowOf(next, "cover") === spreadRowOf(shown.current, "cover");
+    shown.current = next;
+    if (same) return;
     clearTimeout(downTimer.current);
     downTimer.current = setTimeout(() => {
       downTimer.current = undefined;
@@ -111,8 +121,8 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   }, [on, own, pane, loadTranslatedPdf]);
 
   return useMemo(
-    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
-    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, history, handle, setOn, toggle, toggleLamp, onPage],
+    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
+    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, history, handle, setOn, toggle, toggleLamp, onPage],
   );
 }
 

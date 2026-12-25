@@ -1,9 +1,11 @@
 // 「书本」上的手：同一下按住拖动，是翻页、选字，还是写字，在这里分。翻页、缩放、移动交给 folio/gestures.js，照旧。
 // - 鼠标：在字上按下拖是选字；空白处、页边拖是翻页；单击照旧翻页，点在高亮上出它的浮条（highlights 扩展听 click）。
 // - 手指：划是翻页；按住一个词不动就选上它，接着拖选更多，两头的把手也能拖。
+// - 便签：点开，按住能挪；手里拿着一张新的，点哪里贴在哪里。
 // - 拿着笔：在书页上拖是写；荧光笔从字上起笔就顺着字走，松手是一条高亮；从空白处起笔是随手画。书页外面照旧能翻页。
 import { INK_WIDTH, appendPoint, strokesHitByEraser, type InkStroke, type ReaderInk } from "../hooks/use-reader-ink.js";
 import type { ReaderHighlight } from "../contracts/highlights.js";
+import type { PlacedNote } from "./book-notes.js";
 import type { ReaderBookMarker } from "../extensions/types.js";
 import type { BookStage } from "./book-stage.js";
 import { before, type BookText, type Caret } from "./book-text.js";
@@ -21,13 +23,32 @@ export type HandEvent = {
 };
 type Word = { start: Caret; end: Caret };
 
+type PageSpot = { page: number; x: number; y: number };
+
 type Doing =
+  | { kind: "stick"; id: number }
+  | { kind: "note"; id: number; note: PlacedNote; grab: [number, number]; moved: boolean }
+  /** 这一下什么也不做（只是把开着的便签收起来）。 */
+  | { kind: "idle"; id: number }
   | { kind: "maybe"; id: number; down: HandEvent; timer?: ReturnType<typeof setTimeout>; quiet: boolean; page: number; from: Caret }
   | { kind: "select"; id: number; page: number; from: Word; words: boolean; mark: boolean }
   | { kind: "draw"; id: number; page: number }
   | { kind: "erase"; id: number; strokes: InkStroke[]; highlights: ReaderHighlight[] };
 
-export type HandTools = { ink: ReaderInk | null; marker: ReaderBookMarker | null; history: BookHistory; pane: "source" | "translated" };
+/** 便签那边（ReaderBookView 给）：这一处是哪张、开着没有、挪、点开、贴一张新的。 */
+export type HandNotes = {
+  /** 手里拿着一张新的。 */
+  sheet: boolean;
+  at: (spot: PageSpot) => PlacedNote | null;
+  /** 有一张开着：收起来，返回 true。 */
+  leave: () => boolean;
+  open: (id: string) => void;
+  stick: (spot: PageSpot) => void;
+  drag: (to: ({ id: string } & PageSpot) | null) => void;
+  drop: () => void;
+};
+
+export type HandTools = { notes: HandNotes | null; ink: ReaderInk | null; marker: ReaderBookMarker | null; history: BookHistory; pane: "source" | "translated" };
 
 export class BookHand {
   private doing: Doing | null = null;
@@ -53,17 +74,39 @@ export class BookHand {
       // 第二根手指：先前那根不算写字、选字了，两根一起放大、移动。
       const first = this.doing.kind === "maybe" ? this.doing.down : null;
       const drawing = this.doing.kind === "draw";
-      if (this.doing.kind === "select" || this.doing.kind === "erase") return;
+      if (this.doing.kind !== "maybe" && !drawing) return;
       this.drop();
       if (drawing) return;
       if (first) this.stage.pointerDown(first);
       this.stage.pointerDown(event);
       return;
     }
-    const { ink, marker } = this.tools();
+    const { ink, marker, notes } = this.tools();
+    if (notes?.leave()) {
+      this.doing = { kind: "idle", id: event.pointerId };
+      return;
+    }
     const tool = ink?.tool ?? null;
-    const spot = this.stage.inTheAir || this.stage.pointers.size ? null : this.stage.spotAt(event.clientX, event.clientY);
     const id = event.pointerId;
+    const inHand = Boolean(tool || notes?.sheet);
+    // 手里拿着东西：刚翻的那页还没落下就点，什么也不做（别再翻一页）；翘着的页角不碍事。
+    if (inHand && this.stage.flying) {
+      this.doing = { kind: "idle", id };
+      return;
+    }
+    const spot = (this.stage.inTheAir && !inHand) || this.stage.pointers.size ? null : this.stage.spotAt(event.clientX, event.clientY);
+    if (spot && notes?.sheet) {
+      clearSelection();
+      this.doing = { kind: "stick", id };
+      return;
+    }
+    const note = spot && !tool ? notes?.at(spot) : null;
+    if (spot && note) {
+      clearSelection();
+      // 抓着的地方离便签上边的正中多远：挪的时候不跳。
+      this.doing = { kind: "note", id, note, grab: [spot.x - note.box.x - note.box.w / 2, spot.y - note.box.y], moved: false };
+      return;
+    }
     if (spot && tool && ink) {
       clearSelection();
       if (tool === "eraser") {
@@ -126,6 +169,16 @@ export class BookHand {
       return;
     }
     if (doing.kind === "select") return this.extend(event);
+    if (doing.kind === "stick" || doing.kind === "idle") return;
+    if (doing.kind === "note") {
+      const still = event.pointerType === "mouse" ? MOUSE_STILL : TOUCH_STILL;
+      if (doing.note.kind !== "sheet" || (!doing.moved && Math.hypot(event.clientX - this.start[0], event.clientY - this.start[1]) <= still)) return;
+      const at = this.stage.spotAt(event.clientX, event.clientY);
+      if (!at) return;
+      doing.moved = true;
+      this.tools().notes?.drag({ id: doing.note.id, page: at.page, x: at.x - doing.grab[0], y: at.y - doing.grab[1] });
+      return;
+    }
     const spot = this.stage.spotAt(event.clientX, event.clientY, doing.kind === "draw" ? doing.page : null);
     if (!spot) return;
     if (doing.kind === "erase") return this.erase(spot);
@@ -154,6 +207,18 @@ export class BookHand {
       return;
     }
     this.doing = null;
+    if (doing.kind === "stick" || doing.kind === "note" || doing.kind === "idle") {
+      // 跟着来的 click 不算点在书页上。
+      this.dragged = true;
+      const { notes } = this.tools();
+      if (doing.kind === "note" && doing.moved) {
+        if (cancelled) notes?.drag(null);
+        else notes?.drop();
+      } else if (doing.kind === "note" && !cancelled) notes?.open(doing.note.id);
+      const at = doing.kind === "stick" && !cancelled ? this.stage.spotAt(event.clientX, event.clientY) : null;
+      if (at) notes?.stick(at);
+      return;
+    }
     if (doing.kind === "select") {
       const { marker } = this.tools();
       if (doing.mark && !cancelled && marker) void this.mark(marker);
@@ -167,6 +232,7 @@ export class BookHand {
   /** 离开书本、换了书：手里的都放下。 */
   drop(): void {
     if (this.doing?.kind === "maybe") clearTimeout(this.doing.timer);
+    if (this.doing?.kind === "note") this.tools().notes?.drag(null);
     this.doing = null;
     if (this.live) {
       this.live = null;
@@ -178,12 +244,23 @@ export class BookHand {
   private hover(event: HandEvent): void {
     const { stage } = this;
     const { style } = stage.app.canvas as HTMLCanvasElement;
-    const spot = stage.inTheAir ? null : stage.spotAt(event.clientX, event.clientY);
-    const { ink, marker, pane } = this.tools();
+    const { ink, marker, pane, notes } = this.tools();
+    const inHand = Boolean(ink?.tool || notes?.sheet);
+    // 手里拿着东西：页边不翘起来等着翻。
+    if (inHand) stage.hover.target = 0;
+    const spot = (inHand ? stage.flying : stage.inTheAir) ? null : stage.spotAt(event.clientX, event.clientY);
+    if (notes?.sheet) {
+      style.cursor = stage.desk.follows ? "none" : spot ? "copy" : "default";
+      return;
+    }
+    if (!ink?.tool && spot && notes?.at(spot)) {
+      stage.hover.target = 0;
+      style.cursor = "pointer";
+      return;
+    }
     if (ink?.tool) {
       // 桌上拿的笔自己跟着鼠标画出来，不再画光标。
       style.cursor = stage.desk.follows ? "none" : spot ? (ink.tool === "eraser" ? "cell" : "crosshair") : "default";
-      if (spot) stage.hover.target = 0;
       return;
     }
     if (!spot || !this.text.onText(spot.page, spot.x, spot.y)) return;

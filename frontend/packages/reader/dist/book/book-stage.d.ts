@@ -103,6 +103,13 @@ export declare class BookStage {
     } | null;
     /** 书页上的一处现在画在画布的哪一点；那一页没躺在眼前是 null。 */
     pointOf(page: number, x: number, y: number): [number, number] | null;
+    /** 这一页的高 ÷ 宽；还没画过的页不知道。 */
+    aspectOf(page: number): number | null;
+    /** 这一页摊开时在右手边。 */
+    onRightHand(page: number): boolean;
+    /** 有一页正翻着。 */
+    get flying(): boolean;
+    /** 正翻着，或者鼠标在页边、页角翘着。 */
     get inTheAir(): boolean;
     dispose(): void;
 }

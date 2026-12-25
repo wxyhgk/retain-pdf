@@ -54,7 +54,7 @@ export function NoteBody({ body, onCite }: { body: string; onCite?: (ref: string
   );
 }
 
-function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
+export function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
   note: ReaderNote | null;
   anchor: ReaderNoteAnchor;
   editing: boolean;

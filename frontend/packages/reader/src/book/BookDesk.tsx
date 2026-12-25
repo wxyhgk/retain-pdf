@@ -1,5 +1,5 @@
 // 书桌上那些东西的按钮：东西是画在画布里的（desk.ts），这里给每一样盖一个看不见的按钮，点、拖、提示、键盘都走它。
-// 点笔、橡皮是拿起来，再点一下（或点笔筒、按 Esc）放回去；按住拖是挪位置，挪哪支笔都是挪整个笔筒；点台灯是开灯、关灯。
+// 点笔、橡皮、便签是拿起来，再点一下（或点笔筒、按 Esc）放回去；按住拖是挪位置，挪哪支笔都是挪整个笔筒；点台灯是开灯、关灯。
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactElement, type RefObject } from "react";
 import { Button } from "@retainpdf/ui";
 
@@ -17,6 +17,7 @@ const THINGS: readonly { key: string; thing: DeskThing; label: string; title: st
   { key: "cup", thing: "cup", label: "笔筒", title: "笔筒：按住能挪" },
   { key: "lamp", thing: "lamp", label: "台灯", title: "" },
   { key: "shade", thing: "lamp", label: "", title: "" },
+  { key: "pad", thing: "pad", label: "便签", title: "便签：拿一张，点在书上哪里就贴在哪里；按住能挪" },
   { key: "eraser", thing: "eraser", label: "橡皮", title: "橡皮：擦笔迹和高亮（写了批注的高亮不擦），按住能挪" },
   { key: "pencil", thing: "cup", label: "铅笔", title: "铅笔" },
   { key: "accent", thing: "cup", label: "墨色钢笔", title: "墨色钢笔" },
@@ -29,14 +30,19 @@ type BookDeskProps = {
   ink: ReaderInk | null;
   lit: boolean;
   onLamp: () => void;
-  /** 画完一帧叫它一次：按钮跟到东西现在的位置。 */
-  frame: { current: (() => void) | null };
+  /** 有地方存便签：桌上摆一叠。 */
+  pad: boolean;
+  /** 手里拿着一张要贴的便签。 */
+  sheet: boolean;
+  onSheet: (sheet: boolean) => void;
+  /** 登记一个「画完一帧叫我」：按钮跟到东西现在的位置。 */
+  onFrame: (listener: () => void) => () => void;
 };
 
-export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): ReactElement {
+export function BookDesk({ stage, ink, lit, onLamp, pad, sheet, onSheet, onFrame }: BookDeskProps): ReactElement {
   const layer = useRef<HTMLDivElement | null>(null);
   const grab = useRef<{ thing: DeskThing; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
-  const held = heldOf(ink);
+  const held = sheet ? "pad" : heldOf(ink);
 
   useEffect(() => {
     const place = () => {
@@ -50,10 +56,11 @@ export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): Rea
         Object.assign(button.style, { transform: style, width: `${spot.w.toFixed(1)}px`, height: `${spot.h.toFixed(1)}px` });
       }
     };
-    frame.current = place;
     place();
-    return () => { frame.current = null; };
-  }, [frame, stage]);
+    return onFrame(place);
+  }, [onFrame, stage, pad]);
+
+  useEffect(() => stage.current?.desk.lay(pad), [stage, pad]);
 
   // 手里拿着什么；桌上没有的颜色换成有的。
   useEffect(() => {
@@ -80,6 +87,11 @@ export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): Rea
       onLamp();
       return;
     }
+    if (key === "pad") {
+      onSheet(!sheet);
+      return;
+    }
+    onSheet(false);
     if (!ink) return;
     pickTool(ink, key === "cup" ? null : (key as InkHeld));
   };
@@ -131,7 +143,7 @@ export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): Rea
 
   return (
     <div ref={layer} className="reader-book-desk" role="group" aria-label="书桌">
-      {THINGS.filter(({ thing }) => ink || thing === "lamp").map(({ key, thing, label }) => {
+      {THINGS.filter(({ thing }) => (thing === "pad" ? pad : ink || thing === "lamp")).map(({ key, thing, label }) => {
         const lamp = thing === "lamp";
         return (
           <Button

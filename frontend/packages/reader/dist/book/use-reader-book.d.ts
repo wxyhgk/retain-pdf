@@ -32,6 +32,8 @@ export declare function useReaderBook({ persistenceKey, available, pane, documen
     zoom: number;
     desk: boolean;
     lit: boolean;
+    sheet: boolean;
+    setSheet: import("react").Dispatch<import("react").SetStateAction<boolean>>;
     history: import("./use-book-history.js").BookHistory;
     handle: {
         current: ReaderBookHandle | null;

@@ -1,5 +1,5 @@
-// 书桌上的东西长什么样：笔筒、钢笔、铅笔、荧光笔、橡皮、台灯。都是现做的三维模型（没有图片），单位厘米，z 朝上离开桌面。
-// 笔的原点在笔尖，笔身沿 +z；笔筒、橡皮、台灯的原点在脚下。摆在哪、怎么拿在 desk.ts。
+// 书桌上的东西长什么样：笔筒、钢笔、铅笔、荧光笔、橡皮、便签、台灯。都是现做的三维模型（没有图片），单位厘米，z 朝上离开桌面。
+// 笔的原点在笔尖，笔身沿 +z；笔筒、橡皮、便签、台灯的原点在脚下。摆在哪、怎么拿在 desk.ts。
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -192,6 +192,38 @@ export function makeEraser(): any {
   eraser.add(rubber, sleeve, line);
   for (const mesh of eraser.children) mesh.position.z = high / 2;
   return eraser;
+}
+
+export const PAD = { wide: 5, high: 0.95 };
+/** 在灯下面看着和书页上的便签（book-paint.ts）一样黄：光会把它照亮一截，这里先调暗。 */
+const STICKY = "#ae9b5a";
+
+/** 一张便签纸：上边是粘的，下边微微翘起来。边长 1，上边的正中在原点。 */
+export function makeSheet(): any {
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, 14);
+  geometry.translate(0, -0.5, 0);
+  const at = geometry.attributes.position;
+  for (let i = 0; i < at.count; i++) at.setZ(i, 0.1 * at.getY(i) ** 2);
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, plain(STICKY, 0.85, { side: THREE.DoubleSide }));
+}
+
+/** 一叠便签：几沓叠得不太齐，最上面一张下边翘着。 */
+export function makePad(): any {
+  const { wide, high } = PAD;
+  const pad = new THREE.Group();
+  const step = high / 5;
+  for (const [i, [turn, tone]] of ([[0.02, "#a18d49"], [-0.012, "#a99651"], [0.008, "#9d8945"], [-0.02, "#a99651"], [0, "#a5914c"]] as const).entries()) {
+    const slab = new THREE.Mesh(new RoundedBoxGeometry(wide, wide, step * 0.96, 2, 0.03), plain(tone, 0.88));
+    slab.position.z = step * (i + 0.5);
+    slab.rotation.z = turn;
+    pad.add(slab);
+  }
+  const top = makeSheet();
+  top.scale.set(wide, wide, wide * 0.8);
+  top.position.set(0, wide / 2, high + 0.02);
+  pad.add(top);
+  return pad;
 }
 
 export const LAMP = {

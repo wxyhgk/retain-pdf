@@ -1,1 +1,1 @@
-{"version":3,"file":"ReaderBookView.d.ts","sourceRoot":"","sources":["../../src/book/ReaderBookView.tsx"],"names":[],"mappings":"AAmBA,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,sBAAsB,CAAC;AAuB5D,wBAAgB,cAAc,CAAC,EAAE,IAAI,EAAE,EAAE;IAAE,IAAI,EAAE,eAAe,CAAA;CAAE,+BAgQjE"}
+{"version":3,"file":"ReaderBookView.d.ts","sourceRoot":"","sources":["../../src/book/ReaderBookView.tsx"],"names":[],"mappings":"AAqBA,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,sBAAsB,CAAC;AAuB5D,wBAAgB,cAAc,CAAC,EAAE,IAAI,EAAE,EAAE;IAAE,IAAI,EAAE,eAAe,CAAA;CAAE,+BA8QjE"}

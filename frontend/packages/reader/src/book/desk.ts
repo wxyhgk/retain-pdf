@@ -1,4 +1,4 @@
-// 书桌：书旁边摆着笔筒（几支笔）、橡皮、台灯（2026-12-25 用户：「然后工具放到书桌上，和平时看书一样」「还能自己改变位置」「还有开灯，关灯的按钮」）。
+// 书桌：书旁边摆着笔筒（几支笔）、橡皮、一叠便签、台灯（2026-12-25 用户：「然后工具放到书桌上，和平时看书一样」「还能自己改变位置」「还有开灯，关灯的按钮」）。
 // 坐标和书一样（厘米，书沟是 0，y 朝书的上方，z 离开桌面），但另有一台不动的相机，画在书的上面一层：放大、移动的是书，书桌不动
 // （用户：「放大移动书籍旁边的工具怎么办」）。书铺到东西底下了，东西往屏幕边上让一半，指到它再出来。
 // 拿起来的那支跟着鼠标走，笔尖正好在鼠标那一点；放回去就飞回原处。摆的位置、灯开没开记在这台电脑上。
@@ -6,14 +6,15 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { CUP, ERASER, LAMP, PEN_LONG, makeCup, makeEraser, makeLamp, makePen, penShadow, softSpot, type PenKind } from "./desk-things.js";
+import { NOTE } from "./book-notes.js";
+import { CUP, ERASER, LAMP, PAD, PEN_LONG, makeCup, makeEraser, makeLamp, makePad, makePen, makeSheet, penShadow, softSpot, type PenKind } from "./desk-things.js";
 import { roomUniforms } from "./folio/room.js";
 import { DAY, roomLight } from "./folio/roomlight.js";
 
-export type DeskThing = "cup" | "eraser" | "lamp";
+export type DeskThing = "cup" | "eraser" | "lamp" | "pad";
 /** 笔筒里的一支；每种颜色的钢笔各是一支。 */
 export type DeskPen = "pencil" | "danger" | "accent" | "ok" | "highlighter";
-export type DeskHeld = DeskPen | "eraser" | null;
+export type DeskHeld = DeskPen | "eraser" | "pad" | null;
 /** 一样东西现在占着屏幕上哪一块（中心、宽高、转了多少）。 */
 export type DeskSpot = { key: string; x: number; y: number; w: number; h: number; turn: number };
 
@@ -40,7 +41,16 @@ const LAMP_COLOR = new THREE.Color(1, 0.74, 0.48);
 const LAMP_HIGH = 31;
 const LAMP_POWER = 2500;
 
-const THINGS = ["cup", "eraser", "lamp"] as const;
+const THINGS = ["cup", "eraser", "lamp", "pad"] as const;
+/** 各有多大（半宽，厘米）：foot 是不能压着书的那一圈，box 是和别的东西叠没叠，near 是指没指着，aside 是往边上让的时候往里留多少。 */
+const BULK: Record<DeskThing, { foot: number; box: number; near: number; aside: number }> = {
+  cup: { foot: CUP.radius, box: CUP.radius, near: CUP.radius, aside: -0.5 * CUP.radius },
+  eraser: { foot: ERASER.long * 0.36, box: ERASER.long * 0.46, near: ERASER.long * 0.5, aside: -0.3 },
+  lamp: { foot: LAMP.foot, box: LAMP.foot, near: LAMP.foot, aside: LAMP.foot },
+  pad: { foot: PAD.wide * 0.52, box: PAD.wide * 0.54, near: PAD.wide * 0.54, aside: -0.2 * PAD.wide },
+};
+/** 便签随手一放，歪一点。 */
+const PAD_TURN = 0.09;
 
 type Layout = "sides" | "ends";
 /** 从书边算：在左边还是右边、离书边多远、多高（书高的一半是 1）。 */
@@ -82,11 +92,15 @@ export class Desk {
   private group = new THREE.Group();
   private raycaster = new THREE.Raycaster();
   /** 东西摆在哪；画出来的还要加上往边上让的那一段。 */
-  private at: Record<DeskThing, XY> = { cup: { x: 0, y: 0 }, eraser: { x: 0, y: 0 }, lamp: { x: 0, y: 0 } };
-  private tuck: Record<DeskThing, number> = { cup: 0, eraser: 0, lamp: 0 };
+  private at: Record<DeskThing, XY> = { cup: { x: 0, y: 0 }, eraser: { x: 0, y: 0 }, lamp: { x: 0, y: 0 }, pad: { x: 0, y: 0 } };
+  private tuck: Record<DeskThing, number> = { cup: 0, eraser: 0, lamp: 0, pad: 0 };
   private things: Record<DeskThing, any>;
   private pens: { key: DeskPen; mesh: any; home: { pos: any; quat: any }; long: number; hand: Hand }[];
   private eraserHand: Hand = { b: 0, raise: 0, hover: 0 };
+  /** 从那叠便签上揭起来的一张，和它在书页上的影子。 */
+  private sheet = makeSheet();
+  private sheetShade: any;
+  private sheetHand: Hand = { b: 0, raise: 0, hover: 0 };
   private lights: { key: any; sky: any; lamp: any };
   private ground: any;
   private underPen: any;
@@ -124,7 +138,10 @@ export class Desk {
     tilted.rotation.x = CUP_TILT;
     tilted.add(makeCup());
     cup.add(tilted);
-    this.things = { cup, eraser: new THREE.Group(), lamp: makeLamp() };
+    this.things = { cup, eraser: new THREE.Group(), lamp: makeLamp(), pad: new THREE.Group() };
+    this.things.pad.add(makePad());
+    this.things.pad.children[0].rotation.z = PAD_TURN;
+    this.things.pad.visible = false;
     this.things.eraser.add(makeEraser());
     this.things.eraser.children[0].rotation.z = ERASER_TURN;
     for (const thing of Object.values(this.things)) this.group.add(thing);
@@ -165,11 +182,14 @@ export class Desk {
     this.underPen.geometry.translate(0.46, 0, 0);
     this.underPen.renderOrder = 6;
     this.group.add(this.underPen);
+    this.sheetShade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.spot, color: "#000", transparent: true, depthWrite: false, opacity: 0 }));
+    this.sheetShade.renderOrder = 6;
+    this.group.add(this.sheet, this.sheetShade);
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.spot, color: LAMP_COLOR, transparent: true, depthWrite: false, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending }));
     this.halo.renderOrder = 8;
     this.group.add(this.halo);
     this.group.traverse((mesh: any) => {
-      if (mesh.isMesh && mesh !== this.ground && mesh !== this.underPen) mesh.castShadow = true;
+      if (mesh.isMesh && mesh !== this.ground && mesh !== this.underPen && mesh !== this.sheet && mesh !== this.sheetShade) mesh.castShadow = true;
     });
     // 灯罩、灯杆伸得高，影子会甩到书页上挡字，只留底座的。
     this.things.lamp.traverse((mesh: any) => { mesh.castShadow = Boolean(mesh.userData.base); });
@@ -231,8 +251,22 @@ export class Desk {
       const { side, out, up } = this.saved[this.layout]?.[thing] ?? this.usual(thing);
       this.put(thing, side * (stage.halfWidth + out), (up * stage.d.Hc) / 2);
     }
+    this.clearPad();
     this.aimLights();
     this.touch();
+  }
+
+  /** 有地方存便签才摆那一叠。 */
+  lay(pad: boolean): void {
+    if (this.things.pad.visible === pad) return;
+    this.things.pad.visible = pad;
+    this.clearPad();
+    this.touch();
+  }
+
+  /** 便签是后来添的：以前挪过别的东西的，它平常的地方可能已经占了，让开。 */
+  private clearPad(): void {
+    if (this.layout && this.things.pad.visible && !this.saved[this.layout]?.pad) this.clear("pad");
   }
 
   private usual(thing: DeskThing): Spot {
@@ -242,16 +276,18 @@ export class Desk {
     if (this.layout === "sides") {
       if (thing === "cup") return { side: 1, out: CUP.radius * k + 0.35, up: 0.36 };
       if (thing === "eraser") return { side: 1, out: 1.7 * k + 0.2, up: -0.6 };
+      if (thing === "pad") return { side: -1, out: BULK.pad.foot * k + 0.15, up: -0.42 };
       return { side: -1, out: LAMP.foot * k + 0.7, up: 0.3 };
     }
     if (thing === "cup") return { side: 1, out: -w * 0.24, up: 1 + (CUP.radius * k + 0.8) / h };
     if (thing === "eraser") return { side: 1, out: -w * 0.72, up: 1 + (2 * k + 0.9) / h };
+    if (thing === "pad") return { side: -1, out: -w * 0.62, up: 1 + (BULK.pad.foot * k + 0.8) / h };
     return { side: -1, out: -w * 0.22, up: 1 + (LAMP.foot * k + 0.8) / h };
   }
 
   private put(thing: DeskThing, x: number, y: number): void {
     const { stage } = this;
-    const r = (thing === "cup" ? CUP.radius : thing === "lamp" ? LAMP.foot : ERASER.long * 0.36) * this.size;
+    const r = BULK[thing].foot * this.size;
     const w = stage.halfWidth + r + 0.1;
     const h = stage.d.Hc / 2 + r + 0.1;
     const onBook = (px: number, py: number) => Math.abs(px) < w - 0.4 && Math.abs(py) < h - 0.4;
@@ -282,6 +318,7 @@ export class Desk {
   private topOf(thing: DeskThing, x: number, y: number): number {
     const k = this.size;
     if (thing === "eraser") return this.screenOf(x, y, 0)[1];
+    if (thing === "pad") return this.screenOf(x, y + BULK.pad.foot * k, PAD.high * k)[1];
     if (thing === "lamp") return this.screenOf(x, y + (LAMP.head.y + LAMP.shade) * k, (LAMP.head.z + 1) * k)[1];
     return Math.min(...this.pens.map(({ home }) => this.screenOf(x, y + home.pos.y * k, home.pos.z * k)[1]));
   }
@@ -310,16 +347,29 @@ export class Desk {
   private boxOf(thing: DeskThing): [number, number, number, number] {
     const { x, y } = this.at[thing];
     const [fx, fy] = this.screenOf(x, y, 0);
-    const r = (thing === "cup" ? CUP.radius : thing === "lamp" ? LAMP.foot : ERASER.long * 0.46) * this.size * this.pxPerCm(x, y);
+    const r = BULK[thing].box * this.size * this.pxPerCm(x, y);
     return [fx - r, thing === "eraser" ? fy - r : this.topOf(thing, x, y), fx + r, fy + r];
   }
 
   /** 松手：和别的东西叠在一起就往上或往下让开一点（叠着就拿不到底下那样了），再记住。 */
   settle(moved: DeskThing): void {
     if (!this.layout) return;
+    this.clear(moved);
+    const { halfWidth } = this.stage;
+    const spots: { [key in DeskThing]?: Spot } = {};
+    for (const thing of THINGS) {
+      if (thing === "pad" && !this.things.pad.visible) continue;
+      const { x, y } = this.at[thing];
+      spots[thing] = { side: x < 0 ? -1 : 1, out: +(Math.abs(x) - halfWidth).toFixed(3), up: +((2 * y) / this.stage.d.Hc).toFixed(4) };
+    }
+    this.saved = { ...this.saved, [this.layout]: spots };
+    this.save();
+  }
+
+  private clear(moved: DeskThing): void {
     const from = this.at[moved];
     const over = () => THINGS.find((thing) => {
-      if (thing === moved) return false;
+      if (thing === moved || !this.things[thing].visible) return false;
       const [a, b] = [this.boxOf(moved), this.boxOf(thing)];
       return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     });
@@ -333,14 +383,6 @@ export class Desk {
       if (moved === "lamp") this.aimLights();
       this.touch();
     }
-    const { halfWidth } = this.stage;
-    const spots: { [key in DeskThing]?: Spot } = {};
-    for (const thing of THINGS) {
-      const { x, y } = this.at[thing];
-      spots[thing] = { side: x < 0 ? -1 : 1, out: +(Math.abs(x) - halfWidth).toFixed(3), up: +((2 * y) / this.stage.d.Hc).toFixed(4) };
-    }
-    this.saved = { ...this.saved, [this.layout]: spots };
-    this.save();
   }
 
   private save(): void {
@@ -421,6 +463,7 @@ export class Desk {
     };
     for (const pen of this.pens) move(pen.hand, pen.key);
     move(this.eraserHand, "eraser");
+    move(this.sheetHand, "pad");
     for (const thing of THINGS) this.tuck[thing] = ease(this.tuck[thing], this.crowded(thing) ? 1 : 0, 11);
     // 灯丝：亮得快，灭得慢一点。
     this.level = ease(this.level, this.lit ? 1 : 0, this.lit ? 9 : 6);
@@ -450,7 +493,7 @@ export class Desk {
     if (!this.pointer || !this.layout) return false;
     const [px, py] = this.pointer;
     const { x, y } = this.at[thing];
-    const r = (thing === "cup" ? CUP.radius : thing === "lamp" ? LAMP.foot : ERASER.long * 0.5) * this.size * this.pxPerCm(x, y);
+    const r = BULK[thing].near * this.size * this.pxPerCm(x, y);
     const foot = this.screenOf(this.things[thing].position.x, y, 0);
     const inward = (foot[0] - px) * (Math.sign(x) || 1);
     return inward < r * (thing === "lamp" ? 2.2 : 1.3) && py > this.topOf(thing, x, y) - 6 && py < foot[1] + r * 1.2;
@@ -464,7 +507,7 @@ export class Desk {
     const side = Math.sign(x) || 1;
     const edge = side > 0 ? this.stage.app.width : 0;
     const far = (edge - this.screenOf(x, y, 0)[0]) / this.pxPerCm(x, y);
-    return t * (far + side * this.size * (thing === "lamp" ? LAMP.foot : thing === "cup" ? -0.5 * CUP.radius : -0.3));
+    return t * (far + side * this.size * BULK[thing].aside);
   }
 
   private pose(): void {
@@ -506,8 +549,34 @@ export class Desk {
     eraser.scale.setScalar(small);
     this.castOf(eraser, t < 0.5);
     this.shadeUnder(tip, shade);
+    this.poseSheet(tip);
     const { knob } = this.things.lamp.userData;
     knob.position.z = LAMP.knob.z - 0.2 * this.press - (this.lit ? 0.08 : 0);
+  }
+
+  /** 揭起来的那张便签：捏着上边的正中，和贴下去以后一样大（书放大了它也大）。 */
+  private poseSheet(tip: any): void {
+    const { sheet, sheetShade, sheetHand: hand, stage } = this;
+    const t = tip ? smooth(hand.b) : 0;
+    const up = Math.max(hand.raise, 0.6 * hand.hover);
+    sheet.visible = this.things.pad.visible && (t > 0 || up > 0.01);
+    sheetShade.visible = sheet.visible && t > 0.01;
+    if (!sheet.visible) return;
+    const k = this.size;
+    const pad = this.things.pad.position;
+    const half = (PAD.wide / 2) * k;
+    sheet.position.set(pad.x - half * Math.sin(PAD_TURN), pad.y + half * Math.cos(PAD_TURN), (PAD.high + 0.1 + 0.8 * up) * k);
+    sheet.rotation.set(-0.12 * up, 0, PAD_TURN * (1 - t));
+    let wide = PAD.wide * k;
+    if (t > 0) {
+      sheet.position.lerp(tip, t);
+      sheet.position.z += Math.sin(Math.PI * t) * 2 * (hand.b < 1 ? 1 : 0);
+      wide += (NOTE.wide * stage.d.Wp * stage.zoom - wide) * t;
+    }
+    sheet.scale.setScalar(wide);
+    sheetShade.position.set(sheet.position.x + 0.03 * wide, sheet.position.y - 0.56 * wide, sheet.position.z - 0.1);
+    sheetShade.scale.set(1.45 * wide, 1.4 * wide, 1);
+    sheetShade.material.opacity = 0.36 * t;
   }
 
   private castOf(mesh: any, casts: boolean): void {
@@ -671,6 +740,7 @@ export class Desk {
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
       spots.push({ key, x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, w: Math.max(20, 1.7 * k * cm), h: Math.hypot(dx, dy) + 8, turn: Math.atan2(dy, dx) - Math.PI / 2 });
     }
+    if (this.things.pad.visible) block("pad", at(this.things.pad, 0, 0, PAD.high), PAD.wide * 1.08, PAD.wide * 1.08);
     block("eraser", at(eraser, 0, 0, 0.6), ERASER.long * 0.85, ERASER.long * 1.1);
     block("lamp", at(lamp, 0, 0, 0.5), 2 * LAMP.foot + 0.4, 2 * LAMP.foot + 0.4);
     block("shade", at(lamp, this.headX, LAMP.head.y, LAMP.head.z + 1), 2 * LAMP.shade + 0.3, 2 * LAMP.shade + 0.3);

@@ -1,6 +1,7 @@
 /** 「书本」（2026-12-25 用户：「同意，先做「书本」和翻页的原型」）：按书记住、按需下载、开关和缩放键接到书上。 */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
 import { existsSync, readFileSync } from "node:fs";
 
 import { loadReaderViewState, saveReaderViewState } from "../../../packages/reader/src/shared/state/reader-view-state.ts";
@@ -44,5 +45,47 @@ test("从 Folio 搬来的目录写明来源提交和改动", () => {
   // 标着「没搬」的是上游的文件名，本来就不在这儿。
   for (const [, name] of readme.matchAll(/`([a-z0-9-]+\.js)`(?!（没搬）)/g)) {
     assert.ok(existsSync(new URL(`../../../packages/reader/src/book/folio/${name}`, import.meta.url)), name);
+  }
+});
+
+test("书比「回到上次读到的地方」先画好：刚摊开报的第 1 页不把底下拽回去，书跟着翻过去；真翻了底下才跟", async () => {
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+  const keys = ["window", "document", "localStorage", "HTMLElement", "Element", "Node", "Event", "KeyboardEvent"];
+  const previous = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { useReaderBook } = await import("../../../packages/reader/src/book/use-reader-book.ts");
+    const below = [];
+    const above = [];
+    const handle = { current: null };
+    const goToPage = (page) => below.push(page);
+    const documents = { source: {}, translated: null };
+    const loadTranslatedPdf = async () => null;
+    let book;
+    function Probe({ currentPage }) {
+      book = useReaderBook({ persistenceKey: "race", available: true, pane: "source", documents, loadTranslatedPdf, currentPage, goToPage, handle });
+      return null;
+    }
+    const root = createRoot(document.getElementById("root"));
+    const at = (currentPage) => act(async () => root.render(createElement(Probe, { currentPage })));
+    const wait = (ms) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+    await at(1);
+    await act(async () => book.setOn(true));
+    handle.current = { goToPage: (page) => above.push(page) };
+    await act(async () => book.onPage(1, 1));
+    await at(10);
+    await wait(450);
+    assert.deepEqual([below, above], [[], [10]]);
+    await act(async () => book.onPage(10, 11));
+    await act(async () => book.onPage(12, 13));
+    await wait(450);
+    assert.deepEqual(below, [12]);
+    await act(async () => root.unmount());
+  } finally {
+    for (const [key, value] of Object.entries(previous)) value ? Object.defineProperty(globalThis, key, value) : delete globalThis[key];
+    dom.window.close();
   }
 });

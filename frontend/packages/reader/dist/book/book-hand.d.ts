@@ -1,4 +1,5 @@
 import { type InkStroke, type ReaderInk } from "../hooks/use-reader-ink.js";
+import type { PlacedNote } from "./book-notes.js";
 import type { ReaderBookMarker } from "../extensions/types.js";
 import type { BookStage } from "./book-stage.js";
 import { type BookText } from "./book-text.js";
@@ -14,7 +15,27 @@ export type HandEvent = {
     clientX: number;
     clientY: number;
 };
+type PageSpot = {
+    page: number;
+    x: number;
+    y: number;
+};
+/** 便签那边（ReaderBookView 给）：这一处是哪张、开着没有、挪、点开、贴一张新的。 */
+export type HandNotes = {
+    /** 手里拿着一张新的。 */
+    sheet: boolean;
+    at: (spot: PageSpot) => PlacedNote | null;
+    /** 有一张开着：收起来，返回 true。 */
+    leave: () => boolean;
+    open: (id: string) => void;
+    stick: (spot: PageSpot) => void;
+    drag: (to: ({
+        id: string;
+    } & PageSpot) | null) => void;
+    drop: () => void;
+};
 export type HandTools = {
+    notes: HandNotes | null;
     ink: ReaderInk | null;
     marker: ReaderBookMarker | null;
     history: BookHistory;
@@ -56,4 +77,5 @@ export declare class BookHand {
     private erase;
     private finishErase;
 }
+export {};
 //# sourceMappingURL=book-hand.d.ts.map

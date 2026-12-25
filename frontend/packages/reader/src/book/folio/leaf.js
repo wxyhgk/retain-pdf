@@ -48,6 +48,12 @@ export class Leaf extends LeafMesh {
     u.inkBack.value = inkBack || clearInk;
   }
 
+  /** RetainPDF: the notes stuck on its two sides, each [left, top, right, bottom] of the page from its top left. */
+  setLids(front, back) {
+    for (const [lids, uniform] of [[front, this.u.lidFront], [back, this.u.lidBack]])
+      uniform.value.forEach((r, i) => (lids[i] ? r.set(...lids[i]) : r.set(0, 0, 0, 0)));
+  }
+
   /** What years and hands left on it; null: nothing, and it only waves a little (`cockle`: how much). */
   setPast(past, cockle = 0) {
     const { u } = this;

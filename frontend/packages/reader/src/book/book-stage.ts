@@ -58,7 +58,7 @@ export type BookStageOptions = {
 };
 
 type PageImage = { tex: THREE.Texture | null; h: number };
-type MarksLayer = { canvas: HTMLCanvasElement; tex: THREE.Texture; key: string };
+type MarksLayer = { canvas: HTMLCanvasElement; tex: THREE.Texture; key: string; lids: number[][] };
 
 export class BookStage {
   // Folio 的模块在 this 上放的东西很多，见文件头。
@@ -506,6 +506,8 @@ export class BookStage {
     const pic = (n: number | null) => (n ? this.pages.get(n)?.tex || this.waiting(n) : this.blankPaper);
     const marks = (n: number | null) => (n ? this.layers.get(n)?.tex ?? null : null);
     leaf.setPages(pic(front), pic(back), marks(front), marks(back));
+    const lids = (n: number | null) => (n ? this.layers.get(n)?.lids ?? [] : []);
+    leaf.setLids(lids(front), lids(back));
     this.ageLeaf(leaf);
   }
 
@@ -622,7 +624,7 @@ export class BookStage {
       const canvas = document.createElement("canvas");
       canvas.width = MARKS_WIDTH;
       canvas.height = Math.round((MARKS_WIDTH * this.d.Hp) / this.d.Wp);
-      layer = { canvas, tex: canvasTexture(canvas, { aniso: this.app.maxAniso }), key: "" };
+      layer = { canvas, tex: canvasTexture(canvas, { aniso: this.app.maxAniso }), key: "", lids: [] };
       this.layers.set(n, layer);
     }
     const context = layer.canvas.getContext("2d");
@@ -630,7 +632,10 @@ export class BookStage {
     paintMarks(context, box, marks, this.inkColor);
     layer.key = marks.key;
     layer.tex.needsUpdate = true;
-    if (fresh) this.reassign(n);
+    // 便签盖住字的那几块：页的比例换成整张纸的。拖着的那张先算（多了只盖得住前面几张）。
+    const covered = layer.lids.length > 0;
+    layer.lids = [...(marks.notes ?? [])].reverse().map(({ box: at }) => [box.x + at.x * box.w, box.y + at.y * box.h, box.x + (at.x + at.w) * box.w, box.y + (at.y + at.h) * box.h]);
+    if (fresh || covered || layer.lids.length) this.reassign(n);
     this.invalidate();
   }
 
@@ -666,8 +671,25 @@ export class BookStage {
     return box ? this.pagePx(page, box.x + x * box.w, box.y + y * box.h) : null;
   }
 
+  /** 这一页的高 ÷ 宽；还没画过的页不知道。 */
+  aspectOf(page: number): number | null {
+    const box = this.boxes.get(page);
+    return box ? (box.h * this.d.Hp) / (box.w * this.d.Wp) : null;
+  }
+
+  /** 这一页摊开时在右手边。 */
+  onRightHand(page: number): boolean {
+    return Boolean(this.sideWith(page));
+  }
+
+  /** 有一页正翻着。 */
+  get flying(): boolean {
+    return Boolean(this.flights.length || this.fan);
+  }
+
+  /** 正翻着，或者鼠标在页边、页角翘着。 */
   get inTheAir(): boolean {
-    return Boolean(this.flights.length || this.fan || this.lifted);
+    return this.flying || Boolean(this.lifted);
   }
 
   // ------------------------------------------------------------------ 收起来

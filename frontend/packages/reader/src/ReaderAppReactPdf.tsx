@@ -413,7 +413,7 @@ export function ReaderAppReactPdf() {
                   available: visiblePdfMode !== "compare",
                   zoom: book.zoom,
                   pageTo: book.pageTo,
-                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} />,
+                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} sheet={book.sheet} onSheet={book.setSheet} />,
                   onTurn: (dir) => bookHandle.current?.turn(dir),
                   onToggle: book.toggle,
                   onZoom: (dir) => bookHandle.current?.zoomBy(dir),

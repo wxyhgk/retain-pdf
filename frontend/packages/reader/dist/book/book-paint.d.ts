@@ -1,4 +1,5 @@
 import type { ReaderBookPaint } from "../extensions/types.js";
+import { type PlacedNote } from "./book-notes.js";
 import type { PageRect } from "../pdf/selection-bands.js";
 /** 书页内容在整张纸里占的那一块（比例）：大小和书不一样的页居中放，四周留白。 */
 export type PaperBox = {
@@ -10,6 +11,8 @@ export type PaperBox = {
 /** 一页上要画的全部；key 一样就不用重画。 */
 export type BookMarks = {
     paints: readonly ReaderBookPaint[];
+    /** 贴在这一页上的便签：盖住底下的字（stage 把它们的位置交给书页的材质）。 */
+    notes?: readonly PlacedNote[];
     selection?: {
         rects: readonly PageRect[];
         tone: "pick" | "mark";

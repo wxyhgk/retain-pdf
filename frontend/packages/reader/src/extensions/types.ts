@@ -12,6 +12,8 @@ import type { ReaderPaneId } from "../pdf/reader-dom-contract.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
 import type { JumpSource } from "../shared/types/reader-jump.js";
+import type { ReaderNote } from "../contracts/ask.js";
+import type { ReaderNotesState } from "../ask/notes/use-reader-notes.js";
 import type { ReaderHighlight, ReaderHighlightRect } from "../contracts/highlights.js";
 import type { InkStroke, ReaderInk } from "../hooks/use-reader-ink.js";
 
@@ -149,11 +151,22 @@ export type ReaderBookMarker = {
   restore: (highlight: ReaderHighlight) => Promise<ReaderHighlight | null>;
 };
 
+/** 「书本」上的便签：阅读页那份笔记，和现在看的译文版本。 */
+export type ReaderBookNotes = {
+  state: ReaderNotesState;
+  versionId: string | null;
+  /** 批注面板里点了哪一条（第几次点）：框一下。 */
+  pointed: { id: string; serial: number } | null;
+  onBack: (note: ReaderNote) => void;
+  onCite: (ref: string) => void;
+};
+
 /** 扩展在「书本」（book/）里的那一份。 */
 export type ReaderBookContribution = {
   paint?: (page: number, pane: "source" | "translated") => readonly ReaderBookPaint[];
   ink?: ReaderInk;
   marker?: ReaderBookMarker;
+  notes?: ReaderBookNotes;
 };
 
 /** 快捷键说明里列出来的一条（扩展自己监听按键，这里只是说明）。 */

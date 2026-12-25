@@ -1,7 +1,7 @@
-export type DeskThing = "cup" | "eraser" | "lamp";
+export type DeskThing = "cup" | "eraser" | "lamp" | "pad";
 /** 笔筒里的一支；每种颜色的钢笔各是一支。 */
 export type DeskPen = "pencil" | "danger" | "accent" | "ok" | "highlighter";
-export type DeskHeld = DeskPen | "eraser" | null;
+export type DeskHeld = DeskPen | "eraser" | "pad" | null;
 /** 一样东西现在占着屏幕上哪一块（中心、宽高、转了多少）。 */
 export type DeskSpot = {
     key: string;
@@ -25,6 +25,10 @@ export declare class Desk {
     private things;
     private pens;
     private eraserHand;
+    /** 从那叠便签上揭起来的一张，和它在书页上的影子。 */
+    private sheet;
+    private sheetShade;
+    private sheetHand;
     private lights;
     private ground;
     private underPen;
@@ -49,6 +53,10 @@ export declare class Desk {
     get lit(): boolean;
     /** 屏幕变了：看书的两边（或者上下）还有没有地方，有就摆上。 */
     arrange(): void;
+    /** 有地方存便签才摆那一叠。 */
+    lay(pad: boolean): void;
+    /** 便签是后来添的：以前挪过别的东西的，它平常的地方可能已经占了，让开。 */
+    private clearPad;
     private usual;
     private put;
     /** 摆在那儿的话，最高的地方（笔尖、灯罩）在屏幕多高。 */
@@ -63,6 +71,7 @@ export declare class Desk {
     private boxOf;
     /** 松手：和别的东西叠在一起就往上或往下让开一点（叠着就拿不到底下那样了），再记住。 */
     settle(moved: DeskThing): void;
+    private clear;
     private save;
     hold(held: DeskHeld): void;
     /** 鼠标在画布的哪一点（手指离开、不在书桌上是 null）。 */
@@ -82,6 +91,8 @@ export declare class Desk {
     /** 让开的时候挪多远（厘米）：中间差不多在屏幕边上，露一多半；灯多让一点，灯罩本来就往里伸。 */
     private aside;
     private pose;
+    /** 揭起来的那张便签：捏着上边的正中，和贴下去以后一样大（书放大了它也大）。 */
+    private poseSheet;
     private castOf;
     /** 笔在纸上的影子：从笔尖起，背着光斜出去。 */
     private shadeUnder;

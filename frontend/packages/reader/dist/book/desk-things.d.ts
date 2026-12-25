@@ -14,6 +14,14 @@ export declare const ERASER: {
 };
 /** 白橡皮，外面套着墨色纸套；露出来的一头用圆了。 */
 export declare function makeEraser(): any;
+export declare const PAD: {
+    wide: number;
+    high: number;
+};
+/** 一张便签纸：上边是粘的，下边微微翘起来。边长 1，上边的正中在原点。 */
+export declare function makeSheet(): any;
+/** 一叠便签：几沓叠得不太齐，最上面一张下边翘着。 */
+export declare function makePad(): any;
 export declare const LAMP: {
     /** 底座多大。 */
     foot: number;

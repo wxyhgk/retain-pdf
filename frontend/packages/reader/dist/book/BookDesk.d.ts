@@ -6,11 +6,14 @@ type BookDeskProps = {
     ink: ReaderInk | null;
     lit: boolean;
     onLamp: () => void;
-    /** 画完一帧叫它一次：按钮跟到东西现在的位置。 */
-    frame: {
-        current: (() => void) | null;
-    };
+    /** 有地方存便签：桌上摆一叠。 */
+    pad: boolean;
+    /** 手里拿着一张要贴的便签。 */
+    sheet: boolean;
+    onSheet: (sheet: boolean) => void;
+    /** 登记一个「画完一帧叫我」：按钮跟到东西现在的位置。 */
+    onFrame: (listener: () => void) => () => void;
 };
-export declare function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): ReactElement;
+export declare function BookDesk({ stage, ink, lit, onLamp, pad, sheet, onSheet, onFrame }: BookDeskProps): ReactElement;
 export {};
 //# sourceMappingURL=BookDesk.d.ts.map

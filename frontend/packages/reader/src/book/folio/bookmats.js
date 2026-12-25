@@ -210,6 +210,9 @@ export function paperUniforms(paper) {
   return paper.u;
 }
 
+/** RetainPDF: how many notes stuck on a page hide the print under them. */
+export const LIDS = 12;
+
 /** One leaf's own uniforms: its two printed sides, the ink on them, its place on the paper roll. */
 export function leafUniforms() {
   return {
@@ -217,6 +220,8 @@ export function leafUniforms() {
     mapBack: { value: blankWhite },
     inkFront: { value: clearInk },
     inkBack: { value: clearInk },
+    lidFront: { value: Array.from({ length: LIDS }, () => new THREE.Vector4()) }, // RetainPDF: notes stuck on, over the print
+    lidBack: { value: Array.from({ length: LIDS }, () => new THREE.Vector4()) },
     paperSeed: { value: new THREE.Vector2() }, // every sheet is cut from a different part of the roll
     laid2: { value: new THREE.Vector3() }, // … and was laid on a little off for its second side: right, up, turned (−1 … 1)
     tStain: { value: CLEAN }, // what years and hands left on it (years.js) …
@@ -278,6 +283,8 @@ uniform sampler2D mapFront;
 uniform sampler2D mapBack;
 uniform sampler2D inkFront;
 uniform sampler2D inkBack;
+uniform vec4 lidFront[${LIDS}];
+uniform vec4 lidBack[${LIDS}];
 uniform sampler2D paperNear;
 uniform sampler2D paperFar;
 ${LEAF_YEARS_GLSL}
@@ -464,6 +471,16 @@ vec4 written(sampler2D map, vec2 uv, vec3 fibres, float pulp, float seen) {
   float soaked = a.a * (1.0 + 0.3 * edge + 0.15 * lay);
   return vec4(a.rgb, clamp(mix(lead, soaked, dye), 0.0, 1.0));
 }
+// Is uv under a note stuck on this page (left, top, right, bottom; from the top)?
+float lidAt(vec4 lids[${LIDS}], vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y);
+  for (int i = 0; i < ${LIDS}; i++) {
+    vec4 r = lids[i];
+    if (r.z <= r.x) break;
+    if (p.x > r.x && p.y > r.y && p.x < r.z && p.y < r.w) return 1.0;
+  }
+  return 0.0;
+}
 // The same page on dark paper: what was light is dark, what was dark light, each colour staying the colour it was.
 vec3 turned(vec3 c) {
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -540,6 +557,9 @@ void main() {
     pg = printed(mapBack, puv + vec2(-along.x, along.y), fibres, pulp.b, press);
     press.x = -press.x;
   }
+  float lid = front ? lidAt(lidFront, puv) : lidAt(lidBack, puv);
+  pg = mix(pg, vec3(1.0), lid);
+  press *= 1.0 - lid;
   float inked = 1.0 - dot(pg, vec3(0.2126, 0.7152, 0.0722));
   pg *= pagePaper;
   float seen = smoothstep(0.032, 0.016, length(fwidth(pcm))); // (from far off the fibres can't be told apart)
@@ -588,7 +608,7 @@ void main() {
   vec4 oInk = front ? texture2D(inkBack, sUv) : texture2D(inkFront, sUv);
   far = min(vec3(1.0), far / pagePaper) * mix(vec3(1.0), oInk.rgb, oInk.a); // (a scan's yellowed paper isn't ink)
   vec3 ghost = mix(far, vec3(dot(far, vec3(0.2126, 0.7152, 0.0722))), 0.35); // colour is muted by the fibres
-  float ghostK = showThrough * thin;
+  float ghostK = showThrough * thin * (1.0 - lid);
 #ifdef AIR
   // (off the stack more of it shows, with light on the far face)
   ghostK *= 1.0 + 0.35 * pocketTile(chart + (front ? 1.0 : 0.0), vLc, 0.0).a * (1.0 - abs(vRest));

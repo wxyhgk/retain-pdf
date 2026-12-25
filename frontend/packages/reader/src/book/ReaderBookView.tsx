@@ -11,11 +11,13 @@ import { registerPageSurface } from "../pdf/page-surface.js";
 import { watchBarGround } from "./bar-ground.js";
 import { BookDesk } from "./BookDesk.js";
 import { BookHand } from "./book-hand.js";
+import { BookNotes } from "./BookNotes.js";
 import type { BookMarks } from "./book-paint.js";
 import type { BookStage } from "./book-stage.js";
 import { BookText } from "./book-text.js";
 import type { DeskSpot } from "./desk.js";
 import { cssColor } from "./ink-colors.js";
+import { useBookNotes } from "./use-book-notes.js";
 import { useBookTools } from "./use-book-tools.js";
 import type { ReaderBookState } from "./use-reader-book.js";
 
@@ -42,7 +44,7 @@ async function typicalAspect(pdf: NonNullable<ReaderBookState["pdf"]>, numPages:
 
 export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const numPages = useReaderHudContext()?.numPages ?? 0;
-  const { pdf, pane, handle, history, lit, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo } = book;
+  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo } = book;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const flatRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<BookText | null>(null);
@@ -50,13 +52,29 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const tools = useBookTools();
   const live = useRef({ tools, history, pane });
   live.current = { tools, history, pane };
-  const frame = useRef<(() => void) | null>(null);
+  /** 画完一帧要叫的：桌上的按钮、开着的便签跟到书现在的位置。 */
+  const frames = useRef(new Set<() => void>());
+  const onFrame = useCallback((listener: () => void) => {
+    frames.current.add(listener);
+    return () => { frames.current.delete(listener); };
+  }, []);
   const pointed = useRef({ serial: 0, over: 0 });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<BookStage | null>(null);
   const startPage = useRef(book.page);
   startPage.current = book.page;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+
+  /** 批注面板里刚点的那条（第 serial 次点）还框着吗；框一会儿就收。 */
+  const stillPointed = useCallback((serial: number): boolean => {
+    if (serial !== pointed.current.serial) {
+      pointed.current = { serial, over: performance.now() + POINT_MS };
+      setTimeout(() => refreshRef.current(), POINT_MS + 20);
+    }
+    return performance.now() < pointed.current.over;
+  }, []);
+  const refreshRef = useRef(() => {});
+  const { on: notesOn, forHand } = useBookNotes({ notes: tools.notes, ink: tools.ink, pane, history, sheet, setSheet, stage: stageRef, refresh: () => refreshRef.current() });
 
   /** 高亮、笔迹、正在画的、选区合在一起，变了的那几页重画。 */
   const refresh = useCallback(() => {
@@ -70,26 +88,21 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
     const picked = mine ? selectionPageRects(selection) : [];
     const tone = hand?.marking ? "mark" : "pick";
     stage.setMarks((n: number): BookMarks | null => {
-      const paints = live.current.tools.paint(n, live.current.pane).map((paint) => {
-        if (paint.kind !== "highlight" || !paint.pointed) return paint;
-        const seen = pointed.current;
-        if (paint.pointed !== seen.serial) {
-          pointed.current = { serial: paint.pointed, over: performance.now() + POINT_MS };
-          setTimeout(refresh, POINT_MS + 20);
-        }
-        return performance.now() < pointed.current.over ? paint : { ...paint, pointed: undefined };
-      });
+      const notes = notesOn(n, stillPointed);
+      const paints = live.current.tools.paint(n, live.current.pane).map((paint) =>
+        (paint.kind === "highlight" && paint.pointed && !stillPointed(paint.pointed) ? { ...paint, pointed: undefined } : paint));
       if (hand?.live?.page === n) paints.push({ kind: "stroke", id: `live-${hand.live.stroke.points.length}`, ...hand.live.stroke });
       const rects = picked.find((group) => group.page === n)?.rects;
-      if (!paints.length && !rects) return null;
+      if (!paints.length && !rects && !notes.length) return null;
       const ends = Boolean(hand?.touch && !hand.marking && picked.length === 1);
       const key = JSON.stringify([
         paints.map((paint) => (paint.kind === "highlight" ? [paint.id, paint.pointed ?? 0, paint.rects.length] : [paint.id, paint.color, paint.points.length])),
-        rects?.map((rect) => [rect.x, rect.y, rect.w, rect.h].map((value) => +value.toFixed(5))) ?? null, tone, ends,
+        rects?.map((rect) => [rect.x, rect.y, rect.w, rect.h].map((value) => +value.toFixed(5))) ?? null, tone, ends, notes,
       ]);
-      return { paints, selection: rects ? { rects, tone, ends } : null, key };
+      return { paints, notes, selection: rects ? { rects, tone, ends } : null, key };
     }, (name: string) => cssColor(`var(--${name})`, canvas));
-  }, []);
+  }, [notesOn, stillPointed]);
+  refreshRef.current = refresh;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -117,7 +130,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         // 浮条跟着书走：当作这一块滚动了一下（选字层、高亮的浮条都听滚动）。
         onMove: () => hostRef.current?.dispatchEvent(new Event("scroll")),
         onFrame: () => {
-          frame.current?.();
+          for (const listener of frames.current) listener();
           onDesk(Boolean(stage?.desk.on));
           onLit(Boolean(stage?.desk.lit));
           bars.check();
@@ -128,7 +141,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       });
       const text = (textRef.current = new BookText(flatRef.current!, live.current.pane, pdf));
       handRef.current = new BookHand(stage, text, () => ({
-        ink: live.current.tools.ink, marker: live.current.tools.marker, history: live.current.history, pane: live.current.pane,
+        notes: forHand(), ink: live.current.tools.ink, marker: live.current.tools.marker, history: live.current.history, pane: live.current.pane,
       }), refresh);
       handle.current = {
         goToPage: (page) => stage?.goToPage(page),
@@ -187,7 +200,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       stageRef.current = null;
       stage?.dispose();
     };
-  }, [pdf, numPages, handle, onDesk, onLit, onPage, onZoom, refresh]);
+  }, [pdf, numPages, handle, onDesk, onLit, onPage, onZoom, refresh, forHand]);
 
   // 眼前的两页铺好字；翻走了，上面的选区跟着没了。
   useEffect(() => {
@@ -276,7 +289,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   };
 
   return (
-    <div ref={hostRef} className="reader-book" data-reader-book={state} onPointerMoveCapture={follow} onPointerLeave={() => { if (!tools.ink?.tool) stageRef.current?.desk.point(null); }}>
+    <div ref={hostRef} className="reader-book" data-reader-book={state} onPointerMoveCapture={follow} onPointerLeave={() => { if (!tools.ink?.tool && !sheet) stageRef.current?.desk.point(null); }}>
       {/* 一块画布只能给一份三维用，换了 PDF 就换一块。 */}
       <canvas
         key={pdfKey(pdf)}
@@ -285,11 +298,14 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         role="img"
         aria-label={`书本，第 ${book.page} 页，共 ${numPages} 页`}
         onPointerDown={pointer("down")}
+        // 触屏上手指抬起来才补一次 mousedown：刚贴的便签开着输入框，别让它失焦。
+        onMouseDown={(event) => { if (handRef.current?.dragged) event.preventDefault(); }}
         onPointerMove={pointer("move")}
         onPointerUp={pointer("up")}
         onPointerCancel={pointer("up")}
       />
-      {state === "ready" ? <BookDesk key={`desk-${pdfKey(pdf)}`} stage={stageRef} ink={tools.ink} lit={lit} onLamp={toggleLamp} frame={frame} /> : null}
+      {state === "ready" ? <BookDesk key={`desk-${pdfKey(pdf)}`} stage={stageRef} ink={tools.ink} lit={lit} onLamp={toggleLamp} pad={Boolean(tools.notes)} sheet={sheet} onSheet={setSheet} onFrame={onFrame} /> : null}
+      {state === "ready" && tools.notes ? <BookNotes stage={stageRef} notes={tools.notes} history={history} pages={[page, pageTo]} onFrame={onFrame} /> : null}
       <div ref={flatRef} className="reader-book-flat" />
       {state === "ready" ? null : (
         <p className="reader-book-note" role="status">{state === "failed" ? "这台设备画不出书本，再点一次底栏的「书本」换回来" : "正在打开书本…"}</p>
