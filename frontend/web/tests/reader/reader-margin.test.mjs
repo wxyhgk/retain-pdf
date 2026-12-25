@@ -30,6 +30,7 @@ test("空得多就展开着写，空得少只放号码，再少号码退回书�
   assert.deepEqual([marginSpace(372).room, marginSpace(60).room, marginSpace(8).room, marginSpace(-300).room], ["wide", "slim", "none", "none"]);
   assert.ok(marginSpace(2000).width <= 372, "屏幕再宽也不把一行拉到读不动");
   assert.equal(marginSpace(400, "left").side, "left");
+  assert.equal(marginSpace(4, "left").side, "right", "退回书页里的号码都靠右边，不然画到书页外面去");
 });
 
 const entry = (key, extra = {}) => ({ key, kind: "note", page: 1, pane: "translated", y: 0.5, title: key, label: key, open: false, toggle: () => {}, body: () => null, ...extra });

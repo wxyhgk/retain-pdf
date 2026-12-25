@@ -15,7 +15,8 @@ const EDGE = 10;
 export function marginSpace(blank: number, side: "left" | "right" = "right"): MarginSpace {
   const width = Math.min(WIDEST, Math.floor(blank) - EDGE);
   if (width >= WIDE_FROM) return { room: "wide", side, width };
-  return { room: width >= SLIM_FROM ? "slim" : "none", side, width: 0 };
+  // 退回书页里面的号码都靠右边，双页的左页也是。
+  return width >= SLIM_FROM ? { room: "slim", side, width: 0 } : { room: "none", side: "right", width: 0 };
 }
 
 /** 量这一页外面空着多宽。双页时左边那页写在左边，右边那页写在右边，和书一样都在外侧。 */
