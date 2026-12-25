@@ -3,22 +3,17 @@
  * @owns library-search, library-toolbar
  * @uses is-batch-mode */
 
-/* 书库标题行的「全部书库」和数量框（LibraryToolbar）。以前是 Tailwind 类，值逐项等价：
-   text-[15px] sm:text-[16px] font-semibold tracking-tight text-foreground/90 truncate。
+/* 书库标题行的「全部书库」和数量框（LibraryToolbar）。以前是 Tailwind 类；字号走刻度。
    数量框的描边默认是 0（不显示），皮肤设了 --count-badge-border-* 才出现。 */
 @utility library-toolbar-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--heading-font, var(--shape-heading-font, inherit));
-  font-size: var(--heading-size, 15px);
+  font-size: var(--heading-size, var(--ui-text-lg, 16px));
   font-weight: var(--heading-weight, var(--shape-heading-weight, 600));
   letter-spacing: -0.025em;
   color: var(--heading-color, color-mix(in oklab, var(--foreground) 90%, transparent));
-
-  @media (min-width: 40rem) {
-    font-size: var(--heading-size, 16px);
-  }
 }
 
 /* 标题 + 数量那一行的外壳（原来的 flex min-w-0 items-baseline gap-2 还在 TSX 上）。
@@ -46,12 +41,12 @@
   align-items: center;
   height: 1.25rem;
   padding-inline: 0.5rem;
-  border-radius: var(--count-badge-radius, var(--shape-radius-control, 3.40282e38px));
+  border-radius: var(--count-badge-radius, var(--shape-radius-control, var(--ui-radius-pill, 999px)));
   border: var(--count-badge-border-width, var(--shape-edge-width, 0)) solid
     var(--count-badge-border-color, var(--shape-edge-color, var(--line)));
   background-color: var(--count-badge-bg, color-mix(in oklab, var(--muted-surface) 45%, transparent));
   color: var(--count-badge-color, color-mix(in oklab, var(--muted) 70%, transparent));
-  font-size: var(--count-badge-size, 11px);
+  font-size: var(--count-badge-size, var(--ui-text-xs, 11px));
   font-variant-numeric: tabular-nums;
 }
 
@@ -65,11 +60,11 @@
   min-height: 52px;
   padding: 0.5rem;
   padding-left: 1rem;
-  border-radius: var(--batchbar-radius, var(--shape-radius-control, 3.40282e38px));
+  border-radius: var(--batchbar-radius, var(--shape-radius-control, var(--ui-radius-pill, 999px)));
   border: var(--batchbar-border-width, var(--shape-edge-width, 1px)) solid
     var(--batchbar-border-color, var(--shape-edge-color, color-mix(in srgb, color-mix(in srgb, var(--line) 85%, var(--muted)) 82%, transparent)));
   background-color: var(--batchbar-bg, color-mix(in oklab, var(--paper) 82%, transparent));
-  box-shadow: var(--batchbar-shadow, var(--shape-shadow-md, 0 18px 46px color-mix(in srgb, var(--shadow-color) 12%, transparent)));
+  box-shadow: var(--batchbar-shadow, var(--shape-shadow-md, var(--ui-shadow-lg)));
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
 }
@@ -88,49 +83,5 @@
   @media (max-width: 767px) {
     width: calc(100vw - 28px);
     width: calc(100dvw - 28px);
-  }
-}
-
-@utility library-search-bar {
-  display: flex;
-  min-height: 52px;
-  padding: 8px;
-  border: 1px solid color-mix(in srgb, color-mix(in srgb, var(--line) 85%, var(--muted)) 82%, transparent);
-  border-radius: var(--ui-radius-pill);
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  box-shadow: 0 18px 46px color-mix(in srgb, var(--shadow-color) 12%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-
-  & input {
-    @apply w-full rounded-full border text-[13px] font-medium text-[var(--ink)] outline-hidden;
-    width: 100%;
-    height: 36px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: var(--ui-radius-pill);
-    background: color-mix(in srgb, var(--bg) 86%, transparent);
-    color: var(--ink);
-    font-size: var(--ui-text-md);
-    font-weight: 500;
-    outline: none;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, color-mix(in srgb, var(--line) 85%, var(--muted)) 56%, transparent);
-  }
-
-  & input::placeholder {
-    color: var(--muted);
-  }
-
-  & input:focus {
-    background: color-mix(in srgb, var(--paper) 98%, transparent);
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent);
-  }
-
-  @media (max-width: 767px) {
-    & input {
-      height: 38px;
-      padding-inline: 13px;
-      font-size: var(--ui-text-sm);
-    }
   }
 }

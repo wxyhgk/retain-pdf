@@ -27,7 +27,7 @@ export function BookCardCover({
           {/* 装饰位钩子：无封面书的占位图（装饰包 ornaments.cover-placeholder） */}
           <span className="theme-ornament" data-ornament="cover-placeholder" aria-hidden="true" />
           <PageIcon {...COVER_ICON} aria-hidden="true" />
-          <span className="text-[10px] text-muted-foreground/60">PDF</span>
+          <span className="text-(length:--ui-text-2xs) text-muted-foreground/60">PDF</span>
         </div>
       )}
 
@@ -39,7 +39,7 @@ export function BookCardCover({
         <div className="pointer-events-none absolute right-2 top-2 z-10 max-w-[none]">
           <span
             className={cn(
-              "book-card-status-badge inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 text-[10px] font-medium leading-none shadow-sm",
+              "book-card-status-badge inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 font-medium leading-none",
               badge.cls,
             )}
             data-badge-label={badge.label}

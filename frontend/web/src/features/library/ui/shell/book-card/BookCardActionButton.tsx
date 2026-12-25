@@ -33,7 +33,7 @@ export function BookCardActionButton({
       size="lg"
       label={label}
       data-book-card-action={action?.id || ""}
-      className={cn("book-card-action-btn pointer-events-auto shadow-md", action?.className, className)}
+      className={cn("book-card-action-btn pointer-events-auto shadow-(--ui-shadow-md)", action?.className, className)}
       disabled={Boolean(action?.disabled)}
       onClick={(event) => {
         event.preventDefault();

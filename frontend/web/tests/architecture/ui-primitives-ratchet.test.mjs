@@ -34,7 +34,7 @@ const CSS_PATTERNS = {
   fontSize: /font-size\s*:\s*-?[\d.]+(px|rem|em)\b/g,
   borderRadius: /border-radius\s*:\s*(?![^;]*var\()[^;]*\d+(px|rem|em)\b[^;]*;/g,
   // 一条阴影只要不是 var(--…)、none、inherit 就算写死。
-  boxShadow: /box-shadow\s*:\s*(?!var\(|none|inherit)[^;]+;/g,
+  boxShadow: /box-shadow\s*:(?!\s*(?:var\(|none|inherit))[^;]+;/g,
 };
 // 间距只用这几档（px）。别的数按出现次数记。
 const SPACE_STEPS = new Set([0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64]);

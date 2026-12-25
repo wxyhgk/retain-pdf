@@ -7,7 +7,7 @@
   height: 100%;
   width: 100%;
   min-height: 0;
-  padding: 18px 0 116px;
+  padding: 16px 0 var(--bottombar-clearance);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -16,41 +16,30 @@
     width: 0;
     height: 0;
   }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: transparent;
-  }
-
-  @media (max-width: 767px) {
-    padding-bottom: 124px;
-  }
 }
 
 @utility library-summary {
   display: none;
 }
 
-/*
-  危险区修复(Tailwind v4 迁移):`.library-grid` 和 `.recent-jobs-list` 这两个
-  类始终成对出现在同一批元素上(见 RecentJobsLibrary.jsx / partials/
-  main-content.html),`grid-template-columns`/`gap` 在两边各写了一份、值还
-  不一样(这里 46px 42px,recent-jobs-list 那份是 34px 32px)——v3 里两者
-  specificity 相同,靠 @import 顺序(library-shell.css 先于 job-dialogs.css)
-  的源码序 tie-break,job-dialogs.css 后写的 34px/32px 胜出,46px/42px 那份
-  其实一直是死代码。v4 把两者都转成同层 `@utility`,不再保证按文件 @import
-  顺序生成,这份"赢面"结果变得不可靠——实测迁移后 46px/42px 反而生效,导致
-  home 视觉基线里卡片网格间距变大、卡片整体变窄(封面图跟着变矮),968414/
-  892 一类差异越过阈值。这里去掉重复声明,只保留 library-grid 独有的
-  `#recent-jobs-list { display: contents }` 行为,网格尺寸/间距完全交给
-  recent-jobs-list 一处定义,消除歧义。
-*/
+/* 外层 #library-grid 和里层 #recent-jobs-list 都挂这两个类：里层只当锚点，不再摆一次网格。
+   网格的列和间距只在 recent-jobs-list 写一份（@utility 的先后不跟源码走，写两份谁赢说不准）。 */
 @utility library-grid {
   &#recent-jobs-list {
     display: contents;
   }
 }
 
+@utility recent-jobs-list {
+  @apply grid w-full;
+  /* 对齐方式：兜底 start；皮肤用搁板时设 stretch，同一行的书卡拉到同高，板就在一条线上。 */
+  align-items: var(--grid-align, start);
+  /* 网格两侧的内边距：兜底 0。搁板每张卡左右各探出半个列间距，皮肤设成列间距的一半，板两头才不会探出网格外。 */
+  padding-inline: var(--grid-pad-x, 0px);
+  grid-template-columns: repeat(auto-fill, minmax(var(--grid-col-min, 136px), 1fr));
+  gap: var(--grid-gap-y, 32px) var(--grid-gap-x, 32px);
+}
+
+@utility recent-jobs-more-row {
+  @apply flex justify-center;
+}

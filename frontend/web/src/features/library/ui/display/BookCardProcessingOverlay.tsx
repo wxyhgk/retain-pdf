@@ -25,7 +25,7 @@ export function BookCardProcessingOverlay({
     >
       <div
         className={cn(
-          "flex items-center justify-center rounded-full bg-paper/90 shadow-md",
+          "flex items-center justify-center rounded-full bg-paper/90 shadow-(--ui-shadow-md)",
           compact ? "h-7 w-7" : "h-11 w-11",
         )}
       >

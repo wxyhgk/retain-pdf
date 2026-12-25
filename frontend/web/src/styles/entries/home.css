@@ -80,7 +80,6 @@
 @import "../../features/reader/ui/SoftReaderHost.css";
 @import "../../app/home/shell/AppTopBar.css";
 @import "../../features/collections/ui/CollectionsView.css";
-@import "../pages/home/favorites.css";
 @import "../../ui/icons/EmptyState.css";
 @import "../../ui/icons/BrandLogo.css" layer(components);
 @import "../../features/library/ui/page/RecentJobsLibrary.css";
@@ -104,8 +103,6 @@
 @import "../../features/ingest/ui/UploadWorkflowResponsive.css";
 @import "../pages/home/job-dialogs.css";
 /* 原 job-dialogs.utilities.css 按组件拆分（顺序与拆分前一致）。 */
-@import "../../features/library/ui/shell/RecentJobItem.css";
-@import "../../features/library/ui/RecentJobsDialog.css";
 @import "../../features/job-detail/ui/StatusDetailDialog.css";
 @import "../../features/job-detail/ui/StatusDetailTabs.css";
 /* 凭据 / 术语表：样式放在组件旁边（顺序与原 credential-settings.css 一致，普通规则的先后不能变）。 */

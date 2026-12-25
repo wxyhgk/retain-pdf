@@ -1,7 +1,6 @@
 /* 书架卡（BookCard）和列表行（BookListRow）的形状：外框、封面、标题、按下、悬停。
- * 每处三层取值 var(--卡片变量, var(--shape-全局旋钮, 现在的值))，不设变量时和以前逐像素一样；变量清单在
+ * 每处三层取值 var(--卡片变量, var(--shape-全局旋钮, 现在的值))，不设变量时用刻度里的值（2026-12-25 起圆角、阴影、字号都走 --ui-*）；变量清单在
  * packages/ui/src/theme/shape-tokens/book-card.ts。这些样式以前是 BookCard.tsx / BookListRow.tsx 里的 Tailwind 类，
- * 现在值照搬 Tailwind 生成的（rounded-2xl = 1rem，bg-muted = --muted-surface，text-xs = .75rem/1.375，scale-[.99] 等）。
  * 普通规则（不在 @layer 里）比 Tailwind 工具类优先，所以搬过来的属性不能在 tsx 里再留一份。
  *
  * @owns book-card, book-list-row */
@@ -33,12 +32,12 @@
   width: calc(100% - 2 * var(--card-cover-inset, 0px));
   margin: var(--card-cover-inset, 0px);
   border: var(--card-cover-border-width, 0) solid var(--card-cover-border-color, transparent);
-  border-radius: var(--card-cover-radius, var(--shape-radius-surface, 1rem));
+  border-radius: var(--card-cover-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   background-color: var(--card-cover-bg, color-mix(in oklab, var(--muted-surface) 40%, transparent));
   box-shadow:
     var(--tw-ring-offset-shadow, 0 0 transparent),
     var(--tw-ring-shadow, 0 0 transparent),
-    var(--card-cover-shadow, 0 2px 16px color-mix(in srgb, var(--shadow-color) 7%, transparent));
+    var(--card-cover-shadow, var(--ui-shadow-md));
   /* 倾斜：用独立属性 rotate，不和悬停的 translate 冲突；兜底 none，不设变量时不生成任何变换。 */
   rotate: var(--card-tilt, none);
   transition:
@@ -57,7 +56,7 @@
   .book-card:hover .book-card-cover:not(.is-batch-mode) {
     translate: var(--card-hover-translate, 0 -0.125rem);
     rotate: var(--card-tilt-hover, var(--card-tilt, none));
-    box-shadow: var(--card-cover-hover-shadow, 0 8px 28px color-mix(in srgb, var(--shadow-color) 12%, transparent));
+    box-shadow: var(--card-cover-hover-shadow, var(--ui-shadow-lg));
   }
 
   .book-card:nth-child(even):hover .book-card-cover:not(.is-batch-mode) {
@@ -68,7 +67,7 @@
 .book-card:focus-within .book-card-cover:not(.is-batch-mode) {
   translate: var(--card-hover-translate, 0 -0.125rem);
   rotate: var(--card-tilt-hover, var(--card-tilt, none));
-  box-shadow: var(--card-cover-hover-shadow, 0 8px 28px color-mix(in srgb, var(--shadow-color) 12%, transparent));
+  box-shadow: var(--card-cover-hover-shadow, var(--ui-shadow-lg));
 }
 
 .book-card:nth-child(even):focus-within .book-card-cover:not(.is-batch-mode) {
@@ -103,21 +102,21 @@
 
 .book-card-title {
   font-family: var(--card-title-font, var(--shape-heading-font, inherit));
-  font-size: var(--card-title-size, 0.75rem);
+  font-size: var(--card-title-size, var(--ui-text-sm, 12px));
   font-weight: var(--card-title-weight, var(--shape-heading-weight, 600));
   line-height: var(--card-title-leading, 1.375);
 }
 
 .book-card-meta {
-  font-size: var(--card-meta-size, 10px);
+  font-size: var(--card-meta-size, var(--ui-text-2xs, 10px));
 }
 
-/* 列表行：外框、圆角、阴影、悬停底色、按下。圆角兜底 1rem（以前的 rounded-2xl）。 */
+/* 列表行：外框、圆角、阴影、悬停底色、按下。圆角兜底 14px。 */
 .book-list-row {
   border: var(--listrow-border-width, var(--shape-edge-width, 0)) solid var(--listrow-border-color, var(--shape-edge-color, transparent));
-  border-radius: var(--listrow-radius, var(--shape-radius-surface, 1rem));
+  border-radius: var(--listrow-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
   background-color: var(--listrow-bg, transparent);
-  box-shadow: var(--listrow-shadow, var(--shape-shadow-sm, 0 1px 0 color-mix(in srgb, var(--shadow-color) 4%, transparent)));
+  box-shadow: var(--listrow-shadow, var(--shape-shadow-sm, none));
 }
 
 @media (hover: hover) {
@@ -128,21 +127,23 @@
 
 .book-list-row:active {
   transform: var(--listrow-press-transform, var(--shape-press-transform, scale(0.99)));
-  box-shadow: var(--listrow-press-shadow, var(--shape-press-shadow, var(--listrow-shadow, var(--shape-shadow-sm, 0 1px 0 color-mix(in srgb, var(--shadow-color) 4%, transparent)))));
+  box-shadow: var(--listrow-press-shadow, var(--shape-press-shadow, var(--listrow-shadow, var(--shape-shadow-sm, none))));
 }
 
-/* 列表行左侧的小封面（以前的 rounded-xl = calc(var(--radius) + 4px)、bg-paper）。ring 变量同上。 */
+/* 列表行左侧的小封面。ring 变量同上。 */
 .book-list-row-cover {
-  border-radius: var(--listrow-cover-radius, var(--shape-radius-surface, calc(var(--radius) + 4px)));
+  border-radius: var(--listrow-cover-radius, var(--shape-radius-surface, var(--ui-radius-sm, 6px)));
   background-color: var(--listrow-cover-bg, var(--paper));
   box-shadow:
     var(--tw-ring-offset-shadow, 0 0 transparent),
     var(--tw-ring-shadow, 0 0 transparent),
-    var(--listrow-cover-shadow, 0 2px 10px color-mix(in srgb, var(--shadow-color) 6%, transparent));
+    var(--listrow-cover-shadow, var(--ui-shadow-sm));
 }
 
 /* 书架卡右上角徽标：完整显示「已翻译/馆藏/失败」，禁止省略号 */
 .book-card-status-badge {
+  font-size: var(--ui-text-2xs, 10px);
+  box-shadow: var(--ui-shadow-sm);
   max-width: none !important;
   flex-shrink: 0;
   white-space: nowrap;

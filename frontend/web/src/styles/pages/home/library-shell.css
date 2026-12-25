@@ -18,6 +18,8 @@
   justify-content: flex-start;
   max-width: none;
   gap: 0;
+  /* 滚动区底下给悬浮底栏让出的高度，书架和合集共用 */
+  --bottombar-clearance: 116px;
   /* 廊道密度走 L3 token（themes/_component-defaults.css），皮肤可覆盖；
    * 窄屏值默认跟随常规值，皮肤想收窄只覆盖 --shell-pad-inline-narrow */
   padding: 0 var(--shell-pad-inline);
@@ -31,7 +33,7 @@
   justify-content: flex-start;
   width: 100%;
 
-  & .hero {
-    margin-bottom: 0.35rem;
+  @media (max-width: 767px) {
+    --bottombar-clearance: 124px;
   }
 }

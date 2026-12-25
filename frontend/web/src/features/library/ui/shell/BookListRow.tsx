@@ -112,7 +112,7 @@ function BookListRowImpl({
   return (
     <div
       ref={rowRef}
-      className="book-list-row recent-job-item group flex w-full cursor-pointer items-start gap-4 px-3 py-3.5 text-left transition duration-150 ease-[var(--ease-out)] sm:px-4"
+      className="book-list-row recent-job-item group flex w-full cursor-pointer items-start gap-4 px-3 py-3 text-left transition duration-150 ease-[var(--ease-out)] sm:px-4"
       role="button"
       tabIndex={0}
       data-job-id={item.job_id || ""}
@@ -142,7 +142,7 @@ function BookListRowImpl({
           <div className="pointer-events-none absolute right-0.5 top-0.5 z-[2] max-w-[none]">
             <span
               className={cn(
-                "book-card-status-badge inline-flex h-4 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full pl-1 pr-1.5 text-[9px] font-medium leading-none shadow-sm",
+                "book-card-status-badge inline-flex h-4 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full pl-1 pr-1.5 font-medium leading-none",
                 badge.cls,
               )}
               data-badge-label={badge.label}
@@ -157,7 +157,7 @@ function BookListRowImpl({
 
       <div className="relative min-w-0 flex-1 pr-2 pt-0.5">
         <h3 className="recent-job-id line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-foreground" title={fullTitle}>{title}</h3>
-        <p className="mt-2 text-[11px] tabular-nums text-muted-foreground/55">{pageCount} 页 · 更新 {formatDate(item.updated_at)}</p>
+        <p className="mt-2 text-(length:--ui-text-xs) tabular-nums text-muted-foreground/55">{pageCount} 页 · 更新 {formatDate(item.updated_at)}</p>
       </div>
 
       {batchMode ? null : (
