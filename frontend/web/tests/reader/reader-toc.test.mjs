@@ -215,7 +215,7 @@ test("摆在哪：书签贴着书页区左边、不占地方，手机上不画�
   assert.doesNotMatch(toc + tabs, /#[0-9a-f]{3,6}\b|--accent|--warn|--blue/i, "不用彩色");
   const app = read("src/ReaderAppReactPdf.tsx");
   const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf("<ReaderCompareGrid"));
-  assert.match(stage, /\{tocDocked \? null : <ReaderToc [^>]*called=\{tocCalled\} onCalledChange=\{setTocCalled\} tucked=\{book\.on\} tabs=\{book\.on \|\| room\.form !== "wide"\} \/>\}/, "在书页区里（没固定成一栏时）；左边写着目录时不画书签");
+  assert.match(stage, /\{tocDocked \? null : <ReaderToc [^>]*called=\{tocCalled\} onCalledChange=\{setTocCalled\} tucked=\{book\.on\} tabs=\{book\.on \|\| room\.shape !== "wide"\} \/>\}/, "在书页区里（没固定成一栏时）；左边写着目录时不画书签");
   const workspace = app.slice(app.indexOf('<div className="reader-workspace">'), app.indexOf('<div className="reader-stage"'));
   assert.match(workspace, /\{tocDocked \? <ReaderToc [^>]*pinned docked onPinChange=\{pinToc\} \/> : null\}\s*<ReaderFinderArea/, "固定成一栏时在中间工作区最左边");
   assert.match(app, /const tocDocked = tocPinned && finderState\.pinned;/, "屏够宽才固定成一栏（和左栏同一条线）");

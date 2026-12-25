@@ -121,7 +121,7 @@ export function ReaderAppReactPdf() {
   // 书页区怎么摆：两边空着、占满了、手机（use-stage-room.ts）。
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const room = useStageRoom(stage, c.currentPage);
-  const title = useBookTitle(room.form === "wide", session.documentId, session.title || "");
+  const title = useBookTitle(room.shape === "wide", session.documentId, session.title || "");
   // 「目录」按钮叫出来的目录卡：固定着时再点是取消固定。
   const [tocCalled, setTocCalled] = useState(false);
   const toggleToc = useCallback(() => {
@@ -435,11 +435,11 @@ export function ReaderAppReactPdf() {
           <div className="reader-workspace">
             {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={pinToc} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
-            <div className="reader-stage" ref={setStage} data-form={book.on ? "book" : room.form} style={{ "--reader-side": `${room.side}px` } as CSSProperties}>
+            <div className="reader-stage" ref={setStage} data-form={book.on ? "book" : room.shape} style={{ "--reader-side": `${room.side}px` } as CSSProperties}>
               {/* 「书本」开着时照旧：顶上返回和页签两颗、右缘竖条、底下三颗胶囊；上下滚的书页是四个角（ReaderCorners），手机是底下一条线（ReaderLine）。 */}
               {book.on ? <ReaderWorkspaceTabs {...views} /> : null}
               {/* 目录：书页左边空着时写在那里（ReaderCorners），没有空白时书页区左缘一排章节书签，「目录」按钮叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
-              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} tabs={book.on || room.form !== "wide"} />}
+              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} tabs={book.on || room.shape !== "wide"} />}
               {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
               {book.on ? <ReaderSideRail active={assistantPanel} /> : null}
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
@@ -461,7 +461,7 @@ export function ReaderAppReactPdf() {
                   book={bookKeys}
                 />
               ) : (
-                room.form === "phone" ? <ReaderLine {...line} /> : <ReaderCorners {...line} wide={room.form === "wide"} title={title} contents={!tocDocked} />
+                room.shape === "phone" ? <ReaderLine {...line} /> : <ReaderCorners {...line} wide={room.shape === "wide"} title={title} contents={!tocDocked} />
               )}
             </div>
             {/* 右边停靠栏：Markdown 面板开着、或提问窗贴右边时实占一栏，扩展把面板画进 .reader-dock-body（api.panelHost）。

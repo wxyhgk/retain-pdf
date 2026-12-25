@@ -7,7 +7,8 @@ import { useLayoutEffect, useState } from "react";
 import { READER_PAGE_ATTR, READER_PDF_PANE_CLASS } from "../../pdf/reader-dom-contract.js";
 
 export type StageForm = "wide" | "tight" | "phone";
-export type StageRoom = { form: StageForm; /** 书页两边各空多宽（取窄的那边，像素）。 */ side: number };
+/** 字段叫 shape 不叫 form：压缩后的 `x.form!==` 会被 Tailwind 扫成类名 `form!`，主页样式里就多出一条。 */
+export type StageRoom = { shape: StageForm; /** 书页两边各空多宽（取窄的那边，像素）。 */ side: number };
 
 /** 四个角一行放得下要这么宽。 */
 export const PHONE_STAGE = 800;
@@ -22,7 +23,7 @@ export function stageForm(width: number, side: number, touch = false): StageForm
 
 /** `page` 是眼下第几页；书页还没画出来时先不动。 */
 export function useStageRoom(stage: HTMLElement | null, page: number): StageRoom {
-  const [room, setRoom] = useState<StageRoom>({ form: "tight", side: 0 });
+  const [room, setRoom] = useState<StageRoom>({ shape: "tight", side: 0 });
   useLayoutEffect(() => {
     if (!stage) return undefined;
     const touch = globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
@@ -38,8 +39,8 @@ export function useStageRoom(stage: HTMLElement | null, page: number): StageRoom
         const side = pages.length
           ? Math.max(0, Math.floor(Math.min(Math.min(...pages.map(({ left }) => left)) - area.left, area.right - Math.max(...pages.map(({ right }) => right)))))
           : current.side;
-        const form = stageForm(area.width, side, touch);
-        return form === current.form && side === current.side ? current : { form, side };
+        const shape = stageForm(area.width, side, touch);
+        return shape === current.shape && side === current.side ? current : { shape, side };
       });
     };
     measure();

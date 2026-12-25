@@ -292,7 +292,7 @@ test("翻译完成、重新排版的提示在顶上一小条里；没有就是�
 
 test("接线：「书本」开着时是原来的顶栏、竖条、底栏，平时是四个角，手机是一条线；跳页走「页码」的足迹；减弱动效、触屏拖页码不滚书页", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
-  assert.match(app, /\{book\.on \? \(\s*<ReaderZoomHud[\s\S]*?\) : \(\s*room\.form === "phone" \? <ReaderLine \{\.\.\.line\} \/> : <ReaderCorners \{\.\.\.line\} wide=\{room\.form === "wide"\}/);
+  assert.match(app, /\{book\.on \? \(\s*<ReaderZoomHud[\s\S]*?\) : \(\s*room\.shape === "phone" \? <ReaderLine \{\.\.\.line\} \/> : <ReaderCorners \{\.\.\.line\} wide=\{room\.shape === "wide"\}/);
   assert.match(app, /goToPageFrom\(page, undefined, "页码"\)/);
   assert.match(read("styles/entry.css"), /@import "\.\/line\.css" layer\(pages\);\s*@import "\.\/corners\.css" layer\(pages\);/);
   assert.match(css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)")), /\.reader-line-pens \{\s*animation: none;/);
