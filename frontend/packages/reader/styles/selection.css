@@ -59,7 +59,13 @@
   cursor: var(--cursor-pointer, pointer);
 }
 
-.reader-selection-action:hover,
+.reader-selection-action:disabled,
+.reader-ink-menu-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.reader-selection-action:hover:not(:disabled),
 .reader-selection-action:focus-visible {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);

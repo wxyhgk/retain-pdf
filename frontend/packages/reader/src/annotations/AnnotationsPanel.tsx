@@ -34,7 +34,7 @@ export function ReaderAnnotationsPanel(props: PanelProps): ReactElement {
 
 function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
   const { title, versionId, visibleMode, setWorkspace, goToPage, currentPage } = useReaderApi();
-  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge } = useReaderAnnotations();
+  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge, top } = useReaderAnnotations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReaderAnnotationFilter>("all");
   const [copied, setCopied] = useState(false);
@@ -82,9 +82,12 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
       ariaLabel="批注"
       className="reader-annotations"
       onClose={onClose}
-      toolbar={(
+    >
+      <div className="reader-annotations-scroll">
+        <div ref={top.setHost} />
         <AnnotationToolbar
           total={annotations.length}
+          titled={top.taken}
           query={query}
           onQuery={setQuery}
           filter={filter}
@@ -93,9 +96,6 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
           onCopy={() => void copyText(annotationsMarkdown(shown, title)).then(setCopied)}
           onDownload={() => saveMarkdown(annotationsMarkdown(shown, title), title)}
         />
-      )}
-    >
-      <div className="reader-annotations-scroll">
         {failed.map(({ what, message, retry }) => (
           <p key={what} className="reader-annotation-failure" role="alert">{what}没读出来：{message}<Button variant="ghost" size="sm" onClick={retry}>重试</Button></p>
         ))}
@@ -106,6 +106,7 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
             focus={focus}
             editing={editing}
             currentPage={currentPage}
+            startAtPage={!top.taken}
             onJumpPage={jumpTo}
             versionId={versionId}
             canWrite={canWrite}

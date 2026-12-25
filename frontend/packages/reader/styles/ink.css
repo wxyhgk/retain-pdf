@@ -85,7 +85,7 @@
   cursor: var(--cursor-pointer, pointer);
 }
 
-.reader-ink-menu-action:hover,
+.reader-ink-menu-action:hover:not(:disabled),
 .reader-ink-menu-action:focus-visible {
   background: var(--reader-row-hover);
   outline: none;
