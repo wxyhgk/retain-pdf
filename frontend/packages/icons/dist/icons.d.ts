@@ -37,6 +37,8 @@ export declare const ConversationsIcon: import("./create-icon.js").Icon;
 export declare const BranchIcon: import("./create-icon.js").Icon;
 export declare const MarkdownIcon: import("./create-icon.js").Icon;
 export declare const AnnotateIcon: import("./create-icon.js").Icon;
+/** 考考我：会的一行打勾，还没做的一行是方块。 */
+export declare const QuizIcon: import("./create-icon.js").Icon;
 export declare const HtmlPageIcon: import("./create-icon.js").Icon;
 export declare const DownloadIcon: import("./create-icon.js").Icon;
 export declare const SettingsIcon: import("./create-icon.js").Icon;

@@ -4,7 +4,7 @@
 // - agent 的 session/update 一条条合进这一轮的回答（parts.ts），边收边交给界面。
 // - agent 要许可 → 记在 permissions 里，窗口画「允许 / 拒绝」，用户点了才回给 agent。
 // 会话在第一次发问时才开；换 agent、重新回答、改问题时关掉旧的重开。
-import { normalizeConfigOptions, pendingConfig } from "./config.js";
+import { applyDesiredConfig, needsReopen, normalizeConfigOptions } from "./config.js";
 import { ASK_CONNECTION_CLOSED } from "./errors.js";
 import { applySessionUpdate, closeOpenReasoning, emptyTurn, turnMemoryIds, turnSpeed, usageFromMeta } from "./parts.js";
 import { historyText } from "./messages.js";
@@ -31,11 +31,6 @@ export function imageBlocks(message) {
             blocks.push({ type: "image", mimeType: match[1], data: match[2] });
     }
     return blocks;
-}
-/** 这项设置是不是开会话时定的（改了要重开会话）。 */
-function needsReopen(session, configId) {
-    const rule = session.reopenOnConfigChange;
-    return typeof rule === "function" ? rule(configId) : Boolean(rule);
 }
 /** assistant-ui 的 ChatModelAdapter：run 是 async generator，边收边吐当前这一轮的样子。 */
 export function createAcpChatAdapter(options) {
@@ -83,21 +78,7 @@ export function createAcpChatAdapter(options) {
             onElicitation: (request) => options.permissions.ask(request),
         });
         // 用户选过的模型、思考强度：新会话再设一次（agent 不认的值跳过，设不上也不挡着发问）。
-        let config = next.configOptions || [];
-        // 开会话时就定了的（reopenOnConfigChange）不用再设，别的再设一次。
-        if (next.setConfigOption) {
-            for (const [id, value] of pendingConfig(config, desired)) {
-                if (needsReopen(next, id))
-                    continue;
-                try {
-                    config = await next.setConfigOption(id, value);
-                }
-                catch {
-                    // 设不上就用 agent 现在的。
-                }
-            }
-        }
-        options.onConfig?.(config);
+        options.onConfig?.(await applyDesiredConfig(next, desired));
         return next;
     };
     const ensureSession = async () => {

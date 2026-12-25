@@ -1,6 +1,8 @@
 import { type SelectionRect } from "../shared/content/selection-text.js";
 /** 选区在书页文字层里的部分，按行收成色带（屏幕坐标）；每个字框先裁到它那一栏露出来的范围里（对照时栏可能左右滚着）。 */
 export declare function selectionBands(selection: Selection | null): SelectionRect[];
+/** 一段范围（不一定是用户选的，考考我标出处那一句也用）按行收成色带。 */
+export declare function rangeBands(range: Range): SelectionRect[];
 /** 一页上的几条矩形：x、y、w、h 都是这一页宽高的比例。 */
 export type PageRect = {
     x: number;
