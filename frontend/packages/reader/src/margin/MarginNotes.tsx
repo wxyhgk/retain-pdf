@@ -1,5 +1,5 @@
 // 页边的旁注（2026-12-25）：自己写的、问过的、做过的题，一页一起按高低编号，写在书页外侧的空白里。
-// 平时只有小号码；鼠标移到页边，每条露出一行；点开一条就地展开，别的让开。
+// 每条露着头几行，一条细线牵到书上那一行（2026-12-25「学者版」，以前只有号码、鼠标过去才露字）；点开一条就地展开，别的让开。
 // 外面放不下（对照、窄窗口）时号码退回书页边上，点了照旧弹出来；手机上书页从那一行裂开，写在缝里（PageSplit）。谁给的内容见 extensions/types.ts 的 ReaderMarginEntry。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -8,14 +8,17 @@ import { Button } from "@retainpdf/ui";
 import type { ReaderContributions, ReaderPageLayer } from "../extensions/registry.js";
 import type { ReaderMarginEntry, ReaderPageLayerProps } from "../extensions/types.js";
 import { READER_PDF_PANE_CLASS } from "../pdf/reader-dom-contract.js";
-import { inPlace, marginSpace, measureMargin, placeAroundSplit, placeMargin, type MarginSpace } from "./margin-place.js";
+import { inPlace, keepOnPage, marginSpace, measureMargin, placeAroundSplit, placeMargin, wirePath, type MarginSpace } from "./margin-place.js";
 import { PageSplit, SPLIT_MS, type SplitGap } from "./PageSplit.js";
 
 /** 号码那一行多高；中线对着书上那一行字。 */
 const ROW = 22;
 const ABOVE = 3;
-/** 展开的一条下面空一点再排别的。 */
+/** 展开的一条下面空一点再排别的；收着的几条之间也空一点。 */
 const AFTER_OPEN = 14;
+const BETWEEN = 8;
+/** 细线从书页的白边里起头，让开时在书页边上拐，到号码前停（两位数的号码早一点停）。 */
+const WIRE = { start: -12, lane: 4, end: 21 };
 const NONE = marginSpace(0);
 
 function useMarginSpace(host: RefObject<HTMLElement | null>, width: number): MarginSpace {
@@ -55,6 +58,21 @@ function useHeight(open: string | null): [RefObject<HTMLDivElement | null>, numb
     return () => observer.disconnect();
   }, [open]);
   return [body, height];
+}
+
+/** 收着的每条有多高（露着头几行，长短不一）。 */
+function useHeadHeights(host: RefObject<HTMLElement | null>, on: boolean): ReadonlyMap<string, number> {
+  const [heights, setHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const read = useRef(() => {});
+  read.current = () => {
+    if (!on) return;
+    const next = new Map([...(host.current?.querySelectorAll<HTMLElement>("[data-margin-key] > .reader-margin-head") ?? [])].map((head) => [head.parentElement!.dataset.marginKey!, head.offsetHeight]));
+    setHeights((current) => (current.size === next.size && [...next].every(([key, height]) => current.get(key) === height) ? current : next));
+  };
+  useLayoutEffect(() => { read.current(); });
+  // 字体后来才到，行数会变。
+  useEffect(() => { void document.fonts?.ready?.then(() => read.current()); }, []);
+  return heights;
 }
 
 /** 这一页的旁注，按高低排；对照时只写在它自己那一栏旁边，只看一栏时两栏的都写。 */
@@ -109,6 +127,7 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
   const open = entries.find((entry) => entry.open) ?? null;
   const spread = room === "wide" ? open?.key ?? null : null;
   const [body, tall] = useHeight(spread);
+  const heads = useHeadHeights(host, room === "wide");
   const split = room === "split";
   const written = useLingering(split ? open : null);
   const [gap, setGap] = useState<SplitGap | null>(null);
@@ -117,11 +136,11 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
     const boxes = entries.map(({ key, y }) => ({
       key,
       at: Math.max(0, Math.round(y * height) - ABOVE),
-      height: key === spread ? Math.max(ROW, tall) + AFTER_OPEN : ROW,
+      height: key === spread ? Math.max(ROW, tall) + AFTER_OPEN : room === "wide" ? Math.max(ROW, heads.get(key) ?? ROW) + BETWEEN : ROW,
     }));
     const at = split && gap ? boxes.findIndex(({ key }) => key === written?.key) : -1;
-    return gap && at >= 0 ? placeAroundSplit(boxes, { at: gap.at, gap: gap.height, open: at }) : placeMargin(boxes, spread);
-  }, [entries, height, spread, tall, split, gap, written?.key]);
+    return gap && at >= 0 ? placeAroundSplit(boxes, { at: gap.at, gap: gap.height, open: at }) : spread ? placeMargin(boxes, spread) : keepOnPage(placeMargin(boxes), boxes, height);
+  }, [entries, height, spread, tall, split, gap, written?.key, room, heads]);
   return (
     <>
     <div
@@ -134,11 +153,18 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
       data-open={spread ? "true" : undefined}
       style={room === "wide" ? { width: wide } as CSSProperties : undefined}
     >
+      {room === "wide" ? (
+        <svg className="reader-margin-wires" aria-hidden>
+          {entries.map(({ key, y }, index) => (
+            <path key={key} data-open={key === spread ? "true" : undefined} d={wirePath(y * height + ROW / 2 - ABOVE, (tops.get(key) ?? 0) + ROW / 2, { ...WIRE, end: WIRE.end - (index > 8 ? 7 : 0) })} />
+          ))}
+        </svg>
+      ) : null}
       {entries.map((entry, index) => {
-        const { key, kind, title, label, away, toggle } = entry;
+        const { key, kind, title, meta, label, away, toggle } = entry;
         const expanded = entry.open && (inPlace(room) || !away);
         return (
-          <div key={key} className="reader-margin-item" data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }}>
+          <div key={key} className="reader-margin-item" data-margin-key={key} data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }}>
             <Button
               className="reader-margin-head"
               aria-expanded={expanded}
@@ -148,7 +174,7 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
               onClick={() => (!inPlace(room) && away ? away() : toggle(!expanded))}
             >
               <span className="reader-margin-number">{index + 1}</span>
-              {room === "wide" && !expanded ? <span className="reader-margin-line">{title}</span> : null}
+              {room === "wide" && !expanded ? <span className="reader-margin-line">{title}{meta ? <span className="reader-margin-meta">{meta}</span> : null}</span> : null}
             </Button>
             {expanded && !split ? (
               <div

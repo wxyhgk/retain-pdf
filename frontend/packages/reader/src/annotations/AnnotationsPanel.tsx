@@ -34,7 +34,7 @@ export function ReaderAnnotationsPanel(props: PanelProps): ReactElement {
 
 function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
   const { title, versionId, visibleMode, setWorkspace, goToPage, currentPage } = useReaderApi();
-  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge, top } = useReaderAnnotations();
+  const { canWrite, highlights, notes, annotations, focus, point, editing, setEditing, saver, remove, bridge, top, view } = useReaderAnnotations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReaderAnnotationFilter>("all");
   const [copied, setCopied] = useState(false);
@@ -83,11 +83,12 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
       className="reader-annotations"
       onClose={onClose}
     >
-      <div className="reader-annotations-scroll">
-        <div ref={top.setHost} />
+      <div className="reader-annotations-scroll" data-view={view}>
+        <div ref={top.setHost} className="reader-annotations-top" />
+        {view === "quiz" ? (top.taken ? null : <p className="reader-annotations-empty">还没有考题。在书页上选一段字，点「考考我」。</p>) : <>
         <AnnotationToolbar
           total={annotations.length}
-          titled={top.taken}
+          titled={top.taken && view === "all"}
           query={query}
           onQuery={setQuery}
           filter={filter}
@@ -106,7 +107,7 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
             focus={focus}
             editing={editing}
             currentPage={currentPage}
-            startAtPage={!top.taken}
+            startAtPage={!top.taken || view === "notes"}
             onJumpPage={jumpTo}
             versionId={versionId}
             canWrite={canWrite}
@@ -120,8 +121,9 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
         ) : failed.length ? null : (
           <p className="reader-annotations-empty">{annotations.length ? "没有对得上的。" : loading ? "正在读…" : "在书页上选一段字，点「高亮」或「批注」。"}</p>
         )}
+        </>}
       </div>
-      {canWrite ? <AnnotationComposer drafts={saver.drafts} currentPage={currentPage} onSave={jot} /> : null}
+      {canWrite && view !== "quiz" ? <AnnotationComposer drafts={saver.drafts} currentPage={currentPage} onSave={jot} /> : null}
     </ReaderPanelShell>
   );
 }

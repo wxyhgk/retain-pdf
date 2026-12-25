@@ -135,7 +135,7 @@ test("浮着的顶栏读的时候藏着（2026-11-28 用户：停留时不显示
 
 test("页面结构：中间工作区（左栏、书页区、右边停靠栏）；浮着的顶栏、底栏都在书页区里；书页区里只有顶栏、目录、竖条、书页和它的加载、出错、底栏", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
-  const order = ['<div className="reader-workspace">', "<ReaderFinderArea", '<div className="reader-stage">', "<ReaderWorkspaceTabs", "<ReaderCompareGrid", "<ReaderReactBoot", "<ReaderZoomHud", "<ReaderLine", "<aside", 'className="reader-dock"', 'className="reader-dock-body"'];
+  const order = ['<div className="reader-workspace">', "<ReaderFinderArea", '<div className="reader-stage"', "<ReaderWorkspaceTabs", "<ReaderCompareGrid", "<ReaderReactBoot", "<ReaderZoomHud", "<ReaderLine {", "<ReaderCorners {", "<aside", 'className="reader-dock"', 'className="reader-dock-body"'];
   let last = -1;
   for (const part of order) {
     const at = app.indexOf(part);
@@ -144,7 +144,7 @@ test("页面结构：中间工作区（左栏、书页区、右边停靠栏）�
   }
   // 「对照」后面的 ▾（ReaderBarTools place="compare"）跟着页签在书页区里，别的工具不放进来。
   // 「对照」后面的 ▾、底栏的画笔截图（ReaderBarTools place="compare" / "bottom"）跟着两条栏在书页区里，别的工具不放进来。
-  const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf('className="reader-dock"'))
+  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf('className="reader-dock"'))
     .replace(/<ReaderBarTools place="bottom"[^>]*\/>/, "")
     // 手机底栏上单独那颗「提问」（2026-12-25）。
     .replace('<ReaderBarTools place="side" only={BAR_ASK} />', "");
@@ -234,7 +234,7 @@ test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（b
 
 test("书页区右缘的竖条（2026-11-28 用户：顶栏右边的 AI 回答 / Markdown、下载挪到右侧，悬浮）：浮在书页区右边竖着居中，不占栏；面板按钮在上、一道细线、下载在下，下载往左弹", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
-  const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf("<ReaderCompareGrid"));
+  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf("<ReaderCompareGrid"));
   assert.match(stage, /\{book\.on \? <ReaderSideRail active=\{assistantPanel\} \/> : null\}/, "在书页区里，只在「书本」开着时");
   const rail = read("src/components/react-pdf/ReaderSideRail.tsx");
   assert.match(rail, /<ReaderBarTools place="side" active=\{active\} \/>\s*<span className="reader-side-rail-sep" aria-hidden \/>\s*<ReaderDownloadActions \/>/);

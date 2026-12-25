@@ -2,7 +2,7 @@ import { type ReaderPaneId } from "./reader-dom-contract.js";
 import type { PageScrollProgress } from "../shared/types/reader-scroll.js";
 export type { PageScrollProgress } from "../shared/types/reader-scroll.js";
 /** 视口内「阅读线」相对滚动容器顶的偏移（与 measure/apply / HUD 当前页必须一致）。
- * 跳到某一页时页顶停在这儿：2026-12-25 书页顶上不再浮着东西（按钮都在底下那条线上），56 → 16，和第一页上面留的一样
+ * 跳到某一页时页顶停在这儿：2026-12-25 书页顶上不再浮着东西（四个角上的那一行不盖着书页，书页从它下面开始），56 → 16，和第一页上面留的一样
  * （react-pdf.css 的 --reader-page-top-room 同一个数）。 */
 export declare const READER_SCROLL_FOCUS_PX = 16;
 /** Y coordinate of reading focus line in viewport coords */

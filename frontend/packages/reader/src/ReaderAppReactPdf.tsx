@@ -15,7 +15,9 @@ import {
   ReaderCompareGrid,
   ReaderZoomHud,
 } from "./components/react-pdf/index.js";
-import { ReaderLine } from "./components/react-pdf/ReaderLine.js";
+import { ReaderCorners } from "./components/react-pdf/ReaderCorners.js";
+import { ReaderLine, type ReaderLineProps } from "./components/react-pdf/ReaderLine.js";
+import { useStageRoom } from "./components/react-pdf/use-stage-room.js";
 import type { ReaderHudBook } from "./components/react-pdf/ReaderDisplayTools.js";
 import type { ReaderAssistantPanel, ReaderWorkspaceMode, ReaderWorkspaceTabsProps } from "./components/react-pdf/index.js";
 import { useReaderAssistantPanel } from "./hooks/use-reader-assistant-panel.js";
@@ -56,6 +58,7 @@ import { useReaderPdfAssets } from "./app/use-reader-pdf-assets.js";
 import { BookTray } from "./book/BookTray.js";
 import { ReaderBookView } from "./book/ReaderBookView.js";
 import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
+import { useBookTitle } from "./book/use-book-title.js";
 import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
 
@@ -115,7 +118,11 @@ export function ReaderAppReactPdf() {
   // 只在这一次打开里记着（2026-11-28 左栏也是一进来收着）。
   const [tocPinned, setTocPinned] = useState(false);
   const tocDocked = tocPinned && finderState.pinned;
-  // 底下那条线的「目录」叫出来的目录卡：固定着时再点是取消固定。
+  // 书页区怎么摆：两边空着、占满了、手机（use-stage-room.ts）。
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const room = useStageRoom(stage, c.currentPage);
+  const title = useBookTitle(room.shape === "wide", session.documentId, session.title || "");
+  // 「目录」按钮叫出来的目录卡：固定着时再点是取消固定。
   const [tocCalled, setTocCalled] = useState(false);
   const toggleToc = useCallback(() => {
     if (tocPinned) setTocPinned(false);
@@ -352,7 +359,7 @@ export function ReaderAppReactPdf() {
     paneComposition.overlayOnSource ? "is-live-translation-overlay" : "",
   ].filter(Boolean).join(" ");
 
-  // 切原文 / 对照 / 译文、返回、翻译的进度：「书本」的顶栏和底下那条线画的是同一份。
+  // 切原文 / 对照 / 译文、返回、翻译的进度：「书本」的顶栏、四个角、手机那条线画的是同一份。
   const views: ReaderWorkspaceTabsProps = {
     mode: visiblePdfMode,
     documentReady: Boolean(session.jobId),
@@ -389,6 +396,17 @@ export function ReaderAppReactPdf() {
     onZoomReset: () => bookHandle.current?.zoomReset(),
   };
 
+  const line: ReaderLineProps = {
+    ...views,
+    bookmarkScope: c.viewStateKey,
+    spread: spreadKeys,
+    book: bookKeys,
+    panel: assistantPanel,
+    finder: { open: finder, onToggle: finderState.toggleSidebar, issueCount: issueNav.issues.length },
+    toc: { open: tocPinned || tocCalled, onToggle: toggleToc, bookmarks, onJumpPage: tocJumpPage, onJumpBlock: tocJumpBlock },
+    notice: <ReaderPendingEditsPill edit={blockEdit} />,
+  };
+
   return (
     <ReaderExtensionsProvider api={readerApi} store={contributionStore}>
       <ReaderProvider value={readerContext} hud={readerHud}>
@@ -417,11 +435,11 @@ export function ReaderAppReactPdf() {
           <div className="reader-workspace">
             {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={pinToc} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
-            <div className="reader-stage">
-              {/* 「书本」开着时照旧：顶上返回和页签两颗、右缘竖条、底下三颗胶囊；上下滚的书页只有底下一条线（ReaderLine）。 */}
+            <div className="reader-stage" ref={setStage} data-form={book.on ? "book" : room.shape} style={{ "--reader-side": `${room.side}px` } as CSSProperties}>
+              {/* 「书本」开着时照旧：顶上返回和页签两颗、右缘竖条、底下三颗胶囊；上下滚的书页是四个角（ReaderCorners），手机是底下一条线（ReaderLine）。 */}
               {book.on ? <ReaderWorkspaceTabs {...views} /> : null}
-              {/* 目录：书页区左缘一排章节书签，底下那条线的「目录」叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
-              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} />}
+              {/* 目录：书页左边空着时写在那里（ReaderCorners），没有空白时书页区左缘一排章节书签，「目录」按钮叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
+              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} tabs={book.on || room.shape !== "wide"} />}
               {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
               {book.on ? <ReaderSideRail active={assistantPanel} /> : null}
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
@@ -443,16 +461,7 @@ export function ReaderAppReactPdf() {
                   book={bookKeys}
                 />
               ) : (
-                <ReaderLine
-                  {...views}
-                  bookmarkScope={c.viewStateKey}
-                  spread={spreadKeys}
-                  book={bookKeys}
-                  panel={assistantPanel}
-                  finder={{ open: finder, onToggle: finderState.toggleSidebar, issueCount: issueNav.issues.length }}
-                  toc={{ open: tocPinned || tocCalled, onToggle: toggleToc, bookmarks }}
-                  notice={<ReaderPendingEditsPill edit={blockEdit} />}
-                />
+                room.shape === "phone" ? <ReaderLine {...line} /> : <ReaderCorners {...line} wide={room.shape === "wide"} title={title} contents={!tocDocked} />
               )}
             </div>
             {/* 右边停靠栏：Markdown 面板开着、或提问窗贴右边时实占一栏，扩展把面板画进 .reader-dock-body（api.panelHost）。

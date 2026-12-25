@@ -1,4 +1,4 @@
-// 页码：点一下变成输入框，回车或点别处跳过去，Esc 不跳。「书本」的底栏（ReaderZoomHud）和底下那条线（ReaderLine）用同一个。
+// 页码：点一下变成输入框，回车或点别处跳过去，Esc 不跳。「书本」的底栏（ReaderZoomHud）、四个角（ReaderCorners）、手机那条线（ReaderLine）用同一个。
 import { useEffect, useState, type ComponentProps, type ReactElement } from "react";
 import { Button, Input } from "@retainpdf/ui";
 

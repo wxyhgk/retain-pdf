@@ -1,10 +1,10 @@
-// 底下那条线（ReaderLine）什么时候展开：
+// 书页占满时，底下两个角上的工具（ReaderCorners）什么时候露着（顶上一行一直在）：
 // - 刚打开先展开，往下读（自己滚书页）就收；换模式、回到上次读到的地方带来的滚动不算；
 // - 鼠标到书页区底部 LINE_ZONE_PX 以内展开，离开 LINE_HIDE_DELAY_MS 后收；
 // - 键盘 Tab 进来展开，焦点在上面时不收（焦点是不是键盘带进来的，在进来那一下记，和顶栏 use-topbar-reveal 一个办法）；
 // - 换了模式（按 1 / 2 / 3）闪出来 LINE_FLASH_MS；
 // - 触屏没有悬停：点页码展开，点书页、滚动收。
-// 有菜单开着、正在输页码时不收，在 CSS 里用 :has 判断（line.css）；拿着笔、手机上一直展开（ReaderLine）。
+// 有菜单开着、正在输页码时不收，在 CSS 里用 :has 判断（corners.css）；书页两边空着、拿着笔时一直露着（ReaderCorners）。
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 export const LINE_ZONE_PX = 72;
@@ -53,7 +53,7 @@ function isFocusVisible(element: Element): boolean {
   }
 }
 
-/** 那条线这时展不展开，和「点了一下页码」。`line` 是那条线本身，它的父元素（书页区）上听鼠标。 */
+/** 底下这时露不露着，和「点了一下页码」。`line` 是那几个角的外框，它的父元素（书页区）上听鼠标。 */
 export function useLineReveal(line: RefObject<HTMLElement | null>, mode: string): { open: boolean; tap: () => void } {
   const [open, setOpen] = useState(LINE_AT_START.open);
   const state = useRef(LINE_AT_START);

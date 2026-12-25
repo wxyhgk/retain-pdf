@@ -74,7 +74,7 @@ export function isReaderWorkspaceDisabled(input: {
   return false;
 }
 
-/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderLine）。 */
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderCorners、ReaderLine）。 */
 export function ReaderLiveStrip({ liveTranslation = null, completion = null }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null {
   if (liveTranslation) {
     const liveCopy = liveTranslationStatusCopy(liveTranslation.state);

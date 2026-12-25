@@ -1,4 +1,4 @@
-// 排版和显示的开关（双页、书本、深色文档）、缩放：「书本」的底栏（ReaderZoomHud）和底下那条线（ReaderLine）用同一份。
+// 排版和显示的开关（双页、书本、深色文档）、缩放：「书本」的底栏（ReaderZoomHud）、左下角（ReaderCorners）、手机那条线（ReaderLine）用同一份。
 // 平时一排图标；栏上放不下、进了「更多」时一行一个写名字，灰着的写原因。
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "@retainpdf/ui";

@@ -123,7 +123,7 @@ test("选字的那一层接在书页区里：复制换成收拾过的字、松�
   // 「收藏」2026-12-24 并进高亮（以前收的在批注面板里），浮条还是四样。
   assert.doesNotMatch(layer, /已收藏|useReaderFavorites/);
   const app = read("src/ReaderAppReactPdf.tsx");
-  const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf('className="reader-dock"'));
+  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf('className="reader-dock"'));
   assert.match(stage, /<ReaderSelectionLayer menuItemsAt=\{\(context\) => collectMenuItems\(contributions, context\)\} \/>/);
   assert.match(app, /\.\.\.selectionMenuItems\(\),\s*\.\.\.collectMenuItems\(contributions/, "右键最上面不是复制");
   // 提问扩展的「问这段」在浮条上写「提问」。

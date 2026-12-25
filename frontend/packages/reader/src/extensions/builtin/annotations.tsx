@@ -31,10 +31,22 @@ function AnnotationsDock(): ReactElement | null {
 
 function AnnotationsExtension(): ReactElement {
   const { activePanel, versionId } = useReaderApi();
-  const { removed, undo, problem, canWrite, notes, focus, bridge } = useReaderAnnotations();
+  const { removed, undo, problem, canWrite, notes, focus, bridge, annotations, view, toggleView } = useReaderAnnotations();
   const margin = useAnnotationMargin();
+  const { length: count } = annotations;
+  const inPanel = activePanel === ANNOTATIONS_PANEL_ID;
   const contribution = useMemo<ReaderContribution>(() => (canWrite ? {
     margin,
+    toolbarItems: [{
+      key: "notes",
+      label: "笔记",
+      title: "笔记：这本书上划过的、写过的",
+      Icon: AnnotateIcon,
+      place: "corner",
+      count,
+      pressed: inPanel && view !== "quiz",
+      onClick: () => toggleView("notes"),
+    }],
     book: {
       notes: {
         state: notes,
@@ -44,7 +56,7 @@ function AnnotationsExtension(): ReactElement {
         onCite: (ref) => bridge.current.openCitation?.(ref),
       },
     },
-  } : {}), [canWrite, margin, notes, versionId, focus, bridge]);
+  } : {}), [canWrite, margin, notes, versionId, focus, bridge, count, inPanel, view, toggleView]);
   useReaderContribution(contribution);
   return (
     <>

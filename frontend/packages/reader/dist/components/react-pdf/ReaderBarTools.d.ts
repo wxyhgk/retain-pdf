@@ -7,12 +7,14 @@ export declare const ReaderBarPart: import("react").Context<{
     part: "bar" | "more";
     close?: () => void;
 }>;
-export declare function ReaderBarTools({ place, active, extensions: registered, without, only, off, }: {
+export declare function ReaderBarTools({ place, active, extensions: registered, without, only, off, corner, }: {
     place: ReaderBarPlace;
     /** 开着哪个面板（右缘竖条的面板按钮按下）。 */
     active?: ReaderAssistantPanel | null;
     extensions?: readonly ReaderExtension[];
-    /** 这里不画的几颗（按钮的 key）：「书本」开着时画笔在中间那排，不放两份。 */
+    /** 四个角（ReaderCorners）：只在那里单独摆出来的几颗（荧光笔、橡皮）也画。 */
+    corner?: boolean;
+    /** 这里不画的几颗（按钮的 key、面板的 id）：「书本」开着时画笔在中间那排，不放两份。 */
     without?: readonly string[];
     /** 只画这几颗，也不画面板按钮：手机底栏上单独那颗「提问」。 */
     only?: readonly string[];

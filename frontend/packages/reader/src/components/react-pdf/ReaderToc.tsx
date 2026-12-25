@@ -1,5 +1,5 @@
 // 目录（2026-11-28 照原型 reader-prototype.html；2026-12-25 左缘的短横线换成章节书签）：
-// 平时书页区左缘是一排章节书签（ReaderChapterTabs）；底下那条线的「目录」叫出目录卡，卡片开着时书签让开：
+// 书页左边空着时整本目录就写在那里（ReaderContents）；没有空白时书页区左缘是一排章节书签（ReaderChapterTabs），「目录」按钮叫出目录卡，卡片开着时书签让开：
 // 当前章展开、别的章收着（▸ / ▾），页码只在悬停和当前那一行出；条目多（> 15）时卡片顶上有过滤框。
 // 固定（2026-11-28 用户：「目录的弹窗增加一个 pin 按钮，这样就能左侧固定了」）：卡片顶上的图钉。
 // 屏够宽（≥ 900，和左栏同一条线）时固定成中间工作区最左边实占的一栏（docked，书页往右让），书签不再画；
@@ -17,13 +17,13 @@ import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 
 const NO_REGIONS: never[] = [];
 
-/** 这本书的章和节：有 PDF 书签按书签，没有按认出的标题。目录和底下那条线（尺子上的章）用同一份。 */
+/** 这本书的章和节：有 PDF 书签按书签，没有按认出的标题。目录、左边的 ReaderContents、尺子上的章用同一份。 */
 export function useReaderChapters(bookmarks: readonly PdfOutlineNode[]): ReaderTocChapter[] {
   const regions = useReaderContext()?.regions ?? NO_REGIONS;
   return useMemo(() => readerToc(bookmarks, readerOutline(regions)), [bookmarks, regions]);
 }
 
-export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, docked = false, onPinChange, called = false, onCalledChange, tucked = false }: {
+export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, docked = false, onPinChange, called = false, onCalledChange, tucked = false, tabs = true }: {
   /** PDF 自带的书签（有就按它列）。 */
   bookmarks: readonly PdfOutlineNode[];
   onJumpPage: (page: number) => void;
@@ -35,11 +35,13 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
   docked?: boolean;
   /** 点图钉；浮着固定时在卡片里按 Esc 是 false。 */
   onPinChange?: (pinned: boolean) => void;
-  /** 底下那条线的「目录」叫出来的：卡片开着，点别处、按 Esc、跳过去就收。 */
+  /** 左上角（手机在「更多」里）的「目录」叫出来的：卡片开着，点别处、按 Esc、跳过去就收。 */
   called?: boolean;
   onCalledChange?: (called: boolean) => void;
   /** 章节书签一直收成窄边（「书本」）。 */
   tucked?: boolean;
+  /** 画不画章节书签：书页左边写着整本目录时（ReaderContents）不画。 */
+  tabs?: boolean;
 }): ReactElement | null {
   const currentPage = useReaderHudContext()?.currentPage ?? 1;
   const chapters = useReaderChapters(bookmarks);
@@ -83,7 +85,7 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
     scrollToCurrent.current = false;
     list.current?.querySelector('[aria-current="location"]')?.scrollIntoView?.({ block: "center" });
   });
-  if (!chapters.length) return null;
+  if (!chapters.length || (!tabs && !pinned && !called)) return null;
 
   const toggle = (id: string) => setExpanded((set) => {
     const next = new Set(set);

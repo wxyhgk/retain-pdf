@@ -44,6 +44,7 @@ export function quizMargin({ dots, questions, open, setOpen, onOpen }: {
     return {
       key, kind: "quiz", page: dot.page, pane: dot.pane, y: dot.box.y,
       title: plain(here[0]?.stem ?? ""),
+      meta: dot.left ? `${dot.ids.length > 1 ? `${dot.left} 题` : ""}还不会` : "会了",
       label: `做过 ${dot.ids.length} 题${dot.left ? `，${dot.left} 题还不会` : "，都会了"}`,
       open: open === key,
       toggle: (next) => setOpen(next ? key : null),

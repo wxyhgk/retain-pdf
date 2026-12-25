@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 
 import { askMargin, askTitle, loadAnswer } from "../../../packages/reader/src/ask/AskMargin.tsx";
 import { MarginNotes, marginOnPage } from "../../../packages/reader/src/margin/MarginNotes.tsx";
-import { inPlace, marginSpace, measureMargin, placeAroundSplit, placeMargin } from "../../../packages/reader/src/margin/margin-place.ts";
+import { inPlace, keepOnPage, marginSpace, measureMargin, placeAroundSplit, placeMargin, wirePath } from "../../../packages/reader/src/margin/margin-place.ts";
 import { splitAt } from "../../../packages/reader/src/margin/split-place.ts";
 import { textColumn } from "../../../packages/reader/src/margin/text-column.ts";
 import { quizMargin } from "../../../packages/reader/src/quiz/QuizMargin.tsx";
@@ -32,6 +32,20 @@ test("空得多就展开着写，空得少只放号码，再少号码退回书�
   assert.ok(marginSpace(2000).width <= 372, "屏幕再宽也不把一行拉到读不动");
   assert.equal(marginSpace(400, "left").side, "left");
   assert.equal(marginSpace(4, "left").side, "right", "退回书页里的号码都靠右边，不然画到书页外面去");
+});
+
+test("排到页底下面的往上让，不压着下一页；一页都写不下就照旧往下排", () => {
+  const boxes = [box("a", 100, 60), box("b", 880, 60), box("c", 890, 60)];
+  assert.deepEqual([...keepOnPage(placeMargin(boxes), boxes, 1000)], [["a", 100], ["b", 880], ["c", 940]]);
+  assert.deepEqual([...keepOnPage(placeMargin(boxes), boxes, 980)], [["a", 100], ["b", 860], ["c", 920]]);
+  const many = [box("a", 0, 60), box("b", 10, 60)];
+  assert.deepEqual([...keepOnPage(placeMargin(many), many, 100)], [["a", 0], ["b", 60]]);
+});
+
+test("牵到书上那一行的细线：没挪过是一截横线，让开了先横、再竖、再横", () => {
+  const wire = { start: -12, lane: 4, end: 21 };
+  assert.equal(wirePath(100, 101, wire), "M-12 101.5H21");
+  assert.equal(wirePath(100, 160, wire), "M-12 100.5H4V160.5H21");
 });
 
 const entry = (key, extra = {}) => ({ key, kind: "note", page: 1, pane: "translated", y: 0.5, title: key, label: key, open: false, toggle: () => {}, body: () => null, ...extra });

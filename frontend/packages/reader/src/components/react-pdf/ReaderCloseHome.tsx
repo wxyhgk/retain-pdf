@@ -101,7 +101,7 @@ export function ReaderCloseHome({ onBeforeClose }: { onBeforeClose?: () => void 
   return (
     <ReaderTrayButton id="reader-close-home-btn" className="reader-close-home-btn" label="返回主页" onClick={close}>
       <BackIcon className="reader-close-home-icon" {...BAR_ICON} aria-hidden />
-      <span className="reader-close-home-label">返回</span>
+      <span className="reader-close-home-label">书库</span>
     </ReaderTrayButton>
   );
 }

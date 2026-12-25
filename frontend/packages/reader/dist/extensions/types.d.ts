@@ -129,8 +129,10 @@ export type ReaderMarginEntry = {
         x: number;
         y: number;
     };
-    /** 收着时露出的那一行。 */
+    /** 收着时露出的那几行。 */
     title: string;
+    /** 跟在后面的一句小字（题：还不会）。 */
+    meta?: string;
     /** 读屏、悬停的说明。 */
     label: string;
     open: boolean;
@@ -150,9 +152,14 @@ export type ReaderToolbarItem = {
     Icon: IconType;
     /** 画在 Icon 的位置上的东西（画笔：当前笔色的小圆点，2026-11-28）；不给画 Icon。 */
     mark?: ReactNode;
-    /** 放哪：打开面板的（"side"，默认：提问、Markdown）、在书页上动手的（"bottom"：画笔、截图），都在底下那条线右边
-     *  （「书本」开着时分在右缘竖条、底栏右边）；或「对照」后面的 ▾（"compare"：对比版本）。 */
-    place?: "side" | "bottom" | "compare";
+    /** 放哪：打开面板的（"side"，默认：提问、Markdown）、在书页上动手的（"bottom"：画笔、截图），都在右下角
+     *  （「书本」开着时分在右缘竖条、底栏右边）；「对照」后面的 ▾（"compare"：对比版本）；
+     *  或右上角写成字的（"corner"：笔记、问答、考题，只有四个角的摆法有，别处另有入口，2026-12-25）。 */
+    place?: "side" | "bottom" | "compare" | "corner";
+    /** 右上角写在名字后面的条数；0 不写。 */
+    count?: number;
+    /** 只在四个角的摆法里单独摆一颗（荧光笔、橡皮：别处在画笔那一排里）。 */
+    corner?: boolean;
     /** 按下的样子（开着、正在用）。 */
     pressed?: boolean;
     onClick?: () => void;

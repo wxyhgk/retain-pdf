@@ -1,4 +1,4 @@
-/* 页边的旁注（src/margin/，2026-12-25）：写在书页外侧的空白里，平时只有小号码，鼠标移过来每条露一行，点开的那条就地展开。
+/* 页边的旁注（src/margin/，2026-12-25）：写在书页外侧的空白里，每条露着头几行，一条细线牵到书上那一行，点开的那条就地展开。
  * 外面放不下时（data-room="none"）号码在书页里面靠边，颜色跟着纸不跟皮肤。
  * 字体分得出是谁说的：AI 说的宋体，自己写的和界面一样的黑体，题加粗（2026-12-25 用户：不用楷体）。 */
 .reader-margin {
@@ -18,7 +18,6 @@
   left: auto;
 }
 
-/* 鼠标进了这一列就露出每条的那一行。 */
 .reader-margin[data-room="wide"] {
   pointer-events: auto;
   -webkit-user-select: none;
@@ -102,47 +101,58 @@
 .reader-margin[data-room="split"] .reader-margin-number::after { inset-inline: auto -4px; }
 
 /* —— 外面写得下 —— */
-.reader-margin[data-room="wide"] .reader-margin-number { margin-inline-start: 24px; }
+.reader-margin[data-room="wide"] .reader-margin-head {
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 22px;
+  color: var(--ink);
+}
+
+.reader-margin[data-room="wide"] .reader-margin-number {
+  width: 30px;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 22px;
+}
+
 .reader-margin[data-room="slim"] { width: 34px; }
 .reader-margin[data-room="slim"] .reader-margin-number { margin-inline-start: 10px; }
 
-/* 从书页边上牵过来的一小截线。 */
-.reader-margin[data-room="wide"] .reader-margin-item::before {
+/* 从书上那一行牵过来的细线（MarginNotes 的 WIRE）。 */
+.reader-margin-wires {
   position: absolute;
-  top: 11px;
-  left: 4px;
-  width: 16px;
-  height: 1px;
-  background: color-mix(in srgb, var(--ink) 26%, transparent);
-  content: "";
-  opacity: 0;
-  transition: opacity 140ms ease;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 30%, transparent);
 }
 
+.reader-margin-wires path[data-open] { stroke: var(--ink); }
+
 .reader-margin-line {
+  display: -webkit-box;
+  flex: 1;
   min-width: 0;
   margin-inline-start: 10px;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   font-size: var(--ui-text-md, 13px);
-  opacity: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: opacity 140ms ease;
+  line-height: 22px;
+  overflow-wrap: anywhere;
 }
 
 .reader-margin-item[data-kind="quiz"] .reader-margin-line { font-weight: 600; }
 
-.reader-margin:hover .reader-margin-line,
-.reader-margin:hover .reader-margin-item::before,
-.reader-margin:focus-within .reader-margin-line,
-.reader-margin:focus-within .reader-margin-item::before,
-.reader-margin[data-open="true"] .reader-margin-line,
-.reader-margin[data-open="true"] .reader-margin-item::before {
-  opacity: 1;
-}
-
-.reader-margin .reader-margin-item[data-open="true"]::before {
-  background: var(--ink);
+.reader-margin-meta {
+  margin-inline-start: 8px;
+  color: var(--margin-quiet);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 400;
 }
 
 /* 展开的那条：盖住底下露出来的别页的号码，所以要有书桌的底色。 */
@@ -154,7 +164,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: 48px;
+  left: 40px;
   display: grid;
   gap: 6px;
   padding: 1px 0 4px;
@@ -177,22 +187,15 @@
   margin-inline-start: auto;
 }
 
-.reader-margin[data-side="left"] .reader-margin-number {
-  margin-inline: 0 24px;
-  text-align: start;
-}
+.reader-margin[data-side="left"] .reader-margin-number { text-align: start; }
+.reader-margin[data-side="left"] .reader-margin-wires { right: 0; left: auto; scale: -1 1; }
 
 .reader-margin[data-side="left"][data-room="slim"] .reader-margin-number { margin-inline-end: 10px; }
 .reader-margin[data-side="left"] .reader-margin-number::after { inset-inline: auto 0; }
 .reader-margin[data-side="left"] .reader-margin-line { margin-inline: 0 10px; }
 
-.reader-margin[data-side="left"][data-room="wide"] .reader-margin-item::before {
-  right: 4px;
-  left: auto;
-}
-
 .reader-margin[data-side="left"][data-room="wide"] .reader-margin-body {
-  right: 48px;
+  right: 40px;
   left: 0;
 }
 
@@ -305,14 +308,8 @@
   .reader-margin-body .ui-textarea { font-size: var(--ui-text-md, 14px); }
 }
 
-/* 没有鼠标的平板：不点开就不会误点到看不见的那一行。 */
-@media (hover: none) {
-  .reader-margin[data-room="wide"]:not([data-open="true"]) .reader-margin-line { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .reader-margin-item,
-  .reader-margin-line,
   .reader-margin-body { animation: none; transition: none; }
 }
 
