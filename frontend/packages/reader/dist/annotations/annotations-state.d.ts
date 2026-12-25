@@ -14,6 +14,7 @@ export type AnnotationFocus = {
     from: "list" | "page";
     serial: number;
 };
+export type PanelView = "all" | "notes" | "quiz";
 /** 笔记卡、面板都要、但只有提问那边做得到的两件事；提问没开（没有端口）就没有。 */
 export type AnnotationBridge = {
     backToConversation?: (note: ReaderNote) => void;
@@ -48,6 +49,9 @@ export type ReaderAnnotationsState = {
         taken: boolean;
         setTaken: (taken: boolean) => void;
     };
+    /** 批注面板里看哪些：右上角的「笔记」只看写过的，「考题」只看题；从别处打开是都看。点开着的那个字就收起。 */
+    view: PanelView;
+    toggleView: (view: "notes" | "quiz") => void;
     /** 页边开着的是哪条问过的、做过的题（笔记开没开在 notes.open）；页边同一时间只开一条。 */
     margin: {
         open: string | null;

@@ -27,4 +27,12 @@ export declare function placeAroundSplit(boxes: readonly MarginBox[], { at, gap,
     gap: number;
     open: number;
 }): Map<string, number>;
+/** 一页的旁注排到了页底下面：从末一条往上让，别压着下一页的；一页都写不下就从页头起照旧往下排。 */
+export declare function keepOnPage(tops: Map<string, number>, boxes: readonly MarginBox[], page: number): Map<string, number>;
+/** 从书页边上牵到号码的细线：这一条没挪过就是一截横线，让开了就先横、再竖、再横。x 是离书页右边的距离。 */
+export declare function wirePath(from: number, to: number, { start, lane, end }: {
+    start: number;
+    lane: number;
+    end: number;
+}): string;
 //# sourceMappingURL=margin-place.d.ts.map

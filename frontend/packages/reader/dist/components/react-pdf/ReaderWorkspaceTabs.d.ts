@@ -50,7 +50,7 @@ export declare function isReaderWorkspaceDisabled(input: {
     sourceViewOnly: boolean;
     liveTranslationAvailable: boolean;
 }): boolean;
-/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderLine）。 */
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderCorners、ReaderLine）。 */
 export declare function ReaderLiveStrip({ liveTranslation, completion }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null;
 export declare function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactElement;
 //# sourceMappingURL=ReaderWorkspaceTabs.d.ts.map

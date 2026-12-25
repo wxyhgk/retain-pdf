@@ -18,7 +18,7 @@ export declare function nextLine(state: LineState, event: LineEvent): {
     state: LineState;
     wait?: number | null;
 };
-/** 那条线这时展不展开，和「点了一下页码」。`line` 是那条线本身，它的父元素（书页区）上听鼠标。 */
+/** 底下这时露不露着，和「点了一下页码」。`line` 是那几个角的外框，它的父元素（书页区）上听鼠标。 */
 export declare function useLineReveal(line: RefObject<HTMLElement | null>, mode: string): {
     open: boolean;
     tap: () => void;
