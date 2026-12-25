@@ -111,7 +111,7 @@ test("换到学习版：先问到能读的任务，再设成它、换地址；�
     const Probe = (props) => { toggle = useStudyVersion(props); return null; };
     const root = createRoot(env.dom.window.document.body.appendChild(env.dom.window.document.createElement("div")));
     const study = { versionId: "tv-s", jobIds: ["job-s"] };
-    const draw = (jobId, currentVersionId, extra = {}) => act(async () => root.render(createElement(Probe, { documentId: "d", jobId, versions: { versions: [], readingVersionId: "", currentVersionId, study, ...extra } })));
+    const draw = (jobId, currentVersionId, extra = {}) => act(async () => root.render(createElement(Probe, { documentId: "d", jobId, page: 12, versions: { versions: [], readingVersionId: "", currentVersionId, study, ...extra } })));
     await draw("job-a", "tv-a", { study: null });
     assert.equal(toggle, null);
     await draw("job-a", "tv-a");
@@ -122,7 +122,7 @@ test("换到学习版：先问到能读的任务，再设成它、换地址；�
     ready = true;
     await act(async () => toggle.choose(true));
     assert.deepEqual(did.splice(0), [["问", "tv-s"], ["设", "tv-s"]]);
-    assert.match(env.dom.window.location.search, /job_id=job-s&page_idx=4/);
+    assert.match(env.dom.window.location.search, /job_id=job-s&page_idx=11/, "停在现在读的页，不是地址里的旧页");
     assert.equal(versionBeforeStudy("d"), "tv-a");
     await draw("job-s", "tv-s");
     assert.equal(toggle.on, true);

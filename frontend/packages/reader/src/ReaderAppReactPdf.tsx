@@ -193,7 +193,6 @@ export function ReaderAppReactPdf() {
   const closePageMenu = useCallback(() => setPageMenu(null), []);
   // 这本书的几份译文、正在读哪一份（提问记读的是哪份；对比版本扩展列出来挑）。
   const translationVersions = useReaderTranslationVersions({ documentId: session.documentId, jobId: session.jobId });
-  const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions });
   // 译文栏用 HTML 画（原文 PDF + 排版引擎的版面，hooks/reader-session/translated-layout.ts）；用户可以在 HTML 页菜单里退回译文 PDF。
   const [translatedUsePdf, setTranslatedUsePdf] = useState(false);
   const translatedLayout = translatedUsePdf ? null : session.translatedLayout;
@@ -361,6 +360,8 @@ export function ReaderAppReactPdf() {
     paneComposition.overlayOnSource ? "is-live-translation-overlay" : "",
   ].filter(Boolean).join(" ");
 
+  // 换到学习版、换回来：停在现在读的页。
+  const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage });
   // 切原文 / 对照 / 译文、返回、翻译的进度：「书本」的顶栏、四个角、手机那条线画的是同一份。
   const views: ReaderWorkspaceTabsProps = {
     mode: visiblePdfMode,

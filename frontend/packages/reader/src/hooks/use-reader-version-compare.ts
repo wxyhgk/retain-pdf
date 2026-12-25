@@ -55,11 +55,12 @@ export function readingVersionOf(versions: readonly ReaderVersionOption[], jobId
   return versions.find((version) => version.jobIds.includes(jobId))?.versionId || currentVersionId || "";
 }
 
-/** 把地址里的 job_id 换掉（保留读到的页），阅读页按地址重新载入。 */
-export function readerUrlWithJob(href: string, jobId: string): string {
+/** 把地址里的 job_id 换掉，阅读页按地址重新载入。page 是现在读到的页（1 起）；不给就用地址里的，那个要停一会儿才跟上。 */
+export function readerUrlWithJob(href: string, jobId: string, page?: number): string {
   const url = new URL(href);
   url.searchParams.set("job_id", jobId);
   url.searchParams.delete("block_id");
+  if (page) url.searchParams.set("page_idx", `${page - 1}`);
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

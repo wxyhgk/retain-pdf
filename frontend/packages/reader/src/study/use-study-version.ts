@@ -20,7 +20,9 @@ export function isReadingStudy({ study, readingVersionId }: Pick<ReaderTranslati
 }
 
 /** 没有学习版是 null。 */
-export function useStudyVersion({ documentId, jobId, versions }: { documentId: string; jobId: string; versions: ReaderTranslationVersions }): StudyToggle | null {
+export function useStudyVersion({ documentId, jobId, versions, page }: { documentId: string; jobId: string; versions: ReaderTranslationVersions; /** 现在读到的页：换过去还停在这里。 */ page: number }): StudyToggle | null {
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const { study, currentVersionId } = versions;
   const on = isReadingStudy(versions, jobId);
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export function useStudyVersion({ documentId, jobId, versions }: { documentId: s
       if (mine !== ticket.current) return;
       setBusy(false);
       const href = globalThis.location?.href;
-      if (href) globalThis.history?.replaceState(globalThis.history.state, "", readerUrlWithJob(href, job));
+      if (href) globalThis.history?.replaceState(globalThis.history.state, "", readerUrlWithJob(href, job, pageRef.current));
     }).catch((reason: unknown) => {
       if (mine !== ticket.current) return;
       setBusy(false);

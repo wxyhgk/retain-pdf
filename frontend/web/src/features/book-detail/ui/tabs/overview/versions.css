@@ -152,6 +152,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
+}
+
+.book-detail-study-row label {
   font-size: var(--ui-text-sm);
 }
 
