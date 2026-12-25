@@ -4,12 +4,12 @@ var U = (c, t, e) => ii(c, typeof t != "symbol" ? t + "" : t, e);
 import * as u from "three";
 import { RoomEnvironment as ai } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry as ls } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { I as ni } from "./ReaderApp-ynB2mcxF.js";
+import { I as ni } from "./ReaderApp-D4vWi4-G.js";
 const N = (c, t, e) => c < t ? t : c > e ? e : c, C = (c, t, e) => c + (t - c) * e, ri = (c, t, e) => N((e - c) / (t - c), 0, 1), D = (c, t, e) => {
   const s = ri(c, t, e);
   return s * s * (3 - 2 * s);
 }, Ss = (c) => -(Math.cos(Math.PI * c) - 1) / 2;
-function Me(c, t, e, s, o) {
+function Te(c, t, e, s, o) {
   if (s = Math.max(1e-4, s), o <= 0) return c;
   const i = 2 / s, a = i * o, n = 1 / (1 + a + 0.48 * a * a + 0.235 * a * a * a), r = c - t, l = (e.v + i * r) * o;
   e.v = (e.v - i * l) * n;
@@ -29,25 +29,25 @@ for (let c = 0; c <= R; c++) {
   const t = c / R;
   H[c] = 0.24 * t + 0.76 * Math.pow(t, 1.9);
 }
-const Nt = 512, Xo = 24, Vt = new Float32Array(Nt + 2), Lt = new Float32Array(Nt + 2), Qt = new Float32Array(Nt + 2);
-for (let c = 0; c <= Nt + 1; c++) {
-  const t = c / Nt * Xo;
-  Vt[c] = (1 + t + 0.35 * t * t) * Math.exp(-t), Lt[c] = t * t * Math.exp(1.6 - t) * 0.5, Qt[c] = Math.exp(-Math.pow((t - 5.2) / 2.6, 2));
+const Ct = 512, Xo = 24, Lt = new Float32Array(Ct + 2), Qt = new Float32Array(Ct + 2), Dt = new Float32Array(Ct + 2);
+for (let c = 0; c <= Ct + 1; c++) {
+  const t = c / Ct * Xo;
+  Lt[c] = (1 + t + 0.35 * t * t) * Math.exp(-t), Qt[c] = t * t * Math.exp(1.6 - t) * 0.5, Dt[c] = Math.exp(-Math.pow((t - 5.2) / 2.6, 2));
 }
-const Us = Nt / Xo, ne = 56, Gs = new Float32Array(ne), hs = new Float32Array(ne), fe = new Float32Array(ne);
+const Us = Ct / Xo, re = 56, Gs = new Float32Array(re), hs = new Float32Array(re), pe = new Float32Array(re);
 function di(c, t, e, s, o, i, a, n, r, l, h) {
   const p = r - a;
   let f = 0;
-  for (let w = 0; w < ne; w++) {
-    const T = (w + 1) / ne, k = o * (0.12 * T + 0.88 * T * T), x = Math.min(Nt, (f + k) / 2 / l * Us), z = Math.floor(x), A = x - z;
-    Gs[w] = n * (Vt[z] + (Vt[z + 1] - Vt[z]) * A) - h * (Qt[z] + (Qt[z + 1] - Qt[z]) * A), hs[w] = Lt[z] + (Lt[z + 1] - Lt[z]) * A, fe[w] = k - f, f = k;
+  for (let w = 0; w < re; w++) {
+    const T = (w + 1) / re, k = o * (0.12 * T + 0.88 * T * T), x = Math.min(Ct, (f + k) / 2 / l * Us), z = Math.floor(x), A = x - z;
+    Gs[w] = n * (Lt[z] + (Lt[z + 1] - Lt[z]) * A) - h * (Dt[z] + (Dt[z + 1] - Dt[z]) * A), hs[w] = Qt[z] + (Qt[z + 1] - Qt[z]) * A, pe[w] = k - f, f = k;
   }
   let d = -2.2, m = 2.2, v = 0;
   for (let w = 0; w < 24; w++) {
     let T = 0, k = 0;
-    for (let A = 0; A < ne; A++) {
+    for (let A = 0; A < re; A++) {
       const P = Gs[A] + v * hs[A];
-      P > 1.5 ? T += 0.99749 * fe[A] : P < -1.5 ? T -= 0.99749 * fe[A] : (T += Math.sin(P) * fe[A], k += Math.cos(P) * hs[A] * fe[A]);
+      P > 1.5 ? T += 0.99749 * pe[A] : P < -1.5 ? T -= 0.99749 * pe[A] : (T += Math.sin(P) * pe[A], k += Math.cos(P) * hs[A] * pe[A]);
     }
     const x = T - p;
     if (Math.abs(x) < 1e-5) break;
@@ -56,7 +56,7 @@ function di(c, t, e, s, o, i, a, n, r, l, h) {
     v = z > d && z < m ? z : (d + m) / 2;
   }
   const g = (w) => {
-    const T = Math.min(Nt, w / l * Us), k = Math.floor(T), x = T - k, z = n * (Vt[k] + (Vt[k + 1] - Vt[k]) * x) + v * (Lt[k] + (Lt[k + 1] - Lt[k]) * x) - h * (Qt[k] + (Qt[k + 1] - Qt[k]) * x);
+    const T = Math.min(Ct, w / l * Us), k = Math.floor(T), x = T - k, z = n * (Lt[k] + (Lt[k + 1] - Lt[k]) * x) + v * (Qt[k] + (Qt[k + 1] - Qt[k]) * x) - h * (Dt[k] + (Dt[k + 1] - Dt[k]) * x);
     return z > 1.5 ? 1.5 : z < -1.5 ? -1.5 : z;
   };
   let y = i, b = a, M = 0;
@@ -76,7 +76,7 @@ function je(c, t, e) {
     e.X[r] = c.X[n + r] + (c.X[n + s + r] - c.X[n + r]) * a, e.Z[r] = c.Z[n + r] + (c.Z[n + s + r] - c.Z[n + r]) * a, e.A[r] = c.A[n + r] + (c.A[n + s + r] - c.A[n + r]) * a;
   return e;
 }
-const Ut = () => ({ X: new Float32Array(R + 1), Z: new Float32Array(R + 1), A: new Float32Array(R + 1) }), Je = Ut(), He = Ut();
+const Gt = () => ({ X: new Float32Array(R + 1), Z: new Float32Array(R + 1), A: new Float32Array(R + 1) }), Je = Gt(), He = Gt();
 class Ke {
   /** d: { Wp, Hp, tp, rd } (page width and height, thickness of the block, depth of its round). */
   constructor(t) {
@@ -452,7 +452,7 @@ function bi(c, t, e, s, o, i, a) {
   }
   a[n] = f, a[n + 1] = d, a[n + 2] = p;
 }
-const ae = 5, jt = 19, ct = 14, ut = jt + 1, Ft = ut * (ct + 1), Gt = (() => {
+const ne = 5, jt = 19, ct = 14, ut = jt + 1, Ft = ut * (ct + 1), Zt = (() => {
   const c = [];
   for (let s = 0; s < jt; s++) c.push(0.5 + 0.5 * D(0, 7, s));
   const t = c.reduce((s, o) => s + o, 0), e = new Float64Array(ut);
@@ -463,7 +463,7 @@ const ae = 5, jt = 19, ct = 14, ut = jt + 1, Ft = ut * (ct + 1), Gt = (() => {
   return c.forEach((e, s) => {
     for (let o = 1; o <= e; o++) t.push(Mt[s] + (Mt[s + 1] - Mt[s]) * o / e);
   }), t;
-})(), bt = nt.length, Mi = Array.from({ length: ct + 1 }, (c, t) => t / ct), Ti = Array.from(Gt, (c) => {
+})(), bt = nt.length, Mi = Array.from({ length: ct + 1 }, (c, t) => t / ct), Ti = Array.from(Zt, (c) => {
   let t = 0;
   for (; t < B - 2 && H[t + 1] < c; ) t++;
   return [t, N((c - H[t]) / (H[t + 1] - H[t]), 0, 1)];
@@ -491,8 +491,8 @@ class zi {
         i[a * 4] = o.X[e + a], i[a * 4 + 1] = o.Z[e + a], i[a * 4 + 2] = s ? Math.sin(n) : -Math.sin(n), i[a * 4 + 3] = s ? -Math.cos(n) : Math.cos(n);
       }
       for (let a = 0, n = 0; a < ut; a++) {
-        for (; n < B - 2 && H[n + 1] < Gt[a]; ) n++;
-        const r = N((Gt[a] - H[n]) / (H[n + 1] - H[n]), 0, 1);
+        for (; n < B - 2 && H[n + 1] < Zt[a]; ) n++;
+        const r = N((Zt[a] - H[n]) / (H[n + 1] - H[n]), 0, 1);
         this.col[s][a * 2] = i[n * 4] + (i[n * 4 + 4] - i[n * 4]) * r, this.col[s][a * 2 + 1] = i[n * 4 + 1] + (i[n * 4 + 5] - i[n * 4 + 1]) * r;
       }
     }
@@ -511,8 +511,8 @@ class Pi {
         const f = h * B + p;
         i[f * 2] = H[p], i[f * 2 + 1] = nt[h], n[f * 2] = p / R, n[f * 2 + 1] = ui(nt[h]);
         let d = 0;
-        for (; d < jt - 1 && Gt[d + 1] < H[p]; ) d++;
-        a[f * 2] = Bs(Hs, d + N((H[p] - Gt[d]) / (Gt[d + 1] - Gt[d]), 0, 1)), a[f * 2 + 1] = Bs(_e, nt[h] * ct), p < B - 1 && h < bt - 1 && r.push(f, f + 1, f + B + 1, f, f + B + 1, f + B);
+        for (; d < jt - 1 && Zt[d + 1] < H[p]; ) d++;
+        a[f * 2] = Bs(Hs, d + N((H[p] - Zt[d]) / (Zt[d + 1] - Zt[d]), 0, 1)), a[f * 2 + 1] = Bs(_e, nt[h] * ct), p < B - 1 && h < bt - 1 && r.push(f, f + 1, f + B + 1, f, f + B + 1, f + B);
       }
     const l = (h, p) => new u.BufferAttribute(h, p).setUsage(u.DynamicDrawUsage);
     o.setAttribute("position", l(this.P, 3)), o.setAttribute("normal", l(this.N, 3)), o.setAttribute("aRest", l(this.R, 1)), o.setAttribute("uv", new u.BufferAttribute(i, 2)), o.setAttribute("aLm", new u.BufferAttribute(n, 2)), o.setAttribute("aLc", new u.BufferAttribute(a, 2)), o.setIndex(r), this.geometry = o, this.restMat = t, this.airMat = e, o.boundingSphere = new u.Sphere(new u.Vector3(), 60), this.mesh = new u.Mesh(o, t), this.mesh.frustumCulled = !1, this.mesh.userData.leaf = this;
@@ -606,7 +606,7 @@ class Pi {
     this.geometry.dispose();
   }
 }
-const Te = 2 + 2 * ae, js = 3, Pt = it * zt, cs = [0, 3, 6, 9, 13, 16, 19], Ai = [0, 2, 5, 7, 9, 12, 14], Zt = (() => {
+const ke = 2 + 2 * ne, js = 3, Pt = it * zt, cs = [0, 3, 6, 9, 13, 16, 19], Ai = [0, 2, 5, 7, 9, 12, 14], Bt = (() => {
   const c = cs.slice();
   for (const t of Ai) t && t < ct && c.push(t * ut + jt);
   for (let t = cs.length - 1; t >= 0; t--) c.push(ct * ut + cs[t]);
@@ -614,13 +614,13 @@ const Te = 2 + 2 * ae, js = 3, Pt = it * zt, cs = [0, 3, 6, 9, 13, 16, 19], Ai =
 })(), Wi = [0.12, 0.3, 0.65, 1.2, 2.1, 3.4];
 class qi {
   constructor() {
-    this.d = new Uint16Array(Te * it * zt * js * 4), this.tex = new u.DataTexture(this.d, Te * it, zt * js, u.RGBAFormat, u.HalfFloatType), this.tex.minFilter = this.tex.magFilter = u.LinearFilter, this.loop = new Float32Array(288), this.f = new Float32Array(Pt), this.g = new Float32Array(Pt), this.sa = new Float32Array(Pt * 3), this.sb = new Float32Array(Pt * 3), this.o = new Float32Array(6), this.key = { dir: [0, 0, 1], e: 0 }, this.fl = [null, null], this.domeK = [1, 1, 1], this.keyK = 1, this.rest();
+    this.d = new Uint16Array(ke * it * zt * js * 4), this.tex = new u.DataTexture(this.d, ke * it, zt * js, u.RGBAFormat, u.HalfFloatType), this.tex.minFilter = this.tex.magFilter = u.LinearFilter, this.loop = new Float32Array(288), this.f = new Float32Array(Pt), this.g = new Float32Array(Pt), this.sa = new Float32Array(Pt * 3), this.sb = new Float32Array(Pt * 3), this.o = new Float32Array(6), this.key = { dir: [0, 0, 1], e: 0 }, this.fl = [null, null], this.domeK = [1, 1, 1], this.keyK = 1, this.rest();
   }
   /** No leaf in the air: the pages see the whole room. */
   rest() {
     const t = u.DataUtils.toHalfFloat(1);
     this.d.fill(0);
-    for (let e = 3; e < Pt * Te * 4; e += 4) this.d[e] = t;
+    for (let e = 3; e < Pt * ke * 4; e += 4) this.d[e] = t;
     this.tex.needsUpdate = !0, this.quiet = !0;
   }
   /** The rig as leaves in the air take it: one window, and up to two flames, each as one light. */
@@ -643,7 +643,7 @@ class qi {
    * rho, tau: how much light paper gives back and lets through.
    */
   update(t, e, s, o, i = 0.76, a = 0.2) {
-    const n = Math.min(ae, t.length);
+    const n = Math.min(ne, t.length);
     if (!n) {
       this.quiet || this.rest();
       return;
@@ -697,8 +697,8 @@ class qi {
         }
         return;
       }
-      for (let f = 0; f < Zt.length; f++) {
-        const d = Zt[p ? Zt.length - 1 - f : f] * 3;
+      for (let f = 0; f < Bt.length; f++) {
+        const d = Bt[p ? Bt.length - 1 - f : f] * 3;
         r(h.p[d], h.p[d + 1], h.p[d + 2]);
       }
     };
@@ -787,7 +787,7 @@ class qi {
   }
   /** Write a surface's side into the light map. clear: no other leaf in the air stands over it. */
   put(t, e, s, o, i, a, n, r, l, h) {
-    const p = u.DataUtils.toHalfFloat, { d: f, rig: d, dome: m, domeK: v } = this, g = d.dome.lean || [0, 0], y = typeof t == "string", b = y ? t === "R" ? 0 : 1 : 2 + 2 * (s - 1) + (e > 0 ? 0 : 1), M = Te * it;
+    const p = u.DataUtils.toHalfFloat, { d: f, rig: d, dome: m, domeK: v } = this, g = d.dome.lean || [0, 0], y = typeof t == "string", b = y ? t === "R" ? 0 : 1 : 2 + 2 * (s - 1) + (e > 0 ? 0 : 1), M = ke * it;
     for (let w = 0; w < Pt; w++) {
       const T = ((w / it | 0) * M + b * it + w % it) * 4, k = 1 - o[w];
       let x = 0, z = 0, A = 1;
@@ -803,12 +803,12 @@ class qi {
     }
   }
 }
-const fs = new Float32Array(Zt.length + 1), ps = new Float32Array(Zt.length + 1);
+const fs = new Float32Array(Bt.length + 1), ps = new Float32Array(Bt.length + 1);
 function Ks(c, t, e, s, o, i, a, n) {
-  const r = Math.hypot(s, i) || 1, l = i / r, h = -s / r, p = o * h, f = i * l - s * h, d = -o * l, m = Zt.length;
+  const r = Math.hypot(s, i) || 1, l = i / r, h = -s / r, p = o * h, f = i * l - s * h, d = -o * l, m = Bt.length;
   let v = 0;
   for (let w = 0; w <= m; w++) {
-    const T = Zt[w % m] * 3, k = n.p[T] - c, x = n.p[T + 1] - t, z = n.p[T + 2] - e;
+    const T = Bt[w % m] * 3, k = n.p[T] - c, x = n.p[T + 1] - t, z = n.p[T + 2] - e;
     fs[w] = k * l + z * h, ps[w] = k * p + x * f + z * d, w < m && (v += Math.max(0, k * s + x * o + z * i));
   }
   const g = Math.max(0.12, v / m * a);
@@ -827,7 +827,7 @@ const Si = (
   `
 uniform sampler2D tD;
 vec4 pocketTile(float chart, vec2 lc, float tile) {
-  return texture2D(tD, vec2((chart * ${it.toFixed(1)} + clamp(lc.x, 0.0, ${(it - 1).toFixed(1)}) + 0.5) / ${(Te * it).toFixed(1)}, (tile * ${zt.toFixed(1)} + clamp(lc.y, 0.0, ${(zt - 1).toFixed(1)}) + 0.5) / ${(zt * js).toFixed(1)}));
+  return texture2D(tD, vec2((chart * ${it.toFixed(1)} + clamp(lc.x, 0.0, ${(it - 1).toFixed(1)}) + 0.5) / ${(ke * it).toFixed(1)}, (tile * ${zt.toFixed(1)} + clamp(lc.y, 0.0, ${(zt - 1).toFixed(1)}) + 0.5) / ${(zt * js).toFixed(1)}));
 }
 // light from the room and the paper opposite (rgb), and how open the pocket is there (a); off: what of the two flames
 // comes back off the paper opposite
@@ -851,21 +851,21 @@ vec2 pageCoarse(float st, float v) {
   return vec2(st * ${(it - 1).toFixed(1)}, r);
 }
 `
-), oe = 51, ke = 17, pe = oe + 2 * ke;
+), ie = 51, ze = 17, de = ie + 2 * ze;
 class ji {
   /** halfW, halfH: how far from the gutter's middle the shadow is kept (cm), on the pages' level. */
   constructor(t = 24, e = 17) {
     this.half = new u.Vector2(t, e), this.at = new u.Vector4(t, e, 0, 0), this.target = new u.WebGLRenderTarget(384, 272, { samples: 4, depthBuffer: !0, generateMipmaps: !1, minFilter: u.LinearFilter, magFilter: u.LinearFilter });
     const s = new u.InstancedBufferGeometry();
-    this.pos = new Float32Array(ae * Ft * 3), this.off = new Float32Array(ae * Ft), s.setAttribute("position", new u.BufferAttribute(this.pos, 3).setUsage(u.DynamicDrawUsage)), s.setAttribute("off", new u.BufferAttribute(this.off, 1).setUsage(u.DynamicDrawUsage));
+    this.pos = new Float32Array(ne * Ft * 3), this.off = new Float32Array(ne * Ft), s.setAttribute("position", new u.BufferAttribute(this.pos, 3).setUsage(u.DynamicDrawUsage)), s.setAttribute("off", new u.BufferAttribute(this.off, 1).setUsage(u.DynamicDrawUsage));
     const o = [];
-    for (let i = 0; i < ae; i++)
+    for (let i = 0; i < ne; i++)
       for (let a = 0; a < ct; a++)
         for (let n = 0; n < jt; n++) {
           const r = i * Ft + a * ut + n;
           o.push(r, r + 1, r + ut + 1, r, r + ut + 1, r + ut);
         }
-    s.setIndex(o), s.setAttribute("pass", new u.InstancedBufferAttribute(new Float32Array(pe).map((i, a) => a), 1)), this.lights = Array.from({ length: pe }, () => new u.Vector4()), this.geometry = s, this.material = new u.ShaderMaterial({
+    s.setIndex(o), s.setAttribute("pass", new u.InstancedBufferAttribute(new Float32Array(de).map((i, a) => a), 1)), this.lights = Array.from({ length: de }, () => new u.Vector4()), this.geometry = s, this.material = new u.ShaderMaterial({
       uniforms: { half2: { value: this.half }, level: { value: 1 }, light: { value: this.lights } },
       vertexShader: (
         /* glsl */
@@ -874,7 +874,7 @@ attribute float pass;
 attribute float off;
 uniform vec2 half2;
 uniform float level;
-uniform vec4 light[${pe}]; // direction (w 0) or place (w 1)
+uniform vec4 light[${de}]; // direction (w 0) or place (w 1)
 varying vec3 vC;
 varying float vO;
 varying float vT;
@@ -889,12 +889,12 @@ void main() {
     c = vec4(position.xy * H - L.xy * h, 0.0, max(0.05 * H, H - h));
   }
   // each light nearer than the one before: overlapping parts of the leaf count once for each
-  gl_Position = vec4(c.xy / half2, (1.0 - 2.0 * (pass + 1.0) / ${(pe + 2).toFixed(1)}) * c.w, c.w);
+  gl_Position = vec4(c.xy / half2, (1.0 - 2.0 * (pass + 1.0) / ${(de + 2).toFixed(1)}) * c.w, c.w);
   // what is down in the gutter shades the slope across it, but only with the light behind it: nothing up on the pages
   float behind = step(0.0, position.x * (L.x - L.w * position.x));
   vO = off * mix(behind, 1.0, smoothstep(-0.25, 0.05, h));
   vT = fract(pass * 0.618034 + 0.31);
-  vC = (k < ${oe} ? vec3(5.0 / 255.0, 0.0, 0.0) : k < ${oe + ke} ? vec3(0.0, 15.0 / 255.0, 0.0) : vec3(0.0, 0.0, 15.0 / 255.0));
+  vC = (k < ${ie} ? vec3(5.0 / 255.0, 0.0, 0.0) : k < ${ie + ze} ? vec3(0.0, 15.0 / 255.0, 0.0) : vec3(0.0, 0.0, 15.0 / 255.0));
 }`
       ),
       fragmentShader: `varying vec3 vC;
@@ -926,7 +926,7 @@ void main() {
         p.set(d[0] + Math.cos(m) * v, d[1] + Math.sin(m) * v, d[2] + (l ? Math.sin(m * 1.7) * v : 0), l ? 1 : 0);
       }
     };
-    e(0, oe, t.key, !1), e(oe, ke, t.points.filter((a) => !a.group), !0), e(oe + ke, ke, t.points.filter((a) => a.group), !0);
+    e(0, ie, t.key, !1), e(ie, ze, t.points.filter((a) => !a.group), !0), e(ie + ze, ze, t.points.filter((a) => a.group), !0);
     let s = 0, o = 0, i = 0;
     for (const a of t.key.length ? t.key : t.points.map((n) => ({ dir: n.pos })))
       s += a.dir[0], o += a.dir[1], i += a.dir[2];
@@ -936,7 +936,7 @@ void main() {
   render(t, e, s, o) {
     if (!e.length && !this.on) return;
     this.on = e.length > 0;
-    const i = Math.min(ae, e.length);
+    const i = Math.min(ne, e.length);
     for (let l = 0; l < i; l++) {
       const h = e[l].p;
       this.pos.set(h, l * Ft * 3);
@@ -946,7 +946,7 @@ void main() {
           this.off[l * Ft + d] = (e[l].shade ?? 1) * D(0.16, 0.5, Math.hypot(h[d * 3] - m[f * 2], h[d * 3 + 2] - m[f * 2 + 1], h[d * 3 + 1] - (p / ct - 0.5) * e[l].H));
         }
     }
-    this.geometry.attributes.position.needsUpdate = !0, this.geometry.attributes.off.needsUpdate = !0, this.geometry.setDrawRange(0, i * jt * ct * 6), this.geometry.instanceCount = pe, this.level = o, this.material.uniforms.level.value = o;
+    this.geometry.attributes.position.needsUpdate = !0, this.geometry.attributes.off.needsUpdate = !0, this.geometry.setDrawRange(0, i * jt * ct * 6), this.geometry.instanceCount = de, this.level = o, this.material.uniforms.level.value = o;
     const a = t.getRenderTarget(), n = t.getClearColor(new u.Color()), r = t.getClearAlpha();
     t.setRenderTarget(this.target), t.setClearColor(0, 0), t.clear(!0, !0, !1), this.mesh.visible = i > 0, t.render(this.scene, this.camera), t.setRenderTarget(a), t.setClearColor(n, r);
   }
@@ -978,7 +978,7 @@ vec3 leafShade(vec3 p) {
   return 1.0 - s * shadeK;
 }
 `
-), re = Math.PI / 180, Ie = -22 * re, ze = new u.Vector3(), Yi = new u.Quaternion(), Is = new u.Euler(), le = new u.Matrix4(), Fi = new u.Vector3(), De = new u.Vector3();
+), le = Math.PI / 180, Ie = -22 * le, Nt = new u.Vector3(), Yi = new u.Quaternion(), Is = new u.Euler(), he = new u.Matrix4(), Fi = new u.Vector3(), De = new u.Vector3();
 new u.Vector3();
 new u.Vector3();
 new u.Vector3();
@@ -1477,7 +1477,7 @@ const float RIM_CM = ${Do.toFixed(2)};
 ), Ui = (c) => {
   const t = new u.DataTexture(new Uint8Array(c), 1, 1);
   return t.needsUpdate = !0, t;
-}, Bt = Ui([0, 0, 0, 0]), Pe = { value: Bt }, _s = 1024, Gi = 12;
+}, Kt = Ui([0, 0, 0, 0]), Pe = { value: Kt }, _s = 1024, Gi = 12;
 class Zi {
   constructor(t) {
     this.paper = t, this.sheets = [], this.clock = 0, this.drawn = 0, this.clouds = new u.WebGLRenderTarget(512, 512, { depthBuffer: !1, generateMipmaps: !0, minFilter: u.LinearMipmapLinearFilter, magFilter: u.LinearFilter, wrapS: u.RepeatWrapping, wrapT: u.RepeatWrapping }), this.fresh = !1;
@@ -1501,14 +1501,14 @@ class Zi {
   }
   /** A binding is worn or old: have the scuffs ready. */
   scuff() {
-    if (Pe.value !== Bt) return;
+    if (Pe.value !== Kt) return;
     this.prepare(), this.scuffed || (this.scuffed = new u.WebGLRenderTarget(1024, 1024, { depthBuffer: !1, generateMipmaps: !0, minFilter: u.LinearMipmapLinearFilter, magFilter: u.LinearFilter, wrapS: u.RepeatWrapping, wrapT: u.RepeatWrapping, anisotropy: 4 }));
     const t = new u.ShaderMaterial({ uniforms: { tCloud: { value: this.clouds.texture } }, vertexShader: us, fragmentShader: Vi, depthTest: !1, depthWrite: !1, blending: u.NoBlending });
     this.paper.draw(t, this.scuffed), t.dispose(), Pe.value = this.scuffed.texture;
   }
   /** The graphics were reset: what was drawn is gone. */
   restore() {
-    this.fresh = !1, Pe.value !== Bt && (Pe.value = Bt, this.scuff());
+    this.fresh = !1, Pe.value !== Kt && (Pe.value = Kt, this.scuff());
     for (const t of this.sheets) t.key && this.draw(t);
   }
   /**
@@ -1892,9 +1892,9 @@ function aa() {
     // every sheet is cut from a different part of the roll
     laid2: { value: new u.Vector3() },
     // … and was laid on a little off for its second side: right, up, turned (−1 … 1)
-    tStain: { value: Bt },
+    tStain: { value: Kt },
     // what years and hands left on it (years.js) …
-    tBend: { value: Bt },
+    tBend: { value: Kt },
     // … how it is waved, creased and frayed: a new one, only waved
     bendAt: { value: new u.Vector4(1, 1, 0, 0) },
     bendK: { value: 0 },
@@ -2749,7 +2749,7 @@ function ao(c) {
   const t = (c - Se.at) / Se.width;
   return Se.depth * Math.exp(-t * t);
 }
-const Ue = 4, Kt = 0.15, It = 10, Ot = 24, Wa = 0.16;
+const Ue = 4, It = 0.15, Ot = 10, _t = 24, Wa = 0.16;
 class qa {
   constructor(t, e, s, o = null) {
     this.d = t;
@@ -2820,35 +2820,35 @@ function Sa(c, t, e, s, o) {
 }
 class ja {
   constructor(t) {
-    const e = It + 1, s = (Ot + 1) * e * 2;
+    const e = Ot + 1, s = (_t + 1) * e * 2;
     this.pos = new Float32Array(s * 3), this.uv = new Float32Array(s * 2);
     const o = new u.BufferGeometry(), i = new u.BufferAttribute(this.pos, 3);
     i.setUsage(u.DynamicDrawUsage), o.setAttribute("position", i), o.setAttribute("uv", new u.BufferAttribute(this.uv, 2)), o.setAttribute("normal", new u.BufferAttribute(new Float32Array(s * 3), 3));
     const a = [];
     for (let n = 0; n < 2; n++)
-      for (let r = 0; r < Ot; r++)
-        for (let l = 0; l < It; l++) {
-          const h = (n * (Ot + 1) + r) * e + l, p = h + e;
+      for (let r = 0; r < _t; r++)
+        for (let l = 0; l < Ot; l++) {
+          const h = (n * (_t + 1) + r) * e + l, p = h + e;
           n === 0 ? a.push(h, p, h + 1, h + 1, p, p + 1) : a.push(h, h + 1, p, h + 1, p + 1, p);
         }
     o.setIndex(a), this.geometry = o, this.mesh = new u.Mesh(o, t), this.mesh.frustumCulled = !1;
   }
   update(t, e, s, o, i, a) {
-    const n = Math.min(0.32, 0.2 * o), r = this.pos, l = this.uv, h = It + 1;
+    const n = Math.min(0.32, 0.2 * o), r = this.pos, l = this.uv, h = Ot + 1;
     let p = 0;
-    for (let d = 0; d <= Ot; d++) {
-      const m = n + (o - 2 * n) * d / Ot;
+    for (let d = 0; d <= _t; d++) {
+      const m = n + (o - 2 * n) * d / _t;
       for (; p < St - 1 && s[p + 1] < m; ) p++;
       const v = Math.min(1, Math.max(0, (m - s[p]) / (s[p + 1] - s[p] || 1))), g = t[p][0] + (t[p + 1][0] - t[p][0]) * v, y = t[p][1] + (t[p + 1][1] - t[p][1]) * v;
       let b = e[p][0] + (e[p + 1][0] - e[p][0]) * v, M = e[p][1] + (e[p + 1][1] - e[p][1]) * v;
       const w = Math.hypot(b, M) || 1;
       b /= w, M /= w;
-      const T = -M, k = b, x = g - T * (i + Kt * 0.9), z = y - k * (i + Kt * 0.9);
+      const T = -M, k = b, x = g - T * (i + It * 0.9), z = y - k * (i + It * 0.9);
       for (let A = 0; A < 2; A++) {
-        const q = (A === 0 ? 1 : -1) * (a / 2 - Kt * 0.3);
-        for (let S = 0; S <= It; S++) {
-          const Y = S / It * Math.PI * 2, F = (A * (Ot + 1) + d) * h + S;
-          r[F * 3] = x + T * Math.cos(Y) * Kt, r[F * 3 + 1] = q + Math.sin(Y) * Kt, r[F * 3 + 2] = z + k * Math.cos(Y) * Kt, l[F * 2] = (m - n) / Wa, l[F * 2 + 1] = S / It;
+        const q = (A === 0 ? 1 : -1) * (a / 2 - It * 0.3);
+        for (let S = 0; S <= Ot; S++) {
+          const Y = S / Ot * Math.PI * 2, F = (A * (_t + 1) + d) * h + S;
+          r[F * 3] = x + T * Math.cos(Y) * It, r[F * 3 + 1] = q + Math.sin(Y) * It, r[F * 3 + 2] = z + k * Math.cos(Y) * It, l[F * 2] = (m - n) / Wa, l[F * 2 + 1] = S / Ot;
         }
       }
     }
@@ -2856,7 +2856,7 @@ class ja {
     f.attributes.position.needsUpdate = !0, f.attributes.uv.needsUpdate = !0, f.computeVertexNormals();
   }
 }
-const Ya = 0.18, Fa = 0.07, Xa = 0.06, _t = 3, no = 6;
+const Ya = 0.18, Fa = 0.07, Xa = 0.06, $t = 3, no = 6;
 function Na(c, t, e, s, o = null) {
   const i = e / 2, a = Xa, n = [
     [1, -1, -Math.PI / 2],
@@ -2873,12 +2873,12 @@ function Na(c, t, e, s, o = null) {
   }
   r.push(r[0]);
   const l = r.length, h = [];
-  for (let x = 0; x <= _t; x++) {
-    const z = x / _t * Math.PI / 2;
+  for (let x = 0; x <= $t; x++) {
+    const z = x / $t * Math.PI / 2;
     h.push([a - a * Math.sin(z), -i + a - a * Math.cos(z), Math.sin(z), -Math.cos(z)]);
   }
-  for (let x = _t; x >= 0; x--) {
-    const z = x / _t * Math.PI / 2;
+  for (let x = $t; x >= 0; x--) {
+    const z = x / $t * Math.PI / 2;
     h.push([a - a * Math.sin(z), i - a + a * Math.cos(z), Math.sin(z), Math.cos(z)]);
   }
   const p = [], f = [], d = [], m = [[], [], []], v = (x, z) => [x.cx + x.dx * (x.r - z), x.cy + x.dy * (x.r - z)], g = (x, z) => [(c / 2 - x) / c, (z + t / 2) / t], y = (x, z) => [(x + c / 2) / c, (z + t / 2) / t], b = [0];
@@ -2892,11 +2892,11 @@ function Na(c, t, e, s, o = null) {
     const [z, A, P, q] = h[x];
     for (let S = 0; S < l; S++) {
       const Y = r[S], [F, j] = v(Y, z);
-      p.push(F, j, A), f.push(Y.dx * P, Y.dy * P, q), x <= _t ? d.push(...g(F, j)) : d.push(b[S] / 3, (A + i) / t);
+      p.push(F, j, A), f.push(Y.dx * P, Y.dy * P, q), x <= $t ? d.push(...g(F, j)) : d.push(b[S] / 3, (A + i) / t);
     }
   }
   for (let x = 0; x < h.length - 1; x++) {
-    const z = x < _t ? m[2] : m[0], A = M[x], P = M[x + 1];
+    const z = x < $t ? m[2] : m[0], A = M[x], P = M[x + 1];
     for (let q = 0; q < l - 1; q++) z.push(A + q, A + q + 1, P + q + 1, A + q, P + q + 1, P + q);
   }
   const w = (x, z, A, P, q, S) => {
@@ -2950,7 +2950,7 @@ class Ca {
     return { dir: t.cone.dir.clone().transformDirection(vs).toArray(), out: t.cone.table[0], in: t.cone.table[1] };
   }
 }
-const Ra = 2.5, $t = { palm: 90, far: 28, soon: 350, just: 600, farther: 56 }, ys = { touch: 8, mouse: 3 };
+const Ra = 2.5, te = { palm: 90, far: 28, soon: 350, just: 600, farther: 56 }, ys = { touch: 8, mouse: 3 };
 function ro(c) {
   return c.pointerType === "pen" ? Math.max(0.02, c.pressure || 0) : null;
 }
@@ -2971,9 +2971,9 @@ class Ja {
   bookRay(t, e) {
     this.raycaster.setFromCamera(this.ndc(t, e), this.app.camera);
     const s = this.model.group;
-    s.updateWorldMatrix(!0, !1), le.copy(s.matrixWorld).invert();
+    s.updateWorldMatrix(!0, !1), he.copy(s.matrixWorld).invert();
     const { origin: o, direction: i } = this.raycaster.ray;
-    return { o: o.clone().applyMatrix4(le), d: i.clone().transformDirection(le) };
+    return { o: o.clone().applyMatrix4(he), d: i.clone().transformDirection(he) };
   }
   /** Pointer → the point under it at height z over the boards (book frame). */
   bookPoint(t, e, s = this.d.tp * 0.5) {
@@ -3005,8 +3005,8 @@ class Ja {
   // =============================================================== input
   pointerDown(t) {
     if (!this.active) return;
-    const e = t.timeStamp || performance.now(), s = t.pointerType === "touch" && !!this.tool && this.app.penSeen, o = s && e - this.penUpAt < $t.just;
-    if (s && (this.drawing && this.drawing.pen || o && !this.zoomed || Math.max(t.width || 0, t.height || 0) > $t.palm)) return;
+    const e = t.timeStamp || performance.now(), s = t.pointerType === "touch" && !!this.tool && this.app.penSeen, o = s && e - this.penUpAt < te.just;
+    if (s && (this.drawing && this.drawing.pen || o && !this.zoomed || Math.max(t.width || 0, t.height || 0) > te.palm)) return;
     if (t.pointerType === "pen" && this.tool && this.phase === "reading") {
       for (const [f, d] of this.pointers) d.type === "touch" && this.pointers.delete(f);
       this.gesture && this.gesture.mode === "turn" && this.releaseDrag(!0), this.gesture = null;
@@ -3045,7 +3045,7 @@ class Ja {
         return;
       }
     }
-    const { zoomed: r } = this, l = s ? o ? $t.farther : $t.far : t.pointerType === "mouse" && r ? ys.mouse : ys.touch;
+    const { zoomed: r } = this, l = s ? o ? te.farther : te.far : t.pointerType === "mouse" && r ? ys.mouse : ys.touch;
     if (s) {
       this.gesture = { mode: "pending", zoomed: r, hand: s, quiet: a, far: l };
       return;
@@ -3089,7 +3089,7 @@ class Ja {
       const [l, h] = [...this.pointers.values()], p = Math.hypot(l.x - h.x, l.y - h.y), f = N(i.z0 * p / i.d0, 0.85, 4);
       f === 4 && (i.d0 = i.z0 * p / 4);
       const d = (l.x + h.x) / 2, m = (l.y + h.y) / 2;
-      if (i.hand && Math.max(Math.abs(p - i.d0), Math.hypot(d - i.mx, m - i.my)) < $t.far) return;
+      if (i.hand && Math.max(Math.abs(p - i.d0), Math.hypot(d - i.mx, m - i.my)) < te.far) return;
       i.hand && (i.hand = !1, this.holdView(), Object.assign(i, { d0: p || 1, z0: this.zoomTarget, mx: d, my: m, pan0: this.panTarget.clone() })), this.zoomAround(i.mx, i.my, i.z0, f, i.pan0);
       const v = this.worldPerPx(f);
       this.panTarget.x -= (d - i.mx) * v, this.panTarget.y += (m - i.my) * v, this.clampPan(), this.app.invalidate();
@@ -3136,7 +3136,7 @@ class Ja {
       return;
     }
     const a = t.clientX - e.x0, n = t.clientY - e.y0, r = Math.hypot(a, n);
-    if (i.mode === "pending" && i.hand && !i.zoomed && s - e.t0 > $t.soon && (i.mode = "none"), i.mode === "pending" && r > i.far)
+    if (i.mode === "pending" && i.hand && !i.zoomed && s - e.t0 > te.soon && (i.mode = "none"), i.mode === "pending" && r > i.far)
       if (i.take && a * i.take < 0 && Math.abs(a) > Math.abs(n) * 0.8 && this.startDrag(i.take, e.x0, e.y0, this.beyond(e.x0, e.y0)))
         clearTimeout(this.holdT), i.mode = "turn", this.updateDrag(t.clientX, t.clientY);
       else if (i.zoomed) this.startPan(i, e.x0 + a / r * i.far, e.y0 + n / r * i.far);
@@ -3275,7 +3275,7 @@ class Ja {
   }
   worldPerPx(t = this.zoom) {
     const e = this.app, s = e.cameraBase.z - this.root.position.z;
-    return 2 * Math.tan(e.camera.fov * re / 2) * s / (e.height * t);
+    return 2 * Math.tan(e.camera.fov * le / 2) * s / (e.height * t);
   }
   zoomAround(t, e, s, o, i) {
     const a = t - this.app.width / 2, n = e - this.app.height / 2, r = this.worldPerPx(s), l = this.worldPerPx(o);
@@ -3311,7 +3311,7 @@ class Io extends Pi {
   /** What years and hands left on it; null: nothing, and it only waves a little (`cockle`: how much). */
   setPast(t, e = 0) {
     const { u: s } = this, o = s.paperSeed.value;
-    this.past = t, s.tStain.value = t ? t.stain.texture : Bt, s.tBend.value = t ? t.bend.texture : this.paper.cockle.texture, t ? s.bendAt.value.set(1 / t.W, 1 / t.H, 0, 0) : s.bendAt.value.set(1 / 19, 1 / 19, o.y, o.x), s.bendK.value = t ? Bi : 0.72 * e;
+    this.past = t, s.tStain.value = t ? t.stain.texture : Kt, s.tBend.value = t ? t.bend.texture : this.paper.cockle.texture, t ? s.bendAt.value.set(1 / t.W, 1 / t.H, 0, 0) : s.bendAt.value.set(1 / 19, 1 / 19, o.y, o.x), s.bendK.value = t ? Bi : 0.72 * e;
   }
   /** Lie on a side of the block. */
   rest(t, e, s) {
@@ -3327,8 +3327,8 @@ class Io extends Pi {
     this.key = "", this.side = -1, this.u.chart.value = 2 + 2 * t, this.mesh.renderOrder = 1 + e;
   }
 }
-const yt = R + 1, de = 12, ue = 14, Yt = [0, 0], Ha = [[0.62, 0.61, 0.57], [0.1, 0.05, 0.05], [0.55, 0.53, 0.48]];
-class Dt {
+const yt = R + 1, ue = 12, me = 14, Yt = [0, 0], Ha = [[0.62, 0.61, 0.57], [0.1, 0.05, 0.05], [0.55, 0.53, 0.48]];
+class Et {
   /** grids: [{ a, b, ra, rb, flip }]: (a+1) × (b+1) points, b running fastest; ra, rb the rows and columns lit. */
   constructor(t, e, { extra: s = {}, lift: o = 0.012 } = {}) {
     let i = 0;
@@ -3418,18 +3418,18 @@ class fo {
     this.d = t, this.shape = this.flat = new Ke(t), this.rest.key = "", this.job = null, this.again = !1, this.dress(e);
   }
   build() {
-    const { mats: t } = this, e = [0, 2, 4, 7, 10, 12, V], s = { a: V, b: R, ra: e, rb: [0, 2, 4, 7, 10, 14, 19, 25, 32, 38, R] }, o = { a: V, b: de, ra: e, rb: [0, 2, 6, 10, de] };
-    this.edges = new Dt([s, s, s, s, o, o].map((p) => ({ ...p })), t.edge, { extra: { aEdge: 4 } });
+    const { mats: t } = this, e = [0, 2, 4, 7, 10, 12, V], s = { a: V, b: R, ra: e, rb: [0, 2, 4, 7, 10, 14, 19, 25, 32, 38, R] }, o = { a: V, b: ue, ra: e, rb: [0, 2, 6, 10, ue] };
+    this.edges = new Et([s, s, s, s, o, o].map((p) => ({ ...p })), t.edge, { extra: { aEdge: 4 } });
     const i = { a: co.length - 1, b: Ae, ra: La, rb: Qa };
-    this.boards = new Dt([{ ...i }, { ...i, flip: !0 }], t.cloth, { extra: { aCloth: 4 } });
-    const a = 2 * V + 8, n = { a, b: ue, ra: [0, 4, 7, 10, 13, 16, 18, 20, 23, 26, 29, 32, a], rb: [0, 2, 4, 6, 8, 10, 12, ue] };
-    this.bands = new Dt([{ ...n, flip: !0 }, { ...n }], t.band, { extra: { aEdge: 4 } });
+    this.boards = new Et([{ ...i }, { ...i, flip: !0 }], t.cloth, { extra: { aCloth: 4 } });
+    const a = 2 * V + 8, n = { a, b: me, ra: [0, 4, 7, 10, 13, 16, 18, 20, 23, 26, 29, 32, a], rb: [0, 2, 4, 6, 8, 10, 12, me] };
+    this.bands = new Et([{ ...n, flip: !0 }, { ...n }], t.band, { extra: { aEdge: 4 } });
     const r = { a: 4, b: 2 * V, ra: [0, 4], rb: [0, 2 * V] };
-    this.hollow = new Dt([{ ...r }, { ...r }], t.hollow, { extra: { aEdge: 4 } });
+    this.hollow = new Et([{ ...r }, { ...r }], t.hollow, { extra: { aEdge: 4 } });
     const l = ws.length - 1;
-    this.spine = new Dt([{ a: 24, b: l, ra: [0, 2, 5, 9, 12, 15, 19, 22, 24], rb: [0, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20] }], t.cloth, { extra: { aCloth: 4 } }), this.tx = po(), this.ty = po();
+    this.spine = new Et([{ a: 24, b: l, ra: [0, 2, 5, 9, 12, 15, 19, 22, 24], rb: [0, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20] }], t.cloth, { extra: { aCloth: 4 } }), this.tx = po(), this.ty = po();
     const h = [0, 1, 5, 9, 12, 13, 14, 15, 16, 17, 18, 19, 22, 26, 30, 31];
-    this.table = new Dt([{ a: this.tx.length - 1, b: this.ty.length - 1, ra: h, rb: h, flip: !0 }], t.table, { lift: 4e-3 }), this.table.mesh.renderOrder = -2, this.pieces = [this.table, this.spine, this.hollow, this.boards, this.bands, this.edges];
+    this.table = new Et([{ a: this.tx.length - 1, b: this.ty.length - 1, ra: h, rb: h, flip: !0 }], t.table, { lift: 4e-3 }), this.table.mesh.renderOrder = -2, this.pieces = [this.table, this.spine, this.hollow, this.boards, this.bands, this.edges];
     for (const p of this.pieces) this.group.add(p.mesh);
     this.outside = new u.Group(), this.outside.visible = !1, this.group.add(this.outside);
   }
@@ -3571,7 +3571,7 @@ class fo {
         const w = Math.hypot(b, M) || 1;
         b /= w, M /= w;
         const T = f ? -1 : 1;
-        for (let k = 0; k <= de; k++) h(r[f].X[v], (k / de - 0.5) * o, r[f].Z[v], M * T, 0, -b * T, k / de * o, p(f, m, d), 2, w / Math.max(1e-3, r[f].h));
+        for (let k = 0; k <= ue; k++) h(r[f].X[v], (k / ue - 0.5) * o, r[f].Z[v], M * T, 0, -b * T, k / ue * o, p(f, m, d), 2, w / Math.max(1e-3, r[f].h));
       }
     }
     this.edges.moved();
@@ -3673,9 +3673,9 @@ class fo {
         const A = -x, P = k;
         M && (b += Math.hypot(o[M][0] - o[M - 1][0], o[M][1] - o[M - 1][1]));
         const q = o[M][0] - A * v * 0.35, S = Math.max(v * 0.6, o[M][1] - P * v * 0.35);
-        for (let Y = 0; Y <= ue; Y++) {
-          const F = Y / ue * Math.PI * 2, j = Math.cos(F), W = Math.sin(F);
-          d.P[m * 3] = q + A * j * v, d.P[m * 3 + 1] = y * (t / 2 + v * 0.75) + W * v * y, d.P[m * 3 + 2] = S + P * j * v, d.N[m * 3] = A * j, d.N[m * 3 + 1] = W * y, d.N[m * 3 + 2] = P * j, d.aEdge[m * 4] = b, d.aEdge[m * 4 + 1] = Y / ue, m++;
+        for (let Y = 0; Y <= me; Y++) {
+          const F = Y / me * Math.PI * 2, j = Math.cos(F), W = Math.sin(F);
+          d.P[m * 3] = q + A * j * v, d.P[m * 3 + 1] = y * (t / 2 + v * 0.75) + W * v * y, d.P[m * 3 + 2] = S + P * j * v, d.N[m * 3] = A * j, d.N[m * 3 + 1] = W * y, d.N[m * 3 + 2] = P * j, d.aEdge[m * 4] = b, d.aEdge[m * 4 + 1] = Y / me, m++;
         }
       }
     }
@@ -3724,7 +3724,7 @@ function Ge(c, t) {
   const e = (c - 0.25) / 0.75;
   return -0.08 + 24 * Math.pow(e, 3) + 1.2 * e;
 }
-const Ct = { tint: "#e9e8e4", block: "#edece7", strongThrough: 0.24, transmit: 0.34, caliper: 164 }, Ns = 0.533, he = {
+const Rt = { tint: "#e9e8e4", block: "#edece7", strongThrough: 0.24, transmit: 0.34, caliper: 164 }, Ns = 0.533, ce = {
   wove: { label: "Book wove", note: "Uncoated book paper, cream, with fine fibre streaks along the grain: the paper Folio has always had.", gsm: 100, range: [70, 130], bulk: 1.64, opacity: 0.95, E: 1, m: 1, tint: "#e9e8e4", shade: 0.5, surface: 0.7233, tooth: 0.3, cockle: 0.04, roughness: 0.86, sheen: 0.1446, ink: [0.013, 0.5, 4e-3, 0.021, 0.14, 0.6, 0.2], lignin: 0.45 },
   bright: { label: "Bright", note: "Calendered offset paper of short hardwood fibres and filler: bright, smooth and even.", gsm: 90, range: [70, 120], bulk: 1.2, opacity: 0.96, E: 1.1, m: 1.125, tint: "#eff2f6", shade: 0.12, surface: 0.5876, tooth: 0.152, cockle: 0.035, roughness: 0.84, sheen: 0.1687, ink: [0.012, 0.5, 25e-4, 0.022, 0.06, 0.45, 0.35], lignin: 0.3 },
   antique: { label: "Antique", note: "Uncalendered and high-bulk, with longer fibres and a felt’s hills and valleys: toothy and natural, a thick book light in the hand.", gsm: 70, range: [50, 100], bulk: 2.23, opacity: 0.92, E: 0.8, m: 0.75, tint: "#ede4d3", shade: 0.7, surface: 0.7975, tooth: 0.435, cockle: 0.045, roughness: 0.89, sheen: 0.1084, ink: [0.018, 0.65, 6e-3, 0.032, 0.35, 0.9, 0.12], lignin: 0.55 },
@@ -3740,7 +3740,7 @@ const Ct = { tint: "#e9e8e4", block: "#edece7", strongThrough: 0.24, transmit: 0
   indigo: { label: "Indigo paper", gsm: 90, range: [60, 140], bulk: 1.5, opacity: 0.998, E: 1.1, m: 1.1, cockle: 0.03, roughness: 0.6, ink: [8e-3, 0.2, 2e-3, 0.01, 0.2, 0.5, 0.2], lignin: 0.1, metal: 1, bare: 1 }
 };
 for (const c in Fe) Object.assign(Fe[c], { skin: !0, shade: 0.5, surface: 0.7, sheen: 0.15, tooth: 0.4, tint: "#c8b58f" });
-const ie = {
+const ae = {
   wove: { soak: [2, 0.02], gain: [8e-4, 0.35] },
   bright: { soak: [1.5, 0.02], gain: [6e-4, 0.2] },
   antique: { soak: [3, 0.03], press: 5e-3, gain: [2e-3, 1] },
@@ -3763,7 +3763,7 @@ function Da(c, t) {
   return Math.log((1 - t * c * c) / (1 - t)) / (1 / c - c);
 }
 function Ea(c, t) {
-  const e = he[c], [s, o] = ie[c].soak, i = Da(bs[c], e.opacity) * t / e.gsm;
+  const e = ce[c], [s, o] = ae[c].soak, i = Da(bs[c], e.opacity) * t / e.gsm;
   return { opacity: uo(bs[c], i), dark: 1 - uo(bs[c], i * Math.max(0.1, 1 - s / t) * (1 - o)) };
 }
 const Ua = 0.0549, ts = {
@@ -3783,20 +3783,20 @@ const Ua = 0.0549, ts = {
 };
 for (const c in Ms)
   ts[c] = Ms[c], Fe[c].tint = Ms[c].mean, Fe[c].tooth = 4.2 * ts[c].slopeNear / Ns;
-Object.assign(he, Fe);
+Object.assign(ce, Fe);
 const Oo = (c) => ts[c] || ts.wove, mo = [20, 300], Ga = new u.Color("#f8f9fb"), Za = new u.Color("#c8ab7e"), vo = { wove: 2.05, antique: 2.6 };
 function Ba(c) {
-  const t = he[c && c.type] || he.wove, e = he[c && c.type] ? c.type : "wove";
-  let s = te(c && c.gsm, t.gsm);
+  const t = ce[c && c.type] || ce.wove, e = ce[c && c.type] ? c.type : "wove";
+  let s = ee(c && c.gsm, t.gsm);
   return c && c.gsm && !c.v && vo[e] && (s = Math.round(s * vo[e] / t.bulk)), {
     v: 2,
     type: e,
     gsm: dt(s, mo[0], mo[1]),
-    surface: dt(te(c && c.surface, t.surface), 0, 1),
-    sheen: dt(te(c && c.sheen, t.sheen), 0, 1),
-    shade: dt(te(c && c.shade, t.shade), 0, 1),
-    age: dt(te(c && c.age, 0), 0, 1),
-    wear: dt(te(c && c.wear, 0), 0, 1)
+    surface: dt(ee(c && c.surface, t.surface), 0, 1),
+    sheen: dt(ee(c && c.sheen, t.sheen), 0, 1),
+    shade: dt(ee(c && c.shade, t.shade), 0, 1),
+    age: dt(ee(c && c.age, 0), 0, 1),
+    wear: dt(ee(c && c.wear, 0), 0, 1)
   };
 }
 function go(c, t, e, s, o, i = !1) {
@@ -3804,11 +3804,11 @@ function go(c, t, e, s, o, i = !1) {
   return c === t ? s : c < t ? a(e, s, t > 0 ? c / t : 1) : a(s, o, t < 1 ? (c - t) / (1 - t) : 0);
 }
 function Ka(c, { scanTone: t = null, lived: e = 0, type: s = !1, strong: o = !1 } = {}) {
-  const i = Ba(c), a = he[i.type], n = i.type === "wove" && i.gsm === a.gsm && i.surface === a.surface && i.sheen === a.sheen && i.shade === a.shade, r = i.gsm * a.bulk, l = Ea(i.type, i.gsm), h = dt(l.opacity, 0.5, 0.998), p = (1 - h) / 0.05, f = Math.max(i.wear, e), d = Oo(i.type), m = go(i.surface, a.surface, 8e-3, a.tooth, 1.2, !0), v = a.E * Math.pow(r / Ct.caliper, 3), g = a.m * i.gsm / a.gsm, y = v / (1 + 0.6 * f), b = dt(Math.pow(v, -0.18), 0.5, 2) * (1 + 0.35 * f), M = {
+  const i = Ba(c), a = ce[i.type], n = i.type === "wove" && i.gsm === a.gsm && i.surface === a.surface && i.sheen === a.sheen && i.shade === a.shade, r = i.gsm * a.bulk, l = Ea(i.type, i.gsm), h = dt(l.opacity, 0.5, 0.998), p = (1 - h) / 0.05, f = Math.max(i.wear, e), d = Oo(i.type), m = go(i.surface, a.surface, 8e-3, a.tooth, 1.2, !0), v = a.E * Math.pow(r / Rt.caliper, 3), g = a.m * i.gsm / a.gsm, y = v / (1 + 0.6 * f), b = dt(Math.pow(v, -0.18), 0.5, 2) * (1 + 0.35 * f), M = {
     sag: dt(Math.pow(g / y, 1 / 3), 0.4, 3),
     airy: dt(1 / g, 0.3, 2.5),
     ring: dt(Math.pow(y / g, 0.15), 0.5, 1.6)
-  }, w = ie[i.type].press || (s ? 3e-3 : 0), T = w * dt(0.6 * Math.pow(150 / r, 0.7), 0.2, 0.9), k = new u.Color(a.tint), x = i.shade - a.shade;
+  }, w = ae[i.type].press || (s ? 3e-3 : 0), T = w * dt(0.6 * Math.pow(150 / r, 0.7), 0.2, 0.9), k = new u.Color(a.tint), x = i.shade - a.shade;
   x < 0 ? k.lerp(Ga, -x / Math.max(0.01, a.shade)) : x > 0 && k.lerp(Za, x / Math.max(0.01, 1 - a.shade));
   const z = t ? Ia(t) : null;
   z && k.lerp(new u.Color("#f1f1ef"), 0.85);
@@ -3818,17 +3818,17 @@ function Ka(c, { scanTone: t = null, lived: e = 0, type: s = !1, strong: o = !1 
     type: i.type,
     isBase: n,
     caliper: r,
-    calRel: r / Ct.caliper,
+    calRel: r / Rt.caliper,
     opacity: h,
     flex: b,
     phys: M,
     // the leaves' shader
     tint: q,
     // as much as a real sheet lets through; or, if wanted, about four times that, every paper in its place among the others
-    showThrough: a.bare ? 0 : o ? Math.min(0.85, Ct.strongThrough * Math.pow(l.dark / Ua, 0.6)) : l.dark,
+    showThrough: a.bare ? 0 : o ? Math.min(0.85, Rt.strongThrough * Math.pow(l.dark / Ua, 0.6)) : l.dark,
     // light spreads half as far sideways as the sheet is thick; the sides of a scan lie as they were scanned
-    through: [45e-6 * r, T, z ? 0 : ie[i.type].press ? 0.1 : 0.055],
-    transmit: a.bare ? 0.02 : Math.min(0.85, Ct.transmit * Math.pow(p, 0.4)),
+    through: [45e-6 * r, T, z ? 0 : ae[i.type].press ? 0.1 : 0.055],
+    transmit: a.bare ? 0.02 : Math.min(0.85, Rt.transmit * Math.pow(p, 0.4)),
     // surface: from all but glass to four times Folio's own relief, through the type's own
     relief: Ns * m,
     // the broader relief (rougher papers have more of it; a skin's is as it is)
@@ -3857,11 +3857,11 @@ function Ka(c, { scanTone: t = null, lived: e = 0, type: s = !1, strong: o = !1 
     laidK: a.laid || 0,
     deckle: a.deckle || 0,
     // how its type comes off the press (press.js); a scan's already did
-    press: z ? null : { key: ie[i.type].gain.join("_"), spread: ie[i.type].gain[0], uneven: ie[i.type].gain[1] },
+    press: z ? null : { key: ae[i.type].gain.join("_"), spread: ae[i.type].gain[0], uneven: ae[i.type].gain[1] },
     // the page block (stacks, and its edges on the shelf): its own grey-beige, carried along with the colour the
     // pages show, a scan's yellowed paper included (it stood on a white block before)
-    block: new u.Color(Ct.block).multiply(yo(S, Ct.tint)),
-    edgeColor: yo(S, Ct.tint),
+    block: new u.Color(Rt.block).multiply(yo(S, Rt.tint)),
+    edgeColor: yo(S, Rt.tint),
     // the block's edges: the pages' colour (browned and greyed further by years.js)
     edge: a.edge || "plain",
     glossMottle: a.glossMottle || 0,
@@ -3880,7 +3880,7 @@ function yo(c, t) {
 function Oa(c, t, e, s) {
   c.paperTint.value.copy(t.tint), c.showThrough.value = t.showThrough, c.transmit.value = t.transmit, c.reliefK.value.set(t.relief, t.swell), c.cloudK.value = t.cloud, c.grainK.value = t.grainK, c.inkK.value = t.inkK, c.printK.value.fromArray(t.print), c.throughK.value.fromArray(t.through), c.inkBlack.value.fromArray(t.ink), c.laidK.value = t.laidK, c.pageSize.value.set(e, s), c.pagePaper.value.copy(t.pagePaper), c.glossMottle.value = t.glossMottle, c.paperRough.value = t.roughness, c.skinK.value.fromArray(t.skin || [0, 0, 0, 0]), c.skinMean.value.set(t.skinMean);
 }
-function te(c, t) {
+function ee(c, t) {
   return typeof c == "number" && Number.isFinite(c) ? c : t;
 }
 function dt(c, t, e) {
@@ -3900,7 +3900,7 @@ class $a {
   fullFit() {
     const t = this.app, e = this.d, s = t.width, o = t.height, i = t.cameraBase, a = t.room.side ?? _a.side, n = `${s}x${o}|${a}|${i.x.toFixed(2)},${i.y.toFixed(2)},${i.z.toFixed(2)}|${this.flagsUp}`;
     if (this.fitCache && this.fitCache.key === n && this.fitCache.d === e) return this.fitCache.fit;
-    const r = Math.tan(t.camera.fov * re / 2), { top: l } = t.room, h = o - t.room.bottom, p = Math.max(100, h - l), f = Math.max(100, s - 2 * a), d = 2 * this.halfWidth + 0.3, m = e.Hc * Math.cos(Ie) + e.tp * 0.4 + 0.8, v = Math.max(m / (2 * r * p / o), d / (2 * r * (s / o) * f / s)), g = i.z - xo + 3, y = (l + h) / 2, b = (T) => {
+    const r = Math.tan(t.camera.fov * le / 2), { top: l } = t.room, h = o - t.room.bottom, p = Math.max(100, h - l), f = Math.max(100, s - 2 * a), d = 2 * this.halfWidth + 0.3, m = e.Hc * Math.cos(Ie) + e.tp * 0.4 + 0.8, v = Math.max(m / (2 * r * p / o), d / (2 * r * (s / o) * f / s)), g = i.z - xo + 3, y = (l + h) / 2, b = (T) => {
       const k = Math.min(T, g), x = k / T, z = (o / 2 - y) / o * 2 * r * k;
       return { pos: new u.Vector3(i.x, i.y + z, i.z - k), scale: x, dist: k, openW: d * x, need: T };
     };
@@ -3926,13 +3926,13 @@ class $a {
   bookLocalBox() {
     if (this.localBox && this.localBox.d === this.d) return this.localBox.box;
     const { d: t } = this, e = this.halfWidth, s = new u.Box3(new u.Vector3(-e, -t.Hc / 2, -t.bt), new u.Vector3(e, t.Hc / 2, t.tp * 0.8));
-    return s.translate(ze.copy(t.center).negate()), this.localBox = { d: t, box: s }, s;
+    return s.translate(Nt.copy(t.center).negate()), this.localBox = { d: t, box: s }, s;
   }
   /** Where the open book falls on screen (px) when placed by `fit`. */
   projectBook(t) {
     const e = this.app, s = this.d, o = this._fitCam || (this._fitCam = new u.PerspectiveCamera());
     o.fov = e.camera.fov, o.aspect = e.width / e.height, o.near = 1, o.far = 1200, o.position.copy(e.cameraBase), o.quaternion.identity(), o.updateMatrixWorld(), o.updateProjectionMatrix();
-    const i = Yi.setFromEuler(Is.set(Ie, 0, 0, "YXZ")), a = t.scale, n = ze.set(0, 0, s.tp * 0.25).sub(s.center).multiplyScalar(a).applyQuaternion(i), r = Fi.copy(t.pos).sub(n), l = this.bookLocalBox(), h = this.flagsUp ? (es.H - es.STUCK + 0.15) * (s.Hc / 22.6) : 0;
+    const i = Yi.setFromEuler(Is.set(Ie, 0, 0, "YXZ")), a = t.scale, n = Nt.set(0, 0, s.tp * 0.25).sub(s.center).multiplyScalar(a).applyQuaternion(i), r = Fi.copy(t.pos).sub(n), l = this.bookLocalBox(), h = this.flagsUp ? (es.H - es.STUCK + 0.15) * (s.Hc / 22.6) : 0;
     let p = 1 / 0, f = -1 / 0, d = 1 / 0, m = -1 / 0;
     for (let v = 0; v < 8; v++) {
       De.set(v & 1 ? l.max.x : l.min.x, v & 2 ? l.max.y + h : l.min.y, v & 4 ? l.max.z : l.min.z), De.multiplyScalar(a).applyQuaternion(i).add(r).project(o);
@@ -3947,8 +3947,8 @@ class $a {
   }
   /** How it lies, seen at zoom z (1: without the zoom's levelling). */
   readPose(t, e = this.zoom) {
-    const s = this.readFit(), o = this.d, i = C(Ie, -5 * re, D(1.02, 1.7, e));
-    return t.quat.setFromEuler(Is.set(i, 0, 0, "YXZ")), t.scale = s.scale, ze.set(0, 0, o.tp * 0.25).sub(o.center).multiplyScalar(s.scale).applyQuaternion(t.quat), t.pos.copy(s.pos).sub(ze), t;
+    const s = this.readFit(), o = this.d, i = C(Ie, -5 * le, D(1.02, 1.7, e));
+    return t.quat.setFromEuler(Is.set(i, 0, 0, "YXZ")), t.scale = s.scale, Nt.set(0, 0, o.tp * 0.25).sub(o.center).multiplyScalar(s.scale).applyQuaternion(t.quat), t.pos.copy(s.pos).sub(Nt), t;
   }
   /**
    * The table round the open book as the reading lights see it (lighting.js), in the book's own frame and centimetres:
@@ -3959,14 +3959,14 @@ class $a {
     this.placeLightFrame();
     const e = this._lamps || (this._lamps = { stand: new u.Vector3(0, 0, 1), center: new u.Vector3(), at: new u.Vector3(), aim: (r, l, h) => h.set(-5 * l, -0.8 * (this.d.Hp / 2 + 3), -34).normalize() }), s = this.readFit();
     e.M = this.lightFrame.matrix, e.draw = this.phase === "reading" ? this.model.group.matrixWorld : null, e.s = s.scale, e.center.set(0, 0, t.tp * 0.5);
-    const o = this.projectBook(s), i = s.scale * this.app.height / (2 * Math.tan(this.app.camera.fov * re / 2) * s.dist), a = this.halfWidth, n = t.Hc / 2;
+    const o = this.projectBook(s), i = s.scale * this.app.height / (2 * Math.tan(this.app.camera.fov * le / 2) * s.dist), a = this.halfWidth, n = t.Hc / 2;
     return e.rise = (r) => r.cone ? 34 : r.rise + 1.5, e.foot = (r, l) => {
       const h = r.foot;
       return r.cone ? e.at.set(l * 5, n + 2, -t.bt) : o.top / i > 1.5 * h ? e.at.set(l * Math.max(0, a - h - 1.2), n + h + 0.7, -t.bt) : e.at.set(l * (a + 0.82 * h), n + 0.68 * h, -t.bt);
     }, e;
   }
 }
-const me = new u.Vector3(), tn = new u.Vector3();
+const ve = new u.Vector3(), tn = new u.Vector3();
 class en {
   /** A spot of a page (u, v) as the screen shows it: [x, y], or null while its leaf isn't lying there. */
   pagePx(t, e, s) {
@@ -3978,9 +3978,9 @@ class en {
     let r = 0;
     for (; r < bt - 2 && nt[r + 1] < a; ) r++;
     const l = (i - H[n]) / (H[n + 1] - H[n]), h = (a - nt[r]) / (nt[r + 1] - nt[r]), { P: p } = o, f = (d, m, v) => v.fromArray(p, 3 * (d * (R + 1) + m));
-    me.set(0, 0, 0);
-    for (const [d, m, v] of [[r, n, (1 - l) * (1 - h)], [r, n + 1, l * (1 - h)], [r + 1, n, (1 - l) * h], [r + 1, n + 1, l * h]]) me.addScaledVector(f(d, m, tn), v);
-    return o.mesh.updateWorldMatrix(!0, !1), this.app.camera.updateMatrixWorld(), me.applyMatrix4(o.mesh.matrixWorld).project(this.app.camera), [(me.x + 1) / 2 * this.app.width, (1 - me.y) / 2 * this.app.height];
+    ve.set(0, 0, 0);
+    for (const [d, m, v] of [[r, n, (1 - l) * (1 - h)], [r, n + 1, l * (1 - h)], [r + 1, n, (1 - l) * h], [r + 1, n + 1, l * h]]) ve.addScaledVector(f(d, m, tn), v);
+    return o.mesh.updateWorldMatrix(!0, !1), this.app.camera.updateMatrixWorld(), ve.applyMatrix4(o.mesh.matrixWorld).project(this.app.camera), [(ve.x + 1) / 2 * this.app.width, (1 - ve.y) / 2 * this.app.height];
   }
   /** The spot of `page` under the pointer, also beside the page or while its leaf is coming down: [u, v]. */
   spotOn(t, e, s) {
@@ -3990,7 +3990,7 @@ class en {
     return i ? [this.sideWith(t) ? i.x / this.d.Wp : 1 + i.x / this.d.Wp, 0.5 - i.y / this.d.Hp] : null;
   }
 }
-const ve = { side: 8, top: 10, bottom: 8 }, sn = 1.3, wo = 1.05, Tt = { usual: 0.14, slide: 0.17, ride: 0.045 }, on = 0.88, bo = 0.1, an = new u.Vector3(), nn = { pos: new u.Vector3(), quat: new u.Quaternion(), scale: 1 };
+const ge = { side: 8, top: 10, bottom: 8 }, sn = 1.3, wo = 1.05, Tt = { usual: 0.14, slide: 0.17, ride: 0.045 }, on = 0.88, bo = 0.1, an = new u.Vector3(), nn = { pos: new u.Vector3(), quat: new u.Quaternion(), scale: 1 };
 class rn {
   startView() {
     this.side = 1, this.both = !1, this.riding = null, this.rest = { z: 1, x: 0, y: 0 }, this.panSoft = Tt.usual, this.alone = 0, this.cameFrom = null, this.refit = !1;
@@ -4004,12 +4004,12 @@ class rn {
   }
   /** A page at zoom z: where the view has to go to have it in the middle (x, y), and how large it is there (w, h, in px). */
   pageAt(t, e) {
-    const { d: s, app: o } = this, { pos: i, quat: a, scale: n } = this.readPose(nn, e), r = (m, v) => an.set(m, v, s.tp * 0.5).sub(s.center).multiplyScalar(n).applyQuaternion(a).add(i), l = (t ? 0.5 : -0.5) * s.Wp, h = r(l, s.Hp / 2).y, p = r(l, -s.Hp / 2).y, f = r(l, 0), d = o.height * e / (2 * Math.tan(o.camera.fov * re / 2) * (o.cameraBase.z - f.z));
+    const { d: s, app: o } = this, { pos: i, quat: a, scale: n } = this.readPose(nn, e), r = (m, v) => an.set(m, v, s.tp * 0.5).sub(s.center).multiplyScalar(n).applyQuaternion(a).add(i), l = (t ? 0.5 : -0.5) * s.Wp, h = r(l, s.Hp / 2).y, p = r(l, -s.Hp / 2).y, f = r(l, 0), d = o.height * e / (2 * Math.tan(o.camera.fov * le / 2) * (o.cameraBase.z - f.z));
     return { x: f.x - o.cameraBase.x, y: (h + p) / 2 - o.cameraBase.y, w: s.Wp * n * d, h: (h - p) * d, cm: n * d };
   }
   /** The screen, the book or its flags have changed: is there room for one page only, and how large is it? */
   measureView() {
-    const { app: t, d: e } = this, s = t.width - 2 * ve.side, o = t.height - ve.top - ve.bottom;
+    const { app: t, d: e } = this, s = t.width - 2 * ge.side, o = t.height - ge.top - ge.bottom;
     let i = 1, a = 0;
     if (t.height > 1.05 * t.width)
       for (let n = 0; n < 6; n++) {
@@ -4027,7 +4027,7 @@ class rn {
     if (!this.solo) this.rest = { z: 1, x: 0, y: 0 };
     else {
       const t = this.alone, e = this.pageAt(this.side, t);
-      this.rest = { z: t, x: e.x, y: e.y + (this.flagRoom + ve.top - ve.bottom) / 2 * this.worldPerPx(t) };
+      this.rest = { z: t, x: e.x, y: e.y + (this.flagRoom + ge.top - ge.bottom) / 2 * this.worldPerPx(t) };
     }
     return this.rest;
   }
@@ -4267,13 +4267,13 @@ for (let c = 0, t = 0; c <= ss + 1; c++) {
   for (; t < R - 1 && H[t + 1] < e; ) t++;
   Cs[c] = t + N((e - H[t]) / (H[t + 1] - H[t]), 0, 1);
 }
-const fn = H.map((c) => Math.pow(c, 1.6)), ge = { key: "", side: [0, 1].map(() => ({ x: 0, z: 0, A: new Float32Array(mt), dx: new Float32Array(mt), dz: new Float32Array(mt) })) };
+const fn = H.map((c) => Math.pow(c, 1.6)), ye = { key: "", side: [0, 1].map(() => ({ x: 0, z: 0, A: new Float32Array(mt), dx: new Float32Array(mt), dz: new Float32Array(mt) })) };
 function pn(c) {
   const { Wp: t } = c.d, e = `${c.key}|${t}`;
-  if (ge.key === e) return ge.side;
-  ge.key = e;
+  if (ye.key === e) return ye.side;
+  ye.key = e;
   const s = V * mt;
-  return ge.side.forEach((o, i) => {
+  return ye.side.forEach((o, i) => {
     const a = c.side[i];
     let n = o.x = a.X[s], r = o.z = a.Z[s];
     o.A[0] = a.A[s];
@@ -4282,10 +4282,10 @@ function pn(c) {
       const h = (H[l] - H[l - 1]) * t, p = (o.A[l - 1] + o.A[l]) / 2;
       n += Math.cos(p) * h, r += Math.sin(p) * h, o.dx[l] = a.X[s + l] - n, o.dz[l] = a.Z[s + l] - r;
     }
-  }), ge.side;
+  }), ye.side;
 }
 const kt = new Float32Array(mt), xt = new Float32Array(mt), Ts = new Float32Array(mt), ks = new Float32Array(mt);
-let Rt = new Float32Array(512), ee = new Float32Array(512);
+let Jt = new Float32Array(512), se = new Float32Array(512);
 function dn(c, t, e, s = 0, o = 0) {
   const { shape: i, tops: a, rest: n } = e, { Wp: r, Hp: l } = i.d, [h, p] = pn(i), { t: f, bend: d, curl: m } = t, v = 0.01 + 4e-3 * (f < 0.5 ? s : o);
   let g = C(h.x, p.x, f), y = C(h.z, p.z, f), b = C(h.A[0], p.A[0], f);
@@ -4307,10 +4307,10 @@ function dn(c, t, e, s = 0, o = 0) {
   if (k) {
     z = m.span / 64;
     const W = Math.ceil((Math.hypot(r, l) + z * 2) / (z * (x ? Mo : 1))) + 2;
-    Rt.length < W + 1 && (Rt = new Float32Array(W + 1), ee = new Float32Array(W + 1)), Rt[0] = ee[0] = 0;
+    Jt.length < W + 1 && (Jt = new Float32Array(W + 1), se = new Float32Array(W + 1)), Jt[0] = se[0] = 0;
     for (let X = 1; X <= W; X++) {
       const J = Math.min(T * Math.pow((X - 0.5) * z / m.span, m.power), Math.PI);
-      Rt[X] = Rt[X - 1] + Math.cos(J) * z, ee[X] = ee[X - 1] + Math.sin(J) * z;
+      Jt[X] = Jt[X - 1] + Math.cos(J) * z, se[X] = se[X - 1] + Math.sin(J) * z;
     }
     A = Math.cos(m.angle), P = Math.sin(m.angle), q = m.pivotU * r, S = (m.pivotV - 0.5) * l, Y = Math.abs(P) * x / l, F = -A * Math.sign(P) * x / l;
   }
@@ -4323,18 +4323,18 @@ function dn(c, t, e, s = 0, o = 0) {
         j[L] = kt[J], j[L + 1] = X, j[L + 2] = xt[J];
         continue;
       }
-      const Z = x ? N(Math.exp((Q - q) * Y + (X - S) * F), Mo, hn) : 1, tt = G / (z * Z), at = Math.floor(tt), E = Z * C(Rt[at], Rt[at + 1], tt - at) - G, st = Z * C(ee[at], ee[at + 1], tt - at) * M, lt = N((Q + A * E) / r, 0, 1) * ss, $ = lt | 0, vt = Math.min(C(Cs[$], Cs[$ + 1], lt - $), R - 1e-4), I = vt | 0, gt = vt - I;
+      const Z = x ? N(Math.exp((Q - q) * Y + (X - S) * F), Mo, hn) : 1, tt = G / (z * Z), at = Math.floor(tt), E = Z * C(Jt[at], Jt[at + 1], tt - at) - G, st = Z * C(se[at], se[at + 1], tt - at) * M, lt = N((Q + A * E) / r, 0, 1) * ss, $ = lt | 0, vt = Math.min(C(Cs[$], Cs[$ + 1], lt - $), R - 1e-4), I = vt | 0, gt = vt - I;
       j[L] = C(kt[I], kt[I + 1], gt) - C(ks[I], ks[I + 1], gt) * st, j[L + 1] = X + P * E, j[L + 2] = C(xt[I], xt[I + 1], gt) + C(Ts[I], Ts[I + 1], gt) * st;
     }
   }
   c.bent(n, l, s, o, a);
 }
-const At = R + 1, _ = 6, Be = 12, se = { angle: -0.25, at: 0.6, span: 32.4, power: 0.86, swap: 0.16 }, un = (c) => Math.min(1.1, 0.7 + 0.045 * Math.log2(Math.max(1, c)));
+const At = R + 1, _ = 6, Be = 12, oe = { angle: -0.25, at: 0.6, span: 32.4, power: 0.86, swap: 0.16 }, un = (c) => Math.min(1.1, 0.7 + 0.045 * Math.log2(Math.max(1, c)));
 class mn {
   /** `edge`: the page edges' material. */
   constructor(t) {
     const e = (o) => Array.from({ length: o + 1 }, (i, a) => a), s = { a: _, b: R, ra: e(_), rb: e(R) };
-    this.edges = new Dt([s, s, { a: _, b: Be, ra: e(_), rb: e(Be) }].map((o) => ({ ...o })), t, { extra: { aEdge: 4 } }), this.edges.mesh.visible = !1, this.src = Array.from({ length: _ + 1 }, Ut), this.dst = Array.from({ length: _ + 1 }, Ut), this.rs = Array.from({ length: _ + 1 }, Ut), this.rd = Array.from({ length: _ + 1 }, Ut), this.X = new Float32Array((_ + 1) * At * 3), this.Z = new Float32Array((_ + 1) * At * 3), this.faces = [0, 1].map(() => ({ p: new Float64Array(Ft * 3), n: new Float64Array(Ft * 3), H: 0, W: 0, shade: 1 }));
+    this.edges = new Et([s, s, { a: _, b: Be, ra: e(_), rb: e(Be) }].map((o) => ({ ...o })), t, { extra: { aEdge: 4 } }), this.edges.mesh.visible = !1, this.src = Array.from({ length: _ + 1 }, Gt), this.dst = Array.from({ length: _ + 1 }, Gt), this.rs = Array.from({ length: _ + 1 }, Gt), this.rd = Array.from({ length: _ + 1 }, Gt), this.X = new Float32Array((_ + 1) * At * 3), this.Z = new Float32Array((_ + 1) * At * 3), this.faces = [0, 1].map(() => ({ p: new Float64Array(Ft * 3), n: new Float64Array(Ft * 3), H: 0, W: 0, shade: 1 }));
   }
   /** From shape a to shape b (the leaves between them, T thick, n of them from `first` on, crossing in direction dir). flex: how supple. */
   start(t, e, s, o, i, a = 1, n = 0) {
@@ -4357,11 +4357,11 @@ class mn {
   }
   /** Where it is, `tau` (0…1) of its time gone by. */
   pose(t) {
-    const { src: e, dst: s, rs: o, rd: i, X: a, Z: n, dir: r, T: l, flex: h } = this, { Wp: p, Hp: f } = this.a.d, d = this.e = Ss(N(t, 0, 1)), m = r > 0 ? d : 1 - d, v = 1 / (1 + this.n / 24), g = r * 0.4 * v * Math.pow(h, 0.8) * Math.sin(2 * Math.PI * d), y = Math.min(1, Math.abs(m - 0.5) / se.swap), b = 2.2 * Math.pow(h, 0.7) * v * Math.pow(Math.sin(Math.PI * d), 0.8) * y * y * (3 - 2 * y) * (m < 0.5 ? 1 : -1), M = Math.cos(se.angle) * p;
+    const { src: e, dst: s, rs: o, rd: i, X: a, Z: n, dir: r, T: l, flex: h } = this, { Wp: p, Hp: f } = this.a.d, d = this.e = Ss(N(t, 0, 1)), m = r > 0 ? d : 1 - d, v = 1 / (1 + this.n / 24), g = r * 0.4 * v * Math.pow(h, 0.8) * Math.sin(2 * Math.PI * d), y = Math.min(1, Math.abs(m - 0.5) / oe.swap), b = 2.2 * Math.pow(h, 0.7) * v * Math.pow(Math.sin(Math.PI * d), 0.8) * y * y * (3 - 2 * y) * (m < 0.5 ? 1 : -1), M = Math.cos(oe.angle) * p;
     for (let w = 0; w < 3; w++) {
-      const T = (w - 1) / 2 * f * Math.sin(se.angle), k = (x) => {
-        const z = (x - se.at) * M + T;
-        return g * Math.pow(x, 1.6) + (z > 0 ? b * Math.pow(z / se.span, se.power) : 0);
+      const T = (w - 1) / 2 * f * Math.sin(oe.angle), k = (x) => {
+        const z = (x - oe.at) * M + T;
+        return g * Math.pow(x, 1.6) + (z > 0 ? b * Math.pow(z / oe.span, oe.power) : 0);
       };
       for (let x = 0; x <= _; x++) {
         const z = e[x], A = s[x], P = (w * (_ + 1) + x) * At, q = r * l * (0.5 - x / _) / p, S = (W) => {
@@ -4436,7 +4436,7 @@ const To = 0.82, vn = 4, gn = 0.055, ft = {
   cone: 0.9,
   spine: 2.2
   // the span's stretch, held at the spine
-}, Jt = {
+}, Ht = {
   w0: 21,
   // rad/s, the edge's own spring
   zeta: 0.28,
@@ -4451,7 +4451,7 @@ const To = 0.82, vn = 4, gn = 0.055, ft = {
   // rad: the air and inertia bend the edge at most about this far (they saturate smoothly)
   release: 0.42
   // where a tapped turn's hand lets go
-}, yn = 0.045, ye = { brake: 0.05, resume: 0.08, delay: 0.06, hold: 0.2, blend: 0.25 }, ko = (c) => ft.tilt * Math.sign(c) * D(0.12, 0.5, Math.abs(c)), zo = (c) => C(ft.spine, 1, D(0.2, 0.85, c));
+}, yn = 0.045, xe = { brake: 0.05, resume: 0.08, delay: 0.06, hold: 0.2, blend: 0.25 }, ko = (c) => ft.tilt * Math.sign(c) * D(0.12, 0.5, Math.abs(c)), zo = (c) => C(ft.spine, 1, D(0.2, 0.85, c));
 function Po(c, t, e, s, o, i, a) {
   const n = 32.4 * a, r = Math.cos(o), l = Math.sin(o), h = Math.min(e, 0.97) * t.Wp - ft.depth * r, p = N(s, -0.5, 0.5) * t.Hp - ft.depth * l;
   let f = 0.5;
@@ -4600,7 +4600,7 @@ class wn {
    * leaf is the page you were reading; once it's down, its last is the page you've come to.
    */
   lightBlock(t, e) {
-    const s = V * (R + 1), o = this._la || (this._la = Ut()), i = t.dir > 0 ? 0 : 1;
+    const s = V * (R + 1), o = this._la || (this._la = Gt()), i = t.dir > 0 ? 0 : 1;
     for (let a = 0; a < 2; a++) {
       const n = this.model.shape.side[a], r = a === i ? 1 - D(0, 0.12, e.e) : D(0.88, 1, e.e);
       je((a === i ? e.a : e.b).side[a], 1, o);
@@ -4616,12 +4616,12 @@ class wn {
     const e = this.gesture;
     if (e && e.mode === "catch") {
       const a = this.app.clock - e.clock0;
-      !e.braked && a >= ye.delay && (this.brakeAll(!0), e.braked = !0), a >= ye.hold && this.grabCaught(e);
+      !e.braked && a >= xe.delay && (this.brakeAll(!0), e.braked = !0), a >= xe.hold && this.grabCaught(e);
     }
     if (!this.flights.length) return !1;
     const { flex: s, phys: o } = this;
     for (const a of this.flights) {
-      a.speed += ((a.brake ? 0 : 1) - a.speed) * (1 - Math.exp(-t / (a.brake ? ye.brake : ye.resume))), a.speed > 0.999 && !a.brake && (a.speed = 1);
+      a.speed += ((a.brake ? 0 : 1) - a.speed) * (1 - Math.exp(-t / (a.brake ? xe.brake : xe.resume))), a.speed > 0.999 && !a.brake && (a.speed = 1);
       const n = t * a.speed;
       let r = null;
       if (a.mode === "fan") {
@@ -4633,22 +4633,22 @@ class wn {
       if (a.mode === "auto") {
         a.age += n;
         const h = N(a.age / a.dur, 0, 1), p = Ss(h);
-        a.t = a.dir > 0 ? p : 1 - p, a.bend = a.dir * 0.6 * Math.pow(s, 0.8) * Math.sin(2 * Math.PI * h) * (1 - 0.4 * h), a.curl.amount = 2.4 * s * Math.pow(Math.sin(Math.PI * Math.min(1, h * 1.5)), 0.85) * Math.pow(1 - h, 0.7), a.done = h >= 1, a.from && this.peelHandoff(a, h), h < Jt.release && (r = a.bend);
+        a.t = a.dir > 0 ? p : 1 - p, a.bend = a.dir * 0.6 * Math.pow(s, 0.8) * Math.sin(2 * Math.PI * h) * (1 - 0.4 * h), a.curl.amount = 2.4 * s * Math.pow(Math.sin(Math.PI * Math.min(1, h * 1.5)), 0.85) * Math.pow(1 - h, 0.7), a.done = h >= 1, a.from && this.peelHandoff(a, h), h < Ht.release && (r = a.bend);
       } else if (a.mode === "drag") {
-        if (a.t = Me(a.t, a.target, a.tv, 0.07, t), a.peel) this.peelFlight(a, t);
+        if (a.t = Te(a.t, a.target, a.tv, 0.07, t), a.peel) this.peelFlight(a, t);
         else {
           const h = Math.max(a.reachMin || 0, D(0, this.d.Wp * 0.3, a.dragDist));
           a.curl.amount = 6.2 * Math.pow(s, 0.7) * h * (0.35 + 0.65 * (1 - Math.abs(2 * a.t - 1)));
         }
         if (a.bend = a.dir * 0.35 * Math.sin(Math.PI * a.t), a.caught) {
           const h = a.caught;
-          h.w = Math.min(1, h.w + t / ye.blend);
+          h.w = Math.min(1, h.w + t / xe.blend);
           const p = D(0, 1, h.w);
           a.curl.amount = C(h.amount, a.curl.amount, p), a.bend = C(h.bend, a.bend, p);
         }
         r = a.bend, a.done = !1;
       } else
-        a.t = Me(a.t, a.goal, a.tv, 0.14 * N(Math.pow(o.airy, 0.25), 0.8, 1.25), n), a.curl.amount *= Math.exp(-n * 7), a.bend = N(-a.tv.v * 0.25, -0.9, 0.9) * Math.sin(Math.PI * a.t), a.done = Math.abs(a.t - a.goal) < 15e-4 && a.curl.amount < 0.02, a.done && (a.t = a.goal);
+        a.t = Te(a.t, a.goal, a.tv, 0.14 * N(Math.pow(o.airy, 0.25), 0.8, 1.25), n), a.curl.amount *= Math.exp(-n * 7), a.bend = N(-a.tv.v * 0.25, -0.9, 0.9) * Math.sin(Math.PI * a.t), a.done = Math.abs(a.t - a.goal) < 15e-4 && a.curl.amount < 0.02, a.done && (a.t = a.goal);
       this.tipStep(a, t, r);
       const l = a.tip;
       a.bend = l.b + l.fl, a.done && (l.over += t, a.done = Math.abs(l.b) < 0.01 && Math.abs(l.bv) < 0.3 || l.over > 0.35);
@@ -4672,9 +4672,9 @@ class wn {
       i.bv = (M - i.b) / e, i.b = M, i.fl = 0;
       return;
     }
-    const { sag: n, airy: r, ring: l } = this.phys, h = Jt.w0 * l, p = Jt.most * N(Math.pow(n, 0.5), 0.6, 1.7), f = p * Math.tanh((Jt.inertia * Math.pow(n, 0.5) * i.al + Jt.drag * Math.pow(r, 0.6) * a) / p), d = Jt.grav * n, m = this.app.clock;
+    const { sag: n, airy: r, ring: l } = this.phys, h = Ht.w0 * l, p = Ht.most * N(Math.pow(n, 0.5), 0.6, 1.7), f = p * Math.tanh((Ht.inertia * Math.pow(n, 0.5) * i.al + Ht.drag * Math.pow(r, 0.6) * a) / p), d = Ht.grav * n, m = this.app.clock;
     i.fl = yn * Math.max(0, r - 0.8) * Math.min(1, Math.abs(a) / 6) * (Math.sin(58.4 * m + i.ph) + 0.6 * Math.sin(88.6 * m + 1.7 * i.ph));
-    const v = h * h, g = 2 * Jt.zeta * h, y = Math.max(1, Math.ceil(e / (1 / 240))), b = e / y;
+    const v = h * h, g = 2 * Ht.zeta * h, y = Math.max(1, Math.ceil(e / (1 / 240))), b = e / y;
     for (let M = 0; M < y; M++)
       i.bv += (-v * i.b - g * i.bv - v * f - v * d * Math.cos(o)) * b, i.b += i.bv * b, o + i.b < 0 ? (i.b = -o, i.bv < 0 && (i.bv = -0.25 * i.bv)) : o + i.b > Math.PI && (i.b = Math.PI - o, i.bv > 0 && (i.bv = -0.25 * i.bv));
   }
@@ -4737,7 +4737,7 @@ class wn {
   /** A held leaf's curl: pressed, it lifts beyond your finger; dragged, it bends as a turning leaf. */
   peelFlight(t, e) {
     const s = t.peel;
-    e && (s.press = Me(s.press, s.hold ? 1 : 0, s.pv, 0.07, e));
+    e && (s.press = Te(s.press, s.hold ? 1 : 0, s.pv, 0.07, e));
     const o = Math.hypot(s.dx, s.dy);
     if (o > 0.3) {
       const h = Math.atan2(-s.dy, Math.max(0.5 * o, -t.dir * s.dx));
@@ -4757,7 +4757,7 @@ class wn {
   /** Raise the edge under the mouse a little, let it follow, let it down. Returns true while it moves. */
   updateHover(t) {
     const e = this.hover, s = e.amount;
-    e.amount = Me(e.amount, e.target, e.v, 0.12, t);
+    e.amount = Te(e.amount, e.target, e.v, 0.12, t);
     const o = 1 - Math.exp(-t * 14), i = (e.gu - e.su) * o, a = (e.gv - e.sv) * o;
     e.su += i, e.sv += a, e.amount < 2e-3 && e.target === 0 && (e.amount = 0, e.side = 0);
     const n = e.side > 0 ? this.s : this.s - 1;
@@ -4812,7 +4812,7 @@ class wn {
     }), t.mode = "turn", this.solo && (this.riding = e), this.app.invalidate();
   }
 }
-const Xe = "#23252b", os = "#c9a25b", bn = "#2c2c30", ot = (c, t, e = {}) => new u.MeshPhysicalMaterial({ color: c, roughness: t, ...e }), _o = (c, t = {}) => ot(c, 0.42, { clearcoat: 0.9, clearcoatRoughness: 0.18, ...t }), ce = (c, t = 0.24) => ot(c, t, { metalness: 1 });
+const Xe = "#23252b", os = "#c9a25b", bn = "#2c2c30", ot = (c, t, e = {}) => new u.MeshPhysicalMaterial({ color: c, roughness: t, ...e }), _o = (c, t = {}) => ot(c, 0.42, { clearcoat: 0.9, clearcoatRoughness: 0.18, ...t }), fe = (c, t = 0.24) => ot(c, t, { metalness: 1 });
 function et(c, t, e = 0.05, s = 56) {
   const o = [];
   c.forEach(([a, n], r) => {
@@ -4844,7 +4844,7 @@ function Tn() {
   }
   const i = new u.BufferGeometry();
   i.setAttribute("position", new u.Float32BufferAttribute(s, 3)), i.setIndex(o), i.computeVertexNormals();
-  const a = ce("#e6c27a", 0.3);
+  const a = fe("#e6c27a", 0.3);
   a.side = u.DoubleSide, c.add(new u.Mesh(i, a));
   const n = ot("#1b1712", 0.7), r = new u.Mesh(new u.BoxGeometry(0.045, 0.03, 1.15), n);
   r.position.set(0, 0.2, 0.72), r.rotation.x = -0.085;
@@ -4859,9 +4859,9 @@ function kn(c) {
     Tn(),
     // 握笔的那段和笔身一个颜色：插在笔筒里、画成小图时露出来的主要是这一段。
     et([[0.33, 2.15], [0.4, 2.3], [0.44, 3.1], [0.5, 4.3]], e),
-    et([[0.5, 4.28], [0.565, 4.3], [0.565, 4.48], [0.5, 4.5]], ce(os), 0.03),
+    et([[0.5, 4.28], [0.565, 4.3], [0.565, 4.48], [0.5, 4.5]], fe(os), 0.03),
     et([[0.56, 4.5], [0.62, 5.1], [0.63, 8.2], [0.58, 11.2], [0.47, 12.9], [0.2, 13.4], [0, 13.45]], e, 0.12),
-    et([[0.6, 11.05], [0.61, 11.1], [0.6, 11.3], [0.57, 11.32]], ce(os), 0.02)
+    et([[0.6, 11.05], [0.61, 11.1], [0.6, 11.3], [0.57, 11.32]], fe(os), 0.02)
   ), t.userData.tint = e, t;
 }
 function zn() {
@@ -4883,7 +4883,7 @@ function zn() {
     a(o, _o("#3a3d45")),
     r,
     l,
-    et([[0.38, 15 - 1.1], [0.415, 15 - 1.08], [0.415, 15 - 0.9], [0.38, 15 - 0.88]], ce(os), 0.02)
+    et([[0.38, 15 - 1.1], [0.415, 15 - 1.08], [0.415, 15 - 0.9], [0.38, 15 - 0.88]], fe(os), 0.02)
   ), n;
 }
 function Pn() {
@@ -4911,9 +4911,9 @@ function qn() {
     et([[c - 0.22, t], [c - 0.26, 0.5], [0, 0.45]], s, 0.1, 80)
   ), e;
 }
-const Et = { long: 4.6, wide: 2.1, high: 1.15 };
+const Ut = { long: 4.6, wide: 2.1, high: 1.15 };
 function Sn() {
-  const { long: c, wide: t, high: e } = Et, s = new u.Group(), o = new u.Mesh(new ls(c, t, e, 6, 0.24), ot("#f4f1ea", 0.88)), i = new u.Mesh(new ls(c * 0.6, t + 0.05, e + 0.05, 3, 0.09), ot(Xe, 0.62));
+  const { long: c, wide: t, high: e } = Ut, s = new u.Group(), o = new u.Mesh(new ls(c, t, e, 6, 0.24), ot("#f4f1ea", 0.88)), i = new u.Mesh(new ls(c * 0.6, t + 0.05, e + 0.05, 3, 0.09), ot(Xe, 0.62));
   i.position.x = c * 0.14;
   const a = new u.Mesh(new ls(0.16, t + 0.065, e + 0.065, 3, 0.09), ot("#e7dfcf", 0.62));
   a.position.x = c * 0.14 - c * 0.3 + 0.42, s.add(o, i, a);
@@ -4929,11 +4929,11 @@ const O = {
   knob: new u.Vector3(0, -1.15, 0.95)
 };
 function jn() {
-  const c = new u.Group(), t = ot(Xe, 0.4, { clearcoat: 0.8, clearcoatRoughness: 0.15 }), e = ce(os, 0.22), { foot: s, head: o, shade: i } = O, a = et([[0, 0.01], [s - 0.1, 0.01], [s, 0.18], [s - 0.06, 0.62], [s - 0.45, 0.86], [0, 0.95]], t, 0.12, 80);
+  const c = new u.Group(), t = ot(Xe, 0.4, { clearcoat: 0.8, clearcoatRoughness: 0.15 }), e = fe(os, 0.22), { foot: s, head: o, shade: i } = O, a = et([[0, 0.01], [s - 0.1, 0.01], [s, 0.18], [s - 0.06, 0.62], [s - 0.45, 0.86], [0, 0.95]], t, 0.12, 80);
   a.userData.base = !0;
   const n = et([[s - 0.02, 0.2], [s + 0.05, 0.22], [s + 0.05, 0.36], [s - 0.02, 0.38]], e, 0.02, 80), r = et([[0, 0.8], [0.72, 0.86], [0.72, 1], [0.56, 1.04]], e, 0.03);
   r.position.set(O.knob.x, O.knob.y, 0);
-  const l = et([[0.5, 0], [0.5, 0.3], [0.3, 0.42], [0, 0.45]], ce("#e2c27f", 0.16), 0.08);
+  const l = et([[0.5, 0], [0.5, 0.3], [0.3, 0.42], [0, 0.45]], fe("#e2c27f", 0.16), 0.08);
   l.position.copy(O.knob);
   const h = new u.Vector3(0, 1.3, 0.8), p = new u.Vector3(-0.2, 2.5, 11.2), f = o.clone().add(new u.Vector3(0, 0, 2.6)), d = new u.CatmullRomCurve3([h, new u.Vector3(-0.35, 1.6, 6), p, new u.Vector3(0.9, 3, 14.4), f.clone().add(new u.Vector3(-0.75, -0.1, 0.7)), f]), m = new u.Mesh(new u.TubeGeometry(d, 60, 0.17, 14), e), v = et([[0.3, 0.7], [0.46, 0.8], [0.4, 1.25], [0, 1.3]], e);
   v.position.set(0, 1.3, 0);
@@ -4987,7 +4987,7 @@ const Xn = [
   { key: "accent", kind: "pen", at: [0, 1.3, 1.2], lean: [-0.2, 0.2] },
   { key: "ok", kind: "pen", at: [1, -0.9, 0.8], lean: [-0.1, 0.02] },
   { key: "highlighter", kind: "highlighter", at: [1, 1, 3.2], lean: [-0.13, 0.13] }
-], $o = "retainpdf.reader.desk.v1", zs = -0.2, Ps = 66, xe = 0.62, Ao = -1.2, we = new u.Color(1, 0.74, 0.48), As = 31, Nn = 2500, Ht = ["cup", "eraser", "lamp"], Xt = (c, t, e) => Math.min(e, Math.max(t, c)), Wo = (c) => c * c * (3 - 2 * c), We = new u.Vector3(), Oe = new u.Vector3(), ti = new u.Vector3(), ei = new u.Matrix4(), Cn = new u.Quaternion(), is = new u.Vector3(0, -0.37, 0.93);
+], $o = "retainpdf.reader.desk.v1", zs = -0.2, Ps = 66, we = 0.62, Ao = -1.2, be = new u.Color(1, 0.74, 0.48), As = 31, Nn = 2500, Vt = ["cup", "eraser", "lamp"], Xt = (c, t, e) => Math.min(e, Math.max(t, c)), Wo = (c) => c * c * (3 - 2 * c), We = new u.Vector3(), Oe = new u.Vector3(), ti = new u.Vector3(), ei = new u.Matrix4(), Cn = new u.Quaternion(), is = new u.Vector3(0, -0.37, 0.93);
 function Rn() {
   var c;
   try {
@@ -5044,11 +5044,11 @@ class Jn {
       const m = Wn(p, "#23252b"), v = An[p], g = new u.Vector3(d[0], d[1], 1).normalize(), y = new u.Vector3(...f).addScaledVector(g, v), b = qo(g.clone().negate(), is, new u.Quaternion()), M = a.quaternion.clone().setFromEuler(new u.Euler(zs, 0, 0));
       return this.group.add(m), { key: h, mesh: m, long: v, home: { pos: y.applyQuaternion(M), quat: b.premultiply(M) }, hand: { b: 0, raise: 0, hover: 0 } };
     });
-    const n = new u.DirectionalLight("#fffaf2", 2.3), r = new u.HemisphereLight("#f4f6fa", "#cfc8bd", 1.1), l = new u.SpotLight(we, 0, 0, 1.25, 0.6, 2);
+    const n = new u.DirectionalLight("#fffaf2", 2.3), r = new u.HemisphereLight("#f4f6fa", "#cfc8bd", 1.1), l = new u.SpotLight(be, 0, 0, 1.25, 0.6, 2);
     r.position.set(0, 0, 1);
     for (const h of [n, l])
       h.castShadow = !0, h.shadow.mapSize.set(2048, 2048), h.shadow.blurSamples = 16, h.shadow.bias = -5e-4, this.group.add(h, h.target);
-    n.shadow.radius = 9, l.shadow.radius = 7, this.group.add(r), this.lights = { key: n, sky: r, lamp: l }, this.ground = new u.Mesh(new u.PlaneGeometry(160, 120), new u.ShadowMaterial({ opacity: 0.26 })), this.ground.receiveShadow = !0, this.ground.renderOrder = -1, this.group.add(this.ground), this.underPen = new u.Mesh(new u.PlaneGeometry(1, 1), new u.MeshBasicMaterial({ map: this.streak, color: "#000", transparent: !0, depthWrite: !1, opacity: 0 })), this.underPen.geometry.translate(0.46, 0, 0), this.underPen.renderOrder = 6, this.group.add(this.underPen), this.halo = new u.Sprite(new u.SpriteMaterial({ map: this.spot, color: we, transparent: !0, depthWrite: !1, depthTest: !1, opacity: 0, blending: u.AdditiveBlending })), this.halo.renderOrder = 8, this.group.add(this.halo), this.group.traverse((h) => {
+    n.shadow.radius = 9, l.shadow.radius = 7, this.group.add(r), this.lights = { key: n, sky: r, lamp: l }, this.ground = new u.Mesh(new u.PlaneGeometry(160, 120), new u.ShadowMaterial({ opacity: 0.26 })), this.ground.receiveShadow = !0, this.ground.renderOrder = -1, this.group.add(this.ground), this.underPen = new u.Mesh(new u.PlaneGeometry(1, 1), new u.MeshBasicMaterial({ map: this.streak, color: "#000", transparent: !0, depthWrite: !1, opacity: 0 })), this.underPen.geometry.translate(0.46, 0, 0), this.underPen.renderOrder = 6, this.group.add(this.underPen), this.halo = new u.Sprite(new u.SpriteMaterial({ map: this.spot, color: be, transparent: !0, depthWrite: !1, depthTest: !1, opacity: 0, blending: u.AdditiveBlending })), this.halo.renderOrder = 8, this.group.add(this.halo), this.group.traverse((h) => {
       h.isMesh && h !== this.ground && h !== this.underPen && (h.castShadow = !0);
     }), this.things.lamp.traverse((h) => {
       h.castShadow = !!h.userData.base;
@@ -5084,7 +5084,7 @@ class Jn {
     }
     this.size = this.layout === "sides" ? Xt(l * 1.3 / r / (2 * wt.radius + 0.6), 0.44, 0.56) : Xt(h / r / 14, 0.42, 0.56);
     for (const f of Object.values(this.things)) f.scale.setScalar(this.size);
-    for (const f of Ht) {
+    for (const f of Vt) {
       const { side: d, out: m, up: v } = ((p = this.saved[this.layout]) == null ? void 0 : p[f]) ?? this.usual(f);
       this.put(f, d * (t.halfWidth + m), v * t.d.Hc / 2);
     }
@@ -5095,7 +5095,7 @@ class Jn {
     return this.layout === "sides" ? t === "cup" ? { side: 1, out: wt.radius * e + 0.35, up: 0.36 } : t === "eraser" ? { side: 1, out: 1.7 * e + 0.2, up: -0.6 } : { side: -1, out: O.foot * e + 0.7, up: 0.3 } : t === "cup" ? { side: 1, out: -s * 0.24, up: 1 + (wt.radius * e + 0.8) / o } : t === "eraser" ? { side: 1, out: -s * 0.72, up: 1 + (2 * e + 0.9) / o } : { side: -1, out: -s * 0.22, up: 1 + (O.foot * e + 0.8) / o };
   }
   put(t, e, s) {
-    const { stage: o } = this, i = (t === "cup" ? wt.radius : t === "lamp" ? O.foot : Et.long * 0.36) * this.size, a = o.halfWidth + i + 0.1, n = o.d.Hc / 2 + i + 0.1, r = (f, d) => Math.abs(f) < a - 0.4 && Math.abs(d) < n - 0.4;
+    const { stage: o } = this, i = (t === "cup" ? wt.radius : t === "lamp" ? O.foot : Ut.long * 0.36) * this.size, a = o.halfWidth + i + 0.1, n = o.d.Hc / 2 + i + 0.1, r = (f, d) => Math.abs(f) < a - 0.4 && Math.abs(d) < n - 0.4;
     r(e, s) && (this.layout === "sides" ? e = e < 0 ? -a : a : s = s < 0 ? -n : n);
     const { width: l, height: h, room: p } = o.app;
     for (let f = 0; f < 40; f++) {
@@ -5130,13 +5130,13 @@ class Jn {
   }
   /** 摆在那儿占着屏幕上哪一块：左、上、右、下。 */
   boxOf(t) {
-    const { x: e, y: s } = this.at[t], [o, i] = this.screenOf(e, s, 0), a = (t === "cup" ? wt.radius : t === "lamp" ? O.foot : Et.long * 0.46) * this.size * this.pxPerCm(e, s);
+    const { x: e, y: s } = this.at[t], [o, i] = this.screenOf(e, s, 0), a = (t === "cup" ? wt.radius : t === "lamp" ? O.foot : Ut.long * 0.46) * this.size * this.pxPerCm(e, s);
     return [o - a, t === "eraser" ? i - a : this.topOf(t, e, s), o + a, i + a];
   }
   /** 松手：和别的东西叠在一起就往上或往下让开一点（叠着就拿不到底下那样了），再记住。 */
   settle(t) {
     if (!this.layout) return;
-    const e = this.at[t], s = () => Ht.find((n) => {
+    const e = this.at[t], s = () => Vt.find((n) => {
       if (n === t) return !1;
       const [r, l] = [this.boxOf(t), this.boxOf(n)];
       return r[0] < l[2] && l[0] < r[2] && r[1] < l[3] && l[1] < r[3];
@@ -5150,7 +5150,7 @@ class Jn {
       t === "lamp" && this.aimLights(), this.touch();
     }
     const { halfWidth: i } = this.stage, a = {};
-    for (const n of Ht) {
+    for (const n of Vt) {
       const { x: r, y: l } = this.at[n];
       a[n] = { side: r < 0 ? -1 : 1, out: +(Math.abs(r) - i).toFixed(3), up: +(2 * l / this.stage.d.Hc).toFixed(4) };
     }
@@ -5169,8 +5169,8 @@ class Jn {
   }
   /** 鼠标在画布的哪一点（手指离开、不在书桌上是 null）。 */
   point(t) {
-    const e = Ht.map((s) => this.near(s)).join();
-    this.pointer = t, (this.held || e !== Ht.map((s) => this.near(s)).join()) && this.touch(!1);
+    const e = Vt.map((s) => this.near(s)).join();
+    this.pointer = t, (this.held || e !== Vt.map((s) => this.near(s)).join()) && this.touch(!1);
   }
   hover(t) {
     t !== this.hovered && (this.hovered = t, this.touch());
@@ -5203,7 +5203,7 @@ class Jn {
     };
     for (const n of this.pens) a(n.hand, n.key);
     a(this.eraserHand, "eraser");
-    for (const n of Ht) this.tuck[n] = i(this.tuck[n], this.crowded(n) ? 1 : 0, 11);
+    for (const n of Vt) this.tuck[n] = i(this.tuck[n], this.crowded(n) ? 1 : 0, 11);
     return this.level = i(this.level, this.lit ? 1 : 0, this.lit ? 9 : 6), this.press = i(this.press, 0, 9), this.pose(), o && (this.stale = !0), o;
   }
   /** 书铺到它底下了，又没指着它：往边上让。 */
@@ -5217,7 +5217,7 @@ class Jn {
   /** 鼠标就在它那儿：按它现在画在哪算，从身子一直到屏幕边（只认身子的话，它一挪开就不算指着了，会来回晃）。 */
   near(t) {
     if (!this.pointer || !this.layout) return !1;
-    const [e, s] = this.pointer, { x: o, y: i } = this.at[t], a = (t === "cup" ? wt.radius : t === "lamp" ? O.foot : Et.long * 0.5) * this.size * this.pxPerCm(o, i), n = this.screenOf(this.things[t].position.x, i, 0);
+    const [e, s] = this.pointer, { x: o, y: i } = this.at[t], a = (t === "cup" ? wt.radius : t === "lamp" ? O.foot : Ut.long * 0.5) * this.size * this.pxPerCm(o, i), n = this.screenOf(this.things[t].position.x, i, 0);
     return (n[0] - e) * (Math.sign(o) || 1) < a * (t === "lamp" ? 2.2 : 1.3) && s > this.topOf(t, o, i) - 6 && s < n[1] + a * 1.2;
   }
   /** 让开的时候挪多远（厘米）：中间差不多在屏幕边上，露一多半；灯多让一点，灯罩本来就往里伸。 */
@@ -5228,20 +5228,20 @@ class Jn {
     return e * (n + i * this.size * (t === "lamp" ? O.foot : t === "cup" ? -0.5 * wt.radius : -0.3));
   }
   pose() {
-    for (const h of Ht) this.things[h].position.set(this.at[h].x + this.aside(h), this.at[h].y, 0);
+    for (const h of Vt) this.things[h].position.set(this.at[h].x + this.aside(h), this.at[h].y, 0);
     const t = this.pointer && this.tipAt(this.pointer), e = this.size, s = this.things.cup.position;
     let o = 0;
     for (const { mesh: h, home: p, hand: f } of this.pens) {
       const d = Wo(f.b), m = We.set(0, 0, -1).applyQuaternion(p.quat).multiplyScalar(2.6 * f.raise + 0.7 * f.hover);
       h.position.copy(p.pos).add(m).multiplyScalar(e).add(s), h.quaternion.copy(p.quat);
       let v = e;
-      d > 0 && t && (h.position.lerp(t, d), h.position.z += Math.sin(Math.PI * d) * 3 * (f.b < 1 ? 1 : 0), h.quaternion.slerp(qo(be, is, Cn), d), v *= 1 - (1 - xe) * d, o = Math.max(o, d)), h.scale.setScalar(v), this.castOf(h, d < 0.5);
+      d > 0 && t && (h.position.lerp(t, d), h.position.z += Math.sin(Math.PI * d) * 3 * (f.b < 1 ? 1 : 0), h.quaternion.slerp(qo(Me, is, Cn), d), v *= 1 - (1 - we) * d, o = Math.max(o, d)), h.scale.setScalar(v), this.castOf(h, d < 0.5);
     }
     const i = this.things.eraser.children[0], a = this.eraserHand, n = Wo(a.b);
     let r = 1;
     if (i.position.set(0, 0, 0.5 * a.hover + 1.2 * a.raise), i.quaternion.setFromAxisAngle(Oe.set(0, 0, 1), Ao), n > 0 && t) {
-      const h = ti.copy(t).sub(this.things.eraser.position).divideScalar(e).addScaledVector(si, Et.long * 0.46 * xe);
-      i.position.lerp(h, n), i.quaternion.slerp(Hn, n), r = 1 - (1 - xe) * n, o = Math.max(o, n);
+      const h = ti.copy(t).sub(this.things.eraser.position).divideScalar(e).addScaledVector(si, Ut.long * 0.46 * we);
+      i.position.lerp(h, n), i.quaternion.slerp(Hn, n), r = 1 - (1 - we) * n, o = Math.max(o, n);
     }
     i.scale.setScalar(r), this.castOf(i, n < 0.5), this.shadeUnder(t, o);
     const { knob: l } = this.things.lamp.userData;
@@ -5256,8 +5256,8 @@ class Jn {
   shadeUnder(t, e) {
     const { underPen: s } = this;
     if (s.visible = !!(t && e > 0.01), !s.visible) return;
-    const o = this.lights.lamp.position, i = [0.83, -0.58], a = [(t.x - o.x) / o.z, (t.y - o.y) / o.z], n = this.level, r = be.x + be.z * (i[0] * (1 - n) + a[0] * n), l = be.y + be.z * (i[1] * (1 - n) + a[1] * n), h = 6.5 * xe * this.size * Math.hypot(r, l);
-    s.position.set(t.x, t.y, t.z - 0.12), s.rotation.z = Math.atan2(l, r), s.scale.set(h, (this.held === "eraser" ? 4 : 2.2) * xe * this.size, 1), s.material.opacity = 0.5 * e;
+    const o = this.lights.lamp.position, i = [0.83, -0.58], a = [(t.x - o.x) / o.z, (t.y - o.y) / o.z], n = this.level, r = Me.x + Me.z * (i[0] * (1 - n) + a[0] * n), l = Me.y + Me.z * (i[1] * (1 - n) + a[1] * n), h = 6.5 * we * this.size * Math.hypot(r, l);
+    s.position.set(t.x, t.y, t.z - 0.12), s.rotation.z = Math.atan2(l, r), s.scale.set(h, (this.held === "eraser" ? 4 : 2.2) * we * this.size, 1), s.material.opacity = 0.5 * e;
   }
   // ------------------------------------------------------------------ 光
   aimLights() {
@@ -5275,7 +5275,7 @@ class Jn {
     const { lamp: h } = s, p = this.group.position.z;
     e.pos.copy(h.position).setZ(h.position.z + p).applyMatrix4(r), e.size = 5 * l, e.cone.dir.copy(h.target.position).sub(h.position).normalize().transformDirection(r);
     const f = Nn * a * a * l * l;
-    ht.flameC.value[1].set(we.r, we.g, we.b).multiplyScalar(f), Vs.roomGlow.value.copy(ht.flameC.value[1]).multiplyScalar(1 / 3e3), s.key.intensity = 2.3 * n, s.sky.intensity = 1.1 * n + 0.12 * a, this.scene.environmentIntensity = 0.55 * n + 0.1 * a, h.intensity = 3.4 * As * As * l * l * a * a, s.key.shadow.intensity = 1 - a, h.shadow.intensity = a, t.model.mats.table.uniforms.black.value = this.dark ? 0.6 * a : 0, this.ground.material.opacity = 0.26 + (this.dark ? 0.3 : 0.16) * a;
+    ht.flameC.value[1].set(be.r, be.g, be.b).multiplyScalar(f), Vs.roomGlow.value.copy(ht.flameC.value[1]).multiplyScalar(1 / 3e3), s.key.intensity = 2.3 * n, s.sky.intensity = 1.1 * n + 0.12 * a, this.scene.environmentIntensity = 0.55 * n + 0.1 * a, h.intensity = 3.4 * As * As * l * l * a * a, s.key.shadow.intensity = 1 - a, h.shadow.intensity = a, t.model.mats.table.uniforms.black.value = this.dark ? 0.6 * a : 0, this.ground.material.opacity = 0.26 + (this.dark ? 0.3 : 0.16) * a;
     const { glass: d } = this.things.lamp.userData;
     d.emissiveIntensity = 0.72 * a, this.halo.position.copy(O.head).setX(this.headX).multiplyScalar(this.size).add(this.things.lamp.position), this.halo.scale.setScalar(15 * this.size), this.halo.material.opacity = (this.dark ? 0.3 : 0.2) * a, this.halo.visible = a > 0.01, this.stale && (this.stale = !1, i.renderer.shadowMap.needsUpdate = !0);
   }
@@ -5321,7 +5321,7 @@ class Jn {
       const v = Oe.set(0, 0, 1).applyQuaternion(d.quat).multiplyScalar(m - 7), g = n(e, d.pos.x, d.pos.y, d.pos.z), y = n(e, d.pos.x + v.x, d.pos.y + v.y, d.pos.z + v.z), [b, M] = [y[0] - g[0], y[1] - g[1]];
       a.push({ key: f, x: (g[0] + y[0]) / 2, y: (g[1] + y[1]) / 2, w: Math.max(20, 1.7 * t * i), h: Math.hypot(b, M) + 8, turn: Math.atan2(M, b) - Math.PI / 2 });
     }
-    return r("eraser", n(s, 0, 0, 0.6), Et.long * 0.85, Et.long * 1.1), r("lamp", n(o, 0, 0, 0.5), 2 * O.foot + 0.4, 2 * O.foot + 0.4), r("shade", n(o, this.headX, O.head.y, O.head.z + 1), 2 * O.shade + 0.3, 2 * O.shade + 0.3), a;
+    return r("eraser", n(s, 0, 0, 0.6), Ut.long * 0.85, Ut.long * 1.1), r("lamp", n(o, 0, 0, 0.5), 2 * O.foot + 0.4, 2 * O.foot + 0.4), r("shade", n(o, this.headX, O.head.y, O.head.z + 1), 2 * O.shade + 0.3, 2 * O.shade + 0.3), a;
   }
   /** 屏幕上这一点指着哪支笔：插在一起的几支互相叠着，按离笔身中线最近的算；都不挨着就是笔筒。 */
   penAt(t, e) {
@@ -5344,7 +5344,7 @@ class Jn {
     });
   }
 }
-const be = new u.Vector3(0.5, 0.12, 0.86).normalize(), si = new u.Vector3(0.8, 0.42, 0.42).normalize(), Hn = (() => {
+const Me = new u.Vector3(0.5, 0.12, 0.86).normalize(), si = new u.Vector3(0.8, 0.42, 0.42).normalize(), Hn = (() => {
   const c = si, t = is.clone().addScaledVector(c, -is.dot(c)).normalize();
   return new u.Quaternion().setFromRotationMatrix(new u.Matrix4().makeBasis(c, new u.Vector3().crossVectors(t, c), t));
 })(), Ws = "rgba(255, 240, 130, 0.8)", Vn = "rgba(134, 178, 232, 0.55)", Ln = "rgba(34, 92, 176, 0.96)", Qn = "rgba(48, 48, 52, 0.78)";
@@ -5436,7 +5436,7 @@ class Fo {
   update(t, e) {
     var o, i;
     let s = this.placePose(!1, t);
-    if (this.moveView(t, Me) && (s = !0, this.zoomSettleAt = e + 0.3, (i = (o = this.options).onZoom) == null || i.call(o, this.zoomTarget / this.rest.z)), this.zoomSettleAt && e > this.zoomSettleAt && (this.zoomSettleAt = 0, this.onZoomSettled()), this.updateHover(t) && (s = !0), this.desk.update(t) && (s = !0), this.updateFlights(t) && (s = !0), this.layStacks(), this.syncLeaves(), this.updateLight(), this.nextPage != null && !this.fan) {
+    if (this.moveView(t, Te) && (s = !0, this.zoomSettleAt = e + 0.3, (i = (o = this.options).onZoom) == null || i.call(o, this.zoomTarget / this.rest.z)), this.zoomSettleAt && e > this.zoomSettleAt && (this.zoomSettleAt = 0, this.onZoomSettled()), this.updateHover(t) && (s = !0), this.desk.update(t) && (s = !0), this.updateFlights(t) && (s = !0), this.layStacks(), this.syncLeaves(), this.updateLight(), this.nextPage != null && !this.fan) {
       const a = this.nextPage;
       this.nextPage = null, this.goToPage(a);
     }
@@ -5457,7 +5457,7 @@ class Fo {
     const { renderer: t, camera: e, scene: s } = this.app;
     e.updateMatrixWorld(), this.placeLightFrame(), this.desk.shine(), this.readLight(), (this.sheets.length || this.flew) && this.model.fly(t, this.sheets), this.flew = this.sheets.length > 0;
     const o = this.model.group;
-    o.updateWorldMatrix(!0, !1), K.eye.value.copy(e.position).applyMatrix4(le.copy(o.matrixWorld).invert()), K.toWorld.value.setFromMatrix4(le.extractRotation(o.matrixWorld)), t.render(s, e), this.desk.draw(), (a = (i = this.options).onFrame) == null || a.call(i);
+    o.updateWorldMatrix(!0, !1), K.eye.value.copy(e.position).applyMatrix4(he.copy(o.matrixWorld).invert()), K.toWorld.value.setFromMatrix4(he.extractRotation(o.matrixWorld)), t.render(s, e), this.desk.draw(), (a = (i = this.options).onFrame) == null || a.call(i);
   }
   // ------------------------------------------------------------------ 光
   /** 灯挪了位置，照在书上的光要重新算。 */
@@ -5471,7 +5471,7 @@ class Fo {
   }
   placeLightFrame() {
     const { pos: t, quat: e, scale: s } = this.readPose(this.pose, 1), o = this.d.center;
-    this.lightFrame.matrix.compose(t, e, ze.setScalar(s)).multiply(le.makeTranslation(-o.x, -o.y, -o.z));
+    this.lightFrame.matrix.compose(t, e, Nt.setScalar(s)).multiply(he.makeTranslation(-o.x, -o.y, -o.z));
   }
   // ------------------------------------------------------------------ 大小、底色
   /** 画布的大小变了（CSS 像素）。 */
@@ -5489,6 +5489,11 @@ class Fo {
     this.moveCamera(), this.placePose(!0);
     const t = this.app.room.side;
     this.desk.arrange(), this.app.room.side !== t && (this.measureView(), this.zoomed || this.home(), this.placePose(!0), this.computeTexHeight(), this.placeLightFrame(), this.desk.arrange());
+  }
+  /** 摊着的书现在在屏幕上的四个角：左上、右上、右下、左下。 */
+  outline() {
+    const { app: t, halfWidth: e } = this, s = this.d.Hc / 2;
+    return [[-e, s], [e, s], [e, -s], [-e, -s]].map(([o, i]) => (Nt.set(o, i, 0).applyMatrix4(this.lightFrame.matrix).project(t.camera), [(Nt.x + 1) / 2 * t.width, (1 - Nt.y) / 2 * t.height]));
   }
   setBackground(t) {
     const e = new u.Color(t);
@@ -5736,4 +5741,4 @@ for (const c of [$a, rn, wn, Ja, en]) {
 export {
   Fo as BookStage
 };
-//# sourceMappingURL=book-stage-BJVRuToA.js.map
+//# sourceMappingURL=book-stage-C8vvWhi8.js.map

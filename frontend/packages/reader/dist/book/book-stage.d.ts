@@ -44,6 +44,8 @@ export declare class BookStage {
     resize(): void;
     /** 桌上的东西重新摆一遍（两边让出多少地方由它定，书跟着变小一点）。 */
     setDesk(): void;
+    /** 摊着的书现在在屏幕上的四个角：左上、右上、右下、左下。 */
+    outline(): [number, number][];
     setBackground(css: string): void;
     applyPaper(): void;
     /** 新书：没有年月留下的痕迹，只有纸本身一点起伏。 */

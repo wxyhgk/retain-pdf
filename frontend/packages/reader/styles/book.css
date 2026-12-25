@@ -107,8 +107,6 @@
     height: 46px;
     padding: 0 10px;
     border-radius: var(--ui-radius-pill, 999px);
-    background: var(--paper);
-    box-shadow: var(--reader-chrome-bar-shadow, 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 10%, transparent));
     transform: translateX(-50%);
   }
 }
@@ -117,5 +115,59 @@
 @container reader-stage (max-width: 460px) {
   .reader-bottombar .reader-react-hud-turn {
     display: none;
+  }
+}
+
+/* 浮着的几条栏在书桌上不垫白底、不描边、没有影子，图标直接落在桌面上（2026-12-25 用户：「很多按钮还是我们自己的白色的」）；
+ * 压着书页或桌上的东西时（放大、手机、把笔筒拖到竖条底下）才垫一层半透明的，看得清（bar-ground.ts 标 data-over）。 */
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end, .reader-book-tray) {
+  transition: background-color 180ms ease, opacity 180ms ease;
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-workspace-start, .reader-workspace-tabs, .reader-side-rail, .reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* 没有白底衬着，图标颜色深一档；按下的只垫一点墨色，不用黑圆片。 */
+.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-download-trigger) {
+  color: color-mix(in srgb, var(--ink) 82%, transparent);
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-close-home-btn, .reader-workspace-tab, .reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-download-trigger):hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.reader-stage:has(> .reader-book) :is(.reader-workspace-tab.is-active, .reader-react-hud-btn[aria-pressed="true"], .reader-finder-toggle[aria-pressed="true"], .reader-bar-tool[aria-pressed="true"], .reader-panel-toggle[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.reader-stage:has(> .reader-book) .reader-bottombar-center {
+  gap: 10px;
+}
+
+/* 窄的时候底栏是一整条，垫底的是它自己，里面三段不垫（浮在它上面的那排笔也不用毛玻璃：叠在里面糊不出来）。 */
+@container reader-stage (max-width: 600px) {
+  .reader-stage:has(> .reader-book) .reader-bottombar :is(.reader-bottombar-start, .reader-bottombar-center, .reader-bottombar-end)[data-over] {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .reader-stage:has(> .reader-book) .reader-bottombar-center {
+    gap: 4px;
+  }
+
+  .reader-stage:has(> .reader-book) :is(.reader-bottombar, .reader-book-tray)[data-over] {
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
   }
 }

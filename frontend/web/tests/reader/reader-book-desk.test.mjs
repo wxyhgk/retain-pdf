@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 import { INK_TOOLS, heldOf, pickTool } from "../../../packages/reader/src/components/react-pdf/InkTools.tsx";
+import { isOver, watchBarGround } from "../../../packages/reader/src/book/bar-ground.ts";
 import { before, wordRange } from "../../../packages/reader/src/book/book-text.ts";
 import { pagePointOf, pageSurfaceOf, registerPageSurface } from "../../../packages/reader/src/pdf/page-surface.ts";
 import { inkCss } from "../../../packages/reader/src/hooks/use-reader-ink.ts";
@@ -97,4 +98,29 @@ test("书桌的模型只在打开书本时下载", () => {
   for (const file of ["src/book/BookDesk.tsx", "src/book/BookTray.tsx", "src/components/react-pdf/InkTools.tsx"]) {
     assert.doesNotMatch(read(file), /^import (?!type\b)[^;]*from "(three|[^"]*\/desk\.js|[^"]*desk-things[^"]*|[^"]*tool-pictures[^"]*|[^"]*folio\/[^"]*)"/m, file);
   }
+});
+
+test("浮着的栏压着书页或桌上的东西才垫底，挨着不算（用户：「很多按钮还是我们自己的白色的」）", () => {
+  const book = [[200, 100], [800, 100], [850, 600], [150, 600]];
+  const bar = (left, top, right, bottom) => ({ left, top, right, bottom });
+  assert.equal(isOver(bar(300, 620, 500, 660), book, []), false);
+  assert.equal(isOver(bar(300, 580, 500, 620), book, []), true);
+  assert.equal(isOver(bar(160, 110, 190, 140), book, []), false, "书的上边窄，斜边外面是桌面");
+  assert.equal(isOver(bar(0, 0, 1000, 700), book, []), true, "书整个在里面");
+  const cup = bar(900, 100, 980, 300);
+  assert.equal(isOver(bar(940, 295, 975, 480), book, [cup]), false);
+  assert.equal(isOver(bar(940, 250, 975, 480), book, [cup]), true);
+});
+
+test("合上书，栏上的标记都拿掉", async () => {
+  const dom = new JSDOM('<div id="stage"><div class="reader-side-rail"></div><canvas></canvas></div>');
+  const stage = dom.window.document.getElementById("stage");
+  const rail = stage.firstElementChild;
+  rail.getBoundingClientRect = () => ({ left: 10, top: 10, right: 40, bottom: 100 });
+  const bars = watchBarGround(stage, stage.querySelector("canvas"), () => ({ book: [[0, 0], [500, 0], [500, 500], [0, 500]], things: [] }));
+  bars.check();
+  await new Promise((done) => setTimeout(done, 200));
+  assert.equal(rail.hasAttribute("data-over"), true);
+  bars.stop();
+  assert.equal(rail.hasAttribute("data-over"), false);
 });

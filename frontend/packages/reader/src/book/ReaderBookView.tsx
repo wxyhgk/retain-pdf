@@ -7,11 +7,13 @@ import { useReaderHudContext } from "../components/react-pdf/reader-context.js";
 import { isReaderPanelTarget } from "../hooks/use-reader-keyboard.js";
 import { pageBoxOf, selectionPageRects } from "../pdf/selection-bands.js";
 import { registerPageSurface } from "../pdf/page-surface.js";
+import { watchBarGround } from "./bar-ground.js";
 import { BookDesk } from "./BookDesk.js";
 import { BookHand } from "./book-hand.js";
 import type { BookMarks } from "./book-paint.js";
 import type { BookStage } from "./book-stage.js";
 import { BookText } from "./book-text.js";
+import type { DeskSpot } from "./desk.js";
 import { cssColor } from "./ink-colors.js";
 import { useBookTools } from "./use-book-tools.js";
 import type { ReaderBookState } from "./use-reader-book.js";
@@ -99,6 +101,11 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       Object.assign(room, roomFor(canvas.clientWidth));
       stage?.resize();
     });
+    // 浮着的几条栏：桌面上不垫底，压着书页、桌上的东西才垫。
+    const bars = watchBarGround(hostRef.current!.parentElement!, canvas, () => stage && {
+      book: stage.outline(),
+      things: stage.desk.spots().map(({ x, y, w, h }: DeskSpot) => ({ left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 })),
+    });
     const paint = () => stage?.setBackground(getComputedStyle(canvas).backgroundColor);
     const theme = new MutationObserver(paint);
     (async () => {
@@ -112,6 +119,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
           frame.current?.();
           onDesk(Boolean(stage?.desk.on));
           onLit(Boolean(stage?.desk.lit));
+          bars.check();
         },
         page: startPage.current,
         background: getComputedStyle(canvas).backgroundColor,
@@ -160,6 +168,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       gone = true;
       resize.disconnect();
       theme.disconnect();
+      bars.stop();
       host?.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
       handle.current = null;

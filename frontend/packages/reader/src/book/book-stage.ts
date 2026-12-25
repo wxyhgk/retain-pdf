@@ -336,6 +336,16 @@ export class BookStage {
     this.desk.arrange();
   }
 
+  /** 摊着的书现在在屏幕上的四个角：左上、右上、右下、左下。 */
+  outline(): [number, number][] {
+    const { app, halfWidth: w } = this;
+    const h = this.d.Hc / 2;
+    return [[-w, h], [w, h], [w, -h], [-w, -h]].map(([x, y]) => {
+      _v.set(x, y, 0).applyMatrix4(this.lightFrame.matrix).project(app.camera);
+      return [((_v.x + 1) / 2) * app.width, ((1 - _v.y) / 2) * app.height];
+    });
+  }
+
   setBackground(css: string) {
     const bg = new THREE.Color(css);
     this.app.renderer.setClearColor(bg, 1);
