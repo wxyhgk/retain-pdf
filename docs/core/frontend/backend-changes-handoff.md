@@ -131,7 +131,7 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 [按页卖翻译的订阅](../../ops/planning/translation-subscription/README.md)（2026-12-04 用户定的客户端接入规则在 PR #288 的决定记录里）。
 用户定的：订阅在设置里**当一个服务商选**（选了它提交的翻译都走订阅，OCR 也跟着走中转；换回自己的 key 就是再选别的服务商），
 不在每次提交时单独选。选订阅提交任务（开单、按页结算）见下一节「订阅任务」。
-契约 `subscription.v1`（三条都还没有 `client_name`，前端接时说一声，后端在单独的提交里加，和生成的客户端一起合）。
+契约 `subscription.v1`（三条的 `client_name` 2026-12-25 加了：`getSubscription`、`activateSubscription`、`deactivateSubscription`）。
 
 | 文件 | 现在 | 要改成 |
 |---|---|---|

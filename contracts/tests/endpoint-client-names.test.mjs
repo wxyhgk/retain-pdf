@@ -267,3 +267,12 @@ test("auth session and upload endpoints", () => {
     ["POST", "/api/v1/uploads", undefined, "json", undefined, undefined, "UploadView"],
   ]);
 });
+
+test("subscription.v1 endpoints carry the names the settings page uses", () => {
+  const table = read("subscription.v1.schema.json").endpoints.map(({ method, path, client_name, transport }) => [method, path, client_name, transport]);
+  assert.deepEqual(table, [
+    ["GET", "/api/v1/subscription", "getSubscription", "json"],
+    ["POST", "/api/v1/subscription/activate", "activateSubscription", "json"],
+    ["DELETE", "/api/v1/subscription", "deactivateSubscription", "json"],
+  ]);
+});

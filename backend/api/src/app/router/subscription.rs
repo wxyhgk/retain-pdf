@@ -7,9 +7,9 @@ crate::endpoints! {
     state: AppState;
     owner: providers;
     /// 订阅状态：能不能用、激活没有、档位和剩余页额度（激活过就去中转查一次）
-    GET "/api/v1/subscription" => subscription::get_subscription_route, admin by(none);
+    GET "/api/v1/subscription" => subscription::get_subscription_route, admin by(web);
     /// 用邀请码激活这台设备（设备令牌只存本机）
-    POST "/api/v1/subscription/activate" => subscription::activate_subscription_route, admin by(none);
+    POST "/api/v1/subscription/activate" => subscription::activate_subscription_route, admin by(web);
     /// 在本机解绑（删掉本机存的设备令牌）
-    DELETE "/api/v1/subscription" => subscription::delete_subscription_route, admin by(none);
+    DELETE "/api/v1/subscription" => subscription::delete_subscription_route, admin by(web);
 }
