@@ -12,6 +12,17 @@
 
 ---
 
+## 手写笔迹存书库（feat/reader-ink）
+
+2026-12-25，只增不改：`GET /documents/:document_id/ink`、`POST /documents/:document_id/ink/changes`，契约 `reader-ink.v1`
+（`@retainpdf/contracts/reader-ink`），接口说明 [阅读页手写笔迹](../../api/13-书库/08-阅读页手写笔迹.md)。**不接也不受影响**，笔迹照旧存在浏览器里。要接的话：
+
+- `frontend/packages/reader/src/hooks/use-reader-ink.ts`：旧写法是 `load` / `save` 整本读写 `localStorage`；新写法是打开书时按 `next_cursor` 取完，
+  画、擦、撤销排成一条队，一批一批送 `ink/changes`，上一批回来再送下一批，失败整批重发。取没取完只看 `next_cursor`（笔数、点数都会断开）。
+- 浏览器里旧的笔迹搬一次：`translated` 的 `translation_version_id` 送 `null`，`compare` 的留在浏览器里。
+- 接的时候在契约两份里给两个端点加 `client_name`，和生成的客户端一起合；登记表 `backend/api/src/app/router/documents.rs` 里这两条的 `by(none)` 改成
+  `by(web)` 由后端改，说一声就行。
+
 ## 笔记、高亮、对话、记忆进多设备同步（feat/sync-notes-and-ask）
 
 2026-12-24。接口的请求、返回都没改，**不改也能用**。开着同步时后台随时可能改这些内容，前端可以做：

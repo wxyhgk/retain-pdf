@@ -868,7 +868,9 @@ fn edits_from_another_device_keep_this_devices_translation_versions() {
     b.conn()
         .execute_batch(&format!(
             "INSERT INTO translation_versions(version_id, document_id, created_at) VALUES('tv-b', '{DOC}', 't');
-             UPDATE item_files SET chosen_version_id = 'tv-b' WHERE file_id = '{DOC}';"
+             UPDATE item_files SET chosen_version_id = 'tv-b' WHERE file_id = '{DOC}';
+             INSERT INTO reader_ink_strokes(document_id, stroke_id, page, pane, translation_version_id, tool, color, width, points_json, drawn_at)
+             VALUES('{DOC}', 's1', 1, 'translated', 'tv-b', 'pen', 'danger', 0.0035, '[[0.1,0.2]]', 1);"
         ))
         .unwrap();
     assert_eq!(b.sync().exported, 0, "选哪份译文只在本机，不发");
@@ -881,6 +883,9 @@ fn edits_from_another_device_keep_this_devices_translation_versions() {
     assert_eq!(b.text("SELECT reading_status FROM library_documents WHERE document_id = ?1", DOC).as_deref(), Some("reading"));
     assert_eq!(b.count("SELECT COUNT(*) FROM translation_versions"), 1);
     assert_eq!(b.text("SELECT chosen_version_id FROM item_files WHERE file_id = ?1", DOC).as_deref(), Some("tv-b"));
+    // 手写笔迹也只在本机：别处改了书，这台上画的和它记着的译文版本都还在
+    assert_eq!(b.text("SELECT translation_version_id FROM reader_ink_strokes WHERE document_id = ?1", DOC).as_deref(), Some("tv-b"));
+    assert_eq!(a.count("SELECT COUNT(*) FROM reader_ink_strokes"), 0);
     fs::remove_dir_all(base).unwrap();
 }
 

@@ -462,7 +462,10 @@ fn sample(schema: &Value, contract: &Value) -> Value {
         "integer" => json!(schema.get("minimum").and_then(Value::as_i64).unwrap_or(1).max(1)),
         "number" => json!(0.5),
         "boolean" => json!(true),
-        "array" => json!([sample(&schema["items"], contract)]),
+        "array" => {
+            let count = schema.get("minItems").and_then(Value::as_u64).unwrap_or(1).max(1);
+            (0..count).map(|_| sample(&schema["items"], contract)).collect()
+        }
         "object" => Value::Object(
             schema["properties"]
                 .as_object()

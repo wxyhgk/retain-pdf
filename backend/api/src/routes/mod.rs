@@ -23,6 +23,7 @@ pub mod jobs;
 pub mod library_data;
 pub mod metrics;
 pub mod highlights;
+pub mod ink;
 pub mod notes;
 pub mod model_requests;
 pub mod providers;
