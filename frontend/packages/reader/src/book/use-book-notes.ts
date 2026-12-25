@@ -1,5 +1,5 @@
 // 「书本」上的便签和手势、存库之间的那一段：哪一页贴着哪几张、点开、挪、贴一张新的（手势在 book-hand.ts，写字在 BookNotes.tsx）。
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import type { ReaderNoteAnchor } from "../contracts/ask.js";
 import type { ReaderBookNotes } from "../extensions/types.js";
@@ -8,6 +8,28 @@ import type { HandNotes } from "./book-hand.js";
 import { isRich, isSheet, measureNote, noteAt, placeNotes, sheetAnchor, type PlacedNote } from "./book-notes.js";
 import type { BookStage } from "./book-stage.js";
 import type { BookHistory } from "./use-book-history.js";
+
+const STORE = "retainpdf.reader.notes-up.v1";
+/** 掀起来、放下要多久。 */
+const FLIP_MS = 260;
+
+/** 掀着的那几张，记在这台电脑上（只是眼前怎么摆，不进书库）。 */
+function loadUp(): Map<string, number> {
+  try {
+    const ids: unknown = JSON.parse(globalThis.localStorage?.getItem(STORE) ?? "[]");
+    return new Map(Array.isArray(ids) ? ids.map((id) => [String(id), 1]) : []);
+  } catch {
+    return new Map();
+  }
+}
+
+function saveUp(ids: string[]): void {
+  try {
+    globalThis.localStorage?.setItem(STORE, JSON.stringify(ids.slice(-500)));
+  } catch {
+    // 存不下就只在这次打开里有效。
+  }
+}
 
 type BookNotesOptions = {
   notes: ReaderBookNotes | null;
@@ -28,6 +50,34 @@ export function useBookNotes(options: BookNotesOptions) {
   const { ink, sheet, setSheet } = options;
   /** 正拖着的那张现在在哪。 */
   const moved = useRef<({ id: string; page: number; x: number; y: number }) | null>(null);
+
+  /** 掀起来的便签 → 现在掀了多少；flips 是正在动的。 */
+  const [up] = useState(loadUp);
+  const flips = useRef(new Map<string, number>());
+  const flip = useCallback((id: string, to: 0 | 1) => {
+    if ((up.get(id) ?? 0) === to) return;
+    cancelAnimationFrame(flips.current.get(id) ?? 0);
+    const from = up.get(id) ?? 0;
+    const start = performance.now();
+    const long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : FLIP_MS;
+    const step = () => {
+      const t = long ? Math.min(1, (performance.now() - start) / long) : 1;
+      const at = from + (to - from) * t * t * (3 - 2 * t);
+      if (at > 0) up.set(id, at);
+      else up.delete(id);
+      if (t < 1) flips.current.set(id, requestAnimationFrame(step));
+      else {
+        flips.current.delete(id);
+        saveUp([...up.keys()]);
+      }
+      live.current.refresh();
+    };
+    step();
+  }, [up]);
+  useEffect(() => () => { for (const frame of flips.current.values()) cancelAnimationFrame(frame); }, []);
+  // 批注面板里点了它、要改它：放下来给人看。
+  const wanted = options.notes?.pointed;
+  useEffect(() => { if (wanted) flip(wanted.id, 0); }, [wanted, flip]);
 
   // 手里只拿一样：拿了便签，笔放回去；拿了笔，便签放回去。
   const tool = ink?.tool ?? null;
@@ -77,9 +127,10 @@ export function useBookNotes(options: BookNotesOptions) {
       measure: measureNote,
       hidden: open?.editing ? open.id : null,
       moved: moved.current,
+      up: (id) => up.get(id) ?? 0,
       pointed: notes.pointed && pointed(notes.pointed.serial) ? notes.pointed : null,
     });
-  }, []);
+  }, [up]);
 
   const hand = useMemo<Omit<HandNotes, "sheet">>(() => ({
     at: (spot) => noteAt(on(spot.page), spot.x, spot.y),
@@ -96,6 +147,7 @@ export function useBookNotes(options: BookNotesOptions) {
       const note = state?.notes.find((entry) => entry.id === id);
       if (note) state!.setOpen({ id, editing: isSheet(note) && !isRich(note.body) });
     },
+    flip: (id) => flip(id, up.get(id) ? 0 : 1),
     stick: (spot) => {
       const { notes, pane, setSheet } = live.current;
       setSheet(false);
@@ -121,7 +173,7 @@ export function useBookNotes(options: BookNotesOptions) {
       void go(after);
       history.push({ undo: () => go(before), redo: () => go(after) });
     },
-  }), [on]);
+  }), [on, flip, up]);
 
   /** 给手势的那一份；这里存不了笔记就没有。 */
   const forHand = useCallback((): HandNotes | null => (live.current.notes ? { ...hand, sheet: live.current.sheet } : null), [hand]);

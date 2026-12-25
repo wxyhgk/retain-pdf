@@ -6,12 +6,15 @@ import type { ReaderNote, ReaderNoteAnchor } from "../contracts/ask.js";
 
 /** 尺寸都按页宽的比例。 */
 export const NOTE = { wide: 0.25, font: 0.0195, line: 1.5, pad: 0.016, minLines: 3, maxLines: 8 };
+/** 右下角翘着的小角（点它掀起来）；掀开以后只剩粘着的这一条细边，底下的字都看得见（2026-12-25 用户：「最好可以掀开不遮挡书的文字」）。 */
+const CORNER = 0.03;
+const EDGE = 0.005;
 const TAB = { wide: 0.03, high: 0.034 };
 export const NOTE_FONT = 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 
 export type NoteBox = { x: number; y: number; w: number; h: number };
 /** 摆在一页上的一张；box 是这一页宽高的比例。 */
-export type PlacedNote = { id: string; kind: "sheet" | "tab"; lines: readonly string[]; box: NoteBox; lifted?: boolean; pointed?: number };
+export type PlacedNote = { id: string; kind: "sheet" | "tab"; lines: readonly string[]; box: NoteBox; lifted?: boolean; pointed?: number; /** 掀起来多少，0 贴平、1 全掀开。 */ up?: number; /** 翘着的小角。 */ corner?: NoteBox };
 
 /** 整张贴在书页上，还是只露一个头。 */
 export const isSheet = (note: Pick<ReaderNote, "source" | "anchor">): boolean => !note.source && !note.anchor.selectedText;
@@ -79,7 +82,7 @@ export function tabBox(point: { y: number } | null | undefined, aspect: number, 
 }
 
 /** 这一页上的便签，后面的压在前面的上面。hidden：正开着写的那张，由输入框代替；moved：正拖着的那张现在在哪。 */
-export function placeNotes({ notes, page, aspect, right, measure, hidden = null, moved = null, pointed = null }: {
+export function placeNotes({ notes, page, aspect, right, measure, hidden = null, moved = null, pointed = null, up = () => 0 }: {
   notes: readonly ReaderNote[];
   page: number;
   aspect: number;
@@ -88,6 +91,7 @@ export function placeNotes({ notes, page, aspect, right, measure, hidden = null,
   hidden?: string | null;
   moved?: { id: string; page: number; x: number; y: number } | null;
   pointed?: { id: string; serial: number } | null;
+  up?: (id: string) => number;
 }): PlacedNote[] {
   const placed: PlacedNote[] = [];
   for (const note of notes) {
@@ -99,18 +103,29 @@ export function placeNotes({ notes, page, aspect, right, measure, hidden = null,
       continue;
     }
     const lines = wrapNote(noteText(note.body), measure);
-    placed.push({ id: note.id, kind: "sheet", lines, box: sheetBox(lifted ? moved : note.anchor.point, lines.length, aspect), ...(lifted ? { lifted } : {}), ...mark });
+    const box = sheetBox(lifted ? moved : note.anchor.point, lines.length, aspect);
+    const raised = up(note.id);
+    const more = raised > 0
+      // 绕着上边翻起来，从上面看越来越扁。
+      ? { up: raised, box: { ...box, h: Math.max(EDGE / aspect, box.h * Math.cos((raised * Math.PI) / 2)) } }
+      : { box, corner: { x: box.x + box.w - CORNER, y: box.y + box.h - CORNER / aspect, w: CORNER, h: CORNER / aspect } };
+    placed.push({ id: note.id, kind: "sheet", lines, ...more, ...(lifted ? { lifted } : {}), ...mark });
   }
   // 拖着的那张在最上面。
   return placed.sort((a, b) => Number(a.lifted ?? false) - Number(b.lifted ?? false));
 }
 
-/** 点中了哪张；小头不好点，四周多算一点。 */
+/** 点中了哪张；小头、掀开的细边不好点，四周多算一点。 */
 export function noteAt(placed: readonly PlacedNote[], x: number, y: number): PlacedNote | null {
-  return [...placed].reverse().find(({ kind, box }) => {
-    const more = kind === "tab" ? 0.012 : 0;
+  return [...placed].reverse().find(({ kind, box, up }) => {
+    const more = kind === "tab" || up ? 0.012 : 0;
     return x >= box.x - more && x <= box.x + box.w + more && y >= box.y - more && y <= box.y + box.h + more;
   }) ?? null;
+}
+
+/** 点在翘着的小角上（往里多算一圈，手指才点得中）。 */
+export function onCorner({ corner }: PlacedNote, x: number, y: number): boolean {
+  return Boolean(corner && x >= corner.x - corner.w / 2 && y >= corner.y - corner.h / 2);
 }
 
 /** 新贴的一张钉在哪。 */

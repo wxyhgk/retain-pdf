@@ -89,6 +89,8 @@ export function paintMarks(ctx: CanvasRenderingContext2D, box: PaperBox, marks: 
 /** 一张便签（或露在页边的小头）；unit 是页宽多少像素。 */
 function paintNote(ctx: CanvasRenderingContext2D, note: PlacedNote, x: number, y: number, w: number, h: number, unit: number): void {
   const sheet = note.kind === "sheet";
+  const up = note.up ?? 0;
+  const cut = note.corner ? (note.corner.w / note.box.w) * w : 0;
   ctx.save();
   // 影子用中灰：太深的会被当成铅笔，颗粒感很重（folio/bookmats.js）。下边翘着一点，影子往下多一些。
   ctx.shadowColor = `rgba(150, 144, 134, ${note.lifted ? 0.95 : 0.8})`;
@@ -99,14 +101,49 @@ function paintNote(ctx: CanvasRenderingContext2D, note: PlacedNote, x: number, y
   fill.addColorStop(sheet ? 0.16 : 1, STICKY[1]);
   fill.addColorStop(1, STICKY[1]);
   ctx.fillStyle = fill;
-  ctx.fillRect(x, y, w, h);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h - cut);
+  ctx.lineTo(x + w - cut, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.fill();
   ctx.restore();
-  if (sheet) {
+  if (cut) {
+    // 翘起来的那个角：纸的背面折过来，压着一点影子。
+    const back = ctx.createLinearGradient(x + w - cut, y + h - cut, x + w - cut / 2, y + h - cut / 2);
+    back.addColorStop(0, "#d9b645");
+    back.addColorStop(1, "#fdf0b0");
+    ctx.beginPath();
+    ctx.moveTo(x + w, y + h - cut);
+    ctx.lineTo(x + w - cut, y + h);
+    ctx.lineTo(x + w - cut * 0.88, y + h - cut * 0.88);
+    ctx.fillStyle = back;
+    ctx.fill();
+  }
+  if (sheet && up >= 1) {
+    // 立着的纸，从上面只看得见一条边；压着的字透出来（book-stage 不盖它）。
+    ctx.fillStyle = "#e3c050";
+    ctx.fillRect(x, y, w, h);
+  } else if (sheet) {
     const size = NOTE.font * unit;
+    ctx.save();
+    ctx.translate(0, y);
+    ctx.scale(1, up ? Math.cos((up * Math.PI) / 2) : 1);
+    ctx.translate(0, -y);
     ctx.fillStyle = STICKY_INK;
     ctx.font = `${size}px ${NOTE_FONT}`;
     ctx.textBaseline = "middle";
     note.lines.forEach((line, i) => ctx.fillText(line, x + NOTE.pad * unit, y + NOTE.pad * unit + (i + 0.5) * size * NOTE.line));
+    ctx.restore();
+    if (up) {
+      // 掀的时候背着光，越往下越暗。
+      const shade = ctx.createLinearGradient(0, y, 0, y + h);
+      shade.addColorStop(0, "rgba(120, 88, 20, 0)");
+      shade.addColorStop(1, `rgba(120, 88, 20, ${0.4 * up})`);
+      ctx.fillStyle = shade;
+      ctx.fillRect(x, y, w, h);
+    }
   } else {
     // 小头上三道短线：里面有字。
     ctx.fillStyle = "rgba(43, 40, 34, 0.6)";

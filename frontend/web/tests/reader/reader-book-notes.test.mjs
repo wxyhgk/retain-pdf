@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
-import { NOTE, isRich, isSheet, noteAt, noteText, placeNotes, sheetAnchor, sheetBox, tabBox, wrapNote } from "../../../packages/reader/src/book/book-notes.ts";
+import { NOTE, isRich, isSheet, noteAt, onCorner, noteText, placeNotes, sheetAnchor, sheetBox, tabBox, wrapNote } from "../../../packages/reader/src/book/book-notes.ts";
 import { BookHand } from "../../../packages/reader/src/book/book-hand.ts";
 
 /** 中文一个字号宽，西文半个。 */
@@ -64,7 +64,7 @@ function handWith(over = {}, air = {}) {
   const notes = {
     sheet: false, leave: () => false,
     at: ({ x, y }) => (x >= 0.4 && x <= 0.6 && y >= 0.3 && y <= 0.4 ? placed : null),
-    open: (id) => did.push(["open", id]), stick: (spot) => did.push(["stick", spot]),
+    open: (id) => did.push(["open", id]), flip: (id) => did.push(["flip", id]), stick: (spot) => did.push(["stick", spot]),
     drag: (to) => did.push(["drag", to]), drop: () => did.push(["drop"]), ...over,
   };
   const stage = {
@@ -108,6 +108,23 @@ test("手势：拿着一张新的点哪贴哪；点便签是打开，拖是挪�
   away.hand.down(away.at("pointerdown", 90, 90));
   away.hand.up(away.at("pointerup", 90, 90));
   assert.deepEqual(away.did, []);
+});
+
+test("掀开：点翘着的角掀起来，只剩一条细边、不挡字；点细边放下，点别处还是打开", () => {
+  const place = (up) => placeNotes({ notes: [note("a")], page: 3, aspect: 1.4, right: true, measure, up: () => up })[0];
+  const flat = place(0);
+  assert.equal(onCorner(flat, flat.box.x + flat.box.w - 0.005, flat.box.y + flat.box.h - 0.005), true);
+  assert.equal(onCorner(flat, flat.box.x + flat.box.w / 2, flat.box.y + flat.box.h / 2), false);
+  const open = place(1);
+  assert.ok(open.box.h * 1.4 < 0.01 && open.box.y === flat.box.y && !open.corner);
+  assert.equal(noteAt([open], 0.5, flat.box.y + flat.box.h / 2), null, "底下的字能选");
+  assert.equal(noteAt([open], 0.5, open.box.y + 0.01).id, "a", "细边四周也算");
+  for (const [placed, x, y, did] of [[flat, flat.corner.x + 0.01, flat.corner.y + 0.01, "flip"], [flat, 0.45, 0.32, "open"], [open, 0.5, open.box.y, "flip"]]) {
+    const press = handWith({ at: () => placed });
+    press.hand.down(press.at("pointerdown", x * 100, y * 100));
+    press.hand.up(press.at("pointerup", x * 100, y * 100));
+    assert.deepEqual(press.did, [[did, "a"]]);
+  }
 });
 
 test("手里拿着便签：页角不翘；翘着也照样贴；有一页正翻着时点了不再翻一页", () => {

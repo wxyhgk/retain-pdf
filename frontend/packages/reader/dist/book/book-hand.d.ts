@@ -1,5 +1,5 @@
 import { type InkStroke, type ReaderInk } from "../hooks/use-reader-ink.js";
-import type { PlacedNote } from "./book-notes.js";
+import { type PlacedNote } from "./book-notes.js";
 import type { ReaderBookMarker } from "../extensions/types.js";
 import type { BookStage } from "./book-stage.js";
 import { type BookText } from "./book-text.js";
@@ -28,6 +28,8 @@ export type HandNotes = {
     /** 有一张开着：收起来，返回 true。 */
     leave: () => boolean;
     open: (id: string) => void;
+    /** 掀起来，或者放下。 */
+    flip: (id: string) => void;
     stick: (spot: PageSpot) => void;
     drag: (to: ({
         id: string;

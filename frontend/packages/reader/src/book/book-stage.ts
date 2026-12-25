@@ -634,7 +634,8 @@ export class BookStage {
     layer.tex.needsUpdate = true;
     // 便签盖住字的那几块：页的比例换成整张纸的。拖着的那张先算（多了只盖得住前面几张）。
     const covered = layer.lids.length > 0;
-    layer.lids = [...(marks.notes ?? [])].reverse().map(({ box: at }) => [box.x + at.x * box.w, box.y + at.y * box.h, box.x + (at.x + at.w) * box.w, box.y + (at.y + at.h) * box.h]);
+    // 全掀开的只剩一条细边，压着的字照样透出来。
+    layer.lids = (marks.notes ?? []).filter(({ up = 0 }) => up < 1).reverse().map(({ box: at }) => [box.x + at.x * box.w, box.y + at.y * box.h, box.x + (at.x + at.w) * box.w, box.y + (at.y + at.h) * box.h]);
     if (fresh || covered || layer.lids.length) this.reassign(n);
     this.invalidate();
   }

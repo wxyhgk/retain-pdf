@@ -1,11 +1,11 @@
 // 「书本」上的手：同一下按住拖动，是翻页、选字，还是写字，在这里分。翻页、缩放、移动交给 folio/gestures.js，照旧。
 // - 鼠标：在字上按下拖是选字；空白处、页边拖是翻页；单击照旧翻页，点在高亮上出它的浮条（highlights 扩展听 click）。
 // - 手指：划是翻页；按住一个词不动就选上它，接着拖选更多，两头的把手也能拖。
-// - 便签：点开，按住能挪；手里拿着一张新的，点哪里贴在哪里。
+// - 便签：点开，点翘着的角掀起来、点剩下的细边放下，按住能挪；手里拿着一张新的，点哪里贴在哪里。
 // - 拿着笔：在书页上拖是写；荧光笔从字上起笔就顺着字走，松手是一条高亮；从空白处起笔是随手画。书页外面照旧能翻页。
 import { INK_WIDTH, appendPoint, strokesHitByEraser, type InkStroke, type ReaderInk } from "../hooks/use-reader-ink.js";
 import type { ReaderHighlight } from "../contracts/highlights.js";
-import type { PlacedNote } from "./book-notes.js";
+import { onCorner, type PlacedNote } from "./book-notes.js";
 import type { ReaderBookMarker } from "../extensions/types.js";
 import type { BookStage } from "./book-stage.js";
 import { before, type BookText, type Caret } from "./book-text.js";
@@ -27,7 +27,7 @@ type PageSpot = { page: number; x: number; y: number };
 
 type Doing =
   | { kind: "stick"; id: number }
-  | { kind: "note"; id: number; note: PlacedNote; grab: [number, number]; moved: boolean }
+  | { kind: "note"; id: number; note: PlacedNote; flip: boolean; grab: [number, number]; moved: boolean }
   /** 这一下什么也不做（只是把开着的便签收起来）。 */
   | { kind: "idle"; id: number }
   | { kind: "maybe"; id: number; down: HandEvent; timer?: ReturnType<typeof setTimeout>; quiet: boolean; page: number; from: Caret }
@@ -43,6 +43,8 @@ export type HandNotes = {
   /** 有一张开着：收起来，返回 true。 */
   leave: () => boolean;
   open: (id: string) => void;
+  /** 掀起来，或者放下。 */
+  flip: (id: string) => void;
   stick: (spot: PageSpot) => void;
   drag: (to: ({ id: string } & PageSpot) | null) => void;
   drop: () => void;
@@ -104,7 +106,7 @@ export class BookHand {
     if (spot && note) {
       clearSelection();
       // 抓着的地方离便签上边的正中多远：挪的时候不跳。
-      this.doing = { kind: "note", id, note, grab: [spot.x - note.box.x - note.box.w / 2, spot.y - note.box.y], moved: false };
+      this.doing = { kind: "note", id, note, flip: Boolean(note.up) || onCorner(note, spot.x, spot.y), grab: [spot.x - note.box.x - note.box.w / 2, spot.y - note.box.y], moved: false };
       return;
     }
     if (spot && tool && ink) {
@@ -214,7 +216,7 @@ export class BookHand {
       if (doing.kind === "note" && doing.moved) {
         if (cancelled) notes?.drag(null);
         else notes?.drop();
-      } else if (doing.kind === "note" && !cancelled) notes?.open(doing.note.id);
+      } else if (doing.kind === "note" && !cancelled) notes?.[doing.flip ? "flip" : "open"](doing.note.id);
       const at = doing.kind === "stick" && !cancelled ? this.stage.spotAt(event.clientX, event.clientY) : null;
       if (at) notes?.stick(at);
       return;

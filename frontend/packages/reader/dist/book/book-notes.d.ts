@@ -22,7 +22,9 @@ export type PlacedNote = {
     lines: readonly string[];
     box: NoteBox;
     lifted?: boolean;
-    pointed?: number;
+    pointed?: number; /** 掀起来多少，0 贴平、1 全掀开。 */
+    up?: number; /** 翘着的小角。 */
+    corner?: NoteBox;
 };
 /** 整张贴在书页上，还是只露一个头。 */
 export declare const isSheet: (note: Pick<ReaderNote, "source" | "anchor">) => boolean;
@@ -42,7 +44,7 @@ export declare function tabBox(point: {
     y: number;
 } | null | undefined, aspect: number, right: boolean): NoteBox;
 /** 这一页上的便签，后面的压在前面的上面。hidden：正开着写的那张，由输入框代替；moved：正拖着的那张现在在哪。 */
-export declare function placeNotes({ notes, page, aspect, right, measure, hidden, moved, pointed }: {
+export declare function placeNotes({ notes, page, aspect, right, measure, hidden, moved, pointed, up }: {
     notes: readonly ReaderNote[];
     page: number;
     aspect: number;
@@ -59,9 +61,12 @@ export declare function placeNotes({ notes, page, aspect, right, measure, hidden
         id: string;
         serial: number;
     } | null;
+    up?: (id: string) => number;
 }): PlacedNote[];
-/** 点中了哪张；小头不好点，四周多算一点。 */
+/** 点中了哪张；小头、掀开的细边不好点，四周多算一点。 */
 export declare function noteAt(placed: readonly PlacedNote[], x: number, y: number): PlacedNote | null;
+/** 点在翘着的小角上（往里多算一圈，手指才点得中）。 */
+export declare function onCorner({ corner }: PlacedNote, x: number, y: number): boolean;
 /** 新贴的一张钉在哪。 */
 export declare function sheetAnchor(at: {
     page: number;
