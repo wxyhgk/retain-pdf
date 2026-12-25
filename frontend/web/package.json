@@ -58,6 +58,7 @@
     "@retainpdf/contracts": "0.1.0",
     "@retainpdf/domain": "0.1.0",
     "@retainpdf/icons": "0.1.0",
+    "@retainpdf/quiz": "0.1.0",
     "@retainpdf/reader": "0.1.0",
     "@retainpdf/ui": "0.1.0",
     "class-variance-authority": "^0.7.1",

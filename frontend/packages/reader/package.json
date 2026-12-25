@@ -65,6 +65,7 @@
     "@retainpdf/ask": "0.1.0",
     "@retainpdf/domain": "0.1.0",
     "@retainpdf/icons": "0.1.0",
+    "@retainpdf/quiz": "0.1.0",
     "@retainpdf/ui": "0.1.0",
     "marked": "^18.0.6",
     "mathjax-full": "^3.2.1",

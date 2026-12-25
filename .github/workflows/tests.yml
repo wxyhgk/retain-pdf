@@ -157,6 +157,11 @@ jobs:
           npm --prefix frontend/packages/icons run typecheck
           npm --prefix frontend/packages/icons run build
 
+      - name: Typecheck and build @retainpdf/quiz
+        run: |
+          npm --prefix frontend/packages/quiz run typecheck
+          npm --prefix frontend/packages/quiz run build
+
       - name: Build @retainpdf/ui
         run: npm --prefix frontend/packages/ui run build
 
