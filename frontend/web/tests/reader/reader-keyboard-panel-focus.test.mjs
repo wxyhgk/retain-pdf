@@ -16,6 +16,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 
 import { useReaderKeyboard } from "../../../../frontend/packages/reader/src/hooks/use-reader-keyboard.ts";
+import { useBookHistory } from "../../../../frontend/packages/reader/src/book/use-book-history.ts";
 import { installReaderDom } from "../helpers/dom.mjs";
 
 async function mountKeyboard() {
@@ -108,4 +109,29 @@ test("焦点在面板里：模式 / 缩放快捷键也不处理", async () => {
   } finally {
     env.restore();
   }
+});
+
+test("「书本」里的 ⌘Z：焦点在右边面板（白板）里时不撤书上的笔迹，事件照常传给面板", async () => {
+  installReaderDom();
+  document.body.innerHTML = '<div id="root"></div><aside class="reader-notes-panel"><div class="board" tabindex="0"></div></aside><div class="page"></div>';
+  const mount = document.getElementById("root");
+  const undone = [];
+  let history;
+  function Harness() {
+    history = useBookHistory(true, "book");
+    return null;
+  }
+  const root = createRoot(mount);
+  await act(async () => root.render(createElement(Harness)));
+  await act(async () => history.push({ undo: () => undone.push("笔迹"), redo: () => {} }));
+  const press = async (selector) => {
+    const event = new window.KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true, cancelable: true });
+    await act(async () => { document.querySelector(selector).dispatchEvent(event); await Promise.resolve(); });
+    return event.defaultPrevented;
+  };
+  assert.equal(await press(".board"), false);
+  assert.deepEqual(undone, []);
+  assert.equal(await press(".page"), true);
+  assert.deepEqual(undone, ["笔迹"]);
+  await act(async () => root.unmount());
 });

@@ -9,9 +9,10 @@ import type { AskAttachTool, AskContextOffer } from "@retainpdf/ask";
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
 import type { ReaderMenuContext, ReaderMenuItem } from "../extensions/types.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
-import { READER_PAGE_ATTR, READER_PANE_ATTR } from "../pdf/reader-dom-contract.js";
+import { READER_PAGE_ATTR } from "../pdf/reader-dom-contract.js";
 import type { RegionFraction, RegionPdfDocument } from "../pdf/RegionCanvas.js";
-import { FULL_PAGE, cropCanvasImage, regionImageName, renderRegionImage } from "../pdf/region-image.js";
+import { captureRegion } from "../pdf/capture-region.js";
+import { FULL_PAGE, regionImageName } from "../pdf/region-image.js";
 import { projectReaderRegion, resolveReaderRegionHighlight, type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import { isEditableReaderBlock } from "../shared/data/block-edit.js";
 import { buildAskAnchor, selectedPageText } from "./anchor.js";
@@ -177,22 +178,13 @@ export function useReaderAsk({
   // 以前窗口开着时在书页上选字，下一问就悄悄带上它（11-27 改成已带着一处时问「换成这段 / 再加一段」）。2026-11-28 用户：
   // 「取消开着 AI 时 selectionchange 自动偷塞出处」——选字只是选字；要问就点选字浮条上的「提问」、右键「问这段」或按 ?。
 
-  // 截图带进提问（2026-11-27）：输入框那一行「带上这一页」、右键「截一块问」。有这一栏的 pdf.js 文档就重新画（清楚），
-  // 没有就从屏幕上那张画布裁。
+  // 截图带进提问（2026-11-27）：输入框那一行「带上这一页」、右键「截一块问」。
   const docs = useRef(pdfDocuments);
   docs.current = pdfDocuments;
   const loadTranslated = useRef(loadTranslatedPdf);
   loadTranslated.current = loadTranslatedPdf;
   const capture = useCallback(async ({ page, pane, region, canvas }: { page: number; pane: "source" | "translated"; region: RegionFraction; canvas?: HTMLCanvasElement | null }) => {
-    const pdf = docs.current[pane] ?? (pane === "translated" ? await loadTranslated.current?.() ?? null : null);
-    let blob: Blob;
-    if (pdf) {
-      blob = await renderRegionImage(pdf, page, region);
-    } else {
-      const onScreen = canvas ?? document.querySelector<HTMLCanvasElement>(`[${READER_PANE_ATTR}="${pane}"] [${READER_PAGE_ATTR}="${page}"] canvas`);
-      if (!onScreen) throw new Error(`第 ${page} 页还没画出来，翻到那一页再试`);
-      blob = await cropCanvasImage(onScreen, region);
-    }
+    const blob = await captureRegion({ ...docs.current, loadTranslated: () => loadTranslated.current?.() ?? Promise.resolve(null) }, { page, pane, region, canvas });
     return new File([blob], regionImageName(page, region), { type: "image/png" });
   }, []);
   const [attachRequest, setAttachRequest] = useState<{ id: number; files: File[] } | null>(null);

@@ -12,3 +12,7 @@
 
 2026-11-25 之后：用户决定先把阅读页本身做好，白板以后再接（可能交给别的 AI 做）。「学习」页签、阅读器的第二栏口子、学习区原型都删了，
 见 [阅读页第二栏（已删除）](../../../core/frontend/reader-side-pane.md)；白板包 `@retainpdf/whiteboard` 和演示页 `whiteboard.html` 留着。
+
+2026-12-25：白板接回阅读页，做成右边停靠的一个面板（不是浮窗），画布换成 Excalidraw，原来自己写的无限白板（`Board`）删了；
+讲解脚本的格式、校验、排版照旧，选一段字「在白板上讲」由 AI 出脚本。用法见
+[使用说明](../../../../frontend/web/guide/reader.md)，代码见 [@retainpdf/whiteboard](../../../../frontend/packages/whiteboard/README.md)。

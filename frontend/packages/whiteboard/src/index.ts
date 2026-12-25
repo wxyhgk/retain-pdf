@@ -1,5 +1,5 @@
 // @retainpdf/whiteboard —— 学习系统的白板讲解板（docs/ops/planning/learning-system/20261125-白板讲解板.md）。
-// 只渲染讲解脚本，不认识阅读器、不认识后端。
+// 讲解脚本的格式、校验、排版、播放器和写公式的框；阅读页的白板（连 Excalidraw）是另一个入口 @retainpdf/whiteboard/reading。
 
 export type {
   ArrowOp,
@@ -48,27 +48,4 @@ export {
   type LatexCommand,
   type LatexEdit,
 } from "./math/latex-assist.js";
-export { findMath, mathAtCaret, renderMathMarkdown, type MathSegment } from "./markdown/math-markdown.js";
-export {
-  BOARD_ZOOM,
-  NOTE_WIDTH,
-  addNote,
-  bringToFront,
-  clampZoom,
-  emptyBoard,
-  fitView,
-  panBy,
-  parseBoard,
-  removeItem,
-  screenToWorld,
-  updateItem,
-  zoomAt,
-  type BoardDoc,
-  type BoardItem,
-  type BoardNote,
-  type BoardView,
-} from "./board/board-state.js";
-export { applyTextEdit, planBackspace, planBrace, planDollar, planTab, type TextEdit } from "./board/math-typing.js";
-export { MathMarkdownEditor, type MathMarkdownEditorProps } from "./board/MathMarkdownEditor.js";
-export { Board, type BoardProps } from "./board/Board.js";
-export { loadBoard, saveBoard, useBoardStorage } from "./board/storage.js";
+export { FormulaEditor, type FormulaEditorProps } from "./formula/FormulaEditor.js";

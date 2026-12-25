@@ -1,44 +1,49 @@
 # @retainpdf/whiteboard
 
-两样东西：**无限白板**（`Board`，自己写字、放卡片，公式用 Markdown 的 `$…$`）和**讲解脚本播放器**（`Whiteboard`，AI 一步步写的讲解）。
+两个入口，分开加载：
 
-学习系统的白板讲解板：Teaching Agent 写一份 JSON 讲解脚本，白板一步一步画出来。设计见
+| 入口 | 是什么 | 谁在用 |
+| --- | --- | --- |
+| `@retainpdf/whiteboard/reading` | 阅读页的白板 `ReadingBoard`：Excalidraw 包一层，连存盘、公式框、讲解播放 | 阅读器 `packages/reader/src/whiteboard/`（按需加载） |
+| `@retainpdf/whiteboard` | 讲解脚本播放器 `Whiteboard`：不带 Excalidraw，写死的脚本逐帧画 | 演示页 `frontend/web/whiteboard.html` |
+
+两边共用讲解脚本的格式、校验、排版和 MathJax。脚本的设计见
 [白板讲解板](../../../docs/ops/planning/learning-system/20261125-白板讲解板.md)。
 
-```tsx
-import { Whiteboard } from "@retainpdf/whiteboard";
-import "@retainpdf/whiteboard/styles.css";
+## 目录
 
-<Whiteboard script={scriptFromModel} />
-```
-
-- `src/script/`：脚本格式（`types.ts`）和校验（`validate.ts`，写错的指令变成「跳过」，不抛错）。
+- `src/script/`：脚本格式（`types.ts`）、校验（`validate.ts`，写错的指令变成「跳过」，不抛错）、
+  让 AI 写脚本的提示词和从回答里取脚本（`lesson.ts`，会修模型少写一道反斜杠的 LaTeX）。
 - `src/layout/`：自动排版，位置对整份脚本一次算定；文字按字符估宽，公式尺寸由 MathJax 给。
-- `src/render/frame.ts`：`frameAt(脚本, 排版, 第几步, 过了多少毫秒)` 纯函数，给出这一帧画什么。
-- `src/math/engine.ts`：TeX → SVG（mathjax-full，按需加载；去掉链接和事件属性）。
-- `src/react/`：`BoardSvg` 画一帧，`Whiteboard` 管播放（上一步、下一步、自动播放、重播；← → 空格 R）。
+- `src/math/engine.ts`：TeX → SVG（mathjax-full，按需加载；去掉链接和事件属性）；`latex-assist.ts` 是命令补全。
+- `src/formula/`：公式输入框。框里就是一条 TeX，不带 `$`；正在打命令（`\fra`）或写错时预览留着上一次画对的。
+- `src/render/`、`src/react/`：旧播放器的逐帧纯函数和 SVG。
+- `src/reading/`：阅读页的白板。
 
-颜色只用皮肤变量（`--ink`、`--paper`、`--accent`、`--ok`、`--danger`…），见 `styles/whiteboard.css`。
-
-## 无限白板（`src/board/`）
+## 阅读页的白板（`src/reading/`）
 
 ```tsx
-import { Board, useBoardStorage } from "@retainpdf/whiteboard";
+const { ReadingBoard } = await import("@retainpdf/whiteboard/reading");
 
-const [doc, setDoc] = useBoardStorage("retainpdf:board:<书>:v1");
-<Board doc={doc} onChange={setDoc} />
+<ReadingBoard handle={ref} theme="light" initial={doc} onReady onLeave onOpenSource onReplay onFind onChange onExport crop notice />
 ```
 
-- 拖空白处移动、⌘/Ctrl + 滚轮（触控板捏合）以鼠标为中心缩放、滚轮 / 两指滑动平移；双击空白处放一张卡片、双击卡片改字；
-  选中后 Delete 删、回车改、⌘/Ctrl+Z 撤销。
-- 卡片里直接写 **Markdown**，公式 `$…$`（行内）、`$$…$$`（单独一块），也认 `\(…\)`、`\[…\]`（`src/markdown/math-markdown.ts`）。
-  渲染时 Markdown 里的原始 HTML 转义成文字，链接只认 http(s)/mailto，不加载外部图片。
-- 公式好打（`MathMarkdownEditor`、`board/math-typing.ts`）：
-  - `$` 自带收尾；在空的 `$|$` 里再打一个 `$` 变单独一块；选着字打 `$` 就包起来；
-  - 光标在公式里时，公式在光标上方实时画出来；写错时留着上一次画对的，停手一秒才说错在哪；
-  - `\fr` 出补全菜单（带画出来的样子），回车 / Tab 填成 `\frac{|}{}`；`{` 自带 `}`；空 `{}` 退格一起删；
-    Tab 跳进下一个 `{}`，没有了就跳出这一层 `{}`，再按跳出公式。
-  - 补全、括号这几样搬自用户自己的 notes-studio（`src/math/latex-assist.ts`）。
-- 公式用 MathJax（已经加载后同步排，`math/engine.ts` 的 `mathHtmlNow`）；存档 `board-state.ts` 的 `BoardDoc`（版本 1，坏数据当空白板）。
-- 演示页 `frontend/web/whiteboard.html`（默认就是白板；`?mode=script` 是讲解脚本）。
+- 它不认识阅读页，也不管存哪儿。往上放东西用 `BoardHandle`（`insertQuote`、`insertFormula`、`insertImage`、`playLesson`、`exportPng`、`snapshot`、`merge`）。
+- 存盘走端口 `BoardStore`（`load`、`save`、`revision`），现在是本机 IndexedDB（库 `retainpdf-board`：`boards` 一本书一行，`images` 截图单独存）。
+  要换成后端，另写一份 `BoardStore`，在 `ReaderWhiteboardPanel.tsx` 里换掉 `createIndexedDbBoardStore()`。
+  `createBoardSaver` 管停手再存、没存上留着、两个窗口都改过时合起来（`mergeBoards`：宁可多，不丢）。
+- 公式图不存，只存 TeX（元素的 `customData`），打开时重排。
+- 讲解：`compileLesson` 把脚本变成普通的板上元素，`playStep` 一步一步放，每步在撤销里是一笔。
 
+## 换 Excalidraw 的版本
+
+锁在 0.18.1。下面几处靠着它没公开的样子，换版本要逐条看：
+
+- `web/scripts/whiteboard-bundle.mjs`：去掉自带字体、裁字体的 wasm、别的语言包、Mermaid，把字体兜底地址 esm.sh 换成本站。
+  地址认不出来编译会报错；产物由 `web/tests/whiteboard/whiteboard-bundle.test.mjs` 看着。
+- `ReadingBoard.tsx`：撤销、重做代点它藏着的按钮（`data-testid` 是 `button-undo`、`button-redo`）；按键在它之前截住；挪了位置要叫 `refresh()`。
+- `styles/reading-board.css`：把它自带的界面整层藏掉（含窄屏的手机版界面）。
+- `script-player.ts` 的 `playStep`：`CaptureUpdateAction.NEVER` 的更新会并进撤销的底稿，最后一帧要先放回原样再记一笔。
+- `THIRD_PARTY_LICENSES.txt`：它的许可声明，编译时拷到 `web/dist/`。
+
+颜色只用皮肤变量（`--ink`、`--paper`、`--accent`…）；画布里的颜色在 `elements.ts` 的 `INKS`，深色主题由 Excalidraw 反色。

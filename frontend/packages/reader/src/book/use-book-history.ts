@@ -1,6 +1,8 @@
 // 「书本」里动过的笔的撤销、重做：写的、擦的、荧光笔划的高亮在一条线上，底栏那排笔旁边的两颗按钮和 ⌘Z / ⇧⌘Z 用。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { isReaderPanelTarget } from "../hooks/use-reader-keyboard.js";
+
 type Step = { undo: () => unknown; redo: () => unknown };
 export type BookHistory = { push: (step: Step) => void; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
 
@@ -36,6 +38,8 @@ export function useBookHistory(on: boolean, scope: string): BookHistory {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== "z") return;
       if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      // 焦点在右边的面板里（白板……）：⌘Z 是它自己的。
+      if (isReaderPanelTarget(event.target)) return;
       const stack = event.shiftKey ? undone : done;
       if (!stack.current.length) return;
       event.preventDefault();

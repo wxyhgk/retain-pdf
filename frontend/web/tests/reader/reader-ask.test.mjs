@@ -174,7 +174,9 @@ test("截图带进提问（11-27）：拖出的一块换成占这一页的比例
   const wiring = readFileSync(new URL("../../../packages/reader/src/ask/use-reader-ask.tsx", import.meta.url), "utf8");
   assert.match(wiring, /key: "crop",\n      label: "截一块问",/);
   assert.match(wiring, /label: "带上这一页",/);
-  assert.match(wiring, /blob = await renderRegionImage\(pdf, page, region\);/, "有 pdf.js 文档就重新画");
+  assert.match(wiring, /blob = await captureRegion\(\{ \.\.\.docs\.current, loadTranslated:/);
+  const capture = readFileSync(new URL("../../../packages/reader/src/pdf/capture-region.ts", import.meta.url), "utf8");
+  assert.match(capture, /if \(pdf\) return renderRegionImage\(pdf, page, region\);/, "有 pdf.js 文档就重新画");
   const extension = readFileSync(new URL("../../../packages/reader/src/ask/ReaderAskExtension.tsx", import.meta.url), "utf8");
   assert.match(extension, /takesPointer: cropping,/, "截图时占着指针");
 });

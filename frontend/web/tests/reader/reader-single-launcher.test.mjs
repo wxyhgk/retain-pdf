@@ -114,6 +114,7 @@ test("**只有一个**启动器：顶栏右段的面板按钮（2026-11-28 三�
 const PANEL_EXTENSIONS = [
   { file: "extensions/builtin/markdown.tsx", spec: "MARKDOWN_PANEL", panel: "ReaderMarkdownPanel" },
   { file: "extensions/builtin/annotations.tsx", spec: "ANNOTATIONS_PANEL", panel: "ReaderAnnotationsPanel" },
+  { file: "extensions/builtin/whiteboard.tsx", spec: "WHITEBOARD_PANEL", panel: "ReaderWhiteboardPanel" },
 ];
 
 test("每个面板的 tab 真的接到了那个面板上 —— 不是「tab 在、点了没东西」", async () => {

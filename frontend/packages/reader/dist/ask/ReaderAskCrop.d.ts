@@ -20,8 +20,9 @@ export declare function pageUnder(x: number, y: number, root?: Document): {
     readonly canvas: HTMLCanvasElement;
     readonly slot: Element;
 };
-export declare function ReaderAskCrop({ onDone, onCancel }: {
+export declare function ReaderAskCrop({ onDone, onCancel, then }: {
     onDone: (result: AskCropResult) => void;
-    onCancel: () => void;
+    onCancel: () => void; /** 松开以后怎么样（白板用它截图时是「放上白板」）。 */
+    then?: string;
 }): ReactElement;
 //# sourceMappingURL=ReaderAskCrop.d.ts.map

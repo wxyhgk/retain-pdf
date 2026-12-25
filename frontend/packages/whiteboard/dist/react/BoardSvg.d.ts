@@ -18,7 +18,5 @@ export declare function arrowEnds(from: Box, to: Box): {
     start: Point;
     end: Point;
 };
-/** 能级图里每条能级的纵向位置：能量越高越靠上；全一样时放中间。 */
-export declare function levelYs(energies: readonly number[], top: number, bottom: number): number[];
 export declare function BoardSvg({ frame, math, idPrefix, title }: Props): import("react").JSX.Element;
 export {};

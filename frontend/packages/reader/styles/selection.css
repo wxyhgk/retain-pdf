@@ -76,6 +76,13 @@
   color: var(--ink);
 }
 
+/* 手机上放不下六个带图标的：只写字（2026-12-25 加了考考我、白板以后）。 */
+@media (max-width: 480px) {
+  .reader-selection-action > svg {
+    display: none;
+  }
+}
+
 @media print {
   .reader-selection-paint,
   .reader-selection-bar {

@@ -18,7 +18,7 @@
 - [阅读页放大看一块](./reader-region-zoom.md) —— 悬停框「放大」、双击图片；这一块按高分辨率重画，对照时原文译文并排，← → 走同类的块
 - [阅读页悬停框的「改」「复制」放哪](./reader-hover-tools.md) —— 候选位置 + 碰撞检测，放框外不挡字，页边窄换图标版
 - [翻译编辑部可视化组件](./editorial-room.md) —— 翻译 agent 各角色分工的动画，editorial.v1 事件回放
-- [白板](../../../frontend/packages/whiteboard/README.md) —— 无限白板（卡片直接写 Markdown，公式好打）和讲解脚本播放器（模型写 JSON 讲解，一步步画）；演示页 `whiteboard.html`，还没接进阅读页，设计见 [学习系统](../../ops/planning/learning-system/README.md)
+- [白板](../../../frontend/packages/whiteboard/README.md) —— 阅读页右边的白板（Excalidraw 包一层，按需加载，存本机）和讲解脚本播放器（模型写 JSON 讲解，一步步画，演示页 `whiteboard.html`）；设计见 [学习系统](../../ops/planning/learning-system/README.md)
 - [历史前端优化记录](../../ops/reports/frontend-optimization-notes.md)
 - [React 迁移计划与审计](../../ops/planning/frontend-migration/)
 - [前端状态 Smoke 最新报告](../../ops/reports/frontend-status-smoke-latest.json)
@@ -33,7 +33,7 @@
 - `frontend/packages/icons/`（自己的图标，照 logo 的画法；约定见包里的 README）
 - `frontend/packages/quiz/`（题库和复习的规则：出题、校验、排期、认习题；文件分工见包里的 README）
 - `frontend/packages/ui/`
-- `frontend/packages/whiteboard/`（白板讲解板）
+- `frontend/packages/whiteboard/`（白板）
 
 桌面端同步：
 

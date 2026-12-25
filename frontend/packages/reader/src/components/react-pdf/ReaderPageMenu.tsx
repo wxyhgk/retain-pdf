@@ -2,7 +2,7 @@
 // 下面是扩展登记的几块（画笔的笔和颜色那一排）。2026-11-27 从画笔里拆出来（以前叫 ReaderInkMenu，画笔那一排写死在里面），
 // class 名照旧是 reader-ink-menu*（样式在 ink.css，没改名免得样式和测试一起动）。
 // 右键：书页区里出这个菜单；按住 Shift 再右键、输入框里、书页外照旧是浏览器自己的菜单；没有扩展往菜单里放东西也是浏览器的。
-import { Fragment, useEffect, useRef, type ReactElement } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderMenuSection } from "../../extensions/registry.js";
@@ -55,6 +55,13 @@ export function ReaderPageMenu({
       document.removeEventListener("keydown", onKey);
     };
   }, [menu, onClose]);
+  // 选着字时菜单项多，那一行比下面的笔宽：按真的宽度再往里收一次。
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const over = element.getBoundingClientRect().right - (globalThis.innerWidth - 8);
+    if (over > 0) element.style.left = `${Math.max(8, element.offsetLeft - over)}px`;
+  }, [menu]);
   if (!menu) return null;
   const width = 380;
   const left = Math.max(8, Math.min(menu.x, (globalThis.innerWidth || width) - width - 8));

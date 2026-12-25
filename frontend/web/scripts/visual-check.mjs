@@ -126,16 +126,6 @@ const STATES = [
     },
   },
   {
-    name: "whiteboard-board",
-    // 无限白板：三张示例卡片（Markdown + 公式），不读本机存档
-    page: "src/app/whiteboard/board-sample.ts",
-    url: "/whiteboard.html?board=sample",
-    run: async (page) => {
-      await page.waitForSelector(".wbb-card .wbm-math svg");
-      await page.waitForTimeout(300);
-    },
-  },
-  {
     name: "whiteboard-levels",
     page: "whiteboard.html",
     url: "/whiteboard.html?mode=script&script=koopmans&step=3&still=1",
