@@ -8,10 +8,11 @@ export type MarginSpace = { room: MarginRoom; side: "left" | "right"; /** 旁注
 
 /** 号码离书页多远加上自己多宽；展开着写至少要多宽、最多用多宽。 */
 const SLIM_FROM = 34;
-const WIDE_FROM = 250;
+const WIDE_FROM = 222;
 const WIDEST = 372;
-/** 离书页区的边留一点。 */
-const EDGE = 10;
+/** 离书页区的边留这么多，和右边两个角上的工具对齐（corners.css 的 --corner-right）；只放号码时留一点就够。 */
+const EDGE = 28;
+const SLIM_EDGE = 10;
 /** 书页区窄到这样算手机（和 line.css 的 reader-stage 一条线）。 */
 const PHONE = 600;
 
@@ -22,7 +23,7 @@ export function marginSpace(blank: number, side: "left" | "right" = "right"): Ma
   const width = Math.min(WIDEST, Math.floor(blank) - EDGE);
   if (width >= WIDE_FROM) return { room: "wide", side, width };
   // 退回书页里面的号码都靠右边，双页的左页也是。
-  return width >= SLIM_FROM ? { room: "slim", side, width: 0 } : { room: "none", side: "right", width: 0 };
+  return Math.floor(blank) - SLIM_EDGE >= SLIM_FROM ? { room: "slim", side, width: 0 } : { room: "none", side: "right", width: 0 };
 }
 
 /** 量这一页外面空着多宽。双页时左边那页写在左边，右边那页写在右边，和书一样都在外侧。 */
@@ -89,4 +90,25 @@ export function placeAroundSplit(boxes: readonly MarginBox[], { at, gap, open }:
     free = top + height;
   }
   return tops;
+}
+
+/** 一页的旁注排到了页底下面：从末一条往上让，别压着下一页的；一页都写不下就从页头起照旧往下排。 */
+export function keepOnPage(tops: Map<string, number>, boxes: readonly MarginBox[], page: number): Map<string, number> {
+  const total = boxes.reduce((sum, { height }) => sum + height, 0);
+  if (total > page) return tops;
+  const kept = new Map(tops);
+  let floor = page;
+  for (let index = boxes.length - 1; index >= 0; index -= 1) {
+    const { key, height } = boxes[index]!;
+    const top = Math.min(kept.get(key) ?? 0, floor - height);
+    kept.set(key, top);
+    floor = top;
+  }
+  return kept;
+}
+
+/** 从书页边上牵到号码的细线：这一条没挪过就是一截横线，让开了就先横、再竖、再横。x 是离书页右边的距离。 */
+export function wirePath(from: number, to: number, { start, lane, end }: { start: number; lane: number; end: number }): string {
+  const [y1, y2] = [Math.round(from) + 0.5, Math.round(to) + 0.5];
+  return Math.abs(y1 - y2) < 3 ? `M${start} ${y2}H${end}` : `M${start} ${y1}H${lane}V${y2}H${end}`;
 }

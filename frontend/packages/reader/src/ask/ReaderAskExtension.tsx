@@ -74,6 +74,15 @@ function ReaderAskExtension(): ReactElement | null {
       place: "bottom",
       pressed: cropping,
       onClick: toggleCrop,
+    }, {
+      key: "asked",
+      label: "问答",
+      title: "问答：问整本书、翻这本书以前的对话",
+      Icon: AskIcon,
+      place: "corner",
+      count: marks.length,
+      pressed: showing,
+      onClick: toggle,
     }],
     menuItems,
     margin: entries,
@@ -85,7 +94,7 @@ function ReaderAskExtension(): ReactElement | null {
     reserveRight,
     // 「截一块问」时占着书页上的指针：不出悬停框、不选字。
     takesPointer: cropping,
-  } : {}), [enabled, menuItems, entries, toggle, showing, reserveRight, cropping, toggleCrop, citationFlash]);
+  } : {}), [enabled, menuItems, entries, toggle, showing, reserveRight, cropping, toggleCrop, citationFlash, marks.length]);
   useReaderContribution(contribution);
   return <>{panel}{overlay}</>;
 }

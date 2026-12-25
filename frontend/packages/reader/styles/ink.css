@@ -1,5 +1,5 @@
 /* 画笔（InkLayer.tsx、ReaderInkPalette.tsx）：每页盖一张 SVG 画笔迹；画笔模式下它接住拖动、鼠标变十字。
- * 右键书页弹出的小菜单里有一排；底下那条线上立着的也是这套笔（line.css）。 */
+ * 右键书页弹出的小菜单里有一排；右下角（手机是底下那条线）立着的也是这套笔（corners.css、line.css）。 */
 
 .reader-ink-layer {
   position: absolute;

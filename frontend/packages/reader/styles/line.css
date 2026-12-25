@@ -1,7 +1,7 @@
-/* 书页区底下的一条线（ReaderLine.tsx，2026-12-25）：上下滚的书页只有它；「书本」开着时照旧是 chrome.css、side-rail.css、hud.css 那几颗胶囊。
- * 平时正中「10 / 34」和上面一小截短横线；展开时短横线拉成整条细线，下面一行按钮。没有胶囊、没有投影：底下垫一层书页区的底色，往上淡出，书页的字不和它混在一起。
+/* 手机（窄的书页区）底下的一条线（ReaderLine.tsx，2026-12-25），一直在：返回、当前看法、页码、画笔、「更多」。宽的时候工具在四个角上（corners.css），
+ * 「书本」开着时照旧是 chrome.css、side-rail.css、hud.css 那几颗胶囊。没有胶囊、没有投影：底下垫一层书页区的底色，往上淡出，书页的字不和它混在一起。
  * 拿起画笔（data-pens）线上立着那套笔；按住页码拖（data-ruler）换成尺子。只用墨色深浅，尺子上的书签是红的。
- * 线展开时高 48（触屏 52），加 8 正好是 --reader-float-bottom-room（react-pdf.css）。 */
+ * 按钮（.reader-keys）、看法、尺子、顶上那一小条，四个角用的也是这里的。 */
 .reader-line {
   --reader-line-side: clamp(12px, 3cqi, 44px);
   --reader-line-ground: var(--bg, var(--reader-page-bg));
@@ -26,21 +26,9 @@
   content: "";
 }
 
-/* —— 线 —— */
-.reader-line-rule {
-  position: absolute;
-  top: 0;
-  right: var(--reader-line-side);
-  left: var(--reader-line-side);
-  height: 1px;
-  background: color-mix(in srgb, var(--ink) 38%, transparent);
-  clip-path: inset(0 calc(50% - 13px));
-  transition: clip-path 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
 .reader-line-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   height: calc(var(--reader-bar-key, 28px) + 12px);
   padding-top: 4px;
@@ -53,65 +41,26 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.7cqi, 24px);
-  /* 不许挤扁：放不放得下由 use-bar-fit.ts 按真宽度算。 */
-  min-width: max-content;
-}
-
-.reader-line-start {
-  justify-self: start;
-  /* 图标在按钮正中：往外挪一点，图标和线头对齐。 */
-  margin-left: -5px;
-}
-
-.reader-line-end {
-  justify-self: end;
-  margin-right: -5px;
-}
-
-.reader-line-center {
   pointer-events: auto;
 }
 
+/* 两头的往两边排开。图标在按钮正中：往外挪一点，图标和边对齐。 */
 .reader-line-start,
-.reader-line-end {
-  opacity: 0;
-  transform: translateY(5px);
-  transition: opacity 160ms ease, transform 200ms ease;
-}
-
-/* 展开：data-open（鼠标到底下、键盘进来、刚打开，use-line-reveal.ts；笔在手里、手机上一直是），菜单开着、正在输页码。 */
-.reader-line[data-open="true"] :is(.reader-line-start, .reader-line-end),
-.reader-line:has(.reader-bar-tools-popup, .reader-bar-more-panel, .reader-react-shortcuts-panel, .reader-download-actions[open], .reader-react-hud-page-form) :is(.reader-line-start, .reader-line-end) {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-}
-
-.reader-line[data-open="true"]:not([data-fit="3"]) .reader-line-rule,
-.reader-line[data-pens] .reader-line-rule,
-.reader-line:not([data-fit="3"]):has(.reader-bar-tools-popup, .reader-bar-more-panel, .reader-react-shortcuts-panel, .reader-download-actions[open], .reader-react-hud-page-form) .reader-line-rule {
-  clip-path: inset(0);
-}
+.reader-line-end { justify-content: space-between; }
+.reader-line-start { margin-left: -5px; padding-right: 10cqi; }
+.reader-line-end { margin-right: -5px; padding-left: 10cqi; }
 
 /* —— 按钮：没有底，一个尺寸（触屏 40，layout.css） —— */
-.reader-line-group,
 .reader-line-views,
-.reader-line .reader-react-hud-group,
-.reader-line .reader-bar-tools {
+.reader-keys .reader-react-hud-group,
+.reader-keys .reader-bar-tools {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 4px;
 }
 
-.reader-line .reader-bar-more-panel :is(.reader-react-hud-group:not([aria-label="缩放"]), .reader-bar-tools) {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-}
-
-.reader-line .reader-line-row :is(.reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-close-home-btn, .reader-download-trigger) {
+.reader-keys :is(.reader-react-hud-btn, .reader-finder-toggle, .reader-bar-tool, .reader-panel-toggle, .reader-close-home-btn, .reader-download-trigger) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -124,14 +73,14 @@
   color: color-mix(in srgb, var(--ink) 82%, var(--muted));
 }
 
-.reader-line .reader-line-row .reader-react-hud-zoom-label {
+.reader-keys .reader-react-hud-zoom-label {
   width: auto;
   min-width: 40px;
   font-size: var(--ui-text-sm, 12px);
   font-weight: 500;
 }
 
-.reader-line svg {
+.reader-keys svg {
   flex: none;
 }
 
@@ -168,14 +117,14 @@
   cursor: default;
 }
 
-.reader-line .reader-bar-tools.is-compare .reader-bar-tool-compare {
+.reader-line-views .reader-bar-tools.is-compare .reader-bar-tool-compare {
   width: 20px;
   min-width: 20px;
   margin-left: -4px;
 }
 
 /* 页码：触屏上手指横着拖，别让浏览器拿去滚。 */
-.reader-line .reader-react-hud-page-btn {
+.reader-keys .reader-react-hud-page-btn {
   height: var(--reader-bar-key, 28px);
   font-size: var(--ui-text-md, 13px);
   font-weight: 600;
@@ -183,19 +132,18 @@
   user-select: none;
 }
 
-.reader-line .reader-react-hud-page-btn:hover:not(:disabled) {
+.reader-keys .reader-react-hud-page-btn:hover:not(:disabled) {
   background: transparent;
 }
 
-/* 放不下时下载、快捷键在「更多」里；说明照旧挂着（按 ? 打得开），只藏按钮。 */
-.reader-line[data-pens] .reader-react-shortcuts-btn,
-.reader-line:not([data-fit="0"]) .reader-react-shortcuts-btn {
+/* 快捷键在「更多」里；说明照旧挂着（按 ? 打得开），只藏按钮。 */
+.reader-line .reader-react-shortcuts-btn {
   display: none;
 }
 
-.reader-line[data-pens] .reader-line-end > .reader-line-group,
-.reader-line:not([data-fit="0"]) .reader-line-end > .reader-line-group {
-  margin-left: calc(-1 * clamp(10px, 1.7cqi, 24px));
+.reader-line .reader-react-hud-help {
+  position: absolute;
+  right: 0;
 }
 
 /* —— 弹出来的都往上；「更多」盖在左缘的章节书签（30）上 —— */
@@ -203,8 +151,7 @@
   z-index: 31;
 }
 
-.reader-line .reader-bar-tools .reader-bar-tools-popup,
-.reader-line .reader-line-end > .reader-line-group .reader-download-menu {
+.reader-line .reader-bar-tools .reader-bar-tools-popup {
   top: auto;
   right: 0;
   bottom: calc(100% + 14px);
@@ -250,36 +197,19 @@
   box-shadow: none;
 }
 
-/* 手机：分两列，一眼看完。 */
-.reader-line[data-fit="3"] .reader-bar-more-panel {
+/* 分两列，一眼看完。 */
+.reader-line .reader-bar-more-panel {
   display: grid;
   grid-template-columns: 1fr 1fr;
   width: min(340px, calc(100cqi - 24px));
 }
 
-.reader-line[data-fit="3"] .reader-bar-more-panel > :is(.reader-react-hud-group:not([aria-label="缩放"]), .reader-bar-tools) {
+.reader-line .reader-bar-more-panel > :is(.reader-react-hud-group:not([aria-label="缩放"]), .reader-bar-tools) {
   display: contents;
 }
 
-.reader-line[data-fit="3"] .reader-bar-more-panel .reader-react-hud-group[aria-label="缩放"] {
+.reader-line .reader-bar-more-panel .reader-react-hud-group[aria-label="缩放"] {
   grid-column: 1 / -1;
-}
-
-.reader-line[data-fit="3"] .reader-line-row {
-  grid-template-columns: 1fr auto 1fr;
-}
-
-.reader-line[data-fit="3"]:not([data-pens]) :is(.reader-line-start, .reader-line-end) {
-  justify-self: stretch;
-  justify-content: space-between;
-}
-
-.reader-line[data-fit="3"]:not([data-pens]) .reader-line-start {
-  padding-right: 10cqi;
-}
-
-.reader-line[data-fit="3"]:not([data-pens]) .reader-line-end {
-  padding-left: 10cqi;
 }
 
 /* —— 拿起画笔：笔立在线上，手里那支往上抽出来一截（ink.css） —— */
@@ -304,7 +234,7 @@
 }
 
 /* —— 尺子 —— */
-.reader-line[data-ruler] :is(.reader-line-row, .reader-line-rule, .reader-line-pens) {
+.reader-line[data-ruler] :is(.reader-line-row, .reader-line-pens) {
   opacity: 0;
 }
 
@@ -406,7 +336,7 @@
   position: absolute;
   top: 12px;
   left: 50%;
-  z-index: 29;
+  z-index: 31;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -447,12 +377,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reader-line-rule,
-  .reader-line-start,
-  .reader-line-end {
-    transition: none;
-  }
-
   .reader-line-pens {
     animation: none;
   }

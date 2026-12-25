@@ -2,7 +2,7 @@
 // - 打开面板的（place 不写或 "side"）——提问，后面跟着扩展带的面板（Markdown、批注、白板）；
 // - 在书页上动手的（"bottom"）——画笔（钢笔右下角一个当前笔色的小点）、截图；
 // - 「对照」后面（"compare"）——对比版本，只画一个 ▾。
-// 上下滚的书页都在底下那条线上（ReaderLine）；「书本」开着时前两组分在右缘竖条（ReaderSideRail）、底栏右边（ReaderZoomHud）。
+// 上下滚的书页在右下角（ReaderCorners）、手机在底下那条线上（ReaderLine）；「书本」开着时前两组分在右缘竖条（ReaderSideRail）、底栏右边（ReaderZoomHud）。
 // 只用图标、一个尺寸（@retainpdf/icons），名字在 aria-label 和悬停里（2026-11-28 用户）。
 // 带 popup 的点了弹出，点外面、Esc 收起。提问排第一（11-27 那 7 条意见里第 1 条是「入口太隐蔽」）。
 //
@@ -43,12 +43,15 @@ export function ReaderBarTools({
   without,
   only,
   off,
+  corner = false,
 }: {
   place: ReaderBarPlace;
   /** 开着哪个面板（右缘竖条的面板按钮按下）。 */
   active?: ReaderAssistantPanel | null;
   extensions?: readonly ReaderExtension[];
-  /** 这里不画的几颗（按钮的 key）：「书本」开着时画笔在中间那排，不放两份。 */
+  /** 四个角（ReaderCorners）：只在那里单独摆出来的几颗（荧光笔、橡皮）也画。 */
+  corner?: boolean;
+  /** 这里不画的几颗（按钮的 key、面板的 id）：「书本」开着时画笔在中间那排，不放两份。 */
   without?: readonly string[];
   /** 只画这几颗，也不画面板按钮：手机底栏上单独那颗「提问」。 */
   only?: readonly string[];
@@ -64,7 +67,7 @@ export function ReaderBarTools({
   const part = place === "compare" ? undefined : split?.part;
   const here = (key: string) => place !== "bottom" || !part || STAYS.includes(key) === (part === "bar");
   const itemsOf = (id: string): readonly ReaderToolbarItem[] =>
-    (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place && !without?.includes(item.key) && (!only || only.includes(item.key)) && here(item.key));
+    (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place && (corner || !item.corner) && !without?.includes(item.key) && (!only || only.includes(item.key)) && here(item.key));
   const close = () => setMenu(null);
   const opened = (() => {
     if (!menu) return null;
@@ -94,7 +97,7 @@ export function ReaderBarTools({
 
   const groups = extensions.map((extension) => {
     const items = itemsOf(extension.id);
-    const tabs = place === "side" && !only ? readerDockTabs([extension]) : [];
+    const tabs = place === "side" && !only ? readerDockTabs([extension]).filter(({ id }) => !without?.includes(id)) : [];
     if (!items.length && !tabs.length) return null;
     return (
       <Fragment key={extension.id}>

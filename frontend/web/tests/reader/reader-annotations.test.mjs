@@ -132,6 +132,27 @@ async function withPanel(run, { highlights = mockReaderHighlights, notes = mockR
 const rows = () => [...document.querySelectorAll(".reader-annotation")];
 const plain = { pane: "source", versionId: null, itemId: null, color: "yellow", rects: [{ x: 0.1, y: 0.3, w: 0.4, h: 0.02 }] };
 
+test("右上角「笔记」「考题」：打开同一个面板、各看各的；点开着的那个就收起，从别处打开是都看", async () => {
+  await withPanel(async (ui) => {
+    const view = () => document.querySelector(".reader-annotations-scroll").dataset.view;
+    let closed = 0;
+    const inPanel = { activePanel: "annotations", closePanel: () => { closed += 1; } };
+    await ui.act(async () => ui.state.toggleView("quiz"));
+    assert.equal(ui.opened, 1);
+    await ui.render(true, inPanel);
+    assert.equal(view(), "quiz");
+    assert.match(document.querySelector(".reader-annotations-empty").textContent, /还没有考题/);
+    assert.equal(document.querySelector(".reader-annotation-toolbar") === null, true);
+    await ui.act(async () => ui.state.toggleView("notes"));
+    assert.equal(view(), "notes");
+    assert.deepEqual([ui.opened, closed], [1, 0], "换着看不关面板");
+    await ui.act(async () => ui.state.toggleView("notes"));
+    assert.equal(closed, 1);
+    await ui.render(true, { activePanel: null });
+    assert.equal(view(), "all");
+  }, { documentId: "doc-view" });
+});
+
 test("给高亮写批注：Esc 就存下（不关面板），存成同一处的笔记；清空就是删掉，能撤销", async () => {
   const documentId = "ann-write";
   await mockReaderHighlights.create(documentId, { ...plain, page: 4, text: "离子电导率" });

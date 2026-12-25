@@ -2,8 +2,8 @@
 
 /* —— react-pdf engine (R1) —— */
 /* 壳层（2026-11-28）：根节点里只有中间工作区（.reader-workspace）一行。顶栏、底栏上午是实占的两行（54px、36px），
- * 下午起都浮在书页区上。2026-12-25 起上下滚的书页只有底下一条线（line.css）：栏内横向滚动条、出错提示往上让出
- * --reader-float-bottom-room（线展开 48 + 8），书页第一页上面只留 --reader-page-top-room。
+ * 下午起都浮在书页区上。2026-12-25 起上下滚的书页工具在四个角上（corners.css，书页从顶上那一行下面开始），手机是底下一条线（line.css）：
+ * 栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（48 + 8），书页第一页上面只留 --reader-page-top-room。
  * 「书本」开着时顶上照旧两颗胶囊（chrome.css）、底下三颗（hud.css），提示往下让出 --reader-float-bar-room。更早是全屏堆叠：顶栏、底栏浮在书页上，
  * 书页区用 --reader-stage-left / --reader-stage-right 算让谁，底栏和小球压着正文最后几行。
  * 提问窗贴右边时上下都不用让（src/app/shell-metrics.ts 的 READER_DOCK_INSETS 是 0）。 */
@@ -193,7 +193,7 @@
 }
 .reader-pane-scrollbar {
   position: absolute;
-  /* 让过底下那条线（line.css）。 */
+  /* 让过底下的按钮（corners.css、line.css）。 */
   bottom: var(--reader-float-bottom-room, 56px);
   height: 10px;
   border-radius: var(--ui-radius-pill, 999px);
@@ -531,7 +531,7 @@
 }
 
 .reader-react-pdf-page {
-  box-shadow: 0 8px 28px color-mix(in srgb, var(--shadow-color) 10%, transparent);
+  box-shadow: var(--reader-page-shadow, 0 8px 28px color-mix(in srgb, var(--shadow-color) 10%, transparent));
   background: var(--paper);
   border-radius: var(--reader-sheet-radius, 0);
 }
@@ -656,7 +656,7 @@
 .reader-react-error {
   position: absolute;
   left: 50%;
-  /* 让过底下那条线（line.css）。 */
+  /* 让过底下的按钮（corners.css、line.css）。 */
   bottom: calc(var(--reader-float-bottom-room, 56px) + 8px);
   z-index: 95;
   z-index: var(--z-dialog, 95);

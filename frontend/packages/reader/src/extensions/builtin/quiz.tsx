@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { buildMaterial, createIndexedDbStore, type Material } from "@retainpdf/quiz";
 import { QuizIcon } from "@retainpdf/icons";
 
-import { useReaderAnnotations } from "../../annotations/annotations-state.js";
+import { ANNOTATIONS_PANEL_ID, useReaderAnnotations } from "../../annotations/annotations-state.js";
 import { nearestRegion } from "../../ask/anchor.js";
 import { readPageSelection } from "../../components/react-pdf/ReaderSelectionLayer.js";
 import { readerSessionDataPort } from "../../external.js";
@@ -19,6 +19,7 @@ import type { QuizSession } from "../../quiz/QuizCard.js";
 import { quizMargin } from "../../quiz/QuizMargin.js";
 import { QuizMarks } from "../../quiz/QuizMarks.js";
 import { useQuizBook } from "../../quiz/use-quiz-book.js";
+import { useDueToday } from "../../quiz/use-due-today.js";
 import { useQuizSource } from "../../quiz/use-quiz-source.js";
 import { useReaderApi, useReaderContribution } from "../registry.js";
 import type { ReaderContribution, ReaderExtension, ReaderMenuContext, ReaderMenuItem } from "../types.js";
@@ -41,7 +42,7 @@ function hostPorts() {
 function QuizExtension(): ReactElement | null {
   const api = useReaderApi();
   const { documentId, resetKey, regions, metadata, visibleMode, closePanel } = api;
-  const { offerUndo, top, margin } = useReaderAnnotations();
+  const { offerUndo, top, margin, view, toggleView } = useReaderAnnotations();
   const ports = useMemo(hostPorts, []);
   const book = useQuizBook(ports.learning, documentId, offerUndo);
   const source = useQuizSource(api);
@@ -106,9 +107,21 @@ function QuizExtension(): ReactElement | null {
   const openDot = useCallback((dot: QuizDot) => open({ kind: "review", ids: dot.ids, material: null, spot: null }), [open]);
   const entries = useMemo(() => quizMargin({ dots, questions, open: margin.open, setOpen: margin.setOpen, onOpen: openDot }), [dots, questions, margin, openDot]);
   const { marks } = source;
+  const start = useCallback((ids: readonly string[]) => {
+    if (globalThis.matchMedia?.(COVERS_PAGE).matches) closePanel();
+    open({ kind: "review", ids, material: null, spot: null });
+  }, [open, closePanel]);
+  const due = useDueToday(questions, book.attempts);
+  const showing = api.activePanel === ANNOTATIONS_PANEL_ID && view === "quiz";
   const contribution = useMemo<ReaderContribution>(() => ({
     menuItems,
     margin: entries,
+    ...(hasLearning && documentId ? {
+      toolbarItems: [
+        { key: "quiz", label: "考题", title: "考题：这本书上出过的题、书里的习题", Icon: QuizIcon, place: "corner" as const, count: questions.length, pressed: showing, onClick: () => toggleView("quiz") },
+        ...(due.length ? [{ key: "review", label: "今天复习", title: `今天该复习的 ${due.length} 题，现在就做`, Icon: QuizIcon, place: "corner" as const, count: due.length, onClick: () => start(due) }] : []),
+      ],
+    } : {}),
     ...(marks.length ? {
       pageLayer: ({ page, pane, width, height, active }) => (active
         ? <QuizMarks marks={marks.filter((mark) => mark.page === page && mark.pane === pane)} width={width} height={height} />
@@ -117,13 +130,9 @@ function QuizExtension(): ReactElement | null {
     ...(marks.length ? {
       book: { paint: (page, pane) => marks.filter((mark) => mark.page === page && mark.pane === pane).map(({ rects }, index) => ({ kind: "highlight" as const, id: `quiz-${index}`, rects })) },
     } : {}),
-  }), [menuItems, marks, entries]);
+  }), [menuItems, marks, entries, hasLearning, documentId, questions.length, showing, toggleView, due, start]);
   useReaderContribution(contribution);
 
-  const start = useCallback((ids: readonly string[]) => {
-    if (globalThis.matchMedia?.(COVERS_PAGE).matches) closePanel();
-    open({ kind: "review", ids, material: null, spot: null });
-  }, [open, closePanel]);
   return (
     <Suspense fallback={null}>
       {session ? <QuizCard key={session.serial} session={session} book={book} port={ports.ask} source={source} onClose={close} /> : null}

@@ -1,4 +1,4 @@
-// 封面上烫的书名：书库里的那个（用户能改），翻开「书本」时问一次；没问到就用任务自带的。
+// 封面上烫的、目录上面写的书名：书库里的那个（用户能改），用到时问一次；没问到就用任务自带的。
 import { useEffect, useState } from "react";
 
 import { readerSessionDataPort } from "../external.js";
@@ -11,7 +11,7 @@ export function useBookTitle(on: boolean, documentId = "", jobTitle = ""): strin
     let stale = false;
     void Promise.resolve(readerSessionDataPort().fetchDocument?.(documentId))
       .then((doc) => { if (!stale) setFound({ documentId, title: `${doc?.title || ""}`.trim() }); })
-      .catch(() => {}); // 没问到：封面用任务的名字，不用告诉用户。
+      .catch(() => {}); // 没问到：用任务的名字，不用告诉用户。
     return () => { stale = true; };
   }, [on, documentId]);
   const own = found.documentId === documentId ? found.title : "";
