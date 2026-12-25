@@ -1,4 +1,4 @@
-// 目录（ReaderToc、左边的 ReaderContents、章节书签 ReaderChapterTabs、页码拖出来的尺子）用的数据：章 + 节两级。
+// 目录（ReaderToc、章节书签 ReaderChapterTabs）用的数据：章 + 节两级。
 // 来源两样：PDF 自带的书签（有就用它），没有就用 OCR 认出的标题（readerOutline）。这里都是纯函数，测试直接调。
 import { splitChapterTitle } from "./chapter-label.js";
 import type { ReaderOutlineEntry } from "./reader-find.js";

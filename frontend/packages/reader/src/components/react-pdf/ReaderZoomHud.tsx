@@ -1,12 +1,13 @@
-// 「书本」开着时的底栏：浮在书页区底下，左、中、右三颗胶囊（上下滚的书页 2026-12-25 起在四个角上，ReaderCorners；手机是一条线，ReaderLine）。
+// 底栏：浮在书页区底下，左、中、右三颗胶囊（2026-12-25 试过把工具放到四个角、手机收成一条线，用户看了又要回来）。
 // - 左：搜索（打开左栏）、给这一页加书签、改了译文还没排进 PDF 的提示（leftSlot）；
-// - 中：往前翻、页码（可点跳转）、往后翻、那排笔、双页 / 书本 / 深色、缩放 −/百分比/+；
-// - 右：书页工具（toolsSlot：截图）、快捷键（?）。
-// 一行放不下时（use-bar-fit.ts 量）双页、书本、深色、截图、快捷键收进右边的「更多」，手机竖着缩放也收进去（12-25）。
+// - 中：页码（可点跳转）、双页 / 书本 / 深色、缩放 −/百分比/+；「书本」开着时页码两边是往前、往后翻，后面立着那排笔；
+// - 右：书页工具（toolsSlot：画笔 ▾、截图）、快捷键（?）。
+// 一行放不下时（use-bar-fit.ts 量）双页、书本、深色、截图、快捷键收进右边的「更多」，手机竖着缩放也收进去；手机上没有章节书签，目录也在那里（12-25）。
 
 import { useRef, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { BAR_ICON, HelpIcon, NextIcon, PrevIcon } from "@retainpdf/icons";
+import { BAR_ICON, HelpIcon, NextIcon, OutlineIcon, PrevIcon } from "@retainpdf/icons";
+import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import type { ReaderZoomMode } from "../../pdf/reader-zoom.js";
 import { ReaderShortcutsHelp } from "./ReaderShortcutsHelp.js";
 import { ReaderBookmarkControl } from "./ReaderBookmarkControl.js";
@@ -15,6 +16,7 @@ import { ReaderBarItem, ReaderBarMore } from "./ReaderBarMore.js";
 import { ReaderBarPart } from "./ReaderBarTools.js";
 import { ReaderDisplayToggles, ReaderZoomKeys, type ReaderHudBook, type ReaderHudSpread } from "./ReaderDisplayTools.js";
 import { ReaderPageNumber } from "./ReaderPageNumber.js";
+import { useReaderChapters } from "./ReaderToc.js";
 import { useBarFit } from "./use-bar-fit.js";
 
 export type ReaderZoomHudProps = {
@@ -39,6 +41,8 @@ export type ReaderZoomHudProps = {
   askSlot?: ReactNode;
   /** 右边快捷键前面（阅读页：ReaderBarTools place="bottom"，截图）。 */
   toolsSlot?: ReactNode;
+  /** 「更多」里的「目录」：叫出书页区左缘的目录卡（ReaderToc）。 */
+  toc?: { open: boolean; bookmarks: readonly PdfOutlineNode[]; onToggle: () => void };
   /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
   spread?: ReaderHudSpread | null;
   /** 「书本」开关；开着时缩放按书算（100% 是整本刚好放下）。 */
@@ -46,6 +50,8 @@ export type ReaderZoomHudProps = {
 };
 
 export type { ReaderHudBook, ReaderHudSpread } from "./ReaderDisplayTools.js";
+
+const NO_BOOKMARKS: never[] = [];
 
 export function ReaderZoomHud(props: ReaderZoomHudProps) {
   const ctx = useReaderContext();
@@ -58,6 +64,8 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
   const bar = useRef<HTMLElement | null>(null);
   const help = useRef<HTMLDivElement | null>(null);
   const fit = useBarFit(bar, book ? "book" : "pages");
+
+  const noToc = !useReaderChapters(props.toc?.bookmarks ?? NO_BOOKMARKS).length;
 
   const zoomKeys = <ReaderZoomKeys mode={mode} userZoom={props.userZoom} onZoomChange={props.onZoomChange} book={props.book} />;
 
@@ -104,6 +112,11 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
             {(close) => (
               <>
                 {fit > 1 ? zoomKeys : null}
+                {props.toc ? (
+                  <ReaderBarItem name="目录" note={noToc ? "这本书没有目录" : undefined} className="reader-react-hud-btn" aria-label="目录" aria-pressed={props.toc.open} disabled={noToc} data-toc-key="" onClick={() => { props.toc?.onToggle(); close(); }}>
+                    <OutlineIcon {...BAR_ICON} aria-hidden />
+                  </ReaderBarItem>
+                ) : null}
                 <ReaderDisplayToggles spread={props.spread} book={props.book} close={close} />
                 <ReaderBarPart.Provider value={{ part: "more", close }}>{props.toolsSlot}</ReaderBarPart.Provider>
                 <ReaderBarItem name="快捷键" className="reader-react-hud-btn" onClick={() => { close(); help.current?.querySelector("button")?.click(); }}>

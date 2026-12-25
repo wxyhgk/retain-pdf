@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { Button } from "@retainpdf/ui";
 
 import { BAR_ICON, PrevIcon } from "@retainpdf/icons";
+import { useReaderContributions } from "../../extensions/registry.js";
 import { ReaderBarTools } from "./ReaderBarTools.js";
 import { ReaderDownloadActions } from "./ReaderDownloadActions.js";
 import { useReaderContext } from "./reader-context.js";
@@ -16,10 +17,15 @@ import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
 
 const LEAVE_MS = 300;
 
-export function ReaderSideRail({ active }: { active: ReaderAssistantPanel | null }): ReactElement {
+export function ReaderSideRail({ active, margins = false }: {
+  active: ReaderAssistantPanel | null;
+  /** 页边写不写旁注（对照、「书本」不写，margin/）：写着时竖条不盖号码。 */
+  margins?: boolean;
+}): ReactElement {
   const ctx = useReaderContext();
   const root = useRef<HTMLDivElement | null>(null);
-  const tight = useRailRoom(root, [ctx?.userZoom, ctx?.spread, ctx?.mountSource, ctx?.mountTranslated, ctx?.shellWidth, Boolean(ctx?.toggleDocDark)].join());
+  const written = useReaderContributions().some(({ contribution }) => contribution.margin?.length);
+  const tight = useRailRoom(root, [ctx?.userZoom, ctx?.spread, ctx?.mountSource, ctx?.mountTranslated, ctx?.shellWidth, Boolean(ctx?.toggleDocDark)].join(), margins && written);
   const [open, setOpen] = useState(false);
   const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const byTouch = useRef(false);

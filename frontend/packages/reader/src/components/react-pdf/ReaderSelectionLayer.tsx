@@ -29,9 +29,8 @@ const TEXT_LAYER = ".textLayer";
 /** 浮条离选区多远、多高（放不下上面就放下面）。 */
 const BAR_GAP = 8;
 const BAR_HEIGHT = 34;
-/** 浮条离书页区上边至少这么远；「书本」顶上浮着返回、页签那一条，要多让一些。底下让出那条线（react-pdf.css）。 */
-const TOP_ROOM = 16;
-const BOOK_TOP_ROOM = 56;
+/** 浮条离书页区上边、底边至少这么远：让出浮着的两条栏（react-pdf.css）。 */
+const TOP_ROOM = 56;
 const BOTTOM_ROOM = 56;
 /** 写在左边白边里：一行多高、离字多远、纸上至少要空多宽（整列都在纸上，不跨到书桌上去）。 */
 const ASIDE_ROW = 28;
@@ -245,7 +244,7 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
         at = { left: edge - origin.left, top: Math.min(Math.max(middle - tall / 2, TOP_ROOM), origin.height - tall - BOTTOM_ROOM) };
       } else {
         const width = barRef.current?.offsetWidth || 220;
-        at = { left: Math.min(Math.max(left, width / 2 + 8), origin.width - width / 2 - 8), top: above >= (surface ? BOOK_TOP_ROOM : TOP_ROOM) ? above : last.bottom - origin.top + BAR_GAP };
+        at = { left: Math.min(Math.max(left, width / 2 + 8), origin.width - width / 2 - 8), top: above >= TOP_ROOM ? above : last.bottom - origin.top + BAR_GAP };
       }
       if (current && current.text === picked.text && current.aside === aside && Math.abs(current.left - at.left) < 0.5 && Math.abs(current.top - at.top) < 0.5) return current;
       return { aside, ...at, text: picked.text, page: picked.page, pane: picked.pane, actions };

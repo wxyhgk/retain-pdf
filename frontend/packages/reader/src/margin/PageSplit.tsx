@@ -12,7 +12,7 @@ import { splitAt, textRows } from "./split-place.js";
 export const SPLIT_MS = 240;
 /** 号码那一行的字大约这么高：从它下面开始找缝。 */
 const LINE = 9;
-/** 裂开以后，上面的字至少留这么多、缝离底下那条线至少这么远。 */
+/** 裂开以后，上面的字至少留这么多、缝离底栏至少这么远。 */
 const KEEP_ABOVE = 96;
 const KEEP_BELOW = 84;
 

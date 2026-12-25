@@ -1,4 +1,4 @@
-/** 图标（2026-12-25 用户：lucide 那套细线图标 low，要照 logo 画）：都在 @retainpdf/icons，一个图形一个用途。
+/** 图标都在 @retainpdf/icons，一个图形一个用途（2026-12-25 照 logo 画过一套，用户又要回十二月初的细线图标：名字没变，图形换回 lucide）。
  * 起因：「对照」「双页」「对照 PDF」是同一个 Columns2，「Markdown」「批注」两个本子分不清。 */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -17,30 +17,35 @@ const sources = (dir) => readdirSync(new URL(`${dir}/src/`, PACKAGES), { recursi
 const users = [...sources("reader"), ...sources("ask"), ...sources("ui"), ...sources("whiteboard").filter(([file]) => file.startsWith("whiteboard/src/reading/"))];
 const lucide = (list) => list.flatMap(([file, text]) => (text.match(/import (?:type )?\{[^}]*\} from "lucide-react"/g) ?? []).map((line) => [file, line.match(/\{([^}]*)\}/)[1].split(",").map((name) => name.trim()).filter(Boolean).sort()]));
 
-test("一个图形只给一个用途；照 logo 画：线端切平，没有圆头圆角的细线", () => {
+/** 箭头共用：▾ ▸、上一个、返回、以前的。 */
+const ARROWS = ["BackIcon", "PrevIcon", "NextIcon", "UpIcon", "DownIcon", "CaretIcon", "CaretRightIcon"];
+
+test("一个图形只给一个用途（箭头除外）；都是细线：线宽 1.75", () => {
   assert.ok(icons.length > 60);
   const seen = new Map();
   for (const [name, Icon] of icons) {
     const shape = renderToStaticMarkup(createElement(Icon));
-    assert.match(shape, /^<svg[^>]*viewBox="0 0 24 24"/, name);
-    assert.doesNotMatch(shape, /round/, `${name} 有圆头或圆角的线`);
-    for (const [, width] of shape.matchAll(/stroke-width="([\d.]+)"/g)) assert.ok(Number(width) >= 1.6, `${name} 有 ${width} 的细线`);
+    assert.match(shape, /^<svg[^>]*viewBox="0 0 24 24"[^>]*stroke-width="1\.75"/, name);
+    if (ARROWS.includes(name)) continue;
     assert.ok(!seen.has(shape), `${name} 和 ${seen.get(shape)} 是同一个图形`);
     seen.set(shape, name);
   }
 });
 
-test("接口和以前一样：size、className、读屏的字、ref 都接；线宽画死在图形里", () => {
-  const html = renderToStaticMarkup(createElement(pack.CompareIcon, { ...pack.BAR_ICON, className: "mine", "aria-hidden": true, strokeWidth: 9 }));
-  assert.match(html, /^<svg[^>]*width="18" height="18"[^>]*class="mine"[^>]*aria-hidden="true"/);
-  assert.doesNotMatch(html, /stroke-width="9"/);
+test("接口和以前一样：size、className、读屏的字、ref 都接；加过书签的是涂实的", () => {
+  const html = renderToStaticMarkup(createElement(pack.CompareIcon, { ...pack.BAR_ICON, className: "mine", "aria-hidden": true }));
+  assert.match(html, /^<svg[^>]*width="16" height="16"/);
+  assert.match(html, /class="[^"]*mine"/);
+  assert.match(html, /aria-hidden="true"/);
   assert.equal(typeof pack.CompareIcon.render, "function", "forwardRef");
-  assert.deepEqual([pack.BAR_ICON, pack.ITEM_ICON, pack.SMALL_ICON, pack.CARET_ICON].map(({ size }) => size), [18, 16, 14, 12]);
+  assert.deepEqual([pack.BAR_ICON, pack.ITEM_ICON, pack.SMALL_ICON, pack.CARET_ICON].map(({ size }) => size), [16, 14, 12, 12]);
+  const fill = (Icon) => renderToStaticMarkup(createElement(Icon)).match(/^<svg[^>]* fill="([^"]*)"/)[1];
+  assert.deepEqual([fill(pack.BookmarkIcon), fill(pack.BookmarkedIcon)], ["none", "currentColor"]);
 });
 
-test("图标包只引 react", () => {
+test("图标包只引 react 和 lucide", () => {
   for (const [file, text] of sources("icons")) {
-    for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.ok(from === "react" || from.startsWith("./"), `${file} 引了 ${from}`);
+    for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.ok(["react", "lucide-react"].includes(from) || from.startsWith("./"), `${file} 引了 ${from}`);
   }
 });
 

@@ -1,4 +1,4 @@
-// 封面上烫的、目录上面写的书名：书库里的那个（用户能改），用到时问一次；没问到就用任务自带的。
+// 封面上烫的书名：书库里的那个（用户能改），翻开「书本」时问一次；没问到就用任务自带的。
 import { useEffect, useState } from "react";
 
 import { readerSessionDataPort } from "../external.js";

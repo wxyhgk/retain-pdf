@@ -1,6 +1,6 @@
 // 底栏一行放不放得下（2026-12-25：手机上书签压着页码、加号压着画笔）。按真量出来的宽度分三档，不按屏幕宽度猜：
 // 停靠栏、左栏开着时书页区会变窄，触屏上按钮大一圈，「书本」开着时中间还多一排工具。
-// 「书本」的底栏（ReaderZoomHud）三档：0 都摆出来；1 排版和显示的开关、截图、快捷键收进「更多」；2 缩放也收进去（手机竖着）。
+// 0 都摆出来；1 排版和显示的开关、截图、快捷键收进「更多」；2 缩放也收进去（手机竖着）。
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 export type BarFit = 0 | 1 | 2;
@@ -23,7 +23,7 @@ export function nextBarFit(fit: BarFit, needs: readonly (number | undefined)[], 
   return fit;
 }
 
-/** contents：栏里的东西换了一批（开合「书本」、拿起放下笔）时变，从头量起。name：三组的类名前半截；last：最多收到第几档。 */
+/** contents：栏里的东西换了一批（开合「书本」）时变，从头量起。 */
 export function useBarFit(bar: RefObject<HTMLElement | null>, contents: string): BarFit {
   const [fit, setFit] = useState<BarFit>(0);
   const needs = useRef<(number | undefined)[]>([]);

@@ -40,16 +40,6 @@ export function isNarrowReaderViewport(viewportWidth: number): boolean {
   return Number.isFinite(viewportWidth) && viewportWidth < READER_NARROW_VIEWPORT_PX;
 }
 
-/** 只看一栏时书页大一点（2026-12-25「学者版」）：大到这么宽为止，两边还要写得下目录和旁注（use-stage-room.ts 的 SIDE_FROM）。 */
-const SINGLE_PAGE_PX = 900;
-const SINGLE_SIDE_PX = 260;
-
-function singlePageZoom(viewportWidth: number): number {
-  if (!Number.isFinite(viewportWidth)) return READER_ZOOM_DEFAULT;
-  const most = Math.min(SINGLE_PAGE_PX, viewportWidth - 2 * SINGLE_SIDE_PX + READER_PANE_FIT_INSET) / viewportWidth;
-  return Math.min(0.6, Math.max(READER_ZOOM_DEFAULT, Math.floor(most / READER_ZOOM_STEP + 1e-6) * READER_ZOOM_STEP));
-}
-
 /** 模式默认缩放。不传 viewportWidth 时就是旧的 50%。 */
 export function defaultZoomForMode(
   mode?: ReaderZoomMode | string,
@@ -58,7 +48,6 @@ export function defaultZoomForMode(
   if (isNarrowReaderViewport(viewportWidth) && (mode === "source" || mode === "translated")) {
     return READER_ZOOM_MAX;
   }
-  if (mode === "source" || mode === "translated") return singlePageZoom(viewportWidth);
   return READER_ZOOM_DEFAULT;
 }
 

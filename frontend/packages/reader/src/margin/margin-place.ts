@@ -10,10 +10,10 @@ export type MarginSpace = { room: MarginRoom; side: "left" | "right"; /** 旁注
 const SLIM_FROM = 34;
 const WIDE_FROM = 222;
 const WIDEST = 372;
-/** 离书页区的边留这么多，和右边两个角上的工具对齐（corners.css 的 --corner-right）；只放号码时留一点就够。 */
-const EDGE = 28;
+/** 离书页区的边留这么多，让开右缘竖条（side-rail.css：离边 12、宽 36）；只放号码时留一点就够，竖条自己会收起来（use-rail-room.ts）。 */
+const EDGE = 60;
 const SLIM_EDGE = 10;
-/** 书页区窄到这样算手机（和 line.css 的 reader-stage 一条线）。 */
+/** 书页区窄到这样算手机（和 hud.css 的 reader-stage 一条线）。 */
 const PHONE = 600;
 
 /** 就写在书页旁边或者缝里，不用另外弹一张卡、开一个窗。 */
