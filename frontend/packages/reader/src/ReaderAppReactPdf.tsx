@@ -49,6 +49,7 @@ import type { ReaderMenuItem } from "./extensions/types.js";
 import { useReaderContributionTable, useReaderExtensionHost, useRightDockSlot } from "./app/use-reader-extension-host.js";
 import { useReaderBlockEditing } from "./app/use-reader-block-editing.js";
 import { useReaderTranslationVersions } from "./hooks/use-reader-version-compare.js";
+import { useStudyVersion } from "./study/use-study-version.js";
 import { useReaderFinder } from "./app/use-reader-finder.js";
 import { useJumpJournal } from "./app/use-jump-journal.js";
 import { ReaderPeekHint, useHoldPeek } from "./app/use-hold-peek.js";
@@ -192,6 +193,7 @@ export function ReaderAppReactPdf() {
   const closePageMenu = useCallback(() => setPageMenu(null), []);
   // 这本书的几份译文、正在读哪一份（提问记读的是哪份；对比版本扩展列出来挑）。
   const translationVersions = useReaderTranslationVersions({ documentId: session.documentId, jobId: session.jobId });
+  const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions });
   // 译文栏用 HTML 画（原文 PDF + 排版引擎的版面，hooks/reader-session/translated-layout.ts）；用户可以在 HTML 页菜单里退回译文 PDF。
   const [translatedUsePdf, setTranslatedUsePdf] = useState(false);
   const translatedLayout = translatedUsePdf ? null : session.translatedLayout;
@@ -366,6 +368,7 @@ export function ReaderAppReactPdf() {
     sourceViewOnly,
     onModeChange: changeWorkspace,
     compareExtra: <ReaderBarTools place="compare" />,
+    study,
     liveTranslation: liveToggles.topBarPill ? {
       visible: liveTranslationVisible,
       state: c.liveTranslation,

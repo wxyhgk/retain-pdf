@@ -28,7 +28,12 @@ export type ReaderRegion = {
   continuationGroupId?: string;
   /** 组内成员各自那一截译文；translated.text 在组内每个成员上都是整段。 */
   translatedBlockText?: string;
+  /** 学习版：这一块译文里换进来的英文词（别的版本没有）。 */
+  studyWords?: ReaderStudyWord[];
 };
+
+/** 换进译文的一个英文词。range 是在这一块译文（translatedBlockText，没有就是 translated.text）里的起止，按 UTF-16 数。 */
+export type ReaderStudyWord = { word: string; lemma: string; zh: string; kind: "general" | "term"; range: [number, number] };
 
 export type ReaderRegionKind = "formula" | "table" | "figure" | "text" | "region";
 
@@ -119,7 +124,21 @@ function optionalBlockFields(item: Record<string, unknown> | null): Partial<Read
   if (group) out.continuationGroupId = group;
   const blockText = item?.translated_block_text ?? item?.translatedBlockText;
   if (typeof blockText === "string" && blockText) out.translatedBlockText = blockText;
+  const words = studyWordsOf(item?.study_words ?? item?.studyWords);
+  if (words.length) out.studyWords = words;
   return out;
+}
+
+function studyWordsOf(value: unknown): ReaderStudyWord[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    const one = asObject(raw);
+    const word = `${one?.word || ""}`.trim();
+    const zh = `${one?.zh || ""}`.trim();
+    const range = Array.isArray(one?.range) ? one.range.map(Number) : [];
+    if (!word || !zh || range.length !== 2 || !range.every(Number.isInteger)) return [];
+    return [{ word, zh, lemma: `${one?.lemma || word}`.trim(), kind: one?.kind === "term" ? "term" as const : "general" as const, range: [range[0]!, range[1]!] as [number, number] }];
+  });
 }
 
 /**

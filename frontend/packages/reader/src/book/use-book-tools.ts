@@ -9,6 +9,7 @@ export type BookTools = {
   ink: ReaderInk | null;
   marker: ReaderBookMarker | null;
   notes: ReaderBookNotes | null;
+  words: (page: number, pane: "source" | "translated") => RegExp | null;
   paint: (page: number, pane: "source" | "translated") => ReaderBookPaint[];
 };
 
@@ -20,6 +21,7 @@ export function useBookTools(): BookTools {
       ink: books.find((book) => book.ink)?.ink ?? null,
       marker: books.find((book) => book.marker)?.marker ?? null,
       notes: books.find((book) => book.notes)?.notes ?? null,
+      words: books.find((book) => book.words)?.words ?? (() => null),
       paint: (page, pane) => books.flatMap((book) => [...(book.paint?.(page, pane) ?? [])]),
     };
   }, [contributions]);

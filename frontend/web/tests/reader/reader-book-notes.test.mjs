@@ -58,7 +58,7 @@ test("叠着的点到上面那张；正写着的不画；拖着的跟着手换�
   assert.deepEqual(place({ moved: { ...moved, page: 4 } }).map(({ id }) => id), ["b"]);
 });
 
-function handWith(over = {}, air = {}) {
+function handWith(over = {}, air = {}, words = null) {
   const did = [];
   const placed = { id: "a", kind: "sheet", lines: [], box: { x: 0.4, y: 0.3, w: 0.2, h: 0.1 } };
   const notes = {
@@ -71,11 +71,21 @@ function handWith(over = {}, air = {}) {
     phase: "reading", pointEdge: () => false, inTheAir: false, flying: false, hover: { target: 1 }, app: { canvas: { style: {} } }, desk: { follows: false }, pointers: { size: 0 }, ...air, spotAt: (x, y) => ({ page: 3, x: x / 100, y: y / 100 }),
     pointerDown: () => did.push(["turn"]), pointerMove() {}, pointerUp() {},
   };
-  const text = { onText: () => false };
-  const hand = new BookHand(stage, text, () => ({ notes, ink: null, marker: null, history: { push() {} }, pane: "source" }), () => {});
+  const text = words ? { onText: () => true, caretAt: () => ({}), onWord: (page, x, _y, pattern) => Boolean(pattern) && x < 0.3 } : { onText: () => false };
+  const hand = new BookHand(stage, text, () => ({ notes, ink: null, marker: null, words, history: { push() {} }, pane: "source" }), () => {});
   const at = (type, x, y, pointerType = "mouse") => ({ pointerId: 1, pointerType, buttons: 1, width: 1, height: 1, timeStamp: 0, type, clientX: x, clientY: y });
   return { hand, did, at, stage };
 }
+
+test("手势：点在学习版的英文词上不翻页（点击照常传出去，那里写意思）；点别的字照旧翻页", () => {
+  const { hand, did, at } = handWith({ at: () => null }, {}, () => /x/g);
+  hand.down(at("pointerdown", 20, 20));
+  hand.up(at("pointerup", 20, 20));
+  assert.deepEqual([did, hand.dragged], [[], false]);
+  hand.down(at("pointerdown", 50, 20));
+  hand.up(at("pointerup", 50, 20));
+  assert.deepEqual(did, [["turn"]]);
+});
 
 test("手势：拿着一张新的点哪贴哪；点便签是打开，拖是挪、不跳；开着的点别处只是收起来，不翻页", () => {
   const stick = handWith({ sheet: true });

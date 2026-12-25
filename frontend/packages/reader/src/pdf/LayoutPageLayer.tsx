@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement } from "react";
 
 import { renderTexToSvg } from "../shared/content/markdown-math.js";
-import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
+import type { ReaderTextMark, ReaderTextMarks } from "../shared/content/reader-text-marks.js";
 import { layoutColor, layoutMathBox, type RenderLayoutLine, type RenderLayoutPage, type RenderLayoutSource } from "../shared/data/render-layout.js";
 import { RegionCanvas, type RegionPdfDocument } from "./RegionCanvas.js";
 import { FULL_PAGE } from "./region-image.js";
@@ -111,7 +111,7 @@ export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, ch
    * 扩展标出来的几段（贡献表的 textMarks，书里的引用「图 2.1」）：和 PDF 文字层一样按一行的字找，
    * 画成带同样 class 和属性的 <g>（一块透明的框加一条点线），悬停、点了怎样照旧由扩展在书页外壳上接。
    */
-  textMarks?: (text: string) => readonly ReaderTextMark[];
+  textMarks?: ReaderTextMarks;
 }): ReactElement {
   const texList = useMemo(() => {
     const map = new Map<string, string | undefined>();
@@ -259,7 +259,7 @@ export function LayoutPageLayer({ page, width, height, fontFamily, arrivedAt, ch
                 </text>
               );
               })}
-              {textMarks ? layoutMarkSpans(line, textMarks).map(({ mark, x0, x1 }, index) => (
+              {textMarks ? layoutMarkSpans(line, textMarks, page.index + 1).map(({ mark, x0, x1 }, index) => (
                 <g
                   key={`mark:${index}`}
                   className={mark.className}
@@ -323,10 +323,10 @@ function layoutRangeSpan(line: RenderLayoutLine, start: number, end: number): [n
 }
 
 /** 扩展的标记（textMarks）在一行里占哪儿。 */
-export function layoutMarkSpans(line: RenderLayoutLine, textMarks: (text: string) => readonly ReaderTextMark[]): { mark: ReaderTextMark; x0: number; x1: number }[] {
+export function layoutMarkSpans(line: RenderLayoutLine, textMarks: ReaderTextMarks, page: number): { mark: ReaderTextMark; x0: number; x1: number }[] {
   if (!line.items.length) return [];
   const { text } = layoutLineText(line);
-  return textMarks(text)
+  return textMarks(text, { page, pane: "translated" })
     .filter((mark) => mark.end > mark.start && mark.start >= 0 && mark.end <= text.length)
     .map((mark) => {
       const [x0, x1] = layoutRangeSpan(line, mark.start, mark.end);
@@ -349,7 +349,7 @@ export function LayoutPageHost({ source, page, width, height, fontFamily, arrive
   /** 底图的 PDF（读好了才有）。 */
   backgroundPdf: RegionPdfDocument | null;
   findTerm?: string;
-  textMarks?: (text: string) => readonly ReaderTextMark[];
+  textMarks?: ReaderTextMarks;
   /** 这一页还在取时整页盖上纸色（译文栏：不让底下的原文先露出来）。 */
   coverWhileLoading?: boolean;
 }): ReactElement | null {

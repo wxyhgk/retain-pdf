@@ -15,6 +15,9 @@ import {
   versionLabel,
   versionOptions,
 } from "../../../domain/translation-versions-model.js";
+import { rememberBeforeStudy } from "@retainpdf/reader/contracts";
+
+import { StudyVersionPanel } from "./StudyVersionPanel.jsx";
 import { useTranslationVersions, type TranslationVersionsApi } from "../../use-translation-versions.js";
 
 export type TranslationVersionsPanelProps = {
@@ -133,29 +136,41 @@ export function TranslationVersionsPanel({ view, busy = false, error = "", onSel
   );
 }
 
-/** 概览里放的那张卡：概览页签显示时才读版本，之后任务状态一变重读。 */
+/** 概览里放的两张卡（译文版本、学习版）：概览页签显示时才读版本，之后任务状态一变重读。 */
 export function TranslationVersionsCard({
   open,
   documentId,
   jobs,
   ready = true,
   api,
+  onRead,
 }: {
   open: boolean;
   documentId: string;
   jobs: Array<{ job_id?: string; id?: string; status?: string }>;
   ready?: boolean;
   api?: TranslationVersionsApi;
+  /** 打开这本书来读（已经换到学习版）。 */
+  onRead?: (jobId: string) => void;
 }) {
   const versions = useTranslationVersions({ open, documentId, jobs, ready, api });
+  const readStudy = async (versionId: string, jobId: string) => {
+    const before = versions.view?.current_version_id ?? null;
+    if (!(await versions.readStudy(versionId))) return;
+    if (before !== versionId) rememberBeforeStudy(documentId, before);
+    onRead?.(jobId);
+  };
   return (
-    <TranslationVersionsPanel
-      view={versions.view}
-      busy={versions.busy}
-      error={versions.error}
-      onSelect={versions.select}
-      onRename={versions.rename}
-      onSetHidden={versions.setHidden}
-    />
+    <>
+      <TranslationVersionsPanel
+        view={versions.view}
+        busy={versions.busy}
+        error={versions.error}
+        onSelect={versions.select}
+        onRename={versions.rename}
+        onSetHidden={versions.setHidden}
+      />
+      <StudyVersionPanel view={versions.view} busy={versions.busy} error={versions.studyError} onCreate={versions.createStudy} onRead={readStudy} />
+    </>
   );
 }

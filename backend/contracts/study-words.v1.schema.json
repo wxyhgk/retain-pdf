@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "retainpdf/contracts/study-words/v1",
   "title": "学习版的英文词，点过几次、见过几次（study words）",
-  "description": "学习版（译文里换进一部分英文词，见 library-documents.v1 的 study-version）的使用记录（2026-12-25，数据库 v54）：用户点了哪个词、在哪本书哪一页哪句话、什么时候，和书里每一处见过没有。给以后的个人 agent 用，也能按词汇总。只加不改：点击的编号已经存着、同一处同一天已经记过，就原样留着算在 existing 里，所以没收到回复时整批重发是安全的。删书只断开关联（document_id 变成 null），记录留着；不进多设备同步，只在这台后端上。生产者：backend/packages/retainpdf-library/src/study_words.rs（校验、上限、请求类型），database/retainpdf-db/src/db/study_words.rs（存取、记录和汇总的形状），backend/api/src/routes/study_words.rs（处理函数）；backend/api/src/api_tests/study_words.rs 钉键集合。消费者：@retainpdf/contracts/study-words，阅读页的学习版。client_name 等前端接时连同生成客户端一起加。成功响应包在 {code, message, data} 里，本契约描述 data 部分。方案 docs/ops/planning/study-version/20261225-记录点击和见过.md，接口说明 docs/api/13-书库/ 下的「学习版的词」。",
+  "description": "学习版（译文里换进一部分英文词，见 library-documents.v1 的 study-version）的使用记录（2026-12-25，数据库 v54）：用户点了哪个词、在哪本书哪一页哪句话、什么时候，和书里每一处见过没有。给以后的个人 agent 用，也能按词汇总。只加不改：点击的编号已经存着、同一处同一天已经记过，就原样留着算在 existing 里，所以没收到回复时整批重发是安全的。删书只断开关联（document_id 变成 null），记录留着；不进多设备同步，只在这台后端上。生产者：backend/packages/retainpdf-library/src/study_words.rs（校验、上限、请求类型），database/retainpdf-db/src/db/study_words.rs（存取、记录和汇总的形状），backend/api/src/routes/study_words.rs（处理函数）；backend/api/src/api_tests/study_words.rs 钉键集合。消费者：@retainpdf/contracts/study-words，阅读页的学习版。两个 GET 前端还没用，没有 client_name。成功响应包在 {code, message, data} 里，本契约描述 data 部分。方案 docs/ops/planning/study-version/20261225-记录点击和见过.md，接口说明 docs/api/13-书库/ 下的「学习版的词」。",
   "base_path": "/api/v1",
   "endpoints": [
     {
       "method": "POST",
       "path": "/api/v1/documents/:document_id/study-words/events",
+      "client_name": "recordStudyWords",
       "transport": "json",
       "input": "RecordStudyWordsInput",
       "output": "StudyWordsRecorded",

@@ -151,6 +151,33 @@
   font-weight: 400;
 }
 
+/* 学习版：点了英文词，旁边写原来的中文（extensions/builtin/study.tsx）。 */
+.reader-study-meaning {
+  position: fixed;
+  z-index: calc(var(--z-hud, 36) + 4);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 280px;
+  padding: 5px 10px;
+  border: var(--reader-pop-edge);
+  border-radius: var(--reader-menu-radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--ui-text-md, 13px);
+  box-shadow: var(--reader-pop-shadow);
+  pointer-events: none;
+}
+
+.reader-study-meaning strong {
+  font-weight: 650;
+}
+
+.reader-study-meaning span {
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+}
+
 .reader-xref-back {
   position: fixed;
   z-index: calc(var(--z-hud, 36) + 1);

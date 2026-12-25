@@ -11,6 +11,7 @@ import type {
   CreateCollectionInput,
   CreateDocumentMetadataSuggestionInput,
   CreateJobInput,
+  CreateStudyVersionInput,
   CreateTagInput,
   DeleteDocumentQuery,
   DocumentDeleteResultView,
@@ -35,6 +36,7 @@ import type {
   SearchResultView,
   SetCurrentTranslationVersionInput,
   SetDocumentTagsInput,
+  StudyVersionCreatedView,
   TagDeleteResultView,
   TagListView,
   TagRecord,
@@ -294,4 +296,13 @@ export function setDocumentTags(
   options?: RequestOptions,
 ): Promise<DocumentRecord> {
   return request<DocumentRecord>({ apiPrefix, method: "PUT", path: `documents/${encodePathParam(args.document_id)}/tags`, body: args.body, options });
+}
+
+/** POST /api/v1/documents/:document_id/study-version */
+export function createStudyVersion(
+  apiPrefix: string | undefined,
+  args: { document_id: string; body: CreateStudyVersionInput },
+  options?: RequestOptions,
+): Promise<StudyVersionCreatedView> {
+  return request<StudyVersionCreatedView>({ apiPrefix, method: "POST", path: `documents/${encodePathParam(args.document_id)}/study-version`, body: args.body, options });
 }

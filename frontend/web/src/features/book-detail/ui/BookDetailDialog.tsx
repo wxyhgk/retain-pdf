@@ -308,7 +308,7 @@ export function BookDetailDialog({ extraTabs = [] }: BookDetailDialogProps = {})
                       onToggle={docState.toggleCollection}
                     />
                   )}
-                  versionsSlot={<TranslationVersionsCard open={open} documentId={documentId} jobs={documentJobs.jobs} ready={!documentJobs.loading} />}
+                  versionsSlot={<TranslationVersionsCard open={open} documentId={documentId} jobs={documentJobs.jobs} ready={!documentJobs.loading} onRead={(studyJobId) => { actions.openJobReader(studyJobId, documentId); close(); }} />}
                   costSlot={<DocumentCostFact open={open && !documentJobs.loading} documentId={documentId} jobs={documentJobs.jobs} />}
                   dangerSlot={(
                     <DeleteFooterPanel

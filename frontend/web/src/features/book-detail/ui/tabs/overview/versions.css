@@ -139,3 +139,23 @@
   flex: 1;
   min-width: 0;
 }
+
+/* 「学习版」卡（StudyVersionPanel）：挑难度、换哪些词，一行里靠右是生成、读。 */
+.book-detail-study {
+  display: grid;
+  gap: 8px;
+}
+
+.book-detail-study-row,
+.book-detail-study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: var(--ui-text-sm);
+}
+
+.book-detail-study-actions {
+  gap: 6px;
+  margin-left: auto;
+}

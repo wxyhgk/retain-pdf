@@ -1,7 +1,8 @@
 import { Fragment, useRef, type ReactElement, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { ArrowDownIcon, BAR_ICON, CompareIcon, FinishedIcon, LiveIcon, SourceIcon, TranslatedIcon } from "@retainpdf/icons";
+import { ArrowDownIcon, BAR_ICON, CompareIcon, FinishedIcon, LiveIcon, SourceIcon, StudyIcon, TranslatedIcon } from "@retainpdf/icons";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
+import type { StudyToggle } from "../../study/use-study-version.js";
 import { useReaderContext } from "./reader-context.js";
 import { useTopBarReveal } from "./use-topbar-reveal.js";
 
@@ -39,6 +40,8 @@ export type ReaderWorkspaceTabsProps = {
   start?: ReactNode;
   /** 「对照」后面紧跟的东西（对比版本的 ▾，ReaderBarTools place="compare"；只有一份译文时没有）。 */
   compareExtra?: ReactNode;
+  /** 这本书生成过学习版时，「译文」后面多一个「学习版」（study/use-study-version）。 */
+  study?: StudyToggle | null;
 };
 
 export function liveTranslationStatusCopy(state: LiveTranslationState): string {
@@ -72,6 +75,52 @@ export function isReaderWorkspaceDisabled(input: {
     return !input.documentReady || (input.sourceViewOnly && !input.liveTranslationAvailable);
   }
   return false;
+}
+
+export type ReaderView = {
+  key: ReaderWorkspaceMode | "study";
+  label: string;
+  Icon: typeof SourceIcon;
+  active: boolean;
+  disabled: boolean;
+  /** 悬停的说明：不能用时是原因。 */
+  title: string;
+  pick: () => void;
+};
+
+/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。「书本」的顶栏、四个角、手机那条线画的是同一份。 */
+export function readerViews({ mode, documentReady, sourceViewOnly = false, liveTranslation = null, onModeChange, study = null }: Pick<ReaderWorkspaceTabsProps, "mode" | "documentReady" | "sourceViewOnly" | "liveTranslation" | "onModeChange" | "study">): ReaderView[] {
+  const reading = Boolean(study?.on) && mode === "translated";
+  const views: ReaderView[] = READER_WORKSPACES.map(({ id, label, Icon }) => {
+    const disabled = isReaderWorkspaceDisabled({ id, documentReady, sourceViewOnly, liveTranslationAvailable: Boolean(liveTranslation) });
+    return {
+      key: id,
+      label,
+      Icon,
+      active: mode === id && !(id === "translated" && reading),
+      disabled,
+      title: disabled ? `${label} 需要文档任务` : label,
+      pick: () => {
+        if (id === "translated") study?.choose(false);
+        onModeChange(id);
+      },
+    };
+  });
+  if (study) {
+    views.push({
+      key: "study",
+      label: "学习版",
+      Icon: StudyIcon,
+      active: reading,
+      disabled: study.busy,
+      title: study.error || (study.busy ? "正在换过去…" : "学习版：译文里夹着英文词，点词看意思"),
+      pick: () => {
+        study.choose(true);
+        onModeChange("translated");
+      },
+    });
+  }
+  return views;
 }
 
 /** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderCorners、ReaderLine）。 */
@@ -127,8 +176,6 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
   const ctx = useReaderContext();
   const {
     mode,
-    documentReady,
-    onModeChange,
     liveTranslation = null,
     completion = null,
   } = props;
@@ -147,32 +194,23 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
       {/* 进度那一组挂在页签右边（相对这一层定位），页签照旧居中（左右两段同宽的网格）。 */}
       <div className="reader-workspace-center">
         <div className="reader-workspace-tabs" role="tablist" aria-label="阅读工作区">
-          {READER_WORKSPACES.map(({ id, label, Icon }) => {
-            const active = mode === id;
-            const disabled = isReaderWorkspaceDisabled({
-              id,
-              documentReady,
-              sourceViewOnly,
-              liveTranslationAvailable: Boolean(liveTranslation),
-            });
-            return (
-              <Fragment key={id}>
+          {readerViews({ ...props, sourceViewOnly }).map(({ key, label, Icon, active, disabled, title, pick }) => (
+            <Fragment key={key}>
               <button
                 type="button"
                 className={`reader-workspace-tab${active ? " is-active" : ""}`}
                 role="tab"
                 aria-selected={active}
                 aria-label={label}
-                title={disabled ? `${label} 需要文档任务` : label}
+                title={title}
                 disabled={disabled}
-                onClick={() => onModeChange(id)}
+                onClick={pick}
               >
                 <Icon {...BAR_ICON} aria-hidden />
               </button>
-              {id === "compare" ? props.compareExtra : null}
-              </Fragment>
-            );
-          })}
+              {key === "compare" ? props.compareExtra : null}
+            </Fragment>
+          ))}
         </div>
         <ReaderLiveStrip liveTranslation={liveTranslation} completion={completion} />
       </div>

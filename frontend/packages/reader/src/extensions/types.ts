@@ -10,7 +10,7 @@ import type { ReaderAssistantPanel } from "../shared/types/reader-assistant-pane
 import type { ReaderVersionOption } from "../contracts/session.js";
 import type { ReaderPaneId } from "../pdf/reader-dom-contract.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
-import type { ReaderTextMark } from "../shared/content/reader-text-marks.js";
+import type { ReaderTextMarks } from "../shared/content/reader-text-marks.js";
 import type { JumpSource } from "../shared/types/reader-jump.js";
 import type { ReaderNote } from "../contracts/ask.js";
 import type { ReaderNotesState } from "../ask/notes/use-reader-notes.js";
@@ -198,6 +198,8 @@ export type ReaderBookContribution = {
   ink?: ReaderInk;
   marker?: ReaderBookMarker;
   notes?: ReaderBookNotes;
+  /** 这一页里点了有反应的词（学习版的英文词）：点在上面不翻页，点击照常传出去。 */
+  words?: (page: number, pane: "source" | "translated") => RegExp | null;
 };
 
 /** 快捷键说明里列出来的一条（扩展自己监听按键，这里只是说明）。 */
@@ -221,8 +223,8 @@ export type ReaderContribution = {
   shortcuts?: readonly ReaderShortcut[];
   /** 底栏工具里的按钮，按扩展顺序（提问排第一；带面板的扩展，面板按钮跟在它的按钮后面）。 */
   toolbarItems?: readonly ReaderToolbarItem[];
-  /** 书页文字层里一段字要标出来的几段（包成 <mark>，class 和 data-* 属性由扩展定）；几个扩展的合在一起，重叠的先到的赢。 */
-  textMarks?: (text: string) => readonly ReaderTextMark[];
+  /** 书页文字层里一段字（在第几页、哪一栏）要标出来的几段（包成 <mark>，class 和 data-* 属性由扩展定）；几个扩展的合在一起，重叠的先到的赢。 */
+  textMarks?: ReaderTextMarks;
   /** 对照时左栏换成这一份；同时有几个扩展给，用第一个。 */
   comparedDocument?: ReaderComparedDocument | null;
   /** 书页右边让出多宽（px）：扩展自己画的浮层贴在右边时（提问窗贴右边），书页区（连同底栏）往左让，不被盖住；几个扩展给，取最大。

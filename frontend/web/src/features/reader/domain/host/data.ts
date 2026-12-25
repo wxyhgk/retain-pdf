@@ -5,7 +5,7 @@ import {
   fetchJobMarkdown as fetchApiJobMarkdown,
 } from "@retainpdf/api/jobs-artifacts";
 import { fetchJobPayload as fetchApiJobPayload } from "@retainpdf/api/jobs";
-import { fetchDocument, fetchDocumentByJobId, fetchJobData } from "@/platform/api/index.js";
+import { fetchDocument, fetchDocumentByJobId, fetchJobData, recordStudyWords } from "@/platform/api/index.js";
 import {
   fetchReaderMetadata as fetchApiReaderMetadata,
   fetchReaderRegions as fetchApiReaderRegions,
@@ -253,6 +253,7 @@ export const sessionDataPort: ReaderSessionDataPort = {
     fetchJobData(jobId, API_PREFIX, "revisions", { groupBy: "reader_item_id", limit: 1000 }),
   translationEdit: translationEditPort,
   translationVersions: isMockMode() ? null : translationVersionsPort,
+  studyWords: isMockMode() ? null : { record: (documentId, batch) => recordStudyWords(API_PREFIX, documentId, batch) },
   highlights: hostReaderHighlightsPort(), // 选中高亮（12-03，存数据库；演示模式用内存里的）
   ask: readerAskPort,
   translationTrace: isMockMode() ? mockTranslationTracePort : null, // 翻译过程直播（11-30）：后端还没发过程事件，先只有演示脚本

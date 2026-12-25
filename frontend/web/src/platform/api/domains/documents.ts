@@ -15,6 +15,8 @@ import {
   fetchTranslationVersions as _canonFetchTranslationVersions,
   setCurrentTranslationVersion as _canonSetCurrentTranslationVersion,
   patchTranslationVersion as _canonPatchTranslationVersion,
+  createStudyVersion as _canonCreateStudyVersion,
+  recordStudyWords as _canonRecordStudyWords,
 } from "@retainpdf/api/documents";
 import { mockable } from "./_mockable.js";
 
@@ -25,6 +27,8 @@ export type {
   TranslationCoverageView,
   TranslationCoverageJob,
   TranslationCoverageSegment,
+  CreateStudyVersionInput,
+  StudyVersionCreatedView,
   TranslationVersionView,
   TranslationVersionsView,
 } from "@retainpdf/api/documents";
@@ -63,3 +67,6 @@ const emptyVersions = async (_apiPrefix: string, documentId: string) => ({
 export const fetchTranslationVersions = mockable(_canonFetchTranslationVersions, emptyVersions);
 export const setCurrentTranslationVersion = mockable(_canonSetCurrentTranslationVersion, emptyVersions);
 export const patchTranslationVersion = mockable(_canonPatchTranslationVersion, emptyVersions);
+// mock 没有译文版本，学习版的入口不出现；真调到了就说清楚。
+export const createStudyVersion = mockable(_canonCreateStudyVersion, async () => { throw new Error("演示模式不能生成学习版。"); });
+export const recordStudyWords = mockable(_canonRecordStudyWords, async () => ({ clicks_recorded: 0, seen_recorded: 0 }));

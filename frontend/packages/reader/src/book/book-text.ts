@@ -3,6 +3,7 @@
 import { pdfjs } from "react-pdf";
 
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
+import { wordInText } from "../pdf/word-in-text.js";
 import { READER_PAGE_ATTR, READER_PANE_ATTR } from "../pdf/reader-dom-contract.js";
 
 /** 平铺的页有多宽（CSS 像素）：和平常看书差不多大，字框量得准。 */
@@ -86,6 +87,14 @@ export class BookText {
       const high = piece.bottom - piece.top;
       return px >= piece.left - high && px <= piece.right + high && py >= piece.top - 0.6 * high && py <= piece.bottom + 0.6 * high;
     });
+  }
+
+  /** 这一处压着 pattern 认的词。 */
+  onWord(page: number, x: number, y: number, pattern: RegExp | null | undefined): boolean {
+    const flat = this.pages.get(page);
+    if (!flat || !pattern) return false;
+    const { left, top } = flat.slot.getBoundingClientRect();
+    return Boolean(wordInText(flat.slot, pattern, left + x * flat.width, top + y * flat.height));
   }
 
   /** 离这一处最近的字缝。同一行里先认近的那一段（双栏时不跳到另一栏），没有同一行的再认上下最近的。 */

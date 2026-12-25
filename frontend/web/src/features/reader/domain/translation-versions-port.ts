@@ -24,18 +24,19 @@ export function readerVersionOption(version: TranslationVersionView): ReaderVers
 }
 
 export const translationVersionsPort: ReaderTranslationVersionsPort = {
-  // 隐藏的不列；还在跑、失败、取消的也不列（没有能对比的译文）。
+  // 隐藏的不列；还在跑、失败、取消的也不列（没有能对比的译文）。学习版只是换进了一部分英文词，不拿来对比，单独给（阅读页的「学习版」页签）。
   list: async (documentId) => {
     const view = await fetchTranslationVersions(API_PREFIX, documentId);
+    const ready = view.versions.filter((version: TranslationVersionView) => !version.hidden && version.status === "succeeded");
+    const study = ready.filter((version) => version.origin === "study").at(-1);
     return {
       currentVersionId: view.current_version_id ?? null,
-      versions: view.versions
-        .filter((version: TranslationVersionView) => !version.hidden && version.status === "succeeded")
-        .map(readerVersionOption),
+      versions: ready.filter((version) => version.origin !== "study").map(readerVersionOption),
+      study: study ? { versionId: study.version_id, jobIds: study.job_ids.map((id) => `${id}`) } : null,
     };
   },
   resolveJob: async (documentId, versionId) => {
-    const view = await fetchDocumentReading(API_PREFIX, documentId, { version: versionId });
+    const view = await fetchDocumentReading(API_PREFIX, documentId, { version: versionId ?? "auto" });
     return `${view?.job_id || ""}`.trim();
   },
   select: async (documentId, versionId) => {
