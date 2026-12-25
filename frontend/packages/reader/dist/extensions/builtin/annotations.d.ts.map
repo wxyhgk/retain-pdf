@@ -1,1 +1,1 @@
-{"version":3,"file":"annotations.d.ts","sourceRoot":"","sources":["../../../src/extensions/builtin/annotations.tsx"],"names":[],"mappings":"AAWA,OAAO,KAAK,EAAsB,eAAe,EAAE,cAAc,EAAE,MAAM,aAAa,CAAC;AAKvF,eAAO,MAAM,iBAAiB,EAAE,cAAwH,CAAC;AAqDzJ,eAAO,MAAM,0BAA0B,EAAE,eAKxC,CAAC"}
+{"version":3,"file":"annotations.d.ts","sourceRoot":"","sources":["../../../src/extensions/builtin/annotations.tsx"],"names":[],"mappings":"AAWA,OAAO,KAAK,EAAsB,eAAe,EAAE,cAAc,EAAE,MAAM,aAAa,CAAC;AAKvF,eAAO,MAAM,iBAAiB,EAAE,cAAwH,CAAC;AAyCzJ,eAAO,MAAM,0BAA0B,EAAE,eAKxC,CAAC"}

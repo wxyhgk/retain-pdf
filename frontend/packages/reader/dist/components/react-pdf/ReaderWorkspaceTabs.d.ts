@@ -4,19 +4,6 @@ import type { LiveTranslationState } from "../../shared/data/live-translation-st
 import type { StudyToggle } from "../../study/use-study-version.js";
 export type ReaderWorkspaceView = "reading" | "compare" | "markdown" | "ai";
 export type ReaderWorkspaceMode = "source" | "compare" | "translated";
-export declare const READER_WORKSPACES: readonly [{
-    readonly id: "source";
-    readonly label: "原文";
-    readonly Icon: import("@retainpdf/icons").Icon;
-}, {
-    readonly id: "compare";
-    readonly label: "对照";
-    readonly Icon: import("@retainpdf/icons").Icon;
-}, {
-    readonly id: "translated";
-    readonly label: "译文";
-    readonly Icon: import("@retainpdf/icons").Icon;
-}];
 export type ReaderWorkspaceTabsProps = {
     mode: ReaderWorkspaceMode;
     documentReady: boolean;
@@ -64,9 +51,9 @@ export type ReaderView = {
     title: string;
     pick: () => void;
 };
-/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。「书本」的顶栏、四个角、手机那条线画的是同一份。 */
+/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。 */
 export declare function readerViews({ mode, documentReady, sourceViewOnly, liveTranslation, onModeChange, study }: Pick<ReaderWorkspaceTabsProps, "mode" | "documentReady" | "sourceViewOnly" | "liveTranslation" | "onModeChange" | "study">): ReaderView[];
-/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderCorners、ReaderLine）。 */
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。挂在页签右边。 */
 export declare function ReaderLiveStrip({ liveTranslation, completion }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null;
 export declare function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactElement;
 //# sourceMappingURL=ReaderWorkspaceTabs.d.ts.map
