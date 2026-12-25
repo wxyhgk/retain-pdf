@@ -15,11 +15,7 @@ import {
   ReaderCompareGrid,
   ReaderZoomHud,
 } from "./components/react-pdf/index.js";
-import { ReaderCorners } from "./components/react-pdf/ReaderCorners.js";
-import { ReaderLine, type ReaderLineProps } from "./components/react-pdf/ReaderLine.js";
-import { useStageRoom } from "./components/react-pdf/use-stage-room.js";
-import type { ReaderHudBook } from "./components/react-pdf/ReaderDisplayTools.js";
-import type { ReaderAssistantPanel, ReaderWorkspaceMode, ReaderWorkspaceTabsProps } from "./components/react-pdf/index.js";
+import type { ReaderAssistantPanel, ReaderWorkspaceMode } from "./components/react-pdf/index.js";
 import { useReaderAssistantPanel } from "./hooks/use-reader-assistant-panel.js";
 import { DownloadToastHost } from "./shared/react/DownloadToastHost.jsx";
 import { READER_ROOT_CLASS } from "./pdf/reader-dom-contract.js";
@@ -59,7 +55,6 @@ import { useReaderPdfAssets } from "./app/use-reader-pdf-assets.js";
 import { BookTray } from "./book/BookTray.js";
 import { ReaderBookView } from "./book/ReaderBookView.js";
 import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
-import { useBookTitle } from "./book/use-book-title.js";
 import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
 
@@ -119,11 +114,7 @@ export function ReaderAppReactPdf() {
   // 只在这一次打开里记着（2026-11-28 左栏也是一进来收着）。
   const [tocPinned, setTocPinned] = useState(false);
   const tocDocked = tocPinned && finderState.pinned;
-  // 书页区怎么摆：两边空着、占满了、手机（use-stage-room.ts）。
-  const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const room = useStageRoom(stage, c.currentPage);
-  const title = useBookTitle(room.shape === "wide", session.documentId, session.title || "");
-  // 「目录」按钮叫出来的目录卡：固定着时再点是取消固定。
+  // 手机上从底栏「更多」里叫出来的目录卡（那里没有章节书签）：固定着时再点是取消固定。
   const [tocCalled, setTocCalled] = useState(false);
   const toggleToc = useCallback(() => {
     if (tocPinned) setTocPinned(false);
@@ -362,55 +353,6 @@ export function ReaderAppReactPdf() {
 
   // 换到学习版、换回来：停在现在读的页。
   const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage });
-  // 切原文 / 对照 / 译文、返回、翻译的进度：「书本」的顶栏、四个角、手机那条线画的是同一份。
-  const views: ReaderWorkspaceTabsProps = {
-    mode: visiblePdfMode,
-    documentReady: Boolean(session.jobId),
-    sourceViewOnly,
-    onModeChange: changeWorkspace,
-    compareExtra: <ReaderBarTools place="compare" />,
-    study,
-    liveTranslation: liveToggles.topBarPill ? {
-      visible: liveTranslationVisible,
-      state: c.liveTranslation,
-      onToggle: () => setLiveTranslationVisible((visible) => !visible),
-      latestPage: liveTranslationVisible ? latestLivePage : null,
-      currentPage: c.currentPage,
-      onJumpToLatest: jumpToLatestLivePage,
-    } : null,
-    completion: offerCompletion ? {
-      onOpenCompare: () => {
-        setCompletionDismissedKey(c.viewStateKey);
-        changeWorkspace("compare");
-      },
-    } : null,
-    start: <ReaderCloseHome onBeforeClose={session.prepareClose} />,
-  };
-  const spreadKeys = { on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread };
-  const bookKeys: ReaderHudBook = {
-    on: book.on,
-    available: visiblePdfMode !== "compare",
-    zoom: book.zoom,
-    pageTo: book.pageTo,
-    shut: book.shut,
-    tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} sheet={book.sheet} onSheet={book.setSheet} light={{ lamp: book.lamp, window: book.window }} onLight={book.setLight} paper={book.paper} onPaper={book.setPaper} shut={book.shut} onShut={book.toggleShut} />,
-    onTurn: (dir) => bookHandle.current?.turn(dir),
-    onToggle: book.toggle,
-    onZoom: (dir) => bookHandle.current?.zoomBy(dir),
-    onZoomReset: () => bookHandle.current?.zoomReset(),
-  };
-
-  const line: ReaderLineProps = {
-    ...views,
-    bookmarkScope: c.viewStateKey,
-    spread: spreadKeys,
-    book: bookKeys,
-    panel: assistantPanel,
-    finder: { open: finder, onToggle: finderState.toggleSidebar, issueCount: issueNav.issues.length },
-    toc: { open: tocPinned || tocCalled, onToggle: toggleToc, bookmarks, onJumpPage: tocJumpPage, onJumpBlock: tocJumpBlock },
-    notice: <ReaderPendingEditsPill edit={blockEdit} />,
-  };
-
   return (
     <ReaderExtensionsProvider api={readerApi} store={contributionStore}>
       <ReaderProvider value={readerContext} hud={readerHud}>
@@ -439,34 +381,66 @@ export function ReaderAppReactPdf() {
           <div className="reader-workspace">
             {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={pinToc} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
-            <div className="reader-stage" ref={setStage} data-form={book.on ? "book" : room.shape} style={{ "--reader-side": `${room.side}px` } as CSSProperties}>
-              {/* 「书本」开着时照旧：顶上返回和页签两颗、右缘竖条、底下三颗胶囊；上下滚的书页是四个角（ReaderCorners），手机是底下一条线（ReaderLine）。 */}
-              {book.on ? <ReaderWorkspaceTabs {...views} /> : null}
-              {/* 目录：书页左边空着时写在那里（ReaderCorners），没有空白时书页区左缘一排章节书签，「目录」按钮叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
-              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} tabs={book.on || room.shape !== "wide"} />}
+            <div className="reader-stage">
+              {/* 顶栏悬浮在书页区上（2026-11-28 用户：「顶部栏改成悬浮状态而不是占一栏」）：左上返回一颗、正中页签一颗。
+                  目录在书页区左缘，提问、批注、Markdown、下载在右缘竖条，搜索、书签在底栏左边。 */}
+              <ReaderWorkspaceTabs
+                mode={visiblePdfMode}
+                documentReady={Boolean(session.jobId)}
+                sourceViewOnly={sourceViewOnly}
+                onModeChange={changeWorkspace}
+                compareExtra={<ReaderBarTools place="compare" />}
+                study={study}
+                liveTranslation={liveToggles.topBarPill ? {
+                  visible: liveTranslationVisible,
+                  state: c.liveTranslation,
+                  onToggle: () => setLiveTranslationVisible((visible) => !visible),
+                  latestPage: liveTranslationVisible ? latestLivePage : null,
+                  currentPage: c.currentPage,
+                  onJumpToLatest: jumpToLatestLivePage,
+                } : null}
+                completion={offerCompletion ? {
+                  onOpenCompare: () => {
+                    setCompletionDismissedKey(c.viewStateKey);
+                    changeWorkspace("compare");
+                  },
+                } : null}
+                start={<ReaderCloseHome onBeforeClose={session.prepareClose} />}
+              />
+              {/* 目录：书页区左缘一排章节书签，手机上从底栏「更多」里叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
+              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} />}
               {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
-              {book.on ? <ReaderSideRail active={assistantPanel} /> : null}
+              <ReaderSideRail active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
               <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
               <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}
               fixedPanelWidth={panelWidth} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
               {book.on ? <ReaderBookView book={book} /> : null}
               <ReaderReactBoot loading={boot.loading} failed={boot.failed} text={boot.text} percent={boot.percent} regionsError={Boolean(session.readerErrors.regions)} metadataError={Boolean(session.readerErrors.metadata)} onRetry={session.refreshJobArtifacts} />
-              {book.on ? (
-                <ReaderZoomHud
-                  mode={visiblePdfMode}
-                  modeControls={null}
-                  bookmarkScope={c.viewStateKey}
-                  startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
-                  leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
-                  askSlot={<ReaderBarTools place="side" only={BAR_ASK} />}
-                  toolsSlot={<ReaderBarTools place="bottom" without={BOOK_HAS_OWN} off={BOOK_OFF} />}
-                  spread={spreadKeys}
-                  book={bookKeys}
-                />
-              ) : (
-                room.shape === "phone" ? <ReaderLine {...line} /> : <ReaderCorners {...line} wide={room.shape === "wide"} title={title} contents={!tocDocked} />
-              )}
+              {/* 底栏悬浮在书页区底下（2026-11-28 用户：顶栏改成悬浮之后「继续往下做底部栏的」），只盖书页区，不盖左边两栏和右边停靠栏。 */}
+              <ReaderZoomHud
+                mode={visiblePdfMode}
+                modeControls={null}
+                bookmarkScope={c.viewStateKey}
+                startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
+                leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
+                askSlot={<ReaderBarTools place="side" only={BAR_ASK} />}
+                toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}
+                toc={{ open: tocPinned || tocCalled, bookmarks, onToggle: toggleToc }}
+                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread }}
+                book={{
+                  on: book.on,
+                  available: visiblePdfMode !== "compare",
+                  zoom: book.zoom,
+                  pageTo: book.pageTo,
+                  shut: book.shut,
+                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} sheet={book.sheet} onSheet={book.setSheet} light={{ lamp: book.lamp, window: book.window }} onLight={book.setLight} paper={book.paper} onPaper={book.setPaper} shut={book.shut} onShut={book.toggleShut} />,
+                  onTurn: (dir) => bookHandle.current?.turn(dir),
+                  onToggle: book.toggle,
+                  onZoom: (dir) => bookHandle.current?.zoomBy(dir),
+                  onZoomReset: () => bookHandle.current?.zoomReset(),
+                }}
+              />
             </div>
             {/* 右边停靠栏：Markdown 面板开着、或提问窗贴右边时实占一栏，扩展把面板画进 .reader-dock-body（api.panelHost）。
                 同一时间只停一个（useRightDockSlot）。Markdown 的宽度拖分栏线改（--reader-ai-split-width），提问窗的宽度它自己记、

@@ -1,7 +1,7 @@
 /* 对照后面、底栏右边的工具（ReaderBarTools.tsx，2026-11-28 起三行壳层）：
  * 书页区右缘竖条（.is-side）：提问、Markdown，样子在 side-rail.css（11-28 以前是顶栏右边的 .is-top 胶囊）；
  * 「对照」后面（.is-compare）：对比版本的 ▾；
- * 底栏（.is-bottom）：画笔（钢笔右下角笔色小点）、截图。
+ * 底栏（.is-bottom）：画笔 ▾（钢笔右下角笔色小点）、截图。
  * 两条栏只有图标，一个尺寸一种线宽（bar-icon.ts），名字在悬停里（2026-11-28）。
  * 弹出的东西：对照后面往下弹，底栏往上弹。黑白灰纸墨，不加彩色（画笔的小圆点是笔本身的颜色）。
  * 文件名沿用 toolball.css（入口 CSS 按文件名引；以前是右下角悬浮小球、后来的底栏浮条工具）。 */
@@ -57,6 +57,7 @@
 }
 
 .reader-bar-tool,
+.reader-bar-tool-caret,
 .reader-bar-tools .reader-panel-toggle {
   display: inline-flex;
   align-items: center;
@@ -81,7 +82,8 @@
 }
 
 /* 底栏：轻图标 + 短字，和底栏左边的书签、收藏一套（hud.css 的「底栏按钮一套」）。 */
-.reader-bar-tools.is-bottom .reader-bar-tool {
+.reader-bar-tools.is-bottom .reader-bar-tool,
+.reader-bar-tools.is-bottom .reader-bar-tool-caret {
   min-width: var(--reader-bar-key, 28px);
   min-height: var(--reader-bar-key, 28px);
   height: var(--reader-bar-key, 28px);
@@ -89,7 +91,23 @@
   border-radius: var(--reader-hud-key-radius, var(--ui-radius-md, 8px));
 }
 
+/* ▾ 紧贴在主按钮右边，窄一点。 */
+.reader-bar-tool-group[data-has-dropdown="true"] .reader-bar-tool {
+  padding-right: 4px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.reader-bar-tool-caret {
+  min-width: 18px;
+  padding: 0 3px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  color: var(--muted);
+}
+
 .reader-bar-tool:hover,
+.reader-bar-tool-caret:hover,
 .reader-bar-tools .reader-panel-toggle:hover:not([aria-pressed="true"]) {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   box-shadow: none;
@@ -102,6 +120,7 @@
 }
 
 .reader-bar-tool[aria-pressed="true"],
+.reader-bar-tool-caret[aria-expanded="true"],
 .reader-bar-tools .reader-panel-toggle[aria-pressed="true"],
 .reader-bar-tools .reader-panel-toggle[aria-pressed="true"]:hover {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -124,7 +143,14 @@
   position: static;
 }
 
+/* 底栏「画笔」的 ▾：上面那条把它也撑成方的，窄回来；触屏上宽一点好点。 */
+.reader-bar-tools.is-bottom .reader-bar-tool-group .reader-bar-tool-caret {
+  min-width: 18px;
+  padding: 0 3px;
+}
+
 @media (pointer: coarse) {
+  .reader-bar-tools.is-bottom .reader-bar-tool-group .reader-bar-tool-caret,
   .reader-bar-tools.is-compare .reader-bar-tool-compare {
     min-width: 28px;
   }

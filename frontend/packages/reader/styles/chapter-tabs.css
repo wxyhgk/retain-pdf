@@ -172,7 +172,7 @@
   font-weight: 400;
 }
 
-/* 手机：不画，目录在底下那条线的「更多」里。 */
+/* 手机：不画，目录在底栏的「更多」里。 */
 @container reader-stage (max-width: 600px) {
   .reader-chapter-tabs {
     display: none;

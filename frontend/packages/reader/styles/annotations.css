@@ -30,11 +30,6 @@
   padding: 0 0 16px;
 }
 
-/* 右上角点「笔记」进来的：只看自己写的，复习那一段在「考题」里。 */
-.reader-annotations-scroll[data-view="notes"] > .reader-annotations-top {
-  display: none;
-}
-
 .reader-annotation-toolbar .ui-input {
   flex: 1;
   min-width: 0;

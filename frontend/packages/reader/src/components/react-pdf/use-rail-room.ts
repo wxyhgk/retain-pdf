@@ -9,12 +9,16 @@ const PAPER_MARGIN = 0.06;
 /** 「书本」开着时书页区窄于这个数，书就顶到两边了（和 book.css 换排法的宽度一样）。 */
 const BOOK_NARROW_PX = 600;
 
-export function isRailTight(gutter: number, pageWidth: number, railWidth: number): boolean {
+/** 页边写着旁注（margin/）时，竖条不能盖住书页外面的号码：号码这一列这么宽（margin.css）。 */
+const NUMBERS_PX = 34;
+
+export function isRailTight(gutter: number, pageWidth: number, railWidth: number, notes = false): boolean {
+  if (notes) return pageWidth > 0 && gutter < railWidth + NUMBERS_PX;
   return pageWidth > 0 && gutter + pageWidth * PAPER_MARGIN < railWidth;
 }
 
-/** changes：会让书页变宽变窄的东西（缩放、换模式）变了就再量。 */
-export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string): boolean {
+/** changes：会让书页变宽变窄的东西（缩放、换模式）变了就再量。notes：这会儿页边写着旁注。 */
+export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string, notes = false): boolean {
   const [tight, setTight] = useState(false);
   // 竖条整条有多宽、离右边多远：只在没收起来的时候量得到，记着。
   const need = useRef(0);
@@ -32,7 +36,7 @@ export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string
       // 最后三张里最靠右的：对照时右边那一栏排在后面，双页一行两张。
       const pages = [...stage.querySelectorAll(pageSlotSelector())].slice(-3).map((page) => page.getBoundingClientRect());
       const right = Math.max(...pages.map((page) => page.right));
-      if (pages.length) setTight(isRailTight(area.right - right, pages[0].width, need.current));
+      if (pages.length) setTight(isRailTight(area.right - right, pages[0].width, need.current, notes));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -42,6 +46,6 @@ export function useRailRoom(rail: RefObject<HTMLElement | null>, changes: string
     // 和左右两栏（单栏换对照时页宽可能没变，栏宽变了）。
     for (const part of stage.querySelectorAll(`.${READER_GRID_CLASS}, .${READER_PDF_PANE_CLASS}`)) watch.observe(part);
     return () => watch.disconnect();
-  }, [rail, changes]);
+  }, [rail, changes, notes]);
   return tight;
 }

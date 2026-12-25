@@ -1,11 +1,12 @@
 // 画笔作为内置扩展（2026-11-27）：笔迹按书存在本机（hooks/use-reader-ink）。
-// 登记：右下角（手机是底下那条线）的「画笔」（拿起来那里就立着那套笔，ReaderCorners、ReaderLine）、右键菜单里的笔和颜色那一排、每页的笔迹层、
+// 登记：底栏右边的「画笔 ▾」（主按钮进出画笔，▾ 弹出笔型、颜色、撤销）、右键菜单里的笔和颜色那一排、每页的笔迹层、
 // 画笔模式下占着指针（书页不出悬停框、不让拖选）、快捷键说明。P 进出画笔、Esc 退出、⌘Z 撤销在 useInkShortcuts 里自己监听。
+// 2026-11-28 起画笔模式下不再在左下角常驻一条工具（三行壳层：底栏实占位，平时不展开工具栏，要换笔点 ▾）。
 import { useMemo, type ReactElement } from "react";
-import { BAR_ICON, EraserIcon, HighlightIcon, InkIcon } from "@retainpdf/icons";
+import { BAR_ICON, InkIcon } from "@retainpdf/icons";
 
 import { ReaderInkMenuSection, useInkShortcuts } from "../../components/react-pdf/ReaderInkPalette.js";
-import { pickTool, useToolCursor } from "../../components/react-pdf/InkTools.js";
+import { useToolCursor } from "../../components/react-pdf/InkTools.js";
 import { inkCss, onPane, useReaderInk, type ReaderInk } from "../../hooks/use-reader-ink.js";
 import { InkLayer } from "../../pdf/InkLayer.js";
 import { useReaderApi, useReaderContribution } from "../registry.js";
@@ -35,9 +36,8 @@ export function inkContribution(ink: ReaderInk, cursor?: string): ReaderContribu
       place: "bottom",
       pressed: Boolean(ink.tool),
       onClick: () => ink.setTool(ink.tool ? null : "pen"),
-    },
-    { key: "highlighter", label: "荧光笔", Icon: HighlightIcon, place: "bottom", corner: true, onClick: () => pickTool(ink, "highlighter") },
-    { key: "eraser", label: "橡皮", Icon: EraserIcon, place: "bottom", corner: true, onClick: () => pickTool(ink, "eraser") }],
+      dropdown: (done) => <ReaderInkMenuSection ink={ink} onPick={done} />,
+    }],
     menuSection: ({ page, close }) => <ReaderInkMenuSection ink={ink} page={page} onPick={close} />,
     // 离视口远的页只是占位，笔迹先不画（和以前一样只画 active 的页）。
     pageLayer: ({ page, pane, width, height, active }) => (active ? <InkLayer page={page} pane={pane} width={width} height={height} ink={ink} cursor={cursor} /> : null),

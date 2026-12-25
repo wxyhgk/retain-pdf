@@ -34,6 +34,8 @@ test("书页右边空着的加上纸的白边，不够一条竖条宽就收起�
   assert.equal(isRailTight(204, 360, 50), false, "平板：两边空着");
   assert.equal(isRailTight(9, 690, 48), false, "宽屏对照：纸的白边放得下");
   assert.equal(isRailTight(0, 0, 48), false, "还没有书页");
+  assert.equal(isRailTight(60, 1300, 48, true), true, "页边写着号码：不盖住它");
+  assert.equal(isRailTight(90, 500, 48, true), false, "号码和竖条都放得下");
 });
 
 /** 每颗按钮 40 宽，底栏 room 宽。 */
@@ -58,6 +60,7 @@ async function withBar(room, run) {
     mode: "translated", bookmarkScope: "demo",
     askSlot: createElement(ReaderBarTools, { place: "side", only: ["ask"], extensions: [{ id: "demo" }] }),
     toolsSlot: createElement(ReaderBarTools, { place: "bottom", extensions: [{ id: "demo" }] }),
+    toc: { open: false, bookmarks: [{ id: "a", title: "引言", page: 2, level: 1, children: [] }], onToggle: () => { env.toc = true; } },
     spread: { on: false, fits: true, available: true, onToggle: () => { env.spread = true; } },
     book: { on: false, available: false, zoom: 1, pageTo: 1, shut: false, onTurn() {}, onToggle() {}, onZoom() {}, onZoomReset() {} },
   });
@@ -80,11 +83,12 @@ test("宽的时候都摆在栏上，没有「更多」", async () => {
     const all = onBar(bar());
     for (const name of ["双页", "书本", "缩小", "放大", "画笔", "截图", "快捷键说明"]) assert.ok(all.includes(name), name);
     assert.ok(!all.includes("更多"));
+    assert.ok(!all.includes("目录"), "宽的时候左缘有章节书签，不放两份");
     assert.ok(!all.includes("提问"), "宽的时候提问在右边竖条里，不放两份");
   });
 });
 
-test("手机宽：栏上只剩书签、页码、画笔、「更多」；双页、书本、深色、截图、缩放、快捷键都在「更多」里，灰着的写原因", async () => {
+test("手机宽：栏上只剩书签、页码、画笔、「更多」；目录、双页、书本、深色、截图、缩放、快捷键都在「更多」里，灰着的写原因", async () => {
   await withBar({ px: 366 }, async ({ bar, env }) => {
     assert.equal(bar().dataset.fit, "2", "放不下却没收：按钮会叠在一起");
     assert.ok(!onBar(bar()).some((name) => ["双页", "书本", "缩小", "放大", "截图"].includes(name)));
@@ -94,8 +98,8 @@ test("手机宽：栏上只剩书签、页码、画笔、「更多」；双页�
     const more = bar().querySelector('[aria-label="更多"]');
     await act(async () => more.click());
     const panel = bar().querySelector(".reader-bar-more-panel");
-    assert.equal(names(panel).length, 8);
-    assert.match(panel.textContent, /100%双页书本对照已经是两栏深色文档截图快捷键/);
+    assert.equal(names(panel).length, 9);
+    assert.match(panel.textContent, /100%目录双页书本对照已经是两栏深色文档截图快捷键/);
     assert.equal(panel.querySelector(".reader-react-hud-book").disabled, true);
     await act(async () => panel.querySelector(".reader-react-hud-spread").click());
     assert.equal(env.spread, true);
@@ -104,6 +108,9 @@ test("手机宽：栏上只剩书签、页码、画笔、「更多」；双页�
     await act(async () => bar().querySelector('.reader-bar-more-panel [data-bar-tool="crop"]').click());
     assert.equal(env.cropped, true);
     assert.equal(bar().querySelector(".reader-bar-more-panel"), null, "工具点了也收");
+    await act(async () => bar().querySelector('[aria-label="更多"]').click());
+    await act(async () => bar().querySelector('.reader-bar-more-panel [aria-label="目录"]').click());
+    assert.equal(env.toc, true, "手机上没有章节书签，目录从这里开");
     // 快捷键说明一直挂着，从「更多」里也打得开。
     await act(async () => bar().querySelector('[aria-label="更多"]').click());
     await act(async () => [...bar().querySelectorAll(".reader-bar-more-row")].at(-1).click());

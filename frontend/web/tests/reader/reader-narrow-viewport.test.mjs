@@ -135,14 +135,11 @@ test("自动套用的默认模式不写回存档；用户换过模式之后照�
 
 // ---------------------------------------------------------------- 默认缩放
 
-test("窄屏单栏默认缩放铺满阅读区；笔记本宽的屏单栏 60%（两边还写得下目录和旁注）；对照、很宽的屏照旧 50%", () => {
+test("窄屏单栏默认缩放铺满阅读区；对照和宽屏照旧 50%", () => {
   assert.equal(defaultZoomForMode("translated", 375), 1);
   assert.equal(defaultZoomForMode("source", 375), 1);
   assert.equal(defaultZoomForMode("compare", 375), 0.5);
-  for (const width of [1280, 1440, 1500]) assert.equal(defaultZoomForMode("translated", width), 0.6, `${width}`);
-  assert.equal(defaultZoomForMode("compare", 1440), 0.5);
-  assert.equal(defaultZoomForMode("translated", 1000), 0.5);
-  assert.equal(defaultZoomForMode("source", 1920), 0.5);
+  assert.equal(defaultZoomForMode("translated", 1280), 0.5);
   assert.equal(defaultZoomForMode("translated", 720), 0.5);
   // 不传视口宽度时是旧行为
   assert.equal(defaultZoomForMode("translated"), 0.5);

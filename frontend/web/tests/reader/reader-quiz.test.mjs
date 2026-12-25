@@ -148,11 +148,8 @@ async function withReader(run, { ask = null, learning = createMemoryStore(), ove
       await act(async () => found.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     };
     const pageLayer = () => store.getSnapshot()[0].contribution.pageLayer?.({ page: 1, pane: "translated", width: 600, height: 800, active: true })?.props ?? { marks: [] };
-    /** 右上角的「考题」「今天复习」：写什么、几条。 */
-    const words = () => (store.getSnapshot()[0].contribution.toolbarItems ?? []).map(({ label, count }) => `${label}${count || ""}`);
-    const word = (label) => act(async () => store.getSnapshot()[0].contribution.toolbarItems.find((entry) => entry.label === label).onClick());
     const margin = () => store.getSnapshot()[0].contribution.margin ?? [];
-    await run({ item, click, until, act, pageLayer, margin, words, word, jumps, learning, card: () => document.querySelector(".reader-quiz-card")?.textContent ?? "", start: () => act(async () => item().onSelect()) });
+    await run({ item, click, until, act, pageLayer, margin, jumps, learning, card: () => document.querySelector(".reader-quiz-card")?.textContent ?? "", start: () => act(async () => item().onSelect()) });
     await act(async () => root.unmount());
   } finally {
     setReaderAdapters(before);
@@ -226,13 +223,11 @@ test("复习：没有题只有习题时露一行；加进来就排进今天，�
     await ui.click("加上这里的 1 道习题", "#top");
     await ui.until(() => /今天复习1 题/.test(document.getElementById("top").textContent), "今天复习");
     assert.equal(document.querySelector("[data-taken]").dataset.taken, "true");
-    await ui.until(() => ui.words().join() === "考题1,今天复习1", "右上角的数");
-    await ui.word("今天复习");
+    await ui.click("开始", "#top");
     await ui.until(() => ui.card().includes("茶为什么会凉"), "习题");
     await ui.click("没做出来");
     assert.deepEqual(ui.jumps, [], "习题没有答案可看，不翻过去");
     await ui.until(() => /以后再看1 题.*明天/.test(document.getElementById("top").textContent), "排到明天");
-    await ui.until(() => ui.words().join() === "考题1", "今天没有要复习的就不写「今天复习」");
     await ui.click("好了");
     await ui.click("拿掉这里的 1 道习题", "#top");
     await ui.until(() => !/以后再看/.test(document.getElementById("top").textContent), "拿掉");

@@ -10,7 +10,7 @@ export type ReaderWorkspaceView = "reading" | "compare" | "markdown" | "ai";
 export type ReaderWorkspaceMode = "source" | "compare" | "translated";
 
 // 只画图标，名字在悬停和读屏里（2026-11-28 用户：先试过只写字，又要回图标、去掉字；顶栏、底栏都只用图标，见 @retainpdf/icons）。
-export const READER_WORKSPACES = [
+const WORKSPACES = [
   { id: "source", label: "原文", Icon: SourceIcon },
   { id: "compare", label: "对照", Icon: CompareIcon },
   { id: "translated", label: "译文", Icon: TranslatedIcon },
@@ -88,10 +88,10 @@ export type ReaderView = {
   pick: () => void;
 };
 
-/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。「书本」的顶栏、四个角、手机那条线画的是同一份。 */
+/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。 */
 export function readerViews({ mode, documentReady, sourceViewOnly = false, liveTranslation = null, onModeChange, study = null }: Pick<ReaderWorkspaceTabsProps, "mode" | "documentReady" | "sourceViewOnly" | "liveTranslation" | "onModeChange" | "study">): ReaderView[] {
   const reading = Boolean(study?.on) && mode === "translated";
-  const views: ReaderView[] = READER_WORKSPACES.map(({ id, label, Icon }) => {
+  const views: ReaderView[] = WORKSPACES.map(({ id, label, Icon }) => {
     const disabled = isReaderWorkspaceDisabled({ id, documentReady, sourceViewOnly, liveTranslationAvailable: Boolean(liveTranslation) });
     return {
       key: id,
@@ -123,7 +123,7 @@ export function readerViews({ mode, documentReady, sourceViewOnly = false, liveT
   return views;
 }
 
-/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。「书本」的顶栏挂在页签右边，平时在书页区顶上单独一小条（ReaderCorners、ReaderLine）。 */
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。挂在页签右边。 */
 export function ReaderLiveStrip({ liveTranslation = null, completion = null }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null {
   if (liveTranslation) {
     const liveCopy = liveTranslationStatusCopy(liveTranslation.state);

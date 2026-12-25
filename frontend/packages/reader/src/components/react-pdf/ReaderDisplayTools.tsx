@@ -1,8 +1,8 @@
-// 排版和显示的开关（双页、书本、深色文档）、缩放：「书本」的底栏（ReaderZoomHud）、左下角（ReaderCorners）、手机那条线（ReaderLine）用同一份。
+// 排版和显示的开关（双页、书本、深色文档）、缩放，底栏（ReaderZoomHud）用。
 // 平时一排图标；栏上放不下、进了「更多」时一行一个写名字，灰着的写原因。
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { BAR_ICON, BookIcon, DocDarkIcon, DocDarkOnIcon, SpreadIcon, ZoomInIcon, ZoomOutIcon } from "@retainpdf/icons";
+import { BAR_ICON, BookIcon, DocDarkIcon, SpreadIcon, ZoomInIcon, ZoomOutIcon } from "@retainpdf/icons";
 
 import {
   readerViewportWidth,
@@ -76,7 +76,7 @@ export function ReaderDisplayToggles({ close, ...props }: { spread?: ReaderHudSp
         disabled={Boolean(book)}
         onClick={pick(ctx.toggleDocDark)}
       >
-        {ctx.docDark ? <DocDarkOnIcon {...BAR_ICON} aria-hidden /> : <DocDarkIcon {...BAR_ICON} aria-hidden />}
+        <DocDarkIcon {...BAR_ICON} aria-hidden />
       </ReaderBarItem>
       ) : null}
     </div>
