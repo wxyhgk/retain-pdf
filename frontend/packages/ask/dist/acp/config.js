@@ -55,3 +55,25 @@ export function pendingConfig(options, desired) {
     }
     return out;
 }
+/** 这项设置是不是开会话时定的（改了要重开会话）。 */
+export function needsReopen(session, configId) {
+    const rule = session.reopenOnConfigChange;
+    return typeof rule === "function" ? rule(configId) : Boolean(rule);
+}
+/** 新会话开好以后，把用户选过的设置再设一次（开会话时就定了的不用；设不上就用 agent 现在的）；返回设完的整份设置项。 */
+export async function applyDesiredConfig(session, desired) {
+    let config = session.configOptions || [];
+    if (!session.setConfigOption)
+        return config;
+    for (const [id, value] of pendingConfig(config, desired)) {
+        if (needsReopen(session, id))
+            continue;
+        try {
+            config = await session.setConfigOption(id, value);
+        }
+        catch {
+            // 设不上就用 agent 现在的。
+        }
+    }
+    return config;
+}

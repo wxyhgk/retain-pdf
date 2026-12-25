@@ -24,3 +24,6 @@ export type {
 } from "./contract.js";
 // 回答里的出处 [[段号#句号]]（2026-11-30）：宿主给 AskWindow 的 citations 用这两个类型。
 export type { AskCitation, AskCitations } from "./window/answer-citations.js";
+// 用户在提问窗里选的「谁来答」：不开窗口、只问一次的地方（阅读页的 ask-once）用同一个 agent、同一份设置。
+export { applyDesiredConfig } from "./acp/config.js";
+export { currentAnswerer, type AskAnswerer } from "./window/answerer.js";

@@ -24,6 +24,7 @@ COPY contracts/package.json ./contracts/package.json
 # workspace 集合对不上而失败。
 COPY backend/packages/retainpdf2doc/package.json ./backend/packages/retainpdf2doc/package.json
 COPY frontend/packages/icons/package.json ./frontend/packages/icons/package.json
+COPY frontend/packages/quiz/package.json ./frontend/packages/quiz/package.json
 COPY frontend/packages/ui/package.json ./frontend/packages/ui/package.json
 COPY frontend/packages/whiteboard/package.json ./frontend/packages/whiteboard/package.json
 COPY frontend/packages/ask/package.json ./frontend/packages/ask/package.json
@@ -31,6 +32,7 @@ RUN npm ci --ignore-scripts
 
 COPY frontend/packages/reader/ ./frontend/packages/reader/
 COPY frontend/packages/icons/ ./frontend/packages/icons/
+COPY frontend/packages/quiz/ ./frontend/packages/quiz/
 COPY frontend/packages/ui/ ./frontend/packages/ui/
 COPY frontend/packages/whiteboard/ ./frontend/packages/whiteboard/
 COPY frontend/packages/ask/ ./frontend/packages/ask/

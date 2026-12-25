@@ -52,6 +52,8 @@ export const ConversationsIcon = /* @__PURE__ */ icon(frame("M6 16.5 3 18.5V6a3 
 export const BranchIcon = /* @__PURE__ */ icon(line("M5.8 9v12.5M5.8 16.5h7.4a5 5 0 0 0 5-5V9.5", 1.8), solid("M2.8 2.5h6v6h-6ZM15.2 2.5h6v6h-6Z"));
 export const MarkdownIcon = /* @__PURE__ */ icon(frame(PAGE), solid(FOLD), bold("M7.4 18v-6.6h.4l4.2 4.7 4.2-4.7h.4V18"));
 export const AnnotateIcon = /* @__PURE__ */ icon(frame("M10.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5"), line("M7 8h10M7 12.2h4.8", 1.7), solid("M19.3 11.7 22 14.4l-6 6-2.7-2.7ZM12.3 18.9 14.8 21.4 11.5 22.2Z"));
+/** 考考我：会的一行打勾，还没做的一行是方块。 */
+export const QuizIcon = /* @__PURE__ */ icon(frame(BOX), bold("M5.7 8.4l1.9 1.9 3.3-3.8", 1.9), solid("M6 14h4v4H6Z"), line("M13 8.6h5M13 16h5", 1.6));
 export const HtmlPageIcon = /* @__PURE__ */ icon(solid("M6 2.7h12a3.8 3.8 0 0 1 3.8 3.8v1.3H2.2V6.5A3.8 3.8 0 0 1 6 2.7Z"), frame("M3 9.8h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"), line("M7 13.7h7.5M7 17.2h4", 1.6));
 export const DownloadIcon = /* @__PURE__ */ icon(solid("M10.7 2.5h2.6v6.7h4.2L12 15.2 6.5 9.2h4.2Z"), frame("M3 13.5V18a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-4.5"));
 export const SettingsIcon = /* @__PURE__ */ icon(line("M2.5 6.2h10.3M19.2 6.2h2.3M2.5 12.2h2.3M11.2 12.2h10.3M2.5 18.2h8.3M17.2 18.2h4.3", 1.6), solid("M14 3.5h4v5.4h-4ZM6 9.5h4v5.4H6ZM12 15.5h4v5.4h-4Z"));

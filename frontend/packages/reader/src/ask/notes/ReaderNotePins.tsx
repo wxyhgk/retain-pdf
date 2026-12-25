@@ -1,12 +1,11 @@
 /** 书页上的笔记（2026-11-29）：右边白边里一个小便签，悬停看头一行；点开浮卡（Markdown 和公式照样画），能改、删、回到对话。
  * 右键「在这里记一笔」那张还没存的也画在这里，开着改。和左边的「?」（ReaderAskMarks）分两边，不挤。 */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
 import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ITEM_ICON, SMALL_ICON, StickyIcon } from "@retainpdf/icons";
 
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
-import { extractMarkdownMath, materializeMarkdownMathHtml } from "../../shared/content/markdown-math.js";
-import { loadMarked, mountRenderedMarkdown } from "../../shared/content/markdown-render.js";
+import { useMarkdownBody } from "../../shared/react/use-markdown-body.js";
 import { DRAFT_NOTE_ID, noteTitle, type ReaderNotesState } from "./use-reader-notes.js";
 
 const CITE_MARK = /\[\[([A-Za-z0-9][\w.:-]*(?:#\d+(?:-\d+)?)?)\]\]/g;
@@ -23,24 +22,7 @@ export function citeMarks(body: string): string {
 /** 正文：marked 加公式（和 Markdown 面板同一套），消毒后挂上去；出处角标点了交给 onCite。 */
 export function NoteBody({ body, onCite }: { body: string; onCite?: (ref: string) => void }): ReactElement {
   const host = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const element = host.current;
-    if (!element) return;
-    let alive = true;
-    element.textContent = body;
-    void (async () => {
-      try {
-        const { marked } = await loadMarked();
-        const { text, slots } = extractMarkdownMath(citeMarks(body), { bareLatex: true });
-        const parsed = String(marked.parse(text, { async: false }));
-        const html = slots.length ? await materializeMarkdownMathHtml(parsed, slots) : parsed;
-        if (alive) mountRenderedMarkdown(element, html, "");
-      } catch {
-        // 画不出来就留着原文。
-      }
-    })();
-    return () => { alive = false; };
-  }, [body]);
+  useMarkdownBody(host, useMemo(() => citeMarks(body), [body]));
   return (
     <div
       ref={host}

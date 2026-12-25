@@ -1,0 +1,464 @@
+/* 考考我和复习（src/quiz/，2026-12-25）：书页旁边的题卡、页边小圆点、批注面板最上面的复习。黑白墨色；出处标的黄是高亮那一种（selection.css）。 */
+
+/* —— 题卡 —— */
+.reader-quiz-card {
+  position: fixed;
+  z-index: calc(var(--z-hud, 36) + 4);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  font-size: var(--ui-text-md, 13px);
+  line-height: 1.6;
+}
+
+/* 手机：从底下拉上来，书页留在上面。 */
+.reader-quiz-card[data-sheet="true"] {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 58dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-width: 1px 0 0;
+  border-radius: var(--reader-card-radius) var(--reader-card-radius) 0 0;
+  animation-name: reader-quiz-sheet-in;
+}
+
+@keyframes reader-quiz-sheet-in {
+  from { transform: translateY(100%); }
+}
+
+.reader-quiz-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--reader-head-height);
+  padding: 0 8px 0 16px;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-quiz-head strong {
+  color: var(--ink);
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 650;
+}
+
+.reader-quiz-page {
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-quiz-page:hover {
+  color: var(--ink);
+}
+
+.reader-quiz-main {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 10px;
+  min-height: 0;
+  padding: 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.reader-quiz-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reader-quiz-text > :first-child { margin-top: 0; }
+.reader-quiz-text > :last-child { margin-bottom: 0; }
+
+/* 行内公式跟着字走，基线用 MathJax 自己算的（基础样式把 svg 变成了块）。 */
+.reader-quiz-text .reader-md-math-inline,
+.reader-quiz-text .reader-md-math-inline mjx-container,
+.reader-quiz-text .reader-md-math-inline svg {
+  display: inline;
+}
+
+.reader-quiz-text .reader-md-math-display {
+  margin: 0.5em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.reader-quiz-stem {
+  font-size: var(--ui-text-base, 14px);
+  font-weight: 600;
+}
+
+.reader-quiz-blank {
+  display: inline-block;
+  min-width: 3em;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  text-align: center;
+}
+
+.reader-quiz-options {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+}
+
+.reader-quiz-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-quiz-option:disabled {
+  cursor: default;
+}
+
+.reader-quiz-option:hover:not(:disabled) {
+  background: var(--reader-row-hover);
+}
+
+.reader-quiz-option:focus-visible,
+.reader-quiz-row-open:focus-visible,
+.reader-quiz-link:focus-visible,
+.reader-quiz-dot:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.reader-quiz-letter {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  border-radius: var(--ui-radius-pill, 999px);
+  color: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.reader-quiz-option[data-state="wrong"] {
+  background: var(--reader-row-hover);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.reader-quiz-option[data-state="right"] .reader-quiz-letter {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.reader-quiz-blanks {
+  display: grid;
+  gap: 6px;
+}
+
+.reader-quiz-blank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.reader-quiz-blank-row > span {
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-quiz-blank-row .ui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.reader-quiz-blank-row[data-wrong="true"] .ui-input {
+  text-decoration: line-through;
+}
+
+.reader-quiz-accept {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.reader-quiz-card .ui-textarea {
+  width: 100%;
+  resize: none;
+  field-sizing: content;
+  max-height: 24vh;
+}
+
+/* 提示、解释、参考答案：和上面隔一条细线。 */
+.reader-quiz-note,
+.reader-quiz-reference {
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+.reader-quiz-reference + .reader-quiz-note {
+  margin-top: 10px;
+}
+
+.reader-quiz-reference ol {
+  margin: 6px 0 0;
+  padding-left: 1.4em;
+  list-style: decimal;
+}
+
+.reader-quiz-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.reader-quiz-spin {
+  animation: reader-quiz-spin 900ms linear infinite;
+}
+
+@keyframes reader-quiz-spin {
+  to { transform: rotate(360deg); }
+}
+
+.reader-quiz-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  min-height: 30px;
+  padding: 12px 16px 14px;
+}
+
+.reader-quiz-foot > :first-child {
+  margin-right: auto;
+}
+
+.reader-quiz-link {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--ui-text-sm, 12px);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-quiz-link:hover {
+  color: var(--ink);
+}
+
+/* 主按钮在哪种皮肤里都是墨色：题卡、复习只有黑白。 */
+:is(.reader-quiz-foot, .reader-quiz-review-head) .reader-quiz-go {
+  border-color: transparent;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* —— 页边小圆点 —— */
+/* 画在书页上：跟着书页是白纸还是黑纸，不跟皮肤。 */
+.reader-quiz-dot {
+  --quiz-ink: #1c1c1e;
+  --quiz-page: #fff;
+  position: absolute;
+  z-index: 6;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--quiz-ink);
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--quiz-page);
+  color: var(--quiz-ink);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+/* 看着小，手指点得到。 */
+.reader-quiz-dot::after {
+  position: absolute;
+  inset: -11px;
+  content: "";
+}
+
+.reader-quiz-dot[data-known="true"] {
+  background: var(--quiz-ink);
+  color: var(--quiz-page);
+}
+
+:root[data-reader-doc="dark"] .reader-quiz-dot {
+  --quiz-ink: #f2f2f0;
+  --quiz-page: var(--reader-doc-dark-paper);
+}
+
+/* —— 批注面板最上面的复习 —— */
+.reader-quiz-review {
+  padding: 6px 0 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
+}
+
+.reader-quiz-review-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-quiz-review-head strong {
+  color: var(--ink);
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 650;
+}
+
+.reader-quiz-review-head .reader-quiz-go {
+  margin-left: auto;
+}
+
+.reader-quiz-rows {
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+
+.reader-quiz-row {
+  position: relative;
+}
+
+.reader-quiz-row-open {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-quiz-row:hover .reader-quiz-row-open {
+  background: var(--reader-row-hover);
+}
+
+.reader-quiz-row-open .reader-quiz-text {
+  display: -webkit-box;
+  flex: 1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reader-quiz-row-note {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 悬停、键盘走到时，删除盖在右边那几个字上，不占地方。 */
+.reader-quiz-row-remove {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.reader-quiz-row:hover .reader-quiz-row-remove,
+.reader-quiz-row-remove:focus-visible {
+  opacity: 1;
+}
+
+.reader-quiz-more {
+  margin: 2px 16px;
+}
+
+.reader-quiz-offer {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 16px 0;
+}
+
+.reader-quiz-offer > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.reader-quiz-review > .reader-quiz-status {
+  padding: 6px 16px 0;
+}
+
+/* 触屏：没有悬停，按钮放大到手指点得准。 */
+@media (hover: none) {
+  .reader-quiz-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .reader-quiz-row-remove {
+    position: static;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    opacity: 1;
+  }
+
+  .reader-quiz-option { min-height: 44px; }
+  .reader-quiz-link { padding: 10px 0; }
+  .reader-quiz-page { padding: 10px 6px; }
+  :is(.reader-quiz-foot, .reader-quiz-review-head) .reader-quiz-go { min-height: 40px; padding: 0 18px; }
+
+  .reader-quiz-head .reader-note-icon {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-quiz-card[data-sheet="true"],
+  .reader-quiz-spin { animation: none; }
+}
+
+@media print {
+  .reader-quiz-card,
+  .reader-quiz-dot { display: none; }
+}
