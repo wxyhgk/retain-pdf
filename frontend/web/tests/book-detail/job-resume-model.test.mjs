@@ -23,6 +23,14 @@ test("有翻译断点 → 从翻译继续，只翻剩下的", () => {
   assert.match(d.hint, /已经翻好的部分/);
 });
 
+test("走订阅接着翻：写要扣几页，翻好的也算在内", () => {
+  const plan = { can_resume: true, from_stage: "translate", reuses_artifacts: ["translation_checkpoint_json"] };
+  const { hint } = describeResume(plan, "要扣 36 页额度");
+  assert.match(hint, /要扣 36 页额度，已经翻好的也算在内。$/);
+  assert.doesNotMatch(hint, /翻译费用/);
+  assert.match(describeResume({ ...plan, reuses_artifacts: [] }, "要扣 36 页额度").hint, /要扣 36 页额度。$/);
+});
+
 test("没有翻译断点 → 从翻译继续，但要说会产生翻译费用", () => {
   const d = describeResume({ can_resume: true, from_stage: "translate", reuses_artifacts: ["normalized_document_json"] });
   assert.match(d.hint, /会产生翻译费用/);

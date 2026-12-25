@@ -60,7 +60,8 @@ function unavailableReasonOf(plan: JobResumePlan): string {
   return reason ? `暂时不能从断点继续（${reason}）。` : "暂时不能从断点继续。";
 }
 
-export function describeResume(plan: JobResumePlan | null | undefined): ResumeDescription {
+/** creditsCost：走订阅时接着翻要扣几页额度（「要扣 N 页额度」），不走订阅是空串。 */
+export function describeResume(plan: JobResumePlan | null | undefined, creditsCost = ""): ResumeDescription {
   if (!plan) {
     return { available: false, label: "", hint: "", unavailableReason: "" };
   }
@@ -82,8 +83,8 @@ export function describeResume(plan: JobResumePlan | null | undefined): ResumeDe
       available: true,
       label: "从翻译继续",
       hint: reuses.has("translation_checkpoint_json")
-        ? "沿用 OCR 和已经翻好的部分，接着翻译剩下的，再排版。剩下的部分会产生翻译费用。"
-        : "沿用 OCR，重新翻译再排版。会产生翻译费用。",
+        ? `沿用 OCR 和已经翻好的部分，接着翻译剩下的，再排版。${creditsCost ? `${creditsCost}，已经翻好的也算在内` : "剩下的部分会产生翻译费用"}。`
+        : `沿用 OCR，重新翻译再排版。${creditsCost || "会产生翻译费用"}。`,
       unavailableReason: "",
     };
   }

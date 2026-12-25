@@ -1,6 +1,7 @@
 // 走「RetainPDF 订阅」时，书详情里每个动作要扣多少页额度。纯函数，单测直接覆盖。
 // 怎么扣（普通 1 页 1 个、agent 3 个、只做 OCR 每 3 页 1 个）在 platform/config/subscription.ts，这里只管算哪些页、哪种翻译。
 import { subscriptionCostText, subscriptionCredits, type SubscriptionMode } from "@/platform/config/subscription.js";
+import type { TranslationCoverageView } from "@/platform/api/index.js";
 import { parsePageSelection } from "./page-selection.js";
 
 /** 这次处理几页：开了「指定页码」按填的算（没填对是 0），没开是整本。 */
@@ -14,6 +15,12 @@ export function pagesToProcess(range: { rangeOn?: boolean; pageSpec?: string; pa
 /** 翻译整本（或选定的页），还没翻过和从头再来都一样：照设置里的翻译方式算。 */
 export function restartCostText(translation: { rangeOn?: boolean; pageSpec?: string; pageCount?: number; agentByDefault?: boolean }): string {
   return subscriptionCostText(pagesToProcess(translation), translation.agentByDefault ? "agent" : "standard");
+}
+
+/** 停下的任务接着翻：后端新开一单，按那个任务选的页全部再扣，已经翻好的也算（2026-12-25 联调查到）。 */
+export function resumeCostText(coverage: TranslationCoverageView | null | undefined, jobId: string, pageCount: number): string {
+  const job = coverage?.jobs.find((item) => item.job_id === jobId);
+  return subscriptionCostText(job?.pages.length || pageCount, job?.engine === "agent" ? "agent" : "standard");
 }
 
 /** 重新翻译按哪种扣：选了翻译方式照选的，「沿用原来的」照原任务。 */
