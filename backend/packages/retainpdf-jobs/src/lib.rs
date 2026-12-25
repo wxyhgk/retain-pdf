@@ -88,7 +88,7 @@ pub use views::{
     EscalatedItemView, GlossaryUsageSummaryView, InvocationSummaryView, JobContractsView, JobDetailView, JobDiagnosticsView, JobEventFeedItem,
     JobEventListView, JobFailureBriefView,
     JobDeleteResultView, JobFailureDiagnosticView, JobFilesQuery, JobLinksView, JobListInvocationSummaryView,
-    JobListItemView, JobListView, JobProgressView, JobResumePlanView,
+    JobListItemView, JobListView, JobProgressView, JobResumePlanView, ResumeSubscriptionCharge,
     JobStageContractArtifactView, JobStageContractView, JobStageRuntimeView, JobStageSnapshotView, UpstreamWaitView,
     JobHoldView, JobStageStateView, JobStagesView, JobSubmissionView, JobTimestampsView,
     LAST_REFINE_ESCALATED_LIMIT, LastRefineView, LayoutDocxQuery, ListDocumentJobsQuery,

@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
 use crate::api_tests::jobs_common::minimal_pdf_bytes;
-use crate::api_tests::jobs_retry::common::{hold_job_drivers, seed_ocr_checkpoint_files, seed_translation_result_files, source_job_with_artifacts};
+use crate::api_tests::jobs_retry::common::{hold_job_drivers, seed_ambiguous_translation_request_journal, seed_ocr_checkpoint_files, seed_translation_result_files, source_job_with_artifacts};
 use crate::app::{build_jobs_facade_with_launcher, build_state};
 use crate::error::AppError;
 use crate::models::api::RetryStageRequest;
@@ -98,6 +98,49 @@ impl Fixture {
         let mut job = self.state.db.get_job(job_id).unwrap();
         job.status = status;
         self.state.db.save_job(&job).unwrap();
+    }
+
+    /// 这个任务调模型用了 `tokens`（都是输入）：中转记上，任务目录的用量账也记一行（和真流水线一样）。
+    fn use_tokens(&self, job_id: &str, tokens: i64) {
+        let job = self.state.db.get_job(job_id).unwrap();
+        let token = resolve_credential(self.data_root(), &job.request_payload.translation.credential_ref, "translation_api_key").unwrap().secret;
+        let order = self.relay.order_by_token(&token).unwrap().expect("open order");
+        let usage = retainpdf_relay::proxy::Usage { input: tokens, ..Default::default() };
+        self.relay.record_usage(&order, "translation", "model", 200, &usage, Utc::now()).unwrap();
+        let ledger = self.data_root().join("jobs").join(job_id).join("artifacts/token-usage.v1.jsonl");
+        std::fs::create_dir_all(ledger.parent().unwrap()).unwrap();
+        // 读缓存的 500 包含在 input 里，不计费
+        let line = json!({"stage": "translation", "input": tokens + 500, "output": 0, "cache_hit": 500, "usage_reported": true});
+        std::fs::write(ledger, format!("{line}\n")).unwrap();
+    }
+
+    /// OCR 做完、翻译到一半停下的样子。
+    fn stop_midway(&self, job_id: &str, status: JobStatusKind) {
+        let mut job = self.state.db.get_job(job_id).unwrap();
+        job.artifacts = source_job_with_artifacts(job_id, JobArtifacts { translations_dir: None, ..translated_artifacts(job_id) }).artifacts;
+        job.status = status;
+        seed_ocr_checkpoint_files(&self.state, &job);
+        self.state.db.save_job(&job).unwrap();
+    }
+
+    async fn settle(&self) -> usize {
+        settle_subscription_orders(&self.state.db, self.data_root()).await
+    }
+
+    /// 续跑计划里要扣多少：(这次, 已经扣的, 一次跑完的价, 还没结完)。
+    async fn price_to_resume(&self, job_id: &str) -> (i64, i64, i64, bool) {
+        let request = Request::get(format!("/api/v1/jobs/{job_id}/actions/resume")).header("X-API-Key", "test-key").body(Body::empty()).unwrap();
+        let response = crate::app::build_app(self.state.clone()).oneshot(request).await.unwrap();
+        let body: Value = serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap();
+        let charge = &body["data"]["subscription_charge"];
+        let int = |key: &str| charge[key].as_i64().unwrap_or_else(|| panic!("{key}: {body}"));
+        (int("credits"), int("already_charged"), int("full_price"), charge["settling"].as_bool().unwrap())
+    }
+
+    async fn resume(&self, job_id: &str) -> String {
+        let (status, body) = self.post(&format!("/api/v1/jobs/{job_id}/actions/resume"), json!({})).await;
+        assert_eq!(status, 200, "{body}");
+        serde_json::from_str::<Value>(&body).unwrap()["data"]["job_id"].as_str().unwrap().to_string()
     }
 
     /// 同步的建任务放到阻塞线程上跑（和真接口一样）。
@@ -211,7 +254,8 @@ async fn a_subscription_job_opens_an_order_and_is_settled_by_its_outcome() {
 
     // 还在跑：不结
     assert_eq!(settle_subscription_orders(&fx.state.db, fx.data_root()).await, 0);
-    // 成功：按选中的 10 页扣，记录和两条凭证清掉
+    // 成功：按选中的 10 页扣（用了多少都一样），记录和两条凭证清掉
+    fx.use_tokens(&job_id, 100);
     fx.finish(&job_id, JobStatusKind::Succeeded);
     assert_eq!(settle_subscription_orders(&fx.state.db, fx.data_root()).await, 1);
     assert_eq!((fx.credits_left(), fx.open_records(), fx.credential_count()), (390, 0, 0));
@@ -321,6 +365,105 @@ async fn pages_without_reusable_ocr_need_no_ocr_settings_on_the_subscription() {
     assert_eq!(fx.credits_left(), 398);
 }
 
+/// 取消以后接着跑（2026-12-25 用户定）：减掉取消那次已经扣的，合起来不超过一次跑完的价；续跑又取消、再续也一样。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn resuming_a_canceled_job_never_costs_more_than_one_full_run() {
+    let mut fx = Fixture::new("resume-price").await;
+    hold_job_drivers(&mut fx.state);
+    fx.seed_upload("up-ten", 10);
+    // agent 10 页一次跑完 30；每页平常 2 万 token。用了 3 万：折 2 页，扣 6
+    let first = fx.submit(subscription_book("up-ten", "agent")).await.expect("agent job");
+    fx.use_tokens(&first, 30_000);
+    fx.stop_midway(&first, JobStatusKind::Canceled);
+    // 刚停，单还没结：先按 0 算，标着还没结完
+    assert_eq!(fx.price_to_resume(&first).await, (30, 0, 30, true));
+    // 不等后台，马上续：先把那一单结掉
+    let second = fx.resume(&first).await;
+    assert_eq!(fx.price_to_resume(&first).await, (24, 6, 30, false));
+    assert_eq!(fx.credits_left(), 400 - 6 - 30, "单照样按 10 页开，token 上限才够");
+
+    // 续跑又取消，这次用得很多（按用量折 10 页）：只扣到封顶
+    fx.use_tokens(&second, 200_000);
+    fx.stop_midway(&second, JobStatusKind::Canceled);
+    assert_eq!(fx.settle().await, 1);
+    assert_eq!(fx.credits_left(), 370);
+    // 全价已经扣满：再续不扣
+    assert_eq!(fx.price_to_resume(&second).await, (0, 30, 30, false));
+    let third = fx.resume(&second).await;
+    fx.use_tokens(&third, 50_000);
+    fx.finish(&third, JobStatusKind::Succeeded);
+    assert_eq!(fx.settle().await, 1);
+    assert_eq!((fx.credits_left(), fx.open_records()), (370, 0));
+}
+
+/// 一般情况：取消扣 3，续跑成功扣剩下的 7。剩的页额度不够全书预扣、但够这次要扣的，也能续。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_resume_needs_only_the_credits_it_still_costs() {
+    let mut fx = Fixture::new("resume-few-credits").await;
+    hold_job_drivers(&mut fx.state);
+    fx.seed_upload("up-ten", 10);
+    fx.seed_upload("up-most", 390);
+    let first = fx.submit(subscription_book("up-ten", "legacy")).await.expect("classic job");
+    fx.use_tokens(&first, 25_000);
+    fx.stop_midway(&first, JobStatusKind::Failed);
+    assert_eq!(fx.settle().await, 1);
+    assert_eq!(fx.credits_left(), 397);
+    // 花到只剩 7 个
+    let other = fx.submit(subscription_book("up-most", "legacy")).await.expect("big job");
+    fx.use_tokens(&other, 100);
+    fx.finish(&other, JobStatusKind::Succeeded);
+    assert_eq!(fx.settle().await, 1);
+    assert_eq!(fx.credits_left(), 7);
+
+    assert_eq!(fx.price_to_resume(&first).await, (7, 3, 10, false));
+    let second = fx.resume(&first).await;
+    fx.use_tokens(&second, 50_000);
+    fx.finish(&second, JobStatusKind::Succeeded);
+    assert_eq!(fx.settle().await, 1);
+    assert_eq!((fx.credits_left(), fx.open_records()), (0, 0));
+}
+
+/// 译文全在本机缓存里、一次模型都没调的不扣（2026-12-25 用户定）；调过一次就照旧按选中的页扣。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_job_served_entirely_from_the_local_cache_is_free() {
+    let fx = Fixture::new("cached").await;
+    fx.seed_upload("up-ten", 10);
+    for (tokens, charged) in [(None, 0), (Some(1), 30)] {
+        let before = fx.credits_left();
+        let job_id = fx.submit(subscription_book("up-ten", "agent")).await.expect("agent job");
+        if let Some(tokens) = tokens {
+            fx.use_tokens(&job_id, tokens);
+        }
+        fx.finish(&job_id, JobStatusKind::Succeeded);
+        assert_eq!(fx.settle().await, 1);
+        assert_eq!(before - fx.credits_left(), charged, "{tokens:?}");
+    }
+}
+
+/// 取消时有请求发出去了没收到结果：走订阅的直接能续（重发不多扣用户的），用自己 key 的照旧要先确认可能重复计费。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_subscription_job_resumes_without_confirming_duplicate_requests() {
+    let mut fx = Fixture::new("resume-ambiguous").await;
+    hold_job_drivers(&mut fx.state);
+    fx.seed_upload("up-ten", 10);
+    let subscribed = fx.submit(subscription_book("up-ten", "legacy")).await.expect("subscription job");
+    fx.stop_midway(&subscribed, JobStatusKind::Canceled);
+    fx.seed_own_key_ocr("own-key", "up-ten", 10);
+    for job_id in [subscribed.as_str(), "own-key"] {
+        seed_ambiguous_translation_request_journal(&fx.state, &fx.state.db.get_job(job_id).unwrap());
+    }
+
+    let resumed = fx.resume(&subscribed).await;
+    let resumed = fx.state.db.get_job(&resumed).unwrap();
+    assert!(resumed.request_payload.translation.accepted_ambiguous_request_risk);
+    let (status, body) = fx.post("/api/v1/jobs/own-key/actions/resume", json!({})).await;
+    assert!(status == 409 && body.contains("ambiguous_translation_request"), "{status} {body}");
+    // 这次改走订阅也一样：没收到结果的那次请求花的是用户自己的
+    let switch = json!({"overrides": {"translation": {"subscription": true}}});
+    let (status, body) = fx.post("/api/v1/jobs/own-key/actions/resume", switch).await;
+    assert!(status == 409 && body.contains("ambiguous_translation_request"), "{status} {body}");
+}
+
 /// 中转一个账号最多同时开 3 单。前面的任务已经跑完、只是还没轮到后台结单时，再提交会先结一遍再开，不会被拒；真有 3 个在跑才 409。
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn finished_jobs_do_not_count_towards_the_three_open_orders() {
@@ -334,6 +477,7 @@ async fn finished_jobs_do_not_count_towards_the_three_open_orders() {
     assert_eq!(reason(&error), (409, Some("too_many_open_orders")));
     assert_eq!((fx.credits_left(), fx.open_records()), (370, 3));
 
+    fx.use_tokens(&running[0], 100);
     fx.finish(&running[0], JobStatusKind::Succeeded);
     fx.finish(&running[1], JobStatusKind::Canceled);
     fx.submit(subscription_book("up-ten", "legacy")).await.expect("a finished job frees its slot at once");

@@ -14,7 +14,7 @@ pub use types::{
     JobContractsView, JobDetailView,
     JobDiagnosticsView, JobFailureBriefView, JobFailureDiagnosticView, JobListInvocationSummaryView,
     JobListItemView,
-    JobListView, JobResumePlanView, JobStageContractArtifactView, JobStageContractView,
+    JobListView, JobResumePlanView, ResumeSubscriptionCharge, JobStageContractArtifactView, JobStageContractView,
     JobStageSnapshotView, NormalizationSummaryView,
     OcrAmbiguityReceiptFieldView, OcrAmbiguityResolutionKind, OcrAmbiguityResolutionRequest,
     OcrAmbiguityResolutionView, OcrAmbiguityView, OcrJobSummaryView, LayoutDocxQuery, PagePreviewQuery,

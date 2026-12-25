@@ -18,7 +18,7 @@ pub use dev_defaults::with_dev_translation_defaults;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use dev_defaults::{carry_dev_defaults_override, DevDefaultsGuard, DevTranslationDefaults};
 pub(crate) use submit::approve_held_job;
-pub(crate) use subscription::forget_source_order;
+pub(crate) use subscription::{forget_source_order, price_to_continue};
 pub use submit::{reject_client_job_id, relaunch_in_place, submit_job, NewJob, RunFence, JOB_NOT_HELD};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use job_builders::{build_ocr_job_snapshot, build_translation_job_snapshot};

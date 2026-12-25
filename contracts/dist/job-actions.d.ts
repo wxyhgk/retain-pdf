@@ -58,6 +58,31 @@ export interface JobResumePlanView {
      * reason 的机器可读版本；能续跑时为 null
      */
     reason_code: ActionBlockReason | null;
+    /**
+     * 走「RetainPDF 订阅」的任务从翻译续跑要扣多少页额度；不走订阅、不能续跑、只重新渲染时为 null（2026-12-25 起）
+     */
+    subscription_charge: ResumeSubscriptionCharge | null;
+}
+/**
+ * job_types.rs :: ResumeSubscriptionCharge。续跑要扣的页额度：减掉没做完的那几次已经扣的，合起来不超过一次跑完的价。
+ */
+export interface ResumeSubscriptionCharge {
+    /**
+     * 这次最多扣多少；译文全从本机缓存来、又没做完时更少
+     */
+    credits: number;
+    /**
+     * 没做完的那几次已经扣了多少
+     */
+    already_charged: number;
+    /**
+     * 一次跑完的价
+     */
+    full_price: number;
+    /**
+     * 上一次还没结完，already_charged 先按 0 算；几秒后再取就准了
+     */
+    settling: boolean;
 }
 /**
  * views/common.rs :: JobSubmissionView。cancel、resume 的返回（建任务 POST /api/v1/jobs 也是这个形状）。sibling_job_ids 只在同一次提交拆出了别的任务时才有，空时整个键不出现。

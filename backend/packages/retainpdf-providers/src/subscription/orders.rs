@@ -4,6 +4,8 @@
 //! - 开单在建任务的同步代码里调，HTTP 放在单独的线程里跑（[`block_on`]），哪个线程上调都行。
 //! - 任务落库后在本机记一笔 `<数据目录>/subscription/orders/<单号>.json`：哪个任务、第几次运行、成功了按页还是按用量结。
 //!   结算不挂在任务流程里，后台每隔一会儿看一遍（[`settle_subscription_orders`]），崩溃重启也接得上。
+//! - 从没做完的订阅任务续跑（2026-12-25 用户定）：减掉那次已经扣的，几次合起来不超过一次跑完的价，见 [`continuation_price`]。
+//! - 成功了但一次模型都没调（译文全在本机缓存里）的按用量结，也就是不扣（2026-12-25 用户定）。
 //! - 结完把这单的两条凭证从凭据库删掉（凭证已经作废，留着会把凭据库撑满）。
 
 use std::future::Future;
@@ -17,7 +19,8 @@ use retainpdf_data::db::Db;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::relay::{RelayClient, RelayError};
+use super::charges::{self, JobUsage};
+use super::relay::{RelayClient, RelayError, RelayOrder};
 use super::store::{load_device, StoredDevice};
 use crate::credentials::{create_owned_credential, delete_owned_credentials, MANAGED_BY_SUBSCRIPTION_ORDER};
 
@@ -31,6 +34,8 @@ const SETTLE_BEFORE_OPEN: Duration = Duration::from_secs(10);
 const RELAY_ORDER_TTL: TimeDelta = TimeDelta::hours(24);
 const REFUSED_RETRY_AFTER: TimeDelta = TimeDelta::minutes(10);
 /// 一次只结一遍：后台那遍和开单时补的那遍会改同一份记录。
+/// 有人等着看结果时叫醒后台，不用等满 [`SETTLE_INTERVAL`]。
+static SETTLE_NOW: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static SETTLING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const TRANSLATION_CREDENTIAL_KIND: &str = "translation_api_key";
 const OCR_CREDENTIAL_KIND: &str = "ocr_provider_token";
@@ -49,6 +54,15 @@ impl SubscriptionOrderMode {
             Self::Classic => "classic",
             Self::Agent => "agent",
             Self::Ocr => "ocr",
+        }
+    }
+
+    /// `pages` 页扣几个页额度（和 `backend/relay` 的 `billing.rs` 一样）。
+    fn credits(self, pages: i64) -> i64 {
+        match self {
+            Self::Classic => pages,
+            Self::Agent => pages * 3,
+            Self::Ocr => (pages + 2) / 3,
         }
     }
 }
@@ -76,6 +90,36 @@ pub struct SubscriptionOrder {
     pub ocr_url: String,
     pub ocr_credential_ref: String,
     relay_url: String,
+    token_budget: i64,
+    /// 从没做完的任务续跑时：那几次已经扣了多少，这次最多再扣几页。
+    continues: Option<Continuation>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct Continuation {
+    already_charged: i64,
+    pages_left: i64,
+}
+
+/// 续跑要扣多少页额度：`credits` 是这次最多扣的，`already_charged` 是没做完的那几次已经扣的，合起来不超过 `full_price`。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContinuationPrice {
+    pub credits: i64,
+    pub already_charged: i64,
+    pub full_price: i64,
+    /// 上一次的单还没结完（任务刚停，最多二十来秒），已经扣了多少还不知道：先按 0 算，结完再问就准了。
+    pub settling: bool,
+}
+
+/// 从 `source_job_id` 续跑 `pages` 页要扣多少。上一次的单还没结的话催后台马上结。
+pub fn continuation_price(data_root: &Path, mode: SubscriptionOrderMode, pages: i64, source_job_id: &str) -> ContinuationPrice {
+    let settling = has_open_order(data_root, source_job_id);
+    if settling {
+        SETTLE_NOW.notify_one();
+    }
+    let full_price = mode.credits(pages);
+    let already_charged = charges::charged_for(data_root, source_job_id).min(full_price);
+    ContinuationPrice { credits: full_price - already_charged, already_charged, full_price, settling }
 }
 
 /// 本机记的一笔：还开着的单。
@@ -91,6 +135,11 @@ struct OrderRecord {
     pages: i64,
     credential_refs: Vec<String>,
     opened_at: String,
+    /// 这单的 token 上限；老记录没有，是 0。
+    #[serde(default)]
+    token_budget: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    continues: Option<Continuation>,
     /// 中转不认本机的令牌（设备被解绑）时记下，等重新激活。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refused: Option<Refusal>,
@@ -109,6 +158,12 @@ impl OrderRecord {
         self.refused.as_ref().is_some_and(|refused| {
             refused.token_sha256 == token_sha256(device) && Utc::now() - refused.at < REFUSED_RETRY_AFTER
         })
+    }
+
+    /// 用掉的 token 折成几页（和中转 `billing.rs` 的 `expire` 一样：每页平常用量是每页上限的三分之一，向上取整）。
+    fn pages_by_usage(&self, tokens: i64) -> i64 {
+        let typical = (self.token_budget / self.pages.max(1) / 3).max(1);
+        if tokens <= 0 { 0 } else { (tokens + typical - 1) / typical }
     }
 
     /// 中转自己已经收掉这单了（时间读不出来也当成收了，不然永远留着）。
@@ -138,12 +193,16 @@ where
 /// 同时开着的单太多 409 `too_many_open_orders`；中转连不上 502。
 ///
 /// 任务跑完到后台结单最多隔 [`SETTLE_INTERVAL`]，这期间单还算开着：中转说太多时马上结一遍再试一次。
+///
+/// `continues` 是从哪个没做完的任务续跑（2026-12-25 用户定：减掉那次已经扣的）。单照样按全部页开，token 上限才够用，结算时再减；
+/// 剩的页额度不够全部页预扣、但够这次要扣的，就按这次要扣的页开。
 pub fn open_subscription_order(
     db: &Db,
     data_root: &Path,
     mode: SubscriptionOrderMode,
     pages: i64,
     job_ref: &str,
+    continues: Option<&str>,
 ) -> Result<SubscriptionOrder, AppError> {
     let Some(device) = load_device(data_root)? else {
         return Err(AppError::conflict_because(
@@ -154,19 +213,30 @@ pub fn open_subscription_order(
     if pages <= 0 {
         return Err(AppError::bad_request("a subscription order needs at least one page"));
     }
-    let relay_url = device.relay_url.clone();
-    let token = device.device_token.clone();
-    let job_ref = job_ref.to_string();
+    if let Some(source) = continues.filter(|source| has_open_order(data_root, source)) {
+        // 刚停就续：先把上一次的结掉，才知道已经扣了多少
+        tracing::info!("closing the subscription order of job {source} before continuing it");
+        let (db, root) = (db.clone(), data_root.to_path_buf());
+        block_on(async move { settle_briefly(&db, &root).await });
+    }
+    let continues = continues.map(|source| continuation_price(data_root, mode, pages, source)).filter(|price| price.already_charged > 0).map(
+        |price| Continuation {
+            already_charged: price.already_charged,
+            // 往下取整：宁可少扣
+            pages_left: price.credits / mode.credits(1),
+        },
+    );
+    let (relay_url, token, job_ref) = (device.relay_url.clone(), device.device_token.clone(), job_ref.to_string());
     let (settle_db, settle_root) = (db.clone(), data_root.to_path_buf());
-    let opened = block_on(async move {
+    let fallback_pages = continues.map(|continues| continues.pages_left.max(1));
+    let (pages, opened) = block_on(async move {
         let relay = RelayClient::new(&relay_url);
-        match relay.open_order(&token, mode.as_str(), pages, &job_ref).await {
-            Err(RelayError::Api { status: 429, .. }) => {
-                // 等不到就算了（结到一半断开没关系：单在中转那边结掉了的，下一遍看到 409 就忘掉）
-                let _ = tokio::time::timeout(SETTLE_BEFORE_OPEN, settle_subscription_orders(&settle_db, &settle_root)).await;
-                relay.open_order(&token, mode.as_str(), pages, &job_ref).await
-            }
-            result => result,
+        match open_with_room(&relay, &settle_db, &settle_root, &token, mode, pages, &job_ref).await {
+            Err(RelayError::Api { status: 402, code, message }) => match fallback_pages {
+                Some(fewer) => open_with_room(&relay, &settle_db, &settle_root, &token, mode, fewer, &job_ref).await.map(|opened| (fewer, opened)),
+                None => Err(RelayError::Api { status: 402, code, message }),
+            },
+            result => result.map(|opened| (pages, opened)),
         }
     })
     .map_err(order_error)?;
@@ -204,7 +274,33 @@ pub fn open_subscription_order(
         ocr_url: opened.endpoints.ocr.url,
         ocr_credential_ref: ocr_ref,
         relay_url: device.relay_url,
+        token_budget: opened.token_budget,
+        continues,
     })
+}
+
+/// 开单；中转说开着的单太多就先结一遍跑完的再开一次。
+async fn open_with_room(
+    relay: &RelayClient,
+    db: &Db,
+    data_root: &Path,
+    token: &str,
+    mode: SubscriptionOrderMode,
+    pages: i64,
+    job_ref: &str,
+) -> Result<RelayOrder, RelayError> {
+    match relay.open_order(token, mode.as_str(), pages, job_ref).await {
+        Err(RelayError::Api { status: 429, .. }) => {
+            settle_briefly(db, data_root).await;
+            relay.open_order(token, mode.as_str(), pages, job_ref).await
+        }
+        result => result,
+    }
+}
+
+/// 结一遍，等不到就算了（结到一半断开没关系：单在中转那边结掉了的，下一遍看到 409 就忘掉）。
+async fn settle_briefly(db: &Db, data_root: &Path) {
+    let _ = tokio::time::timeout(SETTLE_BEFORE_OPEN, settle_subscription_orders(db, data_root)).await;
 }
 
 /// 任务落库了：记下这单归哪个任务、哪次运行，后台到时候结。
@@ -225,6 +321,8 @@ pub fn record_subscription_order(
         pages: order.pages,
         credential_refs: vec![order.translation_credential_ref.clone(), order.ocr_credential_ref.clone()],
         opened_at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        token_budget: order.token_budget,
+        continues: order.continues,
         refused: None,
     };
     write_record(data_root, &record)
@@ -261,8 +359,8 @@ fn close_now(relay_url: &str, device_token: &str, order_id: &str) {
     }
 }
 
-/// 这一单怎么结：还没到时候是 None；`Some(Some(页))` 按页结算，`Some(None)` 按用量取消。
-fn decide(db: &Db, record: &OrderRecord) -> Option<Option<i64>> {
+/// 这一单怎么结：还没到时候是 None；`Some(Some(页))` 按页结算，`Some(None)` 让中转按用量取消。
+fn decide(db: &Db, data_root: &Path, record: &OrderRecord) -> Option<Option<i64>> {
     let job = match db.get_job(&record.job_id) {
         Ok(job) => job,
         Err(error) if AppError::is_record_missing(&error) => return Some(None),
@@ -272,12 +370,19 @@ fn decide(db: &Db, record: &OrderRecord) -> Option<Option<i64>> {
         // 开单那次运行已经被原地重跑盖过去了：那次的结局看不到了，按用量结
         return Some(None);
     }
+    let usage = || charges::job_usage(&job, data_root);
     match job.status {
         JobStatusKind::Succeeded => Some(match record.settle {
-            SubscriptionSettleRule::Pages => Some(record.pages),
+            // 译文全在本机缓存里、一次模型都没调：按用量结，中转没看到用量就不扣
+            SubscriptionSettleRule::Pages if usage().is_some_and(|usage| usage.requests == 0) => None,
+            SubscriptionSettleRule::Pages => Some(record.continues.map_or(record.pages, |continues| continues.pages_left)),
             SubscriptionSettleRule::Usage => None,
         }),
-        JobStatusKind::Failed | JobStatusKind::Canceled => Some(None),
+        // 续跑又没做完：中转按用量折的可能超过剩下该扣的，按本机的用量账自己折、封顶
+        JobStatusKind::Failed | JobStatusKind::Canceled => Some(match (record.continues, usage()) {
+            (Some(continues), Some(JobUsage { tokens, .. })) => Some(record.pages_by_usage(tokens).min(continues.pages_left)),
+            _ => None,
+        }),
         JobStatusKind::Queued | JobStatusKind::Running => None,
     }
 }
@@ -298,7 +403,7 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
             tracing::warn!("unreadable subscription order record {}", path.display());
             continue;
         };
-        let Some(decision) = decide(db, &record) else { continue };
+        let Some(decision) = decide(db, data_root, &record) else { continue };
         let device = match load_device(data_root) {
             Ok(Some(device)) if device.relay_url == record.relay_url => device,
             // 没激活，或激活到别的中转去了（令牌不发给原来那个）
@@ -318,6 +423,8 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
                     record.order_id,
                     record.job_id
                 );
+                let already = record.continues.map_or(0, |continues| continues.already_charged);
+                charges::remember(db, data_root, &record.job_id, already + charged);
                 forget(data_root, &path, &record);
                 closed += 1;
             }
@@ -356,7 +463,7 @@ pub fn spawn_subscription_settler(db: Db, data_root: PathBuf) {
     tokio::spawn(async move {
         loop {
             settle_subscription_orders(&db, &data_root).await;
-            tokio::time::sleep(SETTLE_INTERVAL).await;
+            let _ = tokio::time::timeout(SETTLE_INTERVAL, SETTLE_NOW.notified()).await;
         }
     });
 }
@@ -387,6 +494,17 @@ fn forget(data_root: &Path, path: &Path, record: &OrderRecord) {
         tracing::warn!("cannot remove credentials of order {}: {error}", record.order_id);
     }
     let _ = std::fs::remove_file(path);
+}
+
+/// 这个任务还有没结的单。
+fn has_open_order(data_root: &Path, job_id: &str) -> bool {
+    let Ok(entries) = std::fs::read_dir(orders_dir(data_root)) else { return false };
+    entries.flatten().any(|entry| {
+        std::fs::read_to_string(entry.path())
+            .ok()
+            .and_then(|text| serde_json::from_str::<OrderRecord>(&text).ok())
+            .is_some_and(|record| record.job_id == job_id)
+    })
 }
 
 fn orders_dir(data_root: &Path) -> PathBuf {

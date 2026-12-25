@@ -9,6 +9,7 @@
 //!   中转认得出是同一台，换发令牌（2026-12-24）。
 //! - 中转报的错只转述错误码和一句话；令牌、中转的响应头不往外带。
 
+mod charges;
 mod device_key;
 mod orders;
 mod relay;
@@ -23,8 +24,8 @@ use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
 pub use orders::{
-    abandon_subscription_order, open_subscription_order, record_subscription_order, settle_subscription_orders,
-    spawn_subscription_settler, SubscriptionOrder, SubscriptionOrderMode, SubscriptionSettleRule,
+    abandon_subscription_order, continuation_price, open_subscription_order, record_subscription_order, settle_subscription_orders,
+    spawn_subscription_settler, ContinuationPrice, SubscriptionOrder, SubscriptionOrderMode, SubscriptionSettleRule,
 };
 pub use relay::RelayAccount;
 use device_key::load_or_create_device_key;
