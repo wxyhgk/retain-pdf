@@ -34,6 +34,7 @@ pub(crate) mod jobs_common;
 mod merged_reading;
 mod metrics;
 mod translation_versions;
+mod study_version;
 mod model_executor;
 mod jobs_control_contract;
 mod job_categories;

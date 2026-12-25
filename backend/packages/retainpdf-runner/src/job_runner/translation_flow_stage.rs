@@ -222,6 +222,7 @@ pub(super) async fn run_render_stage_after_translation(
             source_json_path: normalized_document_path.as_deref(),
             // 紧跟翻译的渲染：按任务的 translation.refine 决定是否先精修（默认 off）。
             refine: RenderRefine::AfterTranslation,
+            study_source_dir: None,
         },
     )?;
     job.status = JobStatusKind::Running;

@@ -7,7 +7,7 @@ use anyhow::Result;
 use rusqlite::{params, OptionalExtension};
 
 use crate::models::domain::build_job_id;
-use crate::models::domain::now_iso;
+use crate::models::domain::{now_iso, TRANSLATION_VERSION_ORIGIN_STUDY};
 
 use crate::db::Db;
 
@@ -20,7 +20,7 @@ pub struct TranslationVersionRecord {
     pub document_id: String,
     /// 只重翻一部分页时，其余页沿用的版本。
     pub base_version_id: Option<String>,
-    /// translate（整本翻译）/ retranslate（重新翻译）/ backfill（迁移时从已有任务回填）。
+    /// translate（整本翻译）/ retranslate（重新翻译）/ backfill（迁移时从已有任务回填）/ study（学习版）。
     pub origin: String,
     /// 用户起的名字；空 = 由调用方按翻译设置生成。
     pub label: String,
@@ -113,13 +113,18 @@ impl Db {
         Ok(out)
     }
 
-    /// 隐藏的版本里的任务：自动模式（逐页取最新）不用它们。
-    pub fn hidden_translation_version_jobs(&self, document_id: &str) -> Result<Vec<String>> {
+    /// 自动模式（逐页取最新）不用的任务：隐藏版本里的，和学习版（英语学习，译文里混着英文，用户选了才读）。
+    /// 学习版按任务自己的设置认：同步到另一台设备的任务可能还没有版本。
+    pub fn translation_version_jobs_not_in_auto(&self, document_id: &str) -> Result<Vec<String>> {
         let conn = self.connect()?;
         let mut statement = conn.prepare(
             "SELECT tvj.job_id FROM translation_version_jobs tvj
              JOIN translation_versions tv ON tv.version_id = tvj.version_id
-             WHERE tv.document_id = ?1 AND tv.hidden_at IS NOT NULL",
+             WHERE tv.document_id = ?1 AND tv.hidden_at IS NOT NULL
+             UNION
+             SELECT job_id FROM jobs
+             WHERE document_id = ?1 AND workflow = 'render'
+               AND CASE WHEN json_valid(request_json) THEN json_type(request_json, '$.render.study') = 'object' END",
         )?;
         let jobs = statement.query_map(params![document_id], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
         Ok(jobs)
@@ -174,6 +179,15 @@ impl Db {
             .query_row("SELECT chosen_version_id FROM item_files WHERE file_id = ?1", params![document_id], |row| row.get(0))
             .optional()?
             .flatten())
+    }
+
+    /// 要整段中文译文的地方（全文索引、给 AI 读的书文件夹）按哪个版本读：当前版本；当前是学习版时用它的来源版本。
+    pub fn document_text_translation_version(&self, document_id: &str) -> Result<Option<String>> {
+        let Some(current) = self.document_current_translation_version(document_id)? else { return Ok(None) };
+        Ok(match self.get_translation_version(&current)? {
+            Some(version) if version.origin == TRANSLATION_VERSION_ORIGIN_STUDY => version.base_version_id,
+            _ => Some(current),
+        })
     }
 
     /// 选当前版本；`None` 回到自动。

@@ -25,7 +25,7 @@ OCR        Rust 自己提交、轮询、下载（MinerU、Paddle 官方 HTTP）
                 -> translate/translation_stage.py -> retainpdf_translation
 渲染准备   python -m retainpdf_pipeline.render.workflow.prepare_stage
 渲染       python -m retainpdf_pipeline.render
-             -> runtime/pipeline/render_only_pipeline.py      渲染前跑 refine、渲染后刷新译文质检
+             -> runtime/pipeline/render_only_pipeline.py      学习版先换词，渲染前跑 refine、渲染后刷新译文质检
                 -> render/workflow/render_only.py -> render/render_stage.py
 ```
 
@@ -77,7 +77,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 
 - 作用：
   - [`render_only_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py)：
-    生产渲染进程的入口，渲染前跑 refine、渲染后刷新译文质检。
+    生产渲染进程的入口，学习版先换词，渲染前跑 refine、渲染后刷新译文质检。
   - [`book_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/book_pipeline.py)：
     本地 `book` 命令在一个进程里串翻译和渲染；生产不走这里。
 - 不该做的事：

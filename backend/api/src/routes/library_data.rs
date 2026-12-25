@@ -18,7 +18,7 @@ use crate::models::api::{
     ListDocumentJobsQuery, ListDocumentMetadataSuggestionsQuery, ListDocumentsQuery,
     PatchDocumentInput, SearchQuery, SearchResultView,
     DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput,
-    TranslationVersionsQuery, TranslationVersionsView,
+    TranslationVersionsQuery, TranslationVersionsView, CreateStudyVersionInput, StudyVersionCreatedView,
 };
 use crate::routes::common::{
     build_jobs_route_deps, build_library_route_deps, jobs_facade, ok_json, request_base_url,
@@ -29,7 +29,7 @@ use crate::services::library::{
     apply_document_metadata_suggestion_view, create_document_metadata_suggestion_view,
     delete_document_view, document_delete_job_ids_view, document_files, document_reading, export_book_folder,
     document_translation_coverage, document_translation_versions, patch_document_translation_version,
-    set_document_translation_version,
+    set_document_translation_version, create_study_version,
     get_document, list_document_metadata_suggestions_view, list_documents, ocr_document_view,
     open_document_file, patch_document, search_blocks_view, translate_document_view, Disposition,
     DocumentFile, DocumentReadingView, TranslationCoverageView,
@@ -97,6 +97,22 @@ pub async fn list_document_translation_versions_route(
 ) -> Result<Json<ApiResponse<TranslationVersionsView>>, AppError> {
     let deps = build_library_route_deps(&state);
     Ok(ok_json(document_translation_versions(&deps.library, &document_id, query).await?))
+}
+
+/// POST /api/v1/documents/:id/study-version —— 生成学习版：译文里按词典换进一部分英文词，不调模型。
+pub async fn create_document_study_version_route(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ApiPath(document_id): ApiPath<String>,
+    ApiJson(payload): ApiJson<CreateStudyVersionInput>,
+) -> Result<Json<ApiResponse<StudyVersionCreatedView>>, AppError> {
+    run_state_blocking(&state, "study version", move |state| {
+        let deps = build_library_route_deps(state);
+        let jobs = build_jobs_route_deps(state).jobs;
+        let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+        Ok(ok_json(create_study_version(&deps.library, &jobs, &document_id, &payload, &base_url)?))
+    })
+    .await
 }
 
 /// PUT /api/v1/documents/:id/translation-version —— 切换当前版本；`version_id: null` 回到自动。

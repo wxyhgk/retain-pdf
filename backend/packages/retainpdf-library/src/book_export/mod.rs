@@ -237,7 +237,13 @@ fn export_document(
     // 读哪份：和阅读入口一样。原文 PDF 不在了就读不了译文，只能补原文。
     let artifact_deps = DerivedArtifactDeps::with_pipeline_command(&owned.python_bin, &owned.pipeline_command);
     let reading = match document_source(db, data_root, document_id) {
-        Ok(_) => Some(current_reading(db, data_root, artifact_deps, document_id, None)?),
+        Ok(_) => {
+            // 用户在看学习版时，给 AI 的还是它的来源译文（整段中文）；别的情况和阅读入口一样
+            let text_version = db.document_text_translation_version(document_id)?;
+            let instead_of_study = (text_version != db.document_current_translation_version(document_id)?)
+                .then(|| text_version.unwrap_or_else(|| "auto".to_string()));
+            Some(current_reading(db, data_root, artifact_deps, document_id, instead_of_study.as_deref())?)
+        }
         Err(_) => None,
     };
     let source_pdf = reading.as_ref().map(|reading| reading.source_pdf.clone());

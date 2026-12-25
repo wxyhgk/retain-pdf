@@ -102,7 +102,7 @@ impl Db {
                     "jobs_depending_on": self.jobs_depending_on(&job_ids)?,
                     "translation_versions": self.list_translation_versions(document_id, true)?,
                     "current_translation_version": self.document_current_translation_version(document_id)?,
-                    "hidden_version_jobs": self.hidden_translation_version_jobs(document_id)?,
+                    "hidden_version_jobs": self.translation_version_jobs_not_in_auto(document_id)?,
                     "title_suggestions": self.list_document_metadata_suggestions(document_id, u32::MAX)?,
                     // v39 起：阅读页提问的问答记录（连同问答）
                     "ask_threads": self.list_ask_threads(document_id)?

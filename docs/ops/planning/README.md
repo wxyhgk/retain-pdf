@@ -32,6 +32,7 @@
 - [模型用量与花费（2026-11 起）](./model-usage/README.md)
 - [按页卖翻译的订阅（2026-11 起，未开工）](./translation-subscription/README.md)
 - [导出水印（2026-11）](./export-watermark/README.md)
+- [学习版：读中文译文顺带学英语（2026-12 起）](./study-version/README.md)
 - [学习系统（2026-11 起，白板讲解板设计中）](./learning-system/README.md)
 - [阅读页重新设计（2026-11 起，贡献表做了，提问、画笔、Markdown、对比版本、交叉引用已是扩展）](./reader-redesign/README.md)
 - [数据库整理（2026-11 起）](./database-cleanup/README.md)

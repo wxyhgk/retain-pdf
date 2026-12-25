@@ -92,6 +92,10 @@ _EXPORTS = {
         "retainpdf_translation.workflow.revision",
         "revise_translation_item",
     ),
+    # 学习版（英语学习，2026-12-25）：在翻好的译文上换词，写回各处译文字段走修订用的同一套
+    "apply_revised_member_text": ("retainpdf_translation.core.payload.parts.apply", "apply_revised_member_text"),
+    "apply_revised_unit_text": ("retainpdf_translation.core.payload.parts.apply", "apply_revised_unit_text"),
+    "join_unit_text": ("retainpdf_translation.core.payload.parts.apply", "join_unit_text"),
     # 渲染前精修、表格翻译属于普通翻译引擎，2026-11-20 起从 retainpdf_translation_classic.public 取
     "is_credential_rejection": ("retainpdf_translation.llm.shared.upstream_resilience", "is_credential_rejection"),
     "credential_rejected_error": ("retainpdf_translation.llm.shared.upstream_resilience", "credential_rejected_error"),

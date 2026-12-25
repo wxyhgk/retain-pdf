@@ -21,7 +21,7 @@ pub(crate) use metadata::load_reader_metadata_view;
 use value_extract::{
     bbox_from_value, block_translated_text_from_item, canonical_item_id,
     continuation_group_from_item, markdown_from_item, reading_order_from_item,
-    region_type_from_item, source_text_from_item, sub_type_from_item, translated_text_from_item,
+    region_type_from_item, source_text_from_item, study_words_from_item, sub_type_from_item, translated_text_from_item,
     translation_status_from_item, value_string,
 };
 
@@ -123,6 +123,10 @@ fn build_reader_regions_view(
             let translated_block_text = continuation_group_id
                 .as_ref()
                 .and_then(|_| block_translated_text_from_item(&item));
+            let study_words = study_words_from_item(
+                &item,
+                translated_block_text.as_deref().or(translated_text.as_deref()).unwrap_or_default(),
+            );
             let source = source_region
                 .map(|region| ReaderRegionBoxView {
                     page: region.page,
@@ -158,6 +162,7 @@ fn build_reader_regions_view(
                 heading_level,
                 continuation_group_id,
                 translated_block_text,
+                study_words,
             });
         }
     }
@@ -231,6 +236,7 @@ fn source_only_items(
                 heading_level: region.heading_level,
                 continuation_group_id: None,
                 translated_block_text: None,
+                study_words: Vec::new(),
             }
         })
         .collect()

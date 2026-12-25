@@ -61,6 +61,7 @@ export const CREATE_JOB_SECTION_FIELDS: Readonly<
     "pdf_compress_dpi",
     "render_mode",
     "source_cleanup_strategy",
+    "study",
     "translated_pdf_name",
     "typst_font_family",
   ],

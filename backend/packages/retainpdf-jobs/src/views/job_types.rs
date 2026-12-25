@@ -48,6 +48,24 @@ pub struct ReaderRegionItemView {
     /// while translated.text carries the whole group's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub translated_block_text: Option<String>,
+    /// 学习版换进译文的英文词；别的版本不写。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub study_words: Vec<ReaderStudyWordView>,
+}
+
+/// 学习版里的一个英文词（2026-12-25）。
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct ReaderStudyWordView {
+    /// 译文里写的那个词，例如 `extracted`。
+    pub word: String,
+    /// 原形，记点击、算次数用它。
+    pub lemma: String,
+    /// 这里原来的中文。
+    pub zh: String,
+    /// general（通用词）/ term（专业词）。
+    pub kind: String,
+    /// 在这一块自己的译文（有 `translated_block_text` 就是它，没有就是 `translated.text`）里的 `[start, end)`，按 UTF-16 码元。
+    pub range: [usize; 2],
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]

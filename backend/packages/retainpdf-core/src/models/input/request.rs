@@ -143,6 +143,7 @@ mod contract_tests {
         input.translation.execution_connection = Some(model_connection_fixture());
         // 空的时候不写出来，同样要显式填上。
         input.translation.glossary_inline_entries = vec![glossary_entry_fixture()];
+        input.render.study = Some(crate::models::StudyInput::default());
         input
     }
 
@@ -166,6 +167,10 @@ mod contract_tests {
             (
                 "RenderInput",
                 serde_field_names(&input.render, "RenderInput"),
+            ),
+            (
+                "StudyInput",
+                serde_field_names(input.render.study.as_ref().unwrap(), "StudyInput"),
             ),
             (
                 "RuntimeInput",

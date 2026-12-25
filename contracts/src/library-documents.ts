@@ -17,6 +17,7 @@ export type LibraryDocumentsSchema =
   | CreateCollectionInput
   | CreateDocumentMetadataSuggestionInput
   | CreateJobInput
+  | CreateStudyVersionInput
   | CreateTagInput
   | DeleteDocumentQuery
   | DocumentDeleteResultView
@@ -41,6 +42,7 @@ export type LibraryDocumentsSchema =
   | SearchResultView
   | SetCurrentTranslationVersionInput
   | SetDocumentTagsInput
+  | StudyVersionCreatedView
   | TagDeleteResultView
   | TagListView
   | TagRecord
@@ -378,6 +380,27 @@ export interface RenderInput {
    * RENDER_ENGINES：rpr_fit = 自研排版引擎，字号由引擎按测量决定、直接写 PDF（默认）；typst = 原 Typst 路线；rpr = 旧取值，照旧接受、按 rpr_fit 渲染（2026-11-02 起）。引擎不可用或失败时回退 typst
    */
   engine?: "typst" | "rpr" | "rpr_fit";
+  /**
+   * 学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。
+   */
+  study?: StudyInput;
+}
+/**
+ * models/input/render.rs :: StudyInput。学习版（英语学习，2026-12-25）：把翻好的译文按词典换进一部分英文词，不调模型。
+ */
+export interface StudyInput {
+  /**
+   * STUDY_LEVELS：通用词从哪一档起换，这一档和更难的都换。cet4 四级起 / cet6 六级起 / ielts 雅思起
+   */
+  level?: "cet4" | "cet6" | "ielts";
+  /**
+   * 换通用词（四六级、雅思等考试的词）。
+   */
+  general?: boolean;
+  /**
+   * 换专业词。general、terms 不能都是 false。
+   */
+  terms?: boolean;
 }
 /**
  * models/input/runtime.rs :: RuntimeInput
@@ -396,6 +419,16 @@ export interface RuntimeInput {
    * 内部执行策略：文档级翻译接口在翻译后还要产出渲染候选。公共 translate 工作流通常翻完即止。
    */
   render_after_translation?: boolean;
+}
+/**
+ * study.rs :: CreateStudyVersionInput（deny_unknown_fields）。字段都可省，空对象 = 六级起、通用词和专业词都换。
+ */
+export interface CreateStudyVersionInput {
+  /**
+   * 从哪个译文版本生成；不给 = 用户正在看的版本（自动模式是最新的那份译文，正在看学习版就是它的来源版本）。
+   */
+  version_id?: string;
+  study?: StudyInput;
 }
 /**
  * views.rs :: CreateTagInput（deny_unknown_fields）。同名的标签已经有了就返回那个，不再建。
@@ -1193,6 +1226,23 @@ export interface SetDocumentTagsInput {
   tag_ids: string[];
 }
 /**
+ * study.rs :: StudyVersionCreatedView。
+ */
+export interface StudyVersionCreatedView {
+  /**
+   * 学习版的译文版本编号。
+   */
+  version_id: string;
+  /**
+   * 从哪个译文版本生成的。
+   */
+  base_version_id: string;
+  /**
+   * 这次建的渲染任务，都成功就生成完了（几次分段翻译拼成的书会有几个）。
+   */
+  job_ids: string[];
+}
+/**
  * views.rs :: TagDeleteResultView。
  */
 export interface TagDeleteResultView {
@@ -1368,9 +1418,9 @@ export interface TranslationVersionView {
    */
   label: string;
   /**
-   * translate 整本翻译（书库翻译入口、新上传）/ retranslate 重新翻译（重试翻译阶段）/ backfill 升级时从已有任务回填。
+   * translate 整本翻译（书库翻译入口、新上传）/ retranslate 重新翻译（重试翻译阶段）/ backfill 升级时从已有任务回填 / study 学习版（POST …/study-version）。
    */
-  origin: "translate" | "retranslate" | "backfill";
+  origin: "translate" | "retranslate" | "backfill" | "study";
   /**
    * 只重翻一部分页时，其余页沿用的版本。
    */

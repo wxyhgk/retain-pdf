@@ -268,6 +268,7 @@ mod tests {
             heading_level: None,
             continuation_group_id: None,
             translated_block_text: None,
+            study_words: Vec::new(),
         }
     }
 

@@ -230,6 +230,27 @@ export interface RenderInput {
   font_unify_mode: string;
   source_cleanup_strategy: string;
   engine: string;
+  /**
+   * 学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。
+   */
+  study?: StudyInput;
+}
+/**
+ * models/input/render.rs :: StudyInput。学习版（英语学习，2026-12-25）：把翻好的译文按词典换进一部分英文词，不调模型。
+ */
+export interface StudyInput {
+  /**
+   * STUDY_LEVELS：通用词从哪一档起换，这一档和更难的都换。cet4 四级起 / cet6 六级起 / ielts 雅思起
+   */
+  level?: "cet4" | "cet6" | "ielts";
+  /**
+   * 换通用词（四六级、雅思等考试的词）。
+   */
+  general?: boolean;
+  /**
+   * 换专业词。general、terms 不能都是 false。
+   */
+  terms?: boolean;
 }
 export interface RuntimeInput {
   job_id: string;

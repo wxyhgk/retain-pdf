@@ -9,7 +9,7 @@
 安装后的唯一 Python 命名空间是 `retainpdf_pipeline`。源码树顶层分成两部分：
 
 - `retainpdf_pipeline/`
-  包本体：三个阶段 `ocr/`、`translate/`、`render/`，以及 `runtime/`、`services/`、`foundation/`、`entrypoints/`。
+  包本体：三个阶段 `ocr/`、`translate/`、`render/`，学习版换词 `study/`（渲染前跑），以及 `runtime/`、`services/`、`foundation/`、`entrypoints/`。
 - `devtools/`
   测试、架构检查、实验、迁移、示例、诊断脚本。
 
