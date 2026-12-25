@@ -468,9 +468,6 @@
     "src/features/credentials/ui/SecretInput.css": {
       "space": 1
     },
-    "src/features/credentials/ui/SubscriptionPanel.css": {
-      "space": 1
-    },
     "src/features/credentials/ui/TranslationPanel.css": {
       "fontSize": 4,
       "borderRadius": 4,
