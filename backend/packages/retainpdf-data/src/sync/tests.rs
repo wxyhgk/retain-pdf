@@ -870,7 +870,9 @@ fn edits_from_another_device_keep_this_devices_translation_versions() {
             "INSERT INTO translation_versions(version_id, document_id, created_at) VALUES('tv-b', '{DOC}', 't');
              UPDATE item_files SET chosen_version_id = 'tv-b' WHERE file_id = '{DOC}';
              INSERT INTO reader_ink_strokes(document_id, stroke_id, page, pane, translation_version_id, tool, color, width, points_json, drawn_at)
-             VALUES('{DOC}', 's1', 1, 'translated', 'tv-b', 'pen', 'danger', 0.0035, '[[0.1,0.2]]', 1);"
+             VALUES('{DOC}', 's1', 1, 'translated', 'tv-b', 'pen', 'danger', 0.0035, '[[0.1,0.2]]', 1);
+             INSERT INTO study_word_clicks(click_id, document_id, lemma, word, zh, kind, page, block_id, clicked_at)
+             VALUES('c1', '{DOC}', 'derive', 'derive', '推导', 'general', 1, 'p001-b0001', 1);"
         ))
         .unwrap();
     assert_eq!(b.sync().exported, 0, "选哪份译文只在本机，不发");
@@ -886,6 +888,9 @@ fn edits_from_another_device_keep_this_devices_translation_versions() {
     // 手写笔迹也只在本机：别处改了书，这台上画的和它记着的译文版本都还在
     assert_eq!(b.text("SELECT translation_version_id FROM reader_ink_strokes WHERE document_id = ?1", DOC).as_deref(), Some("tv-b"));
     assert_eq!(a.count("SELECT COUNT(*) FROM reader_ink_strokes"), 0);
+    // 学习版的点击记录一样：只在本机，还连着这本书
+    assert_eq!(b.count("SELECT COUNT(*) FROM study_word_clicks WHERE document_id IS NOT NULL"), 1);
+    assert_eq!(a.count("SELECT COUNT(*) FROM study_word_clicks"), 0);
     fs::remove_dir_all(base).unwrap();
 }
 

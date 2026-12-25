@@ -105,6 +105,10 @@
       "types": "./dist/reader-notes.d.ts",
       "import": "./dist/reader-notes.js"
     },
+    "./study-words": {
+      "types": "./dist/study-words.d.ts",
+      "import": "./dist/study-words.js"
+    },
     "./token-usage": {
       "types": "./dist/token-usage.d.ts",
       "import": "./dist/token-usage.js"
@@ -148,6 +152,7 @@
     "./reader-ink.v1.schema.json": "./reader-ink.v1.schema.json",
     "./reader-notes.v1.schema.json": "./reader-notes.v1.schema.json",
     "./refine-report.v1.schema.json": "./refine-report.v1.schema.json",
+    "./study-words.v1.schema.json": "./study-words.v1.schema.json",
     "./token-usage.v1.schema.json": "./token-usage.v1.schema.json",
     "./translation-providers.v1.schema.json": "./translation-providers.v1.schema.json",
     "./translation-revisions.v1.schema.json": "./translation-revisions.v1.schema.json",

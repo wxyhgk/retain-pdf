@@ -276,6 +276,11 @@ pub(super) const MIGRATIONS: &[Migration] = &[
         name: "reader_ink_strokes",
         sql: include_str!("v53_reader_ink_strokes.sql"),
     },
+    Migration {
+        version: 54,
+        name: "study_word_records",
+        sql: include_str!("v54_study_word_records.sql"),
+    },
 ];
 
 #[cfg(test)]

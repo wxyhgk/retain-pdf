@@ -127,6 +127,9 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
          -- v52（2026-12-24）给消息加了排序键、换了 agent 会话的几列，撤掉，重跑的 v52 再改。
          -- v53（2026-12-25）的手写笔迹指向书和译文版本，先撤掉，重跑的 v53 再建。
          DROP TABLE reader_ink_strokes;
+         -- v54（2026-12-25）学习版的点击、见过也指向书，先撤掉，重跑的 v54 再建。
+         DROP TABLE study_word_clicks;
+         DROP TABLE study_word_sightings;
          ALTER TABLE ask_agent_sessions DROP COLUMN heard;
          ALTER TABLE ask_agent_sessions ADD COLUMN heard_seq INTEGER NOT NULL DEFAULT 0;
          ALTER TABLE ask_agent_sessions ADD COLUMN superseded_count INTEGER NOT NULL DEFAULT 0;
