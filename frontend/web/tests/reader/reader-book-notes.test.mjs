@@ -68,7 +68,7 @@ function handWith(over = {}, air = {}) {
     drag: (to) => did.push(["drag", to]), drop: () => did.push(["drop"]), ...over,
   };
   const stage = {
-    inTheAir: false, flying: false, hover: { target: 1 }, app: { canvas: { style: {} } }, desk: { follows: false }, pointers: { size: 0 }, ...air, spotAt: (x, y) => ({ page: 3, x: x / 100, y: y / 100 }),
+    phase: "reading", pointEdge: () => false, inTheAir: false, flying: false, hover: { target: 1 }, app: { canvas: { style: {} } }, desk: { follows: false }, pointers: { size: 0 }, ...air, spotAt: (x, y) => ({ page: 3, x: x / 100, y: y / 100 }),
     pointerDown: () => did.push(["turn"]), pointerMove() {}, pointerUp() {},
   };
   const text = { onText: () => false };

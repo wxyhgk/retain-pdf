@@ -24,6 +24,8 @@ export type BookStageOptions = {
     onMove?: () => void;
     /** 放大了多少（1 是整本刚好放下）。 */
     onZoom?: (zoom: number) => void;
+    /** 书合上了、翻开了（一动手就报）。 */
+    onShut?: (shut: boolean) => void;
     /** 画好一帧（桌上的按钮要跟着东西走）。 */
     onFrame?: () => void;
 };
@@ -66,6 +68,26 @@ export declare class BookStage {
     land(s: number): void;
     /** 按键、按钮翻一页。 */
     turn(dir: 1 | -1): void;
+    /** 合上：封面盖过来，书挪到正中。手里正翻着的先落下。 */
+    shut(): void;
+    unshut(): void;
+    /** 去这一页；书合着就在那儿翻开。 */
+    openAt(page: number): void;
+    private swing;
+    /** 封面在动：合上去、翻开来。书一边合一边挪到正中（摊开的桌面淡出以后才挪，不然桌上的光跟着跑）。 */
+    swingCover(dt: number): boolean;
+    /** 画布上的这一点压着合上的书。 */
+    onCover(x: number, y: number): boolean;
+    /** 合着的书摆在正中：一次看一页的窄屏上放大一些。 */
+    setRest(): any;
+    /** 夹着书签的页。 */
+    setFlags(pages: readonly number[]): void;
+    /** 一次看一页时页顶贴着顶栏，要给书签让出地方；摊开两页时顶栏两边本来就空着。 */
+    get wantsFlagRoom(): boolean;
+    /** 指着书侧面的书页：记下是哪一张，返回指着没有。at 是 null 就是不指了。 */
+    pointEdge(at: [number, number] | null, least?: number, slack?: number): boolean;
+    /** 鼠标指着的那条抬起来一点。 */
+    raiseFlag(key: string | null): void;
     report(s?: any): void;
     /** 从头报一次翻到哪（刚接上时）。 */
     reportAgain(): void;

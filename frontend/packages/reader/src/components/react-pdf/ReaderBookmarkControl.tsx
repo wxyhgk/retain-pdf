@@ -10,6 +10,8 @@ import type { ReaderRegion } from "../../shared/data/reader-regions.js";
 export type ReaderBookmarkControlProps = {
   scope: string;
   currentPage: number;
+  /** 书本摊开两页时，眼前右边那一页：两页里有一页夹了书签就算。 */
+  pageTo?: number;
   numPages: number;
   regions?: readonly ReaderRegion[];
 };
@@ -19,11 +21,13 @@ export function BookmarkIcon({ filled }: { filled: boolean }) {
   return <Bookmark {...BAR_ICON} fill={filled ? "currentColor" : "none"} aria-hidden />;
 }
 
-export function ReaderBookmarkControl({ scope, currentPage, numPages, regions }: ReaderBookmarkControlProps) {
+export function ReaderBookmarkControl({ scope, currentPage, pageTo = currentPage, numPages, regions }: ReaderBookmarkControlProps) {
   const { bookmarks, toggle } = useReaderBookmarks(scope, regions);
   if (!scope || numPages <= 0) return null;
-  const page = Math.min(Math.max(currentPage, 1), numPages);
-  const marked = bookmarks.some((bookmark) => bookmark.page === page);
+  const here = Math.min(Math.max(currentPage, 1), numPages);
+  const mine = bookmarks.find((bookmark) => bookmark.page >= here && bookmark.page <= Math.max(here, pageTo));
+  const marked = Boolean(mine);
+  const page = mine?.page ?? here;
 
   return (
     <div className="reader-react-hud-group reader-bookmarks" aria-label="书签">

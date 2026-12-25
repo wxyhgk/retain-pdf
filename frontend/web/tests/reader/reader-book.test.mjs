@@ -175,3 +175,79 @@ test("铜版纸的反光：只有铜版开，底色认得出发黄的扫描件�
   assert.deepEqual(groundFrom(page(() => [24, 26, 40]), W, H), WHITE);
   assert.deepEqual(groundFrom([], 0, 0), WHITE);
 });
+
+test("书侧面那一叠书页：从上到下页码一路往后（左边往前），指在书页上、书正翻着、书太薄都不算", async () => {
+  const THREE = await import("../../../../node_modules/three/build/three.module.js");
+  const { BlockShape } = await import("../../../packages/reader/src/book/folio/block.js");
+  const { pagesAt } = await import("../../../packages/reader/src/book/folio/leaves.js");
+  const { pageEdgeAt } = await import("../../../packages/reader/src/book/page-edge.ts");
+  const d = { Wp: 16, Hp: 22, tp: 4, rd: 0.3, leaves: 300, pages: 600, from: 1 };
+  const at = (s) => {
+    const shape = new BlockShape(d);
+    shape.solve((d.tp * s) / d.leaves, d.tp * (1 - s / d.leaves), 1);
+    const camera = new THREE.PerspectiveCamera(18, 1440 / 900, 1, 1200);
+    camera.position.z = 90;
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    return { phase: "reading", flying: false, s, d, app: { camera, width: 1440, height: 900 }, model: { shape, group: { matrixWorld: new THREE.Matrix4() } }, spreadPages: (n) => pagesAt(1, d.pages, n) };
+  };
+  const stage = at(150);
+  const seen = [];
+  for (let x = 0; x < 1440; x += 1) {
+    const edge = pageEdgeAt(stage, x, 450, 5);
+    if (edge) seen.push([x, edge.page, edge.to]);
+  }
+  const left = seen.filter(([x]) => x < 720);
+  const right = seen.filter(([x]) => x > 720);
+  assert.ok(left.length > 5 && right.length > 5);
+  const pages = (list) => list.map(([, page]) => page);
+  // 眼前是 300–301：右边往外越来越往后，左边往外越来越往前，两头够得着最后和最前。
+  assert.deepEqual(pages(right), [...pages(right)].sort((a, b) => a - b));
+  assert.deepEqual(pages(left), [...pages(left)].sort((a, b) => a - b));
+  assert.ok(right[0][1] > 301 && right.at(-1)[1] > 560, `${right}`);
+  assert.ok(left.at(-1)[1] < 300 && left[0][1] < 40, `${left}`);
+  assert.equal(pageEdgeAt(stage, 1000, 450, 5), null);
+  assert.equal(pageEdgeAt({ ...stage, flying: true }, right[2][0], 450, 5), null);
+  assert.equal(pageEdgeAt({ ...stage, phase: "shut" }, right[2][0], 450, 5), null);
+  // 只剩一两张：露出来的太窄，鼠标按不准。
+  assert.equal([...Array(1440).keys()].some((x) => x > 720 && pageEdgeAt(at(299), x, 450, 5)), false);
+});
+
+test("书签：挨着的两页错开放，不会叠在一起；第几页夹在哪一张的哪一面", async () => {
+  const { flagOf } = await import("../../../packages/reader/src/book/book-flag.ts");
+  const wide = Number(/FLAG = \{ W: ([\d.]+)/.exec(readFileSync(new URL("../../../packages/reader/src/book/folio/markers.js", import.meta.url), "utf8"))[1]);
+  for (let page = 1; page < 300; page += 1) {
+    const [a, b] = [flagOf(page, 0, true), flagOf(page + 1, 0, false)];
+    assert.ok(a.u >= 0.3 && a.u <= 0.88);
+    assert.ok(Math.abs(a.u - b.u) * 16 > wide, `第 ${page}、${page + 1} 页的书签叠着`);
+  }
+});
+
+test("书本摊开两页时，底栏的书签管眼前两页：右边那页夹着也算，再点去掉的是它", async () => {
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://127.0.0.1/" });
+  const saved = {};
+  for (const name of ["window", "document", "localStorage", "HTMLElement"]) {
+    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "window" ? dom.window : dom.window[name] });
+  }
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { ReaderBookmarkControl } = await import("../../../packages/reader/src/components/react-pdf/ReaderBookmarkControl.tsx");
+    const { readReaderBookmarks, toggleReaderBookmark } = await import("../../../packages/reader/src/shared/state/reader-bookmarks.ts");
+    toggleReaderBookmark("书", 11);
+    const root = createRoot(dom.window.document.getElementById("root"));
+    await act(async () => root.render(createElement(ReaderBookmarkControl, { scope: "书", currentPage: 10, pageTo: 11, numPages: 34 })));
+    const button = dom.window.document.querySelector("button");
+    assert.equal(button.getAttribute("aria-pressed"), "true");
+    await act(async () => button.click());
+    assert.deepEqual(readReaderBookmarks("书"), []);
+    await act(async () => button.click());
+    assert.deepEqual(readReaderBookmarks("书").map(({ page }) => page), [10]);
+    await act(async () => root.unmount());
+  } finally {
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    for (const [name, value] of Object.entries(saved)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name];
+  }
+});

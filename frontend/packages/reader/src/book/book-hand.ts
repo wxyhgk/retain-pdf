@@ -1,6 +1,7 @@
 // 「书本」上的手：同一下按住拖动，是翻页、选字，还是写字，在这里分。翻页、缩放、移动交给 folio/gestures.js，照旧。
 // - 鼠标：在字上按下拖是选字；空白处、页边拖是翻页；单击照旧翻页，点在高亮上出它的浮条（highlights 扩展听 click）。
 // - 手指：划是翻页；按住一个词不动就选上它，接着拖选更多，两头的把手也能拖。
+// - 书侧面那一叠书页：指着哪儿就写着哪一页，点一下从那儿翻开，按着滑能接着找；往书里拖照旧是翻一页。
 // - 便签：点开，点翘着的角掀起来、点剩下的细边放下，按住能挪；手里拿着一张新的，点哪里贴在哪里。
 // - 拿着笔：在书页上拖是写；荧光笔从字上起笔就顺着字走，松手是一条高亮；从空白处起笔是随手画。书页外面照旧能翻页。
 import { INK_WIDTH, appendPoint, strokesHitByEraser, type InkStroke, type ReaderInk } from "../hooks/use-reader-ink.js";
@@ -14,6 +15,11 @@ import type { BookHistory } from "./use-book-history.js";
 const HOLD_MS = 420;
 const MOUSE_STILL = 3;
 const TOUCH_STILL = 9;
+/** 侧面那一叠至少露出多宽（像素）才能按：鼠标准，手指粗。 */
+const EDGE_MOUSE = 5;
+const EDGE_TOUCH = 16;
+/** 按着滑的时候偏出去这么远以内还算在找页。 */
+const EDGE_SLACK = 28;
 /** 离把手多近算抓着它。 */
 const GRIP = 34;
 
@@ -21,6 +27,7 @@ export type HandEvent = {
   pointerId: number; pointerType: string; buttons: number; width: number; height: number; timeStamp: number; type: string;
   clientX: number; clientY: number;
 };
+const leastEdge = (event: HandEvent) => (event.pointerType === "mouse" ? EDGE_MOUSE : EDGE_TOUCH);
 type Word = { start: Caret; end: Caret };
 
 type PageSpot = { page: number; x: number; y: number };
@@ -30,6 +37,10 @@ type Doing =
   | { kind: "note"; id: number; note: PlacedNote; flip: boolean; grab: [number, number]; moved: boolean }
   /** 这一下什么也不做（只是把开着的便签收起来）。 */
   | { kind: "idle"; id: number }
+  /** 书合着：点它翻开。 */
+  | { kind: "cover"; id: number }
+  /** 按着书侧面那一叠书页：滑着找，松手从那儿翻开。 */
+  | { kind: "edge"; id: number; down: HandEvent }
   | { kind: "maybe"; id: number; down: HandEvent; timer?: ReturnType<typeof setTimeout>; quiet: boolean; page: number; from: Caret }
   | { kind: "select"; id: number; page: number; from: Word; words: boolean; mark: boolean }
   | { kind: "draw"; id: number; page: number }
@@ -74,13 +85,17 @@ export class BookHand {
     this.start = [event.clientX, event.clientY];
     if (this.doing) {
       // 第二根手指：先前那根不算写字、选字了，两根一起放大、移动。
-      const first = this.doing.kind === "maybe" ? this.doing.down : null;
+      const first = this.doing.kind === "maybe" || this.doing.kind === "edge" ? this.doing.down : null;
       const drawing = this.doing.kind === "draw";
-      if (this.doing.kind !== "maybe" && !drawing) return;
+      if (!first && !drawing) return;
       this.drop();
       if (drawing) return;
       if (first) this.stage.pointerDown(first);
       this.stage.pointerDown(event);
+      return;
+    }
+    if (this.stage.phase !== "reading") {
+      this.doing = { kind: "cover", id: event.pointerId };
       return;
     }
     const { ink, marker, notes } = this.tools();
@@ -94,6 +109,11 @@ export class BookHand {
     // 手里拿着东西：刚翻的那页还没落下就点，什么也不做（别再翻一页）；翘着的页角不碍事。
     if (inHand && this.stage.flying) {
       this.doing = { kind: "idle", id };
+      return;
+    }
+    if (!this.stage.pointers.size && this.stage.pointEdge([event.clientX, event.clientY], leastEdge(event))) {
+      clearSelection();
+      this.doing = { kind: "edge", id, down: event };
       return;
     }
     const spot = (this.stage.inTheAir && !inHand) || this.stage.pointers.size ? null : this.stage.spotAt(event.clientX, event.clientY);
@@ -170,8 +190,17 @@ export class BookHand {
       this.stage.pointerMove(event);
       return;
     }
+    if (doing.kind === "edge") {
+      if (this.stage.pointEdge([event.clientX, event.clientY], leastEdge(event), EDGE_SLACK)) return;
+      // 拖到书页上来了：是捏着页边翻一页。
+      if (!this.stage.hitPage(event.clientX, event.clientY)) return;
+      this.doing = null;
+      this.stage.pointerDown(doing.down);
+      this.stage.pointerMove(event);
+      return;
+    }
     if (doing.kind === "select") return this.extend(event);
-    if (doing.kind === "stick" || doing.kind === "idle") return;
+    if (doing.kind === "stick" || doing.kind === "idle" || doing.kind === "cover") return;
     if (doing.kind === "note") {
       const still = event.pointerType === "mouse" ? MOUSE_STILL : TOUCH_STILL;
       if (doing.note.kind !== "sheet" || (!doing.moved && Math.hypot(event.clientX - this.start[0], event.clientY - this.start[1]) <= still)) return;
@@ -209,6 +238,19 @@ export class BookHand {
       return;
     }
     this.doing = null;
+    if (doing.kind === "edge") {
+      const { edge } = this.stage;
+      this.dragged = true;
+      this.stage.pointEdge(null);
+      if (edge && !cancelled) this.stage.goToPage(edge.page);
+      return;
+    }
+    if (doing.kind === "cover") {
+      const gone = Math.hypot(event.clientX - this.start[0], event.clientY - this.start[1]);
+      if (!cancelled && gone <= TOUCH_STILL && this.stage.onCover(event.clientX, event.clientY)) this.stage.unshut();
+      this.dragged = true;
+      return;
+    }
     if (doing.kind === "stick" || doing.kind === "note" || doing.kind === "idle") {
       // 跟着来的 click 不算点在书页上。
       this.dragged = true;
@@ -231,10 +273,16 @@ export class BookHand {
     this.changed();
   }
 
+  /** 鼠标离开了画布。 */
+  leave(): void {
+    if (!this.doing) this.stage.pointEdge(null);
+  }
+
   /** 离开书本、换了书：手里的都放下。 */
   drop(): void {
     if (this.doing?.kind === "maybe") clearTimeout(this.doing.timer);
     if (this.doing?.kind === "note") this.tools().notes?.drag(null);
+    if (this.doing?.kind === "edge") this.stage.pointEdge(null);
     this.doing = null;
     if (this.live) {
       this.live = null;
@@ -246,6 +294,15 @@ export class BookHand {
   private hover(event: HandEvent): void {
     const { stage } = this;
     const { style } = stage.app.canvas as HTMLCanvasElement;
+    if (stage.phase !== "reading") {
+      style.cursor = stage.onCover(event.clientX, event.clientY) ? "pointer" : "default";
+      return;
+    }
+    if (stage.pointEdge([event.clientX, event.clientY], EDGE_MOUSE)) {
+      stage.hover.target = 0;
+      style.cursor = "pointer";
+      return;
+    }
     const { ink, marker, pane, notes } = this.tools();
     const inHand = Boolean(ink?.tool || notes?.sheet);
     // 手里拿着东西：页边不翘起来等着翻。

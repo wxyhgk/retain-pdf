@@ -4,12 +4,15 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { useReaderHudContext } from "../components/react-pdf/reader-context.js";
+import { useReaderBookmarks } from "../hooks/use-reader-bookmarks.js";
 import { isReaderPanelTarget } from "../hooks/use-reader-keyboard.js";
 import { pageBoxOf, selectionPageRects } from "../pdf/selection-bands.js";
 import { middleDrag } from "../pdf/middle-drag.js";
 import { registerPageSurface } from "../pdf/page-surface.js";
 import { watchBarGround } from "./bar-ground.js";
 import { BookDesk } from "./BookDesk.js";
+import { BookEdge } from "./BookEdge.js";
+import { BookFlags } from "./BookFlags.js";
 import { BookHand } from "./book-hand.js";
 import { BookNotes } from "./BookNotes.js";
 import type { BookMarks } from "./book-paint.js";
@@ -44,7 +47,8 @@ async function typicalAspect(pdf: NonNullable<ReaderBookState["pdf"]>, numPages:
 
 export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const numPages = useReaderHudContext()?.numPages ?? 0;
-  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo, paper } = book;
+  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo, paper, shut, onShut } = book;
+  const { bookmarks } = useReaderBookmarks(book.scope);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const flatRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<BookText | null>(null);
@@ -138,6 +142,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
           bars.check();
         },
         page: startPage.current,
+        onShut,
         paper: paperRef.current,
         background: getComputedStyle(canvas).backgroundColor,
         still: matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -152,6 +157,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         zoomBy: (dir) => stage?.zoomBy(dir),
         zoomReset: () => stage?.zoomReset(),
         toggleLamp: () => stage?.desk.toggleLamp(),
+        toggleShut: () => (stage?.phase === "shut" || stage?.phase === "closing" ? stage.unshut() : stage?.shut()),
       };
       stage.reportAgain();
       refresh();
@@ -196,6 +202,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       letGo?.();
       window.removeEventListener("keydown", onKeyDown);
       handle.current = null;
+      onShut(false);
       handRef.current?.drop();
       handRef.current = null;
       textRef.current?.clear();
@@ -203,9 +210,19 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       stageRef.current = null;
       stage?.dispose();
     };
-  }, [pdf, numPages, handle, onDesk, onLit, onPage, onZoom, refresh, forHand]);
+  }, [pdf, numPages, handle, onDesk, onLit, onPage, onShut, onZoom, refresh, forHand]);
 
   useEffect(() => { if (state === "ready") stageRef.current?.setPaper(paper); }, [state, paper]);
+
+  // 合上之前：手里的笔、便签放回去，选着的字放开。
+  const setTool = tools.ink?.setTool;
+  useEffect(() => {
+    if (!shut) return;
+    handRef.current?.drop();
+    setTool?.(null);
+    setSheet(false);
+    if (textRef.current) globalThis.getSelection?.()?.removeAllRanges();
+  }, [shut, setTool, setSheet]);
 
   // 眼前的两页铺好字；翻走了，上面的选区跟着没了。
   useEffect(() => {
@@ -301,15 +318,18 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         ref={canvasRef}
         className="reader-book-canvas"
         role="img"
-        aria-label={`书本，第 ${book.page} 页，共 ${numPages} 页`}
+        aria-label={shut ? `书本，合着，读到第 ${book.page} 页` : `书本，第 ${book.page} 页，共 ${numPages} 页`}
         onPointerDown={pointer("down")}
         // 触屏上手指抬起来才补一次 mousedown：刚贴的便签开着输入框，别让它失焦。
         onMouseDown={(event) => { if (handRef.current?.dragged) event.preventDefault(); }}
         onPointerMove={pointer("move")}
         onPointerUp={pointer("up")}
         onPointerCancel={pointer("up")}
+        onPointerLeave={() => handRef.current?.leave()}
       />
+      {state === "ready" ? <BookFlags key={`flags-${pdfKey(pdf)}`} stage={stageRef} bookmarks={bookmarks} onFrame={onFrame} /> : null}
       {state === "ready" ? <BookDesk key={`desk-${pdfKey(pdf)}`} stage={stageRef} ink={tools.ink} lit={lit} onLamp={toggleLamp} pad={Boolean(tools.notes)} sheet={sheet} onSheet={setSheet} onFrame={onFrame} /> : null}
+      {state === "ready" ? <BookEdge key={`edge-${pdfKey(pdf)}`} stage={stageRef} onFrame={onFrame} /> : null}
       {state === "ready" && tools.notes ? <BookNotes stage={stageRef} notes={tools.notes} history={history} pages={[page, pageTo]} onFrame={onFrame} /> : null}
       <div ref={flatRef} className="reader-book-flat" />
       {state === "ready" ? null : (

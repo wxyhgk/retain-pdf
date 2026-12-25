@@ -13,7 +13,9 @@
 
 | 文件 | 改动 |
 |---|---|
-| `markers.js` | 书签小旗没搬，只留取景要用的 `FLAG` 尺寸 |
+| `markers.js` | 书签做成一条红纸，比原来的小旗宽一点、长一点；书签存在哪由阅读页管；书架上的那套没搬 |
+| `flags.js` | 从 `reader.js`（没搬）里摘出来的几个方法：书签跟着它那一页走 |
+| `openbook.js` | 只多导出 `tableLines`、`tableAt`，给合上时的桌面用（`shut-table.ts`） |
 | `reader-fit.js` | 书架没搬，`SHELF_Z` 写在本文件里；上下和两边让出的地方改由外面给（`app.room`） |
 | `papermaps.js`、`bookmats.js`、`binding.js` | 贴图改从 `assets.js` 取 |
 | `bookmats.js`、`leaf.js` | 加了 `lidFront`、`lidBack`：贴在书页上的便签盖住底下的字（原来画在纸上的都是叠在字上的墨） |
@@ -21,8 +23,9 @@
 | `spots.js` | 从 `words.js`（没搬）里摘出来的两个方法，原样：书页上的一处和屏幕上的一点互相换算 |
 | `assets.js` | 新加的：贴图由打包器带进「书本」那一块，只在打开书本时下载；米白以外的纸选了才下载（`papermaps.js` 多一个 `await`） |
 
-没搬的：书架、封面、灯的样子和开关、书签旗、放大镜。灯照在书上的光（`booklight.js`）搬了，用的是我们自己的台灯。
+没搬的：书架、封面上的图和字、灯的样子和开关、放大镜。灯照在书上的光（`booklight.js`）搬了，用的是我们自己的台灯。
 接到阅读页上的代码是我们自己写的，在上一层：
 `book-stage.ts`（渲染循环、画 PDF 页）、`use-reader-book.ts`（开关、页码对接）、`ReaderBookView.tsx`（画布和输入）、
+`page-edge.ts`（指着书侧面是第几页）、`shut-table.ts`（合上时的桌面）、
 `desk.ts` 和 `desk-things.ts`（书桌上的笔筒、橡皮、台灯，模型是自己做的；
 `assets/tools.webp` 是从这套模型画出来的小图）。
