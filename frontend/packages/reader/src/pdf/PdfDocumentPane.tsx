@@ -27,6 +27,7 @@ import {
   READER_WIDTH_SETTLE_MS,
   resolveReaderWidthCommit,
 } from "./reader-zoom.js";
+import { latestPageMoves } from "./page-moves.js";
 import { DEFAULT_ASPECT, PdfPageSlot } from "./PdfPageSlot.js";
 import { createPdfRangeTransport, READER_PDF_RANGE_CHUNK } from "./pdf-range-transport.js";
 import type { PageRowHeights } from "./usePageRowSync.js";
@@ -333,14 +334,7 @@ const PdfDocumentPaneInner = forwardRef<HTMLElement, PdfDocumentPaneProps>(
       const leaveTimers = activeLeaveTimersRef.current;
       const obs = new IntersectionObserver(
         (entries) => {
-          const entering: number[] = [];
-          const leaving: number[] = [];
-          for (const ent of entries) {
-            const target = ent.target as HTMLElement;
-            const pn = getPageAttr(target);
-            if (!Number.isFinite(pn)) continue;
-            (ent.isIntersecting ? entering : leaving).push(pn);
-          }
+          const { entering, leaving } = latestPageMoves(entries, (page) => sentinelRefs.current.get(page));
           if (entering.length || leaving.length) {
             setNearPages((prev) => {
               let next: Set<number> | null = null;
