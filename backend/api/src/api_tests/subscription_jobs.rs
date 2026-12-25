@@ -32,6 +32,7 @@ struct Fixture {
     relay_url: String,
     relay: Store,
     account: String,
+    invite: String,
 }
 
 impl Fixture {
@@ -55,9 +56,9 @@ impl Fixture {
         let relay_url = format!("http://{}", listener.local_addr().unwrap());
         let router = retainpdf_relay::app(retainpdf_relay::AppState::new(relay.clone(), relay_url.clone()).unwrap());
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-        let activation = ActivateSubscriptionInput { invite_code: invite, device_name: "test".into() };
+        let activation = ActivateSubscriptionInput { invite_code: invite.clone(), device_name: "test".into() };
         activate_subscription(&state.config.data_root, Some(&relay_url), activation).await.unwrap();
-        Self { state, relay_url, relay, account }
+        Self { state, relay_url, relay, account, invite }
     }
 
     fn data_root(&self) -> &Path {
@@ -421,6 +422,26 @@ async fn a_resume_needs_only_the_credits_it_still_costs() {
     fx.finish(&second, JobStatusKind::Succeeded);
     assert_eq!(fx.settle().await, 1);
     assert_eq!((fx.credits_left(), fx.open_records()), (0, 0));
+}
+
+/// 任务在跑时后台解绑：单由中转按用量结掉，任务随之失败。还在这台电脑上重新激活再续跑，照样减掉那时扣的。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn credits_charged_by_an_admin_unbind_count_towards_the_resume_price() {
+    let mut fx = Fixture::new("unbind-resume").await;
+    hold_job_drivers(&mut fx.state);
+    fx.seed_upload("up-ten", 10);
+    let job_id = fx.submit(subscription_book("up-ten", "agent")).await.expect("agent job");
+    fx.use_tokens(&job_id, 30_000);
+    fx.relay.unbind_devices(&fx.account, Utc::now()).unwrap();
+    assert_eq!(fx.credits_left(), 394, "当场按用量结：2 页扣 6");
+    fx.stop_midway(&job_id, JobStatusKind::Failed);
+    assert_eq!((fx.settle().await, fx.open_records()), (0, 1), "令牌不认了，先留着");
+
+    deactivate_subscription(fx.data_root(), Some(&fx.relay_url)).unwrap();
+    let activation = ActivateSubscriptionInput { invite_code: fx.invite.clone(), device_name: "test".into() };
+    activate_subscription(fx.data_root(), Some(&fx.relay_url), activation).await.unwrap();
+    assert_eq!((fx.settle().await, fx.open_records()), (0, 0));
+    assert_eq!(fx.price_to_resume(&job_id).await, (24, 6, 30, false));
 }
 
 /// 译文全在本机缓存里、一次模型都没调的不扣（2026-12-25 用户定）；调过一次就照旧按选中的页扣。

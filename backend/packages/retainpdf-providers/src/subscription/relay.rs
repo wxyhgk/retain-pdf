@@ -52,7 +52,8 @@ pub(super) enum RelayError {
     /// 连不上、超时、回的不是 JSON。
     Unreachable(String),
     /// 中转回了错误（`{"error": {"code", "message"}}`）。
-    Api { status: u16, code: String, message: String },
+    /// `credits_charged` 只有「单已经结掉了」带（老中转不带）：那时扣了多少。
+    Api { status: u16, code: String, message: String, credits_charged: Option<i64> },
 }
 
 pub(super) struct RelayClient {
@@ -130,6 +131,7 @@ impl RelayClient {
             status,
             code: if code.is_empty() { format!("http_{status}") } else { code },
             message: text("message"),
+            credits_charged: body.pointer("/error/credits_charged").and_then(Value::as_i64),
         })
     }
 }

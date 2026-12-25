@@ -136,7 +136,10 @@ fn admin(store: &Store, command: Admin) -> Result<()> {
         }
         Admin::AccountDisable { account } => println!("{} updated", store.set_account_status(&account, "disabled")?),
         Admin::AccountEnable { account } => println!("{} updated", store.set_account_status(&account, "active")?),
-        Admin::DeviceUnbind { account } => println!("{} device(s) unbound", store.unbind_devices(&account, now)?),
+        Admin::DeviceUnbind { account } => {
+            let unbound = store.unbind_devices(&account, now)?;
+            println!("{} device(s) unbound, {} open order(s) closed", unbound.devices, unbound.orders);
+        }
         Admin::CreditsGrant { account, pages, note } => {
             store.grant(&account, pages, &note, now)?;
             println!("granted {pages} page credits to {account}");

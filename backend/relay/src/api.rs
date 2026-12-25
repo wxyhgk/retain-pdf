@@ -138,7 +138,11 @@ fn closed(result: anyhow::Result<CloseOrder>) -> Response {
         }))
         .into_response(),
         Ok(CloseOrder::NotFound) => error(StatusCode::NOT_FOUND, "not_found", "order not found"),
-        Ok(CloseOrder::NotOpen) => error(StatusCode::CONFLICT, "order_closed", "order is already closed"),
+        // 带上那时扣了多少：客户端续跑时要减掉
+        Ok(CloseOrder::NotOpen { charged }) => {
+            let body = json!({ "type": "order_closed", "code": "order_closed", "message": "order is already closed", "credits_charged": charged });
+            (StatusCode::CONFLICT, Json(json!({ "error": body }))).into_response()
+        }
         Err(failure) => internal(failure),
     }
 }

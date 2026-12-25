@@ -232,10 +232,10 @@ pub fn open_subscription_order(
     let (pages, opened) = block_on(async move {
         let relay = RelayClient::new(&relay_url);
         match open_with_room(&relay, &settle_db, &settle_root, &token, mode, pages, &job_ref).await {
-            Err(RelayError::Api { status: 402, code, message }) => match fallback_pages {
-                Some(fewer) => open_with_room(&relay, &settle_db, &settle_root, &token, mode, fewer, &job_ref).await.map(|opened| (fewer, opened)),
-                None => Err(RelayError::Api { status: 402, code, message }),
-            },
+            Err(RelayError::Api { status: 402, .. }) if fallback_pages.is_some() => {
+                let fewer = fallback_pages.unwrap_or(pages);
+                open_with_room(&relay, &settle_db, &settle_root, &token, mode, fewer, &job_ref).await.map(|opened| (fewer, opened))
+            }
             result => result.map(|opened| (pages, opened)),
         }
     })
@@ -416,6 +416,7 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
         if record.refused_lately(&device) {
             continue;
         }
+        let already = record.continues.map_or(0, |continues| continues.already_charged);
         match RelayClient::new(&record.relay_url).close_order(&device.device_token, &record.order_id, decision).await {
             Ok((charged, refunded)) => {
                 tracing::info!(
@@ -423,7 +424,6 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
                     record.order_id,
                     record.job_id
                 );
-                let already = record.continues.map_or(0, |continues| continues.already_charged);
                 charges::remember(db, data_root, &record.job_id, already + charged);
                 forget(data_root, &path, &record);
                 closed += 1;
@@ -436,8 +436,11 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
                 tracing::warn!("subscription order {} cannot be closed: this device is no longer bound", record.order_id);
                 wait_for_activation(data_root, &path, record, Some(&device));
             }
-            // 中转说这单已经不开着了（超时被收、后台处理过）、或不是现在这个账号的：不用再结
-            Err(RelayError::Api { status: 404 | 409, code, .. }) => {
+            // 中转说这单已经不开着了（超时被收、后台解绑时结掉）、或不是现在这个账号的：不用再结，扣过的记下来续跑时减
+            Err(RelayError::Api { status: 404 | 409, code, credits_charged, .. }) => {
+                if let Some(charged) = credits_charged {
+                    charges::remember(db, data_root, &record.job_id, already + charged);
+                }
                 tracing::warn!("subscription order {} not closable ({code}); forgetting it", record.order_id);
                 forget(data_root, &path, &record);
             }
@@ -520,7 +523,7 @@ fn record_path(data_root: &Path, order_id: &str) -> Result<PathBuf, AppError> {
 
 fn order_error(error: RelayError) -> AppError {
     match error {
-        RelayError::Api { status: 402, code, message } => AppError::payment_required_because(
+        RelayError::Api { status: 402, code, message, .. } => AppError::payment_required_because(
             if code == "no_subscription" { "no_subscription" } else { "insufficient_credits" },
             format!("RetainPDF subscription: {message}"),
         ),

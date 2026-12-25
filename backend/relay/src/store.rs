@@ -188,7 +188,15 @@ pub enum OpenOrder {
 pub enum CloseOrder {
     Closed(Settlement),
     NotFound,
-    NotOpen,
+    /// 早就结掉了（超时、解绑），带上那时扣了多少。
+    NotOpen { charged: i64 },
+}
+
+/// 解绑了几台设备、顺手结掉几单。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unbound {
+    pub devices: usize,
+    pub orders: usize,
 }
 
 fn now_text(now: DateTime<Utc>) -> String {
@@ -276,13 +284,22 @@ impl Store {
         self.with(|conn| Ok(conn.execute("UPDATE accounts SET status = ?1 WHERE account_id = ?2", params![status, account_id])?))
     }
 
-    /// 吊销这个账号绑定的设备（之后同一个邀请码能在别的设备上再激活）。
-    pub fn unbind_devices(&self, account_id: &str, now: DateTime<Utc>) -> Result<usize> {
+    /// 后台解绑：吊销这个账号的设备令牌（之后同一个邀请码能在别的设备上再激活），还开着的单当场按用量结掉（同取消，2026-12-25 用户定）。不结的话换了电脑，
+    /// 旧电脑的单要占着「最多同时几单」的名额和预扣的页，等 [`ORDER_TTL_HOURS`] 小时才收。旧电脑上还在跑的任务随之停下。
+    /// 没有绑着的设备时也结：以前解绑留下的单，再解绑一次就清掉。
+    pub fn unbind_devices(&self, account_id: &str, now: DateTime<Utc>) -> Result<Unbound> {
         self.with(|conn| {
-            Ok(conn.execute(
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let devices = tx.execute(
                 "UPDATE devices SET revoked_at = ?1 WHERE account_id = ?2 AND revoked_at IS NULL",
                 params![now_text(now), account_id],
-            )?)
+            )?;
+            let orders = open_orders(&tx, "account_id = ?1", account_id)?;
+            for order in &orders {
+                finish_order(&tx, order, "cancelled", &charge_by_tokens(order), None, now)?;
+            }
+            tx.commit()?;
+            Ok(Unbound { devices, orders: orders.len() })
         })
     }
 
@@ -565,7 +582,9 @@ impl Store {
                 .optional()?;
             let Some(order) = order else { return Ok(CloseOrder::NotFound) };
             if order.status != "open" {
-                return Ok(CloseOrder::NotOpen);
+                let charged: Option<i64> =
+                    tx.query_row("SELECT credits_charged FROM orders WHERE order_id = ?1", params![order_id], |row| row.get(0))?;
+                return Ok(CloseOrder::NotOpen { charged: charged.unwrap_or(0) });
             }
             let settled = settle(&order);
             finish_order(&tx, &order, status, &settled, translated_pages, now)?;
@@ -578,14 +597,7 @@ impl Store {
     pub fn expire_orders(&self, now: DateTime<Utc>) -> Result<usize> {
         self.with(|conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let orders = {
-                let mut stmt = tx.prepare(
-                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
-                     FROM orders WHERE status = 'open' AND expires_at <= ?1",
-                )?;
-                let rows = stmt.query_map(params![now_text(now)], row_to_order)?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()?
-            };
+            let orders = open_orders(&tx, "expires_at <= ?1", &now_text(now))?;
             for order in &orders {
                 finish_order(&tx, order, "expired", &charge_by_tokens(order), None, now)?;
             }
@@ -621,6 +633,16 @@ fn upgrade(conn: &mut Connection) -> Result<()> {
     }
     tx.commit()?;
     Ok(())
+}
+
+/// 还开着的单里符合 `filter`（只许写死的条件，`?1` 是 `value`）的。
+fn open_orders(tx: &rusqlite::Transaction<'_>, filter: &'static str, value: &str) -> Result<Vec<Order>> {
+    let mut stmt = tx.prepare(&format!(
+        "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+         FROM orders WHERE status = 'open' AND {filter}"
+    ))?;
+    let rows = stmt.query_map(params![value], row_to_order)?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 /// 按这单已用的 token 收：每页上限按开单时的 `token_budget / 页数`。
