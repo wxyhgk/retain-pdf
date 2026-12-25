@@ -32,7 +32,7 @@ export type ReaderAnnotationsState = {
     /** 面板里正在写的那一条。 */
     editing: string | null;
     setEditing: Dispatch<SetStateAction<string | null>>;
-    /** 开始给这条高亮写批注：页边够宽就写在页边（margin/），不够宽、面板已经开着就写在面板里。 */
+    /** 开始给这条高亮写批注：页边够宽就写在页边、手机上写在裂开的缝里（margin/），不够宽、面板已经开着就写在面板里。 */
     annotate: (highlight: ReaderHighlight) => void;
     /** 草稿、排队存、没存成的原因。 */
     saver: AnnotationSaver;

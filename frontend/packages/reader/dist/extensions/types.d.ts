@@ -124,14 +124,19 @@ export type ReaderMarginEntry = {
     pane: "source" | "translated";
     /** 对着这一页多高的地方（0–1）。 */
     y: number;
+    /** 说的那一段到哪为止（最后一行的左头和底边，0–1）：手机上书页从它下面裂开；不给就从 y 那一行下面。 */
+    foot?: {
+        x: number;
+        y: number;
+    };
     /** 收着时露出的那一行。 */
     title: string;
     /** 读屏、悬停的说明。 */
     label: string;
     open: boolean;
     toggle: (open: boolean) => void;
-    /** 展开以后的样子；room 不是 wide 时要自己是一张浮卡。 */
-    body: (room: "wide" | "slim" | "none") => ReactNode;
+    /** 展开以后的样子；floating 时（页边写不下）要自己是一张浮卡。 */
+    body: (floating: boolean) => ReactNode;
     /** 页边写不下时，点号码改做这个（打开提问窗、题卡），不展开。 */
     away?: () => void;
 };
