@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { useReaderHudContext } from "../components/react-pdf/reader-context.js";
 import { isReaderPanelTarget } from "../hooks/use-reader-keyboard.js";
 import { pageBoxOf, selectionPageRects } from "../pdf/selection-bands.js";
+import { middleDrag } from "../pdf/middle-drag.js";
 import { registerPageSurface } from "../pdf/page-surface.js";
 import { watchBarGround } from "./bar-ground.js";
 import { BookDesk } from "./BookDesk.js";
-import { carryBook } from "./book-carry.js";
 import { BookHand } from "./book-hand.js";
 import type { BookMarks } from "./book-paint.js";
 import type { BookStage } from "./book-stage.js";
@@ -164,7 +164,12 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
     // 挂在外层：指着桌上的东西滚，动的也是书。
     const host = hostRef.current;
     host?.addEventListener("wheel", onWheel, { passive: false });
-    const letGo = host ? carryBook(host, () => stage) : null;
+    // 中键拖着书走，手里的笔不用放下；整本都看得见时没有可移的。
+    const letGo = host ? middleDrag(host, () => {
+      if (!stage?.zoomed || stage.pointers.size) return null;
+      const from = stage.takeHold();
+      return { move: (dx, dy) => stage?.carry(from, dx, dy), cursor: stage.desk.follows ? "none" : "grabbing" };
+    }) : null;
     window.addEventListener("keydown", onKeyDown);
     return () => {
       gone = true;

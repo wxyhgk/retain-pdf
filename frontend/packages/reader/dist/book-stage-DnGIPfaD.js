@@ -4,7 +4,7 @@ var U = (c, t, e) => ii(c, typeof t != "symbol" ? t + "" : t, e);
 import * as u from "three";
 import { RoomEnvironment as ai } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry as ls } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { I as ni } from "./ReaderApp-DbYk8vbn.js";
+import { I as ni } from "./ReaderApp-yN5v_on0.js";
 const N = (c, t, e) => c < t ? t : c > e ? e : c, C = (c, t, e) => c + (t - c) * e, ri = (c, t, e) => N((e - c) / (t - c), 0, 1), D = (c, t, e) => {
   const s = ri(c, t, e);
   return s * s * (3 - 2 * s);
@@ -5589,7 +5589,7 @@ class Fo {
   zoomReset() {
     this.both = !1, this.home();
   }
-  /** 按住中键拖书（book-carry.ts）：先停在眼前这儿，返回这时的位置。 */
+  /** 按住中键拖书（pdf/middle-drag.ts）：先停在眼前这儿，返回这时的位置。 */
   takeHold() {
     return this.holdView(), [this.pan.x, this.pan.y];
   }
@@ -5750,4 +5750,4 @@ for (const c of [$a, rn, wn, Ja, en]) {
 export {
   Fo as BookStage
 };
-//# sourceMappingURL=book-stage-BNtwurta.js.map
+//# sourceMappingURL=book-stage-DnGIPfaD.js.map

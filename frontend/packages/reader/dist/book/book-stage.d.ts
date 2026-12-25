@@ -74,7 +74,7 @@ export declare class BookStage {
     armHold(): void;
     zoomBy(dir: 1 | -1): void;
     zoomReset(): void;
-    /** 按住中键拖书（book-carry.ts）：先停在眼前这儿，返回这时的位置。 */
+    /** 按住中键拖书（pdf/middle-drag.ts）：先停在眼前这儿，返回这时的位置。 */
     takeHold(): [number, number];
     /** 从 from 起跟着手走了 dx、dy 像素：不带缓动，贴着鼠标。 */
     carry([x, y]: [number, number], dx: number, dy: number): void;

@@ -467,7 +467,7 @@ export class BookStage {
   zoomBy(dir: 1 | -1) { this.setZoom(this.zoomStep(dir > 0 ? 1.2 : 1 / 1.2)); }
   zoomReset() { this.both = false; this.home(); }
 
-  /** 按住中键拖书（book-carry.ts）：先停在眼前这儿，返回这时的位置。 */
+  /** 按住中键拖书（pdf/middle-drag.ts）：先停在眼前这儿，返回这时的位置。 */
   takeHold(): [number, number] {
     this.holdView();
     return [this.pan.x, this.pan.y];
