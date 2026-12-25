@@ -11,7 +11,7 @@ import { useReaderContext } from "./reader-context.js";
 
 /** 多于这么多章，离得远的收成薄片；薄片最多画这么多，再多隔几章画一片。 */
 export const TABS_ALL_NAMED = 16;
-export const TABS_MOST = 60;
+export const TABS_MOST = 40;
 /** 眼下这一章前后几张照样写字。 */
 const NEAR = 2;
 /** 小签伸出来要这么宽，书页左边没有就收窄。 */
@@ -116,7 +116,7 @@ export function ReaderChapterTabs({ chapters, current, page, tucked = false, onJ
         setShownId(null);
       }}
     >
-      <div className="reader-chapter-column">
+      <div className="reader-chapter-column" data-dense={tabs.some(({ thin }) => thin) ? "true" : undefined}>
         {tabs.map(({ chapter, mark, name, thin, current: isCurrent }) => (
           <Button
             key={chapter.id}

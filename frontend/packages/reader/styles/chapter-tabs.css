@@ -55,6 +55,15 @@
   cursor: default;
 }
 
+/* 章很多：挤的时候只压薄片，写着字的不压。 */
+.reader-chapter-column[data-dense="true"] {
+  gap: 2px;
+}
+
+.reader-chapter-column[data-dense="true"] .reader-chapter-tab:not([data-thin]) {
+  flex-shrink: 0;
+}
+
 .reader-chapter-tab[data-thin="true"] {
   flex-basis: 8px;
   width: 16px;
