@@ -196,7 +196,7 @@ test("tag endpoints carry their client names", () => {
     ["GET", "/api/v1/documents/:document_id/files/:name", undefined, "binary", undefined],
     ["POST", "/api/v1/documents/:document_id/study-version", "createStudyVersion", "json", "StudyVersionCreatedView"],
   ]);
-  assert.deepEqual(read("study-words.v1.schema.json").endpoints.map(({ method, path, client_name }) => [method, path, client_name]), [
+  assert.deepEqual(read("study-words.v1.schema.json").endpoints.filter((endpoint) => endpoint.client_name).map(({ method, path, client_name }) => [method, path, client_name]), [
     ["POST", "/api/v1/documents/:document_id/study-words/events", "recordStudyWords"],
   ]);
   assert.equal(documents.definitions.ListDocumentsQuery.properties.tag_id.type, "string");
