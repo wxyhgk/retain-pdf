@@ -475,7 +475,8 @@ export class Desk {
 
   /** 书铺到它底下了，又没指着它：往边上让。 */
   private crowded(thing: DeskThing): boolean {
-    if (!this.layout) return false;
+    // 合着的书只占正中一块，碰不到它们。
+    if (!this.layout || this.stage.openness < 1) return false;
     if (this.near(thing)) return false;
     const { stage } = this;
     const { app, model } = stage;
@@ -668,7 +669,8 @@ export class Desk {
     if (!this.layout) return;
     const { renderer } = this.stage.app;
     this.sync();
-    const { halfWidth: w, d, zoomed } = this.stage;
+    const { halfWidth, d, zoomed, openness } = this.stage;
+    const w = d.closedW / 2 + (halfWidth - d.closedW / 2) * openness;
     const sides: [number, number, number][] = [[1, 0, w], [-1, 0, w], [0, 1, d.Hc / 2], [0, -1, d.Hc / 2]];
     this.ground.material.clippingPlanes = zoomed ? [] : sides.map(([x, y, far]) => new THREE.Plane(new THREE.Vector3(x, y, 0), -far).applyMatrix4(this.frame.matrixWorld));
     renderer.autoClear = false;

@@ -83,6 +83,49 @@
   outline-offset: 2px;
 }
 
+/* 指着书侧面那一叠书页：切口上一条线，指头上面写着从这儿翻开是哪一页（BookEdge.tsx）。 */
+.reader-book-edge {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-book-edge-line {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 2px;
+  background: #16181d;
+  transform-origin: 50% 0;
+}
+
+.reader-book-edge-label {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  max-width: 300px;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: var(--ui-radius-md, 10px);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--ui-text-sm, 13px);
+  white-space: nowrap;
+  translate: -50% calc(-100% - 16px);
+}
+
+.reader-book-edge-label b {
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-book-edge-label span {
+  overflow: hidden;
+  opacity: 0.72;
+  text-overflow: ellipsis;
+}
+
 /* 底栏中间的撤销、重做；书桌摆不下时笔也立在这里（BookTray.tsx，笔的样子在 ink.css）。 */
 .reader-bottombar[data-reader-book-open] .reader-bottombar-center {
   height: 48px;

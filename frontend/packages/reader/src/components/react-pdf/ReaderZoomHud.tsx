@@ -50,8 +50,8 @@ export type ReaderZoomHudProps = {
   book?: ReaderHudBook | null;
 };
 
-/** pageTo：眼前右边那一页；onTurn：往前、往后翻一页；tray：立在中间的那排笔（book/BookTray）。 */
-export type ReaderHudBook = { pageTo: number; onTurn: (dir: 1 | -1) => void; tray?: ReactNode; on: boolean; available: boolean; zoom: number; onToggle: () => void; onZoom: (dir: 1 | -1) => void; onZoomReset: () => void };
+/** pageTo：眼前右边那一页；shut：书合着；onTurn：往前、往后翻一页；tray：立在中间的那排笔（book/BookTray）。 */
+export type ReaderHudBook = { pageTo: number; shut: boolean; onTurn: (dir: 1 | -1) => void; tray?: ReactNode; on: boolean; available: boolean; zoom: number; onToggle: () => void; onZoom: (dir: 1 | -1) => void; onZoomReset: () => void };
 
 export type ReaderHudSpread = { on: boolean; fits: boolean; available: boolean; onToggle: () => void };
 
@@ -73,8 +73,8 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
   // zoom 本身就是「占阅读区全宽的比例」：0.5→50%，1→100%
   const book = props.book?.on ? props.book : null;
   const percent = book ? Math.round(book.zoom * 100) : zoomToDisplayPercent(userZoom);
-  const canZoomOut = book ? book.zoom > 0.86 : userZoom > READER_ZOOM_MIN + 0.001;
-  const canZoomIn = book ? book.zoom < 3.99 : userZoom < READER_ZOOM_MAX - 0.001;
+  const canZoomOut = book ? !book.shut && book.zoom > 0.86 : userZoom > READER_ZOOM_MIN + 0.001;
+  const canZoomIn = book ? !book.shut && book.zoom < 3.99 : userZoom < READER_ZOOM_MAX - 0.001;
   const resetZoom = defaultZoomForMode(mode, readerViewportWidth());
   // 窄屏单栏的默认是铺满（见 reader-zoom.ts 的 READER_NARROW_VIEWPORT_PX）。
   const resetLabel = book ? "恢复整本刚好放下" : resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
@@ -105,6 +105,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
           <ReaderBookmarkControl
             scope={props.bookmarkScope}
             currentPage={currentPage}
+            pageTo={book?.pageTo}
             numPages={numPages}
             regions={ctx?.regions}
           />
@@ -115,7 +116,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
       {modeControls ? <div className="reader-react-hud-group reader-react-hud-modes">{modeControls}</div> : null}
       <div className="reader-react-hud-group" aria-label="页码">
         {book ? (
-          <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往前翻" title="往前翻（←）" disabled={currentPage <= 1} onClick={() => book.onTurn(-1)}>
+          <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往前翻" title={currentPage <= 1 ? "合上书（←）" : "往前翻（←）"} disabled={book.shut} onClick={() => book.onTurn(-1)}>
             <ChevronLeft {...BAR_ICON} aria-hidden />
           </Button>
         ) : null}
@@ -166,7 +167,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
           </button>
         )}
         {book ? (
-          <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往后翻" title="往后翻（→）" disabled={book.pageTo >= numPages} onClick={() => book.onTurn(1)}>
+          <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往后翻" title={book.shut ? "翻开（→）" : "往后翻（→）"} disabled={!book.shut && book.pageTo >= numPages} onClick={() => book.onTurn(1)}>
             <ChevronRight {...BAR_ICON} aria-hidden />
           </Button>
         ) : null}

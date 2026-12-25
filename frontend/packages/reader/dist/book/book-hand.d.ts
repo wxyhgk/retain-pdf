@@ -65,6 +65,8 @@ export declare class BookHand {
     down(event: HandEvent): void;
     move(event: HandEvent): void;
     up(event: HandEvent): void;
+    /** 鼠标离开了画布。 */
+    leave(): void;
     /** 离开书本、换了书：手里的都放下。 */
     drop(): void;
     /** 鼠标在字上：光标换成选字的，页角也不翘起来。 */

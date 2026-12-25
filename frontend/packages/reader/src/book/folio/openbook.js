@@ -734,7 +734,7 @@ export class OpenBook {
 const SPINE_ROWS = [0, 0.0015, 0.003, 0.005, 0.008, 0.013, 0.02, 0.03, 0.045, 0.075, 0.5, 0.925, 0.955, 0.97, 0.98, 0.987, 0.992, 0.995, 0.997, 0.9985, 1];
 
 /** Lines across the table, the inner half (−0.2…0.2) under the book, the outer ones beyond its edge, the last past the screen's. */
-function tableLines() {
+export function tableLines() {
   const out = [-1.25];
   const n = 14;
   for (let i = n; i > 0; i--) out.push(-(0.25 + (0.75 * i) / n));
@@ -744,7 +744,7 @@ function tableLines() {
   return out;
 }
 /** A line's distance from the book's edge (cm; negative under the book). */
-function tableAt(t, w) {
+export function tableAt(t, w) { // （RetainPDF 改：这两个导出给合上时的桌面用，shut-table.ts）
   if (t < 0.24) return -w * 0.6;
   if (t > 1) return 25 + 800 * (t - 1);
   const u = (t - 0.25) / 0.75;

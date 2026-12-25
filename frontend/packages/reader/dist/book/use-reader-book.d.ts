@@ -6,6 +6,8 @@ export type ReaderBookHandle = {
     zoomBy: (dir: 1 | -1) => void;
     zoomReset: () => void;
     toggleLamp: () => void;
+    /** 合上、翻开。 */
+    toggleShut: () => void;
 };
 type ReaderBookOptions = {
     persistenceKey: string;
@@ -35,6 +37,10 @@ export declare function useReaderBook({ persistenceKey, available, pane, documen
     lit: boolean;
     sheet: boolean;
     setSheet: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+    shut: boolean;
+    onShut: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+    toggleShut: () => void;
+    scope: string;
     paper: "antique" | "bright" | "coated" | "wove";
     setPaper: (next: ReaderBookPaper) => void;
     history: import("./use-book-history.js").BookHistory;

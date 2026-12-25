@@ -21,6 +21,8 @@ export type ReaderBookHandle = {
   zoomBy: (dir: 1 | -1) => void;
   zoomReset: () => void;
   toggleLamp: () => void;
+  /** 合上、翻开。 */
+  toggleShut: () => void;
 };
 
 type ReaderBookOptions = {
@@ -62,6 +64,9 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   /** 手里拿着一张要贴的便签。 */
   const [sheet, setSheet] = useState(false);
   useEffect(() => setSheet(false), [on, pane, persistenceKey]);
+  /** 书合着（关掉「书本」、换一本，都从翻开的开始）。 */
+  const [shut, setShut] = useState(false);
+  const toggleShut = useCallback(() => handle.current?.toggleShut(), [handle]);
   const toggleLamp = useCallback(() => handle.current?.toggleLamp(), [handle]);
   const history = useBookHistory(on, `${persistenceKey}:${pane}`);
   const below = useRef({ page: currentPage, goToPage, syncedAt: -Infinity });
@@ -129,8 +134,8 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   }, [on, own, pane, loadTranslatedPdf]);
 
   return useMemo(
-    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
-    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage],
+    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, shut, onShut: setShut, toggleShut, scope: persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
+    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, shut, toggleShut, persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage],
   );
 }
 

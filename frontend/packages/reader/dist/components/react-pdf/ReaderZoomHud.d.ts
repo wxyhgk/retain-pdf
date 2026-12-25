@@ -25,9 +25,10 @@ export type ReaderZoomHudProps = {
     /** 「书本」开关；开着时缩放按书算（100% 是整本刚好放下）。 */
     book?: ReaderHudBook | null;
 };
-/** pageTo：眼前右边那一页；onTurn：往前、往后翻一页；tray：立在中间的那排笔（book/BookTray）。 */
+/** pageTo：眼前右边那一页；shut：书合着；onTurn：往前、往后翻一页；tray：立在中间的那排笔（book/BookTray）。 */
 export type ReaderHudBook = {
     pageTo: number;
+    shut: boolean;
     onTurn: (dir: 1 | -1) => void;
     tray?: ReactNode;
     on: boolean;
