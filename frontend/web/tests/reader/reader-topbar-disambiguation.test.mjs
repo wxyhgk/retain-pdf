@@ -28,12 +28,9 @@ const APP = read("../../../packages/reader/src/ReaderAppReactPdf.tsx");
 // 2026-11-27 起叠层的两个开关在这里算（App 只用顶栏 pill 那个）。
 const OVERLAY = read("../../../packages/reader/src/app/use-live-translation-overlay.tsx");
 
-test("下载收成一颗「下载」按钮，和中间的模式页签分得开", () => {
-  // 以前三路摊开、和模式页签同一套图标 + 都写着「对照」，靠一个 ⤓ 组前缀区分；
-  // 现在收成一颗带下载图标和「下载」字样的按钮，三路在点开的菜单里。
-  assert.match(DOWNLOADS, /<summary[^>]*className="reader-download-trigger"/, "下载不是一颗按钮");
-  assert.match(DOWNLOADS, /<DownloadIcon\s/, "按钮上没有下载图标");
-  assert.match(DOWNLOADS, /reader-download-trigger-label">下载</, "按钮上没有「下载」两个字");
+test("下载是「⋯」里的三行，不自己带按钮和菜单（2026-12-26；以前是单独一颗，点开才是三路）", () => {
+  assert.doesNotMatch(DOWNLOADS, /<details|<summary|reader-download-trigger/, "下载又自己带了一颗按钮");
+  assert.match(DOWNLOADS, /className="reader-download-actions" role="group" aria-label="下载 PDF"/);
   assert.doesNotMatch(DOWNLOADS, /reader-download-actions-prefix/, "组前缀那套已经不需要了");
 });
 
@@ -53,16 +50,8 @@ test("顶栏浮在书页区顶上的左-中-右三段网格（2026-11-28 下午�
   assert.match(APP, /start=\{<ReaderCloseHome onBeforeClose=\{session\.prepareClose\} \/>\}/, "左上只有返回");
   assert.doesNotMatch(APP, /reader-workspace-title/, "左上又画了书名");
   assert.match(APP, /startSlot=\{<ReaderFinderToggles open=\{finder\} onToggle=\{finderState\.toggleSidebar\} issueCount=\{issueNav\.issues\.length\} \/>\}/, "搜索在底栏左边");
-  // 右段空着（2026-11-28：提问、Markdown、下载挪去书页区右缘的竖条），留着让页签在正中。
+  // 右段空着（2026-11-28：提问、Markdown、下载在右上角单独一颗胶囊，2026-12-26），留着让页签在正中。
   assert.doesNotMatch(APP, /\bend=\{/, "顶栏右段又放东西了");
-});
-
-test("「下载」两个字一直收着（只给读屏），图标留着；不用 display:none 藏整块", () => {
-  // 2026-11-28 起两条栏只用图标，「下载」不分宽窄都只是一个图标。
-  const rule = CHROME.slice(CHROME.indexOf(".reader-download-trigger-label,"));
-  const block = rule.slice(0, rule.indexOf("}"));
-  assert.match(block, /clip:\s*rect\(0, 0, 0, 0\)/, "字没收成读屏才读得到");
-  assert.doesNotMatch(block, /display:\s*none/, "用 display:none 藏了整块");
 });
 
 test("每一路仍然有自己的图标 —— 窄屏只剩图标时要分得出来", () => {

@@ -5,7 +5,7 @@ export const CARD_GAP = 12;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
 
-/** room 是能放的地方（顶上、底下的条和右边的竖条已经让开）；page 是出处那一页，source 是出处那一处，都是屏幕坐标。 */
+/** room 是能放的地方（顶上、底下的条和右边的尺子已经让开）；page 是出处那一页，source 是出处那一处，都是屏幕坐标。 */
 export function placeCard({ room, page, source, width, height }: { room: Box; page: Box | null; source: Box | null; width: number; height: number }): { left: number; top: number } {
   const corner = { left: Math.max(room.left, room.right - width), top: Math.max(room.top, room.bottom - height) };
   if (!page) return corner;

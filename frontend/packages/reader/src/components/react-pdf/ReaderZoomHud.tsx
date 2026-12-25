@@ -35,7 +35,7 @@ export type ReaderZoomHudProps = {
   startSlot?: ReactNode;
   /** 左边书签后面（阅读页：改了译文还没排进 PDF 的提示）。 */
   leftSlot?: ReactNode;
-  /** 手机竖着（最紧一档）时书签后面那颗「提问」：右边竖条那时收成了小把手，最常用的不该多点一下（2026-12-25 用户：要）。 */
+  /** 手机竖着（最紧一档）时书签后面那颗「提问」：右上角那时收成了小把手，最常用的不该多点一下（2026-12-25 用户：要）。 */
   askSlot?: ReactNode;
   /** 右边快捷键前面（阅读页：ReaderBarTools place="bottom"，截图）。 */
   toolsSlot?: ReactNode;

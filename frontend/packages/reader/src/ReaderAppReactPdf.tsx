@@ -29,7 +29,7 @@ import { ReaderBarTools } from "./components/react-pdf/ReaderBarTools.js";
 import { readerPanelWidth } from "./components/react-pdf/reader-dock-tabs.js";
 import { ReaderFinderToggles } from "./components/react-pdf/ReaderFinder.js";
 import { ReaderToc } from "./components/react-pdf/ReaderToc.js";
-import { ReaderSideRail } from "./components/react-pdf/ReaderSideRail.js";
+import { ReaderCornerMenu } from "./components/react-pdf/ReaderCornerMenu.js";
 import { ReaderSelectionLayer, selectionMenuItems } from "./components/react-pdf/ReaderSelectionLayer.js";
 import { useReaderIssueNav } from "./hooks/use-reader-issues.js";
 import { ReaderPageMenu, pageMenuFromContextMenu, type ReaderPageMenuState } from "./components/react-pdf/ReaderPageMenu.js";
@@ -373,7 +373,7 @@ export function ReaderAppReactPdf() {
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
             <div className="reader-stage">
               {/* 顶栏悬浮在书页区上（2026-11-28 用户：「顶部栏改成悬浮状态而不是占一栏」）：左上返回一颗、正中页签一颗。
-                  目录在书页区左缘，提问、批注、Markdown、下载在右缘竖条，搜索、书签在底栏左边。 */}
+                  目录在书页区左缘，提问、批注、Markdown、下载在右上角，全书的尺子在右缘（扩展 ruler 画进来），搜索、书签在底栏左边。 */}
               <ReaderWorkspaceTabs
                 mode={visiblePdfMode}
                 documentReady={Boolean(session.jobId)}
@@ -399,8 +399,8 @@ export function ReaderAppReactPdf() {
               />
               {/* 目录：书页区左缘一排短横线，鼠标移上去出目录卡；固定成一栏时画在上面工作区最左边。 */}
               {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
-              {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
-              <ReaderSideRail active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
+              {/* 右上角：提问，「⋯」里是批注、Markdown、白板、下载（2026-12-26；以前是右缘一条竖着的图标）。 */}
+              <ReaderCornerMenu active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
               <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
               <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}

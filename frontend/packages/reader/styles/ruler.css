@@ -1,0 +1,332 @@
+/* 全书的尺子（src/ruler/，2026-12-26）：书页区右边从上到下一条，长度固定，就是整本书。
+ * 灰线越长那里记得越多，黑三角是现在读到的地方；停在哪一段，左边出那几页的笔记。只有划过的那个点是黄的。 */
+.reader-ruler {
+  position: absolute;
+  top: calc(var(--reader-float-bar-room, 56px) + 4px);
+  right: 0;
+  bottom: calc(var(--reader-float-bottom-room, 56px) + 4px);
+  z-index: 27;
+  width: 34px;
+  --ruler-inset: 12px;
+}
+
+/* 书页顶到右边：贴着纸的白边，窄一点、短一点，不画那条竖线。 */
+.reader-ruler[data-tight] {
+  width: 18px;
+  --ruler-inset: 3px;
+}
+
+/* 「书本」是整张书桌，不画尺子。 */
+.reader-stage:has(> .reader-book) .reader-ruler {
+  display: none;
+}
+
+.reader-ruler-track {
+  position: absolute;
+  inset: 0;
+  cursor: var(--cursor-pointer, pointer);
+  touch-action: none;
+}
+
+.reader-ruler-track:focus-visible {
+  border-radius: var(--ui-radius-sm, 6px);
+  outline: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  outline-offset: -2px;
+}
+
+.reader-ruler:not([data-tight]) .reader-ruler-track::before {
+  position: absolute;
+  top: 0;
+  right: calc(var(--ruler-inset) - 4px);
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  content: "";
+}
+
+.reader-ruler-tick {
+  position: absolute;
+  right: var(--ruler-inset);
+  height: 2px;
+  margin-top: 2px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+  pointer-events: none;
+  transition: width var(--ui-motion-fast, 120ms) ease, background var(--ui-motion-fast, 120ms) ease;
+}
+
+.reader-ruler-tick[data-near] {
+  background: color-mix(in srgb, var(--ink) 58%, transparent);
+}
+
+.reader-ruler[data-open="find"] .reader-ruler-tick[data-near] {
+  height: 3px;
+  background: var(--ink);
+}
+
+.reader-ruler-now {
+  position: absolute;
+  right: 0;
+  width: 7px;
+  height: 8px;
+  margin-top: -4px;
+  background: var(--ink);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  pointer-events: none;
+}
+
+.reader-ruler[data-tight] .reader-ruler-now {
+  right: calc(var(--ruler-inset) + 9px);
+  width: 5px;
+  height: 8px;
+  margin-top: -4px;
+  clip-path: polygon(100% 50%, 0 0, 0 100%);
+}
+
+/* 卡片：顶边跟着停的地方走，头尾都不出尺子（往上挪自己高度的同一个比例）。左边留的缝也算在卡片里，鼠标走过去不会断。 */
+.reader-ruler-card {
+  position: absolute;
+  top: calc(var(--at, 0) * 100%);
+  right: calc(100% + 2px);
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-height: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  border: var(--reader-pop-edge);
+  border-radius: var(--reader-card-radius, var(--ui-radius-lg, 14px));
+  background: var(--paper);
+  box-shadow: var(--reader-pop-shadow);
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  transform: translateY(calc(var(--at, 0) * -100%));
+}
+
+.reader-ruler-card::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 6px;
+  content: "";
+}
+
+.reader-ruler-head,
+.reader-ruler-foot,
+.reader-ruler-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+}
+
+.reader-ruler-section {
+  overflow: hidden;
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-ruler-page {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-ruler-foot {
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+.reader-ruler-find {
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 500;
+}
+
+.reader-ruler-find:hover,
+.reader-ruler-entry:hover,
+.reader-ruler-copy:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.reader-ruler-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.reader-ruler-entry {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 400;
+  text-align: left;
+}
+
+.reader-ruler-title {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-ruler-mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--ui-radius-pill, 999px);
+  box-sizing: border-box;
+  background: var(--ink);
+}
+
+.reader-ruler-mark[data-kind="highlight"] {
+  background: rgb(255, 212, 0);
+}
+
+.reader-ruler-mark[data-kind="ask"] {
+  border: 1.5px solid var(--ink);
+  background: transparent;
+}
+
+.reader-ruler-copy {
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--muted);
+}
+
+/* 找笔记：高度定死，写着字、换一种时卡片不跳。 */
+.reader-ruler-finder {
+  --at: 0;
+  width: 300px;
+  height: min(460px, 100%);
+}
+
+.reader-ruler-search {
+  padding: 2px 8px 2px 2px;
+}
+
+.reader-ruler-search .reader-ruler-input {
+  flex: 1;
+  min-width: 0;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: none;
+  font-size: var(--ui-text-md, 13px);
+  outline: none;
+}
+
+.reader-ruler-filters {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 6px 2px;
+}
+
+.reader-ruler-filter {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 500;
+}
+
+.reader-ruler-filter:hover {
+  color: var(--ink);
+}
+
+.reader-ruler-filter[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.reader-ruler-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.reader-ruler-chapter {
+  margin: 0;
+  padding: 8px 8px 2px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 500;
+}
+
+.reader-ruler-none {
+  margin: 0;
+  padding: 16px 8px;
+  color: var(--muted);
+}
+
+/* 手机：卡片从书页区底下出来，铺满宽度。 */
+@container reader-stage (max-width: 600px) {
+  .reader-ruler-card {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-height: 60%;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+    border-radius: var(--ui-radius-lg, 14px) var(--ui-radius-lg, 14px) 0 0;
+    transform: none;
+  }
+
+  .reader-ruler-finder {
+    height: 60%;
+  }
+
+  .reader-ruler-entry,
+  .reader-ruler-copy {
+    height: 40px;
+  }
+
+  .reader-ruler[data-open] {
+    z-index: 30;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-ruler-tick {
+    transition: none;
+  }
+}
+
+@media print {
+  .reader-ruler {
+    display: none;
+  }
+}

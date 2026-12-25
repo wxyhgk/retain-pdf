@@ -64,6 +64,8 @@ export type ReaderAssistantDockProps = {
 export function ReaderPanelToggles(props: Pick<ReaderAssistantDockProps, "active" | "sourceOnly" | "onSelect" | "onClose"> & {
   /** 只画这几个（底栏工具里按扩展分开排）；不给是全部。 */
   tabs?: readonly ReaderDockTab[];
+  /** 图标后面写名字（在「⋯」里一行一个），用不了的原因写在名字底下。 */
+  named?: boolean;
 }): ReactElement {
   const ctx = useReaderContext();
   const { active } = props;
@@ -79,6 +81,8 @@ export function ReaderPanelToggles(props: Pick<ReaderAssistantDockProps, "active
         return (
           <ReaderBarItem
             key={id}
+            name={props.named ? label : undefined}
+            note={disabled ? "需打开任务阅读" : undefined}
             className="reader-panel-toggle"
             aria-label={name}
             aria-pressed={open}

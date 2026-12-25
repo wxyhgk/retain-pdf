@@ -7,7 +7,7 @@ import { AnnotateIcon, CopyIcon, DeleteIcon, HighlightIcon, ITEM_ICON } from "@r
 import { Button } from "@retainpdf/ui";
 
 import { nearestRegion } from "../../ask/anchor.js";
-import { copySelectionText, readPageSelection } from "../../components/react-pdf/ReaderSelectionLayer.js";
+import { copyPicked, readPageSelection } from "../../components/react-pdf/ReaderSelectionLayer.js";
 import { useReaderAnnotations, type AnnotationFocus } from "../../annotations/annotations-state.js";
 import type { ReaderHighlight } from "../../contracts/highlights.js";
 import type { ReaderHighlights } from "../../hooks/use-reader-highlights.js";
@@ -134,7 +134,7 @@ function HighlightBar({ picked, onAnnotate, onRemove, onClose }: { picked: Picke
           <span>批注</span>
         </Button>
       ) : null}
-      <Button className="reader-selection-action" title="复制这段" onClick={() => { void copySelectionText(picked.highlight.text).then((ok) => { setCopied(ok); if (ok) setTimeout(onClose, 600); }); }}>
+      <Button className="reader-selection-action" title="复制这段" onClick={() => { void copyPicked(picked.highlight).then((ok) => { setCopied(ok); if (ok) setTimeout(onClose, 600); }); }}>
         <CopyIcon {...ITEM_ICON} aria-hidden />
         <span>{copied ? "已复制" : "复制"}</span>
       </Button>

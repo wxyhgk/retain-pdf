@@ -1,10 +1,10 @@
-// 书页区右缘竖条、底栏右边的工具（2026-11-28 起三行壳层：顶栏、底栏都是全宽实占位的栏）。按钮来自贡献表，按 place 分：
-// - 书页区右缘的竖条（place 不写或 "side"，ReaderSideRail）：打开面板的——提问，后面跟着扩展带的面板（Markdown）。
-//   2026-11-28 以前在顶栏右边的浅灰胶囊里，用户要顶栏右边空出来、挪到右侧悬浮；
+// 书页区右上角、底栏右边的工具（2026-11-28 起三行壳层：顶栏、底栏都是全宽实占位的栏）。按钮来自贡献表，按 place 分：
+// - 书页区右上角（place 不写或 "side"，ReaderCornerMenu）：打开面板的——提问在外面，扩展带的面板（批注、Markdown、白板）在「⋯」里。
+//   2026-12-26 以前是右缘一条竖着的图标条，右缘让给了全书的尺子（ruler/）；
 // - 底栏右边（"bottom"）：在书页上动手的——画笔 ▾（钢笔右下角一个当前笔色的小点，▾ 弹出笔型、颜色、撤销）、截图；
 // 两条栏只用图标、一个尺寸（@retainpdf/icons），名字在 aria-label 和悬停里（2026-11-28 用户）。
 // - 「对照」后面（"compare"）：换对照看法的——对比版本，只画一个 ▾（2026-11-28 从顶栏右边挪过来，那里只留提问 / Markdown）。
-// 带 popup 的点了弹出（右缘往左弹、对照后面往下弹、底栏往上弹），点外面、Esc 收起。提问排第一（11-27 那 7 条意见里第 1 条是「入口太隐蔽」）。
+// 带 popup 的点了弹出（右上角的在「⋯」里就地展开、对照后面往下弹、底栏往上弹），点外面、Esc 收起。提问排第一（11-27 那 7 条意见里第 1 条是「入口太隐蔽」）。
 //
 // 以前（11-20）是右下角一颗黑色小球、（11-27）是底栏浮条里竖线后面一组，都浮在书页上。
 // 2026-09 删过一个圆钮：两个启动器各管一半，开着面板时圆钮被 CSS 藏掉、里面的功能进不去。这里几组各管各的，面板开着时都在。
@@ -32,9 +32,10 @@ function toolOrder(extensions: readonly ReaderExtension[]): readonly ReaderExten
 
 export type ReaderBarPlace = "side" | "bottom" | "compare";
 
-/** 底栏放不下时工具分两处（ReaderZoomHud）：画笔留在栏上（"bar"），别的进「更多」（"more"，一行一个、写名字）。null：都在栏上。 */
+/** 工具分两处画：留在栏上的（"bar"：底栏的画笔、右上角的提问），别的进「更多」（"more"，一行一个、写名字）。
+ * 底栏放不下时（ReaderZoomHud）、右上角（ReaderCornerMenu）用。null：都在栏上。 */
 export const ReaderBarPart = createContext<{ part: "bar" | "more"; close?: () => void } | null>(null);
-const STAYS = ["ink"];
+const STAYS = ["ink", "ask"];
 
 export function ReaderBarTools({
   place,
@@ -45,7 +46,7 @@ export function ReaderBarTools({
   off,
 }: {
   place: ReaderBarPlace;
-  /** 开着哪个面板（右缘竖条的面板按钮按下）。 */
+  /** 开着哪个面板（它的按钮按下）。 */
   active?: ReaderAssistantPanel | null;
   extensions?: readonly ReaderExtension[];
   /** 这里不画的几颗（按钮的 key）：「书本」开着时画笔在中间那排，不放两份。 */
@@ -55,14 +56,14 @@ export function ReaderBarTools({
   /** 变灰的几颗和原因。 */
   off?: Readonly<Record<string, string>>;
 }): ReactElement | null {
-  // 右缘竖条：提问排第一；底栏照扩展登记的顺序（画笔 ▾、截图）。
+  // 右上角：提问排第一；底栏照扩展登记的顺序（画笔 ▾、截图）。
   const extensions = place === "side" ? toolOrder(registered) : registered;
   // 开着哪颗按钮的弹出（扩展 id + 按钮 key + popup / dropdown）。
   const [menu, setMenu] = useState<string | null>(null);
   const contributions = useReaderContributions();
   const split = useContext(ReaderBarPart);
-  const part = place === "bottom" ? split?.part : undefined;
-  const here = (key: string) => !part || STAYS.includes(key) === (part === "bar");
+  const part = place === "compare" ? undefined : split?.part;
+  const here = (key: string) => !part || Boolean(only) || STAYS.includes(key) === (part === "bar");
   const itemsOf = (id: string): readonly ReaderToolbarItem[] =>
     (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place && !without?.includes(item.key) && (!only || only.includes(item.key)) && here(item.key));
   const close = () => setMenu(null);
@@ -95,7 +96,7 @@ export function ReaderBarTools({
 
   const groups = extensions.map((extension) => {
     const items = itemsOf(extension.id);
-    const tabs = place === "side" && !only ? readerDockTabs([extension]) : [];
+    const tabs = place === "side" && !only && part !== "bar" ? readerDockTabs([extension]) : [];
     if (!items.length && !tabs.length) return null;
     return (
       <Fragment key={extension.id}>
@@ -141,7 +142,7 @@ export function ReaderBarTools({
             </span>
           );
         })}
-        {tabs.length ? <ReaderPanelToggles active={active} tabs={tabs} /> : null}
+        {tabs.length ? <ReaderPanelToggles active={active} tabs={tabs} named={part === "more"} /> : null}
       </Fragment>
     );
   }).filter(Boolean);

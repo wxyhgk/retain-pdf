@@ -8,6 +8,7 @@ import {
   type ReaderRegionRect,
 } from "../shared/data/reader-regions.js";
 import { canEditReaderKind } from "../shared/data/block-edit.js";
+import { announceReaderCopy } from "../shared/state/reader-copies.js";
 
 export type ReaderTextHoverTarget = {
   itemId: string;
@@ -213,12 +214,14 @@ export function ReaderTextHoverLayer({
   if (!target) return null;
   const text = readerRegionCopyText(target.highlight.region, pane);
   const kind = readerRegionKindForRegion(target.highlight.region);
-  const copyWith = (value: string, set: (next: CopyState) => void) =>
+  const { page } = target.highlight.box;
+  const copyWith = (value: string, set: (next: CopyState) => void, remember = false) =>
     async (event: ReactMouseEvent<HTMLButtonElement>) => {
       // 不让这次点击冒到页面上（触屏下会被当成「点了另一块」）。
       event.preventDefault();
       event.stopPropagation();
       const ok = await copyReaderText(value);
+      if (ok && remember) announceReaderCopy({ text: value, page, pane: pane === "translated" ? "translated" : "source" });
       set(ok ? "copied" : "failed");
       timersRef.current.push(window.setTimeout(() => set("idle"), 1200));
     };
@@ -271,7 +274,7 @@ export function ReaderTextHoverLayer({
               state={state}
               label={pane === "translated" ? "复制这段译文" : "复制这段原文"}
               title={state === "copied" ? "已复制" : state === "failed" ? "复制失败" : idleLabel}
-              onClick={copyWith(text, setState)}
+              onClick={copyWith(text, setState, true)}
             >
               <CopyStateIcon state={state} />
             </HoverToolButton>

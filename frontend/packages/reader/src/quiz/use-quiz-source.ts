@@ -17,11 +17,11 @@ const WAIT = 120;
 
 export const stageOf = (api: ReaderApi): Element | null => api.shellEl?.closest(".reader-stage") ?? api.shellEl;
 
-/** 书页区里能放东西的地方：让开顶上的返回和页签、底下那条、右边的竖条。 */
+/** 书页区里能放东西的地方：让开顶上的返回和页签、底下那条、右边的尺子。 */
 export function roomOf(stage: Element): Box {
   const box = stage.getBoundingClientRect();
-  const rail = stage.querySelector(".reader-side-rail")?.getBoundingClientRect();
-  return { left: box.left + 12, top: box.top + 60, right: rail?.width ? rail.left - 12 : box.right - 12, bottom: box.bottom - 60 };
+  const ruler = stage.querySelector(".reader-ruler")?.getBoundingClientRect();
+  return { left: box.left + 12, top: box.top + 60, right: ruler?.width ? ruler.left - 12 : box.right - 12, bottom: box.bottom - 60 };
 }
 
 /** 这一处的页槽：「书本」开着时是它平铺的那份，不然是上下滚的书页。还没画出来是 null。 */

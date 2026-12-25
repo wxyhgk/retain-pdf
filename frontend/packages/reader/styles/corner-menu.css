@@ -1,0 +1,129 @@
+/* 书页区右上角的小胶囊（ReaderCornerMenu.tsx，2026-12-26）：提问和「⋯」，「⋯」往下弹一张带名字的单子（面板、下载）。
+ * 和左上的返回一样高、一样的边和影子（layout.css 的 --reader-bar-*）。以前是右缘竖着居中的一条图标，右缘现在是全书的尺子（ruler.css）。
+ * 选择器多带一层 .reader-bar-tools：toolball.css 的通用按钮规则（32px）排在后面，同权重会盖过这里。 */
+.reader-corner-menu {
+  position: absolute;
+  top: var(--reader-bar-edge, 12px);
+  right: var(--reader-bar-edge, 12px);
+  /* 单子要盖住尺子（27）；比浮着的顶栏、底栏（29）低一档。 */
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--reader-bar-height, 36px);
+  padding: var(--reader-bar-pad, 3px);
+  box-sizing: border-box;
+  border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
+  border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
+  background: var(--paper);
+  box-shadow: var(--reader-chrome-bar-shadow, var(--ui-shadow-md));
+}
+
+/* 单子开着：盖住顶栏上的实时译文、翻译完成那一组（29）。 */
+.reader-corner-menu[data-open] {
+  z-index: 30;
+}
+
+/* 书页旁边放不下（use-rail-room.ts）：收成贴着右边的一个小把手，待在纸的白边上，不盖正文。 */
+.reader-corner-menu[data-tight] {
+  right: 0;
+  padding: 0;
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.reader-corner-grip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-corner-grip svg {
+  flex: none;
+  width: 14px;
+}
+
+/* 看着窄，摸得到的地方宽。 */
+.reader-corner-grip::before {
+  position: absolute;
+  inset: -4px 0 -4px -22px;
+  content: "";
+}
+
+@media (hover: hover) {
+  .reader-corner-grip::before {
+    left: -4px;
+  }
+}
+
+.reader-corner-menu .reader-bar-tools .reader-bar-tool,
+.reader-corner-menu > .reader-corner-more {
+  width: var(--reader-bar-key, 28px);
+  min-width: var(--reader-bar-key, 28px);
+  height: var(--reader-bar-key, 28px);
+  min-height: var(--reader-bar-key, 28px);
+  padding: 0;
+  border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
+  color: var(--muted);
+}
+
+.reader-corner-menu .reader-bar-tools .reader-bar-tool:hover,
+.reader-corner-menu .reader-bar-tools .reader-bar-tool[aria-pressed="true"],
+.reader-corner-menu > .reader-corner-more:hover,
+.reader-corner-menu > .reader-corner-more[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+/* 「⋯」的单子：样子和底栏的「更多」一样（toolball.css），往下弹。 */
+.reader-corner-menu > .reader-corner-panel {
+  top: calc(100% + 8px);
+  right: 0;
+  bottom: auto;
+  max-height: calc(100cqh - 120px);
+}
+
+.reader-corner-menu[data-tight] > .reader-corner-panel {
+  right: var(--reader-bar-edge, 12px);
+}
+
+.reader-corner-panel[hidden] {
+  display: none;
+}
+
+.reader-corner-sep {
+  height: 1px;
+  margin: 2px 8px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+/* 单子里再展开的（HTML 页：关 / 画译文 / 画原文）就地接在下面，不另外弹一张。 */
+.reader-corner-panel .reader-bar-tools-popup {
+  position: static;
+}
+
+.reader-corner-panel .reader-bar-tools-popup > .reader-floating-surface {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.reader-corner-panel .reader-bar-tools-popup button {
+  justify-content: flex-start;
+  padding-left: 32px;
+  text-align: left;
+}
+
+@media print {
+  .reader-corner-menu {
+    display: none;
+  }
+}

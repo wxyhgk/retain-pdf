@@ -301,7 +301,7 @@
     left: 0;
   }
 
-  /* 压在纸上：深色皮肤里短横线是浅色的，垫一块纸色才看得见（和右边竖条的把手对称）。 */
+  /* 压在纸上：深色皮肤里短横线是浅色的，垫一块纸色才看得见（和右边贴着纸的尺子对称）。 */
   .reader-toc-bars {
     padding: 10px 5px;
     border-radius: 0 var(--ui-radius-md, 10px) var(--ui-radius-md, 10px) 0;

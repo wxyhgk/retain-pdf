@@ -7,12 +7,12 @@
 /* 顶栏（2026-11-28 下午起不占行，浮在书页区顶上；用户：「顶部的 bar 不要保留了，用悬浮的方式……更有沉浸感」）：
  * 画在 .reader-stage 里（ReaderAppReactPdf），所以只盖书页区——左边固定的目录、搜索栏和右边的停靠栏都不被盖，页签在书页区正中。
  * 这一层本身透明、不接点击（书页照常点、选字），只有两颗胶囊接：
- * 左上：返回（一颗纸色小胶囊，和右缘竖条一个样子；书名 11-28 用户说不要，不画了）；正上方：原文 / 对照 / 译文（对比版本的 ▾、实时译文那一组挂在右边）。
+ * 左上：返回（一颗纸色小胶囊，和右上角那颗一个样子；书名 11-28 用户说不要，不画了）；正上方：原文 / 对照 / 译文（对比版本的 ▾、实时译文那一组挂在右边）。
  * 右段空着，只为让页签居中。三段写死在哪一列：左上那颗没有时（测试里可能没有）页签不跑到第一列。
  * 读的时候藏着（11-28 用户：「停留的时候，不应该显示顶部的三个按钮……心流更强」，返回「要一起藏」）：鼠标到书页区顶上才出来，
  * 离开一会儿淡掉（use-topbar-reveal.ts 写 data-revealed）；下面「藏着」那条写了哪几种不藏。
  * 书页第一页上面照旧让出 --reader-float-bar-room（react-pdf.css）：出来、藏起不让书页上下跳。
- * 叠放比右缘竖条（30）低一档：窄屏停靠栏铺满中间工作区（30）时盖住它们。
+ * 叠放低一档：窄屏停靠栏铺满中间工作区（30）时盖住它们。
  * 以前（11-28 上午）是全宽、实占一行 54px 的三段网格；更早顶栏 fixed 盖在整个窗口上，两头的按钮各自 fixed，靠 --reader-tray-width 给页签留位。 */
 .reader-workspace-bar {
   position: absolute;
@@ -80,12 +80,11 @@
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
 }
 
-/* 顶栏按钮一套（2026-11-28 收口回黑白纸墨）：返回是这一个样子（目录、搜索 11-28 也拿掉了）（提问 / Markdown、下载 11-28 挪去书页区右缘的竖条，side-rail.css）——
+/* 顶栏按钮一套（2026-11-28 收口回黑白纸墨）：返回是这一个样子（目录、搜索 11-28 也拿掉了）（提问和「⋯」在右上角，corner-menu.css）——
  * 高 32px、同一种圆角、透明底，悬停浅墨底、按下（面板开着、菜单开着）深一点的浅墨底；没有描边、阴影、毛玻璃。
  * 左栏开关、顶栏工具的类各在 finder.css、toolball.css，尺寸、圆角、颜色都照这里。 */
 .reader-close-home-btn,
-.reader-panel-toggle,
-.reader-download-trigger {
+.reader-panel-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -108,17 +107,14 @@
 }
 
 .reader-close-home-btn:hover,
-.reader-panel-toggle:hover,
-.reader-download-trigger:hover,
-.reader-download-trigger:focus-visible {
+.reader-panel-toggle:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
   outline: none;
 }
 
 .reader-panel-toggle[aria-pressed="true"],
-.reader-panel-toggle[aria-pressed="true"]:hover,
-.reader-download-actions[open] .reader-download-trigger {
+.reader-panel-toggle[aria-pressed="true"]:hover {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
   color: var(--ink);
 }
@@ -128,8 +124,7 @@
   opacity: 0.45;
 }
 
-/* 「返回」「下载」只有图标，名字在悬停里。 */
-.reader-download-trigger-label,
+/* 「返回」只有图标，名字在悬停里。 */
 .reader-close-home-label {
   position: absolute;
   width: 1px;
@@ -319,47 +314,25 @@
   cursor: default;
 }
 
-/* 「下载」按钮 + 点开的菜单（原文 / 对照 / 译文 PDF）。<details> 实现，见
-   ReaderDownloadActions.tsx。 */
+/* 下载的三行（ReaderDownloadActions.tsx），在右上角「⋯」的单子里，和别的行一样高、一样大的字。 */
 .reader-download-actions {
-  position: relative;
-}
-
-.reader-download-trigger::-webkit-details-marker {
-  display: none;
-}
-
-/* 「下载」只是一个图标按钮（2026-11-28：去掉了旁边的 ▾，点了照旧弹出原文 / 对照 / 译文 PDF）。 */
-.reader-download-trigger {
-  width: 32px;
-  padding: 0;
-}
-
-.reader-download-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
   display: grid;
-  min-width: 160px;
-  padding: 4px;
-  border: var(--reader-pop-edge);
-  border-radius: var(--reader-menu-radius);
-  background: var(--paper);
-  box-shadow: var(--reader-pop-shadow);
+  gap: 2px;
 }
 
 .reader-download-action {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  padding: 6px 8px;
+  min-height: calc(var(--reader-bar-key, 28px) + 4px);
+  padding: 4px 8px;
   border: 0;
-  border-radius: var(--ui-radius-sm, 6px);
+  border-radius: var(--ui-radius-md, 10px);
   color: var(--ink);
   background: transparent;
   font: inherit;
-  font-size: var(--ui-text-sm, 12px);
+  font-size: var(--ui-text-md, 13px);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -368,7 +341,6 @@
 
 .reader-download-action svg {
   flex: 0 0 auto;
-  margin-top: 1px;
   color: color-mix(in srgb, var(--ink) 60%, var(--muted));
 }
 

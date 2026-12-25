@@ -175,10 +175,12 @@ const STATES = [
   { name: "reader", ...openReader },
   { name: "reader-toc", ...openReader, then: (frame) => frame.locator(".reader-toc").hover() },
   { name: "reader-search", ...openReader, then: (frame) => frame.locator(".reader-finder-toggle").first().click() },
-  { name: "reader-download", ...openReader, then: (frame) => frame.locator(".reader-download-trigger").first().click() },
+  { name: "reader-download", ...openReader, then: (frame) => frame.locator(".reader-corner-more").click() },
+  { name: "reader-ruler", ...openReader, then: async (frame) => { await frame.locator(".reader-ruler-track").hover(); await frame.locator(".reader-ruler-card").waitFor(); } },
+  { name: "reader-ruler-find", ...openReader, then: async (frame) => { await frame.locator(".reader-ruler-track").hover(); await frame.locator(".reader-ruler-find").click(); } },
   { name: "reader-shortcuts", ...openReader, then: (frame) => frame.locator(".reader-react-shortcuts-btn").first().click() },
   { name: "reader-ask", ...openReader, then: (frame) => frame.locator("[data-bar-tool='ask']").first().click() },
-  { name: "reader-panel", ...openReader, then: (frame) => frame.locator(".reader-side-rail .reader-panel-toggle").first().click() },
+  { name: "reader-panel", ...openReader, then: async (frame) => { await frame.locator(".reader-corner-more").click(); await frame.locator(".reader-corner-panel .reader-panel-toggle").first().click(); } },
   {
     // 学习系统的白板讲解板演示页：最后一步、不放动画（?still=1），公式等 MathJax 排好
     name: "whiteboard",

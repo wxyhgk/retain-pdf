@@ -1,25 +1,10 @@
-/** 顶栏的下载：一个「下载」按钮，点开是原文 / 对照 / 译文三路。
+/** 下载原文 / 对照 / 译文 PDF 的三行，在书页区右上角「⋯」里（ReaderCornerMenu，2026-12-26；以前是右缘竖条最下面的一颗，自己带菜单）。
  *
- * ## 为什么在顶栏而不是原来的圆钮菜单里
- *
- * 原来它是可拖动圆钮（FAB）菜单的最后一段，而圆钮被
- * `.is-assistant-open .reader-fab { opacity: 0; pointer-events: none }` 一条
- * CSS 在任何 dock 面板开着时整个吃掉 —— 开着 Markdown 就下不了 PDF，而且看不
- * 出为什么。顶栏这一组和「关闭回主页」同一层，永远在，也永远不被面板遮住。
- *
- * ## 为什么收成一个按钮
- *
- * 以前三路摊开在顶栏右上角，托盘约 320px 宽；顶栏为了不被它压住，右边留位、左边
- * 不留，中间的模式页签（原文 / 对照 / 译文）就是相对「除去托盘的那块」居中，
- * 1440px 下往左偏了 114px —— 用户说「原文、对照、译文都不在中间了」。收成一个按钮后
- * 托盘只剩「下载 + 关闭」，顶栏两边留同样的宽度，页签真正居中。
- *
- * disabled 的那一路照样就地说出原因：原因直接写在菜单项下面一行（以前是 title，
- * 要悬停才看得到）。用原生 <details>：三路按钮一直在 DOM 里（id 不变，下载委托和
- * 测试都认它们），只是收起时不显示。
+ * 不能下的那一路不藏、就地说原因：原因写在名字底下一行（title 要悬停才看得到，disabled 的按钮还弹不出来）。
+ * 三行一直在 DOM 里（菜单收着时只是不显示）：id 不变，下载到一半收起菜单，「正在下」的样子也不丢。
  */
-import { BAR_ICON, CompareIcon, DownloadIcon, SourceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
-import { useEffect, useRef, type ReactElement } from "react";
+import { BAR_ICON, CompareIcon, SourceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
+import type { ReactElement } from "react";
 
 import {
   READER_DOWNLOAD_ACTIONS,
@@ -54,34 +39,9 @@ export function ReaderDownloadActions(props: ReaderDownloadActionsProps): ReactE
   const ctx = useReaderContext();
   const download = props.download ?? ctx?.download;
   const { urls, downloadItems, busyActions, handleDownload } = useReaderDownloads(download);
-  const menuRef = useRef<HTMLDetailsElement | null>(null);
-
-  // 点菜单外面或按 Esc 收起（<details> 自己只会在点 summary 时开合）。
-  useEffect(() => {
-    const close = () => {
-      if (menuRef.current?.open) menuRef.current.open = false;
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) close();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
 
   return (
-    <details ref={menuRef} className="reader-download-actions">
-      <summary className="reader-download-trigger" aria-label="下载 PDF" title="下载 PDF">
-        <DownloadIcon {...BAR_ICON} aria-hidden />
-        <span className="reader-download-trigger-label">下载</span>
-      </summary>
-      <div className="reader-download-menu" role="group" aria-label="下载 PDF">
+    <div className="reader-download-actions" role="group" aria-label="下载 PDF">
         {downloadItems.map((action) => {
           const meta = READER_DOWNLOAD_ACTIONS[action];
           const url = trimReaderDownloadString(urls[action]);
@@ -98,7 +58,6 @@ export function ReaderDownloadActions(props: ReaderDownloadActionsProps): ReactE
               disabled={!enabled}
               aria-label={enabled ? `下载${meta.label}` : reason}
               onClick={() => {
-                if (menuRef.current) menuRef.current.open = false;
                 void handleDownload(action);
               }}
             >
@@ -110,7 +69,6 @@ export function ReaderDownloadActions(props: ReaderDownloadActionsProps): ReactE
             </button>
           );
         })}
-      </div>
-    </details>
+    </div>
   );
 }

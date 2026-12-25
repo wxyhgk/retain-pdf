@@ -114,7 +114,7 @@ test("浮着的栏压着书页或桌上的东西才垫底，挨着不算（用�
 });
 
 test("合上书，栏上的标记都拿掉", async () => {
-  const dom = new JSDOM('<div id="stage"><div class="reader-side-rail"></div><canvas></canvas></div>');
+  const dom = new JSDOM('<div id="stage"><div class="reader-corner-menu"></div><canvas></canvas></div>');
   const stage = dom.window.document.getElementById("stage");
   const rail = stage.firstElementChild;
   rail.getBoundingClientRect = () => ({ left: 10, top: 10, right: 40, bottom: 100 });

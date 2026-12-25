@@ -44,8 +44,8 @@ test("按页分好块（整本书只分一次）", () => {
   assert.deepEqual(map.get(2).map((entry) => entry.itemId), ["a", "c"]);
 });
 
-test("作为内置扩展接上：右缘竖条一颗按钮，点开 关 / 画译文 / 画原文；只画在原文栏；开着时在看译文就切到原文", () => {
-  assert.match(read("src/extensions/builtin.ts"), /readerHtmlPageExtension\]/);
+test("作为内置扩展接上：右上角「⋯」里一行，点开 关 / 画译文 / 画原文；只画在原文栏；开着时在看译文就切到原文", () => {
+  assert.match(read("src/extensions/builtin.ts"), /readerHtmlPageExtension[,\]]/);
   const ext = read("src/extensions/builtin/html-page.tsx");
   assert.match(ext, /label: "HTML 页"/);
   assert.match(ext, /\{ value: "translated", label: "画译文"/);

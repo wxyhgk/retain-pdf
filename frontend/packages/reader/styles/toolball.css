@@ -1,5 +1,5 @@
 /* 对照后面、底栏右边的工具（ReaderBarTools.tsx，2026-11-28 起三行壳层）：
- * 书页区右缘竖条（.is-side）：提问、Markdown，样子在 side-rail.css（11-28 以前是顶栏右边的 .is-top 胶囊）；
+ * 书页区右上角（.is-side）：提问在外面，面板在「⋯」里，样子在 corner-menu.css；
  * 「对照」后面（.is-compare）：对比版本的 ▾；
  * 底栏（.is-bottom）：画笔 ▾（钢笔右下角笔色小点）、截图。
  * 两条栏只有图标，一个尺寸一种线宽（bar-icon.ts），名字在悬停里（2026-11-28）。
@@ -198,7 +198,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.reader-bottombar .reader-bar-more-panel .reader-bar-more-row.reader-bar-more-row {
+.reader-bar-more-panel .reader-bar-more-row.reader-bar-more-row.reader-bar-more-row {
   justify-content: flex-start;
   gap: 10px;
   width: 100%;
