@@ -3,9 +3,10 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactElement, type RefObject } from "react";
 import { Button } from "@retainpdf/ui";
 
+import { INK_PENS, heldOf, pickTool, type InkHeld } from "../components/react-pdf/InkTools.js";
 import type { ReaderInk } from "../hooks/use-reader-ink.js";
 import type { BookStage } from "./book-stage.js";
-import type { DeskHeld, DeskPen, DeskSpot, DeskThing } from "./desk.js";
+import type { DeskSpot, DeskThing } from "./desk.js";
 import { rgbOf } from "./ink-colors.js";
 
 /** 拖过这么远才算挪，不然是点。 */
@@ -23,14 +24,6 @@ const THINGS: readonly { key: string; thing: DeskThing; label: string; title: st
   { key: "danger", thing: "cup", label: "红色钢笔", title: "红色钢笔" },
   { key: "ok", thing: "cup", label: "绿色钢笔", title: "绿色钢笔" },
 ];
-const PENS: readonly string[] = ["danger", "accent", "ok"] satisfies DeskPen[];
-
-/** 画笔状态 → 手里是桌上的哪一样。桌上没有黄钢笔（黄的是荧光笔），选着黄的按红的算。 */
-export function heldOf(ink: ReaderInk | null): DeskHeld {
-  if (!ink?.tool) return null;
-  return ink.tool === "pen" ? ((PENS.includes(ink.color) ? ink.color : "danger") as DeskPen) : ink.tool;
-}
-
 type BookDeskProps = {
   stage: RefObject<BookStage | null>;
   ink: ReaderInk | null;
@@ -74,7 +67,7 @@ export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): Rea
       const host = layer.current;
       if (!host) return;
       const [r, g, b] = rgbOf("var(--bg)", host);
-      stage.current?.desk.dress(Object.fromEntries(PENS.map((key) => [key, rgbOf(`var(--${key})`, host)])), r + g + b < 300);
+      stage.current?.desk.dress(Object.fromEntries(INK_PENS.map((key) => [key, rgbOf(`var(--${key})`, host)])), r + g + b < 300);
     };
     dress();
     const theme = new MutationObserver(dress);
@@ -88,11 +81,7 @@ export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): Rea
       return;
     }
     if (!ink) return;
-    if (key === "cup" || key === held) ink.setTool(null);
-    else if (PENS.includes(key)) {
-      ink.setColor(key);
-      ink.setTool("pen");
-    } else ink.setTool(key as "pencil" | "highlighter" | "eraser");
+    pickTool(ink, key === "cup" ? null : (key as InkHeld));
   };
 
   const at = (event: ReactPointerEvent<HTMLElement>): [number, number] => {
@@ -123,7 +112,7 @@ export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): Rea
   };
   const up = () => {
     layer.current?.removeAttribute("data-dragging");
-    if (grab.current?.moved) stage.current?.desk.settle();
+    if (grab.current?.moved) stage.current?.desk.settle(grab.current.thing);
   };
   const click = (key: string) => () => {
     const held = grab.current;

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
-import { heldOf } from "../../../packages/reader/src/book/BookDesk.tsx";
+import { INK_TOOLS, heldOf, pickTool } from "../../../packages/reader/src/components/react-pdf/InkTools.tsx";
 import { before, wordRange } from "../../../packages/reader/src/book/book-text.ts";
 import { pagePointOf, pageSurfaceOf, registerPageSurface } from "../../../packages/reader/src/pdf/page-surface.ts";
 import { inkCss } from "../../../packages/reader/src/hooks/use-reader-ink.ts";
@@ -68,12 +68,33 @@ test("点在书本画布上的换成平铺的书页上的同一处；没登记�
 
 test("笔只摆一处：书桌上有就不在底栏再摆一排，底栏的台灯按钮也只在没有书桌时出", () => {
   const tray = read("src/book/BookTray.tsx");
-  assert.match(tray, /\(desk \? \[\] : TOOLS\)\.map/);
+  assert.match(tray, /\{desk \? null : <InkToolRow /);
   assert.match(tray, /\{desk \? null : \([\s\S]*?aria-label="台灯"/);
 });
 
+test("上下滚动页面的画笔菜单和书桌是同一套笔：每种颜色一支，点手里那支是放回去，不另外选颜色", () => {
+  assert.deepEqual(INK_TOOLS.map(({ key }) => key), ["danger", "accent", "ok", "pencil", "highlighter", "eraser"]);
+  const did = [];
+  const ink = (tool, color) => ({ tool, color, setTool: (next) => did.push(["tool", next]), setColor: (next) => did.push(["color", next]) });
+  pickTool(ink(null, "danger"), "ok");
+  pickTool(ink("pen", "ok"), "ok");
+  pickTool(ink("pen", "ok"), "eraser");
+  pickTool(ink("eraser", "ok"), null);
+  assert.deepEqual(did, [["color", "ok"], ["tool", "pen"], ["tool", null], ["tool", "eraser"], ["tool", null]]);
+  const palette = read("src/components/react-pdf/ReaderInkPalette.tsx");
+  assert.match(palette, /<InkToolRow ink=\{ink\}/);
+  assert.doesNotMatch(palette, /INK_COLORS/);
+});
+
+test("放大、移动的是书，书桌用自己那台不动的相机画在上面一层", () => {
+  const desk = read("src/book/desk.ts");
+  assert.match(desk, /renderer\.render\(this\.scene, this\.camera\);/);
+  assert.match(desk, /camera\.position\.copy\(app\.cameraBase\);/);
+  assert.match(read("src/book/book-stage.ts"), /renderer\.render\(scene, camera\);\s*this\.desk\.draw\(\);/);
+});
+
 test("书桌的模型只在打开书本时下载", () => {
-  for (const file of ["src/book/BookDesk.tsx", "src/book/BookTray.tsx"]) {
-    assert.doesNotMatch(read(file), /^import (?!type\b)[^;]*from "(three|[^"]*\/desk\.js|[^"]*desk-things[^"]*|[^"]*folio\/[^"]*)"/m, file);
+  for (const file of ["src/book/BookDesk.tsx", "src/book/BookTray.tsx", "src/components/react-pdf/InkTools.tsx"]) {
+    assert.doesNotMatch(read(file), /^import (?!type\b)[^;]*from "(three|[^"]*\/desk\.js|[^"]*desk-things[^"]*|[^"]*tool-pictures[^"]*|[^"]*folio\/[^"]*)"/m, file);
   }
 });

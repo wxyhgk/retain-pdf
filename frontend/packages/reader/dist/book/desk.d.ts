@@ -13,7 +13,15 @@ export type DeskSpot = {
 };
 export declare class Desk {
     private stage;
+    private scene;
+    private camera;
+    /** 书没放大时的位置（stage.lightFrame），东西都按它摆。 */
+    private frame;
     private group;
+    private raycaster;
+    /** 东西摆在哪；画出来的还要加上往边上让的那一段。 */
+    private at;
+    private tuck;
     private things;
     private pens;
     private eraserHand;
@@ -36,7 +44,7 @@ export declare class Desk {
     /** 给 Folio 的那盏灯（booklight.js 认的样子）。 */
     private light;
     constructor(stage: any);
-    /** 看得见、够得着：笔就在桌上拿，底栏不用再摆一排。 */
+    /** 桌上摆得下：笔就在桌上拿，底栏不用再摆一排。 */
     get on(): boolean;
     get lit(): boolean;
     /** 屏幕变了：看书的两边（或者上下）还有没有地方，有就摆上。 */
@@ -51,8 +59,10 @@ export declare class Desk {
     drag(thing: DeskThing, x: number, y: number): void;
     /** 东西的脚下现在在屏幕哪一点。 */
     footOf(thing: DeskThing): [number, number];
-    /** 松手：记住。 */
-    settle(): void;
+    /** 摆在那儿占着屏幕上哪一块：左、上、右、下。 */
+    private boxOf;
+    /** 松手：和别的东西叠在一起就往上或往下让开一点（叠着就拿不到底下那样了），再记住。 */
+    settle(moved: DeskThing): void;
     private save;
     hold(held: DeskHeld): void;
     /** 鼠标在画布的哪一点（手指离开、不在书桌上是 null）。 */
@@ -65,6 +75,12 @@ export declare class Desk {
     dress(colors: Record<string, [number, number, number]>, dark: boolean): void;
     private touch;
     update(dt: number): boolean;
+    /** 书铺到它底下了，又没指着它：往边上让。 */
+    private crowded;
+    /** 鼠标就在它那儿：按它现在画在哪算，从身子一直到屏幕边（只认身子的话，它一挪开就不算指着了，会来回晃）。 */
+    private near;
+    /** 让开的时候挪多远（厘米）：中间差不多在屏幕边上，露一多半；灯多让一点，灯罩本来就往里伸。 */
+    private aside;
     private pose;
     private castOf;
     /** 笔在纸上的影子：从笔尖起，背着光斜出去。 */
@@ -72,10 +88,15 @@ export declare class Desk {
     private aimLights;
     /** 画之前：屋里的天光还剩多少、灯多亮，交给书（booklight.js）和桌上的东西。 */
     shine(): void;
+    /** 画在书的上面一层。 */
+    draw(): void;
+    /** 自己的相机：和书没放大、没移动时的那台一样。 */
+    private sync;
     private screenOf;
     private pxPerCm;
+    /** 屏幕上这一点压着离桌面 z 那么高的哪里。 */
     private tableAt;
-    /** 笔尖：在鼠标那一点的视线上，刚好高过书页。 */
+    /** 笔尖：在鼠标那一点的视线上，差不多是书页那么高。 */
     private tipAt;
     /** 每样东西现在占着哪一块：上面盖着看不见的按钮（ReaderBookDesk），点、拖、提示、键盘都走它。 */
     spots(): DeskSpot[];

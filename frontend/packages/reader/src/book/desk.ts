@@ -1,5 +1,6 @@
 // 书桌：书旁边摆着笔筒（几支笔）、橡皮、台灯（2026-12-25 用户：「然后工具放到书桌上，和平时看书一样」「还能自己改变位置」「还有开灯，关灯的按钮」）。
-// 东西站在 Folio 的桌面上，和书用同一个坐标（厘米，书沟是 0，y 朝书的上方，z 离开桌面），所以跟着书一起放大、移动。
+// 坐标和书一样（厘米，书沟是 0，y 朝书的上方，z 离开桌面），但另有一台不动的相机，画在书的上面一层：放大、移动的是书，书桌不动
+// （用户：「放大移动书籍旁边的工具怎么办」）。书铺到东西底下了，东西往屏幕边上让一半，指到它再出来。
 // 拿起来的那支跟着鼠标走，笔尖正好在鼠标那一点；放回去就飞回原处。摆的位置、灯开没开记在这台电脑上。
 // 灯照在书上的光是 Folio 的（booklight.js 的第二盏灯），照在笔筒这些东西上的是 three.js 自己的灯，两边位置、颜色一样。
 import * as THREE from "three";
@@ -28,6 +29,10 @@ const PENS: readonly { key: DeskPen; kind: PenKind; at: [number, number, number]
 const STORE = "retainpdf.reader.desk.v1";
 /** 笔筒往书的上方倾一点：几乎是从正上方看的，不倾就只剩一个圆。 */
 const CUP_TILT = -0.2;
+/** 书两边至少留这么宽（像素）才摆得下。 */
+const SIDE_ROOM = 66;
+/** 拿在手里的比插着的小：真有那么大会挡住字。 */
+const IN_HAND = 0.62;
 /** 橡皮随手一放，歪着。 */
 const ERASER_TURN = -1.2;
 /** 灯光的颜色（2700K 上下），和它离桌面多高。 */
@@ -35,10 +40,13 @@ const LAMP_COLOR = new THREE.Color(1, 0.74, 0.48);
 const LAMP_HIGH = 31;
 const LAMP_POWER = 2500;
 
+const THINGS = ["cup", "eraser", "lamp"] as const;
+
 type Layout = "sides" | "ends";
 /** 从书边算：在左边还是右边、离书边多远、多高（书高的一半是 1）。 */
 type Spot = { side: 1 | -1; out: number; up: number };
 type Saved = { lit?: boolean } & { [key in Layout]?: { [key in DeskThing]?: Spot } };
+type XY = { x: number; y: number };
 type Hand = { b: number; raise: number; hover: number };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -67,7 +75,15 @@ function along(axis: any, face: any, out: any): any {
 }
 
 export class Desk {
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera();
+  /** 书没放大时的位置（stage.lightFrame），东西都按它摆。 */
+  private frame = new THREE.Group();
   private group = new THREE.Group();
+  private raycaster = new THREE.Raycaster();
+  /** 东西摆在哪；画出来的还要加上往边上让的那一段。 */
+  private at: Record<DeskThing, XY> = { cup: { x: 0, y: 0 }, eraser: { x: 0, y: 0 }, lamp: { x: 0, y: 0 } };
+  private tuck: Record<DeskThing, number> = { cup: 0, eraser: 0, lamp: 0 };
   private things: Record<DeskThing, any>;
   private pens: { key: DeskPen; mesh: any; home: { pos: any; quat: any }; long: number; hand: Hand }[];
   private eraserHand: Hand = { b: 0, raise: 0, hover: 0 };
@@ -98,7 +114,7 @@ export class Desk {
     const maker = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     // 只有这里的东西认环境反光，书的材质是 Folio 自己算的。
-    stage.app.scene.environment = maker.fromScene(room, 0.04).texture;
+    this.scene.environment = maker.fromScene(room, 0.04).texture;
     room.dispose();
     maker.dispose();
 
@@ -155,15 +171,20 @@ export class Desk {
     this.group.traverse((mesh: any) => {
       if (mesh.isMesh && mesh !== this.ground && mesh !== this.underPen) mesh.castShadow = true;
     });
-    // 玻璃罩自己发光，不挡自己的光。
-    this.things.lamp.userData.glass.shadowSide = THREE.FrontSide;
-    stage.model.group.add(this.group);
+    // 灯罩、灯杆伸得高，影子会甩到书页上挡字，只留底座的。
+    this.things.lamp.traverse((mesh: any) => { mesh.castShadow = Boolean(mesh.userData.base); });
+    // 书没放大时，桌上的影子也不画到书上来（书有自己的厚度，影子该落在书后面）。
+    renderer.localClippingEnabled = true;
+    this.ground.material.clipIntersection = true;
+    this.frame.matrixAutoUpdate = false;
+    this.frame.add(this.group);
+    this.scene.add(this.frame);
     this.group.position.z = -stage.d.bt;
   }
 
-  /** 看得见、够得着：笔就在桌上拿，底栏不用再摆一排。 */
+  /** 桌上摆得下：笔就在桌上拿，底栏不用再摆一排。 */
   get on(): boolean {
-    return this.layout !== null && this.stage.zoomTarget < 1.12;
+    return this.layout !== null;
   }
 
   get lit(): boolean {
@@ -174,6 +195,7 @@ export class Desk {
   /** 屏幕变了：看书的两边（或者上下）还有没有地方，有就摆上。 */
   arrange(): void {
     const { stage } = this;
+    this.sync();
     const { width: W, height: H } = stage.app;
     const { room } = stage.app;
     // 两边留一条给东西；留了书会小太多就不留。
@@ -181,8 +203,8 @@ export class Desk {
     const full = stage.readFit();
     let box = stage.projectBook(full);
     let fit = full;
-    if (!stage.solo && Math.min(box.left, W - box.right) < 92) {
-      room.side = 92;
+    if (!stage.solo && Math.min(box.left, W - box.right) < SIDE_ROOM) {
+      room.side = SIDE_ROOM;
       const narrower = stage.readFit();
       if (narrower.dist / narrower.scale > (full.dist / full.scale) * 1.1) room.side = 12;
       else {
@@ -190,20 +212,22 @@ export class Desk {
         box = stage.projectBook(fit);
       }
     }
+    stage.placeLightFrame();
+    this.sync();
     const cm = (fit.scale * H) / (2 * Math.tan((stage.app.camera.fov * Math.PI) / 360) * fit.dist);
     const beside = Math.min(box.left, W - box.right);
     const above = box.top - room.top;
-    this.layout = stage.solo ? null : beside >= 84 ? "sides" : above / cm >= 6.5 ? "ends" : null;
+    this.layout = stage.solo ? null : beside >= SIDE_ROOM - 8 ? "sides" : above / cm >= 6.5 ? "ends" : null;
     this.group.visible = this.layout !== null;
     if (!this.layout) {
       // 桌上摆不下（平板、手机）：灯在屏幕外面，从底栏开（BookTray）。
-      this.things.lamp.position.set(-stage.halfWidth - 3, stage.d.Hc * 0.2, 0);
+      this.at.lamp = { x: -stage.halfWidth - 3, y: stage.d.Hc * 0.2 };
       this.aimLights();
       return;
     }
-    this.size = this.layout === "sides" ? clamp((beside * 1.42) / cm / (2 * CUP.radius + 0.6), 0.6, 0.78) : clamp(above / cm / 12, 0.55, 0.8);
+    this.size = this.layout === "sides" ? clamp((beside * 1.3) / cm / (2 * CUP.radius + 0.6), 0.44, 0.56) : clamp(above / cm / 14, 0.42, 0.56);
     for (const thing of Object.values(this.things)) thing.scale.setScalar(this.size);
-    for (const thing of ["cup", "eraser", "lamp"] as const) {
+    for (const thing of THINGS) {
       const { side, out, up } = this.saved[this.layout]?.[thing] ?? this.usual(thing);
       this.put(thing, side * (stage.halfWidth + out), (up * stage.d.Hc) / 2);
     }
@@ -249,7 +273,7 @@ export class Desk {
       }
       y = back.y + 0.6;
     }
-    this.things[thing].position.set(x, y, 0);
+    this.at[thing] = { x, y };
     // 灯摆到哪边，灯头都朝着书。
     if (thing === "lamp") this.things.lamp.scale.x = x > 0 ? -this.size : this.size;
   }
@@ -264,7 +288,7 @@ export class Desk {
 
   /** 灯罩在底座的哪一侧（朝着书）。 */
   private get headX(): number {
-    return this.things.lamp.position.x > 0 ? -LAMP.head.x : LAMP.head.x;
+    return this.at.lamp.x > 0 ? -LAMP.head.x : LAMP.head.x;
   }
 
   /** 按着拖：东西跟着走。grab 是按下那一下离它脚下多远。 */
@@ -278,17 +302,41 @@ export class Desk {
 
   /** 东西的脚下现在在屏幕哪一点。 */
   footOf(thing: DeskThing): [number, number] {
-    const { x, y } = this.things[thing].position;
+    const { x, y } = this.at[thing];
     return this.screenOf(x, y, 0);
   }
 
-  /** 松手：记住。 */
-  settle(): void {
+  /** 摆在那儿占着屏幕上哪一块：左、上、右、下。 */
+  private boxOf(thing: DeskThing): [number, number, number, number] {
+    const { x, y } = this.at[thing];
+    const [fx, fy] = this.screenOf(x, y, 0);
+    const r = (thing === "cup" ? CUP.radius : thing === "lamp" ? LAMP.foot : ERASER.long * 0.46) * this.size * this.pxPerCm(x, y);
+    return [fx - r, thing === "eraser" ? fy - r : this.topOf(thing, x, y), fx + r, fy + r];
+  }
+
+  /** 松手：和别的东西叠在一起就往上或往下让开一点（叠着就拿不到底下那样了），再记住。 */
+  settle(moved: DeskThing): void {
     if (!this.layout) return;
+    const from = this.at[moved];
+    const over = () => THINGS.find((thing) => {
+      if (thing === moved) return false;
+      const [a, b] = [this.boxOf(moved), this.boxOf(thing)];
+      return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    });
+    const first = over();
+    if (first) {
+      const way = from.y < this.at[first].y ? -1 : 1;
+      for (const [dir, step] of [[way, 0.7], [-way, 0.7]]) {
+        for (let i = 1; i <= 36 && over(); i++) this.put(moved, from.x, from.y + dir * step * i);
+        if (!over()) break;
+      }
+      if (moved === "lamp") this.aimLights();
+      this.touch();
+    }
     const { halfWidth } = this.stage;
     const spots: { [key in DeskThing]?: Spot } = {};
-    for (const thing of ["cup", "eraser", "lamp"] as const) {
-      const { x, y } = this.things[thing].position;
+    for (const thing of THINGS) {
+      const { x, y } = this.at[thing];
       spots[thing] = { side: x < 0 ? -1 : 1, out: +(Math.abs(x) - halfWidth).toFixed(3), up: +((2 * y) / this.stage.d.Hc).toFixed(4) };
     }
     this.saved = { ...this.saved, [this.layout]: spots };
@@ -312,8 +360,9 @@ export class Desk {
 
   /** 鼠标在画布的哪一点（手指离开、不在书桌上是 null）。 */
   point(at: [number, number] | null): void {
+    const was = THINGS.map((thing) => this.near(thing)).join();
     this.pointer = at;
-    if (this.held) this.touch(false);
+    if (this.held || was !== THINGS.map((thing) => this.near(thing)).join()) this.touch(false);
   }
 
   hover(key: string | null): void {
@@ -372,6 +421,7 @@ export class Desk {
     };
     for (const pen of this.pens) move(pen.hand, pen.key);
     move(this.eraserHand, "eraser");
+    for (const thing of THINGS) this.tuck[thing] = ease(this.tuck[thing], this.crowded(thing) ? 1 : 0, 11);
     // 灯丝：亮得快，灭得慢一点。
     this.level = ease(this.level, this.lit ? 1 : 0, this.lit ? 9 : 6);
     this.press = ease(this.press, 0, 9);
@@ -380,7 +430,45 @@ export class Desk {
     return busy;
   }
 
+  /** 书铺到它底下了，又没指着它：往边上让。 */
+  private crowded(thing: DeskThing): boolean {
+    if (!this.layout) return false;
+    if (this.near(thing)) return false;
+    const { stage } = this;
+    const { app, model } = stage;
+    if (this.layout === "ends") return stage.zoomTarget > 1.12;
+    const { x, y } = this.at[thing];
+    const side = Math.sign(x) || 1;
+    // 书的那条边现在在屏幕哪里（书自己的相机）。
+    const edge = _a.set(side * stage.halfWidth, clamp(y, -stage.d.Hc / 2, stage.d.Hc / 2), 0).applyMatrix4(model.group.matrixWorld).project(app.camera).x;
+    const mine = ((this.screenOf(x, y, 0)[0] / app.width) * 2 - 1) * side;
+    return edge * side > mine;
+  }
+
+  /** 鼠标就在它那儿：按它现在画在哪算，从身子一直到屏幕边（只认身子的话，它一挪开就不算指着了，会来回晃）。 */
+  private near(thing: DeskThing): boolean {
+    if (!this.pointer || !this.layout) return false;
+    const [px, py] = this.pointer;
+    const { x, y } = this.at[thing];
+    const r = (thing === "cup" ? CUP.radius : thing === "lamp" ? LAMP.foot : ERASER.long * 0.5) * this.size * this.pxPerCm(x, y);
+    const foot = this.screenOf(this.things[thing].position.x, y, 0);
+    const inward = (foot[0] - px) * (Math.sign(x) || 1);
+    return inward < r * (thing === "lamp" ? 2.2 : 1.3) && py > this.topOf(thing, x, y) - 6 && py < foot[1] + r * 1.2;
+  }
+
+  /** 让开的时候挪多远（厘米）：中间差不多在屏幕边上，露一多半；灯多让一点，灯罩本来就往里伸。 */
+  private aside(thing: DeskThing): number {
+    const t = this.tuck[thing];
+    if (!t) return 0;
+    const { x, y } = this.at[thing];
+    const side = Math.sign(x) || 1;
+    const edge = side > 0 ? this.stage.app.width : 0;
+    const far = (edge - this.screenOf(x, y, 0)[0]) / this.pxPerCm(x, y);
+    return t * (far + side * this.size * (thing === "lamp" ? LAMP.foot : thing === "cup" ? -0.5 * CUP.radius : -0.3));
+  }
+
   private pose(): void {
+    for (const thing of THINGS) this.things[thing].position.set(this.at[thing].x + this.aside(thing), this.at[thing].y, 0);
     const tip = this.pointer && this.tipAt(this.pointer);
     const k = this.size;
     const cup = this.things.cup.position;
@@ -395,7 +483,7 @@ export class Desk {
         mesh.position.lerp(tip, t);
         mesh.position.z += Math.sin(Math.PI * t) * 3 * (hand.b < 1 ? 1 : 0);
         mesh.quaternion.slerp(along(HELD, FACING, _q), t);
-        scale *= 1 - 0.16 * t;
+        scale *= 1 - (1 - IN_HAND) * t;
         shade = Math.max(shade, t);
       }
       mesh.scale.setScalar(scale);
@@ -404,15 +492,18 @@ export class Desk {
     const eraser = this.things.eraser.children[0];
     const hand = this.eraserHand;
     const t = smooth(hand.b);
+    let small = 1;
     eraser.position.set(0, 0, 0.5 * hand.hover + 1.2 * hand.raise);
     eraser.quaternion.setFromAxisAngle(_b.set(0, 0, 1), ERASER_TURN);
     if (t > 0 && tip) {
       // 橡皮拿在手里：一个角朝下抵着鼠标那一点。
-      const target = _c.copy(tip).sub(this.things.eraser.position).divideScalar(k).addScaledVector(HELD_ERASER, ERASER.long * 0.46);
+      const target = _c.copy(tip).sub(this.things.eraser.position).divideScalar(k).addScaledVector(HELD_ERASER, ERASER.long * 0.46 * IN_HAND);
       eraser.position.lerp(target, t);
       eraser.quaternion.slerp(HELD_ERASER_TURN, t);
+      small = 1 - (1 - IN_HAND) * t;
       shade = Math.max(shade, t);
     }
+    eraser.scale.setScalar(small);
     this.castOf(eraser, t < 0.5);
     this.shadeUnder(tip, shade);
     const { knob } = this.things.lamp.userData;
@@ -437,17 +528,17 @@ export class Desk {
     const l = this.level;
     const x = HELD.x + HELD.z * (day[0] * (1 - l) + night[0] * l);
     const y = HELD.y + HELD.z * (day[1] * (1 - l) + night[1] * l);
-    const long = 6.5 * this.size * Math.hypot(x, y);
+    const long = 6.5 * IN_HAND * this.size * Math.hypot(x, y);
     underPen.position.set(tip.x, tip.y, tip.z - 0.12);
     underPen.rotation.z = Math.atan2(y, x);
-    underPen.scale.set(long, (this.held === "eraser" ? 4 : 2.2) * this.size, 1);
+    underPen.scale.set(long, (this.held === "eraser" ? 4 : 2.2) * IN_HAND * this.size, 1);
     underPen.material.opacity = 0.5 * amount;
   }
 
   // ------------------------------------------------------------------ 光
   private aimLights(): void {
     const { stage } = this;
-    const { x, y } = this.things.lamp.position;
+    const { x, y } = this.at.lamp;
     const w = stage.halfWidth;
     const h = stage.d.Hc / 2;
     const { key, lamp } = this.lights;
@@ -484,7 +575,7 @@ export class Desk {
 
     lights.key.intensity = 2.3 * day;
     lights.sky.intensity = 1.1 * day + 0.12 * on;
-    app.scene.environmentIntensity = 0.55 * day + 0.1 * on;
+    this.scene.environmentIntensity = 0.55 * day + 0.1 * on;
     lamp.intensity = 3.4 * LAMP_HIGH * LAMP_HIGH * s * s * on * on;
     lights.key.shadow.intensity = 1 - on;
     lamp.shadow.intensity = on;
@@ -503,12 +594,39 @@ export class Desk {
     }
   }
 
+  /** 画在书的上面一层。 */
+  draw(): void {
+    if (!this.layout) return;
+    const { renderer } = this.stage.app;
+    this.sync();
+    const { halfWidth: w, d, zoomed } = this.stage;
+    const sides: [number, number, number][] = [[1, 0, w], [-1, 0, w], [0, 1, d.Hc / 2], [0, -1, d.Hc / 2]];
+    this.ground.material.clippingPlanes = zoomed ? [] : sides.map(([x, y, far]) => new THREE.Plane(new THREE.Vector3(x, y, 0), -far).applyMatrix4(this.frame.matrixWorld));
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(this.scene, this.camera);
+    renderer.autoClear = true;
+  }
+
   // ------------------------------------------------------------------ 屏幕 ↔ 桌面
+  /** 自己的相机：和书没放大、没移动时的那台一样。 */
+  private sync(): void {
+    const { app, lightFrame } = this.stage;
+    const { camera } = this;
+    camera.fov = app.camera.fov;
+    camera.aspect = app.width / app.height;
+    camera.near = 1;
+    camera.far = 1200;
+    camera.position.copy(app.cameraBase);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    this.frame.matrix.copy(lightFrame.matrix);
+    this.frame.updateMatrixWorld(true);
+  }
+
   private screenOf(x: number, y: number, z: number): [number, number] {
-    const { app, model } = this.stage;
-    model.group.updateWorldMatrix(true, false);
-    app.camera.updateMatrixWorld();
-    const at = _a.set(x, y, z + this.group.position.z).applyMatrix4(model.group.matrixWorld).project(app.camera);
+    const { app } = this.stage;
+    const at = _a.set(x, y, z).applyMatrix4(this.group.matrixWorld).project(this.camera);
     return [((at.x + 1) / 2) * app.width, ((1 - at.y) / 2) * app.height];
   }
 
@@ -518,16 +636,19 @@ export class Desk {
     return q[0] - p[0];
   }
 
-  private tableAt(x: number, y: number): { x: number; y: number } | null {
-    const at = this.stage.bookPoint(x, y, this.group.position.z);
-    return at ? { x: at.x, y: at.y } : null;
+  /** 屏幕上这一点压着离桌面 z 那么高的哪里。 */
+  private tableAt(x: number, y: number, z = 0): any {
+    const { app } = this.stage;
+    this.raycaster.setFromCamera(new THREE.Vector2((x / app.width) * 2 - 1, 1 - (y / app.height) * 2), this.camera);
+    const back = _m.copy(this.group.matrixWorld).invert();
+    const from = this.raycaster.ray.origin.clone().applyMatrix4(back);
+    const way = this.raycaster.ray.direction.clone().transformDirection(back);
+    return Math.abs(way.z) < 1e-6 ? null : from.addScaledVector(way, (z - from.z) / way.z);
   }
 
-  /** 笔尖：在鼠标那一点的视线上，刚好高过书页。 */
+  /** 笔尖：在鼠标那一点的视线上，差不多是书页那么高。 */
   private tipAt([x, y]: [number, number]): any {
-    const z = this.stage.d.tp + 0.25;
-    const at = this.stage.bookPoint(x, y, z);
-    return at ? new THREE.Vector3(at.x, at.y, z - this.group.position.z) : null;
+    return this.tableAt(x, y, this.stage.d.tp + 0.5);
   }
 
   /** 每样东西现在占着哪一块：上面盖着看不见的按钮（ReaderBookDesk），点、拖、提示、键盘都走它。 */
@@ -548,7 +669,7 @@ export class Desk {
       const from = at(cup, home.pos.x, home.pos.y, home.pos.z);
       const to = at(cup, home.pos.x + down.x, home.pos.y + down.y, home.pos.z + down.z);
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-      spots.push({ key, x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, w: Math.max(22, 1.7 * k * cm), h: Math.hypot(dx, dy) + 8, turn: Math.atan2(dy, dx) - Math.PI / 2 });
+      spots.push({ key, x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, w: Math.max(20, 1.7 * k * cm), h: Math.hypot(dx, dy) + 8, turn: Math.atan2(dy, dx) - Math.PI / 2 });
     }
     block("eraser", at(eraser, 0, 0, 0.6), ERASER.long * 0.85, ERASER.long * 1.1);
     block("lamp", at(lamp, 0, 0, 0.5), 2 * LAMP.foot + 0.4, 2 * LAMP.foot + 0.4);
@@ -569,16 +690,17 @@ export class Desk {
       const [ax, ay] = at(0);
       const [bx, by] = at(1);
       const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1);
-      const away = Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) / (key === "highlighter" ? 20 : 16);
+      const away = Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) / (key === "highlighter" ? 15 : 12);
       if (away < near) [near, best] = [away, key];
     }
     return best;
   }
 
   dispose(): void {
-    this.stage.app.scene.environment?.dispose();
+    this.scene.environment?.dispose();
     this.group.traverse((part: any) => {
       for (const material of [part.material].flat()) {
+        part.geometry?.dispose();
         material?.map?.dispose();
         material?.emissiveMap?.dispose();
         material?.dispose?.();

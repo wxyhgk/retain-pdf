@@ -13,12 +13,6 @@ export type InkStroke = {
     /** [x, y] 按页宽、页高的比例。 */
     points: Array<[number, number]>;
 };
-export type InkColor = {
-    key: string;
-    label: string;
-};
-/** 颜色用皮肤里的语义色名（CSS 变量），换皮肤跟着变。 */
-export declare const INK_COLORS: readonly InkColor[];
 export declare const INK_WIDTH: Record<Exclude<InkTool, "eraser">, number>;
 /** 铅笔只有石墨灰；别的颜色是皮肤里的语义色名。 */
 export declare function inkCss(stroke: Pick<InkStroke, "tool" | "color">): string;

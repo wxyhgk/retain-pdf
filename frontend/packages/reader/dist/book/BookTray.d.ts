@@ -1,4 +1,4 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { BookHistory } from "./use-book-history.js";
 export declare function BookTray({ history, desk, lit, onLamp }: {
     history: BookHistory;

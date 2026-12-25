@@ -26,15 +26,8 @@ export type InkStroke = {
   points: Array<[number, number]>;
 };
 
-export type InkColor = { key: string; label: string };
-
-/** 颜色用皮肤里的语义色名（CSS 变量），换皮肤跟着变。 */
-export const INK_COLORS: readonly InkColor[] = [
-  { key: "danger", label: "红" },
-  { key: "accent", label: "墨" },
-  { key: "ok", label: "绿" },
-  { key: "gold", label: "黄" },
-];
+/** 颜色存皮肤里的语义色名（CSS 变量），换皮肤跟着变；有哪几支笔在 components/react-pdf/InkTools.tsx。 */
+const FIRST_COLOR = "danger";
 
 export const INK_WIDTH: Record<Exclude<InkTool, "eraser">, number> = { pen: 0.0035, pencil: 0.0022, highlighter: 0.018 };
 
@@ -107,7 +100,7 @@ export type ReaderInk = {
 
 export function useReaderInk(scope: string): ReaderInk {
   const [tool, setTool] = useState<InkTool | null>(null);
-  const [color, setColor] = useState(INK_COLORS[0].key);
+  const [color, setColor] = useState(FIRST_COLOR);
   const [strokes, setStrokes] = useState<InkStroke[]>(() => load(scope));
   const current = useRef(strokes);
   // 撤销：每一步记下当时的整份笔迹（画、擦、清一页都能撤）。

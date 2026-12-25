@@ -35,6 +35,9 @@ function turned(profile: [number, number][], material: any, bevel = 0.05, segmen
   return new THREE.Mesh(geometry, material);
 }
 
+/** 笔尖有多宽：从尖上直直张开，到肩上最宽，再收进笔握里。 */
+const NIB_WIDE = (t: number) => (t < 0.66 ? (t / 0.66) ** 1.25 : 1 - 0.42 * Math.sin(((t - 0.66) / 0.34) * Math.PI * 0.5) ** 2);
+
 /** 笔尖那片金属：两肩收成一个尖，微微拱起来，中间一道缝、一个小圆孔。 */
 function nib(): any {
   const group = new THREE.Group();
@@ -44,7 +47,7 @@ function nib(): any {
   const index: number[] = [];
   for (let i = 0; i <= rows; i++) {
     const t = i / rows;
-    const half = 0.025 + 0.4 * Math.pow(Math.sin(Math.min(1, t * 1.12) * Math.PI * 0.5), 1.35) * (t > 0.8 ? 1 - 0.55 * (t - 0.8) : 1);
+    const half = 0.025 + 0.5 * NIB_WIDE(t);
     for (let j = 0; j <= cols; j++) {
       const a = (j / cols - 0.5) * 2;
       at.push(half * Math.sin(a * 1.2) / Math.sin(1.2), 0.1 + 0.42 * half * Math.cos(a * 1.35), t * 2.3);
@@ -58,14 +61,14 @@ function nib(): any {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const gold = metal("#d9b36a", 0.2);
+  const gold = metal("#e6c27a", 0.3);
   gold.side = THREE.DoubleSide;
   group.add(new THREE.Mesh(geometry, gold));
   const dark = plain("#1b1712", 0.7);
-  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.03, 1.15), dark);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.03, 1.15), dark);
   slit.position.set(0, 0.2, 0.72);
   slit.rotation.x = -0.085;
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 16), dark);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 16), dark);
   hole.position.set(0, 0.262, 1.32);
   // 笔舌
   const feed = turned([[0, 0.35], [0.09, 0.45], [0.3, 1.7], [0.34, 2.4]], plain("#121214", 0.5));
@@ -79,7 +82,8 @@ function fountainPen(color: string): any {
   const body = lacquer(color);
   pen.add(
     nib(),
-    turned([[0.33, 2.15], [0.4, 2.3], [0.44, 3.1], [0.5, 4.3]], lacquer("#17181b")),
+    // 握笔的那段和笔身一个颜色：插在笔筒里、画成小图时露出来的主要是这一段。
+    turned([[0.33, 2.15], [0.4, 2.3], [0.44, 3.1], [0.5, 4.3]], body),
     turned([[0.5, 4.28], [0.565, 4.3], [0.565, 4.48], [0.5, 4.5]], metal(BRASS), 0.03),
     turned([[0.56, 4.5], [0.62, 5.1], [0.63, 8.2], [0.58, 11.2], [0.47, 12.9], [0.2, 13.4], [0, 13.45]], body, 0.12),
     turned([[0.6, 11.05], [0.61, 11.1], [0.6, 11.3], [0.57, 11.32]], metal(BRASS), 0.02),
@@ -206,6 +210,7 @@ export function makeLamp(): any {
   const brass = metal(BRASS, 0.22);
   const { foot, head, shade } = LAMP;
   const base = turned([[0, 0.01], [foot - 0.1, 0.01], [foot, 0.18], [foot - 0.06, 0.62], [foot - 0.45, 0.86], [0, 0.95]], ink, 0.12, 80);
+  base.userData.base = true;
   const ring = turned([[foot - 0.02, 0.2], [foot + 0.05, 0.22], [foot + 0.05, 0.36], [foot - 0.02, 0.38]], brass, 0.02, 80);
   const seat = turned([[0, 0.8], [0.72, 0.86], [0.72, 1.0], [0.56, 1.04]], brass, 0.03);
   seat.position.set(LAMP.knob.x, LAMP.knob.y, 0);

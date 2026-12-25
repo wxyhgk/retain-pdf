@@ -152,13 +152,15 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       event.preventDefault();
       stage?.turn(event.key === "ArrowRight" ? 1 : -1);
     };
-    canvas.addEventListener("wheel", onWheel, { passive: false });
+    // 挂在外层：指着桌上的东西滚，动的也是书。
+    const host = hostRef.current;
+    host?.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
     return () => {
       gone = true;
       resize.disconnect();
       theme.disconnect();
-      canvas.removeEventListener("wheel", onWheel);
+      host?.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
       handle.current = null;
       handRef.current?.drop();
@@ -257,7 +259,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   };
 
   return (
-    <div ref={hostRef} className="reader-book" data-reader-book={state} onPointerMoveCapture={follow}>
+    <div ref={hostRef} className="reader-book" data-reader-book={state} onPointerMoveCapture={follow} onPointerLeave={() => { if (!tools.ink?.tool) stageRef.current?.desk.point(null); }}>
       {/* 一块画布只能给一份三维用，换了 PDF 就换一块。 */}
       <canvas
         key={pdfKey(pdf)}

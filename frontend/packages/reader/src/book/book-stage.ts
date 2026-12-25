@@ -260,6 +260,7 @@ export class BookStage {
     lightUniforms.eye.value.copy(camera.position).applyMatrix4(_m.copy(g.matrixWorld).invert());
     lightUniforms.toWorld.value.setFromMatrix4(_m.extractRotation(g.matrixWorld));
     renderer.render(scene, camera);
+    this.desk.draw();
     this.options.onFrame?.();
   }
 
