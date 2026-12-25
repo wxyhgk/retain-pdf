@@ -1,9 +1,12 @@
 import { type ReactElement } from "react";
 import { type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";
+/** 这一条在哪一栏记的：译文（换过版本的写「另一版译文」）、收藏；原文的不写。 */
+export declare function annotationWhere(entry: ReaderAnnotation, versionId: string | null): string;
 export type AnnotationItemProps = {
     entry: ReaderAnnotation;
-    versionId: string | null;
+    /** 在哪一栏记的；这一页全一样时写在页码后面，这里是空的。 */
+    where: string;
     active: boolean;
     editing: boolean;
     canWrite: boolean;
@@ -15,5 +18,5 @@ export type AnnotationItemProps = {
     onJump: (entry: ReaderAnnotation) => void;
     bridge: ReaderAnnotationsState["bridge"];
 };
-export declare const AnnotationItem: import("react").MemoExoticComponent<({ entry, versionId, active, editing, canWrite, setEditing, saver, notesReady, onRemove, onJump, bridge }: AnnotationItemProps) => ReactElement>;
+export declare const AnnotationItem: import("react").MemoExoticComponent<({ entry, where, active, editing, canWrite, setEditing, saver, notesReady, onRemove, onJump, bridge }: AnnotationItemProps) => ReactElement>;
 //# sourceMappingURL=AnnotationItem.d.ts.map

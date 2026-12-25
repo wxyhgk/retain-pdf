@@ -1,6 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { cn } from "../lib/utils.js";
-import { XIcon } from "lucide-react";
+import { CloseIcon as XIcon } from "@retainpdf/icons";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "./button.js";
 function Dialog({ ...props }) {

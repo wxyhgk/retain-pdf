@@ -1,6 +1,6 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { XIcon } from "lucide-react";
+import { CloseIcon } from "@retainpdf/icons";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { LegacyButton } from "./button.js";
 import { cn } from "../../lib/utils.js";
@@ -45,7 +45,7 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
     return (_jsxs("div", { "data-slot": "dialog-footer", className: cn("app-dialog-footer", className), ...props, children: [children, showCloseButton ? (_jsx(DialogPrimitive.Close, { asChild: true, children: _jsx(LegacyButton, { variant: "outline", children: "\u5173\u95ED" }) })) : null] }));
 }
 function DialogCloseButton({ children, className, ...props }) {
-    return (_jsxs(DialogPrimitive.Close, { "aria-label": "\u5173\u95ED", "data-slot": "dialog-close-button", className: cn("app-dialog-close", className), ...props, children: [children ?? _jsx(XIcon, { className: "h-4 w-4" }), _jsx("span", { className: "sr-only", children: "\u5173\u95ED" })] }));
+    return (_jsxs(DialogPrimitive.Close, { "aria-label": "\u5173\u95ED", "data-slot": "dialog-close-button", className: cn("app-dialog-close", className), ...props, children: [children ?? _jsx(CloseIcon, { className: "h-4 w-4" }), _jsx("span", { className: "sr-only", children: "\u5173\u95ED" })] }));
 }
 function DialogTitle({ className, ...props }) {
     return (_jsx(DialogPrimitive.Title, { "data-slot": "dialog-title", className: cn("app-dialog-title", className), ...props }));

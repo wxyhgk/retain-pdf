@@ -8,7 +8,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  * - 只能开 / 关的（Qwen3、DeepSeek 这类）：点一下就换，不弹东西；换的时候图标弹一下、小格亮起来或灭掉。
  */
 import { useRef } from "react";
-import { Brain, Sparkles, Zap } from "lucide-react";
+import { DeepIcon, FastIcon, ITEM_ICON, SMALL_ICON, ThinkIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { EffortSlider } from "../ui/elements/effort-slider.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/shadcn/popover.js";
@@ -26,7 +26,7 @@ export function ThinkingButton({ thought, set, colorAt, nameOf }) {
     const title = [`思考强度：${name}`, current?.description, thought.description].filter(Boolean).join("\n");
     const style = { "--ask-thinking-color": colorAt(index, count) };
     const on = index > 0;
-    const face = (_jsxs(_Fragment, { children: [_jsx(Brain, { size: 15, className: "ask-thinking-icon", "aria-hidden": true }, `${thought.currentValue}`), _jsx(Meter, { index: index, count: count })] }));
+    const face = (_jsxs(_Fragment, { children: [_jsx(ThinkIcon, { ...ITEM_ICON, className: "ask-thinking-icon", "aria-hidden": true }, `${thought.currentValue}`), _jsx(Meter, { index: index, count: count })] }));
     if (count === 2) {
         const [off, onChoice] = thought.options;
         return (_jsx(Button, { className: "ask-thinking", role: "switch", "aria-checked": on, "aria-label": `思考：${name}`, title: title, "data-on": on ? "true" : undefined, style: style, onClick: () => set(thought.id, on ? off.value : onChoice.value), children: face }));
@@ -35,5 +35,5 @@ export function ThinkingButton({ thought, set, colorAt, nameOf }) {
                     // 焦点给滑块，方向键（上下）马上能调。
                     event.preventDefault();
                     popRef.current?.querySelector("input")?.focus({ preventScroll: true });
-                }, children: _jsx(EffortSlider, { orientation: "vertical", levels: thought.options.map((choice) => ({ id: choice.value, name: nameOf(choice), ...(choice.description ? { description: choice.description } : {}) })), value: `${thought.currentValue}`, onChange: (value) => set(thought.id, value), colorAt: colorAt, start: _jsx(Zap, { size: 12, "aria-label": "\u66F4\u5FEB" }), end: _jsx(Sparkles, { size: 12, "aria-label": "\u60F3\u5F97\u66F4\u6DF1" }), "aria-label": thought.name || "思考强度" }) })] }));
+                }, children: _jsx(EffortSlider, { orientation: "vertical", levels: thought.options.map((choice) => ({ id: choice.value, name: nameOf(choice), ...(choice.description ? { description: choice.description } : {}) })), value: `${thought.currentValue}`, onChange: (value) => set(thought.id, value), colorAt: colorAt, start: _jsx(FastIcon, { ...SMALL_ICON, "aria-label": "\u66F4\u5FEB" }), end: _jsx(DeepIcon, { ...SMALL_ICON, "aria-label": "\u60F3\u5F97\u66F4\u6DF1" }), "aria-label": thought.name || "思考强度" }) })] }));
 }

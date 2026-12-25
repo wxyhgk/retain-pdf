@@ -2,7 +2,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
 // 提问窗顶上引的那段：OCR 原文里的 $…$ 渲染成公式；默认两行，点开看全；有原文也有译文的可以切换。
 import { useMemo, useState } from "react";
 import katex from "katex";
-import { ChevronDown, Languages } from "lucide-react";
+import { CARET_ICON, CaretIcon, ITEM_ICON, TranslatedIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 // $$…$$、$…$、\(…\)、\[…\]。$…$ 不跨行（OCR 原文里一行一个式子）。
 const MATH = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
@@ -40,5 +40,5 @@ export function AskQuote({ quote }) {
     const text = value.selection || (both ? (side === "translated" ? value.translated : value.source) : value.source || value.translated);
     if (!text)
         return null;
-    return (_jsxs("div", { className: "ask-quote", "data-open": open ? "true" : "false", children: [_jsx("div", { className: "ask-quote-text", children: _jsx(MathText, { text: text }) }), _jsxs("div", { className: "ask-quote-tools", children: [both ? (_jsx(Button, { className: "ask-icon ask-quote-tool", "aria-label": side === "source" ? "看译文" : "看原文", title: side === "source" ? "看译文" : "看原文", "data-active": side === "translated" ? "true" : "false", onClick: () => setSide(side === "source" ? "translated" : "source"), children: _jsx(Languages, { size: 13, "aria-hidden": true }) })) : null, _jsx(Button, { className: "ask-icon ask-quote-tool ask-quote-toggle", "aria-label": open ? "收起" : "展开", title: open ? "收起" : "展开", "aria-expanded": open, onClick: () => setOpen(!open), children: _jsx(ChevronDown, { size: 14, "aria-hidden": true }) })] })] }));
+    return (_jsxs("div", { className: "ask-quote", "data-open": open ? "true" : "false", children: [_jsx("div", { className: "ask-quote-text", children: _jsx(MathText, { text: text }) }), _jsxs("div", { className: "ask-quote-tools", children: [both ? (_jsx(Button, { className: "ask-icon ask-quote-tool", "aria-label": side === "source" ? "看译文" : "看原文", title: side === "source" ? "看译文" : "看原文", "data-active": side === "translated" ? "true" : "false", onClick: () => setSide(side === "source" ? "translated" : "source"), children: _jsx(TranslatedIcon, { ...ITEM_ICON, "aria-hidden": true }) })) : null, _jsx(Button, { className: "ask-icon ask-quote-tool ask-quote-toggle", "aria-label": open ? "收起" : "展开", title: open ? "收起" : "展开", "aria-expanded": open, onClick: () => setOpen(!open), children: _jsx(CaretIcon, { ...CARET_ICON, "aria-hidden": true }) })] })] }));
 }

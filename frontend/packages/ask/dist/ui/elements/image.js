@@ -1,11 +1,13 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // 照搬 assistant-ui 官方组件（MIT，https://r.assistant-ui.com；shadcn/ 下是 shadcn/ui，MIT）。只改了引用路径（@/ 别名换成相对路径）。
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
+// 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（提示文字换中文）。
 import { memo, useState, useEffect, useCallback, useRef, } from "react";
 import { createPortal } from "react-dom";
 import { cva } from "class-variance-authority";
-import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon, Loader2Icon, RefreshCwIcon, ShieldAlertIcon, XIcon, } from "lucide-react";
+import { CopyIcon, DownloadIcon, PictureIcon as ImageIcon, LoadingIcon as Loader2Icon, RetryIcon as RefreshCwIcon, CloseIcon as XIcon, } from "@retainpdf/icons";
+import { ImageOffIcon, ShieldAlertIcon } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { hostOf, safeHref } from "../utils/href.js";
 const extensionForMimeType = (mimeType) => {

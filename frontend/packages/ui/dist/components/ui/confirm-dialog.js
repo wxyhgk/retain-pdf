@@ -1,10 +1,10 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { AlertTriangle, Info } from "lucide-react";
+import { InfoIcon, WarnIcon } from "@retainpdf/icons";
 import { LegacyButton } from "./button.js";
 import { Dialog, DialogBody, DialogCloseButton, DialogContent, DialogFooter, DialogHeader, DialogShell, DialogTitle, } from "./dialog.js";
 function ConfirmDialog({ cancelLabel = "取消", confirmLabel = "确认", description, id, level = "base", onConfirm, onOpenChange, open, pending = false, size = "compact", title, tone = "default", }) {
-    const ToneIcon = tone === "info" ? Info : AlertTriangle;
+    const ToneIcon = tone === "info" ? InfoIcon : WarnIcon;
     return (_jsx(Dialog, { open: open, onOpenChange: (nextOpen) => {
             if (!pending)
                 onOpenChange(nextOpen);

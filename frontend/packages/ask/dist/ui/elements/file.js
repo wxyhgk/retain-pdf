@@ -1,10 +1,12 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // 照搬 assistant-ui 官方组件（MIT，https://r.assistant-ui.com；shadcn/ 下是 shadcn/ui，MIT）。只改了引用路径（@/ 别名换成相对路径）。
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
+// 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（提示文字换中文）。
 import { memo } from "react";
 import { cva } from "class-variance-authority";
-import { FileIcon, FileTextIcon, ImageIcon, MusicIcon, VideoIcon, BracesIcon, DownloadIcon, } from "lucide-react";
+import { PageIcon as FileIcon, PageIcon as FileTextIcon, PictureIcon as ImageIcon, DownloadIcon, } from "@retainpdf/icons";
+import { MusicIcon, VideoIcon, BracesIcon } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { AudioPlayer, VideoPlayer } from "./media-player.js";
 const fileVariants = cva("aui-file-root inline-flex items-center gap-3 rounded-lg transition-colors", {

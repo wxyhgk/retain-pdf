@@ -7,14 +7,14 @@
  * READER_ASSISTANT_PANEL_IDS 和这里返回的 id 集合对账。
  *
  */
-import type { LucideIcon } from "lucide-react";
+import type { Icon as IconType } from "@retainpdf/icons";
 import type { ReaderAssistantPanel } from "../../shared/types/reader-assistant-panels.js";
 import type { ReaderExtension } from "../../extensions/types.js";
 export type ReaderDockTab = {
     id: ReaderAssistantPanel;
     label: string;
     short: string;
-    Icon: LucideIcon;
+    Icon: IconType;
     /** 没有任务时禁用并说明原因。 */
     needsJob: boolean;
 };

@@ -4,7 +4,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  */
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
 import { SimpleImageAttachmentAdapter, useAuiState } from "@assistant-ui/react";
-import { Activity, ArrowDown, ArrowUp, BookOpen, BarChart3, Check, Clock, Coins, Cpu, DatabaseZap, Eye, Gauge, Globe, HardDriveUpload, Image as ImageIcon, Languages, Loader2, Pencil, PieChart, Search, Sigma, Sparkles, Terminal, Timer, Wrench, X, } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, FormulaIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
 import { AskPageText } from "./AskPageLink.js";
@@ -28,13 +28,13 @@ const ACP_TO_AUI_KIND = {
 /** ACP 工具的 kind → 图标。自带 agent 的「看第 N 页的图」也是 fetch，看标题里有没有「页」。 */
 export function toolIcon(kind, title) {
     switch (kind) {
-        case "read": return BookOpen;
-        case "search": return Search;
-        case "fetch": return /页/.test(title) ? Eye : Globe;
-        case "edit": return Pencil;
-        case "execute": return Terminal;
-        case "think": return Sparkles;
-        default: return Wrench;
+        case "read": return BookIcon;
+        case "search": return SearchIcon;
+        case "fetch": return /页/.test(title) ? LookIcon : HtmlPageIcon;
+        case "edit": return EditIcon;
+        case "execute": return TerminalIcon;
+        case "think": return DeepIcon;
+        default: return ToolIcon;
     }
 }
 function seconds(timing) {
@@ -85,7 +85,7 @@ export function ToolCard(props) {
     const where = artifact.locations?.length ? artifact.locations.join("、") : "";
     const args = props.argsText && props.argsText !== "{}" ? props.argsText : "";
     const detail = [output, where, args].filter(Boolean).join("\n\n");
-    return (_jsxs("details", { className: "ask-tool", "data-status": status, children: [_jsxs("summary", { title: title, children: [_jsx(Icon, { size: 13, className: "ask-tool-icon", "aria-hidden": true }), _jsx("span", { className: "ask-tool-title", children: _jsx(AskPageText, { text: title }) }), summary && summary !== title ? _jsx("span", { className: "ask-tool-sum", children: _jsx(AskPageText, { text: summary }) }) : null, _jsx("span", { className: "ask-tool-state", "aria-label": status === "failed" ? "失败" : status === "completed" ? "完成" : "进行中", children: status === "failed" ? _jsx(X, { size: 12, "aria-hidden": true }) : status === "completed" ? _jsx(Check, { size: 12, "aria-hidden": true }) : _jsx(Loader2, { size: 12, className: "ask-spin", "aria-hidden": true }) }), seconds(timing) ? _jsx("span", { className: "ask-tool-time", children: seconds(timing) }) : null] }), artifact.diffs?.length ? _jsx(EditDiff, { edits: artifact.diffs }) : detail ? _jsx("pre", { className: "ask-tool-detail", children: detail }) : null] }));
+    return (_jsxs("details", { className: "ask-tool", "data-status": status, children: [_jsxs("summary", { title: title, children: [_jsx(Icon, { ...ITEM_ICON, className: "ask-tool-icon", "aria-hidden": true }), _jsx("span", { className: "ask-tool-title", children: _jsx(AskPageText, { text: title }) }), summary && summary !== title ? _jsx("span", { className: "ask-tool-sum", children: _jsx(AskPageText, { text: summary }) }) : null, _jsx("span", { className: "ask-tool-state", "aria-label": status === "failed" ? "失败" : status === "completed" ? "完成" : "进行中", children: status === "failed" ? _jsx(CloseIcon, { ...SMALL_ICON, "aria-hidden": true }) : status === "completed" ? _jsx(DoneIcon, { ...SMALL_ICON, "aria-hidden": true }) : _jsx(LoadingIcon, { ...SMALL_ICON, className: "ask-spin", "aria-hidden": true }) }), seconds(timing) ? _jsx("span", { className: "ask-tool-time", children: seconds(timing) }) : null] }), artifact.diffs?.length ? _jsx(EditDiff, { edits: artifact.diffs }) : detail ? _jsx("pre", { className: "ask-tool-detail", children: detail }) : null] }));
 }
 /** 工具分组的标题：用到的几种工具的图标、次数；正在跑的写它的标题。 */
 export function AskToolGroup({ group, children }) {
@@ -138,16 +138,16 @@ export class AskImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
     }
 }
 const FOOTER_ICONS = {
-    model: Cpu,
-    input: ArrowUp,
-    output: ArrowDown,
-    cacheRead: DatabaseZap,
-    cacheWrite: HardDriveUpload,
-    context: PieChart,
-    cost: Coins,
-    speed: Gauge,
-    firstToken: Timer,
-    elapsed: Clock,
+    model: ModelIcon,
+    input: ArrowUpIcon,
+    output: ArrowDownIcon,
+    cacheRead: CacheReadIcon,
+    cacheWrite: CacheWriteIcon,
+    context: ContextIcon,
+    cost: CostIcon,
+    speed: SpeedIcon,
+    firstToken: TimerIcon,
+    elapsed: ClockIcon,
 };
 /** 回答底下的用量（Thread 的 MessageFooter 插槽，和复制、重新回答在同一排）：只一个图标，点开看模型、token、缓存、速度、用时。Extra 跟在后面（深挖……）。 */
 export function makeMessageFooter(agentName, Extra) {
@@ -159,18 +159,18 @@ export function makeMessageFooter(agentName, Extra) {
             return extra;
         const model = items.find((item) => item.key === "model");
         const elapsed = items.find((item) => item.key === "elapsed");
-        return (_jsxs(_Fragment, { children: [_jsxs(Popover, { children: [_jsx(PopoverTrigger, { className: "ask-icon ask-usage-trigger", "aria-label": "\u8FD9\u4E00\u8F6E\u7684\u7528\u91CF", title: ["用量", model?.title, elapsed?.title].filter(Boolean).join(" · "), children: _jsx(Activity, { size: 13, "aria-hidden": true }) }), _jsx(PopoverContent, { align: "start", side: "top", className: "ask-usage-panel", children: items.map((item) => {
+        return (_jsxs(_Fragment, { children: [_jsxs(Popover, { children: [_jsx(PopoverTrigger, { className: "ask-icon ask-usage-trigger", "aria-label": "\u8FD9\u4E00\u8F6E\u7684\u7528\u91CF", title: ["用量", model?.title, elapsed?.title].filter(Boolean).join(" · "), children: _jsx(TraceIcon, { ...ITEM_ICON, "aria-hidden": true }) }), _jsx(PopoverContent, { align: "start", side: "top", className: "ask-usage-panel", children: items.map((item) => {
                                 const Icon = FOOTER_ICONS[item.key];
-                                return (_jsxs("div", { className: "ask-usage-row", "data-key": item.key, children: [item.key === "model" ? _jsx(BrandIcon, { brand: brandFor(item.text, item.title), size: 13 }) : _jsx(Icon, { size: 13, "aria-hidden": true }), _jsx("span", { children: item.title })] }, item.key));
+                                return (_jsxs("div", { className: "ask-usage-row", "data-key": item.key, children: [item.key === "model" ? _jsx(BrandIcon, { brand: brandFor(item.text, item.title), size: 13 }) : _jsx(Icon, { ...ITEM_ICON, "aria-hidden": true }), _jsx("span", { children: item.title })] }, item.key));
                             }) })] }), extra] }));
     };
 }
-const PARAGRAPH = { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
-const DERIVE = { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
-const CHECK_TRANSLATION = { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
-const PICTURE = { icon: ImageIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
-const PAGE = { icon: BookOpen, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
-const PAGE_FIGURES = { icon: BarChart3, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
+const PARAGRAPH = { icon: BookIcon, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
+const DERIVE = { icon: FormulaIcon, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
+const CHECK_TRANSLATION = { icon: TranslatedIcon, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
+const PICTURE = { icon: PictureIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
+const PAGE = { icon: BookIcon, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
+const PAGE_FIGURES = { icon: ChartIcon, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
 /**
  * 常问按当时带的东西换（2026-11-29，以前写死三句）：输入框里有图（截了一块、带上这一页）先问图；带着一段字是讲讲、推式子，
  * 有译文才问译文准不准（只看原文、没翻译的书不出）；只带着页码（没选字）问这一页。最多三个，一行放得下。
@@ -192,7 +192,7 @@ export function startersFor(pending, hasImage) {
     return list.slice(0, 3);
 }
 function StarterButtons({ send, starters }) {
-    return (_jsx(_Fragment, { children: starters.map(({ icon: Icon, text, prompt }) => (_jsxs(Button, { className: "ask-starter", title: prompt, onClick: () => send(prompt), children: [_jsx(Icon, { size: 13, "aria-hidden": true }), text] }, text))) }));
+    return (_jsx(_Fragment, { children: starters.map(({ icon: Icon, text, prompt }) => (_jsxs(Button, { className: "ask-starter", title: prompt, onClick: () => send(prompt), children: [_jsx(Icon, { ...ITEM_ICON, "aria-hidden": true }), text] }, text))) }));
 }
 /**
  * 输入框上面、出处下面的一排常问（2026-11-27）：带着书上的一处（刚右键「问这段」、窗口开着时新选了字）、输入框空着、没在答时才有，

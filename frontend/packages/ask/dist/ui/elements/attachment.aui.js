@@ -1,9 +1,10 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // 照搬 assistant-ui 官方组件（MIT，https://r.assistant-ui.com；shadcn/ 下是 shadcn/ui，MIT）。只改了引用路径（@/ 别名换成相对路径）。
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
+// 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（提示文字换中文）。
 import { useState, isValidElement, } from "react";
-import { XIcon, PlusIcon, FileText, Loader2Icon, AlertCircleIcon, } from "lucide-react";
+import { CloseIcon as XIcon, ZoomInIcon as PlusIcon, PageIcon as FileText, LoadingIcon as Loader2Icon, WarnIcon as AlertCircleIcon, } from "@retainpdf/icons";
 import { AttachmentPrimitive, ComposerPrimitive, MessagePrimitive, } from "@assistant-ui/react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, } from "../shadcn/tooltip.js";
 import { Dialog, DialogTitle, DialogContent, DialogTrigger, } from "../shadcn/dialog.js";

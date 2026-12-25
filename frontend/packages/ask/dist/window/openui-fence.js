@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /** 回答里 ```openui-lang 代码块的位置（markdown-text 按语言换掉代码块）：懒加载 OpenUIBlock，判断深浅色、是不是还在流式。 */
 import { Suspense, lazy, useContext, useLayoutEffect, useRef, useState } from "react";
 import { useAuiState } from "@assistant-ui/react";
-import { Shapes } from "lucide-react";
+import { BlocksIcon, ITEM_ICON } from "@retainpdf/icons";
 import { AskSendContext } from "./ask-send.js";
 const OpenUIBlock = lazy(() => import("../openui/OpenUIBlock.js"));
 export const OPENUI_FENCES = ["openui-lang", "openui"];
@@ -34,7 +34,7 @@ function useColorMode(ref) {
     return mode;
 }
 function Loading() {
-    return (_jsxs("div", { className: "ask-openui-loading", role: "status", children: [_jsx(Shapes, { size: 13, "aria-hidden": true }), "\u5728\u753B\u4E92\u52A8\u5757\u2026"] }));
+    return (_jsxs("div", { className: "ask-openui-loading", role: "status", children: [_jsx(BlocksIcon, { ...ITEM_ICON, "aria-hidden": true }), "\u5728\u753B\u4E92\u52A8\u5757\u2026"] }));
 }
 export function OpenUIFence({ code }) {
     const ref = useRef(null);
