@@ -154,7 +154,7 @@ export function TranslationStageActions({
   // 设置里选着「RetainPDF 订阅」、又没单独挑自己的模型：费用写成要扣几页额度。
   const subscribed = useSubscriptionSelected();
   const subscriptionCost = subscribed && !translationConnection
-    ? subscriptionCostText(pageCount, retranslateMode(translationQuality, currentAgent))
+    ? subscriptionCostText(pageCount, retranslateMode(translationQuality, currentAgent), true)
     : "";
   const settingsLabel = subscribed ? SUBSCRIPTION_LABEL : "";
   const translationChoice = {

@@ -36,7 +36,7 @@ export function stoppedTranslationAction({
   restarting?: boolean;
   /** 走订阅时从头来要扣几页额度；不走订阅是空串。 */
   restartCost?: string;
-  /** 走订阅时接着翻要扣几页额度；不走订阅是空串。 */
+  /** 原来用自己的 Key、现在走订阅接着翻要扣几页额度；原来就走订阅的由续跑计划给。 */
   resumeCost?: string;
 }): { primary: JobFailurePrimaryAction | null; notice: string } {
   if (!resume) return { primary: null, notice: "" };

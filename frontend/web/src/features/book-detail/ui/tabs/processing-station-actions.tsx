@@ -10,7 +10,7 @@ import { Languages, ScanText } from "lucide-react";
 
 import type { JobRetryStage } from "@/platform/api/index.js";
 import { PageSpecInput } from "../panels/PageSpecInput.js";
-import { subscriptionCostText, pagesToProcess, restartCostText } from "../../domain/subscription-cost.js";
+import { subscriptionCostText, pagesToProcess, translateCostText } from "../../domain/subscription-cost.js";
 import { ReprocessCost, TranslationStageActions } from "../panels/translate/TranslationStageActions.jsx";
 import type { StationAction } from "../panels/processing/ProcessingPipelineRail.jsx";
 import type { StationKey } from "../../domain/assembly-line-model.js";
@@ -35,7 +35,7 @@ export function stationActionsOf({
   subscribed?: boolean;
 }): Partial<Record<StationKey, StationAction>> {
   const ocrCost = subscribed ? subscriptionCostText(pagesToProcess(ocr || {}), "ocr") : "";
-  const restartCost = subscribed ? restartCostText(translation) : "";
+  const restartCost = subscribed ? translateCostText(translation, true) : "";
   // OCR 指定页码挨着「重新 OCR」。
   const ocrOptions = (
     <div className="book-detail-ocr-range">

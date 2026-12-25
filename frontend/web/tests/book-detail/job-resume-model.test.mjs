@@ -23,7 +23,15 @@ test("有翻译断点 → 从翻译继续，只翻剩下的", () => {
   assert.match(d.hint, /已经翻好的部分/);
 });
 
-test("走订阅接着翻：写要扣几页，翻好的也算在内", () => {
+test("原来就走订阅的接着翻：照后端给的写，减掉已经扣的", () => {
+  const plan = { can_resume: true, from_stage: "translate", reuses_artifacts: ["translation_checkpoint_json"] };
+  const hint = (charge) => describeResume({ ...plan, subscription_charge: { full_price: 36, settling: false, ...charge } }, "要扣 36 页额度").hint;
+  assert.match(hint({ credits: 33, already_charged: 3 }), /再排版。最多再扣 33 页额度，之前已经扣了 3。$/);
+  assert.match(hint({ credits: 36, already_charged: 0, settling: true }), /再排版。最多扣 36 页额度。$/);
+  assert.match(hint({ credits: 0, already_charged: 36 }), /再排版。不再扣页额度。$/);
+});
+
+test("自己 Key 的任务改走订阅接着翻：写要扣几页，翻好的也算在内", () => {
   const plan = { can_resume: true, from_stage: "translate", reuses_artifacts: ["translation_checkpoint_json"] };
   const { hint } = describeResume(plan, "要扣 36 页额度");
   assert.match(hint, /要扣 36 页额度，已经翻好的也算在内。$/);

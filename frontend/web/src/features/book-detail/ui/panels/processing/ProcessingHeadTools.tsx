@@ -16,7 +16,7 @@ import { Button, IconButton } from "@retainpdf/ui";
 
 import { useSubscriptionSelected } from "@/ui/hooks/use-subscription-selected.js";
 import { HomeStatusDetailContext } from "@/ui/context/home-services-context.js";
-import { pagesToProcess, restartCostText, subscriptionCostText } from "../../../domain/subscription-cost.js";
+import { pagesToProcess, subscriptionCostText, translateCostText } from "../../../domain/subscription-cost.js";
 import { BookTranslateProgressPanel } from "../translate/TranslateProgress.jsx";
 import { PrimaryActionButton, type JobFailurePrimaryAction } from "./stopped-translation.jsx";
 import type { BookDetailOcrPanelProps, BookDetailTranslationPanelProps } from "../../tabs/processing-tab-types.js";
@@ -72,7 +72,7 @@ export function ProcessingHeadTools({
   // 走「RetainPDF 订阅」：按钮旁写要扣几页额度。这里没有翻译方式可挑，照设置里的那种。
   const subscribed = useSubscriptionSelected();
   const translateCost = subscribed && canTranslate
-    ? restartCostText(translation)
+    ? translateCostText(translation)
     : "";
   const ocrCost = subscribed ? subscriptionCostText(pagesToProcess(ocr || {}), "ocr") : "";
   const ocrLabel = `${ocr?.job ? "重新 OCR" : "只做 OCR"}${ocrCost ? `，${ocrCost}` : ""}`;

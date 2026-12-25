@@ -31,9 +31,10 @@ export function subscriptionCredits(pages: unknown, mode: SubscriptionMode): num
   return mode === "ocr" ? Math.ceil(count / 3) : count;
 }
 
-/** 「要扣 12 页额度」；只做 OCR 写「最多扣」：这台电脑识别过的页不扣。页数不知道是空串。 */
-export function subscriptionCostText(pages: unknown, mode: SubscriptionMode): string {
+/** 「要扣 12 页额度」。只做 OCR 写「最多扣」：这台电脑识别过的页不扣；再翻一遍的（again）也是：译文全来自本机缓存的不扣。
+ *  页数不知道是空串。 */
+export function subscriptionCostText(pages: unknown, mode: SubscriptionMode, again = false): string {
   const credits = subscriptionCredits(pages, mode);
   if (!credits) return "";
-  return `${mode === "ocr" ? "最多扣" : "要扣"} ${credits.toLocaleString("en-US")} 页额度`;
+  return `${mode === "ocr" || again ? "最多扣" : "要扣"} ${credits.toLocaleString("en-US")} 页额度`;
 }

@@ -7,6 +7,8 @@
 //   - OCR 都没成 / 模型连接不支持 / 有重复计费风险 → 不能续跑，说清原因。
 // 这里只做翻译，不发请求（请求在 ui/use-book-detail-resume.ts）。
 
+import type { ResumeSubscriptionCharge } from "@retainpdf/contracts/job-actions";
+
 export type JobResumePlan = {
   can_resume?: boolean;
   job_id?: string;
@@ -14,6 +16,8 @@ export type JobResumePlan = {
   reuses_artifacts?: string[] | null;
   reruns_stages?: string[] | null;
   reason?: string | null;
+  /** 原来就走订阅的任务，从翻译接着跑要扣多少；别的情况是 null。 */
+  subscription_charge?: ResumeSubscriptionCharge | null;
 };
 
 export type ResumeDescription = {
@@ -60,7 +64,17 @@ function unavailableReasonOf(plan: JobResumePlan): string {
   return reason ? `暂时不能从断点继续（${reason}）。` : "暂时不能从断点继续。";
 }
 
-/** creditsCost：走订阅时接着翻要扣几页额度（「要扣 N 页额度」），不走订阅是空串。 */
+/** 接着翻要扣几页额度：减掉没做完的那几次已经扣的，合起来不超过一次跑完的价（2026-12-25 用户定，后端算）。 */
+export function resumeChargeText(charge: ResumeSubscriptionCharge | null | undefined): string {
+  if (!charge) return "";
+  const credits = Math.max(0, charge.credits);
+  const paid = Math.max(0, charge.already_charged);
+  if (!credits) return "不再扣页额度";
+  const amount = `${credits.toLocaleString("en-US")} 页额度`;
+  return paid ? `最多再扣 ${amount}，之前已经扣了 ${paid.toLocaleString("en-US")}` : `最多扣 ${amount}`;
+}
+
+/** creditsCost：原来用自己的 Key、现在走订阅接着翻时要扣几页额度（「要扣 N 页额度」），别的情况是空串。 */
 export function describeResume(plan: JobResumePlan | null | undefined, creditsCost = ""): ResumeDescription {
   if (!plan) {
     return { available: false, label: "", hint: "", unavailableReason: "" };
@@ -69,6 +83,7 @@ export function describeResume(plan: JobResumePlan | null | undefined, creditsCo
     return { available: false, label: "", hint: "", unavailableReason: unavailableReasonOf(plan) };
   }
   const stage = text(plan.from_stage).toLowerCase();
+  const charge = resumeChargeText(plan.subscription_charge);
   const reuses = new Set((plan.reuses_artifacts || []).map(text));
   if (stage === "render") {
     return {
@@ -83,8 +98,8 @@ export function describeResume(plan: JobResumePlan | null | undefined, creditsCo
       available: true,
       label: "从翻译继续",
       hint: reuses.has("translation_checkpoint_json")
-        ? `沿用 OCR 和已经翻好的部分，接着翻译剩下的，再排版。${creditsCost ? `${creditsCost}，已经翻好的也算在内` : "剩下的部分会产生翻译费用"}。`
-        : `沿用 OCR，重新翻译再排版。${creditsCost || "会产生翻译费用"}。`,
+        ? `沿用 OCR 和已经翻好的部分，接着翻译剩下的，再排版。${charge || (creditsCost ? `${creditsCost}，已经翻好的也算在内` : "剩下的部分会产生翻译费用")}。`
+        : `沿用 OCR，重新翻译再排版。${charge || creditsCost || "会产生翻译费用"}。`,
       unavailableReason: "",
     };
   }
