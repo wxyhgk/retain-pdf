@@ -31,6 +31,7 @@ const CAPTION_TYPES = {
 
 const VectorObstacles = require("./vector-obstacles");
 const ListGroups = require("./list-groups");
+const CoverCut = require("./cover-cut.js");
 
 function blockNumber(id) {
   const match = String(id || "").match(/-b0*(\d+)$/);
@@ -140,7 +141,9 @@ function isBaselineCandidate(block, item, widthMed) {
 }
 
 // Returns { model, paint } where paint[nodeId] = { cover, fill, text } for
-// the emitter (cover = rectangle to fill, colours as 0..1 rgb arrays).
+// the emitter (cover = rectangle to fill, colours as 0..1 rgb arrays). An entry
+// whose cover reaches into a kept formula also has covers = the pieces to fill
+// instead (cover-cut.js).
 function buildModel(job, options = {}) {
   const pages = [];
   const paint = {};
@@ -400,6 +403,9 @@ function buildModel(job, options = {}) {
       for (const block of page.restoration.absoluteBlocks) if (block.kind === "text" && block.fontSize) block.fontSize = Math.round(block.fontSize * k * 100) / 100;
     }
   }
+  // After list grouping: a list's one cover is cut too.
+  const coversCut = CoverCut.cutCovers(job.document.pages.slice(0, maxPages), paint);
+  if (coversCut) stats.coversCut = coversCut;
   return { model, paint, stats, vectors };
 }
 
