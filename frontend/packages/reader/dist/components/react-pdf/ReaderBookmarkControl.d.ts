@@ -6,10 +6,12 @@ export type ReaderBookmarkControlProps = {
     pageTo?: number;
     numPages: number;
     regions?: readonly ReaderRegion[];
+    /** 在「更多」里：一行，写名字；点了收起来。 */
+    close?: () => void;
 };
 /** 书签图标：加过书签的页填实。 */
 export declare function BookmarkMark({ filled }: {
     filled: boolean;
 }): import("react").JSX.Element;
-export declare function ReaderBookmarkControl({ scope, currentPage, pageTo, numPages, regions }: ReaderBookmarkControlProps): import("react").JSX.Element;
+export declare function ReaderBookmarkControl({ scope, currentPage, pageTo, numPages, regions, close }: ReaderBookmarkControlProps): import("react").JSX.Element;
 //# sourceMappingURL=ReaderBookmarkControl.d.ts.map
