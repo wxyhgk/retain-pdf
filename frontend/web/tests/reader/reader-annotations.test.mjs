@@ -94,7 +94,7 @@ async function withPanel(run, { highlights = mockReaderHighlights, notes = mockR
       state = useReaderAnnotations();
       margin = useAnnotationMargin();
       // 面板关着时画页边开着的那几条（页边够宽的样子）。
-      return h(React.Fragment, null, open ? null : margin.filter((entry) => entry.open).map((entry) => h("aside", { key: entry.key }, entry.body("wide"))), h(ReaderAnnotationsPanel, { open, onClose: () => { closed += 1; } }), h(AnnotationUndo, { removed: state.removed, onUndo: state.undo }));
+      return h(React.Fragment, null, open ? null : margin.filter((entry) => entry.open).map((entry) => h("aside", { key: entry.key }, entry.body(false))), h(ReaderAnnotationsPanel, { open, onClose: () => { closed += 1; } }), h(AnnotationUndo, { removed: state.removed, onUndo: state.undo }));
     }
     const store = createContributionStore();
     const root = createRoot(document.getElementById("root"));

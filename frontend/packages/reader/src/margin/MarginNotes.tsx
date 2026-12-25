@@ -1,14 +1,15 @@
 // 页边的旁注（2026-12-25）：自己写的、问过的、做过的题，一页一起按高低编号，写在书页外侧的空白里。
 // 平时只有小号码；鼠标移到页边，每条露出一行；点开一条就地展开，别的让开。
-// 外面放不下（对照、窄窗口、手机）时号码退回书页边上，点了照旧弹出来。谁给的内容见 extensions/types.ts 的 ReaderMarginEntry。
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
+// 外面放不下（对照、窄窗口）时号码退回书页边上，点了照旧弹出来；手机上书页从那一行裂开，写在缝里（PageSplit）。谁给的内容见 extensions/types.ts 的 ReaderMarginEntry。
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderContributions, ReaderPageLayer } from "../extensions/registry.js";
 import type { ReaderMarginEntry, ReaderPageLayerProps } from "../extensions/types.js";
 import { READER_PDF_PANE_CLASS } from "../pdf/reader-dom-contract.js";
-import { marginSpace, measureMargin, placeMargin, type MarginSpace } from "./margin-place.js";
+import { inPlace, marginSpace, measureMargin, placeAroundSplit, placeMargin, type MarginSpace } from "./margin-place.js";
+import { PageSplit, SPLIT_MS, type SplitGap } from "./PageSplit.js";
 
 /** 号码那一行多高；中线对着书上那一行字。 */
 const ROW = 22;
@@ -61,18 +62,68 @@ export function marginOnPage(entries: readonly ReaderMarginEntry[], page: number
   return entries.filter((entry) => entry.page === page && (single || entry.pane === pane)).sort((a, b) => a.y - b.y);
 }
 
+/** 合上时缝还要收一会儿：这一会儿照旧画着刚才那条。换开另一条不等。 */
+function useLingering(open: ReaderMarginEntry | null): ReaderMarginEntry | null {
+  const last = useRef<ReaderMarginEntry | null>(null);
+  const [, redraw] = useState(0);
+  if (open) last.current = open;
+  const closing = !open && last.current !== null;
+  useEffect(() => {
+    if (!closing) return undefined;
+    const timer = setTimeout(() => {
+      last.current = null;
+      redraw((count) => count + 1);
+    }, SPLIT_MS + 20);
+    return () => clearTimeout(timer);
+  }, [closing]);
+  return last.current;
+}
+
+/** 点在有旁注的那一行上：手机上号码小，点那一行也算。涂了黄的整段都算，别的只认头一行。 */
+const TAP_LINE = 18;
+function useLineTap(host: RefObject<HTMLElement | null>, on: boolean, entries: readonly ReaderMarginEntry[], height: number) {
+  const now = useRef({ entries, height });
+  now.current = { entries, height };
+  useEffect(() => {
+    const slot = host.current?.parentElement;
+    if (!on || !slot) return undefined;
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (target.closest("a, button, input, textarea, .reader-margin, .reader-split") || globalThis.getSelection?.()?.isCollapsed === false) return;
+      const at = event.clientY - slot.getBoundingClientRect().top;
+      const hit = now.current.entries.find(({ y, foot }) => at >= y * now.current.height - 2 && at <= Math.max(y * now.current.height + TAP_LINE, (foot?.y ?? 0) * now.current.height + 2));
+      const open = now.current.entries.find((entry) => entry.open);
+      if (!hit && !open) return;
+      event.stopPropagation();
+      if (hit && hit !== open) hit.toggle(true);
+      else open?.toggle(false);
+    };
+    slot.addEventListener("click", onClick);
+    return () => slot.removeEventListener("click", onClick);
+  }, [host, on]);
+}
+
 export function MarginNotes({ entries, height, width }: { entries: readonly ReaderMarginEntry[]; width: number; height: number }): ReactElement {
   const host = useRef<HTMLDivElement | null>(null);
   const { room, side, width: wide } = useMarginSpace(host, width);
   const open = entries.find((entry) => entry.open) ?? null;
   const spread = room === "wide" ? open?.key ?? null : null;
   const [body, tall] = useHeight(spread);
-  const tops = useMemo(() => placeMargin(entries.map(({ key, y }) => ({
-    key,
-    at: Math.max(0, Math.round(y * height) - ABOVE),
-    height: key === spread ? Math.max(ROW, tall) + AFTER_OPEN : ROW,
-  })), spread), [entries, height, spread, tall]);
+  const split = room === "split";
+  const written = useLingering(split ? open : null);
+  const [gap, setGap] = useState<SplitGap | null>(null);
+  useLineTap(host, split, entries, height);
+  const tops = useMemo(() => {
+    const boxes = entries.map(({ key, y }) => ({
+      key,
+      at: Math.max(0, Math.round(y * height) - ABOVE),
+      height: key === spread ? Math.max(ROW, tall) + AFTER_OPEN : ROW,
+    }));
+    const at = split && gap ? boxes.findIndex(({ key }) => key === written?.key) : -1;
+    return gap && at >= 0 ? placeAroundSplit(boxes, { at: gap.at, gap: gap.height, open: at }) : placeMargin(boxes, spread);
+  }, [entries, height, spread, tall, split, gap, written?.key]);
   return (
+    <>
     <div
       ref={host}
       className="reader-margin"
@@ -85,7 +136,7 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
     >
       {entries.map((entry, index) => {
         const { key, kind, title, label, away, toggle } = entry;
-        const expanded = entry.open && (room === "wide" || !away);
+        const expanded = entry.open && (inPlace(room) || !away);
         return (
           <div key={key} className="reader-margin-item" data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }}>
             <Button
@@ -94,12 +145,12 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
               aria-label={label}
               title={room === "wide" ? undefined : label}
               onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => (room !== "wide" && away ? away() : toggle(!expanded))}
+              onClick={() => (!inPlace(room) && away ? away() : toggle(!expanded))}
             >
               <span className="reader-margin-number">{index + 1}</span>
               {room === "wide" && !expanded ? <span className="reader-margin-line">{title}</span> : null}
             </Button>
-            {expanded ? (
+            {expanded && !split ? (
               <div
                 ref={room === "wide" ? body : undefined}
                 className="reader-margin-body"
@@ -110,13 +161,28 @@ export function MarginNotes({ entries, height, width }: { entries: readonly Read
                   toggle(false);
                 }}
               >
-                {entry.body(room)}
+                {entry.body(room !== "wide")}
               </div>
             ) : null}
           </div>
         );
       })}
     </div>
+    {split && written ? (
+      <PageSplit
+        key={written.key}
+        y={written.y}
+        foot={written.foot}
+        height={height}
+        kind={written.kind}
+        closing={!open}
+        onClose={() => written.toggle(false)}
+        onGap={setGap}
+      >
+        {written.body(false)}
+      </PageSplit>
+    ) : null}
+    </>
   );
 }
 

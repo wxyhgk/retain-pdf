@@ -5,7 +5,8 @@ import { JSDOM } from "jsdom";
 
 import { askMargin, askTitle, loadAnswer } from "../../../packages/reader/src/ask/AskMargin.tsx";
 import { MarginNotes, marginOnPage } from "../../../packages/reader/src/margin/MarginNotes.tsx";
-import { marginSpace, placeMargin } from "../../../packages/reader/src/margin/margin-place.ts";
+import { inPlace, marginSpace, measureMargin, placeAroundSplit, placeMargin } from "../../../packages/reader/src/margin/margin-place.ts";
+import { splitAt } from "../../../packages/reader/src/margin/split-place.ts";
 import { textColumn } from "../../../packages/reader/src/margin/text-column.ts";
 import { quizMargin } from "../../../packages/reader/src/quiz/QuizMargin.tsx";
 
@@ -99,7 +100,7 @@ test("号码按高低编；写不下时点号码交给 away，没有 away 的弹
       width: 700, height: 1000,
       entries: [
         entry("ask", { kind: "ask", y: 0.1, away: () => calls.push("away"), toggle: (next) => calls.push(["ask", next]) }),
-        entry("note", { y: 0.5, open, toggle: (next) => calls.push(["note", next]), body: (room) => React.createElement("p", { tabIndex: 0 }, room) }),
+        entry("note", { y: 0.5, open, toggle: (next) => calls.push(["note", next]), body: (floating) => React.createElement("p", { tabIndex: 0 }, String(floating)) }),
       ],
     })));
     await draw(false);
@@ -110,7 +111,7 @@ test("号码按高低编；写不下时点号码交给 away，没有 away 的弹
     assert.deepEqual(calls, ["away", ["note", true]]);
     await draw(true);
     const body = document.querySelector(".reader-margin-body p");
-    assert.equal(body.textContent, "none");
+    assert.equal(body.textContent, "true", "写不下时是弹开的");
     await act(async () => body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     assert.deepEqual(calls.at(-1), ["note", false]);
     await act(async () => root.unmount());
@@ -118,4 +119,83 @@ test("号码按高低编；写不下时点号码交给 away，没有 away 的弹
     for (const [key, value] of Object.entries(previous)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
     dom.window.close();
   }
+});
+
+const row = (top, width = 300, height = 14) => ({ top, bottom: top + height, width });
+
+test("书页从哪裂开：不从字中间切；切在两行正中；两栏的行对不齐时切到的字最少；没有字就在说的那一行下面", () => {
+  assert.equal(splitAt([row(100), row(120), row(140)], 109, 500), 117, "这一行的下面、下一行的上面");
+  assert.equal(splitAt([row(100), row(160)], 118, 500), 123, "下面空着一大截：只往下让一点");
+  const twoColumns = [row(100), row(114), row(128), row(142), row(107, 40), row(121, 40), row(135, 40), row(149, 40)];
+  const at = splitAt(twoColumns, 109, 500);
+  assert.ok(at >= 111 && at <= 117, `切在宽的那一栏的缝里：${at}`);
+  assert.equal(splitAt([], 80, 500), 85);
+  assert.equal(splitAt([], 498, 500), 500, "不出这一页");
+});
+
+test("裂开时的号码：到开着的那条为止留在缝上面、挤了往上让，后面的跟着下半页走", () => {
+  const boxes = [box("a", 80), box("b", 95), box("open", 98), box("c", 101), box("d", 300)];
+  const tops = placeAroundSplit(boxes, { at: 118, gap: 200, open: 2 });
+  assert.deepEqual([...tops].sort((x, y) => x[1] - y[1]), [["a", 30], ["b", 52], ["open", 74], ["c", 96], ["d", 500]]);
+  assert.deepEqual(placeAroundSplit([box("open", 98), box("c", 120)], { at: 118, gap: 50, open: 0 }).get("c"), 170);
+});
+
+test("手机上书页裂开：写在缝里不弹卡，缝下面抄一份下半页，后面的页让开；点合上、点书页都合回去；书页区宽就不裂", async () => {
+  const dom = new JSDOM(`<div class="reader-stage"><div class="reader-react-pdf-pane"><div id="slot"><p class="page-body">书上的字</p><div id="layer"></div></div></div></div>`, { pretendToBeVisual: true });
+  const { window } = dom;
+  const kept = {};
+  for (const name of ["window", "document", "HTMLElement", "HTMLCanvasElement", "Element", "Node", "MutationObserver", "requestAnimationFrame", "cancelAnimationFrame"]) {
+    kept[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value: name === "window" ? window : window[name], configurable: true, writable: true });
+  }
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { createPortal } = await import("react-dom");
+  const { READER_PDF_PANE_CLASS } = await import("../../../packages/reader/src/pdf/reader-dom-contract.ts");
+  const doc = window.document;
+  const slot = doc.getElementById("slot");
+  const stage = doc.querySelector(".reader-stage");
+  stage.firstElementChild.className = READER_PDF_PANE_CLASS;
+  Object.defineProperty(stage, "clientWidth", { value: 390, configurable: true });
+  assert.equal(measureMargin(slot).room, "split");
+  assert.ok(inPlace("split") && inPlace("wide") && !inPlace("none"));
+  Object.defineProperty(stage, "clientWidth", { value: 900, configurable: true });
+  assert.notEqual(measureMargin(slot).room, "split");
+  Object.defineProperty(stage, "clientWidth", { value: 390, configurable: true });
+  let away = 0;
+  const floats = [];
+  const App = () => {
+    const [open, setOpen] = React.useState(false);
+    const entry = {
+      key: "ask:1", kind: "ask", page: 1, pane: "translated", y: 0.5, title: "问", label: "问过：问", open, toggle: setOpen, away: () => { away += 1; },
+      body: (floating) => { floats.push(floating); return React.createElement("p", { className: "answer" }, "答"); },
+    };
+    return createPortal(React.createElement(MarginNotes, { entries: [entry], width: 366, height: 500 }), slot);
+  };
+  const root = createRoot(doc.getElementById("layer"));
+  const click = (target) => React.act(async () => { target.dispatchEvent(new window.MouseEvent("click", { bubbles: true, clientY: 0 })); });
+  const settle = () => React.act(async () => { await new Promise((done) => setTimeout(done, 300)); });
+  await React.act(async () => root.render(React.createElement(App)));
+  const head = () => slot.querySelector(".reader-margin-head");
+  await click(head());
+  assert.equal(away, 0, "手机上不去开提问窗");
+  assert.equal(slot.querySelector(".reader-split .answer").textContent, "答");
+  assert.ok(floats.length && floats.every((floating) => floating === false));
+  const copy = slot.querySelector(".reader-split-copy");
+  assert.equal(copy.querySelector(".page-body").textContent, "书上的字");
+  assert.ok(copy.hasAttribute("inert"));
+  assert.equal(copy.querySelector(".reader-margin"), null, "号码不跟着抄");
+  assert.match(slot.style.marginBottom, /calc/);
+  await click(slot.querySelector(".reader-split-close"));
+  await settle();
+  assert.equal(slot.querySelector(".reader-split"), null);
+  assert.equal(slot.style.marginBottom, "", "合上以后后面的页回原处");
+  await click(head());
+  await click(slot.querySelector(".reader-split-below"));
+  await settle();
+  assert.equal(slot.querySelector(".reader-split"), null, "点下半页合上");
+  await React.act(async () => root.unmount());
+  for (const [name, value] of Object.entries(kept)) { if (value) Object.defineProperty(globalThis, name, value); else delete globalThis[name]; }
+  window.close();
 });

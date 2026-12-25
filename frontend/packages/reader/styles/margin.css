@@ -30,12 +30,14 @@
   z-index: 8;
 }
 
-.reader-margin[data-room="none"] {
+.reader-margin[data-room="none"],
+.reader-margin[data-room="split"] {
   --margin-quiet: #7a7a7e;
   --ink: #1c1c1e;
 }
 
-:root[data-reader-doc="dark"] .reader-margin[data-room="none"] {
+:root[data-reader-doc="dark"] .reader-margin[data-room="none"],
+:root[data-reader-doc="dark"] .reader-margin[data-room="split"] {
   --margin-quiet: #9a9a9e;
   --ink: #f2f2f0;
 }
@@ -96,7 +98,8 @@
 }
 
 /* 号码贴着书页里面的边时，点得到的地方往字那边伸：往外伸会把书页撑出横向滚动。 */
-.reader-margin[data-room="none"] .reader-margin-number::after { inset-inline: auto -4px; }
+.reader-margin[data-room="none"] .reader-margin-number::after,
+.reader-margin[data-room="split"] .reader-margin-number::after { inset-inline: auto -4px; }
 
 /* —— 外面写得下 —— */
 .reader-margin[data-room="wide"] .reader-margin-number { margin-inline-start: 24px; }
@@ -201,7 +204,8 @@
 }
 
 /* —— 外面写不下：号码贴着书页里面的边 —— */
-.reader-margin[data-room="none"] .reader-margin-item {
+.reader-margin[data-room="none"] .reader-margin-item,
+.reader-margin[data-room="split"] .reader-margin-item {
   right: 5px;
   left: auto;
 }

@@ -112,8 +112,10 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
         close();
       };
       const title = note ? noteTitle(note.body, 80) : "正在写";
+      const last = entry.highlight?.rects.at(-1);
       return [{
         key, kind: "note", page, pane, y, title,
+        ...(last ? { foot: { x: last.x, y: last.y + last.h } } : null),
         label: `${note ? "笔记" : "批注"}：${title}`,
         open: shown,
         toggle: (next) => {
@@ -123,7 +125,7 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
             setOpen({ id: note.id, editing: false });
           }
         },
-        body: (room) => {
+        body: (floating) => {
           const written = (
             <MarginAnnotation
               entry={entry}
@@ -133,7 +135,7 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
               onDone={() => setEditing((current) => (current === key ? null : current))}
             />
           );
-          if (room === "wide") return written;
+          if (!floating) return written;
           return note && !writing
             ? <NoteCard note={note} anchor={note.anchor} editing={open?.editing ?? false} notes={notes} onBack={bridge.current.backToConversation ? onBack : undefined} onCite={onCite} />
             : <div className="reader-note-card reader-floating-surface">{written}</div>;
@@ -146,7 +148,7 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
         title: "正在记", label: "正在记的这一笔",
         open: open?.id === DRAFT_NOTE_ID,
         toggle: (next) => { if (!next) close(); },
-        body: (room) => (room === "wide" ? <MarginDraft notes={notes} /> : <NoteCard note={null} anchor={draft} editing notes={notes} />),
+        body: (floating) => (floating ? <NoteCard note={null} anchor={draft} editing notes={notes} /> : <MarginDraft notes={notes} />),
       });
     }
     return list;

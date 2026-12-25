@@ -10,7 +10,7 @@ import type { ReaderHighlight, ReaderHighlightsPort } from "../contracts/highlig
 import { ReaderExtensionOutlets, useReaderApi } from "../extensions/registry.js";
 import type { ReaderExtension } from "../extensions/types.js";
 import { readerSessionDataPort } from "../external.js";
-import { measureMargin } from "../margin/margin-place.js";
+import { inPlace, measureMargin } from "../margin/margin-place.js";
 import { pageSelector } from "../pdf/reader-dom-contract.js";
 import { useReaderFavorites } from "../hooks/use-reader-favorites.js";
 import { useReaderHighlights, type ReaderHighlights } from "../hooks/use-reader-highlights.js";
@@ -38,7 +38,7 @@ export type ReaderAnnotationsState = {
   /** 面板里正在写的那一条。 */
   editing: string | null;
   setEditing: Dispatch<SetStateAction<string | null>>;
-  /** 开始给这条高亮写批注：页边够宽就写在页边（margin/），不够宽、面板已经开着就写在面板里。 */
+  /** 开始给这条高亮写批注：页边够宽就写在页边、手机上写在裂开的缝里（margin/），不够宽、面板已经开着就写在面板里。 */
   annotate: (highlight: ReaderHighlight) => void;
   /** 草稿、排队存、没存成的原因。 */
   saver: AnnotationSaver;
@@ -129,7 +129,7 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
     setEditing(key);
     // 「书本」盖着平铺的书页时页边看不见，写在面板里。
     const flat = shellEl?.closest(".reader-stage")?.querySelector(":scope > .reader-book") ? null : shellEl;
-    if (activePanel !== ANNOTATIONS_PANEL_ID && flat && measureMargin(flat.querySelector(pageSelector(highlight.page, highlight.pane))).room === "wide") return;
+    if (activePanel !== ANNOTATIONS_PANEL_ID && flat && inPlace(measureMargin(flat.querySelector(pageSelector(highlight.page, highlight.pane))).room)) return;
     point(key, "page");
     openPanel(ANNOTATIONS_PANEL_ID);
   }, [openPanel, point, activePanel, shellEl, closeNote]);
