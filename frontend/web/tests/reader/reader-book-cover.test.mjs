@@ -138,3 +138,13 @@ test("封面按书的编号挑：同一本每次一样，一千本书差不多�
   assert.equal(coverOf("doc-1").key, coverOf("doc-1").key);
   assert.ok(new Set(Array.from({ length: 1000 }, (_, i) => coverOf(`doc-${i}`).key)).size > 95);
 });
+
+test("书的外壳不拿 folio 里方法的名字存东西（2026-12-25：封面存成 this.look，手机上在左右两页之间翻就报错）", () => {
+  const shell = read("src/book/book-stage.ts");
+  const mixed = /for \(const part of \[([^\]]+)\]\)/.exec(shell)[1].split(", ");
+  const parts = mixed.map((name) => read(`src/book/${new RegExp(`\\b${name}\\b[^;]*from "\\./(folio/[\\w-]+\\.js)"`).exec(shell)[1]}`));
+  const methods = new Set(parts.flatMap((text) => [...text.matchAll(/^ {2}(?:async )?(\w+)\([^)]*\) \{/gm)].map(([, name]) => name)));
+  assert.ok(methods.has("look") && methods.size > 20, `只认出 ${methods.size} 个方法`);
+  const stored = [...shell.matchAll(/this\.(\w+) = /g)].map(([, name]) => name);
+  assert.deepEqual([...new Set(stored)].filter((name) => methods.has(name)), []);
+});

@@ -175,7 +175,7 @@ export class BookStage {
       return leaf;
     });
     // 合上时看见的外面：封面、封底、书脊，一样的布面。
-    const look = (this.look = coverOf(options.bookId));
+    const look = (this.coverDesign = coverOf(options.bookId));
     const color = new THREE.Color(look.cloth);
     const skin = (part: number, face: [number, number]) => makeSkin({ binding: "cloth", color, face, part });
     // 封面上的布和烫金都在那张图里（coverArt），底色就不再乘一遍。
@@ -441,7 +441,7 @@ export class BookStage {
     applyPaper(paper.u, r, W, H);
     this.past = { seed: 0.37, leaves, W, H, leather: false };
     this.model.hurt = { wear: 0, seed: this.past.seed };
-    dressOpenBook(this.model.mats, { cloth: this.look.cloth, maps: bindingMaps({ material: "cloth" }), paper: r, book: this.past });
+    dressOpenBook(this.model.mats, { cloth: this.coverDesign.cloth, maps: bindingMaps({ material: "cloth" }), paper: r, book: this.past });
     this.ends.forEach((leaf: any) => this.ageLeaf(leaf));
   }
 
@@ -579,7 +579,7 @@ export class BookStage {
       if (this.disposed) return;
       const { d, title } = this;
       this.coverArt?.dispose();
-      this.coverArt = coverArt(title, this.look, d.Wc, d.Hc, this.app.maxAniso);
+      this.coverArt = coverArt(title, this.coverDesign, d.Wc, d.Hc, this.app.maxAniso);
       setBindingArt(this.coverSkin, this.coverArt);
       this.invalidate();
     };
