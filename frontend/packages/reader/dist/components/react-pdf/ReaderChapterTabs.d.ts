@@ -2,7 +2,7 @@ import { type ReactElement } from "react";
 import type { ReaderTocChapter, ReaderTocNode } from "../../shared/content/reader-toc.js";
 /** 多于这么多章，离得远的收成薄片；薄片最多画这么多，再多隔几章画一片。 */
 export declare const TABS_ALL_NAMED = 16;
-export declare const TABS_MOST = 60;
+export declare const TABS_MOST = 40;
 /** 画哪几张、哪几张写字。 */
 export declare function chapterTabs(chapters: readonly ReaderTocChapter[], currentId: string | null): {
     mark: string;

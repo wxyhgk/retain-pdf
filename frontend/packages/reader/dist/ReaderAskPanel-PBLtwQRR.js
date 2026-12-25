@@ -3,7 +3,7 @@ import { useState as m, useEffect as B, useCallback as pe, useMemo as W } from "
 import ee, { AskHeadMenu as he, AskHeadMenuItem as te, AskSpinner as ge } from "@retainpdf/ask/window";
 import { BackIcon as ve, ITEM_ICON as M, CaretIcon as ye, CARET_ICON as be, DoneIcon as $e, CloseIcon as le, GlossaryIcon as Ce, EditIcon as xe, DeleteIcon as Ne, SettingsIcon as _e } from "@retainpdf/icons";
 import { Sheet as Se, Checkbox as ne, SegmentedControl as Ie, Input as P, Button as A, Select as Te } from "@retainpdf/ui";
-import { n as we, o as re, q as Ee, t as Ae, v as Me, w as Oe } from "./ReaderApp-dIuWuCRm.js";
+import { n as we, o as re, q as Ee, t as Ae, v as Me, w as Oe } from "./ReaderApp-Dj9ozNKr.js";
 const Re = 4e3, ae = "有 RetainPDF 的读书工具就用它读这本书（read_pages 读几页、search_book 搜全书、view_page 看页面图；问整本书先用 control_read 读 /book/overview 看页数和目录），不用去翻本机的文件和文件夹。";
 function R(e, t = Re) {
   const s = `${e || ""}`.trim();
@@ -458,4 +458,4 @@ function nt({ port: e, jobId: t, bookTitle: s, book: i, ask: n, onShowSelection:
 export {
   nt as default
 };
-//# sourceMappingURL=ReaderAskPanel-ByGDFKzy.js.map
+//# sourceMappingURL=ReaderAskPanel-PBLtwQRR.js.map

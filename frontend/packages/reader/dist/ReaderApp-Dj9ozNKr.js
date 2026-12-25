@@ -7486,7 +7486,7 @@ function Cw({ saved: e, onShow: t, onDone: n }) {
     e.error
   ] }) }, e.serial) : null;
 }
-const $w = fn(() => import("./ReaderAskPanel-ByGDFKzy.js"));
+const $w = fn(() => import("./ReaderAskPanel-PBLtwQRR.js"));
 function Ow({
   port: e,
   notes: t,
@@ -7981,7 +7981,7 @@ function Ta(e) {
   const t = R(!1);
   return e && (t.current = !0), t.current;
 }
-const Vw = fn(() => import("./AnnotationsPanel-C-OQ7l0m.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), Hl = { id: On, label: "批注", short: "批注", Icon: qn, needsJob: !1, width: 340 };
+const Vw = fn(() => import("./AnnotationsPanel-Dff2aKxW.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), Hl = { id: On, label: "批注", short: "批注", Icon: qn, needsJob: !1, width: 340 };
 function Xw() {
   const e = Je(), t = e.activePanel === Hl.id;
   if (!Ta(t)) return null;
@@ -9134,7 +9134,7 @@ function Qv() {
   const n = zv(t), r = q(() => Zv(t, n), [t, n]);
   return pt(r), null;
 }
-const e0 = { id: "ink", title: "画笔", Component: Qv }, t0 = fn(() => import("./ReaderMarkdownPanel-BGdujFwG.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), tu = { id: "markdown", label: "Markdown", short: "MD", Icon: jd, needsJob: !0 };
+const e0 = { id: "ink", title: "画笔", Component: Qv }, t0 = fn(() => import("./ReaderMarkdownPanel-BKpSbcps.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), tu = { id: "markdown", label: "Markdown", short: "MD", Icon: jd, needsJob: !0 };
 function n0() {
   const e = Je(), t = e.activePanel === tu.id;
   if (!Ta(t)) return null;
@@ -9444,7 +9444,7 @@ function E0(e) {
     o.current += 1;
   }, []), q(() => ({ marks: n, show: s, clear: a }), [n, s, a]);
 }
-const x0 = fn(() => import("./QuizCard-DSqgOoD9.js")), M0 = fn(() => import("./QuizReview-CK0DceKp.js")), R0 = "(max-width: 899px)";
+const x0 = fn(() => import("./QuizCard-CWU5m2JX.js")), M0 = fn(() => import("./QuizReview-Yf0_X4yl.js")), R0 = "(max-width: 899px)";
 function P0() {
   try {
     const e = Ge();
@@ -9744,7 +9744,7 @@ function z0(e, t, { put: n, teachBlocked: r }) {
 const H0 = () => {
   var e;
   return ((e = globalThis.matchMedia) == null ? void 0 : e.call(globalThis, "(max-width: 899px)").matches) ?? !1;
-}, U0 = fn(() => import("./ReaderWhiteboardPanel-DkobKgXO.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), zo = { id: "whiteboard", label: "白板", short: "白板", Icon: xc, needsJob: !1 };
+}, U0 = fn(() => import("./ReaderWhiteboardPanel-Ck8tfI4A.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), zo = { id: "whiteboard", label: "白板", short: "白板", Icon: xc, needsJob: !1 };
 function j0() {
   const e = Je(), t = e.activePanel === zo.id, n = Ta(t), { resetKey: r, regions: o, metadata: a, hoveredItemId: s, pdfDocuments: i, translatedPane: c, openPanel: l } = e, u = q(() => A0(), [r]), d = q(() => {
     try {
@@ -13605,7 +13605,7 @@ function fT({ from: e, start: t, pages: n, chapters: r, bookmarkScope: o, onDone
     ] })
   ] });
 }
-const hT = 16, mT = 60, pT = 2, gT = 32, Vi = 12;
+const hT = 16, mT = 40, pT = 2, gT = 32, Vi = 12;
 function yT(e, t) {
   const n = rT(e.map(({ title: s }) => s)), r = e.findIndex(({ id: s }) => s === t), o = e.length > hT, a = Math.ceil(e.length / mT);
   return e.flatMap((s, i) => {
@@ -13668,7 +13668,7 @@ function wT({ chapters: e, current: t, page: n, tucked: r = !1, onJump: o }) {
         g.key !== "Escape" || !u || (g.stopPropagation(), d(null));
       },
       children: [
-        /* @__PURE__ */ h("div", { className: "reader-chapter-column", children: l.map(({ chapter: g, mark: p, name: k, thin: y, current: b }) => /* @__PURE__ */ L(
+        /* @__PURE__ */ h("div", { className: "reader-chapter-column", "data-dense": l.some(({ thin: g }) => g) ? "true" : void 0, children: l.map(({ chapter: g, mark: p, name: k, thin: y, current: b }) => /* @__PURE__ */ L(
           G,
           {
             className: "reader-chapter-tab",
@@ -16283,7 +16283,7 @@ function Ux({ book: e }) {
       things: C.desk.spots().map(({ x: fe, y: ke, w: Ie, h: Me }) => ({ left: fe - Ie / 2, right: fe + Ie / 2, top: ke - Me / 2, bottom: ke + Me / 2 }))
     }), ie = () => C == null ? void 0 : C.setBackground(getComputedStyle(H).backgroundColor), se = new MutationObserver(ie);
     (async () => {
-      const [{ BookStage: fe }, ke] = await Promise.all([import("./book-stage-BYl-jFk8.js"), Hx(n, t)]);
+      const [{ BookStage: fe }, ke] = await Promise.all([import("./book-stage-D9am7iMc.js"), Hx(n, t)]);
       if (Y) return;
       C = B.current = new fe({
         canvas: H,
@@ -16945,4 +16945,4 @@ export {
   Jy as y,
   Qy as z
 };
-//# sourceMappingURL=ReaderApp-dIuWuCRm.js.map
+//# sourceMappingURL=ReaderApp-Dj9ozNKr.js.map
