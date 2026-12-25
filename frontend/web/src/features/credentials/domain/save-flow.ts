@@ -38,7 +38,7 @@ type SaveFlowViewPort = {
   setDeepSeekValidationMessage: (message?: string, tone?: string) => void;
   setDialogStatus: (message?: string, tone?: string) => void;
   closeDialog: () => void;
-  /** 「API 服务」里现在选的是「RetainPDF 订阅」。测试里的假视图可以不给。 */
+  /** 接口设置里现在选的是「RetainPDF 订阅」。测试里的假视图可以不给。 */
   subscriptionSelected?: () => boolean;
 };
 

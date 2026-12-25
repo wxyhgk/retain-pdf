@@ -1,4 +1,4 @@
-// 「API 服务」选了「RetainPDF 订阅」时，翻译卡片里代替地址、Key、模型的那一块：
+// 接口设置顶上选了「RetainPDF 订阅」时，那张卡里的一块（AccessCard）：
 // 没激活填邀请码；激活了写档位、到期、剩余页额度，能解绑。激活成功就顺手存成走订阅，不用再点一次保存。
 //
 // 邀请码只在这个输入框和那一次请求里，交出去就清空，不记到本机。
@@ -26,7 +26,7 @@ export function SubscriptionPanel() {
     return <p className="credential-subscription-note" role="status">正在读取订阅…</p>;
   }
   if (!view?.available) {
-    return <p className="credential-subscription-note" role="note">这个版本没有接上订阅服务，请换成别的 API 服务。</p>;
+    return <p className="credential-subscription-note" role="note">这个版本没有接上订阅服务，请换成自己的 Key。</p>;
   }
 
   if (needsInvite(view)) {
