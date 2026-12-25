@@ -24,8 +24,8 @@
 | `updateReaderNote` | 没有 | 可以带 `important`，给了才改 |
 | 标高亮 | 没有接口 | `PATCH /documents/:document_id/highlights/:highlight_id`，请求 `{"important": true}`，返回改后的那条高亮 |
 
-接的时候在 `reader-highlights.v1` 契约两份里给新端点加 `client_name: "updateReaderHighlight"`，重新生成客户端，一起合；登记表里这条的
-`by(none)` 改成 `by(web)` 由后端改，说一声就行。
+前端已接（2026-12-26，`feat/reader-important`，见 [重点](../../ops/planning/reader-redesign/20261226-重点.md)）：契约加了 `client_name: "updateReaderHighlight"`，
+登记表里这条也改成了 `by(web)`。
 
 ## 桌面安装包带上订阅中转地址（fix/title-hint-resume）
 
@@ -2600,4 +2600,4 @@ PaddleOCR 返回 `max_file_bytes = 104857600`（100MB）和 `limits.chunked_uplo
 - **译文版本列表**：`TranslationVersionView.origin` 多一种 `study`，名字后端给好了（「学习版 · 六级起」）。`has_newer` 不会因为学习版变成 true。
 - **点词看意思**：`reader/regions` 的块多 `study_words`，`range` 是在这一块译文里的 UTF-16 起止，`zh` 是原来的中文。英文后面不带中文，点了才显示。
 - **送回来**：每点一次送一条 `clicks`（`click_id` 自己生成）；页面真的停下来看过，才把这页的词送 `seen`，一批一批送，失败整批重发。
-- `client_name` 已经在契约两份里加上（`createStudyVersion`、`recordStudyWords`）。登记表里这两条的 `by(none)` 等后端改成 `by(web)`；取汇总、取点击明细的两个前端还没用。
+- `client_name` 已经在契约两份里加上（`createStudyVersion`、`recordStudyWords`）。登记表里这两条也是 `by(web)` 了；取汇总、取点击明细的两个前端还没用。
