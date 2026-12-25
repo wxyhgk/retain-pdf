@@ -63,7 +63,7 @@ pub(super) fn open_for_input<'a>(
     let spec = ResolvedJobSpec::from_input(input.clone());
     let pages = count_pages(db, &spec)?;
     let mode = order_mode(&spec.workflow, &spec.translation.engine);
-    let order = open_subscription_order(data_root, mode, pages, "")?;
+    let order = open_subscription_order(db, data_root, mode, pages, "")?;
     apply_order(&mut input.translation, &mut input.ocr, &order);
     let settle = match mode {
         SubscriptionOrderMode::Ocr => SubscriptionSettleRule::Usage,
@@ -94,7 +94,7 @@ pub(super) fn open_for_relaunch<'a>(db: &Db, data_root: &'a Path, job: &mut JobS
     }
     let pages = count_pages(db, &job.request_payload)?;
     let mode = order_mode(job.requested_workflow(), job.translation_engine());
-    let order = open_subscription_order(data_root, mode, pages, &job.job_id)?;
+    let order = open_subscription_order(db, data_root, mode, pages, &job.job_id)?;
     super::ocr_credentials::swap_in_subscription_order(job, &order);
     Ok(Some(PendingOrder { data_root, order: Some(order), settle: SubscriptionSettleRule::Usage }))
 }

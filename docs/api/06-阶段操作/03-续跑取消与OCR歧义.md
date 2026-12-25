@@ -69,6 +69,8 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
   [原地重跑](02-retry-stage.md#原地重跑旧-pdf-怎么处理)。
 - 只有可复用的 OCR 产物（`normalized_document_json` + `source_pdf`）：建一个新的 `book` 恢复任务；失败 / 取消的源任务有翻译检查点时，
   新任务带着一份拷贝，翻译输入的指纹对得上才复用。
+- 翻译、渲染做到一半取消的任务，OCR 结果留着，可以这样续跑。2026-12-25 以前有时会丢掉这份记录、回 `artifacts_missing`；
+  那时取消的任务，OCR 子任务是成功的就从它补回来，同样能续跑。OCR 自己没做完就取消的不能续跑，要重新提交。
 
 被拒（都是 409）：
 

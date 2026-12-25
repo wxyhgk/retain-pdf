@@ -10,20 +10,28 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use chrono::Utc;
+use chrono::{DateTime, TimeDelta, Utc};
 use retainpdf_api_base::error::AppError;
 use retainpdf_core::models::domain::JobStatusKind;
 use retainpdf_data::db::Db;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use super::relay::{RelayClient, RelayError};
-use super::store::load_device;
+use super::store::{load_device, StoredDevice};
 use crate::credentials::{create_owned_credential, delete_owned_credentials, MANAGED_BY_SUBSCRIPTION_ORDER};
 
 const OWNER: &str = MANAGED_BY_SUBSCRIPTION_ORDER;
 const RECORD_SCHEMA: &str = "retainpdf_subscription_order_v1";
 /// 后台多久看一遍还开着的单。
 const SETTLE_INTERVAL: Duration = Duration::from_secs(20);
+/// 开单时补结一遍最多等多久。
+const SETTLE_BEFORE_OPEN: Duration = Duration::from_secs(10);
+/// 开着的单中转 24 小时后按用量自己收（`backend/relay` 的 `ORDER_TTL_HOURS`）。
+const RELAY_ORDER_TTL: TimeDelta = TimeDelta::hours(24);
+const REFUSED_RETRY_AFTER: TimeDelta = TimeDelta::minutes(10);
+/// 一次只结一遍：后台那遍和开单时补的那遍会改同一份记录。
+static SETTLING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const TRANSLATION_CREDENTIAL_KIND: &str = "translation_api_key";
 const OCR_CREDENTIAL_KIND: &str = "ocr_provider_token";
 
@@ -83,6 +91,30 @@ struct OrderRecord {
     pages: i64,
     credential_refs: Vec<String>,
     opened_at: String,
+    /// 中转不认本机的令牌（设备被解绑）时记下，等重新激活。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    refused: Option<Refusal>,
+}
+
+/// 中转不认的是哪个令牌（只存哈希）、什么时候。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Refusal {
+    token_sha256: String,
+    at: DateTime<Utc>,
+}
+
+impl OrderRecord {
+    /// 上次不认的还是现在这个令牌，而且没过多久：先不去问（账号停用又恢复的话令牌还能用，所以隔一会儿再问一次）。
+    fn refused_lately(&self, device: &StoredDevice) -> bool {
+        self.refused.as_ref().is_some_and(|refused| {
+            refused.token_sha256 == token_sha256(device) && Utc::now() - refused.at < REFUSED_RETRY_AFTER
+        })
+    }
+
+    /// 中转自己已经收掉这单了（时间读不出来也当成收了，不然永远留着）。
+    fn expired(&self) -> bool {
+        DateTime::parse_from_rfc3339(&self.opened_at).map_or(true, |opened| Utc::now() - opened.to_utc() > RELAY_ORDER_TTL)
+    }
 }
 
 /// 在单独的线程里跑一段异步代码等它完（建任务的代码是同步的，可能在异步运行时的线程上，也可能在阻塞线程上）。
@@ -104,7 +136,10 @@ where
 
 /// 开单（预扣页额度），把凭证存进本机凭据库。没激活 409 `subscription_not_activated`；额度不够 402 `insufficient_credits`；
 /// 同时开着的单太多 409 `too_many_open_orders`；中转连不上 502。
+///
+/// 任务跑完到后台结单最多隔 [`SETTLE_INTERVAL`]，这期间单还算开着：中转说太多时马上结一遍再试一次。
 pub fn open_subscription_order(
+    db: &Db,
     data_root: &Path,
     mode: SubscriptionOrderMode,
     pages: i64,
@@ -122,8 +157,19 @@ pub fn open_subscription_order(
     let relay_url = device.relay_url.clone();
     let token = device.device_token.clone();
     let job_ref = job_ref.to_string();
-    let opened = block_on(async move { RelayClient::new(&relay_url).open_order(&token, mode.as_str(), pages, &job_ref).await })
-        .map_err(order_error)?;
+    let (settle_db, settle_root) = (db.clone(), data_root.to_path_buf());
+    let opened = block_on(async move {
+        let relay = RelayClient::new(&relay_url);
+        match relay.open_order(&token, mode.as_str(), pages, &job_ref).await {
+            Err(RelayError::Api { status: 429, .. }) => {
+                // 等不到就算了（结到一半断开没关系：单在中转那边结掉了的，下一遍看到 409 就忘掉）
+                let _ = tokio::time::timeout(SETTLE_BEFORE_OPEN, settle_subscription_orders(&settle_db, &settle_root)).await;
+                relay.open_order(&token, mode.as_str(), pages, &job_ref).await
+            }
+            result => result,
+        }
+    })
+    .map_err(order_error)?;
     let translation_ref = create_owned_credential(
         data_root,
         TRANSLATION_CREDENTIAL_KIND,
@@ -179,12 +225,17 @@ pub fn record_subscription_order(
         pages: order.pages,
         credential_refs: vec![order.translation_credential_ref.clone(), order.ocr_credential_ref.clone()],
         opened_at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        refused: None,
     };
+    write_record(data_root, &record)
+}
+
+fn write_record(data_root: &Path, record: &OrderRecord) -> Result<(), AppError> {
     let dir = orders_dir(data_root);
     let failed = |_| AppError::internal("cannot record the subscription order");
     std::fs::create_dir_all(&dir).map_err(failed)?;
-    let text = serde_json::to_vec_pretty(&record).map_err(|_| AppError::internal("cannot record the subscription order"))?;
-    let path = record_path(data_root, &order.order_id)?;
+    let text = serde_json::to_vec_pretty(record).map_err(|_| AppError::internal("cannot record the subscription order"))?;
+    let path = record_path(data_root, &record.order_id)?;
     let temp = path.with_extension("json.tmp");
     std::fs::write(&temp, text).map_err(failed)?;
     std::fs::rename(&temp, &path).map_err(failed)
@@ -232,8 +283,10 @@ fn decide(db: &Db, record: &OrderRecord) -> Option<Option<i64>> {
 }
 
 /// 看一遍本机还开着的单：任务进了终态就去中转结算（成功按页）或取消（失败、取消、任务没了，中转按用量折算），
-/// 结完删掉记录和凭证。中转连不上的下次再试。返回这次结了几单。
+/// 结完删掉记录和凭证。中转连不上的下次再试。本机解绑了、设备被后台解绑了的留着，重新激活后接着结（单按账号认，
+/// 不按设备）；过了 24 小时中转已经自己收了，就删掉。返回这次结了几单。
 pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
+    let _settling = SETTLING.lock().await;
     let Ok(entries) = std::fs::read_dir(orders_dir(data_root)) else { return 0 };
     let mut closed = 0;
     for entry in entries.flatten() {
@@ -247,14 +300,17 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
         };
         let Some(decision) = decide(db, &record) else { continue };
         let device = match load_device(data_root) {
-            Ok(Some(device)) => device,
-            // 本机解绑了：结不了，中转 24 小时后按用量自己收；记录和凭证清掉
-            Ok(None) => {
-                forget(data_root, &path, &record);
+            Ok(Some(device)) if device.relay_url == record.relay_url => device,
+            // 没激活，或激活到别的中转去了（令牌不发给原来那个）
+            Ok(_) => {
+                wait_for_activation(data_root, &path, record, None);
                 continue;
             }
             Err(_) => continue,
         };
+        if record.refused_lately(&device) {
+            continue;
+        }
         match RelayClient::new(&record.relay_url).close_order(&device.device_token, &record.order_id, decision).await {
             Ok((charged, refunded)) => {
                 tracing::info!(
@@ -269,8 +325,12 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
             Err(RelayError::Api { status: 401, .. }) if token_changed(data_root, &device.device_token) => {
                 tracing::info!("subscription token changed while closing order {}; retrying later", record.order_id);
             }
-            // 中转说这单已经不开着了（超时被收、后台处理过）、或这台设备被解绑了：不用再结
-            Err(RelayError::Api { status: 404 | 409 | 401, code, .. }) => {
+            Err(RelayError::Api { status: 401, .. }) => {
+                tracing::warn!("subscription order {} cannot be closed: this device is no longer bound", record.order_id);
+                wait_for_activation(data_root, &path, record, Some(&device));
+            }
+            // 中转说这单已经不开着了（超时被收、后台处理过）、或不是现在这个账号的：不用再结
+            Err(RelayError::Api { status: 404 | 409, code, .. }) => {
                 tracing::warn!("subscription order {} not closable ({code}); forgetting it", record.order_id);
                 forget(data_root, &path, &record);
             }
@@ -280,6 +340,10 @@ pub async fn settle_subscription_orders(db: &Db, data_root: &Path) -> usize {
         }
     }
     closed
+}
+
+fn token_sha256(device: &StoredDevice) -> String {
+    Sha256::digest(device.device_token.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// 本机现在存着的设备令牌已经不是 `used` 了（读不出来也当成换过，留着下一遍再看）。
@@ -295,6 +359,27 @@ pub fn spawn_subscription_settler(db: Db, data_root: PathBuf) {
             tokio::time::sleep(SETTLE_INTERVAL).await;
         }
     });
+}
+
+/// 现在结不了，等重新激活：任务已经结束，凭证先从凭据库删掉，记录留着；过期的不留。
+fn wait_for_activation(data_root: &Path, path: &Path, mut record: OrderRecord, refused_by: Option<&StoredDevice>) {
+    if record.expired() {
+        return forget(data_root, path, &record);
+    }
+    if !record.credential_refs.is_empty() {
+        match delete_owned_credentials(data_root, &record.credential_refs, OWNER) {
+            Ok(_) => record.credential_refs.clear(),
+            Err(error) => tracing::warn!("cannot remove credentials of order {}: {error}", record.order_id),
+        }
+    } else if refused_by.is_none() {
+        return; // 没有要改的，别每 20 秒重写一遍
+    }
+    if let Some(device) = refused_by {
+        record.refused = Some(Refusal { token_sha256: token_sha256(device), at: Utc::now() });
+    }
+    if let Err(error) = write_record(data_root, &record) {
+        tracing::warn!("cannot update the record of order {}: {error}", record.order_id);
+    }
 }
 
 fn forget(data_root: &Path, path: &Path, record: &OrderRecord) {

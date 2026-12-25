@@ -87,7 +87,11 @@ pub(super) fn apply_process_completion(
             job.status = JobStatusKind::Canceled;
             job.stage = Some("canceled".to_string());
             job.stage_detail = Some("任务已取消".to_string());
-            clear_canceled_runtime_artifacts(job);
+            // 取消的是 OCR 自己（只做 OCR 的任务、OCR 子任务）才清规范化文档。翻译、渲染做到一半取消时 OCR 早就做完了，
+            // 清掉的话「继续」就找不到能接着用的 OCR 结果（2026-12-25）。
+            if matches!(job.workflow, WorkflowKind::Ocr) {
+                clear_canceled_runtime_artifacts(job);
+            }
             clear_job_failure(job);
         }
         ProcessCompletionKind::Succeeded => {

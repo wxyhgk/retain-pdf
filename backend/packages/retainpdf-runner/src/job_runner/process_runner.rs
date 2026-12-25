@@ -93,7 +93,7 @@ pub(super) mod tests {
     use crate::db::Db;
     use crate::job_events::persist_runtime_job_with_resources;
     use crate::job_runner::test_support::runtime_job;
-    use crate::models::domain::{now_iso, JobFailureInfo, JobSnapshot, JobStatusKind};
+    use crate::models::domain::{now_iso, JobFailureInfo, JobSnapshot, JobStatusKind, WorkflowKind};
     use crate::models::request::CreateJobInput;
     use crate::ocr_provider::{provider_token_env_name, OcrProviderKind};
     use std::time::Duration;
@@ -642,26 +642,29 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn apply_process_completion_marks_cancel_and_clears_runtime_artifacts() {
-        let mut job = runtime_job();
-        job.artifacts = Some(JobArtifacts {
-            normalized_document_json: Some("/tmp/doc.json".to_string()),
-            normalization_report_json: Some("/tmp/doc.report.json".to_string()),
-            schema_version: Some("document.v1".to_string()),
-            ..JobArtifacts::default()
-        });
-        apply_process_completion(
-            &mut job,
-            ProcessCompletionKind::Canceled,
-            "",
-            ProcessStageKind::Final,
-        );
-        assert_eq!(job.status, JobStatusKind::Canceled);
-        assert_eq!(job.stage.as_deref(), Some("canceled"));
-        let artifacts = job.artifacts.as_ref().unwrap();
-        assert!(artifacts.normalized_document_json.is_none());
-        assert!(artifacts.normalization_report_json.is_none());
-        assert!(artifacts.schema_version.is_none());
+    fn canceling_ocr_clears_its_document_but_canceling_translation_keeps_the_finished_ocr() {
+        for (workflow, stage_kind, kept) in [
+            (WorkflowKind::Ocr, ProcessStageKind::Final, false),
+            (WorkflowKind::Book, ProcessStageKind::Intermediate, true),
+            (WorkflowKind::Book, ProcessStageKind::Final, true),
+            (WorkflowKind::Translate, ProcessStageKind::Final, true),
+        ] {
+            let mut job = runtime_job();
+            job.workflow = workflow;
+            job.artifacts = Some(JobArtifacts {
+                normalized_document_json: Some("/tmp/doc.json".to_string()),
+                normalization_report_json: Some("/tmp/doc.report.json".to_string()),
+                schema_version: Some("document.v1".to_string()),
+                ..JobArtifacts::default()
+            });
+            apply_process_completion(&mut job, ProcessCompletionKind::Canceled, "", stage_kind);
+            assert_eq!(job.status, JobStatusKind::Canceled);
+            assert_eq!(job.stage.as_deref(), Some("canceled"));
+            let artifacts = job.artifacts.as_ref().unwrap();
+            assert_eq!(artifacts.normalized_document_json.is_some(), kept);
+            assert_eq!(artifacts.normalization_report_json.is_some(), kept);
+            assert_eq!(artifacts.schema_version.is_some(), kept);
+        }
     }
 
     #[tokio::test]

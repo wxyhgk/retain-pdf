@@ -39,7 +39,7 @@ fn build_job_diagnostics_view(
     ocr_ambiguity: Option<OcrAmbiguityView>,
 ) -> JobDiagnosticsView {
     let failure = resolved_failure(job);
-    let resume_plan = build_resume_plan_view(job, data_root);
+    let resume_plan = build_resume_plan_view(db, job, data_root);
     let render_diagnostics = load_render_diagnostics(job, data_root);
     let translation_request_recovery =
         load_translation_request_recovery_with_db(db, job, data_root);
