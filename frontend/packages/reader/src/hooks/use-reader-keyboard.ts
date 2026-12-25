@@ -20,6 +20,8 @@ export type ReaderKeyboardApi = {
   currentPage: number;
   numPages: number;
   goToPage: (page: number) => void;
+  /** 「书本」开着：缩放键放大的是书。 */
+  zoomBook?: { current: { zoomBy: (dir: 1 | -1) => void; zoomReset: () => void } | null };
   /** 「深色文档」开关（D）；不给就不拦这个键。 */
   toggleDocDark?: () => void;
   /** 眼前按几页一行排：双页时翻页键一次走一行。 */
@@ -83,6 +85,7 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
     toggleDocDark,
     spread = "off",
     toggleSpread,
+    zoomBook,
     enabled = true,
   } = api;
 
@@ -135,6 +138,11 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
       }
 
       event.preventDefault();
+      if (zoomBook && binding.action.startsWith("zoom-")) {
+        if (binding.action === "zoom-reset") zoomBook.current?.zoomReset();
+        else zoomBook.current?.zoomBy(binding.action === "zoom-in" ? 1 : -1);
+        return;
+      }
       switch (binding.action) {
         case "zoom-in":
           onZoomChange(stepReaderZoom(userZoom, 1));
@@ -175,5 +183,6 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
     toggleDocDark,
     spread,
     toggleSpread,
+    zoomBook,
   ]);
 }

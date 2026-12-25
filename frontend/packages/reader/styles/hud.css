@@ -83,8 +83,10 @@
   }
 }
 
-/* 再窄（手机竖着）一行放不下：快捷键说明的 ? 收掉（按 ? 键照样打开；触屏上本来也用不着快捷键）。 */
-@container reader-stage (max-width: 420px) {
+/* 再窄（手机竖着）一行放不下：快捷键说明的 ? 收掉（按 ? 键照样打开；触屏上本来也用不着快捷键）；
+ * 双页也收掉（这么窄本来就照单页排，点了没变化），一次看一页的「书本」留着。 */
+@container reader-stage (max-width: 460px) {
+  .reader-bottombar .reader-react-hud-spread,
   .reader-bottombar .reader-react-hud-help {
     display: none;
   }
@@ -192,7 +194,8 @@
 }
 
 .reader-react-hud-doc-dark[aria-pressed="true"],
-.reader-react-hud-spread[aria-pressed="true"] {
+.reader-react-hud-spread[aria-pressed="true"],
+.reader-react-hud-book[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 

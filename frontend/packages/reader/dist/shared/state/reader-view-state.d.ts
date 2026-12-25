@@ -14,11 +14,13 @@ export type ReaderViewState = {
     mode?: StoredReaderMode;
     /** 双页阅读（只在原文 / 译文里起作用）；没有当关。 */
     spread?: ReaderSpread;
+    /** 「书本」开着（只在原文 / 译文里起作用）。 */
+    book?: boolean;
     splitLayout?: StoredReaderSplitLayout | null;
     assistantPanel?: ReaderAssistantPanel | null;
     updatedAt: number;
 };
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "splitLayout" | "assistantPanel">>;
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 export declare function readerViewStateScope({ documentId, jobId, }: {
     documentId?: unknown;

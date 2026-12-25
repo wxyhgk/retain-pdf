@@ -7,7 +7,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { BookOpen, Contrast, Minus, Plus } from "lucide-react";
+import { BookOpen, Columns2, Contrast, Minus, Plus } from "lucide-react";
 import { BAR_ICON } from "./bar-icon.js";
 import {
   readerViewportWidth,
@@ -46,7 +46,11 @@ export type ReaderZoomHudProps = {
   toolsSlot?: ReactNode;
   /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
   spread?: ReaderHudSpread | null;
+  /** 「书本」开关；开着时缩放按书算（100% 是整本刚好放下）。 */
+  book?: ReaderHudBook | null;
 };
+
+export type ReaderHudBook = { on: boolean; available: boolean; zoom: number; onToggle: () => void; onZoom: (dir: 1 | -1) => void; onZoomReset: () => void };
 
 export type ReaderHudSpread = { on: boolean; fits: boolean; available: boolean; onToggle: () => void };
 
@@ -66,12 +70,13 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
   const numPages = props.numPages ?? hud?.numPages ?? 0;
   const onGoToPage = props.onGoToPage ?? ctx?.goToPage;
   // zoom 本身就是「占阅读区全宽的比例」：0.5→50%，1→100%
-  const percent = zoomToDisplayPercent(userZoom);
-  const canZoomOut = userZoom > READER_ZOOM_MIN + 0.001;
-  const canZoomIn = userZoom < READER_ZOOM_MAX - 0.001;
+  const book = props.book?.on ? props.book : null;
+  const percent = book ? Math.round(book.zoom * 100) : zoomToDisplayPercent(userZoom);
+  const canZoomOut = book ? book.zoom > 0.86 : userZoom > READER_ZOOM_MIN + 0.001;
+  const canZoomIn = book ? book.zoom < 3.99 : userZoom < READER_ZOOM_MAX - 0.001;
   const resetZoom = defaultZoomForMode(mode, readerViewportWidth());
   // 窄屏单栏的默认是铺满（见 reader-zoom.ts 的 READER_NARROW_VIEWPORT_PX）。
-  const resetLabel = resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
+  const resetLabel = book ? "恢复整本刚好放下" : resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(`${currentPage}`);
@@ -156,16 +161,28 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
         )}
       </div>
       {props.searchSlot ? <div className="reader-react-hud-group" aria-label="搜索">{props.searchSlot}</div> : null}
-      {ctx?.toggleDocDark || props.spread ? (
+      {ctx?.toggleDocDark || props.spread || props.book ? (
         <div className="reader-react-hud-group" aria-label="显示">
           {props.spread ? (
             <Button
               className="reader-react-hud-btn reader-react-hud-spread"
-              aria-pressed={props.spread.on && props.spread.available ? "true" : "false"}
+              aria-pressed={props.spread.on && props.spread.available && !book ? "true" : "false"}
               aria-label="双页"
-              title={spreadTitle(props.spread)}
+              title={book ? "双页：换回上下滚，一行放两页（S）" : spreadTitle(props.spread)}
               disabled={!props.spread.available}
               onClick={props.spread.onToggle}
+            >
+              <Columns2 {...BAR_ICON} aria-hidden />
+            </Button>
+          ) : null}
+          {props.book ? (
+            <Button
+              className="reader-react-hud-btn reader-react-hud-book"
+              aria-pressed={book ? "true" : "false"}
+              aria-label="书本"
+              title={props.book.available ? (book ? "书本：开着，再点一下换回上下滚" : "书本：摊开的书，抓着页角翻") : "书本：对照已经是两栏，切到原文或译文再用"}
+              disabled={!props.book.available}
+              onClick={props.book.onToggle}
             >
               <BookOpen {...BAR_ICON} aria-hidden />
             </Button>
@@ -175,7 +192,8 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
             className="reader-react-hud-btn reader-react-hud-doc-dark"
             aria-pressed={ctx.docDark ? "true" : "false"}
             aria-label={ctx.docDark ? "深色文档：开（书页黑底白字），点一下换回白底" : "深色文档：关，点一下书页换成黑底白字"}
-            title={ctx.docDark ? "换回白底黑字（D）" : "深色文档：书页黑底白字（D）"}
+            title={book ? "深色文档：书本里还不能用" : ctx.docDark ? "换回白底黑字（D）" : "深色文档：书页黑底白字（D）"}
+            disabled={Boolean(book)}
             onClick={ctx.toggleDocDark}
           >
             <Contrast {...BAR_ICON} aria-hidden />
@@ -189,7 +207,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
           className="reader-react-hud-btn"
           aria-label="缩小"
           disabled={!canZoomOut}
-          onClick={() => onZoomChange(stepReaderZoom(userZoom, -1))}
+          onClick={() => (book ? book.onZoom(-1) : onZoomChange(stepReaderZoom(userZoom, -1)))}
         >
           <Minus {...BAR_ICON} aria-hidden />
         </button>
@@ -198,7 +216,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
           className="reader-react-hud-btn reader-react-hud-zoom-label"
           aria-label={`${percent}%，点击${resetLabel}`}
           title={resetLabel}
-          onClick={() => onZoomChange(resetZoom)}
+          onClick={() => (book ? book.onZoomReset() : onZoomChange(resetZoom))}
         >
           {percent}%
         </button>
@@ -207,7 +225,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
           className="reader-react-hud-btn"
           aria-label="放大"
           disabled={!canZoomIn}
-          onClick={() => onZoomChange(stepReaderZoom(userZoom, 1))}
+          onClick={() => (book ? book.onZoom(1) : onZoomChange(stepReaderZoom(userZoom, 1)))}
         >
           <Plus {...BAR_ICON} aria-hidden />
         </button>

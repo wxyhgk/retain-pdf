@@ -1,0 +1,108 @@
+// 「书本」开关和它与阅读页的对接：按书记住开没开；书盖在书页区上，底下照旧是上下滚的书页（留着读到的位置）。
+// 两边的页码这样对上：书一翻就报页码（底栏马上变），停下来再让底下滚到同一页；底下自己变了页（引用、目录……跳过去）书跟着翻。
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
+import { loadReaderViewState, saveReaderViewState } from "../shared/state/reader-view-state.js";
+import { spreadRowOf } from "../shared/state/reader-spread.js";
+
+/** 书停下这么久才让底下跟着滚。 */
+const SYNC_DOWN_MS = 350;
+/** 底下的页码停这么久才算真的换了页（平滑滚动一路会报中间的页）。 */
+const SYNC_UP_MS = 300;
+/** 刚让底下滚过，这段时间里它报的页码不算（最后一页滚不到顶，报的会是前一页）。 */
+const SETTLE_MS = 1200;
+
+export type ReaderBookHandle = {
+  goToPage: (page: number) => void;
+  turn: (dir: 1 | -1) => void;
+  zoomBy: (dir: 1 | -1) => void;
+  zoomReset: () => void;
+};
+
+type ReaderBookOptions = {
+  persistenceKey: string;
+  /** 只在原文、译文里能用（对照是两栏）。 */
+  available: boolean;
+  pane: "source" | "translated";
+  documents: { source: RegionPdfDocument | null; translated: RegionPdfDocument | null };
+  /** 译文栏是用 HTML 画的时候没有现成的译文 PDF，开了书再读。 */
+  loadTranslatedPdf: () => Promise<RegionPdfDocument | null>;
+  currentPage: number;
+  goToPage: (page: number) => void;
+  handle: { current: ReaderBookHandle | null };
+};
+
+export function useReaderBook({ persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions) {
+  const [wanted, setWanted] = useState(() => loadReaderViewState(persistenceKey)?.book === true);
+  useEffect(() => setWanted(loadReaderViewState(persistenceKey)?.book === true), [persistenceKey]);
+  const on = wanted && available;
+
+  const [page, setPage] = useState(currentPage);
+  const [zoom, setZoom] = useState(1);
+  const below = useRef({ page: currentPage, goToPage, syncedAt: 0 });
+  below.current.page = currentPage;
+  below.current.goToPage = goToPage;
+  const downTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const setOn = useCallback((next: boolean) => {
+    if (next) {
+      setPage(below.current.page);
+      setZoom(1);
+    } else if (downTimer.current) {
+      // 刚翻完就关：底下还没跟上，马上滚过去。
+      clearTimeout(downTimer.current);
+      downTimer.current = undefined;
+      setPage((at) => {
+        queueMicrotask(() => below.current.goToPage(at));
+        return at;
+      });
+    }
+    saveReaderViewState(persistenceKey, { book: next });
+    setWanted(next);
+  }, [persistenceKey]);
+  const toggle = useCallback(() => setOn(!wanted), [setOn, wanted]);
+
+  /** 书翻到了哪一页。 */
+  const onPage = useCallback((next: number) => {
+    setPage(next);
+    clearTimeout(downTimer.current);
+    downTimer.current = setTimeout(() => {
+      downTimer.current = undefined;
+      if (spreadRowOf(next, "cover") === spreadRowOf(below.current.page, "cover")) return;
+      below.current.syncedAt = performance.now();
+      below.current.goToPage(next);
+    }, SYNC_DOWN_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(downTimer.current), []);
+
+  // 底下换了页：引用、目录、搜索结果这些不经过书的跳转。
+  useEffect(() => {
+    if (!on) return undefined;
+    // 书还没画出来（刚打开页面，底下正在回到上次读到的地方）：等会儿就从这一页摊开。
+    if (!handle.current) setPage(currentPage);
+    const timer = setTimeout(() => {
+      if (downTimer.current || performance.now() - below.current.syncedAt < SETTLE_MS) return;
+      handle.current?.goToPage(currentPage);
+    }, SYNC_UP_MS);
+    return () => clearTimeout(timer);
+  }, [currentPage, on, handle]);
+
+  // 眼前这一栏的 PDF。
+  const own = documents[pane];
+  const [loaded, setLoaded] = useState<RegionPdfDocument | null>(null);
+  useEffect(() => {
+    setLoaded(null);
+    if (!on || own || pane !== "translated") return undefined;
+    let stale = false;
+    void loadTranslatedPdf().then((pdf) => { if (!stale) setLoaded(pdf); });
+    return () => { stale = true; };
+  }, [on, own, pane, loadTranslatedPdf]);
+
+  return useMemo(
+    () => ({ on, pdf: own ?? loaded, page, zoom, handle, setOn, toggle, onPage, onZoom: setZoom }),
+    [on, own, loaded, page, zoom, handle, setOn, toggle, onPage],
+  );
+}
+
+export type ReaderBookState = ReturnType<typeof useReaderBook>;

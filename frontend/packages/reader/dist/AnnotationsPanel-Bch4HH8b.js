@@ -2,7 +2,7 @@ import { jsxs as w, jsx as a } from "react/jsx-runtime";
 import { useState as A, useRef as I, useEffect as $, memo as ae, useMemo as V, useCallback as D } from "react";
 import { Textarea as U, Button as T, Input as ne } from "@retainpdf/ui";
 import { R as oe } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { P as F, i as G, f as re, N as ie, g as se, u as Q, h as le, j as ce, k as W } from "./ReaderApp-BTp36Yeo.js";
+import { P as F, i as G, f as re, N as ie, g as se, u as Q, h as le, j as ce, k as W } from "./ReaderApp-DR19wlcq.js";
 import { MessageSquareText as de, PenLine as ue, Copy as _, Trash2 as me, TextQuote as he, Check as pe, Download as fe } from "lucide-react";
 async function J(t) {
   var c, r;
@@ -291,4 +291,4 @@ function Te({ open: t, onClose: e }) {
 export {
   Ie as ReaderAnnotationsPanel
 };
-//# sourceMappingURL=AnnotationsPanel-Csnd_nhC.js.map
+//# sourceMappingURL=AnnotationsPanel-Bch4HH8b.js.map

@@ -1,0 +1,24 @@
+/* 「书本」（src/book）：盖住上下滚的书页，压在浮着的两条栏、目录、右缘竖条下面（它们 28 起）。 */
+.reader-book {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+.reader-book-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bg, var(--reader-page-bg)); /* 桌面的颜色也从这里取 */
+  touch-action: none;
+}
+
+.reader-book-note {
+  position: absolute;
+  inset: 50% 16px auto;
+  margin: 0;
+  text-align: center;
+  font-size: var(--ui-text-sm, 13px);
+  color: var(--muted);
+  pointer-events: none;
+}

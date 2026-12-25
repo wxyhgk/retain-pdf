@@ -24,12 +24,14 @@ export type ReaderViewState = {
   mode?: StoredReaderMode;
   /** 双页阅读（只在原文 / 译文里起作用）；没有当关。 */
   spread?: ReaderSpread;
+  /** 「书本」开着（只在原文 / 译文里起作用）。 */
+  book?: boolean;
   splitLayout?: StoredReaderSplitLayout | null;
   assistantPanel?: ReaderAssistantPanel | null;
   updatedAt: number;
 };
 
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "splitLayout" | "assistantPanel">>;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
@@ -129,6 +131,7 @@ export function normalizeReaderViewState(value: unknown): ReaderViewState | null
     ...(Number.isFinite(zoom) ? { zoom: Math.max(0.25, Math.min(1, zoom)) } : {}),
     ...(mode !== undefined ? { mode } : {}),
     ...(spread !== undefined ? { spread } : {}),
+    ...(raw.book === true ? { book: true } : {}),
     ...(splitLayout !== undefined ? { splitLayout } : {}),
     ...(assistantPanel !== undefined ? { assistantPanel } : {}),
     updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0,

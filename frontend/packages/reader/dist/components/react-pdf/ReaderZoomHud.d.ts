@@ -22,6 +22,16 @@ export type ReaderZoomHudProps = {
     toolsSlot?: ReactNode;
     /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
     spread?: ReaderHudSpread | null;
+    /** 「书本」开关；开着时缩放按书算（100% 是整本刚好放下）。 */
+    book?: ReaderHudBook | null;
+};
+export type ReaderHudBook = {
+    on: boolean;
+    available: boolean;
+    zoom: number;
+    onToggle: () => void;
+    onZoom: (dir: 1 | -1) => void;
+    onZoomReset: () => void;
 };
 export type ReaderHudSpread = {
     on: boolean;
