@@ -5,15 +5,21 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use axum::body::Body;
+use axum::http::Request;
 use chrono::Utc;
+use retainpdf_data::credentials::resolve_credential;
 use retainpdf_relay::store::{Route, Store};
 use serde_json::{json, Value};
+use tower::util::ServiceExt;
 
 use crate::api_tests::jobs_common::minimal_pdf_bytes;
+use crate::api_tests::jobs_retry::common::{hold_job_drivers, seed_ocr_checkpoint_files, seed_translation_result_files, source_job_with_artifacts};
 use crate::app::{build_jobs_facade_with_launcher, build_state};
 use crate::error::AppError;
+use crate::models::api::RetryStageRequest;
 use crate::models::request::CreateJobInput;
-use crate::models::{now_iso, JobStatusKind, UploadRecord};
+use crate::models::{now_iso, JobArtifacts, JobStatusKind, UploadRecord};
 use crate::services::jobs::JobRuntimeLauncher;
 use crate::services::providers::{activate_subscription, deactivate_subscription, settle_subscription_orders, ActivateSubscriptionInput};
 use crate::test_support::config::TestDirs;
@@ -105,6 +111,68 @@ impl Fixture {
         .await
         .unwrap()
     }
+
+    /// 一个翻译完、单也结掉了的订阅任务（凭证已从凭据库删掉）。
+    async fn translated_subscription_job(&self, upload_id: &str) -> String {
+        let job_id = self.submit(subscription_book(upload_id, "legacy")).await.expect("subscription job");
+        let mut job = self.state.db.get_job(&job_id).unwrap();
+        job.artifacts = source_job_with_artifacts(&job_id, translated_artifacts(&job_id)).artifacts;
+        job.status = JobStatusKind::Failed;
+        seed_translation_result_files(&self.state, &job);
+        self.state.db.save_job(&job).unwrap();
+        assert_eq!(settle_subscription_orders(&self.state.db, self.data_root()).await, 1);
+        job_id
+    }
+
+    /// 用自己的 key 跑、OCR 做完翻译没做的任务，OCR 有前 `pages` 页。
+    fn seed_own_key_ocr(&self, job_id: &str, upload_id: &str, pages: u32) {
+        let mut job = source_job_with_artifacts(job_id, translated_artifacts(job_id));
+        job.status = JobStatusKind::Failed;
+        job.request_payload.source.upload_id = upload_id.to_string();
+        job.upload_id = Some(upload_id.to_string());
+        let artifacts = job.artifacts.as_mut().unwrap();
+        artifacts.translations_dir = None;
+        artifacts.ocr_page_numbers = (1..=pages).collect();
+        seed_ocr_checkpoint_files(&self.state, &job);
+        self.state.db.save_job(&job).unwrap();
+        self.state.db.link_job_to_document(job_id, upload_id).unwrap();
+    }
+
+    async fn post(&self, uri: &str, body: Value) -> (u16, String) {
+        let request = Request::post(uri)
+            .header("X-API-Key", "test-key")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let response = crate::app::build_app(self.state.clone()).oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+        (parts.status.as_u16(), String::from_utf8_lossy(&body).into_owned())
+    }
+
+    async fn retry(&self, source: &str, stage: &str, translation: Value) -> Result<String, AppError> {
+        let (state, source) = (self.state.clone(), source.to_string());
+        let request: RetryStageRequest =
+            serde_json::from_value(json!({"stage": stage, "overrides": {"translation": translation}})).unwrap();
+        tokio::task::spawn_blocking(move || {
+            let jobs = build_jobs_facade_with_launcher(&state, JobRuntimeLauncher::new(Arc::new(|_| {})));
+            jobs.retry_stage_submission(BASE_URL, &source, request).map(|view| view.job_id)
+        })
+        .await
+        .unwrap()
+    }
+}
+
+/// OCR 和译文都在的任务的产物登记（10 页）。
+fn translated_artifacts(job_id: &str) -> JobArtifacts {
+    JobArtifacts {
+        job_root: Some(format!("jobs/{job_id}")),
+        source_pdf: Some(format!("jobs/{job_id}/source/input.pdf")),
+        normalized_document_json: Some(format!("jobs/{job_id}/ocr/document.v1.json")),
+        translations_dir: Some(format!("jobs/{job_id}/translated")),
+        ocr_page_numbers: (1..=10).collect(),
+        ..JobArtifacts::default()
+    }
 }
 
 fn subscription_book(upload_id: &str, engine: &str) -> Value {
@@ -156,16 +224,101 @@ async fn a_subscription_job_opens_an_order_and_is_settled_by_its_outcome() {
     fx.finish(&agent_job, JobStatusKind::Failed);
     assert_eq!(settle_subscription_orders(&fx.state.db, fx.data_root()).await, 1);
     assert_eq!((fx.credits_left(), fx.open_records(), fx.credential_count()), (390, 0, 0));
+}
 
-    // 只做 OCR：10 页预扣 4（每 3 页 1 个）
-    let ocr_job = fx
-        .submit(json!({"workflow": "ocr", "source": {"upload_id": "up-ten"}, "ocr": {"provider": "mineru"}, "translation": {"subscription": true}}))
-        .await
-        .expect("ocr subscription job");
-    assert_eq!(fx.credits_left(), 386);
-    fx.finish(&ocr_job, JobStatusKind::Succeeded);
-    settle_subscription_orders(&fx.state.db, fx.data_root()).await;
-    assert_eq!(fx.credits_left(), 386);
+/// 只做 OCR：10 页预扣 4（每 3 页 1 个），成功按中转看到的 OCR 页数扣；本机缓存里已经有的页没走中转，不扣。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_ocr_only_job_pays_only_for_pages_the_relay_recognized() {
+    let fx = Fixture::new("ocr-only").await;
+    fx.seed_upload("up-ten", 10);
+    // （中转看到的页数，扣几个）：全在本机缓存里、只缺 4 页、全新的
+    for (seen, charged) in [(0, 0), (4, 2), (10, 4)] {
+        let before = fx.credits_left();
+        let job_id = fx
+            .submit(json!({"workflow": "ocr", "source": {"upload_id": "up-ten"}, "ocr": {}, "translation": {"subscription": true}}))
+            .await
+            .expect("ocr subscription job");
+        assert_eq!(fx.credits_left(), before - 4, "预扣");
+        if seen > 0 {
+            let credential_ref = fx.state.db.get_job(&job_id).unwrap().request_payload.ocr.credential_ref.clone();
+            let token = resolve_credential(fx.data_root(), &credential_ref, "ocr_provider_token").unwrap().secret;
+            let order = fx.relay.order_by_token(&token).unwrap().expect("open order");
+            let usage = retainpdf_relay::proxy::Usage { ocr_pages: seen, ..Default::default() };
+            fx.relay.record_usage(&order, "ocr", "glm-ocr", 200, &usage, Utc::now()).unwrap();
+        }
+        fx.finish(&job_id, JobStatusKind::Succeeded);
+        assert_eq!(settle_subscription_orders(&fx.state.db, fx.data_root()).await, 1);
+        assert_eq!(fx.credits_left(), before - charged, "中转看到 {seen} 页");
+        assert_eq!((fx.open_records(), fx.credential_count()), (0, 0));
+    }
+}
+
+/// 从结完单的订阅任务派生（那一单的凭证已经从凭据库删了）：重新翻译另开一单，只重新渲染的不开单；
+/// 换回自己的 key 要给全连接，少了 400，不会把用户的 key 发到中转的地址。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_of_a_settled_subscription_job_does_not_reuse_its_connection() {
+    let fx = Fixture::new("derived").await;
+    fx.seed_upload("up-ten", 10);
+    let own_key = json!({"subscription": false, "base_url": "https://api.deepseek.com/v1", "model": "deepseek-flash", "api_key": "sk-user-key"});
+    // （重试哪个阶段，overrides.translation，开不开单）
+    let cases = [("render", json!({}), false), ("translation", json!({}), true), ("translation", own_key, false)];
+    for (stage, translation, opens_order) in cases {
+        let source = fx.translated_subscription_job("up-ten").await;
+        let before = fx.credits_left();
+        let job_id = fx.retry(&source, stage, translation).await.expect("retry");
+        let job = fx.state.db.get_job(&job_id).unwrap();
+        let request = &job.request_payload;
+        assert_eq!(before - fx.credits_left(), if opens_order { 10 } else { 0 }, "{stage}");
+        assert_eq!(request.translation.base_url.starts_with(&fx.relay_url), stage == "render" || opens_order, "{stage}");
+        if stage == "translation" && !opens_order {
+            assert!(!job.uses_subscription());
+            assert_eq!(request.translation.base_url, "https://api.deepseek.com/v1");
+            assert_eq!(request.translation.api_protocol, CreateJobInput::default().translation.api_protocol);
+        }
+        fx.finish(&job_id, JobStatusKind::Failed);
+        settle_subscription_orders(&fx.state.db, fx.data_root()).await;
+    }
+    let source = fx.translated_subscription_job("up-ten").await;
+    let key_only = json!({"subscription": false, "api_key": "sk-user-key"});
+    let error = fx.retry(&source, "translation", key_only).await.unwrap_err();
+    assert!(matches!(&error, AppError::BadRequest(message) if message.contains("base_url")), "{error:?}");
+}
+
+/// 续跑：原任务用自己的 key，这次可以改走订阅；`subscription: false` 不收（要给全连接，走 retry-stage）。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn resume_can_switch_an_own_key_job_to_the_subscription() {
+    let mut fx = Fixture::new("resume").await;
+    hold_job_drivers(&mut fx.state);
+    fx.seed_upload("up-ten", 10);
+    fx.seed_own_key_ocr("src-own-key", "up-ten", 10);
+    let resume = |subscription: bool| {
+        let body = json!({"overrides": {"translation": {"subscription": subscription}}});
+        fx.post("/api/v1/jobs/src-own-key/actions/resume", body)
+    };
+    let (status, message) = resume(false).await;
+    assert_eq!(status, 400, "{message}");
+    assert_eq!(fx.credits_left(), 400);
+    let (status, message) = resume(true).await;
+    assert_eq!(status, 200, "{message}");
+    assert_eq!(fx.credits_left(), 390);
+}
+
+/// 书库里挑页翻译，挑的页不在已有的 OCR 里、要补识别：走订阅的不用给 OCR 设置，不因为「OCR 设置不完整」被拒。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pages_without_reusable_ocr_need_no_ocr_settings_on_the_subscription() {
+    let mut fx = Fixture::new("fresh-ocr").await;
+    hold_job_drivers(&mut fx.state);
+    fx.seed_upload("up-ten", 10);
+    fx.seed_own_key_ocr("src-three-pages", "up-ten", 3);
+    let body = json!({
+        "workflow": "translate",
+        "source": {"artifact_job_id": "src-three-pages"},
+        "translation": {"subscription": true, "page_ranges": [4, 5]}
+    });
+    let document_id = fx.state.db.document_id_for_job("src-three-pages").unwrap().expect("document");
+    let (status, message) = fx.post(&format!("/api/v1/documents/{document_id}/translate"), body).await;
+    assert_eq!(status, 200, "{message}");
+    assert_eq!(fx.credits_left(), 398);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

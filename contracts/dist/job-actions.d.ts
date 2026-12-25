@@ -208,7 +208,7 @@ export interface ResumeJobInput {
     overrides?: ResumeOverrides | null;
 }
 /**
- * 续跑只接受换模型 key：只有 translation 一段，别的段 400。
+ * 续跑只接受换模型 key、改走订阅：只有 translation 一段，别的段 400。
  */
 export interface ResumeOverrides {
     translation?: ResumeTranslationOverrides;
@@ -221,6 +221,10 @@ export interface ResumeTranslationOverrides {
     credential_ref?: string;
     reviewer_api_key?: string;
     reviewer_credential_ref?: string;
+    /**
+     * 原任务用自己的 key，这次改走「RetainPDF 订阅」（另开一单、按页预扣；2026-12-25）。只接受 true：从订阅换回自己的 key 要连地址、模型一起给，走 retry-stage。原任务本来就走订阅的不用带，续跑照旧走订阅。
+     */
+    subscription?: true;
 }
 /**
  * job_types.rs :: RetryStageRequest（deny_unknown_fields，不认识的字段 400）。POST actions/retry-stage 的请求体。ambiguous_request_policy 省略等于 block。

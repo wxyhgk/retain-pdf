@@ -123,9 +123,10 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 | 文件 | 现在 | 要改成 |
 |---|---|---|
 | 建任务的请求（`features/ingest/domain/workflow/payload.ts` 一带） | 按设置里的服务商带 `translation.model`、`base_url`、`api_key` / `credential_ref`，OCR 带服务商和 token | 设置里选了「RetainPDF 订阅」时带 `"translation": {"subscription": true, "engine": ...}`，不带翻译的 key、模型、地址和 OCR 的 token（带了也会被换掉）。只做 OCR 的任务也一样带 |
-| 提交前的提示 | 没有 | 「要扣 N 页额度」：普通 1 页 1 个、agent 1 页 3 个、只做 OCR 每 3 页 1 个（向上取整）；N 用选的页数算，和后端一致。额度不够后端回 402 `insufficient_credits` |
+| 提交前的提示 | 没有 | 「要扣 N 页额度」：普通 1 页 1 个、agent 1 页 3 个、只做 OCR 每 3 页 1 个（向上取整）；N 用选的页数算，和后端一致。只做 OCR 时写「最多扣 N 页额度」：本机已经识别过的页不扣（2026-12-25）。额度不够后端回 402 `insufficient_credits` |
 | 提交失败的提示 | — | 409 `subscription_not_activated`「先在设置里激活订阅」、`device_revoked`「这台设备已被解绑，请重新激活」、`too_many_open_orders`「订阅同时最多跑 3 个任务」；402 `insufficient_credits`「本月页额度不够」、`no_subscription`「订阅已到期」；502 `relay_unreachable`「连不上订阅服务」 |
 | 剩余额度的显示 | 激活后显示一次 | 任务结束后（成功扣、失败按用量退，后端 20 秒内结）再查一次 `GET /api/v1/subscription` |
+| 重试、续跑（2026-12-25） | 只带换过的 key | 现在设置里选了订阅：`overrides.translation.subscription: true`，retry-stage 和 resume 都认。选了自己的 key：retry-stage 带 `subscription: false` 加完整的连接（地址、模型、协议、key；`stage=ocr` 还要 OCR 的），只带 key 不带 `subscription` 的话，原来走订阅的任务还走订阅；resume 不能从订阅换回自己的 key（400），要换走 retry-stage。对照表见 [重试、续跑时换来换去](../../api/17-订阅/01-订阅账号.md#重试续跑时换来换去) |
 
 ## RetainPDF 订阅：账号（feat/subscription-account）
 

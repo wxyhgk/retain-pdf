@@ -1,7 +1,8 @@
 //! 「RetainPDF 订阅」的任务（`translation.subscription`，2026-12-04 用户定：在设置里当一个服务商选）：建任务时向中转开单，
 //! 把翻译和 OCR 的地址、凭证、模型都换成中转的；任务落库后记下这单，后台按任务结局结算（见 retainpdf-providers 的 subscription）。
 //!
-//! - 新任务（[`open_for_input`]）在校验参数之前换（否则先因为缺 key 被拒），成功按选中的页结。
+//! - 新任务（[`open_for_input`]）在校验参数之前换（否则先因为缺 key 被拒），成功按选中的页结；只做 OCR 的按中转看到的 OCR 页数结
+//!   （2026-12-25 用户定：本机缓存里已经有的页没走中转，不扣）。
 //! - 原地续跑、精修（[`open_for_relaunch`]）另开一单，成功按这次实际用量结（页在上一次已经结过一部分）。
 //! - 只重新渲染的任务不调模型，不开单。
 //! - 多用户模式（平台出 key）不走订阅。
@@ -64,7 +65,26 @@ pub(super) fn open_for_input<'a>(
     let mode = order_mode(&spec.workflow, &spec.translation.engine);
     let order = open_subscription_order(data_root, mode, pages, "")?;
     apply_order(&mut input.translation, &mut input.ocr, &order);
-    Ok(Some(PendingOrder { data_root, order: Some(order), settle: SubscriptionSettleRule::Pages }))
+    let settle = match mode {
+        SubscriptionOrderMode::Ocr => SubscriptionSettleRule::Usage,
+        SubscriptionOrderMode::Classic | SubscriptionOrderMode::Agent => SubscriptionSettleRule::Pages,
+    };
+    Ok(Some(PendingOrder { data_root, order: Some(order), settle }))
+}
+
+/// 从走订阅的任务复制请求（重试、续跑）时去掉那一单留下的连接。还走订阅的由 [`open_for_input`] 换上新单的；改用自己 key 的
+/// （`subscription: false`）要给全地址、模型和 key：少了照建任务的规则 400，不会把用户的 key 发到中转的地址，
+/// 也不会报一个用户没见过的凭证编号找不到（单结掉以后凭证就从凭据库删了）。只重新渲染的不调模型，留着给任务详情看。
+pub(crate) fn forget_source_order(input: &mut CreateJobInput) {
+    if !input.translation.subscription || input.workflow == WorkflowKind::Render {
+        return;
+    }
+    input.ocr.credential_ref.clear();
+    input.ocr.glm_api_url.clear();
+    input.translation.credential_ref.clear();
+    input.translation.base_url.clear();
+    input.translation.api_protocol = TranslationInput::default().api_protocol;
+    input.translation.model.clear();
 }
 
 /// 原地续跑、精修：走订阅的任务另开一单，成功按用量结。只重新渲染的不开。

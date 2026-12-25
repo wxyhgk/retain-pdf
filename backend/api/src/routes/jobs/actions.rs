@@ -70,16 +70,18 @@ struct RerunRequest {
     overrides: Value,
 }
 
-/// 续跑的请求体可以不带（以前一直是空的）。带的话只接受换模型 key：
+/// 续跑的请求体可以不带（以前一直是空的）。带的话只接受换模型 key、改走订阅：
 /// `{"overrides": {"translation": {"api_key" | "credential_ref" | "reviewer_api_key" | "reviewer_credential_ref"}}}`
-/// ——换了 key 之后续跑要用新 key，其它设置一律沿用原任务。
+/// ——换了 key 之后续跑要用新 key，其它设置一律沿用原任务；或 `{"overrides": {"translation": {"subscription": true}}}`
+/// ——原任务用自己的 key，这次改走「RetainPDF 订阅」（2026-12-25）。从订阅换回自己的 key 要连地址、模型一起给，走 retry-stage。
 fn parse_rerun_overrides(body: &[u8]) -> Result<Value, AppError> {
     if body.iter().all(u8::is_ascii_whitespace) {
         return Ok(Value::Null);
     }
     let request: RerunRequest = serde_json::from_slice(body)
         .map_err(|error| AppError::invalid_json_body("invalid rerun request", &error))?;
-    const ALLOWED: [&str; 4] = ["api_key", "credential_ref", "reviewer_api_key", "reviewer_credential_ref"];
+    const ALLOWED: [&str; 5] =
+        ["api_key", "credential_ref", "reviewer_api_key", "reviewer_credential_ref", "subscription"];
     match &request.overrides {
         Value::Null => {}
         Value::Object(sections) => {
@@ -92,6 +94,11 @@ fn parse_rerun_overrides(body: &[u8]) -> Result<Value, AppError> {
                         "rerun overrides only accept translation.{{{}}}, got translation.{field}",
                         ALLOWED.join(",")
                     )));
+                }
+                if fields.get("subscription").is_some_and(|value| value != &Value::Bool(true)) {
+                    return Err(AppError::bad_request(
+                        "rerun overrides only accept translation.subscription=true; to go back to your own key use retry-stage with the full connection",
+                    ));
                 }
                 let given = |key: &str| fields.get(key).and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty());
                 for (inline, reference) in [("api_key", "credential_ref"), ("reviewer_api_key", "reviewer_credential_ref")] {

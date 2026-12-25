@@ -43,7 +43,7 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
 `workflow`、`ocr_reused`、`source_artifact_job_id`、`stages`、`links`、`actions`）。旧名 `actions/rerun`
 2026-11-25 删了；读任务视图里的 `actions.resume` 链接（旧字段 `actions.rerun` 也在同一天删了）。
 
-请求体可以不带（等于 `{}`）。唯一能带的是换模型 key：
+请求体可以不带（等于 `{}`）。能带的只有换模型 key、改走「RetainPDF 订阅」：
 
 ```json
 {
@@ -56,9 +56,12 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
 }
 ```
 
-- `overrides` 只有 `translation` 一段，里面只认 `api_key`、`credential_ref`、`reviewer_api_key`、`reviewer_credential_ref`；别的段、别的字段 400。
+- `overrides` 只有 `translation` 一段，里面只认 `api_key`、`credential_ref`、`reviewer_api_key`、`reviewer_credential_ref`、
+  `subscription`；别的段、别的字段 400。
 - `api_key` 和 `credential_ref` 不能都非空，`reviewer_api_key` 和 `reviewer_credential_ref` 也一样（400）。明文 key 照建任务的规则导入凭据库。
 - 续跑出新任务时用它替换原任务的旧凭据。
+- `subscription` 只收 `true`（2026-12-25 起）：原任务用自己的 key，这次改走订阅，另开一单；`false` 400。见
+  [重试、续跑时换来换去](../17-订阅/01-订阅账号.md#重试续跑时换来换去)。
 
 后端怎么选：
 
