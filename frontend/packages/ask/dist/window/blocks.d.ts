@@ -3,16 +3,12 @@
  */
 import { type ComponentType, type PropsWithChildren, type ReactElement } from "react";
 import { SimpleImageAttachmentAdapter, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
+import { type Icon as IconType } from "@retainpdf/icons";
 import { type AskSubagent } from "../acp/parts.js";
 import type { AskContext } from "../contract.js";
 import type { PermissionStore } from "../acp/adapter.js";
 import type { ThreadGroupPart } from "../ui/elements/thread.aui.js";
 export declare const PermissionContext: import("react").Context<PermissionStore>;
-type IconType = ComponentType<{
-    size?: number;
-    className?: string;
-    "aria-hidden"?: boolean;
-}>;
 /** ACP 工具的 kind → 图标。自带 agent 的「看第 N 页的图」也是 fetch，看标题里有没有「页」。 */
 export declare function toolIcon(kind: string, title: string): IconType;
 /**

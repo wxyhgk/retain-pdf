@@ -3,7 +3,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
 // 「其他」那一栏自己写（有字就用写的）；「回答」把答案交回 agent，「不回答」回 decline。关窗、停下由 PermissionStore.cancelAll 回 cancel。
 import { useContext, useState, useSyncExternalStore } from "react";
 import { Button, Input } from "@retainpdf/ui";
-import { MessageCircleQuestion } from "lucide-react";
+import { ITEM_ICON, QuestionIcon } from "@retainpdf/icons";
 import { PermissionContext } from "./blocks.js";
 /** 一个字段能选的：enum、oneOf（单选），数组的 items.enum / items.anyOf（多选），布尔是 是 / 否。 */
 export function fieldChoices(schema) {
@@ -50,7 +50,7 @@ function QuestionCard({ question }) {
         const now = current[key] ?? [];
         return { ...current, [key]: multiple ? (now.includes(value) ? now.filter((entry) => entry !== value) : [...now, value]) : now[0] === value ? [] : [value] };
     });
-    return (_jsxs("section", { className: "ask-question", "aria-label": "AI \u5728\u95EE\u4F60", children: [_jsxs("header", { className: "ask-question-head", children: [_jsx(MessageCircleQuestion, { size: 14, "aria-hidden": true }), _jsx("span", { children: request.message || "AI 在问你" })] }), fields.map(([key, schema]) => {
+    return (_jsxs("section", { className: "ask-question", "aria-label": "AI \u5728\u95EE\u4F60", children: [_jsxs("header", { className: "ask-question-head", children: [_jsx(QuestionIcon, { ...ITEM_ICON, "aria-hidden": true }), _jsx("span", { children: request.message || "AI 在问你" })] }), fields.map(([key, schema]) => {
                 const { multiple, choices } = fieldChoices(schema);
                 const raw = schema;
                 const now = picked[key] ?? [];

@@ -2,7 +2,7 @@
 // 书页上别的便签画在纸里（book-notes.ts、book-paint.ts）。
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
-import { Trash2 } from "lucide-react";
+import { DeleteIcon, SMALL_ICON } from "@retainpdf/icons";
 
 import { NoteCard } from "../ask/notes/ReaderNotePins.js";
 import { DRAFT_NOTE_ID } from "../ask/notes/use-reader-notes.js";
@@ -211,7 +211,7 @@ function Writing({ stage, anchor, onFrame, note, notes, history, shown }: Place 
       />
       {note ? (
         <Button className="reader-note-icon" aria-label="删掉这张便签" title="删掉" onPointerDown={(event) => event.preventDefault()} onClick={() => { saving.current = true; void state.remove(note.id).catch(() => { saving.current = false; }); }}>
-          <Trash2 size={13} aria-hidden />
+          <DeleteIcon {...SMALL_ICON} aria-hidden />
         </Button>
       ) : null}
       {state.error ? <p className="reader-note-error" role="alert">{state.error}</p> : null}

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@retainpdf/ui";
-import { Play, X } from "lucide-react";
+import { CloseIcon, ITEM_ICON, PlayIcon, SMALL_ICON } from "@retainpdf/icons";
 
 import { useTraceState, type TranslationTrace } from "./use-translation-trace.js";
 
@@ -62,11 +62,11 @@ export function TraceHud({ trace, shellEl, total }: { trace: TranslationTrace; s
         {retries ? <span className="reader-trace-count" data-kind="retry" title="重交了几次">重交 {retries}</span> : null}
         {state.finished && !trace.replaying && trace.store.recorded().length ? (
           <>
-            <Button size="sm" variant="ghost" className="reader-trace-replay" onClick={() => trace.replay(1)} title="照原来的节奏再放一遍"><Play size={12} aria-hidden />回放</Button>
+            <Button size="sm" variant="ghost" className="reader-trace-replay" onClick={() => trace.replay(1)} title="照原来的节奏再放一遍"><PlayIcon {...SMALL_ICON} aria-hidden />回放</Button>
             <Button size="sm" variant="ghost" className="reader-trace-replay" onClick={() => trace.replay(4)} title="4 倍速回放">4×</Button>
           </>
         ) : null}
-        <Button className="reader-trace-icon" aria-label="收起翻译过程" title="收起（底栏「过程」再打开）" onClick={() => trace.setShown(false)}><X size={13} aria-hidden /></Button>
+        <Button className="reader-trace-icon" aria-label="收起翻译过程" title="收起（底栏「过程」再打开）" onClick={() => trace.setShown(false)}><CloseIcon {...ITEM_ICON} aria-hidden /></Button>
       </div>
       {state.thinking ? <div className="reader-trace-thinking" key={state.thinking}>{state.thinking}</div> : null}
     </div>,

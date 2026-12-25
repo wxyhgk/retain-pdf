@@ -5,6 +5,7 @@ const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const buildOrder = [
   "@retainpdf/contracts",
   "@retainpdf/domain",
+  "@retainpdf/icons",
   "@retainpdf/ui",
   "@retainpdf/whiteboard",
   "@retainpdf/ask",

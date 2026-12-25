@@ -1,7 +1,7 @@
 // 标题栏的下拉（2026-11-27）：左边「主对话 ▾」那种对话菜单（宿主画里面的东西）和右边「···」都用它。
 // 用 <details>：开合不用状态库，标题栏拖动时 Rnd 的 cancel 已经放过 summary；点外面、按 Esc 收起（<details> 自己只在点 summary 时开合）。
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { ITEM_ICON, MoreIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 export type AskHeadMenuProps = {
@@ -91,7 +91,7 @@ export type AskHeaderMenuItem = {
 export function AskMoreMenu({ items }: { items: readonly AskHeaderMenuItem[] }): ReactElement | null {
   if (!items.length) return null;
   return (
-    <AskHeadMenu className="ask-more" title={`更多：${items.map((item) => item.label).join("、")}`} label={<MoreHorizontal size={15} aria-hidden />}>
+    <AskHeadMenu className="ask-more" title={`更多：${items.map((item) => item.label).join("、")}`} label={<MoreIcon {...ITEM_ICON} aria-hidden />}>
       {(close) => items.map((item) => (
         <AskHeadMenuItem
           key={item.key}

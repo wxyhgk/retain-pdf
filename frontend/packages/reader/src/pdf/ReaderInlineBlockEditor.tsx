@@ -7,7 +7,7 @@
 // - 下面一条工具条：上一段 / 下一段（Alt+↑/↓）、原因、历史（N）、取消（Esc）、保存（⌘/Ctrl+Enter）。
 //   存好就收起，PDF 上这段先盖着新译文、标「待排版」，右下角「改了 N 处 · 重新排版」。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, History } from "lucide-react";
+import { DownIcon, HistoryIcon, ITEM_ICON, UpIcon } from "@retainpdf/icons";
 import { Button, IconButton, Input, Textarea } from "@retainpdf/ui";
 import type { ReaderRegion } from "../shared/data/reader-regions.js";
 import { isComposingKey } from "../shared/composing-key.js";
@@ -174,10 +174,10 @@ export function ReaderInlineBlockEditor({
         {loaded ? <MathPreview text={editor.draft} /> : null}
         <div className="reader-inline-edit-toolbar">
           <IconButton className="reader-inline-edit-step" size="sm" label="上一段（Alt+↑）" disabled={index <= 0} onClick={() => go(-1)}>
-            <ChevronUp size={14} aria-hidden />
+            <UpIcon {...ITEM_ICON} aria-hidden />
           </IconButton>
           <IconButton className="reader-inline-edit-step" size="sm" label="下一段（Alt+↓）" disabled={index < 0 || index >= order.length - 1} onClick={() => go(1)}>
-            <ChevronDown size={14} aria-hidden />
+            <DownIcon {...ITEM_ICON} aria-hidden />
           </IconButton>
           <Input
             size="sm"
@@ -207,7 +207,7 @@ export function ReaderInlineBlockEditor({
               data-block-edit-action="history"
               onClick={() => setHistoryOpen((open) => !open)}
             >
-              <History size={13} aria-hidden />
+              <HistoryIcon {...ITEM_ICON} aria-hidden />
               {editor.history.length - 1}
             </Button>
           ) : null}

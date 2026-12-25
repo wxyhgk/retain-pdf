@@ -8,7 +8,7 @@
  */
 import { createContext, useContext, useMemo, useState, type ReactElement } from "react";
 import { useAuiState } from "@assistant-ui/react";
-import { BookmarkCheck, ChevronUp, GitBranch, Loader2, MapPin, MessagesSquare, PencilLine, SquarePen, Undo2, X } from "lucide-react";
+import { BookmarkedIcon, BranchIcon, CloseIcon, ConversationsIcon, EditIcon, ITEM_ICON, LoadingIcon, NewAskIcon, PlaceIcon, SMALL_ICON, UndoIcon, UpIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskAnswerAction, AskContext, AskContextOffer, AskMemoryNotice, AskMessage, AskMessageContext } from "../contract.js";
@@ -57,13 +57,13 @@ export function PendingContextBar(): ReactElement | null {
   return (
     <div className="ask-pending" data-open={open ? "1" : "0"}>
       <div className="ask-pending-chip">
-        <MapPin size={12} aria-hidden />
+        <PlaceIcon {...SMALL_ICON} aria-hidden />
         <Button className="ask-pending-label" title={hasQuote ? "看引的那段" : pending.label} onClick={() => setOpen((value) => !value)} disabled={!hasQuote}>
           {contextChipText(pending)}
         </Button>
         {clearPending ? (
           <Button className="ask-icon ask-pending-clear" aria-label="这一问不带出处" title="这一问不带出处" onClick={clearPending}>
-            <X size={12} aria-hidden />
+            <CloseIcon {...SMALL_ICON} aria-hidden />
           </Button>
         ) : null}
       </div>
@@ -82,7 +82,7 @@ export function ContextOfferBar(): ReactElement | null {
       <Button className="ask-offer-action" onClick={offer.replace}>换成这段</Button>
       {offer.add ? <Button className="ask-offer-action" onClick={offer.add}>再加一段</Button> : null}
       <Button className="ask-icon ask-pending-clear" aria-label="不要这段" title="不要这段" onClick={offer.dismiss}>
-        <X size={12} aria-hidden />
+        <CloseIcon {...SMALL_ICON} aria-hidden />
       </Button>
     </div>
   );
@@ -94,7 +94,7 @@ function RewroteTag({ rewrote }: { rewrote: { question: string; answer?: string 
   return (
     <>
       <Button className="ask-question-rewrote" title="这一问改过，原来的问答作废了（原文留着）" onClick={() => setOpen((value) => !value)}>
-        <PencilLine size={11} aria-hidden />
+        <EditIcon {...SMALL_ICON} aria-hidden />
         改过
       </Button>
       {open ? (
@@ -125,7 +125,7 @@ export function QuestionContextTag(): ReactElement | null {
       onClick={showContext ? () => showContext(context) : undefined}
       disabled={!showContext}
     >
-      <MapPin size={11} aria-hidden />
+      <PlaceIcon {...SMALL_ICON} aria-hidden />
       {contextChipText(context)}
     </Button>
     </>
@@ -139,7 +139,7 @@ export function EarlierHistory(): ReactElement | null {
   return (
     <div className="ask-earlier">
       <Button className="ask-earlier-more" onClick={earlier.load} disabled={earlier.loading}>
-        {earlier.loading ? <Loader2 size={12} className="ask-spin" aria-hidden /> : <ChevronUp size={12} aria-hidden />}
+        {earlier.loading ? <LoadingIcon {...SMALL_ICON} className="ask-spin" aria-hidden /> : <UpIcon {...SMALL_ICON} aria-hidden />}
         看更早的
       </Button>
     </div>
@@ -199,7 +199,7 @@ function AnswerAction({ text }: { text: string }): ReactElement | null {
           title={action.title}
           onClick={() => action.run(context, { text, selection: answerSelection?.() || "", questionId: question.id })}
         >
-          {action.icon ?? <SquarePen size={13} aria-hidden />}
+          {action.icon ?? <NewAskIcon {...ITEM_ICON} aria-hidden />}
         </Button>
       ))}
     </>
@@ -220,12 +220,12 @@ export function ConversationFooter(): ReactElement | null {
     <>
       {side?.sideId && openSide ? (
         <Button className="ask-icon ask-side-open" aria-label="看副对话" title={`看副对话${side.title ? `「${side.title}」` : ""}的来回`} onClick={() => openSide(side.sideId!)}>
-          <MessagesSquare size={13} aria-hidden />
+          <ConversationsIcon {...ITEM_ICON} aria-hidden />
         </Button>
       ) : null}
       {!side && fork && text.trim() ? (
         <Button className="ask-icon ask-fork" aria-label="深挖" title="深挖：从这条回答开一个副对话，聊完结论回到这里" onClick={() => fork({ id: stored?.id, text })}>
-          <GitBranch size={13} aria-hidden />
+          <BranchIcon {...ITEM_ICON} aria-hidden />
         </Button>
       ) : null}
       {text.trim() ? <AnswerAction text={text} /> : null}
@@ -240,7 +240,7 @@ export function MemoryNotice({ memory }: { memory: AskMemoryNotice }): ReactElem
   const scope = memory.scope === "book" ? "这本书" : "关于你";
   return (
     <div className="ask-memory" data-state={state}>
-      <BookmarkCheck size={13} aria-hidden />
+      <BookmarkedIcon {...ITEM_ICON} aria-hidden />
       <span className="ask-memory-text" title={`${scope}：${memory.text}`}>
         {state === "undone" ? "已撤销：" : memory.created ? "已记住：" : "早就记过："}
         {memory.text}
@@ -260,7 +260,7 @@ export function MemoryNotice({ memory }: { memory: AskMemoryNotice }): ReactElem
             }
           }}
         >
-          <Undo2 size={11} aria-hidden />
+          <UndoIcon {...SMALL_ICON} aria-hidden />
           撤销
         </Button>
       ) : null}

@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // 照搬 assistant-ui 官方组件（MIT，https://r.assistant-ui.com；shadcn/ 下是 shadcn/ui，MIT）。只改了引用路径（@/ 别名换成相对路径）。
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
+// 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（groupPartByType 显式写泛型（本机 TS 只从第一组推断）；ThreadComponents 加 MessageFooter 插槽（回答底下复制、重新回答那一排的用量图标）；界面文字换中文；
 // 思考用时不取整；「回到最下面」挪到右边、变小（原来居中压在正文上）；边距收紧、输入框提示缩短（提问窗窄）；
 // 2026-11-26 加四个插槽：HistoryTop（消息上面：「更早的」）、ComposerTop（输入框上面：这一问的出处）、UserMessageTop（问题上面：问的是哪儿）、
@@ -24,7 +25,8 @@ import { Button } from "../shadcn/button.js";
 import { Skeleton } from "../shadcn/skeleton.js";
 import { cn } from "../lib/utils.js";
 import { ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, BranchPickerPrimitive, ComposerPrimitive, ErrorPrimitive, groupPartByType, MessagePrimitive, SuggestionPrimitive, ThreadPrimitive, useAui, useAuiState, } from "@assistant-ui/react";
-import { ArrowDownIcon, ArrowUpIcon, AudioLinesIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, MicIcon, MoreHorizontalIcon, PencilIcon, PhoneIcon, RefreshCwIcon, TriangleAlertIcon, Loader2Icon, SquareIcon, PlayIcon, ThumbsDownIcon, ThumbsUpIcon, } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, DoneIcon as CheckIcon, PrevIcon as ChevronLeftIcon, NextIcon as ChevronRightIcon, CopyIcon, DownloadIcon, MoreIcon as MoreHorizontalIcon, EditIcon as PencilIcon, RetryIcon as RefreshCwIcon, WarnIcon as TriangleAlertIcon, LoadingIcon as Loader2Icon, StopIcon as SquareIcon, PlayIcon, } from "@retainpdf/icons";
+import { AudioLinesIcon, MicIcon, PhoneIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useRef, useState, } from "react";
 const DefaultToolGroup = ({ group, children, }) => {
     const [open, setOpen] = useState(false);

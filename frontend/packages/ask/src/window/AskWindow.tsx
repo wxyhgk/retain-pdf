@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Rnd } from "react-rnd";
-import { Maximize2 } from "lucide-react";
+import { FullIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { AssistantRuntimeProvider, makeAssistantDataUI, useLocalRuntime } from "@assistant-ui/react";
 
@@ -326,7 +326,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
               <div className="ask-thread" ref={threadRoot}>
                 {wideBlocks && mode !== "full" ? (
                   <Button className="ask-wide-open" title="有公式或表格太宽，要横着滚：放大窗口看" onClick={() => layout.changeMode("full")}>
-                    <Maximize2 size={12} aria-hidden /> 放大看
+                    <FullIcon {...SMALL_ICON} aria-hidden /> 放大看
                   </Button>
                 ) : null}
                 <Thread components={threadComponents} autoFocus />

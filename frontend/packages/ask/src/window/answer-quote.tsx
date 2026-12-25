@@ -3,7 +3,7 @@
  * 问题气泡里开头那段引用画成引用框（UserText），其余照旧是纯文字。
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
-import { Quote, X } from "lucide-react";
+import { CloseIcon, QuoteIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { PendingStarters } from "./blocks.js";
@@ -111,12 +111,12 @@ export function AnswerQuoteBar(): ReactElement | null {
   return (
     <div className="ask-pending ask-reply-quote" data-open={open ? "1" : "0"}>
       <div className="ask-pending-chip">
-        <Quote size={12} aria-hidden />
+        <QuoteIcon {...SMALL_ICON} aria-hidden />
         <Button className="ask-pending-label" title="看引的那段" onClick={() => setOpen((value) => !value)}>
           引用回答 · {[...quote].length} 字
         </Button>
         <Button className="ask-icon ask-pending-clear" aria-label="不引用这段" title="不引用这段" onClick={clear}>
-          <X size={12} aria-hidden />
+          <CloseIcon {...SMALL_ICON} aria-hidden />
         </Button>
       </div>
       {open ? <blockquote className="ask-reply-quote-text">{quote}</blockquote> : null}

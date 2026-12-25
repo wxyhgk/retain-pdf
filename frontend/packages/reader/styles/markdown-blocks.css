@@ -101,27 +101,32 @@
   border-top: 1px dotted var(--line);
 }
 
+/* 看哪一份：和左栏、停靠栏的页签一个样子（以前选中的是一块黑）。 */
 .reader-md-view-switch {
   display: inline-flex;
   flex: 0 0 auto;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  gap: 2px;
 }
 
 .reader-md-view-switch button {
-  padding: 2px 8px;
+  height: 28px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
-  color: var(--muted);
+  border-radius: var(--ui-radius-sm, 6px);
+  color: color-mix(in srgb, var(--ink) 62%, var(--muted));
   background: transparent;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 550;
+}
+
+.reader-md-view-switch button:hover {
+  color: var(--ink);
 }
 
 .reader-md-view-switch button.is-active {
-  color: var(--paper);
-  background: var(--ink);
+  color: var(--ink);
+  background: var(--reader-row-on);
+  font-weight: 650;
 }

@@ -5,7 +5,7 @@
 //   （@retainpdf/ask 的 new-conversation.tsx，ReaderAskPanel 给 onNewConversation），点了直接开；
 //   这里只管看以前的，没有以前的对话、也不在别处时只是一行字，不出下拉。
 import { useEffect, useState, type ReactElement } from "react";
-import { ChevronDown, CornerUpLeft } from "lucide-react";
+import { BackIcon, CARET_ICON, CaretIcon, ITEM_ICON } from "@retainpdf/icons";
 import { AskHeadMenu, AskHeadMenuItem } from "@retainpdf/ask/window";
 
 import type { AskConversationRecord } from "@retainpdf/api/ai";
@@ -60,13 +60,13 @@ export function ReaderAskConversationMenu({ ask, canList }: { ask: AskState; can
     <AskHeadMenu
       className="reader-ask-conversations"
       title={`${label}：看以前的对话`}
-      label={<><span className="reader-ask-crumb">{label}</span><ChevronDown size={12} aria-hidden /></>}
+      label={<><span className="reader-ask-crumb">{label}</span><CaretIcon {...CARET_ICON} aria-hidden /></>}
     >
       {(close) => (
         <>
           {elsewhere ? (
             <AskHeadMenuItem
-              icon={<CornerUpLeft size={14} aria-hidden />}
+              icon={<BackIcon {...ITEM_ICON} aria-hidden />}
               label="回主对话"
               hint={conversation?.kind === "side" ? "这个副对话留着，之后能回来" : "回到这本书现在的这段"}
               onClick={() => { close(); void ask.backToMain(); }}

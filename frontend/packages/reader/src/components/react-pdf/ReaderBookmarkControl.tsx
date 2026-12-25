@@ -1,8 +1,7 @@
 // 底栏左边：「书签」（给当前页加 / 取消书签，按书存在本机，见 reader-bookmarks.ts；书签列表在左栏「书签」页签）。
-// 2026-11-28 两条栏只用图标（bar-icon.ts，名字在悬停里）。旁边的「收藏」2026-12-24 并进批注面板（annotations/）。
+// 2026-11-28 两条栏只用图标（@retainpdf/icons，名字在悬停里）。旁边的「收藏」2026-12-24 并进批注面板（annotations/）。
 
-import { Bookmark } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, BookmarkIcon, BookmarkedIcon } from "@retainpdf/icons";
 
 import { useReaderBookmarks } from "../../hooks/use-reader-bookmarks.js";
 import type { ReaderRegion } from "../../shared/data/reader-regions.js";
@@ -17,8 +16,8 @@ export type ReaderBookmarkControlProps = {
 };
 
 /** 书签图标：加过书签的页填实。 */
-export function BookmarkIcon({ filled }: { filled: boolean }) {
-  return <Bookmark {...BAR_ICON} fill={filled ? "currentColor" : "none"} aria-hidden />;
+export function BookmarkMark({ filled }: { filled: boolean }) {
+  return filled ? <BookmarkedIcon {...BAR_ICON} aria-hidden /> : <BookmarkIcon {...BAR_ICON} aria-hidden />;
 }
 
 export function ReaderBookmarkControl({ scope, currentPage, pageTo = currentPage, numPages, regions }: ReaderBookmarkControlProps) {
@@ -39,7 +38,7 @@ export function ReaderBookmarkControl({ scope, currentPage, pageTo = currentPage
         title={marked ? "取消这一页的书签（书签都在左栏「书签」里）" : "给这一页加书签（书签都在左栏「书签」里）"}
         onClick={() => toggle(page)}
       >
-        <BookmarkIcon filled={marked} />
+        <BookmarkMark filled={marked} />
       </button>
     </div>
   );

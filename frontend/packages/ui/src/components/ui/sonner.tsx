@@ -1,11 +1,5 @@
 import * as React from "react"
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { FailedIcon, FinishedIcon, InfoIcon, LoadingIcon, WarnIcon } from "@retainpdf/icons"
 import { Toaster as Sonner } from "sonner";
 
 // 项目不是 Next.js,没有 next-themes 包,tokens.css 目前也只有单一 :root
@@ -21,11 +15,11 @@ const Toaster = ({
       theme={theme}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
+        success: <FinishedIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        warning: <WarnIcon className="size-4" />,
+        error: <FailedIcon className="size-4" />,
+        loading: <LoadingIcon className="size-4 animate-spin" />,
       }}
       style={
         {

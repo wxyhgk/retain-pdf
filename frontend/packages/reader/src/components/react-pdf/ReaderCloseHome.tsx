@@ -6,8 +6,7 @@
 // 3) 深链直达 → location.assign(index.html)
 
 import type { ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, BackIcon } from "@retainpdf/icons";
 import { SOFT_READER_CLOSE_MESSAGE } from "../../shared/navigation/soft-reader.js";
 
 function homeIndexUrl() {
@@ -101,7 +100,7 @@ export function ReaderCloseHome({ onBeforeClose }: { onBeforeClose?: () => void 
 
   return (
     <ReaderTrayButton id="reader-close-home-btn" className="reader-close-home-btn" label="返回主页" onClick={close}>
-      <ChevronLeft className="reader-close-home-icon" {...BAR_ICON} aria-hidden />
+      <BackIcon className="reader-close-home-icon" {...BAR_ICON} aria-hidden />
       <span className="reader-close-home-label">返回</span>
     </ReaderTrayButton>
   );

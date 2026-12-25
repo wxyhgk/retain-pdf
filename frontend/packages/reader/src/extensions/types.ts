@@ -2,7 +2,7 @@
 // 阅读页按表画出来；加一个功能不用再改 ReaderAppReactPdf。现在只给内置扩展用，口子的形状照着以后的插件定。
 import type { TranslatedLayout } from "../hooks/reader-session/translated-layout.js";
 import type { ComponentType, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { Icon as IconType } from "@retainpdf/icons";
 
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { ReaderMetadata, ReaderRegion } from "../shared/data/reader-regions.js";
@@ -90,7 +90,7 @@ export type ReaderMenuContext = { target: Element; clientX: number; clientY: num
  * ReaderSelectionLayer），值是浮条上写的字（2026-11-28，提问的「问这段」在浮条上写「提问」）。
  * icon：浮条上画的图标（不给画提问的气泡；2026-12-03 高亮给荧光笔）。
  */
-export type ReaderMenuItem = { key: string; label: string; hint?: string; inSelectionBar?: string; icon?: LucideIcon; onSelect: () => void };
+export type ReaderMenuItem = { key: string; label: string; hint?: string; inSelectionBar?: string; icon?: IconType; onSelect: () => void };
 
 /**
  * 每一页上叠一层（页边的标记、笔迹……）：页码、这一页画出来的宽高（像素）、哪一栏（对比版本时左栏是 "compare"）、
@@ -111,7 +111,7 @@ export type ReaderToolbarItem = {
   label: string;
   /** 悬停说明；不给用 label。 */
   title?: string;
-  Icon: LucideIcon;
+  Icon: IconType;
   /** 画在 Icon 的位置上的东西（画笔：当前笔色的小圆点，2026-11-28）；不给画 Icon。 */
   mark?: ReactNode;
   /** 放哪：书页区右缘的竖条（打开面板的：提问、Markdown，默认；2026-11-28 以前在顶栏右边）、底栏右边（在书页上动手的：画笔、截图），
@@ -208,7 +208,7 @@ export type ReaderPanelTab = {
   label: string;
   /** 窄的时候的缩写。 */
   short: string;
-  Icon: LucideIcon;
+  Icon: IconType;
   /** 没有任务（纯本地 PDF）时禁用并说明原因。 */
   needsJob: boolean;
   /** 停靠栏固定这么宽（px），不给分栏线拖；不给就是分栏线拖出来的宽度（几个面板共用）。 */

@@ -3,8 +3,7 @@
 // 画笔模式下占着指针（书页不出悬停框、不让拖选）、快捷键说明。P 进出画笔、Esc 退出、⌘Z 撤销在 useInkShortcuts 里自己监听。
 // 2026-11-28 起画笔模式下不再在左下角常驻一条工具（三行壳层：底栏实占位，平时不展开工具栏，要换笔点 ▾）。
 import { useMemo, type ReactElement } from "react";
-import { PenLine } from "lucide-react";
-import { BAR_ICON } from "../../components/react-pdf/bar-icon.js";
+import { BAR_ICON, InkIcon } from "@retainpdf/icons";
 
 import { ReaderInkMenuSection, useInkShortcuts } from "../../components/react-pdf/ReaderInkPalette.js";
 import { useToolCursor } from "../../components/react-pdf/InkTools.js";
@@ -26,11 +25,11 @@ export function inkContribution(ink: ReaderInk, cursor?: string): ReaderContribu
       key: "ink",
       label: "画笔",
       title: "画笔（P；书页上右键也能选笔和颜色）",
-      Icon: PenLine,
+      Icon: InkIcon,
       // 钢笔图标，右下角一个当前笔色的小点（2026-11-28：两条栏只用图标，单一个圆点认不出是画笔）。
       mark: (
         <span className="reader-ink-mark" aria-hidden>
-          <PenLine {...BAR_ICON} />
+          <InkIcon {...BAR_ICON} />
           <span className="reader-ink-dot" style={{ background: inkCss(ink.tool === "highlighter" ? { tool: "highlighter", color: "gold" } : { tool: ink.tool === "pencil" ? "pencil" : "pen", color: ink.color }) }} />
         </span>
       ),

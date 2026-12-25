@@ -2,7 +2,7 @@
 // 出字时译文在那一段上逐字打出来，审校改的字划掉换新；页角小环按「读版面 → 翻译 → 审校 → 排版」转；点框上的小签看「这一段的经历」。
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { Button } from "@retainpdf/ui";
-import { X } from "lucide-react";
+import { CloseIcon, ITEM_ICON } from "@retainpdf/icons";
 
 import type { ReaderLiveTranslationLayoutBlock, ReaderLiveTranslationLayoutPage } from "../contracts/live-translation.js";
 import { pageProgress, TRACE_STEP_NAMES, type TraceItem, type TraceItemStatus } from "./trace-state.js";
@@ -52,7 +52,7 @@ function ItemCard({ item, onClose }: { item: TraceItem; onClose: () => void }): 
     <div className="reader-trace-card reader-floating-surface" role="dialog" aria-label="这一段的经历" onPointerDown={(event) => event.stopPropagation()}>
       <div className="reader-trace-card-head">
         <span>这一段的经历</span>
-        <Button className="reader-trace-icon" aria-label="收起" title="收起" onClick={onClose}><X size={13} aria-hidden /></Button>
+        <Button className="reader-trace-icon" aria-label="收起" title="收起" onClick={onClose}><CloseIcon {...ITEM_ICON} aria-hidden /></Button>
       </div>
       <ol className="reader-trace-timeline">
         {item.history.map((entry, index) => (

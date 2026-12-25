@@ -128,8 +128,8 @@
   position: absolute;
   top: 50%;
   right: 8px;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   color: var(--muted);
   transform: translateY(-50%);
   pointer-events: none;

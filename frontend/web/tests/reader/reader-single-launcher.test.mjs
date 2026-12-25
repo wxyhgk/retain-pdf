@@ -94,7 +94,7 @@ test("**只有一个**启动器：顶栏右段的面板按钮（2026-11-28 三�
   assert.doesNotMatch(all, /\.reader-toolball\b|\.reader-hud-tools\b/, "悬浮小球、底栏浮条工具又回来了：两个启动器");
   assert.doesNotMatch(all, /\.reader-assistant-rail\b/, "右侧竖条又回来了");
   const tools = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderBarTools.tsx", import.meta.url), "utf8");
-  assert.match(tools, /place === "side" \? readerDockTabs\(\[extension\]\) : \[\]/, "面板按钮只在右缘竖条那一组");
+  assert.match(tools, /place === "side" && !only \? readerDockTabs\(\[extension\]\) : \[\]/, "面板按钮只在右缘竖条那一组");
   assert.match(tools, /<ReaderPanelToggles\b/, "面板按钮不在工具里");
   // 2026-11-28 起面板按钮在书页区右缘的竖条（ReaderSideRail，用户要的；类名不是以前删掉的 .reader-assistant-rail，那是两个启动器之一）。
   const rail = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderSideRail.tsx", import.meta.url), "utf8");

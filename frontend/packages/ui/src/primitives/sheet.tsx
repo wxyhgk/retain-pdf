@@ -1,7 +1,7 @@
 // 从一边滑出的抽屉（radix Dialog）：焦点关在里面、Esc 和点外面关、关掉后焦点回到打开它的按钮。
 // 给阅读器的面板、窄屏上的侧栏用；居中的弹窗用 Dialog。样子在 styles/sheet.css。
 
-import { X } from "lucide-react";
+import { CloseIcon } from "@retainpdf/icons";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
@@ -34,7 +34,7 @@ export function Sheet({ open, onOpenChange, title, description, side = "right", 
             <DialogPrimitive.Title className="ui-sheet-title">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
               <IconButton label="关闭" size="sm">
-                <X aria-hidden="true" />
+                <CloseIcon aria-hidden="true" />
               </IconButton>
             </DialogPrimitive.Close>
           </header>

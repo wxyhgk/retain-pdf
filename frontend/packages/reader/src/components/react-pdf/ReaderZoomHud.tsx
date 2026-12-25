@@ -3,12 +3,12 @@
 // - 中：页码（可点跳转）、双页、深色文档、缩放 −/百分比/+；
 //   双页 12-03 从顶上模式切换旁挪到这里（用户：「双页阅读是放在底部的」，排版的开关和深色、缩放放一起）。
 // - 右：书页工具（toolsSlot：画笔 ▾、截图）、快捷键（?）。
+// 一行放不下时（use-bar-fit.ts 量）双页、书本、深色、截图、快捷键收进右边的「更多」，手机竖着缩放也收进去（12-25）。
 // 搜索、书签列表、待处理在左栏（ReaderFinder）；提问、Markdown、对比版本在顶栏右边。
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { BookOpen, ChevronLeft, ChevronRight, Columns2, Contrast, Minus, Plus } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, BookIcon, DocDarkIcon, DocDarkOnIcon, HelpIcon, NextIcon, PrevIcon, SpreadIcon, ZoomInIcon, ZoomOutIcon } from "@retainpdf/icons";
 import {
   readerViewportWidth,
   READER_ZOOM_DEFAULT,
@@ -23,6 +23,9 @@ import { clampPageNumber } from "../../pdf/scroll-to-page.js";
 import { ReaderShortcutsHelp } from "./ReaderShortcutsHelp.js";
 import { ReaderBookmarkControl } from "./ReaderBookmarkControl.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
+import { ReaderBarItem, ReaderBarMore } from "./ReaderBarMore.js";
+import { ReaderBarPart } from "./ReaderBarTools.js";
+import { useBarFit } from "./use-bar-fit.js";
 
 export type ReaderZoomHudProps = {
   /** 以下显示值缺省时从 reader context / hud context 取 */
@@ -42,6 +45,8 @@ export type ReaderZoomHudProps = {
   startSlot?: ReactNode;
   /** 左边书签后面（阅读页：改了译文还没排进 PDF 的提示）。 */
   leftSlot?: ReactNode;
+  /** 手机竖着（最紧一档）时书签后面那颗「提问」：右边竖条那时收成了小把手，最常用的不该多点一下（2026-12-25 用户：要）。 */
+  askSlot?: ReactNode;
   /** 右边快捷键前面（阅读页：ReaderBarTools place="bottom"，画笔 ▾、截图）。 */
   toolsSlot?: ReactNode;
   /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
@@ -79,6 +84,9 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
   // 窄屏单栏的默认是铺满（见 reader-zoom.ts 的 READER_NARROW_VIEWPORT_PX）。
   const resetLabel = book ? "恢复整本刚好放下" : resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
 
+  const bar = useRef<HTMLElement | null>(null);
+  const help = useRef<HTMLDivElement | null>(null);
+  const fit = useBarFit(bar, book ? "book" : "pages");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(`${currentPage}`);
 
@@ -97,8 +105,89 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
     onGoToPage(clampPageNumber(parsed, numPages));
   };
 
+  // 排版和显示的开关、缩放：平时在中间那组，放不下时原样搬进「更多」。
+  const spreadNote = props.spread && !props.spread.available ? "对照已经是两栏" : props.spread?.on && !props.spread.fits && !book ? "这里太窄，先照单页排" : undefined;
+  const pick = (act: () => void, close?: () => void) => () => { act(); close?.(); };
+  const display = (close?: () => void) => (ctx?.toggleDocDark || props.spread || props.book ? (
+        <div className="reader-react-hud-group" aria-label="显示">
+          {props.spread ? (
+            <ReaderBarItem
+              name={close ? "双页" : undefined}
+              note={spreadNote}
+              className="reader-react-hud-btn reader-react-hud-spread"
+              aria-pressed={props.spread.on && props.spread.available && !book ? "true" : "false"}
+              aria-label="双页"
+              title={book ? "双页：换回上下滚，一行放两页（S）" : spreadTitle(props.spread)}
+              disabled={!props.spread.available}
+              onClick={pick(props.spread.onToggle, close)}
+            >
+              <SpreadIcon {...BAR_ICON} aria-hidden />
+            </ReaderBarItem>
+          ) : null}
+          {props.book ? (
+            <ReaderBarItem
+              name={close ? "书本" : undefined}
+              note={props.book.available ? undefined : "对照已经是两栏"}
+              className="reader-react-hud-btn reader-react-hud-book"
+              aria-pressed={book ? "true" : "false"}
+              aria-label="书本"
+              title={props.book.available ? (book ? "书本：开着，再点一下换回上下滚" : "书本：摊开的书，抓着页角翻") : "书本：对照已经是两栏，切到原文或译文再用"}
+              disabled={!props.book.available}
+              onClick={pick(props.book.onToggle, close)}
+            >
+              <BookIcon {...BAR_ICON} aria-hidden />
+            </ReaderBarItem>
+          ) : null}
+          {ctx?.toggleDocDark ? (
+          <ReaderBarItem
+            name={close ? "深色文档" : undefined}
+            note={book ? "书本里还不能用" : undefined}
+            className="reader-react-hud-btn reader-react-hud-doc-dark"
+            aria-pressed={ctx.docDark ? "true" : "false"}
+            aria-label={ctx.docDark ? "深色文档：开（书页黑底白字），点一下换回白底" : "深色文档：关，点一下书页换成黑底白字"}
+            title={book ? "深色文档：书本里还不能用" : ctx.docDark ? "换回白底黑字（D）" : "深色文档：书页黑底白字（D）"}
+            disabled={Boolean(book)}
+            onClick={pick(ctx.toggleDocDark, close)}
+          >
+            {ctx.docDark ? <DocDarkOnIcon {...BAR_ICON} aria-hidden /> : <DocDarkIcon {...BAR_ICON} aria-hidden />}
+          </ReaderBarItem>
+          ) : null}
+        </div>
+  ) : null);
+  const zoomKeys = (
+      <div className="reader-react-hud-group" aria-label="缩放">
+        <button
+          type="button"
+          className="reader-react-hud-btn"
+          aria-label="缩小"
+          disabled={!canZoomOut}
+          onClick={() => (book ? book.onZoom(-1) : onZoomChange(stepReaderZoom(userZoom, -1)))}
+        >
+          <ZoomOutIcon {...BAR_ICON} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="reader-react-hud-btn reader-react-hud-zoom-label"
+          aria-label={`${percent}%，点击${resetLabel}`}
+          title={resetLabel}
+          onClick={() => (book ? book.onZoomReset() : onZoomChange(resetZoom))}
+        >
+          {percent}%
+        </button>
+        <button
+          type="button"
+          className="reader-react-hud-btn"
+          aria-label="放大"
+          disabled={!canZoomIn}
+          onClick={() => (book ? book.onZoom(1) : onZoomChange(stepReaderZoom(userZoom, 1)))}
+        >
+          <ZoomInIcon {...BAR_ICON} aria-hidden />
+        </button>
+      </div>
+  );
+
   return (
-    <footer className="reader-bottombar" data-reader-hud="true" data-reader-book-open={book ? "true" : undefined}>
+    <footer className="reader-bottombar" ref={bar} data-reader-hud="true" data-fit={fit} data-reader-book-open={book ? "true" : undefined}>
       <div className="reader-bottombar-start">
         {props.startSlot}
         {props.bookmarkScope ? (
@@ -110,6 +199,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
             regions={ctx?.regions}
           />
         ) : null}
+        {fit > 1 ? props.askSlot : null}
         {props.leftSlot}
       </div>
       <div className="reader-bottombar-center">
@@ -117,7 +207,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
       <div className="reader-react-hud-group" aria-label="页码">
         {book ? (
           <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往前翻" title={currentPage <= 1 ? "合上书（←）" : "往前翻（←）"} disabled={book.shut} onClick={() => book.onTurn(-1)}>
-            <ChevronLeft {...BAR_ICON} aria-hidden />
+            <PrevIcon {...BAR_ICON} aria-hidden />
           </Button>
         ) : null}
         {editing ? (
@@ -168,85 +258,33 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
         )}
         {book ? (
           <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往后翻" title={book.shut ? "翻开（→）" : "往后翻（→）"} disabled={!book.shut && book.pageTo >= numPages} onClick={() => book.onTurn(1)}>
-            <ChevronRight {...BAR_ICON} aria-hidden />
+            <NextIcon {...BAR_ICON} aria-hidden />
           </Button>
         ) : null}
       </div>
       {book?.tray}
       {props.searchSlot ? <div className="reader-react-hud-group" aria-label="搜索">{props.searchSlot}</div> : null}
-      {ctx?.toggleDocDark || props.spread || props.book ? (
-        <div className="reader-react-hud-group" aria-label="显示">
-          {props.spread ? (
-            <Button
-              className="reader-react-hud-btn reader-react-hud-spread"
-              aria-pressed={props.spread.on && props.spread.available && !book ? "true" : "false"}
-              aria-label="双页"
-              title={book ? "双页：换回上下滚，一行放两页（S）" : spreadTitle(props.spread)}
-              disabled={!props.spread.available}
-              onClick={props.spread.onToggle}
-            >
-              <Columns2 {...BAR_ICON} aria-hidden />
-            </Button>
-          ) : null}
-          {props.book ? (
-            <Button
-              className="reader-react-hud-btn reader-react-hud-book"
-              aria-pressed={book ? "true" : "false"}
-              aria-label="书本"
-              title={props.book.available ? (book ? "书本：开着，再点一下换回上下滚" : "书本：摊开的书，抓着页角翻") : "书本：对照已经是两栏，切到原文或译文再用"}
-              disabled={!props.book.available}
-              onClick={props.book.onToggle}
-            >
-              <BookOpen {...BAR_ICON} aria-hidden />
-            </Button>
-          ) : null}
-          {ctx?.toggleDocDark ? (
-          <Button
-            className="reader-react-hud-btn reader-react-hud-doc-dark"
-            aria-pressed={ctx.docDark ? "true" : "false"}
-            aria-label={ctx.docDark ? "深色文档：开（书页黑底白字），点一下换回白底" : "深色文档：关，点一下书页换成黑底白字"}
-            title={book ? "深色文档：书本里还不能用" : ctx.docDark ? "换回白底黑字（D）" : "深色文档：书页黑底白字（D）"}
-            disabled={Boolean(book)}
-            onClick={ctx.toggleDocDark}
-          >
-            <Contrast {...BAR_ICON} aria-hidden />
-          </Button>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="reader-react-hud-group" aria-label="缩放">
-        <button
-          type="button"
-          className="reader-react-hud-btn"
-          aria-label="缩小"
-          disabled={!canZoomOut}
-          onClick={() => (book ? book.onZoom(-1) : onZoomChange(stepReaderZoom(userZoom, -1)))}
-        >
-          <Minus {...BAR_ICON} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="reader-react-hud-btn reader-react-hud-zoom-label"
-          aria-label={`${percent}%，点击${resetLabel}`}
-          title={resetLabel}
-          onClick={() => (book ? book.onZoomReset() : onZoomChange(resetZoom))}
-        >
-          {percent}%
-        </button>
-        <button
-          type="button"
-          className="reader-react-hud-btn"
-          aria-label="放大"
-          disabled={!canZoomIn}
-          onClick={() => (book ? book.onZoom(1) : onZoomChange(stepReaderZoom(userZoom, 1)))}
-        >
-          <Plus {...BAR_ICON} aria-hidden />
-        </button>
-      </div>
+      {fit < 1 ? display() : null}
+      {fit < 2 ? zoomKeys : null}
       </div>
       <div className="reader-bottombar-end">
-        {props.toolsSlot}
-        <div className="reader-react-hud-group reader-react-hud-help" aria-label="帮助">
+        {fit ? <ReaderBarPart.Provider value={{ part: "bar" }}>{props.toolsSlot}</ReaderBarPart.Provider> : props.toolsSlot}
+        {fit ? (
+          <ReaderBarMore>
+            {(close) => (
+              <>
+                {fit > 1 ? zoomKeys : null}
+                {display(close)}
+                <ReaderBarPart.Provider value={{ part: "more", close }}>{props.toolsSlot}</ReaderBarPart.Provider>
+                <ReaderBarItem name="快捷键" className="reader-react-hud-btn" onClick={() => { close(); help.current?.querySelector("button")?.click(); }}>
+                  <HelpIcon {...BAR_ICON} aria-hidden />
+                </ReaderBarItem>
+              </>
+            )}
+          </ReaderBarMore>
+        ) : null}
+        {/* 说明一直挂着：按 ? 随时打得开；放不下时只藏按钮（hud.css），从「更多」里开。 */}
+        <div className="reader-react-hud-group reader-react-hud-help" aria-label="帮助" ref={help}>
           <ReaderShortcutsHelp />
         </div>
       </div>

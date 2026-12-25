@@ -375,7 +375,8 @@ test("贴右边是页面的一栏（2026-11-27；11-28 画进宿主的停靠栏�
   // 宿主给了停靠栏（dockHost）时画进去，铺满那一格、层级照贴右边。
   assert.match(win, /if \(hosted && dockHost\) \{\s*return createPortal\(<HostedDock/);
   assert.match(block(".ask-window.ask-window--hosted"), /z-index:\s*var\(--ask-z-dock,/);
-  assert.match(css, /\.ask-panel\[data-mode="dock"\] \.ask-head\s*\{[^}]*padding-right:\s*10px/);
+  // 标题行的高矮、左右边距三种摆法一样，和阅读页别的面板对齐（2026-12-25），贴右边时不再单独写。
+  assert.doesNotMatch(css, /\.ask-panel\[data-mode="dock"\] \.ask-head\s*\{[^}]*padding/);
 });
 
 test("标题栏（2026-11-27 按「对话」收拾）：左边标题、右边「···」和窗口摆法；不常用的进「···」，点一项收起再做", async () => {

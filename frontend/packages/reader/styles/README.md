@@ -51,6 +51,7 @@ frontend/packages/reader/styles/
 - 需要宿主通用能力时，优先在包内提供稳定样式，而不是反向 import `frontend/web` 页面样式。
 - `entry.css` 是完整 Reader 入口。
 - 当前 Reader 非模态浮层（下载 toast、选区浮条、快捷键面板）统一从 `dialog-shell.css` 获取 `reader-floating-surface` 与 `reader-floating-close`；业务分片只负责定位、尺寸和内部内容。
+- 面板、菜单、卡片的标题行高、描边、圆角、投影、悬停 / 选中底色、高亮黄都取 `dialog-shell.css` 顶上那几个变量（`--reader-head-height`、`--reader-pop-*`、`--reader-menu-radius`、`--reader-card-radius`、`--reader-row-*`、`--reader-marker`），别在分片里另写一份。
 - Dock 面板**不是浮层**：它们贴在右栏（`.reader-notes-panel--workspace`），既不可拖动也不叠在 PDF 上。浮窗形态与 `--docked` 形态已随 `ReaderPanelShell` 一起删除。
 
 ## 验证

@@ -1,5 +1,6 @@
 // 照搬 assistant-ui 官方组件（MIT，https://r.assistant-ui.com；shadcn/ 下是 shadcn/ui，MIT）。只改了引用路径（@/ 别名换成相对路径）。
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
+// 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（按 assistant-ui 的 LaTeX 文档加 remark-math / rehype-katex 和 normalizeMathDelimiters；打字光标的 dot.css 改在 styles/entry.css 里引入；
 // 加 remarkPageCitations，a 组件认出页码链接画成能点的页码标签（../../window/page-citations.ts、../../window/AskPageLink.tsx）；
 // ```openui-lang 代码块默认画成互动块（../../window/openui-fence.tsx））。
@@ -19,7 +20,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { type FC, memo, useMemo, useState } from "react";
 import type { TextMessagePartProps } from "@assistant-ui/react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { DoneIcon as CheckIcon, CopyIcon } from "@retainpdf/icons";
 
 import { TooltipIconButton } from "./tooltip-icon-button.js";
 import { useCopyToClipboard } from "../hooks/use-copy-to-clipboard.js";

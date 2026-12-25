@@ -21,7 +21,7 @@
  * 键盘也没有入口。两个启动器各管一半、都看不到全貌，本身就是「太乱」的成因。
  * 现在只有 dock 一个启动器，这份清单就是它的全部内容。
  *
- * 这个文件**没有任何依赖**（不碰 React、不碰 lucide、不碰适配器），因为
+ * 这个文件**没有任何依赖**（不碰 React、不碰图标、不碰适配器），因为
  * shared/state 的 view-state 也要用它 —— 带图标的完整规格由扩展在定义里带（ReaderExtension.panels，
  * 2026-11-27 起；Markdown 的在 extensions/builtin/markdown.tsx）。
  *

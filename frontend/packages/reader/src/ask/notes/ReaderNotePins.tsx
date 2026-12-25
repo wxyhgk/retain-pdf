@@ -2,7 +2,7 @@
  * 右键「在这里记一笔」那张还没存的也画在这里，开着改。和左边的「?」（ReaderAskMarks）分两边，不挤。 */
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
-import { MessageSquareText, Pencil, StickyNote, Trash2, X } from "lucide-react";
+import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ITEM_ICON, SMALL_ICON, StickyIcon } from "@retainpdf/icons";
 
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import { extractMarkdownMath, materializeMarkdownMathHtml } from "../../shared/content/markdown-math.js";
@@ -90,9 +90,9 @@ export function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
       }}
     >
       <div className="reader-note-head">
-        <StickyNote size={13} aria-hidden />
+        <StickyIcon {...ITEM_ICON} aria-hidden />
         <span>{`第 ${anchor.page} 页${anchor.selectedText ? ` · ${[...anchor.selectedText].slice(0, 18).join("")}${[...anchor.selectedText].length > 18 ? "…" : ""}` : ""}`}</span>
-        <Button className="reader-note-icon" aria-label="收起" title="收起" onClick={notes.close}><X size={13} aria-hidden /></Button>
+        <Button className="reader-note-icon" aria-label="收起" title="收起" onClick={notes.close}><CloseIcon {...ITEM_ICON} aria-hidden /></Button>
       </div>
       {editing ? (
         <form className="reader-note-edit" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void run(() => notes.save(id, text.trim())); }}>
@@ -121,13 +121,13 @@ export function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
           <div className="reader-note-actions">
             {note.source && onBack ? (
               <Button variant="ghost" size="sm" onClick={() => onBack(note)} title="打开对话，滚到存这条笔记的那一问">
-                <MessageSquareText size={13} aria-hidden />回到对话
+                <AskIcon {...ITEM_ICON} aria-hidden />回到对话
               </Button>
             ) : null}
             <span className="reader-note-spacer" />
             {/* 删掉不先问：底下浮一句「已删除 · 撤销」（annotations/AnnotationUndo，2026-12-24）。 */}
-            <Button className="reader-note-icon" disabled={busy} aria-label="删掉这条笔记" title="删掉" onClick={() => void run(() => notes.remove(note.id))}><Trash2 size={13} aria-hidden /></Button>
-            <Button className="reader-note-icon" aria-label="改这条笔记" title="改" onClick={() => notes.setOpen({ id: note.id, editing: true })}><Pencil size={13} aria-hidden /></Button>
+            <Button className="reader-note-icon" disabled={busy} aria-label="删掉这条笔记" title="删掉" onClick={() => void run(() => notes.remove(note.id))}><DeleteIcon {...ITEM_ICON} aria-hidden /></Button>
+            <Button className="reader-note-icon" aria-label="改这条笔记" title="改" onClick={() => notes.setOpen({ id: note.id, editing: true })}><EditIcon {...ITEM_ICON} aria-hidden /></Button>
           </div>
         </>
       ) : null}
@@ -174,7 +174,7 @@ export function ReaderNotePins({ notes, page, height, onBack, onCite, pane, sing
               onPointerDown={(event) => event.stopPropagation()}
               onClick={() => (open ? notes.close() : notes.setOpen({ id, editing: !note }))}
             >
-              <StickyNote size={12} aria-hidden />
+              <StickyIcon {...SMALL_ICON} aria-hidden />
             </Button>
             {open ? <NoteCard note={note} anchor={anchor} editing={notes.open?.editing ?? false} notes={notes} onBack={onBack} onCite={onCite ?? undefined} /> : null}
           </div>

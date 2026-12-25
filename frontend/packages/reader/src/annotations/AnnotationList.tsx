@@ -4,15 +4,16 @@ import { Button } from "@retainpdf/ui";
 
 import { groupByPage, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { AnnotationFocus } from "./annotations-state.js";
-import { AnnotationItem, type AnnotationItemProps } from "./AnnotationItem.js";
+import { AnnotationItem, annotationWhere, type AnnotationItemProps } from "./AnnotationItem.js";
 
-export function AnnotationList({ annotations, focus, editing, currentPage, onJumpPage, ...item }: {
+export function AnnotationList({ annotations, focus, editing, currentPage, onJumpPage, versionId, ...item }: {
   annotations: readonly ReaderAnnotation[];
   focus: AnnotationFocus | null;
   editing: string | null;
   currentPage: () => number;
   onJumpPage: (page: number) => void;
-} & Omit<AnnotationItemProps, "entry" | "active" | "editing">): ReactElement {
+  versionId: string | null;
+} & Omit<AnnotationItemProps, "entry" | "where" | "active" | "editing">): ReactElement {
   const host = useRef<HTMLOListElement | null>(null);
   const groups = useMemo(() => groupByPage(annotations), [annotations]);
   const firstGroups = useRef(groups);
@@ -33,14 +34,19 @@ export function AnnotationList({ annotations, focus, editing, currentPage, onJum
   }, [focused?.serial, listed]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <ol className="reader-annotation-list" ref={host}>
-      {groups.map(({ page, items }) => (
+      {groups.map(({ page, items }) => {
+        // 这一页的全在同一栏记的：写在页码后面，不在每条底下各写一遍。
+        const places = items.map((entry) => annotationWhere(entry, versionId));
+        const shared = places.every((place) => place === places[0]) ? places[0] : "";
+        return (
         <li key={page} data-annotation-page={page}>
-          <Button className="reader-annotation-page" data-reader-peek="" title={`翻到第 ${page} 页`} onClick={() => onJumpPage(page)}>第 {page} 页</Button>
+          <Button className="reader-annotation-page" data-reader-peek="" title={`翻到第 ${page} 页`} onClick={() => onJumpPage(page)}>第 {page} 页{shared ? <span className="reader-annotation-pane">{shared}</span> : null}</Button>
           <ul>
-            {items.map((entry) => <AnnotationItem key={entry.key} entry={entry} active={focus?.key === entry.key} editing={editing === entry.key} {...item} />)}
+            {items.map((entry, index) => <AnnotationItem key={entry.key} entry={entry} where={shared ? "" : places[index]} active={focus?.key === entry.key} editing={editing === entry.key} {...item} />)}
           </ul>
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }

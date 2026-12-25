@@ -4,7 +4,7 @@
  * 接口见 docs/api/16-AI/02-主对话和记忆.md。 */
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { AskMemoryRecord, AskMemoryScope } from "@retainpdf/api/ai";
-import { BookPlus, Check, Pencil, Trash2, X } from "lucide-react";
+import { CloseIcon, DeleteIcon, DoneIcon, EditIcon, GlossaryIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button, Checkbox, Input, SegmentedControl, Select, Sheet } from "@retainpdf/ui";
 
 import type { ReaderAskGlossaryPort, ReaderAskMemoriesPort } from "../contracts/ask.js";
@@ -70,7 +70,7 @@ function AddToGlossary({ memory, port, onDone }: { memory: AskMemoryRecord; port
         </Select>
         <Button type="submit" variant="secondary" size="sm" disabled={busy || !source.trim() || !target.trim() || tables === null}>加进去</Button>
         <Button className="reader-memory-icon" type="button" aria-label="不加了" title="不加了" onClick={() => onDone("")}>
-          <X size={13} aria-hidden />
+          <CloseIcon {...ITEM_ICON} aria-hidden />
         </Button>
       </div>
       {error ? <p className="reader-memory-note" data-tone="error">{error}</p> : null}
@@ -115,10 +115,10 @@ function MemoryRow({ memory, port, glossaries, onChanged }: { memory: AskMemoryR
         >
           <Input size="sm" value={text} maxLength={500} onChange={(event) => setText(event.target.value)} aria-label="改这条记忆" autoFocus />
           <Button className="reader-memory-icon" type="submit" aria-label="存" title="存" disabled={busy || !text.trim()}>
-            <Check size={13} aria-hidden />
+            <DoneIcon {...ITEM_ICON} aria-hidden />
           </Button>
           <Button className="reader-memory-icon" type="button" aria-label="不改了" title="不改了" onClick={() => { setText(memory.text); setEditing(false); }}>
-            <X size={13} aria-hidden />
+            <CloseIcon {...ITEM_ICON} aria-hidden />
           </Button>
         </form>
       ) : (
@@ -132,14 +132,14 @@ function MemoryRow({ memory, port, glossaries, onChanged }: { memory: AskMemoryR
             <span className="reader-memory-gap" />
             {glossaries && isTermMemory(memory) ? (
               <Button className="reader-memory-icon" aria-label="加进术语表" title="加进术语表：以后翻译选这张表，就按这个译法译" onClick={() => { setNotice(""); setToGlossary((value) => !value); }}>
-                <BookPlus size={12} aria-hidden />
+                <GlossaryIcon {...ITEM_ICON} aria-hidden />
               </Button>
             ) : null}
             <Button className="reader-memory-icon" aria-label="改" title="改" onClick={() => setEditing(true)}>
-              <Pencil size={12} aria-hidden />
+              <EditIcon {...ITEM_ICON} aria-hidden />
             </Button>
             <Button className="reader-memory-icon" aria-label="删" title="删（它替代的旧条会恢复）" disabled={busy} onClick={() => void run(() => port.remove(memory.memory_id))}>
-              <Trash2 size={12} aria-hidden />
+              <DeleteIcon {...ITEM_ICON} aria-hidden />
             </Button>
           </div>
           {toGlossary && glossaries ? <AddToGlossary memory={memory} port={glossaries} onDone={(message) => { setToGlossary(false); setNotice(message); }} /> : null}

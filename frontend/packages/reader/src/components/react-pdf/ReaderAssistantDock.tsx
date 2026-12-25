@@ -21,8 +21,7 @@
  * 底）。不用 JS 量宽度 —— 量宽度要监听 resize、要处理首帧为 0，而这里没有任何
  * 需要 JS 才能表达的东西。
  */
-import { X } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, CloseIcon, ITEM_ICON } from "@retainpdf/icons";
 import type { ReactElement } from "react";
 import { useReaderContext } from "./reader-context.js";
 import { readerDockTabs, type ReaderDockTab } from "./reader-dock-tabs.js";
@@ -132,7 +131,7 @@ export function ReaderAssistantDock(props: ReaderAssistantDockProps): ReactEleme
               disabled={disabled}
               onClick={onClick}
             >
-              <Icon size={15} strokeWidth={2.15} aria-hidden />
+              <Icon {...ITEM_ICON} aria-hidden />
               <span className="reader-assistant-dock-tab-label">{label}</span>
               {badge ? <span className="reader-assistant-dock-badge">{badge}</span> : null}
             </button>
@@ -146,7 +145,7 @@ export function ReaderAssistantDock(props: ReaderAssistantDockProps): ReactEleme
         title="关闭辅助面板"
         onClick={onClose}
       >
-        <X size={16} strokeWidth={2.25} aria-hidden />
+        <CloseIcon {...BAR_ICON} aria-hidden />
       </button>
     </header>
   );

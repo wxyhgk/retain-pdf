@@ -121,7 +121,7 @@ test("目录卡：当前章展开、别的章收着；当前那一行标出来�
 
 test("摆在书页区左缘、竖着居中；平时只有短横线，悬停 / 键盘焦点才出卡片；只用墨色深浅；左栏不再有目录", () => {
   const css = readFileSync(new URL("../../../packages/reader/styles/toc-minimap.css", import.meta.url), "utf8");
-  assert.match(css, /\.reader-toc-minimap\s*\{[^}]*position:\s*absolute[^}]*top:\s*50%[^}]*left:\s*14px/s);
+  assert.match(css, /\.reader-toc-minimap\s*\{[^}]*position:\s*absolute[^}]*top:\s*50%[^}]*left:\s*var\(--reader-bar-edge, 12px\)/s);
   assert.match(css, /\.reader-toc-card\s*\{[^}]*width:\s*268px[^}]*opacity:\s*0[^}]*pointer-events:\s*none/s);
   assert.match(css, /\.reader-toc-minimap:hover \.reader-toc-card,\s*\.reader-toc-minimap:has\(:focus-visible\) \.reader-toc-card\s*\{[^}]*opacity:\s*1/s);
   assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|--accent|--warn|--blue/i, "不用彩色");

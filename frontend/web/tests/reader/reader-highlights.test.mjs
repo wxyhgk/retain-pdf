@@ -82,10 +82,10 @@ test("接线：高亮扩展排在提问前面（浮条「复制 · 高亮 · 批
   const ids = BUILTIN_READER_EXTENSIONS.map((extension) => extension.id);
   assert.equal(ids.indexOf("highlights"), ids.indexOf("ask") - 1, `扩展顺序：${ids.join(", ")}`);
   const extension = read("../../../packages/reader/src/extensions/builtin/highlights.tsx");
-  assert.match(extension, /inSelectionBar: done \? undefined : "高亮",\n\s+icon: Highlighter,/);
+  assert.match(extension, /inSelectionBar: done \? undefined : "高亮",\n\s+icon: HighlightIcon,/);
   assert.match(extension, /pane !== "compare"/, "对比版本的左栏不该画");
   assert.match(extension, /globalThis\.getSelection\?\.\(\)\?\.removeAllRanges\(\);/, "划完选区该收起");
-  assert.match(read("../../../packages/reader/src/components/react-pdf/ReaderSelectionLayer.tsx"), /const Icon = action\.icon \?\? MessageCircle;/);
+  assert.match(read("../../../packages/reader/src/components/react-pdf/ReaderSelectionLayer.tsx"), /const Icon = action\.icon \?\? AskIcon;/);
   assert.match(read("../../../packages/reader/src/contracts/session.ts"), /highlights\?: ReaderHighlightsPort \| null;/);
   assert.match(read("../../src/features/reader/domain/host/data.ts"), /  highlights: hostReaderHighlightsPort\(\),/);
   assert.match(read("../../src/features/reader/domain/reader-highlights-port.ts"), /return isMockMode\(\) \? mockReaderHighlights : readerHighlightsPort;/);

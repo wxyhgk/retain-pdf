@@ -18,17 +18,29 @@
   contain-intrinsic-size: auto 640px;
 }
 
-.reader-markdown-nav {
-  position: sticky;
+/* 面板的第一行（原文 / 译文 / 双语、搜索、目录）。2026-12-25 以前浮在面板底下，盖着正文；上面还有一行「462 块」。 */
+#reader-markdown-panel .reader-notes-panel-toolbar {
+  position: relative;
   z-index: 3;
-  top: -1px;
+  flex-wrap: wrap;
+}
+
+.reader-markdown-nav {
   display: flex;
+  flex: 1 1 100%;
+  min-width: 0;
   gap: 6px;
   align-items: center;
-  margin: -2px -2px 10px;
-  padding: 4px 2px 7px;
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  backdrop-filter: blur(8px);
+}
+
+/* 排好以后「N 块」只给读屏念，不画。 */
+#reader-markdown-panel .reader-notes-count[data-quiet="true"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .reader-markdown-search {
@@ -37,22 +49,27 @@
   flex: 1;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px 2px 7px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--muted);
 }
 
+.reader-markdown-search:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
 .reader-markdown-search input {
-  min-width: 48px;
+  min-width: 40px;
   flex: 1;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .reader-markdown-search input::-webkit-search-cancel-button {
@@ -61,6 +78,7 @@
 
 .reader-markdown-search button,
 .reader-markdown-outline-toggle,
+.reader-markdown-resume,
 .reader-markdown-outline button {
   border: 0;
   color: inherit;
@@ -70,17 +88,24 @@
 
 .reader-markdown-search button {
   display: grid;
+  flex: none;
   width: 20px;
   height: 20px;
   padding: 0;
   place-items: center;
-  border-radius: 5px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: transparent;
 }
 
+/* 没搜东西时不用上一个、下一个。 */
+.reader-markdown-search:not(:has(.reader-markdown-search-count)) button {
+  display: none;
+}
+
 .reader-markdown-search button:hover:not(:disabled),
-.reader-markdown-outline-toggle:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
+.reader-markdown-outline-toggle:hover:not(:disabled),
+.reader-markdown-resume:hover {
+  background: var(--reader-row-hover);
   color: var(--ink);
 }
 
@@ -92,60 +117,78 @@
 
 .reader-markdown-search-count {
   white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
 }
 
-.reader-markdown-outline-toggle {
+.reader-markdown-outline-toggle,
+.reader-markdown-resume {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
+  height: 28px;
   padding: 0 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-  color: var(--muted);
-  font-size: 11px;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: color-mix(in srgb, var(--ink) 62%, var(--muted));
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 550;
 }
 
+.reader-markdown-outline-toggle[aria-expanded="true"] {
+  background: var(--reader-row-on);
+  color: var(--ink);
+}
+
+/* 目录从按钮底下铺开。 */
 .reader-markdown-outline {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 8px;
+  z-index: 4;
   display: grid;
-  gap: 2px;
-  max-height: 190px;
-  margin: -4px 0 10px;
-  padding: 6px;
-  border: var(--reader-float-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-float-edge-color, var(--shape-edge-color, var(--line)));
-  border-radius: var(--reader-float-radius, var(--shape-radius-surface, 9px));
+  width: min(420px, calc(100% - 16px));
+  max-height: min(420px, 60vh);
+  padding: 4px;
+  border: var(--reader-pop-edge);
+  border-radius: var(--reader-menu-radius);
   overflow-y: auto;
-  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  background: var(--paper);
+  box-shadow: var(--reader-pop-shadow);
+}
+
+.reader-markdown-outline-note {
+  margin: 4px 8px;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .reader-markdown-outline button {
   overflow: hidden;
-  padding: 5px 7px 5px calc(7px + var(--reader-md-outline-level, 0) * 10px);
-  border-radius: 6px;
+  padding: 5px 8px 5px calc(8px + var(--reader-md-outline-level, 0) * 12px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.55;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .reader-markdown-outline button:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink);
+  background: var(--reader-row-hover);
 }
 
 .reader-markdown-search-hit {
-  border-radius: 3px;
-  background: color-mix(in srgb, #f6c453 22%, transparent);
-  outline: 2px solid color-mix(in srgb, #f6c453 22%, transparent);
+  border-radius: var(--ui-radius-xs, 2px);
+  background: color-mix(in srgb, var(--reader-marker) 55%, transparent);
 }
 
 .reader-markdown-search-hit-active {
-  background: color-mix(in srgb, #f6c453 42%, transparent);
-  outline-color: color-mix(in srgb, #d99b12 55%, transparent);
+  background: var(--reader-marker);
+  outline: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
 }
 
 .reader-markdown-content h1,

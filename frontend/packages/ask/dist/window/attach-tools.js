@@ -2,7 +2,7 @@ import { Fragment as _Fragment, jsx as _jsx } from "react/jsx-runtime";
 // 输入框那一行宿主加的「带上……」按钮（2026-11-27 阅读页：带上这一页的截图），和宿主从外面塞进来的附件（框选截图）。
 // 拿到的图片走和「+」贴图一样的路（AskImageAttachmentAdapter：类型、4MB 上限），发出去是 ACP 的 image 块。
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ITEM_ICON, LoadingIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 export const AttachToolsContext = createContext({ tools: [], add: async () => { } });
 function ToolButton({ tool, add, fail }) {
@@ -25,7 +25,7 @@ function ToolButton({ tool, add, fail }) {
             finally {
                 setBusy(false);
             }
-        }, children: busy ? _jsx(Loader2, { size: 14, className: "ask-spin", "aria-hidden": true }) : tool.icon }));
+        }, children: busy ? _jsx(LoadingIcon, { ...ITEM_ICON, className: "ask-spin", "aria-hidden": true }) : tool.icon }));
 }
 export function AttachTools() {
     const { tools, add, fail } = useContext(AttachToolsContext);

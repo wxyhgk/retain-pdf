@@ -3,7 +3,7 @@
 // 点在已有的高亮上（没在拖选）：那里浮一条「批注 · 复制 · 删除」。宿主没给高亮端口、没有书编号就什么都不登记。
 // 2026-12-24 加「批注」：划上黄色、打开批注面板接着写；这本书的高亮列在那里（annotations/）。
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { Copy, Highlighter, MessageSquarePlus, Trash2 } from "lucide-react";
+import { AnnotateIcon, CopyIcon, DeleteIcon, HighlightIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { nearestRegion } from "../../ask/anchor.js";
@@ -73,7 +73,7 @@ export function highlightMenuItems(
     key: "highlight",
     label: done ? "已高亮" : "高亮这段",
     inSelectionBar: done ? undefined : "高亮",
-    icon: Highlighter,
+    icon: HighlightIcon,
     onSelect: () => {
       if (!done) void mark();
     },
@@ -81,7 +81,7 @@ export function highlightMenuItems(
     key: "annotate",
     label: "批注这段",
     inSelectionBar: "批注",
-    icon: MessageSquarePlus,
+    icon: AnnotateIcon,
     onSelect: () => void mark()[0].then((highlight) => { if (highlight) annotate(highlight); }),
   }] : [])];
 }
@@ -130,16 +130,16 @@ function HighlightBar({ picked, onAnnotate, onRemove, onClose }: { picked: Picke
     >
       {onAnnotate ? (
         <Button className="reader-selection-action" title="给这段写批注" onClick={onAnnotate}>
-          <MessageSquarePlus size={14} strokeWidth={1.75} aria-hidden />
+          <AnnotateIcon {...ITEM_ICON} aria-hidden />
           <span>批注</span>
         </Button>
       ) : null}
       <Button className="reader-selection-action" title="复制这段" onClick={() => { void copySelectionText(picked.highlight.text).then((ok) => { setCopied(ok); if (ok) setTimeout(onClose, 600); }); }}>
-        <Copy size={14} strokeWidth={1.75} aria-hidden />
+        <CopyIcon {...ITEM_ICON} aria-hidden />
         <span>{copied ? "已复制" : "复制"}</span>
       </Button>
       <Button className="reader-selection-action" title="删除这条高亮" onClick={onRemove}>
-        <Trash2 size={14} strokeWidth={1.75} aria-hidden />
+        <DeleteIcon {...ITEM_ICON} aria-hidden />
         <span>删除</span>
       </Button>
     </div>

@@ -20,8 +20,8 @@
 
 .reader-bar-tools.is-compare .reader-bar-tool-compare {
   min-width: 20px;
-  min-height: 30px;
-  height: 30px;
+  min-height: var(--reader-bar-key, 28px);
+  height: var(--reader-bar-key, 28px);
   margin-left: -2px;
   padding: 0 4px;
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
@@ -81,12 +81,12 @@
   cursor: var(--cursor-pointer, pointer);
 }
 
-/* 底栏：轻图标 + 短字，和底栏左边的书签、收藏一套（hud.css 的「底栏按钮一套」：高 26、图标 14、字 12 500、灰字）。 */
+/* 底栏：轻图标 + 短字，和底栏左边的书签、收藏一套（hud.css 的「底栏按钮一套」）。 */
 .reader-bar-tools.is-bottom .reader-bar-tool,
 .reader-bar-tools.is-bottom .reader-bar-tool-caret {
-  min-width: 26px;
-  min-height: 26px;
-  height: 26px;
+  min-width: var(--reader-bar-key, 28px);
+  min-height: var(--reader-bar-key, 28px);
+  height: var(--reader-bar-key, 28px);
   padding: 0 5px;
   border-radius: var(--reader-hud-key-radius, var(--ui-radius-md, 8px));
 }
@@ -113,6 +113,12 @@
   box-shadow: none;
 }
 
+.reader-bar-tool:disabled {
+  background: transparent;
+  opacity: 0.35;
+  cursor: default;
+}
+
 .reader-bar-tool[aria-pressed="true"],
 .reader-bar-tool-caret[aria-expanded="true"],
 .reader-bar-tools .reader-panel-toggle[aria-pressed="true"],
@@ -135,4 +141,84 @@
 
 .reader-bar-tools-popup .reader-version-compare-menu {
   position: static;
+}
+
+/* 底栏「画笔」的 ▾：上面那条把它也撑成方的，窄回来；触屏上宽一点好点。 */
+.reader-bar-tools.is-bottom .reader-bar-tool-group .reader-bar-tool-caret {
+  min-width: 18px;
+  padding: 0 3px;
+}
+
+@media (pointer: coarse) {
+  .reader-bar-tools.is-bottom .reader-bar-tool-group .reader-bar-tool-caret,
+  .reader-bar-tools.is-compare .reader-bar-tool-compare {
+    min-width: 28px;
+  }
+}
+
+/* 底栏放不下时最右边的「更多」（ReaderBarMore.tsx）：往上弹一张单子，一行一个图标加名字，灰着的在底下写原因。 */
+.reader-bar-more {
+  position: relative;
+  display: inline-flex;
+}
+
+.reader-bar-more > .reader-react-hud-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.reader-bar-more-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: calc(var(--z-hud, 36) + 4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 184px;
+  padding: 5px;
+  border-radius: var(--reader-float-radius, var(--ui-radius-lg, 14px));
+}
+
+.reader-bar-more-panel :is(.reader-react-hud-group, .reader-bar-tools) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.reader-bar-more-panel .reader-bar-tool-group {
+  display: flex;
+}
+
+.reader-bar-more-panel .reader-react-hud-group[aria-label="缩放"] {
+  flex-direction: row;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.reader-bottombar .reader-bar-more-panel .reader-bar-more-row.reader-bar-more-row {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: calc(var(--reader-bar-key, 28px) + 4px);
+  padding: 4px 9px;
+  border-radius: var(--ui-radius-md, 8px);
+  text-align: left;
+}
+
+.reader-bar-more-text {
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 500;
+}
+
+.reader-bar-more-text small {
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 450;
 }

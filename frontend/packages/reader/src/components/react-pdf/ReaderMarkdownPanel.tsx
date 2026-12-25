@@ -4,7 +4,7 @@
 // 译文 / 双语；老任务或老后端没有顺序字段，退回整篇 full.md。
 
 import { useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { ChevronDown, ChevronUp, ListTree, Search } from "lucide-react";
+import { DownIcon, ITEM_ICON, OutlineIcon, SearchIcon, UpIcon } from "@retainpdf/icons";
 import { findMarkdownSearchTargets } from "../../shared/content/markdown-search.js";
 import { ReaderPanelShell } from "./ReaderPanelShell.js";
 import { useReaderMarkdownDocument } from "./useReaderMarkdownDocument.js";
@@ -125,105 +125,107 @@ function ReaderFullMarkdownPanel({
       className={`is-pane-${side}`}
       onClose={onClose}
       toolbar={(
-        <span className="reader-notes-count">{status || "已加载"}</span>
-      )}
-    >
-      <div className="reader-markdown-nav" aria-label="Markdown 导航与搜索">
-        <label className="reader-markdown-search">
-          <Search size={13} aria-hidden />
-          <input
-            type="search"
-            value={searchQuery}
-            placeholder="搜索正文"
-            aria-label="搜索 Markdown 正文"
-            onChange={(event) => {
-              const query = event.target.value;
-              searchQueryRef.current = query;
-              setSearchQuery(query);
-              applySearch(query, false);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || searchMatchCount === 0) return;
-              event.preventDefault();
-              activateSearchMatch(activeSearchIndex + (event.shiftKey ? -1 : 1));
-            }}
-          />
-          {searchQuery ? (
-            <span className="reader-markdown-search-count" aria-live="polite">
-              {searchMatchCount > 0 ? `${activeSearchIndex + 1}/${searchMatchCount}` : "0/0"}
-            </span>
-          ) : null}
-          <button
-            type="button"
-            aria-label="上一个搜索结果"
-            disabled={searchMatchCount === 0}
-            onClick={() => activateSearchMatch(activeSearchIndex - 1)}
-          >
-            <ChevronUp size={13} aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label="下一个搜索结果"
-            disabled={searchMatchCount === 0}
-            onClick={() => activateSearchMatch(activeSearchIndex + 1)}
-          >
-            <ChevronDown size={13} aria-hidden />
-          </button>
-        </label>
-        <button
-          type="button"
-          className="reader-markdown-outline-toggle"
-          aria-expanded={outlineOpen}
-          disabled={outline.length === 0}
-          onClick={() => {
-            // 打开目录前重算一次：覆盖所有已挂载块，而非只依赖增量追加。
-            rebuildOutline();
-            setOutlineComplete(outlineCompleteRef.current);
-            setOutlineOpen((value) => !value);
-          }}
-        >
-          <ListTree size={13} aria-hidden />
-          目录{outline.length > 0 ? ` ${outline.length}` : ""}
-        </button>
-        {pendingResume ? (
-          <button
-            type="button"
-            className="reader-markdown-resume"
-            onClick={() => resumeCleanupRef.current?.()}
-          >
-            继续加载
-          </button>
-        ) : null}
-      </div>
-      {outlineOpen && outline.length > 0 ? (
-        <nav className="reader-markdown-outline" aria-label="Markdown 目录">
-          {!outlineComplete ? (
-            <p className="reader-markdown-outline-note">仅显示已加载内容，滚动可加载更多</p>
-          ) : null}
-          {outline.map((item) => (
+        <>
+          <div className="reader-markdown-nav" aria-label="Markdown 导航与搜索">
+            <label className="reader-markdown-search">
+              <SearchIcon {...ITEM_ICON} aria-hidden />
+              <input
+                type="search"
+                value={searchQuery}
+                placeholder="搜索正文"
+                aria-label="搜索 Markdown 正文"
+                onChange={(event) => {
+                  const query = event.target.value;
+                  searchQueryRef.current = query;
+                  setSearchQuery(query);
+                  applySearch(query, false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || searchMatchCount === 0) return;
+                  event.preventDefault();
+                  activateSearchMatch(activeSearchIndex + (event.shiftKey ? -1 : 1));
+                }}
+              />
+              {searchQuery ? (
+                <span className="reader-markdown-search-count" aria-live="polite">
+                  {searchMatchCount > 0 ? `${activeSearchIndex + 1}/${searchMatchCount}` : "0/0"}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                aria-label="上一个搜索结果"
+                disabled={searchMatchCount === 0}
+                onClick={() => activateSearchMatch(activeSearchIndex - 1)}
+              >
+                <UpIcon {...ITEM_ICON} aria-hidden />
+              </button>
+              <button
+                type="button"
+                aria-label="下一个搜索结果"
+                disabled={searchMatchCount === 0}
+                onClick={() => activateSearchMatch(activeSearchIndex + 1)}
+              >
+                <DownIcon {...ITEM_ICON} aria-hidden />
+              </button>
+            </label>
             <button
-              key={item.id}
               type="button"
-              style={{ "--reader-md-outline-level": item.level - 1 } as CSSProperties}
+              className="reader-markdown-outline-toggle"
+              aria-expanded={outlineOpen}
+              disabled={outline.length === 0}
               onClick={() => {
-                const target = [...(contentRef.current?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") || [])]
-                  .find((heading) => heading.id === item.id);
-                if (target && typeof target.scrollIntoView === "function") {
-                  target.scrollIntoView({ block: "start", behavior: "smooth" });
-                  return;
-                }
-                // 目标章节还没渲染：续带整篇并在命中后自动滚动，避免点了没反应。
-                pendingAnchorRef.current = item.id;
-                renderAllRef.current = true;
-                resumeCleanupRef.current?.();
-                setStatus("正在加载目标章节…");
+                // 打开目录前重算一次：覆盖所有已挂载块，而非只依赖增量追加。
+                rebuildOutline();
+                setOutlineComplete(outlineCompleteRef.current);
+                setOutlineOpen((value) => !value);
               }}
             >
-              {item.text}
+              <OutlineIcon {...ITEM_ICON} aria-hidden />
+              目录{outline.length > 0 ? ` ${outline.length}` : ""}
             </button>
-          ))}
-        </nav>
-      ) : null}
+            {pendingResume ? (
+              <button
+                type="button"
+                className="reader-markdown-resume"
+                onClick={() => resumeCleanupRef.current?.()}
+              >
+                继续加载
+              </button>
+            ) : null}
+          </div>
+          {outlineOpen && outline.length > 0 ? (
+            <nav className="reader-markdown-outline" aria-label="Markdown 目录">
+              {!outlineComplete ? (
+                <p className="reader-markdown-outline-note">仅显示已加载内容，滚动可加载更多</p>
+              ) : null}
+              {outline.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  style={{ "--reader-md-outline-level": item.level - 1 } as CSSProperties}
+                  onClick={() => {
+                    const target = [...(contentRef.current?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") || [])]
+                      .find((heading) => heading.id === item.id);
+                    if (target && typeof target.scrollIntoView === "function") {
+                      target.scrollIntoView({ block: "start", behavior: "smooth" });
+                      return;
+                    }
+                    // 目标章节还没渲染：续带整篇并在命中后自动滚动，避免点了没反应。
+                    pendingAnchorRef.current = item.id;
+                    renderAllRef.current = true;
+                    resumeCleanupRef.current?.();
+                    setStatus("正在加载目标章节…");
+                  }}
+                >
+                  {item.text}
+                </button>
+              ))}
+            </nav>
+          ) : null}
+          <span className="reader-notes-count" data-quiet={status ? undefined : "true"}>{status || "已加载"}</span>
+        </>
+      )}
+    >
       {status && !contentRef.current?.childNodes?.length ? (
         <p className="reader-notes-empty">{status}</p>
       ) : null}

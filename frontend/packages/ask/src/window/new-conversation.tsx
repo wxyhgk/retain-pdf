@@ -1,7 +1,7 @@
 // 输入框那一排最右边、发送左边的「开个新对话」（2026-12-04 用户：「增加新的对话不是在底部」——以前在标题栏「主对话 ▾」菜单里）。
 // 宿主给 onNewConversation 才有；还没聊过（窗口里没有消息）时灰着，免得收起一段空对话。点了直接开，不再先问一句。
 import { createContext, useContext, useState, type ReactElement } from "react";
-import { SquarePen } from "lucide-react";
+import { ITEM_ICON, NewAskIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { useAuiState } from "@assistant-ui/react";
 
@@ -29,7 +29,7 @@ export function NewConversationButton(): ReactElement | null {
         }
       }}
     >
-      {busy ? <AskSpinner /> : <SquarePen size={14} aria-hidden />}
+      {busy ? <AskSpinner /> : <NewAskIcon {...ITEM_ICON} aria-hidden />}
     </Button>
   );
 }

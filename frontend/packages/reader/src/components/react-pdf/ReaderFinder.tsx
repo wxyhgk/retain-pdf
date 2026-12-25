@@ -6,8 +6,7 @@
 // 摆法（2026-11-28）：屏够宽时是中间工作区最左边实占的一栏（data-pinned），点书、Esc 都不收，只有 × 和顶栏开关收；
 // 窄屏没地方，浮在书页上，点卡外、按 Esc 收起。以前（11-27）默认浮着、栏头图钉钉住，原型里没有图钉，去掉了。
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, CloseIcon, ITEM_ICON, SearchIcon } from "@retainpdf/icons";
 import { Button, Input } from "@retainpdf/ui";
 
 import { searchReaderRegions, stepFindHit } from "../../shared/content/reader-find.js";
@@ -38,7 +37,7 @@ export function ReaderFinderToggles({
   return (
     <div className="reader-finder-toggles">
       <Button className="reader-finder-toggle" aria-label="左栏：搜索、书签、待改" aria-pressed={Boolean(open)} title={title} onClick={onToggle}>
-        <Search {...BAR_ICON} aria-hidden />
+        <SearchIcon {...BAR_ICON} aria-hidden />
         {issueCount ? <span className="reader-finder-toggle-count" aria-label={`待改 ${issueCount} 处`}>{issueCount}</span> : null}
       </Button>
       {children}
@@ -57,7 +56,7 @@ export function ReaderSearchToggle({ open, onToggle }: { open: ReaderFinderTab |
       title="在书里搜索（原文和译文，⌘F）"
       onClick={() => onToggle("search")}
     >
-      <Search size={15} strokeWidth={2.1} aria-hidden />
+      <SearchIcon {...ITEM_ICON} aria-hidden />
     </Button>
   );
 }
@@ -156,7 +155,7 @@ export function ReaderFinder({
           ))}
         </div>
         <Button className="reader-finder-close" aria-label="收起" title="收起" onClick={onClose}>
-          <X size={16} strokeWidth={2.1} aria-hidden />
+          <CloseIcon {...BAR_ICON} aria-hidden />
         </Button>
       </header>
       {shown === "bookmarks" ? bookmarkPane : shown === "visited" ? visitedPane : shown === "issues" ? issuesPane : null}

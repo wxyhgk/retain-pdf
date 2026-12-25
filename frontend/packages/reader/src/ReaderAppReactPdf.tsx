@@ -65,6 +65,7 @@ export {
 
 
 /** 「书本」开着时底栏右边不画、变灰的：画笔在中间那排；截图还没接到书上。 */
+const BAR_ASK = ["ask"];
 const BOOK_HAS_OWN = ["ink"];
 const BOOK_OFF = { crop: "截图：书本里还不能用" };
 
@@ -408,6 +409,7 @@ export function ReaderAppReactPdf() {
                 bookmarkScope={c.viewStateKey}
                 startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
+                askSlot={<ReaderBarTools place="side" only={BAR_ASK} />}
                 toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}
                 spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread }}
                 book={{

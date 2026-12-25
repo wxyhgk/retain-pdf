@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { Check, Copy, PenLine, X, ZoomIn } from "lucide-react";
+import { CloseIcon, CopyIcon, DoneIcon, EditIcon, EnlargeIcon, ITEM_ICON } from "@retainpdf/icons";
 import {
   projectReaderRegion,
   readerRegionCopyText,
@@ -154,8 +154,8 @@ export function hoverToolsOutside(rect: ReaderRegionRect, toolsWidth = HOVER_TOO
 
 /** 「复制」的图标：复制好了变勾、失败变叉。 */
 function CopyStateIcon({ state }: { state: CopyState }) {
-  const Icon = state === "copied" ? Check : state === "failed" ? X : Copy;
-  return <Icon size={13} strokeWidth={2.2} aria-hidden />;
+  const Icon = state === "copied" ? DoneIcon : state === "failed" ? CloseIcon : CopyIcon;
+  return <Icon {...ITEM_ICON} aria-hidden />;
 }
 
 /**
@@ -262,7 +262,7 @@ export function ReaderTextHoverLayer({
                 onEdit(target.itemId);
               }}
             >
-              <PenLine size={13} strokeWidth={2.2} aria-hidden />
+              <EditIcon {...ITEM_ICON} aria-hidden />
             </HoverToolButton>
           ) : null}
           {text ? (
@@ -288,7 +288,7 @@ export function ReaderTextHoverLayer({
                 onZoom(target.itemId);
               }}
             >
-              <ZoomIn size={13} strokeWidth={2.2} aria-hidden />
+              <EnlargeIcon {...ITEM_ICON} aria-hidden />
             </HoverToolButton>
           ) : null}
         </div>

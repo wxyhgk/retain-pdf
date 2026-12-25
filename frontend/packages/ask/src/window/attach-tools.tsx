@@ -1,7 +1,7 @@
 // 输入框那一行宿主加的「带上……」按钮（2026-11-27 阅读页：带上这一页的截图），和宿主从外面塞进来的附件（框选截图）。
 // 拿到的图片走和「+」贴图一样的路（AskImageAttachmentAdapter：类型、4MB 上限），发出去是 ACP 的 image 块。
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { Loader2 } from "lucide-react";
+import { ITEM_ICON, LoadingIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskAttachTool } from "../contract.js";
@@ -37,7 +37,7 @@ function ToolButton({ tool, add, fail }: { tool: AskAttachTool; add: (file: File
         }
       }}
     >
-      {busy ? <Loader2 size={14} className="ask-spin" aria-hidden /> : tool.icon}
+      {busy ? <LoadingIcon {...ITEM_ICON} className="ask-spin" aria-hidden /> : tool.icon}
     </Button>
   );
 }

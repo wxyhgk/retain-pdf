@@ -12,7 +12,7 @@
 //   以前收的还在批注面板里。
 // 以前（11-20 起）书页上选字只留浏览器自己的复制，不弹东西；11-27 起提问窗开着时选字会悄悄带进提问，11-28 去掉了。
 import { useCallback, useEffect, useRef, useState, type ReactElement, type Ref } from "react";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import { AskIcon, CopyIcon, DoneIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderMenuContext, ReaderMenuItem } from "../../extensions/types.js";
@@ -325,11 +325,11 @@ function ReaderSelectionBar({ bar, onDone, ref }: {
           void copySelectionText(bar.text).then((ok) => setCopied(ok));
         }}
       >
-        {copied ? <Check size={14} strokeWidth={1.75} aria-hidden /> : <Copy size={14} strokeWidth={1.75} aria-hidden />}
+        {copied ? <DoneIcon {...ITEM_ICON} aria-hidden /> : <CopyIcon {...ITEM_ICON} aria-hidden />}
         <span>{copied ? "已复制" : "复制"}</span>
       </Button>
       {bar.actions.map((action) => {
-        const Icon = action.icon ?? MessageCircle;
+        const Icon = action.icon ?? AskIcon;
         return (
           <Button
             key={action.key}
@@ -340,7 +340,7 @@ function ReaderSelectionBar({ bar, onDone, ref }: {
               action.onSelect();
             }}
           >
-            <Icon size={14} strokeWidth={1.75} aria-hidden />
+            <Icon {...ITEM_ICON} aria-hidden />
             <span>{action.inSelectionBar}</span>
           </Button>
         );

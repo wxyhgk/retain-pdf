@@ -2,15 +2,16 @@
  * 画在 .reader-stage 里（ReaderAppReactPdf），只盖书页区，左边固定的目录、搜索栏和右边停靠栏不被盖，中间那颗按书页区居中。
  * 这一层本身透明、不接点击，三颗纸色胶囊接（和顶上两颗、右缘竖条一个样子）：
  * 左：搜索、书签、收藏（改了译文还没排进 PDF 时的提示也在这一颗）；中：页码、深色文档、缩放；右：画笔 ▾、截图、快捷键（?）。
- * 一直显示（页码要看得到；顶栏读的时候藏，底栏不藏）。书页区窄（< 600，按书页区量）时三颗放不下，合成一颗横贯的。
+ * 一直显示（页码要看得到；顶栏读的时候藏，底栏不藏）。书页区窄（< 600，按书页区量）时合成一颗横贯的；
+ * 一行放不下的收进右边「更多」（12-25）。
  * 叠放和顶栏一样 29：窄屏停靠栏铺满中间工作区（30）时盖住它们。书页底下本来就留了 20vh，最后一页能翻到胶囊上面；
  * 栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（react-pdf.css）。
  * 上午是全宽、实占一行 36px 的三段网格；更早是浮在书页上的一个白药丸（往下翻书时收起）。 */
 .reader-bottombar {
   position: absolute;
-  right: 12px;
-  bottom: 8px;
-  left: 12px;
+  right: var(--reader-bar-edge, 12px);
+  bottom: max(var(--reader-bar-edge, 12px), env(safe-area-inset-bottom, 0px));
+  left: var(--reader-bar-edge, 12px);
   z-index: 29;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -26,9 +27,10 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-width: 0;
-  height: 34px;
-  padding: 3px;
+  /* 不许挤扁：放不放得下由 use-bar-fit.ts 按真宽度算。 */
+  min-width: max-content;
+  height: var(--reader-bar-height, 36px);
+  padding: var(--reader-bar-pad, 3px);
   border: var(--reader-hud-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-hud-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   background: var(--paper);
@@ -44,7 +46,16 @@
 
 .reader-bottombar-center {
   grid-column: 2;
-  gap: 4px;
+}
+
+/* 页码 | 显示 | 缩放：几组之间一道细线（和右缘竖条里那道一样）。 */
+.reader-bottombar-center > * + .reader-react-hud-group::before {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  content: "";
 }
 
 .reader-bottombar-end {
@@ -55,10 +66,10 @@
 /* 书页区窄：三颗合成一颗横贯的（左中右照旧三段，中间那段不再强求正中）。 */
 @container reader-stage (max-width: 600px) {
   .reader-bottombar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 6px;
-    height: 34px;
-    padding: 3px;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    gap: 2px;
+    height: var(--reader-bar-height, 36px);
+    padding: var(--reader-bar-pad, 3px);
     border: var(--reader-hud-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-hud-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
     border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
     background: var(--paper);
@@ -77,22 +88,57 @@
     background: transparent;
     box-shadow: none;
   }
-
-  .reader-bottombar-center {
-    justify-content: center;
-  }
 }
 
-/* 再窄（手机竖着）一行放不下：快捷键说明的 ? 收掉（按 ? 键照样打开；触屏上本来也用不着快捷键）；
- * 双页也收掉（这么窄本来就照单页排，点了没变化），一次看一页的「书本」留着。 */
+/* 一行放不下（use-bar-fit.ts 量的，写在 data-fit 上）：双页、书本、深色、截图、快捷键进「更多」，再放不下缩放也进去。
+ * 快捷键说明一直挂着，只藏按钮；「重新排版」前面那句字也收掉。 */
+.reader-bottombar:not([data-fit="0"]) .reader-react-shortcuts-btn,
+.reader-bottombar:not([data-fit="0"]) .reader-pending-edits > span {
+  display: none;
+}
+
+/* 手机底栏上有「提问」了，右边小把手里那颗就不再放一份。底栏左边要放「重新排版」时位置不够，换过来。 */
+.reader-stage:has(.reader-bottombar[data-fit="2"]):not(:has(.reader-pending-edits)) .reader-side-rail [data-bar-tool="ask"],
+.reader-bottombar-start:has(.reader-pending-edits) [data-bar-tool="ask"] {
+  display: none;
+}
+
+/* 「书本」开着又放不下：那排笔单独一条浮在底栏上面（书页区窄于 600 时 book.css 已经这样排）。 */
+.reader-bottombar[data-reader-book-open]:not([data-fit="0"]) .reader-bottombar-center {
+  height: var(--reader-bar-height, 36px);
+}
+
+.reader-bottombar:not([data-fit="0"]) .reader-book-tray {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: var(--ui-radius-pill, 999px);
+  transform: translateX(-50%);
+}
+
+/* 手机：那排笔和按钮正好排满一行，不够时按钮窄一点，不伸出屏幕。 */
 @container reader-stage (max-width: 460px) {
-  .reader-bottombar .reader-react-hud-spread,
-  .reader-bottombar .reader-react-hud-help {
-    display: none;
+  .reader-bottombar:not([data-fit="0"]) .reader-book-tray {
+    gap: 0;
+    max-width: 100%;
+    padding: 0 6px;
+    box-sizing: border-box;
+  }
+
+  .reader-bottombar .reader-book-tray .reader-react-hud-btn {
+    flex: 0 1 var(--reader-bar-key, 28px);
+    min-width: 26px;
+    padding: 0;
   }
 }
 
-/* 底栏按钮一套（2026-11-28）：高 26，只有图标（16px、线宽 1.75，bar-icon.ts），名字在悬停里；左中右三段一个密度。
+.reader-stage:has(> .reader-book) .reader-bottombar:not([data-fit="0"]) .reader-book-tray[data-over] {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+}
+
+/* 底栏按钮一套（2026-11-28）：高 28（触屏 40，layout.css），只有图标（18px，@retainpdf/icons），名字在悬停里；左中右三段一个密度。
  * 页码、缩放百分比这种数字照旧是字。 */
 .reader-bottombar .reader-react-hud-btn,
 .reader-bottombar .reader-finder-toggle,
@@ -102,8 +148,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 26px;
-  min-width: 26px;
+  height: var(--reader-bar-key, 28px);
+  min-width: var(--reader-bar-key, 28px);
   padding: 0 6px;
   font-size: var(--ui-text-sm, 12px);
   font-weight: 500;
@@ -112,8 +158,6 @@
 
 .reader-bottombar svg {
   flex: none;
-  width: 16px;
-  height: 16px;
 }
 
 /* 底栏图标平时灰一点，悬停、按下（加了书签、开着画笔、左栏开着）变墨色。
@@ -145,7 +189,7 @@
 .reader-react-hud-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .reader-react-hud-page {
@@ -249,10 +293,6 @@
   color: var(--muted, var(--muted));
 }
 
-/* 快捷键帮助：不再用竖线隔开（2026-11-28，底栏左右对称，左边书签、收藏之间也没有线）。 */
-.reader-react-hud-help {
-  margin-left: 2px;
-}
 .reader-react-shortcuts {
   position: relative;
 }
@@ -263,82 +303,7 @@
 .reader-react-shortcuts-btn.is-active {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
-.reader-react-shortcuts-panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 12px);
-  /* 条目多，窗口矮时顶会出窗口：限高、里面滚（2026-11-28 底栏浮起来时发现）。 */
-  max-height: calc(100vh - 72px);
-  max-height: calc(100dvh - 72px);
-  overflow-y: auto;
-  width: min(320px, calc(100vw - 32px));
-  width: min(320px, calc(100dvw - 32px));
-  padding: 12px 12px 10px;
-  color: var(--ink);
-  text-align: left;
-}
-.reader-react-shortcuts-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.reader-react-shortcuts-head strong {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.reader-react-shortcuts-close {
-  font-size: 18px;
-  line-height: 1;
-}
-.reader-react-shortcuts-body {
-  display: grid;
-  gap: 10px;
-}
-.reader-react-shortcuts-group h3 {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted, var(--muted));
-}
-.reader-react-shortcuts-group ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-}
-.reader-react-shortcuts-group li {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  font-size: 12px;
-}
-.reader-react-shortcuts-group kbd {
-  display: inline-block;
-  padding: 3px 6px;
-  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--ink);
-}
-.reader-react-shortcuts-group span {
-  color: var(--muted, var(--muted));
-  font-weight: 550;
-}
-.reader-react-shortcuts-foot {
-  margin: 10px 0 0;
-  font-size: 11px;
-  color: var(--muted, var(--muted));
-}
-
+/* 点开的快捷键面板在 dialog-shell.css。 */
 
 /* 旧 .reader-tab.reader-tab-mode / .reader-tab-lucide 无写入者，删除。 */
 .reader-react-shortcuts-btn {

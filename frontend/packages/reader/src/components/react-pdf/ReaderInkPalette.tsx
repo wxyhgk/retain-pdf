@@ -2,7 +2,7 @@
 // 两处是同一排：笔是书桌上那套（InkTools.tsx），撤销、清掉、退出是线条图标，名字在悬停里。
 // 快捷键：P 进入 / 退出画笔，Esc 退出，画笔模式下 ⌘Z / Ctrl+Z 撤销（光标在输入框里时都不接）。
 import { useEffect, useRef, type ReactElement } from "react";
-import { Trash2, Undo2, X } from "lucide-react";
+import { BAR_ICON, CloseIcon, DeleteIcon, UndoIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderInk } from "../../hooks/use-reader-ink.js";
@@ -20,7 +20,7 @@ function InkTools({ ink, page = 0, onPick }: { ink: ReaderInk; page?: number; on
       <InkToolRow ink={ink} onPick={done} />
       <span className="reader-ink-sep" aria-hidden />
       <Button className="reader-ink-tool" aria-label="撤销" title="撤销（⌘Z）" onClick={ink.undo}>
-        <Undo2 size={17} strokeWidth={2} aria-hidden />
+        <UndoIcon {...BAR_ICON} aria-hidden />
       </Button>
       {page > 0 ? (
         <Button
@@ -32,7 +32,7 @@ function InkTools({ ink, page = 0, onPick }: { ink: ReaderInk; page?: number; on
             done();
           }}
         >
-          <Trash2 size={17} strokeWidth={2} aria-hidden />
+          <DeleteIcon {...BAR_ICON} aria-hidden />
         </Button>
       ) : null}
       {ink.tool ? (
@@ -46,7 +46,7 @@ function InkTools({ ink, page = 0, onPick }: { ink: ReaderInk; page?: number; on
             done();
           }}
         >
-          <X size={17} strokeWidth={2} aria-hidden />
+          <CloseIcon {...BAR_ICON} aria-hidden />
         </Button>
       ) : null}
     </>

@@ -36,14 +36,13 @@
   right: 8px;
   left: 8px;
   display: grid;
-  gap: 2px;
   max-height: min(420px, 60vh);
   overflow: auto;
-  padding: 6px;
+  padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-color, var(--ink)) 18%, transparent);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--shadow-color, var(--ink)) 16%, transparent);
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);
   cursor: default;

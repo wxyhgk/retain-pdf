@@ -5,7 +5,7 @@
 .reader-toc-minimap {
   position: absolute;
   top: 50%;
-  left: 14px;
+  left: var(--reader-bar-edge, 12px);
   z-index: 30;
   transform: translateY(-50%);
 }
@@ -296,12 +296,21 @@
   text-align: center;
 }
 
-/* 太窄的书页区（手机）：短横线照旧，卡片别比书页区还宽。 */
-@container reader-stage (max-width: 420px) {
+/* 太窄的书页区（手机）：短横线贴边，待在纸的白边上；卡片别比书页区还宽。 */
+@container reader-stage (max-width: 600px) {
   .reader-toc-minimap {
-    left: 4px;
+    left: 0;
   }
 
+  /* 压在纸上：深色皮肤里短横线是浅色的，垫一块纸色才看得见（和右边竖条的把手对称）。 */
+  .reader-toc-bars {
+    padding: 10px 5px;
+    border-radius: 0 var(--ui-radius-md, 8px) var(--ui-radius-md, 8px) 0;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+  }
+}
+
+@container reader-stage (max-width: 420px) {
   .reader-toc-card {
     width: min(268px, calc(100cqi - 16px));
   }

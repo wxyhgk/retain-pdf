@@ -1,7 +1,6 @@
 // 快捷键说明：底栏键盘图标 + 浮层列表；h / ? 也可打开。
 
-import { CircleHelp } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, HelpIcon } from "@retainpdf/icons";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { READER_SHORTCUT_HELP } from "../../hooks/reader-keyboard-map.js";
 import { collectShortcutGroups, useReaderContributions } from "../../extensions/registry.js";
@@ -12,6 +11,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   if (target.isContentEditable) return true;
   return Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+}
+
+/** 「J · ↓ · PgDn」拆成一颗颗键；「点底下的页码」这种不是键，画成普通字。 */
+function keyCaps(keys: string): { text: string; key: boolean }[] {
+  return keys.split(/ · | \/ /).map((text) => ({ text, key: /^[^\u4e00-\u9fff]+$/.test(text) || /^[A-Z][a-z]+ ?\+/.test(text) }));
 }
 
 export function ReaderShortcutsHelp() {
@@ -75,8 +79,8 @@ export function ReaderShortcutsHelp() {
         title="快捷键（H 或 ?）"
         onClick={() => setOpen((v) => !v)}
       >
-        {/* 圈里的问号，和底栏别的图标一套（bar-icon.ts；以前是键盘方框图标，中间试过一个「?」字）。 */}
-        <CircleHelp {...BAR_ICON} aria-hidden />
+        {/* 圈里的问号，和底栏别的图标一套（@retainpdf/icons；以前是键盘方框图标，中间试过一个「?」字）。 */}
+        <HelpIcon {...BAR_ICON} aria-hidden />
       </button>
       {open ? (
         <div
@@ -103,8 +107,10 @@ export function ReaderShortcutsHelp() {
                 <ul>
                   {group.items.map((item) => (
                     <li key={`${group.title}-${item.keys}`}>
-                      <kbd>{item.keys}</kbd>
-                      <span>{item.desc}</span>
+                      <span className="reader-react-shortcuts-keys">
+                        {keyCaps(item.keys).map(({ text, key }) => (key ? <kbd key={text}>{text}</kbd> : <em key={text}>{text}</em>))}
+                      </span>
+                      <span className="reader-react-shortcuts-desc">{item.desc}</span>
                     </li>
                   ))}
                 </ul>

@@ -1,5 +1,5 @@
 import { jsx as _jsx } from "react/jsx-runtime";
-import { Bot, BookOpenText, Pi } from "lucide-react";
+import { BookIcon, BotIcon, PiIcon } from "@retainpdf/icons";
 import { BRAND_ICONS } from "./brand-icons.generated.js";
 /** 按顺序匹配：先认 agent（Claude Code、Codex 这类有自己的标），再认模型厂商。 */
 const RULES = [
@@ -49,7 +49,7 @@ export function brandFor(...texts) {
 export function BrandIcon({ brand, size = 14, title }) {
     const data = BRAND_ICONS[brand];
     if (!data)
-        return _jsx(Bot, { size: size, "aria-label": title });
+        return _jsx(BotIcon, { size: size, "aria-label": title });
     if (data.mode === "color")
         return _jsx("img", { className: "ask-brand", src: data.uri, width: size, height: size, alt: title || brand, title: title, draggable: false });
     // 单色图标用 mask：跟着字的颜色走（深色皮肤也看得见）。
@@ -59,8 +59,8 @@ export function BrandIcon({ brand, size = 14, title }) {
 /** agent 的图标：RetainPDF 自带的两个用我们自己的（书 / π），别的按名字认厂商。 */
 export function AgentIcon({ id, name, size = 14 }) {
     if (id === "retainpdf")
-        return _jsx(BookOpenText, { size: size, "aria-label": name });
+        return _jsx(BookIcon, { size: size, "aria-label": name });
     if (id === "retainpdf-pi" || /^pi(-acp)?$/i.test(id))
-        return _jsx(Pi, { size: size, "aria-label": name });
+        return _jsx(PiIcon, { size: size, "aria-label": name });
     return _jsx(BrandIcon, { brand: brandFor(id, name), size: size, title: name });
 }

@@ -57,12 +57,12 @@
   gap: 8px;
   width: min(320px, 70vw);
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-lg, 12px);
+  border: var(--reader-pop-edge);
+  border-radius: var(--reader-card-radius);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent);
-  font-size: var(--ui-text-sm, 13px);
+  box-shadow: var(--reader-pop-shadow);
+  font-size: var(--ui-text-sm, 12px);
   pointer-events: auto;
   cursor: auto;
   transform-origin: top right;

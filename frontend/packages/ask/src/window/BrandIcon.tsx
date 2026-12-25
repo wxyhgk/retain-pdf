@@ -1,6 +1,6 @@
 // agent、模型的图标：按 id / 名字认厂商（Claude、Qwen、Codex……），认不出给一个通用图标。图标数据见 brand-icons.generated.ts。
 import type { CSSProperties, ReactElement } from "react";
-import { Bot, BookOpenText, Pi } from "lucide-react";
+import { BookIcon, BotIcon, PiIcon } from "@retainpdf/icons";
 
 import { BRAND_ICONS } from "./brand-icons.generated.js";
 
@@ -51,7 +51,7 @@ export function brandFor(...texts: readonly (string | undefined)[]): string {
 
 export function BrandIcon({ brand, size = 14, title }: { brand: string; size?: number; title?: string }): ReactElement {
   const data = BRAND_ICONS[brand];
-  if (!data) return <Bot size={size} aria-label={title} />;
+  if (!data) return <BotIcon size={size} aria-label={title} />;
   if (data.mode === "color") return <img className="ask-brand" src={data.uri} width={size} height={size} alt={title || brand} title={title} draggable={false} />;
   // 单色图标用 mask：跟着字的颜色走（深色皮肤也看得见）。
   const style = { width: size, height: size, maskImage: `url("${data.uri}")`, WebkitMaskImage: `url("${data.uri}")` } as CSSProperties;
@@ -60,7 +60,7 @@ export function BrandIcon({ brand, size = 14, title }: { brand: string; size?: n
 
 /** agent 的图标：RetainPDF 自带的两个用我们自己的（书 / π），别的按名字认厂商。 */
 export function AgentIcon({ id, name, size = 14 }: { id: string; name: string; size?: number }): ReactElement {
-  if (id === "retainpdf") return <BookOpenText size={size} aria-label={name} />;
-  if (id === "retainpdf-pi" || /^pi(-acp)?$/i.test(id)) return <Pi size={size} aria-label={name} />;
+  if (id === "retainpdf") return <BookIcon size={size} aria-label={name} />;
+  if (id === "retainpdf-pi" || /^pi(-acp)?$/i.test(id)) return <PiIcon size={size} aria-label={name} />;
   return <BrandIcon brand={brandFor(id, name)} size={size} title={name} />;
 }

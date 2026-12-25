@@ -9,7 +9,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { Component, useMemo, useState } from "react";
 import { Renderer } from "@openuidev/react-lang";
 import { ThemeProvider } from "@openuidev/intelligent-ui-library";
-import { Wrench } from "lucide-react";
+import { SMALL_ICON, ToolIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { askOpenUILibrary } from "./library.js";
 /** 只开 http(s)：模型写的 javascript:、data: 这类地址什么都不做。 */
@@ -48,7 +48,7 @@ class Boundary extends Component {
     }
 }
 function Fallback({ code, problems, send }) {
-    return (_jsxs("div", { className: "ask-openui-fallback", children: [_jsxs("div", { className: "ask-openui-fallback-head", children: [_jsx("span", { children: "\u4E92\u52A8\u5757\u753B\u4E0D\u51FA\u6765" }), send ? (_jsxs(Button, { className: "ask-openui-fix", title: "\u628A\u9519\u8BEF\u53D1\u56DE\u7ED9 agent\uFF0C\u8BA9\u5B83\u6539", onClick: () => send(fixMessage(problems)), children: [_jsx(Wrench, { size: 12, "aria-hidden": true }), "\u8BA9\u5B83\u4FEE"] })) : null] }), problems.length ? _jsx("ul", { children: problems.slice(0, 8).map((problem, index) => _jsxs("li", { children: [problem.statementId ? `${problem.statementId}：` : "", problem.message] }, index)) }) : null, _jsx("pre", { children: code })] }));
+    return (_jsxs("div", { className: "ask-openui-fallback", children: [_jsxs("div", { className: "ask-openui-fallback-head", children: [_jsx("span", { children: "\u4E92\u52A8\u5757\u753B\u4E0D\u51FA\u6765" }), send ? (_jsxs(Button, { className: "ask-openui-fix", title: "\u628A\u9519\u8BEF\u53D1\u56DE\u7ED9 agent\uFF0C\u8BA9\u5B83\u6539", onClick: () => send(fixMessage(problems)), children: [_jsx(ToolIcon, { ...SMALL_ICON, "aria-hidden": true }), "\u8BA9\u5B83\u4FEE"] })) : null] }), problems.length ? _jsx("ul", { children: problems.slice(0, 8).map((problem, index) => _jsxs("li", { children: [problem.statementId ? `${problem.statementId}：` : "", problem.message] }, index)) }) : null, _jsx("pre", { children: code })] }));
 }
 export default function OpenUIBlock({ code, streaming, mode, send }) {
     const [problems, setProblems] = useState([]);

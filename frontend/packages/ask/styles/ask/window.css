@@ -25,7 +25,7 @@
   background: var(--paper);
   color: var(--ink);
   font-size: var(--ui-text-md, 13px);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--shadow-color, var(--ink)) 24%, transparent);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--shadow-color, var(--ink)) 16%, transparent);
 }
 
 /* 贴右边：右上右下不要圆角，只留左边一根线，没有投影（2026-11-28：以前往左一片 32px 的投影，看着像独立浮窗）。放大照旧圆角。 */
@@ -75,8 +75,9 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 6px 6px 12px;
-  border-bottom: 1px solid var(--line);
+  height: 44px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
   cursor: grab;
   user-select: none;
 }
@@ -84,11 +85,6 @@
 .ask-panel[data-mode="dock"] .ask-head,
 .ask-panel[data-mode="full"] .ask-head {
   cursor: default;
-}
-
-/* 贴右边时右上角的 × 不贴着窗口边。 */
-.ask-panel[data-mode="dock"] .ask-head {
-  padding-right: 10px;
 }
 
 .ask-head:active {
@@ -108,8 +104,8 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: var(--ui-radius-sm, 6px);

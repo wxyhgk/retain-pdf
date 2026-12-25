@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { PencilLine } from "lucide-react";
+import { EditIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 /** 一样的一段太长时两头各留多少个字（中间写「…」）。 */
 const CONTEXT = 24;
@@ -140,5 +140,5 @@ export function EditDiff({ edits }) {
 /** 等用户点的确认卡片：标题、改了什么、按钮（允许一次是主按钮，「以后都不用问」次之，不改最轻）。 */
 export function EditConfirm({ title, edits, options, onChoose }) {
     const rank = (kind) => (kind === "allow_once" ? 0 : kind === "allow_always" ? 1 : 2);
-    return (_jsxs("div", { className: "ask-edit-confirm", role: "group", "aria-label": title, children: [_jsxs("div", { className: "ask-edit-head", children: [_jsx(PencilLine, { size: 13, "aria-hidden": true }), _jsx("span", { children: title })] }), _jsx(EditDiff, { edits: edits }), _jsx("div", { className: "ask-edit-actions", children: [...options].sort((left, right) => rank(left.kind) - rank(right.kind)).map((option) => (_jsx(Button, { size: "sm", variant: option.kind === "allow_once" ? "primary" : option.kind === "allow_always" ? "secondary" : "ghost", "data-kind": option.kind, onClick: () => onChoose(option.optionId), children: option.name }, option.optionId))) })] }));
+    return (_jsxs("div", { className: "ask-edit-confirm", role: "group", "aria-label": title, children: [_jsxs("div", { className: "ask-edit-head", children: [_jsx(EditIcon, { ...ITEM_ICON, "aria-hidden": true }), _jsx("span", { children: title })] }), _jsx(EditDiff, { edits: edits }), _jsx("div", { className: "ask-edit-actions", children: [...options].sort((left, right) => rank(left.kind) - rank(right.kind)).map((option) => (_jsx(Button, { size: "sm", variant: option.kind === "allow_once" ? "primary" : option.kind === "allow_always" ? "secondary" : "ghost", "data-kind": option.kind, onClick: () => onChoose(option.optionId), children: option.name }, option.optionId))) })] }));
 }

@@ -1,6 +1,6 @@
 // 批注面板里的一条（2026-12-24）：书上的字（点了跳过去）、自己写的（点了就地改）、鼠标移上去才出的几个动作。
 import { memo, useEffect, useRef, useState, type ReactElement } from "react";
-import { Copy, MessageSquareText, PenLine, Trash2 } from "lucide-react";
+import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { NoteBody } from "../ask/notes/ReaderNotePins.js";
@@ -8,8 +8,6 @@ import { copyText } from "./copy-text.js";
 import { annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";
 import { AnnotationEditor } from "./AnnotationEditor.js";
-
-const ICON = { size: 14, strokeWidth: 1.75 } as const;
 
 /** 滚到眼前才排 Markdown 和公式（几百条一起排会卡）；没排之前是原文。 */
 function LazyNoteBody({ body, onCite }: { body: string; onCite?: (ref: string) => void }): ReactElement {
@@ -24,9 +22,17 @@ function LazyNoteBody({ body, onCite }: { body: string; onCite?: (ref: string) =
   return <div ref={host}>{seen ? <NoteBody body={body} onCite={onCite} /> : <div className="reader-note-body">{body}</div>}</div>;
 }
 
+/** 这一条在哪一栏记的：译文（换过版本的写「另一版译文」）、收藏；原文的不写。 */
+export function annotationWhere(entry: ReaderAnnotation, versionId: string | null): string {
+  const madeOn = entry.highlight?.versionId ?? entry.note?.anchor.translationVersion ?? null;
+  const pane = entry.pane === "translated" ? (madeOn && versionId && madeOn !== versionId ? "另一版译文" : "译文") : "";
+  return [pane, entry.favorite ? "收藏" : ""].filter(Boolean).join(" · ");
+}
+
 export type AnnotationItemProps = {
   entry: ReaderAnnotation;
-  versionId: string | null;
+  /** 在哪一栏记的；这一页全一样时写在页码后面，这里是空的。 */
+  where: string;
   active: boolean;
   editing: boolean;
   canWrite: boolean;
@@ -39,16 +45,13 @@ export type AnnotationItemProps = {
   bridge: ReaderAnnotationsState["bridge"];
 };
 
-export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, active, editing, canWrite, setEditing, saver, notesReady, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
+export const AnnotationItem = memo(function AnnotationItem({ entry, where, active, editing, canWrite, setEditing, saver, notesReady, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
     const timer = setTimeout(() => setCopied(false), 1200);
     return () => clearTimeout(timer);
   }, [copied]);
-  const madeOn = entry.highlight?.versionId ?? entry.note?.anchor.translationVersion ?? null;
-  const pane = entry.pane === "translated" ? (madeOn && versionId && madeOn !== versionId ? "另一版译文" : "译文") : "";
-  const where = [pane, entry.favorite ? "收藏" : ""].filter(Boolean).join(" · ");
   // 收藏是以前存在这台电脑上的，没有地方写批注。
   const writable = canWrite && notesReady && !entry.favorite;
   // 没存成的那条一直开着，字和原因都在。
@@ -81,13 +84,13 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, versionId, a
           {where ? <span className="reader-annotation-pane">{where}</span> : null}
           <span className="reader-annotation-actions">
             {source ? (
-              <Button className="reader-note-icon" aria-label="回到对话" title="回到对话：滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}><MessageSquareText {...ICON} aria-hidden /></Button>
+              <Button className="reader-note-icon" aria-label="回到对话" title="回到对话：滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}><AskIcon {...ITEM_ICON} aria-hidden /></Button>
             ) : null}
             {entry.favorite ? null : (
-              <Button className="reader-note-icon" disabled={!writable} aria-label={entry.body ? "改" : "写批注"} title={writable ? (entry.body ? "改" : "写批注") : canWrite ? "笔记没读出来，写不了" : "这里只能看，写不了批注"} onClick={edit}><PenLine {...ICON} aria-hidden /></Button>
+              <Button className="reader-note-icon" disabled={!writable} aria-label={entry.body ? "改" : "写批注"} title={writable ? (entry.body ? "改" : "写批注") : canWrite ? "笔记没读出来，写不了" : "这里只能看，写不了批注"} onClick={edit}><EditIcon {...ITEM_ICON} aria-hidden /></Button>
             )}
-            <Button className="reader-note-icon" aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copyText(annotationText(entry)).then(setCopied)}><Copy {...ICON} aria-hidden /></Button>
-            <Button className="reader-note-icon" aria-label="删除" title="删除" onClick={() => onRemove(entry)}><Trash2 {...ICON} aria-hidden /></Button>
+            <Button className="reader-note-icon" aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copyText(annotationText(entry)).then(setCopied)}><CopyIcon {...ITEM_ICON} aria-hidden /></Button>
+            <Button className="reader-note-icon" aria-label="删除" title="删除" onClick={() => onRemove(entry)}><DeleteIcon {...ITEM_ICON} aria-hidden /></Button>
           </span>
         </div>
       )}

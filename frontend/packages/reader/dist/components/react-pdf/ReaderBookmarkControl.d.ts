@@ -8,7 +8,7 @@ export type ReaderBookmarkControlProps = {
     regions?: readonly ReaderRegion[];
 };
 /** 书签图标：加过书签的页填实。 */
-export declare function BookmarkIcon({ filled }: {
+export declare function BookmarkMark({ filled }: {
     filled: boolean;
 }): import("react").JSX.Element;
 export declare function ReaderBookmarkControl({ scope, currentPage, pageTo, numPages, regions }: ReaderBookmarkControlProps): import("react").JSX.Element;

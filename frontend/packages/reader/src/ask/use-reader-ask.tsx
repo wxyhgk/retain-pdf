@@ -3,7 +3,7 @@
 // - 书页上的「?」（use-ask-marks）：主对话里的点了打开主对话，以前按书存的只读地看。
 // - 提问窗（ReaderAskPanel，第一次提问才加载）。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { FileImage } from "lucide-react";
+import { AttachPageIcon, ITEM_ICON } from "@retainpdf/icons";
 import type { AskAttachTool, AskContextOffer } from "@retainpdf/ask";
 
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
@@ -203,7 +203,7 @@ export function useReaderAsk({
     label: "带上这一页",
     title: "带上这一页的截图（问的那一页，没有就是现在读的这页）：公式、图表、表格让 AI 直接看图",
     // 和左边「+」传文件分得开：一页纸上一张图（2026-11-29，以前 ImagePlus 和「+」太像）。
-    icon: <FileImage size={15} aria-hidden />,
+    icon: <AttachPageIcon {...ITEM_ICON} aria-hidden />,
     run: () => {
       const pending = pendingRef.current;
       const pane = pending?.pane || (visibleMode === "translated" ? "translated" : "source");

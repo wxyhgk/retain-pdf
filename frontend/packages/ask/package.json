@@ -49,6 +49,7 @@
     "@assistant-ui/react-markdown": "^0.14.26",
     "@openuidev/intelligent-ui-library": "^0.0.3",
     "@openuidev/react-lang": "^1.2.0",
+    "@retainpdf/icons": "0.1.0",
     "@retainpdf/ui": "0.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

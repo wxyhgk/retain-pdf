@@ -1,9 +1,8 @@
 // 换纸、换光：底栏上的一个按钮，点开是四张纸样、窗外的天、桌上的灯，点哪样马上换；开着不收，好来回比。点别处、按 Esc 收起。
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Layers } from "lucide-react";
+import { BAR_ICON, PapersIcon } from "@retainpdf/icons";
 import { Button, SegmentedControl } from "@retainpdf/ui";
 
-import { BAR_ICON } from "../components/react-pdf/bar-icon.js";
 import { ROOM_LAMPS, ROOM_WINDOWS } from "../shared/state/reader-book-light.js";
 import type { BookLight } from "./use-reader-book.js";
 import { READER_BOOK_PAPERS, type ReaderBookPaper } from "../shared/state/reader-book-paper.js";
@@ -51,7 +50,7 @@ export function BookPaper({ paper, onPaper, light, lit, onLight }: {
   return (
     <div ref={root} className="reader-book-paper">
       <Button className="reader-react-hud-btn" aria-label="纸" title="纸和光" aria-expanded={open} aria-pressed={open} onClick={() => setOpen((was) => !was)}>
-        <Layers {...BAR_ICON} aria-hidden />
+        <PapersIcon {...BAR_ICON} aria-hidden />
       </Button>
       {open ? (
         <div className="reader-book-paper-panel reader-floating-surface">

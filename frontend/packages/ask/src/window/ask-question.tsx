@@ -3,7 +3,7 @@
 import { useContext, useState, useSyncExternalStore, type ReactElement } from "react";
 import type { ElicitationPropertySchema } from "@agentclientprotocol/sdk";
 import { Button, Input } from "@retainpdf/ui";
-import { MessageCircleQuestion } from "lucide-react";
+import { ITEM_ICON, QuestionIcon } from "@retainpdf/icons";
 
 import type { PendingQuestion } from "../acp/permissions.js";
 import { PermissionContext } from "./blocks.js";
@@ -58,7 +58,7 @@ function QuestionCard({ question }: { question: PendingQuestion }): ReactElement
   return (
     <section className="ask-question" aria-label="AI 在问你">
       <header className="ask-question-head">
-        <MessageCircleQuestion size={14} aria-hidden />
+        <QuestionIcon {...ITEM_ICON} aria-hidden />
         <span>{request.message || "AI 在问你"}</span>
       </header>
       {fields.map(([key, schema]) => {

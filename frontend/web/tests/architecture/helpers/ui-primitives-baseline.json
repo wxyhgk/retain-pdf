@@ -223,12 +223,12 @@
   },
   "cssLiterals": {
     "../packages/reader/styles/assistant-dock.css": {
-      "fontSize": 2,
-      "borderRadius": 3
+      "fontSize": 1,
+      "borderRadius": 1
     },
     "../packages/reader/styles/chrome.css": {
-      "fontSize": 4,
-      "borderRadius": 2
+      "fontSize": 3,
+      "borderRadius": 1
     },
     "../packages/reader/styles/core/ambient-surface-home.css": {
       "borderRadius": 1
@@ -237,16 +237,13 @@
       "fontSize": 3,
       "borderRadius": 1
     },
-    "../packages/reader/styles/dialog-shell.css": {
-      "borderRadius": 1
-    },
     "../packages/reader/styles/float-markdown.css": {
       "fontSize": 2,
-      "borderRadius": 3
+      "borderRadius": 1
     },
     "../packages/reader/styles/hud.css": {
-      "fontSize": 12,
-      "borderRadius": 3
+      "fontSize": 6,
+      "borderRadius": 2
     },
     "../packages/reader/styles/layout.css": {
       "fontSize": 1
@@ -256,15 +253,12 @@
       "borderRadius": 2
     },
     "../packages/reader/styles/markdown-blocks.css": {
-      "fontSize": 4,
-      "borderRadius": 3
+      "fontSize": 3,
+      "borderRadius": 1
     },
     "../packages/reader/styles/markdown.css": {
-      "fontSize": 11,
-      "borderRadius": 10
-    },
-    "../packages/reader/styles/panel-shell.css": {
-      "fontSize": 2
+      "fontSize": 8,
+      "borderRadius": 5
     },
     "../packages/reader/styles/react-pdf.css": {
       "fontSize": 7,

@@ -18,8 +18,7 @@
  * 要悬停才看得到）。用原生 <details>：三路按钮一直在 DOM 里（id 不变，下载委托和
  * 测试都认它们），只是收起时不显示。
  */
-import { Columns2, Download, FileText, Languages } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { BAR_ICON, CompareIcon, DownloadIcon, SourceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
 import { useEffect, useRef, type ReactElement } from "react";
 
 import {
@@ -34,10 +33,10 @@ import {
 } from "./use-reader-downloads.js";
 import type { ReaderDownloadContext } from "../../hooks/use-reader-session.js";
 
-const ICONS: Record<ReaderDownloadAction, typeof FileText> = {
-  source: FileText,
-  sideBySide: Columns2,
-  translated: Languages,
+const ICONS: Record<ReaderDownloadAction, IconType> = {
+  source: SourceIcon,
+  sideBySide: CompareIcon,
+  translated: TranslatedIcon,
 };
 
 const SHORT: Record<ReaderDownloadAction, string> = {
@@ -79,7 +78,7 @@ export function ReaderDownloadActions(props: ReaderDownloadActionsProps): ReactE
   return (
     <details ref={menuRef} className="reader-download-actions">
       <summary className="reader-download-trigger" aria-label="下载 PDF" title="下载 PDF">
-        <Download {...BAR_ICON} aria-hidden />
+        <DownloadIcon {...BAR_ICON} aria-hidden />
         <span className="reader-download-trigger-label">下载</span>
       </summary>
       <div className="reader-download-menu" role="group" aria-label="下载 PDF">

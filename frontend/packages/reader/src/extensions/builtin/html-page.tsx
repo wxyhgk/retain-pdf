@@ -1,5 +1,5 @@
 // HTML 页作为内置扩展（2026-11-28，pdf/HtmlPageLayer.tsx 说了是什么）：
-// 书页区右缘竖条上一颗按钮（CodeXml），点开往左弹：关 / 画译文 / 画原文。开着时原文栏的每一页上叠一层 HTML。
+// 书页区右缘竖条上一颗按钮（HtmlPageIcon），点开往左弹：关 / 画译文 / 画原文。开着时原文栏的每一页上叠一层 HTML。
 // 只画在原文栏（底下是原文页的图形）：开着时如果在看「译文」就切到「原文」；对照时左边是 HTML 页、右边是译文 PDF，正好对着看。
 // 对比版本时左栏是另一份译文的 PDF（layerPane 是 "compare"），不画。开关只在这次打开里有效，不写本机。
 // 「画译文」有排版引擎的版面（layout.json，hooks/use-render-layout.ts）时照版面画（pdf/LayoutPageLayer.tsx，和译文 PDF 一样）；
@@ -9,7 +9,7 @@
 // （照清单给的请求原样发，原地重新渲染，不花钱），排好自动照版面画。底图（去掉原字的原文页）在版面底下画。
 // 译文栏本身也用 HTML 画（有完整版面时，hooks/reader-session/translated-layout.ts）：菜单里「译文栏用 PDF」退回译文 PDF（这次打开里有效）。
 import { useEffect, useMemo, useState, type ReactElement } from "react";
-import { CodeXml } from "lucide-react";
+import { HtmlPageIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { useRenderLayout } from "../../hooks/use-render-layout.js";
@@ -80,7 +80,7 @@ function HtmlPageExtension(): ReactElement | null {
         title: text
           ? `HTML 页：${text === "translated" ? (layout ? "画译文（照排版引擎的版面）" : "画译文（按识别的框）") : "画原文"}（点开换）`
           : "HTML 页：把书页用 HTML 画出来",
-        Icon: CodeXml,
+        Icon: HtmlPageIcon,
         pressed: Boolean(text),
         popup: (done) => (
           <div className="reader-html-page-menu reader-floating-surface" role="menu" aria-label="HTML 页">

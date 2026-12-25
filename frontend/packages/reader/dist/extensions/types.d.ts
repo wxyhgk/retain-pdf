@@ -1,6 +1,6 @@
 import type { TranslatedLayout } from "../hooks/reader-session/translated-layout.js";
 import type { ComponentType, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { Icon as IconType } from "@retainpdf/icons";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { ReaderMetadata, ReaderRegion } from "../shared/data/reader-regions.js";
 import type { ReaderAssistantPanel } from "../shared/types/reader-assistant-panels.js";
@@ -97,7 +97,7 @@ export type ReaderMenuItem = {
     label: string;
     hint?: string;
     inSelectionBar?: string;
-    icon?: LucideIcon;
+    icon?: IconType;
     onSelect: () => void;
 };
 /**
@@ -118,7 +118,7 @@ export type ReaderToolbarItem = {
     label: string;
     /** 悬停说明；不给用 label。 */
     title?: string;
-    Icon: LucideIcon;
+    Icon: IconType;
     /** 画在 Icon 的位置上的东西（画笔：当前笔色的小圆点，2026-11-28）；不给画 Icon。 */
     mark?: ReactNode;
     /** 放哪：书页区右缘的竖条（打开面板的：提问、Markdown，默认；2026-11-28 以前在顶栏右边）、底栏右边（在书页上动手的：画笔、截图），
@@ -227,7 +227,7 @@ export type ReaderPanelTab = {
     label: string;
     /** 窄的时候的缩写。 */
     short: string;
-    Icon: LucideIcon;
+    Icon: IconType;
     /** 没有任务（纯本地 PDF）时禁用并说明原因。 */
     needsJob: boolean;
     /** 停靠栏固定这么宽（px），不给分栏线拖；不给就是分栏线拖出来的宽度（几个面板共用）。 */
