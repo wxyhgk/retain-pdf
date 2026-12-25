@@ -1,7 +1,7 @@
 // ACP 的设置项（session/new 的 configOptions、session/update 的 config_option_update、session/set_config_option 的返回）
 // → AskConfigOption：分组的可选值摊平，字段补齐。纯函数，测试在 frontend/web/tests/ask/。
 
-import type { AskConfigChoice, AskConfigOption } from "../contract.js";
+import type { AskConfigChoice, AskConfigOption, AskSession } from "../contract.js";
 
 type RawChoice = { value?: unknown; name?: unknown; description?: unknown };
 type RawGroup = { group?: unknown; name?: unknown; options?: unknown };
@@ -57,4 +57,25 @@ export function pendingConfig(options: readonly AskConfigOption[], desired: Read
     out.push([id, value]);
   }
   return out;
+}
+
+/** 这项设置是不是开会话时定的（改了要重开会话）。 */
+export function needsReopen(session: AskSession, configId: string): boolean {
+  const rule = session.reopenOnConfigChange;
+  return typeof rule === "function" ? rule(configId) : Boolean(rule);
+}
+
+/** 新会话开好以后，把用户选过的设置再设一次（开会话时就定了的不用；设不上就用 agent 现在的）；返回设完的整份设置项。 */
+export async function applyDesiredConfig(session: AskSession, desired: Readonly<Record<string, string | boolean>>): Promise<AskConfigOption[]> {
+  let config = session.configOptions || [];
+  if (!session.setConfigOption) return config;
+  for (const [id, value] of pendingConfig(config, desired)) {
+    if (needsReopen(session, id)) continue;
+    try {
+      config = await session.setConfigOption(id, value);
+    } catch {
+      // 设不上就用 agent 现在的。
+    }
+  }
+  return config;
 }
