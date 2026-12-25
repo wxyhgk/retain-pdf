@@ -87,7 +87,15 @@ export declare const RESTORE_IN_PROGRESS_MESSAGE = "\u6B63\u5728\u6062\u590D\u59
 export declare function restoreInProgressErrorFromPayload(status: number, payload: unknown, url?: string): HttpError | null;
 export declare function isRestoreInProgressError(error: unknown): boolean;
 /**
- * 提交被拒但不是故障：页数额度不够、磁盘空间不够、排队的任务满了、正在恢复备份。message 是能照着做的中文，
+ * 走「RetainPDF 订阅」的任务开不了单（error.details.reason），后端的 message 是英文，这里给能照着做的中文。
+ * 见 docs/api/17-订阅/01-订阅账号.md。连不上、没激活、额度不够时都没有建任务，也没有扣页额度。
+ */
+export declare const SUBSCRIPTION_REFUSED_MESSAGES: Readonly<Record<string, string>>;
+/** 错误响应是「订阅开不了单」就做成一句中文的错误（带 status、reason），不是就返回 null。 */
+export declare function subscriptionRefusedErrorFromPayload(status: number, payload: unknown, url?: string): HttpError | null;
+export declare function isSubscriptionRefusedError(error: unknown): boolean;
+/**
+ * 提交被拒但不是故障：页数额度不够、磁盘空间不够、排队的任务满了、正在恢复备份、订阅开不了单。message 是能照着做的中文，
  * 界面原样显示，不加「提交失败: 状态码」前缀，也不给诊断。都不是就返回 null。
  */
 export declare function refusedSubmissionError(status: number, payload: unknown, url?: string): HttpError | null;

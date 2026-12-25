@@ -11,6 +11,7 @@ export * from "./collections.js";
 export * from "./glossaries.js";
 export * from "./backups.js";
 export * from "./sync.js";
+export * from "./subscription.js";
 export * from "./providers.js";
 export * from "./reader.js";
 export * from "./quality.js";
