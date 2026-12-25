@@ -1,6 +1,9 @@
 const fs = require("fs");
 const path = require("path");
 
+// RetainPDF 订阅的中转（设置 → 接口设置里用邀请码激活）。环境变量给了别的就用别的，联调时指到隔离中转。
+const SUBSCRIPTION_RELAY_URL = "https://api.retainpdf.wxyhgk.com";
+
 function buildBackendEnv(options = {}) {
   const {
     apiPort,
@@ -63,6 +66,7 @@ function buildBackendEnv(options = {}) {
     // 桌面版的项目根就是 backendRoot，后端的默认位置（<项目根>/backend/openui-check）对不上，要显式给。
     RUST_API_OPENUI_DIR: path.join(backendRoot, "contracts", "openui"),
     RUST_API_OPENUI_CHECK_DIR: path.join(backendRoot, "openui-check"),
+    RUST_API_SUBSCRIPTION_RELAY_URL: process.env.RUST_API_SUBSCRIPTION_RELAY_URL || SUBSCRIPTION_RELAY_URL,
     RETAIN_PDF_FONT_PATH: bundledFontPath,
     RETAIN_PDF_TITLE_BOLD_FONT_PATH: bundledTitleBoldFontPath,
     RETAIN_PDF_TYPST_FONT_DIRS: bundledTypstFontDir,

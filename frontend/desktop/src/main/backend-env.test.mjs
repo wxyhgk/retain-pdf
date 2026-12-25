@@ -53,3 +53,27 @@ test("阅读页提问的互动块（OpenUI）：说明文件和检查器的位�
   assert.equal(env.RUST_API_OPENUI_DIR, path.join(backendRoot, "contracts", "openui"));
   assert.equal(env.RUST_API_OPENUI_CHECK_DIR, path.join(backendRoot, "openui-check"));
 });
+
+test("订阅的中转地址：默认是线上那个，环境变量给了就用给的", (t) => {
+  const name = "RUST_API_SUBSCRIPTION_RELAY_URL";
+  const before = process.env[name];
+  t.after(() => {
+    if (before === undefined) delete process.env[name];
+    else process.env[name] = before;
+  });
+  const relayUrl = () => buildBackendEnv({
+    apiPort: 41001,
+    backendRoot: "/backend",
+    bundledTypstFontDir: "/fonts",
+    dataRoot: "/data",
+    desktopApiKey: "desktop-key",
+    pythonRuntime: { command: "/python" },
+    scriptsDir: "/pipeline",
+    simplePort: 42001,
+  })[name];
+
+  delete process.env[name];
+  assert.equal(relayUrl(), "https://api.retainpdf.wxyhgk.com");
+  process.env[name] = "http://127.0.0.1:8790";
+  assert.equal(relayUrl(), "http://127.0.0.1:8790");
+});
