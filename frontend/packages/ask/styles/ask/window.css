@@ -25,7 +25,9 @@
   background: var(--paper);
   color: var(--ink);
   font-size: var(--ui-text-md, 13px);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--shadow-color, var(--ink)) 16%, transparent);
+  box-shadow: var(--ui-shadow-lg);
+  /* 照搬的组件用 bg-background 当底色（输入框那一块、外框按钮），在这里就是窗口的纸，不是书页区的灰底。 */
+  --background: var(--paper);
 }
 
 /* 贴右边：右上右下不要圆角，只留左边一根线，没有投影（2026-11-28：以前往左一片 32px 的投影，看着像独立浮窗）。放大照旧圆角。 */
@@ -74,6 +76,8 @@
   position: relative;
   display: flex;
   align-items: center;
+  /* 窗口里内容再长，标题栏也不许被压扁。 */
+  flex: none;
   gap: 4px;
   height: 44px;
   padding: 0 8px 0 12px;
@@ -156,7 +160,7 @@
 }
 
 .ask-error {
-  padding: 0 14px;
+  padding: 0 12px;
   color: var(--danger, var(--ink));
 }
 

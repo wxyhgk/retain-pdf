@@ -196,7 +196,7 @@ export function AudioPlayer({
       data-slot="audio-player"
       className={cn(
         paper,
-        "flex w-full max-w-md items-center gap-3 rounded-2xl p-3",
+        "flex w-full max-w-md items-center gap-3 rounded-lg p-3",
         className,
       )}
       {...props}
@@ -229,7 +229,7 @@ export function AudioPlayer({
         )}
       </button>
       <div className="flex min-w-0 grow basis-16 flex-col gap-1.5">
-        <span className="truncate text-[13.5px] font-medium">
+        <span className="truncate text-[length:var(--ui-text-md,13px)] font-medium">
           {displayTitle}
         </span>
         <input
@@ -360,7 +360,7 @@ export function VideoPlayer({
       {(title || duration !== undefined) && (
         <div className="flex min-w-0 items-center gap-2 px-1">
           {title ? (
-            <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+            <span className="min-w-0 flex-1 truncate text-[length:var(--ui-text-md,13px)] font-medium">
               {title}
             </span>
           ) : null}

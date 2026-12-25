@@ -83,10 +83,15 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* rounded-*、shadow-* 也读刻度（packages/ui/styles/scale.css）：照搬的 shadcn、assistant-ui 组件用的是这两套类名。 */
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+  --radius-xl: var(--ui-radius-lg);
+  --shadow-xs: var(--ui-shadow-sm);
+  --shadow-sm: var(--ui-shadow-sm);
+  --shadow-md: var(--ui-shadow-md);
+  --shadow-lg: var(--ui-shadow-lg);
 }
 
 /*
@@ -103,6 +108,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    /* 没写颜色的边框用皮肤的线色（2026-12-26 以前是 Tailwind 固定的浅灰，深色皮肤里是一圈白边）。 */
+    border-color: var(--line, currentcolor);
   }
 }

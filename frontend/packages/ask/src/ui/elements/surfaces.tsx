@@ -6,9 +6,9 @@ import { useRef, useState } from "react";
 import { cn } from "../lib/utils.js";
 import { useIsomorphicLayoutEffect } from "../utils/useIsomorphicLayoutEffect.js";
 
-export const paper = "bg-background border border-border/60 dark:bg-popover";
+export const paper = "bg-popover border border-border/60";
 
-export const floating = "bg-background border border-border/60 dark:bg-popover";
+export const floating = "bg-popover border border-border/60";
 
 export const field =
   "bg-foreground/[0.04] forced-colors:border dark:bg-foreground/[0.06]";

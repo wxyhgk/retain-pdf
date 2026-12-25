@@ -218,35 +218,12 @@
     }
   },
   "cssLiterals": {
-    "../packages/ask/styles/ask/citations.css": {
-      "boxShadow": 1,
-      "space": 1
-    },
     "../packages/ask/styles/ask/composer.css": {
-      "boxShadow": 6,
-      "space": 5,
+      "boxShadow": 5,
       "motion": 3
     },
     "../packages/ask/styles/ask/conversation.css": {
-      "boxShadow": 3,
-      "space": 7
-    },
-    "../packages/ask/styles/ask/menus.css": {
-      "boxShadow": 1,
-      "space": 2
-    },
-    "../packages/ask/styles/ask/openui.css": {
-      "space": 2
-    },
-    "../packages/ask/styles/ask/questions.css": {
-      "space": 1
-    },
-    "../packages/ask/styles/ask/tools.css": {
-      "space": 4
-    },
-    "../packages/ask/styles/ask/window.css": {
-      "boxShadow": 1,
-      "space": 1
+      "boxShadow": 2
     },
     "../packages/reader/styles/annotations.css": {
       "boxShadow": 1

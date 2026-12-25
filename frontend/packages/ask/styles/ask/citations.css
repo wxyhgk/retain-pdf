@@ -4,7 +4,7 @@
   min-width: 1.35em;
   min-height: 0;
   margin: 0 1px;
-  padding: 0 3px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -44,7 +44,7 @@
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow-color, var(--ink)) 18%, transparent);
+  box-shadow: var(--ui-shadow-lg);
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
