@@ -247,13 +247,7 @@
   color: #fff;
 }
 
-/* 书页栏是平的：不要圆角、阴影（它们来自通用的 reader-panel 卡片样式）。以前两栏都是 18px 圆角卡片，右栏又多一条左边框，
- * 边框顺着圆角弯下去，看着像右边多套了一层圆角框，左右也不一样（2026-11-20 用户截图）。现在两栏中间一条直的细线。 */
-.reader-react-pdf-pane {
-  border-radius: 0;
-  box-shadow: none;
-}
-
+/* 对照：两栏中间一条直的细线。书页栏是平的，没有圆角、阴影（layout.css 的 .reader-panel）。 */
 .reader-react-grid.reader-mode-compare .reader-react-pdf-pane[data-reader-pane="translated"] {
   border-left: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
 }
@@ -291,7 +285,7 @@
   pointer-events: none;
   box-sizing: border-box;
   border: 2px solid color-mix(in srgb, var(--warn) 78%, var(--ink));
-  border-radius: 4px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--warn) 28%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--paper) 78%, transparent),
     0 4px 18px color-mix(in srgb, var(--warn) 24%, transparent);
@@ -350,7 +344,7 @@
 
 /* 编号 + 复制一排小工具。一般放在框内右上角（在块的命中范围里，鼠标走过去不换块、
    不盖住上一块）；框太矮或太窄放不下时（data-placement="outside"，见 hoverToolsOutside）
-   挪到框外上方，底部留 3px 接住从框往上移的鼠标。 */
+   挪到框外上方，底部留 2px 接住从框往上移的鼠标。 */
 .reader-text-hover-tools {
   position: absolute;
   display: flex;
@@ -386,14 +380,14 @@
 .reader-text-hover-tools[data-placement="outside"] {
   bottom: 100%;
   left: -2px;
-  padding-bottom: 3px;
+  padding-bottom: 2px;
 }
 
 /* 框外下方：和下一块之间空得下一行。 */
 .reader-text-hover-tools[data-placement="below"] {
   top: 100%;
   left: -2px;
-  padding-top: 3px;
+  padding-top: 2px;
 }
 
 /* 段尾：框里最后一行右边空着的地方（top 由页面量好写在 style 上），不压字。 */
@@ -429,20 +423,20 @@
   white-space: nowrap;
   cursor: var(--cursor-pointer, pointer);
   pointer-events: auto;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: var(--ui-shadow-sm);
 }
 
 .reader-text-hover-id {
   display: inline-flex;
   align-items: center;
   min-height: 20px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: var(--ui-text-2xs, 10px);
   line-height: 1;
   white-space: nowrap;
   cursor: var(--cursor-pointer, pointer);
@@ -524,7 +518,7 @@
 }
 
 .reader-react-pdf-page {
-  box-shadow: 0 8px 28px color-mix(in srgb, var(--shadow-color) 10%, transparent);
+  box-shadow: var(--ui-shadow-md);
   background: var(--paper);
   border-radius: var(--reader-sheet-radius, 0);
 }
@@ -635,13 +629,13 @@
   width: max-content;
   max-width: calc(100% - 32px);
   transform: translateX(-50%);
-  padding: 4px 6px 4px 14px;
+  padding: 4px 6px 4px 16px;
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink, #171719) 9%, transparent)));
   border-radius: var(--reader-chrome-radius, var(--shape-radius-control, 999px));
   color: var(--ink, #171719);
   background: var(--paper, #fff);
-  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, 0 10px 28px color-mix(in srgb, var(--shadow-color, #111) 9%, transparent)));
-  font-size: var(--ui-text-sm);
+  box-shadow: var(--reader-chrome-shadow, var(--shape-shadow-sm, var(--ui-shadow-md)));
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .reader-react-pdf-empty,
@@ -649,7 +643,7 @@
   display: grid;
   place-items: center;
   min-height: 100%;
-  padding: 80px 24px;
+  padding: 64px 24px;
   text-align: center;
   color: var(--muted, var(--muted));
   font-size: var(--ui-text-md, 13px);
@@ -666,8 +660,8 @@
   z-index: var(--z-dialog, 95);
   transform: translateX(-50%);
   max-width: min(480px, calc(100% - 32px));
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: 10px 16px;
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--ink) 92%, transparent);
   color: var(--paper);
   font-size: var(--ui-text-sm, 12px);
@@ -705,14 +699,14 @@
   align-items: center;
   gap: 10px;
   max-width: min(520px, calc(100% - 32px));
-  padding: 8px 10px 8px 14px;
-  border-radius: 12px;
+  padding: 8px 10px 8px 16px;
+  border-radius: var(--ui-radius-md, 10px);
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   background: color-mix(in srgb, var(--warn) 14%, var(--paper, #fff));
   color: var(--ink);
   font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: var(--ui-shadow-lg);
 }
 
 .reader-error-notice-text {
@@ -722,7 +716,7 @@
 
 .reader-error-notice-retry {
   flex: none;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper, #fff);

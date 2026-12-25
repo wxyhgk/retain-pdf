@@ -1,7 +1,6 @@
 /* 氛围与纸心：材质 + 进深 — 阅读器 variant（无主页纸台）
  *
- * 从 core/ambient-surface.css 拆分：阅读器包仅需此文件。
- * 已移除 #home-root / #detail-root / .home-paper-stage（主页专用，见 ambient-surface-home.css）。
+ * 主页的那一份（带纸台）在 frontend/web/src/styles/core/ambient-surface.css。
  * html 材质与窄屏弱化保留；body 高度已改为 dvh 回退。
  */
 

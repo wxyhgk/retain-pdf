@@ -34,7 +34,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   border: var(--reader-pop-edge);
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, var(--ui-radius-pill, 999px)));
   background: var(--paper);
@@ -48,7 +48,7 @@
   align-items: center;
   gap: 4px;
   height: 26px;
-  padding: 0 9px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, var(--ui-radius-pill, 999px)));
   background: transparent;

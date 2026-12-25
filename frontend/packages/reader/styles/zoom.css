@@ -97,7 +97,7 @@
 .reader-region-canvas {
   position: relative;
   background: var(--reader-page, var(--paper));
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow-color, var(--ink)) 14%, transparent);
+  box-shadow: var(--ui-shadow-sm);
 }
 
 .reader-region-canvas canvas {
@@ -159,7 +159,7 @@
   align-items: baseline;
   gap: 8px;
   max-width: 280px;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border: var(--reader-pop-edge);
   border-radius: var(--reader-menu-radius);
   background: var(--paper);

@@ -155,7 +155,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 6px 14px;
+  padding: 6px 16px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--ui-text-sm, 12px);
@@ -171,7 +171,7 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
@@ -183,7 +183,7 @@
 /* 对话读写出错（ReaderAskPanel 的 footer）。和提问窗自己的 .ask-error 一个样子。 */
 .reader-ask-error {
   margin: 8px 0;
-  padding: 0 14px;
+  padding: 0 16px;
   color: var(--danger, var(--ink));
   font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;

@@ -161,7 +161,7 @@
 /* 从回答存下来的出处角标（2026-11-30）：点了跳到书页那一处。 */
 .reader-note-body .reader-note-cite {
   margin: 0 1px;
-  padding: 0 3px;
+  padding: 0 4px;
   border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);

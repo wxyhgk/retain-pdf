@@ -85,7 +85,7 @@
 .reader-notes-panel-body {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 12px 14px 16px;
+  padding: 12px 16px 16px;
   min-height: 0;
 }
 .reader-notes-empty {

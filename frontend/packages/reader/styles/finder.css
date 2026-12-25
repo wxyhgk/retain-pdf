@@ -12,11 +12,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   height: 32px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--reader-chrome-radius, var(--ui-radius-md, 8px));
+  border-radius: var(--reader-chrome-radius, var(--ui-radius-md, 10px));
   background: transparent;
   color: color-mix(in srgb, var(--ink) 78%, var(--muted));
   font: inherit;
@@ -184,7 +184,7 @@
 }
 
 .reader-finder-entry[data-level="2"] {
-  padding-left: 22px;
+  padding-left: 24px;
   color: color-mix(in srgb, var(--ink) 75%, var(--muted));
 }
 
@@ -254,7 +254,7 @@
 
 /* 页签上「待改」的个数：灰的小数字（2026-11-28 照原型，不画圆底角标）。 */
 .reader-finder-tab-count {
-  margin-left: 3px;
+  margin-left: 4px;
   color: var(--muted);
   font-size: var(--ui-text-2xs, 10px);
   font-weight: 500;
@@ -309,7 +309,7 @@
   top: calc(50% - 15px);
   left: calc(50% + 3px);
   min-width: 13px;
-  padding: 0 3px;
+  padding: 0 2px;
   border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 72%, var(--paper));
   box-shadow: 0 0 0 1.5px var(--paper);

@@ -28,7 +28,7 @@ import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-
 const TEXT_LAYER = ".textLayer";
 /** 浮条离选区多远、多高（放不下上面就放下面）。 */
 const BAR_GAP = 8;
-const BAR_HEIGHT = 34;
+const BAR_HEIGHT = 36;
 /** 浮条离书页区上边、底边至少这么远：让出浮着的两条栏（react-pdf.css）。 */
 const TOP_ROOM = 56;
 const BOTTOM_ROOM = 56;

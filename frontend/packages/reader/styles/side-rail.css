@@ -13,7 +13,7 @@
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   background: var(--paper);
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 6%, transparent);
+  box-shadow: var(--reader-chrome-bar-shadow, var(--ui-shadow-md));
   transform: translateY(-50%);
 }
 
@@ -106,7 +106,7 @@
 .reader-side-rail-sep {
   width: 16px;
   height: 1px;
-  margin: 3px 0;
+  margin: 4px 0;
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 

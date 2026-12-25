@@ -52,7 +52,7 @@
 .reader-md-block.is-footnote,
 .reader-md-block.is-meta {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .reader-md-block.is-reference {

@@ -2,7 +2,7 @@
 
 .reader-markdown-content {
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--ui-text-base, 14px);
   line-height: 1.75;
   word-break: break-word;
 }
@@ -166,7 +166,7 @@
 
 .reader-markdown-outline button {
   overflow: hidden;
-  padding: 5px 8px 5px calc(8px + var(--reader-md-outline-level, 0) * 12px);
+  padding: 4px 8px 4px calc(8px + var(--reader-md-outline-level, 0) * 12px);
   border-radius: var(--ui-radius-sm, 6px);
   background: transparent;
   color: var(--ink);
@@ -207,12 +207,12 @@
 }
 
 .reader-markdown-content h2 {
-  font-size: 17px;
+  font-size: var(--ui-text-lg, 16px);
 }
 
 .reader-markdown-content h3,
 .reader-markdown-content h4 {
-  font-size: 14.5px;
+  font-size: var(--ui-text-base, 14px);
 }
 
 .reader-markdown-content p {
@@ -237,7 +237,7 @@
 }
 
 .reader-markdown-content code {
-  padding: 1px 5px;
+  padding: 1px 4px;
   border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   font-family: var(--font-mono);
@@ -270,12 +270,12 @@
   display: block;
   max-width: 100%;
   overflow-x: auto;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .reader-markdown-content th,
 .reader-markdown-content td {
-  padding: 5px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
   text-align: left;
 }
@@ -290,7 +290,7 @@
   display: block;
   margin: 0.5em 0 0.85em;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--muted);
   font-size: var(--ui-text-sm, 12px);

@@ -37,7 +37,7 @@ frontend/packages/reader/styles/
 ├── ask.css                 # 阅读页提问（src/ask/）：浮动问答窗、书页上的「?」
 ├── quiz.css                # 考考我和复习（src/quiz/）：题卡、页边小圆点、批注面板最上面的复习
 ├── zoom.css                # 放大查看一块（ReaderZoomViewer）：盖在书上的大框、高分辨率重画的那一块
-└── dialog-shell.css / reader.utilities.css
+└── dialog-shell.css
 ```
 
 旧抽屉/收藏/区域菜单等未进入 `entry.css` 的孤儿分片（`annotations.css` / `favorites.css` / `selection.css` / `region-popover.css` / `side-drawer.css`，共 1349 行）已删除：它们零引用，包括桌面端打包配置。可拖动圆钮的 `fab*.css` 随圆钮本身一起删除。新增分片必须在 `entry.css` 里显式 `@import`，否则它不会被构建，也不会有人发现。

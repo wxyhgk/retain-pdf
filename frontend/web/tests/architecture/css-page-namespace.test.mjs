@@ -41,18 +41,6 @@ const READER_FILE_EXEMPTIONS = [
     selectors: [/^html$/, /^body$/],
   },
   {
-    file: "core/ambient-surface.css",
-    reason:
-      "共享氛围基座回退真值（entry 未引用）：同 reader variant 的 html/body 主题基座。",
-    selectors: [/^html$/, /^body$/],
-  },
-  {
-    file: "core/ambient-surface-home.css",
-    reason:
-      "主页/详情页纸台基座：页面根 #home-root/#detail-root、纸台 .home-paper-stage 与 html/body 主题底；非 reader bundle 业务类。",
-    selectors: [/^html$/, /^body$/, /^#home-root$/, /^#detail-root$/, /^\.home-paper-stage$/],
-  },
-  {
     file: "core/tailwind-theme.css",
     reason: "Tailwind v4 base reset（v3→v4 默认边框色兼容）：* 与伪元素必须全局生效。",
     selectors: [/^\*$/, /^::/],
@@ -297,7 +285,7 @@ test("reader 门禁扫描为递归并覆盖 core/ 与 web 代理入口", () => {
   for (const expected of [
     "core/ambient-surface-reader.css",
     "core/tailwind-theme.css",
-    "reader.utilities.css",
+    "layout.css",
   ]) {
     assert.ok(rels.has(expected), `递归扫描缺少 reader/styles/${expected}`);
   }

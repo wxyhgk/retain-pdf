@@ -5,13 +5,6 @@
 :root {
   /* 皮肤可覆盖 --reader-page（宣纸米白）；回退 bg */
   --reader-page-bg: var(--reader-page, var(--bg));
-  --reader-toolbar-bg: var(--paper);
-  --reader-panel-border: var(--line);
-  --reader-muted-text: var(--muted);
-  --reader-surface-border: var(--line);
-  --reader-markdown-bg: var(--reader-page, var(--paper));
-  --reader-markdown-border: var(--line);
-  --reader-markdown-raw-bg: var(--ink);
 }
 
 /* 浮在书页区四边的几条栏（顶上两颗、底下三颗、右缘竖条）一套尺寸（2026-12-25；以前顶上 40、底下 34、竖条 38，离边 8 / 12 / 14 各写各的）：
@@ -41,17 +34,15 @@
   overflow: hidden;
 }
 
-.reader-page {
-  min-height: 100vh;
-  min-height: 100dvh;
-  position: relative;
-  padding-top: 48px;
-  padding-top: var(--reader-topbar-offset, 48px);
-}
-
 .reader-panel {
-  min-width: 0;
   position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
 }
 
 .reader-panel + .reader-panel {
@@ -70,6 +61,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  margin: 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--ui-radius-lg, 14px);
+  background: var(--bg);
   color: var(--muted);
   font-size: var(--ui-text-md, 13px);
 }
