@@ -14,6 +14,26 @@
   --reader-markdown-raw-bg: var(--ink);
 }
 
+/* 浮在书页区四边的几条栏（顶上两颗、底下三颗、右缘竖条）一套尺寸（2026-12-25；以前顶上 40、底下 34、竖条 38，离边 8 / 12 / 14 各写各的）：
+ * 胶囊高 = 按钮 + 上下内边 + 描边；离书页区的边都是 --reader-bar-edge。
+ * 离边 + 胶囊 + 留空正好是书页让出来的 56px（react-pdf.css 的 --reader-float-*-room）：12 + 36 + 8，触屏 6 + 44 + 6。 */
+.reader-stage {
+  --reader-bar-key: 28px;
+  --reader-bar-pad: 3px;
+  --reader-bar-height: 36px;
+  --reader-bar-edge: 12px;
+}
+
+/* 手指点的：按钮 40。 */
+@media (pointer: coarse) {
+  .reader-stage {
+    --reader-bar-key: 40px;
+    --reader-bar-pad: 1px;
+    --reader-bar-height: 44px;
+    --reader-bar-edge: 6px;
+  }
+}
+
 .reader-body {
   margin: 0;
   background: var(--reader-page-bg);

@@ -2,7 +2,7 @@
 // 「更多 agent」那一页（2026-11-29 用户：以前几十个「要先装」的胶囊全摊在下拉最上面，「非常乱」）。点没装的给安装命令。
 // 2026-12-02：宿主能代装的（后端装进自己的目录，不碰用户全局）多一个「装上」；推荐的（OpenCode，有免费模型）没装时第一页就给「装上」。
 import { createContext, useState, type ReactElement } from "react";
-import { Check, Copy, Download, LoaderCircle } from "lucide-react";
+import { CopyIcon, DoneIcon, DownloadIcon, ITEM_ICON, LoadingIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskAgent } from "../contract.js";
@@ -39,7 +39,7 @@ export function InstallButton({ agent, install, installingId }: { agent: AskAgen
   const busy = installingId === agent.id || Boolean(agent.installing);
   return (
     <Button className="ask-answerer-install-go" disabled={busy} title={`让 RetainPDF 把「${agent.name}」装进自己的目录（不动你电脑上别的东西）`} onClick={() => install(agent)}>
-      {busy ? <LoaderCircle size={13} className="ask-spin" aria-hidden /> : <Download size={13} aria-hidden />}
+      {busy ? <LoadingIcon {...ITEM_ICON} className="ask-spin" aria-hidden /> : <DownloadIcon {...ITEM_ICON} aria-hidden />}
       <span>{busy ? "正在装" : "装上"}</span>
     </Button>
   );
@@ -60,7 +60,7 @@ export function InstallHint({ agent, install, installingId }: { agent: AskAgent 
         title={isCopied ? "已复制" : "复制安装命令"}
         onClick={() => copyToClipboard(agent.install || "")}
       >
-        <Copy size={13} aria-hidden />
+        <CopyIcon {...ITEM_ICON} aria-hidden />
       </Button>
     </p>
   );
@@ -84,7 +84,7 @@ export function AgentRow({ agents, agentId, onAgent }: AskAgentsState): ReactEle
           <AgentIcon id={agent.id} name={agent.name} size={16} />
           <span className="ask-answerer-item-name">{shortAgentName(agent.name)}</span>
           {agent.tag ? <small>{agent.tag}</small> : null}
-          {agent.id === agentId ? <Check size={14} className="ask-answerer-check" aria-hidden /> : null}
+          {agent.id === agentId ? <DoneIcon {...ITEM_ICON} className="ask-answerer-check" aria-hidden /> : null}
         </Button>
       ))}
     </div>
@@ -135,7 +135,7 @@ export function InstallNote({ installing, onRetry }: { installing: AskAgentInsta
   if (!installing.error) {
     return (
       <p className="ask-install-note" role="status">
-        <LoaderCircle size={13} className="ask-spin" aria-hidden />
+        <LoadingIcon {...ITEM_ICON} className="ask-spin" aria-hidden />
         正在装 {installing.name}，装好就能问（第一次要下载，可能要一两分钟）。
       </p>
     );

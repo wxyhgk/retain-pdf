@@ -2,7 +2,7 @@
 // path 写块编号，oldText、newText 是旧、新译文），再对它发 session/request_permission（改 / 以后都不用问 / 不改）。
 // 卡片画「原来 → 改成」：逐字比对，只标改了的字（一样的太长只留两头几十个字），按钮照桥给的选项画。
 import type { ReactElement } from "react";
-import { PencilLine } from "lucide-react";
+import { EditIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskEdit } from "../acp/parts.js";
@@ -164,7 +164,7 @@ export function EditConfirm({ title, edits, options, onChoose }: { title: string
   return (
     <div className="ask-edit-confirm" role="group" aria-label={title}>
       <div className="ask-edit-head">
-        <PencilLine size={13} aria-hidden />
+        <EditIcon {...ITEM_ICON} aria-hidden />
         <span>{title}</span>
       </div>
       <EditDiff edits={edits} />

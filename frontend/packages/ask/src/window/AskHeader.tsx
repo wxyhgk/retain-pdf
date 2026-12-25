@@ -2,7 +2,7 @@
 // 右边只留不常用的「···」和窗口怎么摆（贴右边 / 放大 / 关）。以前一行十个图标（选 agent、插头、记忆、历史、归档……）：
 // 选 agent 和没装的 agent 挪进输入框那颗「谁来答」（agent-row.tsx），历史、归档进对话菜单，记忆进「···」。字都放悬停提示里。
 import type { ReactElement, ReactNode } from "react";
-import { Maximize2, MessageCircleQuestion, Minimize2, PanelRight, PanelRightClose, Trash2, X } from "lucide-react";
+import { AskIcon, CloseIcon, DeleteIcon, DockIcon, FloatIcon, FullIcon, ITEM_ICON, ShrinkIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskAgent } from "../contract.js";
@@ -46,7 +46,7 @@ export function AskHeader({ title, actions, menu = [], mode, onMode, onDelete, o
       if ((event.target as HTMLElement).closest("button, select, summary, .ui-select, .ask-head-menu-body")) return;
       onMode(mode === "full" ? "float" : "full");
     }}>
-      <MessageCircleQuestion size={15} className="ask-logo" aria-label="提问" />
+      <AskIcon {...ITEM_ICON} className="ask-logo" aria-label="提问" />
       {title ? <div className="ask-title">{title}</div> : null}
       <span className="ask-head-gap" />
       {actions}
@@ -57,7 +57,7 @@ export function AskHeader({ title, actions, menu = [], mode, onMode, onDelete, o
         title={mode === "dock" ? "改回浮动" : "贴到右边"}
         onClick={() => onMode(mode === "dock" ? "float" : "dock")}
       >
-        {mode === "dock" ? <PanelRightClose size={14} aria-hidden /> : <PanelRight size={14} aria-hidden />}
+        {mode === "dock" ? <FloatIcon {...ITEM_ICON} aria-hidden /> : <DockIcon {...ITEM_ICON} aria-hidden />}
       </Button>
       <Button
         className="ask-icon"
@@ -65,15 +65,15 @@ export function AskHeader({ title, actions, menu = [], mode, onMode, onDelete, o
         title={mode === "full" ? "还原（双击标题栏）" : "放大（双击标题栏）"}
         onClick={() => onMode(mode === "full" ? "float" : "full")}
       >
-        {mode === "full" ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+        {mode === "full" ? <ShrinkIcon {...ITEM_ICON} aria-hidden /> : <FullIcon {...ITEM_ICON} aria-hidden />}
       </Button>
       {onDelete ? (
         <Button className="ask-icon" aria-label="删掉" title="删掉" onClick={onDelete}>
-          <Trash2 size={14} aria-hidden />
+          <DeleteIcon {...ITEM_ICON} aria-hidden />
         </Button>
       ) : null}
       <Button className="ask-icon" aria-label="关掉" title="关掉（Esc）" onClick={onClose}>
-        <X size={15} aria-hidden />
+        <CloseIcon {...ITEM_ICON} aria-hidden />
       </Button>
     </header>
   );

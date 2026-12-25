@@ -1,6 +1,6 @@
 // Thread 的「正在回答」指示（2026-11-29 从 blocks.tsx 挪出来，那个文件要在 380 行以内）。
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactElement } from "react";
-import { Brain } from "lucide-react";
+import { SMALL_ICON, ThinkIcon } from "@retainpdf/icons";
 
 import type { AskPhase } from "../acp/adapter.js";
 import { AskConfigContext, currentEffort, levelName, splitConfig } from "./AskModelPicker.js";
@@ -39,7 +39,7 @@ export function Waiting(): ReactElement {
       <span key={phase} className="ask-waiting-step">{phase === "connecting" ? `连上 ${agent ? shortAgentName(agent.name) : "agent"}…` : "在想"}</span>
       {effort?.on && level ? (
         <span className="ask-waiting-effort" style={{ color: effort.color }} title={`思考强度：${levelName(level)}`}>
-          <Brain size={12} aria-hidden />
+          <ThinkIcon {...SMALL_ICON} aria-hidden />
           {levelName(level)}
         </span>
       ) : null}

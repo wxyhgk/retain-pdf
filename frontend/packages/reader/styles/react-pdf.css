@@ -2,14 +2,14 @@
 
 /* —— react-pdf engine (R1) —— */
 /* 壳层（2026-11-28）：根节点里只有中间工作区（.reader-workspace）一行。顶栏、底栏上午是实占的两行（54px、36px），
- * 下午起都浮在书页区上：顶上两颗胶囊（chrome.css），书页第一页上面让出 --reader-float-bar-room（8 + 胶囊 40 + 8）；
- * 底下三颗胶囊（hud.css），栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（8 + 胶囊 34 + 8）。以前是全屏堆叠：顶栏、底栏浮在书页上，
+ * 下午起都浮在书页区上：顶上两颗胶囊（chrome.css），书页第一页上面让出 --reader-float-bar-room（12 + 胶囊 36 + 8）；
+ * 底下三颗胶囊（hud.css），栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（12 + 胶囊 36 + 8）。以前是全屏堆叠：顶栏、底栏浮在书页上，
  * 书页区用 --reader-stage-left / --reader-stage-right 算让谁，底栏和小球压着正文最后几行。
  * 提问窗贴右边时上下都不用让（src/app/shell-metrics.ts 的 READER_DOCK_INSETS 是 0）。 */
 .reader-react-root {
   --reader-ai-split-width: 50vw;
   --reader-float-bar-room: 56px;
-  --reader-float-bottom-room: 50px;
+  --reader-float-bottom-room: 56px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -187,7 +187,7 @@
 .reader-pane-scrollbar {
   position: absolute;
   /* 让过底下浮着的三颗胶囊（2026-11-28；以前底栏实占一行时贴底 6px）。 */
-  bottom: var(--reader-float-bottom-room, 50px);
+  bottom: var(--reader-float-bottom-room, 56px);
   height: 10px;
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--reader-pane-scrollbar-track, color-mix(in srgb, var(--ink) 7%, transparent));
@@ -650,7 +650,7 @@
   position: absolute;
   left: 50%;
   /* 让过底下浮着的三颗胶囊（2026-11-28）。 */
-  bottom: calc(var(--reader-float-bottom-room, 50px) + 8px);
+  bottom: calc(var(--reader-float-bottom-room, 56px) + 8px);
   z-index: 95;
   z-index: var(--z-dialog, 95);
   transform: translateX(-50%);

@@ -2,7 +2,7 @@
 import { Suspense, lazy, useContext, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useAuiState } from "@assistant-ui/react";
 import type { SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
-import { Shapes } from "lucide-react";
+import { BlocksIcon, ITEM_ICON } from "@retainpdf/icons";
 
 import { AskSendContext } from "./ask-send.js";
 
@@ -39,7 +39,7 @@ function useColorMode(ref: { current: HTMLElement | null }): "light" | "dark" {
 function Loading(): ReactElement {
   return (
     <div className="ask-openui-loading" role="status">
-      <Shapes size={13} aria-hidden />
+      <BlocksIcon {...ITEM_ICON} aria-hidden />
       在画互动块…
     </div>
   );

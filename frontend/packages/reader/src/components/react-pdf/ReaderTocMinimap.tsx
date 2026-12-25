@@ -7,7 +7,7 @@
 // 以前目录是左栏的一个页签（11-27），要先点开左栏再切页签，还占着左边 300px。
 // 数据（章 + 节、眼下在哪、画哪几根）在 shared/content/reader-toc.ts。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ChevronDown, ChevronRight, Pin, PinOff, Search, X } from "lucide-react";
+import { CARET_ICON, CaretIcon, CaretRightIcon, CloseIcon, ITEM_ICON, PinIcon, PinnedIcon, SMALL_ICON, SearchIcon } from "@retainpdf/icons";
 import { Button, Input } from "@retainpdf/ui";
 
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
@@ -91,12 +91,12 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
       <div className="reader-toc-head">
         <span className="reader-toc-head-title">目录</span>
         <Button className="reader-toc-pin" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={() => onPinChange?.(!pinned)}>
-          {pinned ? <PinOff size={14} strokeWidth={1.75} aria-hidden /> : <Pin size={14} strokeWidth={1.75} aria-hidden />}
+          {pinned ? <PinnedIcon {...ITEM_ICON} aria-hidden /> : <PinIcon {...ITEM_ICON} aria-hidden />}
         </Button>
       </div>
       {total > TOC_FILTER_MIN ? (
         <div className="reader-toc-filter">
-          <Search size={13} aria-hidden />
+          <SearchIcon {...ITEM_ICON} aria-hidden />
           <Input
             size="sm"
             className="reader-toc-filter-input"
@@ -118,7 +118,7 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
           />
           {query ? (
             <Button className="reader-toc-filter-clear" aria-label="清掉" onClick={() => setQuery("")}>
-              <X size={12} aria-hidden />
+              <CloseIcon {...SMALL_ICON} aria-hidden />
             </Button>
           ) : null}
         </div>
@@ -136,7 +136,7 @@ export function ReaderTocMinimap({ bookmarks, onJumpPage, onJumpBlock, pinned = 
                     aria-label={`${isOpen ? "收起" : "展开"}「${chapter.title}」`}
                     onClick={() => toggle(chapter.id)}
                   >
-                    {isOpen ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+                    {isOpen ? <CaretIcon {...CARET_ICON} aria-hidden /> : <CaretRightIcon {...CARET_ICON} aria-hidden />}
                   </Button>
                 ) : <span className="reader-toc-caret-space" />}
                 {row(chapter, chapter.id)}

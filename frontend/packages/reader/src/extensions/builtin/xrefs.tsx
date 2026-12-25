@@ -1,7 +1,7 @@
 // 书里的引用（「图 2.1」「式 (3.21)」）作为内置扩展（2026-11-27）：文字层里标出来（textMarks），悬停一会儿浮出预览，点了跳过去；
 // 「回到第 N 页」回到跳之前读到的地方（hooks/use-reader-xrefs 在书页外壳上接事件）；Alt+← / Alt+→ 和按住看一眼 2026-11-30 起归阅读页的足迹。预览和「回到第 N 页」是这个组件自己画的。
 import { useCallback, useMemo, type ReactElement } from "react";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { ReaderXrefPreview } from "../../components/react-pdf/ReaderXrefPreview.js";
@@ -32,7 +32,7 @@ function XrefsExtension(): ReactElement {
       ) : null}
       {xrefs.canGoBack ? (
         <Button className="reader-xref-back" title="回到跳之前读到的地方" onClick={() => xrefs.goBack()}>
-          <ArrowLeft size={14} aria-hidden /> 回到第 {xrefs.backPage} 页
+          <BackIcon {...ITEM_ICON} aria-hidden /> 回到第 {xrefs.backPage} 页
         </Button>
       ) : null}
     </>

@@ -3,34 +3,7 @@
  */
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ComponentType, type PropsWithChildren, type ReactElement } from "react";
 import { SimpleImageAttachmentAdapter, useAuiState, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
-import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  BookOpen,
-  BarChart3,
-  Check,
-  Clock,
-  Coins,
-  Cpu,
-  DatabaseZap,
-  Eye,
-  Gauge,
-  Globe,
-  HardDriveUpload,
-  Image as ImageIcon,
-  Languages,
-  Loader2,
-  Pencil,
-  PieChart,
-  Search,
-  Sigma,
-  Sparkles,
-  Terminal,
-  Timer,
-  Wrench,
-  X,
-} from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, FormulaIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { turnFooterItems, type AskSubagent, type AskToolCall, type AskTurn, type FooterItem } from "../acp/parts.js";
@@ -58,18 +31,17 @@ const ACP_TO_AUI_KIND: Record<string, string> = {
   reject_always: "reject-always",
 };
 
-type IconType = ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
 
 /** ACP 工具的 kind → 图标。自带 agent 的「看第 N 页的图」也是 fetch，看标题里有没有「页」。 */
 export function toolIcon(kind: string, title: string): IconType {
   switch (kind) {
-    case "read": return BookOpen;
-    case "search": return Search;
-    case "fetch": return /页/.test(title) ? Eye : Globe;
-    case "edit": return Pencil;
-    case "execute": return Terminal;
-    case "think": return Sparkles;
-    default: return Wrench;
+    case "read": return BookIcon;
+    case "search": return SearchIcon;
+    case "fetch": return /页/.test(title) ? LookIcon : HtmlPageIcon;
+    case "edit": return EditIcon;
+    case "execute": return TerminalIcon;
+    case "think": return DeepIcon;
+    default: return ToolIcon;
   }
 }
 
@@ -139,11 +111,11 @@ export function ToolCard(props: ToolCallMessagePartProps): ReactElement {
   return (
     <details className="ask-tool" data-status={status}>
       <summary title={title}>
-        <Icon size={13} className="ask-tool-icon" aria-hidden />
+        <Icon {...ITEM_ICON} className="ask-tool-icon" aria-hidden />
         <span className="ask-tool-title"><AskPageText text={title} /></span>
         {summary && summary !== title ? <span className="ask-tool-sum"><AskPageText text={summary} /></span> : null}
         <span className="ask-tool-state" aria-label={status === "failed" ? "失败" : status === "completed" ? "完成" : "进行中"}>
-          {status === "failed" ? <X size={12} aria-hidden /> : status === "completed" ? <Check size={12} aria-hidden /> : <Loader2 size={12} className="ask-spin" aria-hidden />}
+          {status === "failed" ? <CloseIcon {...SMALL_ICON} aria-hidden /> : status === "completed" ? <DoneIcon {...SMALL_ICON} aria-hidden /> : <LoadingIcon {...SMALL_ICON} className="ask-spin" aria-hidden />}
         </span>
         {seconds(timing) ? <span className="ask-tool-time">{seconds(timing)}</span> : null}
       </summary>
@@ -224,16 +196,16 @@ export class AskImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
 }
 
 const FOOTER_ICONS: Record<FooterItem["key"], IconType> = {
-  model: Cpu,
-  input: ArrowUp,
-  output: ArrowDown,
-  cacheRead: DatabaseZap,
-  cacheWrite: HardDriveUpload,
-  context: PieChart,
-  cost: Coins,
-  speed: Gauge,
-  firstToken: Timer,
-  elapsed: Clock,
+  model: ModelIcon,
+  input: ArrowUpIcon,
+  output: ArrowDownIcon,
+  cacheRead: CacheReadIcon,
+  cacheWrite: CacheWriteIcon,
+  context: ContextIcon,
+  cost: CostIcon,
+  speed: SpeedIcon,
+  firstToken: TimerIcon,
+  elapsed: ClockIcon,
 };
 
 /** 回答底下的用量（Thread 的 MessageFooter 插槽，和复制、重新回答在同一排）：只一个图标，点开看模型、token、缓存、速度、用时。Extra 跟在后面（深挖……）。 */
@@ -250,14 +222,14 @@ export function makeMessageFooter(agentName: () => string, Extra?: ComponentType
       <Popover>
         <PopoverTrigger className="ask-icon ask-usage-trigger" aria-label="这一轮的用量" title={["用量", model?.title, elapsed?.title].filter(Boolean).join(" · ")}>
           {/* 2026-11-28 收口回黑白：不再用模型厂商的彩色标志，一个灰的图标；哪个模型写在点开的小表里。 */}
-          <Activity size={13} aria-hidden />
+          <TraceIcon {...ITEM_ICON} aria-hidden />
         </PopoverTrigger>
         <PopoverContent align="start" side="top" className="ask-usage-panel">
           {items.map((item) => {
             const Icon = FOOTER_ICONS[item.key];
             return (
               <div key={item.key} className="ask-usage-row" data-key={item.key}>
-                {item.key === "model" ? <BrandIcon brand={brandFor(item.text, item.title)} size={13} /> : <Icon size={13} aria-hidden />}
+                {item.key === "model" ? <BrandIcon brand={brandFor(item.text, item.title)} size={13} /> : <Icon {...ITEM_ICON} aria-hidden />}
                 <span>{item.title}</span>
               </div>
             );
@@ -272,12 +244,12 @@ export function makeMessageFooter(agentName: () => string, Extra?: ComponentType
 
 export type Starter = { icon: IconType; text: string; prompt: string };
 
-const PARAGRAPH: Starter = { icon: BookOpen, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
-const DERIVE: Starter = { icon: Sigma, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
-const CHECK_TRANSLATION: Starter = { icon: Languages, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
-const PICTURE: Starter = { icon: ImageIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
-const PAGE: Starter = { icon: BookOpen, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
-const PAGE_FIGURES: Starter = { icon: BarChart3, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
+const PARAGRAPH: Starter = { icon: BookIcon, text: "讲讲这段", prompt: "用中文讲讲这一段在说什么。" };
+const DERIVE: Starter = { icon: FormulaIcon, text: "式子怎么来的", prompt: "这里的式子是怎么推出来的？一步一步写。" };
+const CHECK_TRANSLATION: Starter = { icon: TranslatedIcon, text: "译文准不准", prompt: "对照原文看看这段译文准不准，哪里要改。" };
+const PICTURE: Starter = { icon: PictureIcon, text: "图里是什么", prompt: "这张图里是什么？讲讲关键的地方。" };
+const PAGE: Starter = { icon: BookIcon, text: "讲讲这页", prompt: "用中文讲讲这一页在说什么。" };
+const PAGE_FIGURES: Starter = { icon: ChartIcon, text: "这页的图表", prompt: "这一页的图、表各说明了什么？" };
 
 /**
  * 常问按当时带的东西换（2026-11-29，以前写死三句）：输入框里有图（截了一块、带上这一页）先问图；带着一段字是讲讲、推式子，
@@ -302,7 +274,7 @@ function StarterButtons({ send, starters }: { send: (text: string) => void; star
     <>
       {starters.map(({ icon: Icon, text, prompt }) => (
         <Button key={text} className="ask-starter" title={prompt} onClick={() => send(prompt)}>
-          <Icon size={13} aria-hidden />
+          <Icon {...ITEM_ICON} aria-hidden />
           {text}
         </Button>
       ))}

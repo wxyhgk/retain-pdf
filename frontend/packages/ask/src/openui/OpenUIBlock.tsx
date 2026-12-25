@@ -8,7 +8,7 @@
 import { Component, useMemo, useState, type ErrorInfo, type ReactElement, type ReactNode } from "react";
 import { Renderer, type ActionEvent } from "@openuidev/react-lang";
 import { ThemeProvider } from "@openuidev/intelligent-ui-library";
-import { Wrench } from "lucide-react";
+import { SMALL_ICON, ToolIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { askOpenUILibrary } from "./library.js";
@@ -71,7 +71,7 @@ function Fallback({ code, problems, send }: { code: string; problems: readonly P
         <span>互动块画不出来</span>
         {send ? (
           <Button className="ask-openui-fix" title="把错误发回给 agent，让它改" onClick={() => send(fixMessage(problems))}>
-            <Wrench size={12} aria-hidden />
+            <ToolIcon {...SMALL_ICON} aria-hidden />
             让它修
           </Button>
         ) : null}

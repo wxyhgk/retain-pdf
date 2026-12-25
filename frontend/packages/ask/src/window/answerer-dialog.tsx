@@ -9,7 +9,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { BotIcon, CARET_ICON, CaretIcon, CloseIcon, DoneIcon, ITEM_ICON, NextIcon, PrevIcon } from "@retainpdf/icons";
 import { Button, Input } from "@retainpdf/ui";
 
 import type { AskConfigOption } from "../contract.js";
@@ -72,7 +72,7 @@ function SlideDialog({ trigger, title, subTitle, main, footer, sub, startOnSub =
   }, [onSub, open]);
   const close = (
     <PopoverPrimitive.Close asChild>
-      <Button className="ask-icon ask-answerer-close" aria-label="关掉"><X size={15} aria-hidden /></Button>
+      <Button className="ask-icon ask-answerer-close" aria-label="关掉"><CloseIcon {...ITEM_ICON} aria-hidden /></Button>
     </PopoverPrimitive.Close>
   );
   return (
@@ -81,7 +81,7 @@ function SlideDialog({ trigger, title, subTitle, main, footer, sub, startOnSub =
         <Button className="ask-config-trigger" data-kind={trigger.kind} aria-label={trigger.title} title={trigger.title}>
           {trigger.icon ? <span className="ask-config-icon">{trigger.icon}</span> : null}
           {trigger.label ? <span className="ask-config-label">{trigger.label}</span> : null}
-          <ChevronDown size={14} className="ask-config-chevron" aria-hidden />
+          <CaretIcon {...CARET_ICON} className="ask-config-chevron" aria-hidden />
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -113,7 +113,7 @@ function SlideDialog({ trigger, title, subTitle, main, footer, sub, startOnSub =
               <header className="ask-answerer-head">
                 {startOnSub ? null : (
                   <Button className="ask-answerer-back" onClick={() => setOnSub(false)}>
-                    <ChevronLeft size={16} aria-hidden />
+                    <PrevIcon {...ITEM_ICON} aria-hidden />
                     <span>返回</span>
                   </Button>
                 )}
@@ -138,7 +138,7 @@ export function AgentDialog({ who }: { who: AskAgentsState }): ReactElement | nu
   return (
     <SlideDialog
       // 只有图标，名字在悬停里（2026-11-29 用户：「减少文字」）。
-      trigger={{ kind: "agent", icon: agent ? <AgentIcon id={agent.id} name={agent.name} size={15} /> : <Bot size={15} aria-hidden />, label: agent ? "" : name, title: `ACP agent：${agent?.name || "没选"}` }}
+      trigger={{ kind: "agent", icon: agent ? <AgentIcon id={agent.id} name={agent.name} size={15} /> : <BotIcon {...ITEM_ICON} aria-hidden />, label: agent ? "" : name, title: `ACP agent：${agent?.name || "没选"}` }}
       title="ACP agent"
       subTitle="更多 agent"
       main={({ go, close }) => (
@@ -151,7 +151,7 @@ export function AgentDialog({ who }: { who: AskAgentsState }): ReactElement | nu
             <Button className="ask-answerer-item ask-answerer-more" onClick={() => go(true)}>
               <span className="ask-answerer-item-name">更多 agent</span>
               <small>{missing.length} 个要先装</small>
-              <ChevronRight size={15} aria-hidden />
+              <NextIcon {...ITEM_ICON} aria-hidden />
             </Button>
           ) : null}
         </>
@@ -218,7 +218,7 @@ export function ModelDialog({ trigger, model, setModel }: ModelDialogProps): Rea
                     <span className="ask-answerer-item-name">{choice.name}</span>
                     {choice.group ? <small>{choice.group}</small> : null}
                   </span>
-                  {selected ? <Check size={14} className="ask-answerer-check" aria-hidden /> : null}
+                  {selected ? <DoneIcon {...ITEM_ICON} className="ask-answerer-check" aria-hidden /> : null}
                 </Button>
               );
             })}

@@ -5,7 +5,7 @@
  * - 框里：⌘/Ctrl + 滚轮、+ / − 放大缩小，拖着或滚动看；← → 换到书里上一块 / 下一块同类的（图翻图，字翻字）；Esc 关。
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { BAR_ICON, CloseIcon, NextIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from "@retainpdf/icons";
 import { Button, IconButton } from "@retainpdf/ui";
 
 import {
@@ -197,22 +197,22 @@ export function ReaderZoomViewer({
           <span className="reader-zoom-count">{index >= 0 ? `${index + 1} / ${siblings.length}` : ""}</span>
           <div className="reader-zoom-tools">
             <IconButton variant="ghost" size="sm" label="上一块" title="上一块（←）" disabled={index <= 0} onClick={() => step(-1)}>
-              <ChevronLeft size={16} aria-hidden />
+              <PrevIcon {...BAR_ICON} aria-hidden />
             </IconButton>
             <IconButton variant="ghost" size="sm" label="下一块" title="下一块（→）" disabled={index < 0 || index >= siblings.length - 1} onClick={() => step(1)}>
-              <ChevronRight size={16} aria-hidden />
+              <NextIcon {...BAR_ICON} aria-hidden />
             </IconButton>
             <IconButton variant="ghost" size="sm" label="缩小" title="缩小（−）" disabled={zoomIndex === 0} onClick={() => setZoomIndex((value) => Math.max(0, value - 1))}>
-              <Minus size={16} aria-hidden />
+              <ZoomOutIcon {...BAR_ICON} aria-hidden />
             </IconButton>
             <Button variant="ghost" size="sm" className="reader-zoom-level" aria-label="回到 100%" title="回到 100%（0）" onClick={() => setZoomIndex(ZOOM_STEPS.indexOf(1))}>
               {Math.round(zoom * 100)}%
             </Button>
             <IconButton variant="ghost" size="sm" label="放大" title="放大（+、⌘/Ctrl + 滚轮）" disabled={zoomIndex === ZOOM_STEPS.length - 1} onClick={() => setZoomIndex((value) => Math.min(ZOOM_STEPS.length - 1, value + 1))}>
-              <Plus size={16} aria-hidden />
+              <ZoomInIcon {...BAR_ICON} aria-hidden />
             </IconButton>
             <IconButton variant="ghost" size="sm" label="关掉" title="关掉（Esc）" onClick={onClose}>
-              <X size={16} aria-hidden />
+              <CloseIcon {...BAR_ICON} aria-hidden />
             </IconButton>
           </div>
         </header>

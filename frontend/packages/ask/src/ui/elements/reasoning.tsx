@@ -1,5 +1,6 @@
 // 照搬 assistant-ui 官方组件（MIT，https://r.assistant-ui.com；shadcn/ 下是 shadcn/ui，MIT）。只改了引用路径（@/ 别名换成相对路径）。
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
+// 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（提示文字换中文；用时写成「思考 · 0.8s」，不到 1 秒也写（原来取整成 0 就不显示））。
 // 2026-11-27（提问窗样式拆开）：以前 ask.css 从外面用 .aui-* 改「思考」那一行的字号和图标大小（14px），改成直接写在这里的 className。
 
@@ -15,7 +16,7 @@ import {
 } from "react";
 import { useIsomorphicLayoutEffect } from "../utils/useIsomorphicLayoutEffect.js";
 import { cva, type VariantProps } from "class-variance-authority";
-import { BrainIcon, ChevronDownIcon } from "lucide-react";
+import { ThinkIcon as BrainIcon, CaretIcon as ChevronDownIcon } from "@retainpdf/icons";
 import { cn } from "../lib/utils.js";
 import {
   CollapsibleRoot as Collapsible,

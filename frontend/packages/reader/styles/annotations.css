@@ -1,7 +1,8 @@
 /* 批注面板（src/annotations/，2026-12-24）：右边停靠栏里一条流。只有黑白灰，唯一的颜色是高亮那根细黄线；
  * 动作按钮鼠标移上去、键盘走到时才出。便签和图标按钮的底子在 ask-notes.css。 */
 .reader-annotations .reader-notes-panel-toolbar {
-  padding: 8px 10px 8px 16px;
+  min-height: 45px;
+  padding: 0 8px 0 16px;
 }
 
 /* 列表自己滚，「记一笔」停在底下。 */
@@ -17,7 +18,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 0 24px;
+  padding: 0 0 16px;
 }
 
 .reader-annotation-toolbar {
@@ -60,11 +61,11 @@
 
 .reader-annotation-page {
   position: sticky;
-  top: -4px;
+  top: 0;
   z-index: 1;
   display: block;
   width: 100%;
-  padding: 12px 16px 4px;
+  padding: 10px 16px 4px;
   border: 0;
   background: var(--paper);
   color: var(--muted);
@@ -81,15 +82,15 @@
 /* 不在眼前的条目不排版（几百条时打开、滚动不卡）。 */
 .reader-annotation {
   position: relative;
-  padding: 8px 16px 6px;
-  font-size: var(--ui-text-sm, 13px);
+  padding: 6px 16px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
   content-visibility: auto;
   contain-intrinsic-size: auto 84px;
 }
 
 .reader-annotation[data-active="true"] {
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: var(--reader-row-hover);
 }
 
 .reader-annotation-quote {
@@ -108,7 +109,7 @@
 }
 
 .reader-annotation[data-kind="highlight"] .reader-annotation-quote {
-  border-left-color: rgb(245, 200, 20);
+  border-left-color: rgb(255, 212, 0);
 }
 
 .reader-annotation-quote:hover {
@@ -139,34 +140,48 @@
   overflow: visible;
 }
 
-.reader-annotation-foot {
-  display: flex;
-  align-items: center;
-  min-height: 24px;
-}
-
+/* 页码后面、条目底下的「译文」。 */
 .reader-annotation-pane {
   color: var(--muted);
   font-size: var(--ui-text-xs, 11px);
 }
 
-.reader-annotation-actions {
+.reader-annotation-page .reader-annotation-pane {
+  margin-left: 6px;
+}
+
+.reader-annotation-foot {
   display: flex;
-  gap: 2px;
-  margin: 0 -6px 0 auto;
+  align-items: center;
+}
+
+/* 动作浮在这一条右下角，出来、收起都不占地方，字不跳（2026-12-25 以前底下常年空一行）。 */
+.reader-annotation-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 4px;
+  display: flex;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
   opacity: 0;
   transition: opacity 120ms ease;
 }
 
 .reader-annotation:hover .reader-annotation-actions,
-.reader-annotation:focus-within .reader-annotation-actions,
-.reader-annotation[data-active="true"] .reader-annotation-actions {
+.reader-annotation:focus-within .reader-annotation-actions {
   opacity: 1;
 }
 
-/* 触屏没有悬停。 */
+/* 触屏没有悬停：排在条目底下，不盖字。 */
 @media (hover: none) {
-  .reader-annotation-actions { opacity: 1; }
+  .reader-annotation-actions {
+    position: static;
+    margin: 0 -6px 0 auto;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+  }
 }
 
 .reader-annotation-editor,
@@ -188,16 +203,32 @@
   max-height: 40vh;
 }
 
+/* 输入的地方和左栏的搜索框一个样子：浅底、没有描边，光标在里面才出一根细边。 */
+.reader-annotations .ui-input[type],
+.reader-annotations .ui-textarea {
+  padding-inline: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: none;
+}
+
+.reader-annotations .ui-input[type]:focus,
+.reader-annotations .ui-textarea:focus {
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  outline: none;
+}
+
 /* 触屏上留着组件库的 16px（小于它 iOS 会自动放大页面）。 */
 @media (hover: hover) {
-  .reader-annotation-toolbar .ui-input,
+  .reader-annotation-toolbar .ui-input[type],
   .reader-annotation-editor .ui-textarea,
-  .reader-annotation-composer .ui-textarea { font-size: var(--ui-text-sm, 13px); }
+  .reader-annotation-composer .ui-textarea { font-size: var(--ui-text-sm, 12px); }
 }
 
 .reader-annotation-composer {
   flex: none;
-  padding: 10px 16px 12px;
+  padding: 8px 12px 12px;
   border-top: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
@@ -222,8 +253,8 @@
 }
 
 .reader-annotations-empty {
-  margin: 28px 16px;
+  margin: 8px 16px;
   color: var(--muted);
-  font-size: var(--ui-text-sm, 13px);
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }

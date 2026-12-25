@@ -69,21 +69,18 @@
  * annotations.exportMarkdown 在整个包里唯一的入口，AI 批注的「显示全部 N 条」
  * 是 level 3 批注进索引列表的唯一入口，摘录的「刷新」同理 —— 全部渲染到 DOM
  * 里、永远看不见。和圆钮那次是同一种死法，所以现在有门禁扫这条链上的隐藏规则。
- *
- * padding 上沿是 10px 而不是 0：浮窗形态下它上面还有一条标题栏，现在它就是
- * 面板的第一行，贴着顶边看着像没对齐。 */
+ */
 .reader-notes-panel-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 6px;
+  padding: 8px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .reader-notes-count {
-  color: var(--muted, var(--muted));
-  font-size: 12px;
-  font-weight: 650;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
 }
 .reader-notes-panel-body {
   overflow: auto;
@@ -92,10 +89,8 @@
   min-height: 0;
 }
 .reader-notes-empty {
-  margin: 18px 4px;
-  color: var(--muted, var(--muted));
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.5;
-  text-align: center;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
 }

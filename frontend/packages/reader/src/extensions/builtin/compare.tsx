@@ -2,7 +2,7 @@
 // 登记「对比版本」（顶栏中间「对照」后面那个 ▾，点了弹版本列表；2026-11-28 从顶栏右边挪过来）、对照时左栏换成的那一份（comparedDocument）。
 // 选了一份就切到对照；自己切走对照（只看原文 / 译文）就不对比了。
 import { useEffect, useMemo } from "react";
-import { GitCompareArrows } from "lucide-react";
+import { VersionsIcon } from "@retainpdf/icons";
 
 import { VersionCompareMenu } from "../../components/react-pdf/ReaderVersionCompare.js";
 import { useReaderVersionCompare, type VersionCompare } from "../../hooks/use-reader-version-compare.js";
@@ -16,7 +16,7 @@ export function compareToolbarItem(compare: VersionCompare): ReaderToolbarItem |
     key: "compare",
     label: "对比版本",
     title: "对比版本：左边换成这本书的另一份译文",
-    Icon: GitCompareArrows,
+    Icon: VersionsIcon,
     place: "compare",
     pressed: Boolean(compare.compared || compare.loading),
     popup: (done) => <VersionCompareMenu compare={compare} onDone={done} />,

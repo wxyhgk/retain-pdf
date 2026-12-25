@@ -9,6 +9,7 @@
 
 /* 左栏开关（底栏左边的「搜索」）：高、颜色照底栏（hud.css 的「底栏按钮一套」），圆角、悬停和按下的底色在这里。 */
 .reader-finder-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -45,12 +46,10 @@
   max-height: min(640px, calc(100% - 16px));
   flex-direction: column;
   overflow: hidden;
-  border: var(--reader-float-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-float-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 9%, transparent)));
-  border-radius: var(--reader-float-radius, var(--shape-radius-surface, var(--ui-radius-lg, 14px)));
+  border: var(--reader-pop-edge);
+  border-radius: var(--reader-card-radius);
   background: var(--paper);
-  box-shadow: var(--reader-float-card-shadow, var(--shape-shadow-md,
-    0 22px 56px color-mix(in srgb, var(--shadow-color, var(--ink)) 16%, transparent),
-    0 2px 8px color-mix(in srgb, var(--shadow-color, var(--ink)) 8%, transparent)));
+  box-shadow: var(--reader-pop-shadow);
   transform-origin: 24px -8px;
   animation: reader-finder-pop 170ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -70,17 +69,15 @@
   .reader-finder {
     width: calc(100vw - 24px);
   }
-
-  .reader-finder-toggle span {
-    display: none;
-  }
 }
 
 .reader-finder-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 6px 10px;
+  height: var(--reader-head-height);
+  padding: 0 8px;
 }
 
 .reader-finder-tabs {
@@ -93,13 +90,14 @@
   display: inline-flex;
   align-items: center;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--ui-radius-sm, 6px);
   background: transparent;
   color: color-mix(in srgb, var(--ink) 62%, var(--muted));
   font: inherit;
-  font-size: var(--ui-text-md, 13px);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 550;
   cursor: pointer;
 }
 
@@ -108,7 +106,7 @@
 }
 
 .reader-finder-tab[aria-selected="true"] {
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  background: var(--reader-row-on);
   color: var(--ink);
   font-weight: 650;
 }
@@ -119,39 +117,51 @@
 }
 
 .reader-finder-search {
-  padding: 2px 10px 6px;
+  padding: 0 12px 6px;
 }
 
-/* 照原型：小字、细边（2026-11-28）。 */
-.reader-finder-input {
+/* 一块浅底、没有描边：光标在里面时才出一根细边（栏一打开光标就在里面，以前是一圈粗框）。
+ * 选择器写长一点压过组件库的 .ui-input[type]:focus。 */
+.reader-finder .reader-finder-input[type] {
   width: 100%;
   height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-md, 8px);
-  background: var(--paper);
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);
   font: inherit;
   font-size: var(--ui-text-sm, 12px);
   box-shadow: none;
 }
 
-.reader-finder-input:focus {
-  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+.reader-finder .reader-finder-input[type]:focus {
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   outline: none;
 }
 
+.reader-finder .reader-finder-input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+/* 触屏上小于 16px，iOS 会自动放大页面。 */
+@media (hover: none) {
+  .reader-finder .reader-finder-input[type] { font-size: var(--ui-text-lg, 16px); }
+}
+
 .reader-finder-count {
-  margin: 6px 2px 0;
+  margin: 6px 4px 0;
   color: var(--muted);
-  font-size: var(--ui-text-sm, 12px);
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .reader-finder-list {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 2px 6px 16px;
+  padding: 2px 8px 16px;
   overflow-y: auto;
   list-style: none;
 }
@@ -167,8 +177,8 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: var(--ui-text-md, 13px);
-  line-height: 1.5;
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.55;
   text-align: left;
   cursor: pointer;
 }
@@ -179,17 +189,16 @@
 }
 
 .reader-finder-entry:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--reader-row-hover);
 }
 
 /* 回车走到的那一处。 */
 .reader-finder-entry.is-hit[aria-current="true"] {
-  background: color-mix(in srgb, var(--accent, var(--ink)) 12%, transparent);
-  box-shadow: inset 2px 0 0 var(--accent, var(--ink));
+  background: var(--reader-row-on);
 }
 
 .reader-finder-entry[aria-current="location"] {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--reader-row-on);
   font-weight: 650;
 }
 
@@ -203,22 +212,23 @@
 }
 
 .reader-finder-entry mark {
-  border-radius: var(--ui-radius-sm, 3px);
-  background: color-mix(in srgb, var(--accent, var(--ink)) 22%, transparent);
+  border-radius: var(--ui-radius-xs, 2px);
+  background: var(--reader-marker);
   color: var(--ink);
 }
 
 .reader-finder-entry-page {
   flex: none;
   color: var(--muted);
-  font-size: var(--ui-text-sm, 12px);
+  font-size: var(--ui-text-xs, 11px);
   font-variant-numeric: tabular-nums;
 }
 
 .reader-finder-empty {
-  margin: 16px 18px;
+  margin: 8px 16px;
   color: var(--muted);
-  font-size: var(--ui-text-md, 13px);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
 }
 
 /* 屏够宽时（use-reader-finder 的 SIDEBAR_PIN_MIN_VIEWPORT）：中间工作区横排里最左边实占的一栏，书页区自然变窄。 */
@@ -240,13 +250,6 @@
   /* 和书页区一层：不盖顶栏、底栏的弹出框。 */
   z-index: var(--z-hud, 36);
   animation: none;
-}
-
-/* 页签（照原型：小字、选中的浅墨底）。 */
-.reader-finder-tabs .reader-finder-tab {
-  height: 24px;
-  padding: 0 8px;
-  font-size: var(--ui-text-xs, 11.5px);
 }
 
 /* 页签上「待改」的个数：灰的小数字（2026-11-28 照原型，不画圆底角标）。 */
@@ -296,13 +299,26 @@
 .reader-finder .reader-issues {
   min-height: 0;
   overflow: auto;
-  padding: 0 8px 10px;
+  padding: 0 8px 16px;
 }
 
 /* 顶栏放大镜后面待改几处：灰的小数字，不画角标。 */
+/* 待改几处：右上角的小角标（2026-12-25；以前写在放大镜右边，像是搜到了几条）。 */
 .reader-finder-toggle-count {
-  color: var(--muted);
-  font-size: var(--ui-text-2xs, 10.5px);
-  font-weight: 500;
+  position: absolute;
+  top: calc(50% - 15px);
+  left: calc(50% + 3px);
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--paper);
+  font-size: var(--ui-text-2xs, 9px);
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  line-height: 13px;
+  text-align: center;
+  box-sizing: border-box;
+  pointer-events: none;
 }

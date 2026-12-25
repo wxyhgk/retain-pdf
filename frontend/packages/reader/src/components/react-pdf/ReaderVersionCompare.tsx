@@ -2,7 +2,7 @@
 // （RetainPDF 标记 + 模型名大字 + 「对比 / 正在读 · 方式 · 时间」小字，2026-11-20 起代替书页上方那一条文字）。
 // 数据和动作在 hooks/use-reader-version-compare.ts。
 import { useLayoutEffect, useState, type ReactElement } from "react";
-import { Check, LoaderCircle, LogOut, Pin } from "lucide-react";
+import { CloseIcon, DoneIcon, ITEM_ICON, LoadingIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { VersionCompare } from "../../hooks/use-reader-version-compare.js";
@@ -47,8 +47,8 @@ export function VersionCompareMenu({ compare, onDone }: { compare: VersionCompar
                 <span className="reader-version-compare-name">{version.name}</span>
                 <span className="reader-version-compare-time">{versionTimeText(version.createdAt)}</span>
                 {reading ? <span className="reader-version-compare-tag">正在读</span> : null}
-                {active ? <Check size={14} aria-hidden /> : null}
-                {loading ? <LoaderCircle size={14} className="reader-version-compare-spin" aria-hidden /> : null}
+                {active ? <DoneIcon {...ITEM_ICON} aria-hidden /> : null}
+                {loading ? <LoadingIcon {...ITEM_ICON} className="reader-version-compare-spin" aria-hidden /> : null}
               </Button>
             </li>
           );
@@ -65,7 +65,7 @@ export function VersionCompareMenu({ compare, onDone }: { compare: VersionCompar
               onDone();
             }}
           >
-            <Pin size={13} aria-hidden />
+            <DoneIcon {...ITEM_ICON} aria-hidden />
             用左边这份
           </Button>
           <Button
@@ -76,7 +76,7 @@ export function VersionCompareMenu({ compare, onDone }: { compare: VersionCompar
               onDone();
             }}
           >
-            <LogOut size={13} aria-hidden />
+            <CloseIcon {...ITEM_ICON} aria-hidden />
             退出对比
           </Button>
         </div>

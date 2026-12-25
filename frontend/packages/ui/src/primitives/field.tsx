@@ -3,7 +3,7 @@
 // Field 把标题和说明接到里面那个控件上（id、aria-describedby、aria-invalid），调用方不用自己拼。
 // Select 是原生 <select> 加一个箭头：手机上原生的最好用，不做自绘下拉。
 
-import { ChevronDown } from "lucide-react";
+import { CaretIcon } from "@retainpdf/icons";
 import { Children, cloneElement, isValidElement, useId, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 import { cn } from "../lib/utils.js";
@@ -70,7 +70,7 @@ export function Select({ size = "md", className, children, ...props }: SelectPro
   return (
     <span className={cn("ui-select", className)} data-size={size}>
       <select {...props}>{children}</select>
-      <ChevronDown className="ui-select-arrow" aria-hidden="true" />
+      <CaretIcon className="ui-select-arrow" aria-hidden="true" />
     </span>
   );
 }

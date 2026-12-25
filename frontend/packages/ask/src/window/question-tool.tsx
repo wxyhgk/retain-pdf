@@ -4,7 +4,7 @@
 import { useContext, type ReactElement } from "react";
 import { useAuiState } from "@assistant-ui/react";
 import { Button } from "@retainpdf/ui";
-import { MessageCircleQuestion } from "lucide-react";
+import { ITEM_ICON, QuestionIcon } from "@retainpdf/icons";
 
 import { AskSendContext } from "./ask-send.js";
 
@@ -46,7 +46,7 @@ export function QuestionToolCard({ questions, output }: { questions: readonly To
   return (
     <section className="ask-question ask-question-tool" aria-label="AI 想问你">
       <header className="ask-question-head">
-        <MessageCircleQuestion size={14} aria-hidden />
+        <QuestionIcon {...ITEM_ICON} aria-hidden />
         <span>{answered ? "AI 问过你" : "AI 想问你"}</span>
       </header>
       {questions.map((question, index) => (

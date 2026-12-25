@@ -22,13 +22,10 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  height: 48px;
-  padding: 0 12px 0 14px;
+  height: var(--reader-head-height);
+  padding: 0 8px;
   border-bottom: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 7%, transparent)));
-  border-left: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
-  background: color-mix(in srgb, var(--paper) 96%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: var(--paper);
 }
 
 /* 8 个 tab 放不下怎么办。
@@ -52,10 +49,7 @@
 .reader-assistant-dock-tabs {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  gap: 2px;
   flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
@@ -88,11 +82,11 @@
   position: relative;
   flex: 0 0 auto;
   gap: 6px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-size: 11.5px;
-  font-weight: 680;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--ui-radius-sm, 6px);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 550;
   white-space: nowrap;
 }
 
@@ -119,7 +113,8 @@
 }
 
 @container reader-dock (max-width: 700px) {
-  .reader-assistant-dock-tab-label {
+  /* 四个以内窄栏也放得下，名字都留着（2026-12-25：现在就两个，以前没选中的那个只剩图标，认不出）。 */
+  .reader-assistant-dock-tabs:has(> :nth-child(5)) .reader-assistant-dock-tab-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -130,18 +125,16 @@
     white-space: nowrap;
   }
 
-  .reader-assistant-dock-tab {
+  .reader-assistant-dock-tabs:has(> :nth-child(5)) .reader-assistant-dock-tab {
     gap: 0;
-    padding: 0 7px;
   }
 
   /* 开着的那个留着名字：面板没有自己的标题，全是图标看不出这是哪个（2026-12-24）。 */
-  .reader-assistant-dock-tab.is-active {
+  .reader-assistant-dock-tabs:has(> :nth-child(5)) .reader-assistant-dock-tab.is-active {
     gap: 6px;
-    padding: 0 10px;
   }
 
-  .reader-assistant-dock-tab.is-active .reader-assistant-dock-tab-label {
+  .reader-assistant-dock-tabs:has(> :nth-child(5)) .reader-assistant-dock-tab.is-active .reader-assistant-dock-tab-label {
     position: static;
     width: auto;
     height: auto;
@@ -153,14 +146,19 @@
 
 .reader-assistant-dock-tab.is-active {
   color: var(--ink);
-  background: var(--paper);
-  box-shadow: var(--reader-tab-active-shadow, var(--shape-shadow-sm, 0 1px 5px color-mix(in srgb, var(--shadow-color) 10%, transparent)));
+  background: var(--reader-row-on);
+  font-weight: 650;
 }
 
 .reader-assistant-dock-close {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ui-radius-sm, 6px);
+}
+
+/* 页签：悬停只把字变深（和左栏一样）。 */
+.reader-assistant-dock-tab:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 .reader-assistant-dock-close:hover,

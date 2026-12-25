@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { XIcon } from "lucide-react"
+import { CloseIcon } from "@retainpdf/icons"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { LegacyButton } from "./button.js"
@@ -131,7 +131,7 @@ function DialogCloseButton({
       className={cn("app-dialog-close", className)}
       {...props}
     >
-      {children ?? <XIcon className="h-4 w-4" />}
+      {children ?? <CloseIcon className="h-4 w-4" />}
       <span className="sr-only">关闭</span>
     </DialogPrimitive.Close>
   )

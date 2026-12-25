@@ -1,7 +1,7 @@
 // 提问窗顶上引的那段：OCR 原文里的 $…$ 渲染成公式；默认两行，点开看全；有原文也有译文的可以切换。
 import { useMemo, useState, type ReactElement } from "react";
 import katex from "katex";
-import { ChevronDown, Languages } from "lucide-react";
+import { CARET_ICON, CaretIcon, ITEM_ICON, TranslatedIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskQuote as AskQuoteValue } from "../contract.js";
@@ -63,11 +63,11 @@ export function AskQuote({ quote }: { quote?: AskQuoteValue }): ReactElement | n
             data-active={side === "translated" ? "true" : "false"}
             onClick={() => setSide(side === "source" ? "translated" : "source")}
           >
-            <Languages size={13} aria-hidden />
+            <TranslatedIcon {...ITEM_ICON} aria-hidden />
           </Button>
         ) : null}
         <Button className="ask-icon ask-quote-tool ask-quote-toggle" aria-label={open ? "收起" : "展开"} title={open ? "收起" : "展开"} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <ChevronDown size={14} aria-hidden />
+          <CaretIcon {...CARET_ICON} aria-hidden />
         </Button>
       </div>
     </div>

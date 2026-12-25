@@ -1,7 +1,7 @@
 // 问题目录（2026-12-02，用户：对话超级长怎么办）：标题栏一个按钮，列出这条对话里问过的每一问（第几问、问的什么、在哪一页问的），
 // 点一问滚到那里、闪一下；还有更早的没读进来时，最上面一项「看更早的」。打开时才读一次窗口里的消息，平时不跟着重画。
 import { useState, type ReactElement, type RefObject } from "react";
-import { ListOrdered, ChevronUp } from "lucide-react";
+import { ITEM_ICON, OutlineIcon, UpIcon } from "@retainpdf/icons";
 
 import type { AskMessageContext } from "../contract.js";
 import { AskHeadMenu, AskHeadMenuItem } from "./head-menu.js";
@@ -36,13 +36,13 @@ export function AskQuestionIndex({ thread, root, contexts, earlier }: {
     <AskHeadMenu
       className="ask-index"
       title="问题目录：这条对话里问过的每一问，点了滚过去"
-      label={<ListOrdered size={14} aria-hidden />}
+      label={<OutlineIcon {...ITEM_ICON} aria-hidden />}
       onOpenChange={(open) => { if (open) setEntries(questionIndex(thread.getState().messages, contexts)); }}
     >
       {(close) => (
         <>
           {earlier ? (
-            <AskHeadMenuItem icon={<ChevronUp size={13} aria-hidden />} label="看更早的" hint="更早的几问还没读进来" disabled={earlier.loading} onClick={() => { close(); earlier.load(); }} />
+            <AskHeadMenuItem icon={<UpIcon {...ITEM_ICON} aria-hidden />} label="看更早的" hint="更早的几问还没读进来" disabled={earlier.loading} onClick={() => { close(); earlier.load(); }} />
           ) : null}
           {entries.length ? entries.map((entry) => (
             <AskHeadMenuItem

@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, Info } from "lucide-react"
+import { InfoIcon, WarnIcon } from "@retainpdf/icons"
 import type { ReactNode } from "react"
 
 import { LegacyButton } from "./button.js"
@@ -46,7 +46,7 @@ function ConfirmDialog({
   title,
   tone = "default",
 }: ConfirmDialogProps) {
-  const ToneIcon = tone === "info" ? Info : AlertTriangle
+  const ToneIcon = tone === "info" ? InfoIcon : WarnIcon
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => {
       if (!pending) onOpenChange(nextOpen)

@@ -3,7 +3,7 @@
 import { lazy, Suspense, useMemo, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
-import { NotebookPen } from "lucide-react";
+import { AnnotateIcon } from "@retainpdf/icons";
 import { AnnotationUndo } from "../../annotations/AnnotationUndo.js";
 import { ANNOTATIONS_PANEL_ID, useReaderAnnotations } from "../../annotations/annotations-state.js";
 import { useMountedSinceFirstOpen } from "../../shared/react/use-mounted-since-first-open.js";
@@ -13,7 +13,7 @@ import type { ReaderContribution, ReaderExtension, ReaderPanelTab } from "../typ
 const ReaderAnnotationsPanel = lazy(() => import("../../annotations/AnnotationsPanel.js").then((m) => ({ default: m.ReaderAnnotationsPanel })));
 
 // 一张单子用不着和 Markdown 一样占半个屏幕，固定 340px。
-export const ANNOTATIONS_PANEL: ReaderPanelTab = { id: ANNOTATIONS_PANEL_ID, label: "批注", short: "批注", Icon: NotebookPen, needsJob: false, width: 340 };
+export const ANNOTATIONS_PANEL: ReaderPanelTab = { id: ANNOTATIONS_PANEL_ID, label: "批注", short: "批注", Icon: AnnotateIcon, needsJob: false, width: 340 };
 
 function AnnotationsDock(): ReactElement | null {
   const api = useReaderApi();

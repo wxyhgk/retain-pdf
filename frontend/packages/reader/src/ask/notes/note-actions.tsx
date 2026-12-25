@@ -2,7 +2,7 @@
 import { useEffect, type ReactElement } from "react";
 import type { AskAnswerAction, AskMessageContext } from "@retainpdf/ask";
 import { Button } from "@retainpdf/ui";
-import { NotebookPen } from "lucide-react";
+import { AnnotateIcon, ITEM_ICON } from "@retainpdf/icons";
 
 import type { ReaderAskAnchor, ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import { contextSelection } from "../conversation-messages.js";
@@ -50,7 +50,7 @@ export function answerNoteAction({ anchorOf, sourceOf, save }: {
   return {
     label: "存成笔记",
     title: "存成笔记：钉在问的那一处（回答里选着一段就只存那段），书页右边白边上看得到，能改",
-    icon: <NotebookPen size={13} aria-hidden />,
+    icon: <AnnotateIcon {...ITEM_ICON} aria-hidden />,
     available: (target) => Boolean(anchorOf(target)),
     run: (target, answer) => {
       const anchor = anchorOf(target);
@@ -76,7 +76,7 @@ export function SavedNoteChip({ saved, onShow, onDone }: {
     <div key={saved.serial} className="reader-note-saved" role="status" data-tone={saved.error ? "error" : undefined}>
       {saved.note ? (
         <>
-          <NotebookPen size={13} aria-hidden />
+          <AnnotateIcon {...ITEM_ICON} aria-hidden />
           <span>存成笔记 · 第 {saved.note.anchor.page} 页</span>
           <Button className="reader-note-saved-show" onClick={() => onShow(saved.note!)}>看一眼</Button>
         </>

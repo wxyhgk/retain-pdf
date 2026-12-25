@@ -1,7 +1,6 @@
 import { Fragment, useRef, type ReactElement, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { ArrowDownToLine, CheckCircle2, Columns2, FileText, Languages, Radio } from "lucide-react";
-import { BAR_ICON } from "./bar-icon.js";
+import { ArrowDownIcon, BAR_ICON, CompareIcon, FinishedIcon, LiveIcon, SourceIcon, TranslatedIcon } from "@retainpdf/icons";
 import type { LiveTranslationState } from "../../shared/data/live-translation-state.js";
 import { useReaderContext } from "./reader-context.js";
 import { useTopBarReveal } from "./use-topbar-reveal.js";
@@ -9,11 +8,11 @@ import { useTopBarReveal } from "./use-topbar-reveal.js";
 export type ReaderWorkspaceView = "reading" | "compare" | "markdown" | "ai";
 export type ReaderWorkspaceMode = "source" | "compare" | "translated";
 
-// 只画图标，名字在悬停和读屏里（2026-11-28 用户：先试过只写字，又要回图标、去掉字；顶栏、底栏都只用图标，见 bar-icon.ts）。
+// 只画图标，名字在悬停和读屏里（2026-11-28 用户：先试过只写字，又要回图标、去掉字；顶栏、底栏都只用图标，见 @retainpdf/icons）。
 const WORKSPACES = [
-  { id: "source", label: "原文", Icon: FileText },
-  { id: "compare", label: "对照", Icon: Columns2 },
-  { id: "translated", label: "译文", Icon: Languages },
+  { id: "source", label: "原文", Icon: SourceIcon },
+  { id: "compare", label: "对照", Icon: CompareIcon },
+  { id: "translated", label: "译文", Icon: TranslatedIcon },
 ] as const;
 
 export type ReaderWorkspaceTabsProps = {
@@ -138,7 +137,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
                 || `${liveCopy}，${liveTranslation.visible ? "点一下看原文" : "点一下叠上译文"}`}
               onClick={liveTranslation.onToggle}
             >
-              <Radio {...BAR_ICON} aria-hidden />
+              <LiveIcon {...BAR_ICON} aria-hidden />
               <span className="reader-live-translation-toggle-label">{liveCopy}</span>
             </button>
             {liveTranslation.latestPage
@@ -150,7 +149,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
                   title={`跳到最新译好的第 ${liveTranslation.latestPage} 页`}
                   onClick={liveTranslation.onJumpToLatest}
                 >
-                  <ArrowDownToLine {...BAR_ICON} aria-hidden />
+                  <ArrowDownIcon {...BAR_ICON} aria-hidden />
                   <span className="reader-live-translation-toggle-label">跳到最新</span>
                 </Button>
               ) : null}
@@ -162,7 +161,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
               title="翻译完成，左右对照看最终译文"
               onClick={completion.onOpenCompare}
             >
-              <CheckCircle2 {...BAR_ICON} aria-hidden />
+              <FinishedIcon {...BAR_ICON} aria-hidden />
               <span className="reader-live-translation-toggle-label">翻译完成 · 看对照</span>
             </Button>
           </div>

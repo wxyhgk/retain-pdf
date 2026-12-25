@@ -6,7 +6,7 @@
  * 档位名、说明照 agent 报的（档位个数按模型真实能力，2026-11-27 后端 feat/ask-thinking-levels）。
  */
 import { createContext, useContext, type ReactElement } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { ITEM_ICON, SettingsIcon } from "@retainpdf/icons";
 import { Select } from "@retainpdf/ui";
 
 import type { AskConfigOption } from "../contract.js";
@@ -42,7 +42,7 @@ function OtherSettings({ options, set }: { options: readonly AskConfigOption[]; 
   return (
     <Popover>
       <PopoverTrigger className="ask-icon ask-config-more" aria-label="更多设置" title={options.map((option) => option.name).join("、")}>
-        <SlidersHorizontal size={14} aria-hidden />
+        <SettingsIcon {...ITEM_ICON} aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="start" side="top" className="ask-config-panel">
         {options.map((option) => (

@@ -1,24 +1,75 @@
 /* 书页区右缘的竖图标条（ReaderSideRail.tsx，2026-11-28 用户：顶栏右边的「AI 回答 / Markdown」和「下载」挪到右侧，悬浮）。
  * 和左缘的目录短横线（toc-minimap.css）对称：竖着居中浮在书页区右边，不占一栏、书页不让位。
- * 一个纸色竖胶囊、一道细边，按钮和两条栏一个尺寸（30px 方、图标 16 / 1.75），开着的面板那颗浅墨底；
+ * 一个纸色竖胶囊、一道细边，按钮、离边和两条栏一个尺寸（layout.css 的 --reader-bar-*、图标 16 / 1.75），开着的面板那颗浅墨底；
  * 面板按钮和下载中间一道细线。只用墨色深浅，没有彩色。
  * 选择器多带一层 .reader-bar-tools：toolball.css 的通用按钮规则（32px）排在后面，同权重会盖过这里。 */
 .reader-side-rail {
   position: absolute;
   top: 50%;
-  right: 14px;
+  right: var(--reader-bar-edge, 12px);
   /* 比浮着的顶栏、底栏（29）低一档：底栏右边的快捷键说明、画笔 ▾ 往上弹时盖在竖条上（2026-11-28 底栏挪进书页区时改，以前 30）。 */
   z-index: 28;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
+  padding: var(--reader-bar-pad, 3px);
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   background: var(--paper);
   box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 6%, transparent);
   transform: translateY(-50%);
+}
+
+.reader-side-rail-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 书页旁边放不下（use-rail-room.ts）：收成贴着右边的一个小把手，待在纸的白边上，不盖正文；整条出来时照旧盖在书页上。 */
+.reader-side-rail[data-folded] {
+  right: 0;
+  padding: 0;
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.reader-side-rail[data-folded] .reader-side-rail-body {
+  position: absolute;
+  /* 靠右：不然比把手宽出来的那截把书页区撑宽，手机上整页会歪。 */
+  right: 0;
+  visibility: hidden;
+}
+
+.reader-side-rail-grip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-side-rail-grip svg {
+  flex: none;
+  width: 14px;
+}
+
+/* 看着窄，摸得到的地方宽。 */
+.reader-side-rail-grip::before {
+  position: absolute;
+  inset: -4px 0 -4px -22px;
+  content: "";
+}
+
+@media (hover: hover) {
+  .reader-side-rail-grip::before {
+    left: -4px;
+  }
 }
 
 .reader-bar-tools.is-side {
@@ -29,10 +80,10 @@
 .reader-side-rail .reader-bar-tools .reader-bar-tool,
 .reader-side-rail .reader-bar-tools .reader-panel-toggle,
 .reader-side-rail .reader-download-trigger {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
+  width: var(--reader-bar-key, 28px);
+  min-width: var(--reader-bar-key, 28px);
+  height: var(--reader-bar-key, 28px);
+  min-height: var(--reader-bar-key, 28px);
   padding: 0;
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   color: var(--muted);

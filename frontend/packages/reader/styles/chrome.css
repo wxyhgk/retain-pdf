@@ -16,9 +16,9 @@
  * 以前（11-28 上午）是全宽、实占一行 54px 的三段网格；更早顶栏 fixed 盖在整个窗口上，两头的按钮各自 fixed，靠 --reader-tray-width 给页签留位。 */
 .reader-workspace-bar {
   position: absolute;
-  top: 8px;
-  right: 12px;
-  left: 12px;
+  top: var(--reader-bar-edge, 12px);
+  right: var(--reader-bar-edge, 12px);
+  left: var(--reader-bar-edge, 12px);
   z-index: 29;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -35,8 +35,8 @@
   gap: 2px;
   max-width: 100%;
   min-width: 0;
-  height: 40px;
-  padding: 3px;
+  height: var(--reader-bar-height, 36px);
+  padding: var(--reader-bar-pad, 3px);
   border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   background: var(--paper);
@@ -74,6 +74,9 @@
 
 /* 返回在胶囊里圆一点，和胶囊同一种圆角。 */
 .reader-workspace-start .reader-close-home-btn {
+  width: var(--reader-bar-key, 28px);
+  min-width: var(--reader-bar-key, 28px);
+  height: var(--reader-bar-key, 28px);
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
 }
 
@@ -148,8 +151,10 @@
 .reader-workspace-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px;
+  gap: 2px;
+  height: var(--reader-bar-height, 36px);
+  padding: var(--reader-bar-pad, 3px);
+  box-sizing: border-box;
   border: var(--reader-tab-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-tab-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 7%, transparent)));
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
   background: color-mix(in srgb, var(--ink) 3%, transparent);
@@ -189,7 +194,7 @@
 }
 
 /* 窄屏页签右边放不下，挪到页签下面居中。 */
-@media (max-width: 720px) {
+@container reader-stage (max-width: 720px) {
   .reader-workspace-bar .reader-live-strip {
     top: calc(100% + 8px);
     left: 50%;
@@ -258,7 +263,7 @@
   50% { opacity: 1; }
 }
 
-@media (max-width: 720px) {
+@container reader-stage (max-width: 720px) {
   .reader-live-translation-toggle {
     width: 32px;
     padding: 0;
@@ -280,8 +285,8 @@
   justify-content: center;
   gap: 5px;
   /* 只有图标（2026-11-28；名字在悬停里，bar-icon.ts）：方的。 */
-  width: 34px;
-  min-height: 30px;
+  width: calc(var(--reader-bar-key, 28px) + 4px);
+  height: var(--reader-bar-key, 28px);
   padding: 0;
   border: var(--reader-tab-edge-width, 0) solid var(--reader-tab-edge-color, transparent);
   border-radius: var(--reader-tab-radius, var(--shape-radius-control, 999px));
@@ -335,28 +340,27 @@
   top: calc(100% + 6px);
   right: 0;
   display: grid;
-  gap: 2px;
-  min-width: 200px;
-  padding: 5px;
-  border: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
-  border-radius: var(--reader-float-radius, var(--shape-radius-surface, 14px));
+  min-width: 160px;
+  padding: 4px;
+  border: var(--reader-pop-edge);
+  border-radius: var(--reader-menu-radius);
   background: var(--paper);
-  box-shadow: var(--reader-float-card-shadow, var(--shape-shadow-md, 0 14px 34px color-mix(in srgb, var(--shadow-color) 16%, transparent)));
+  box-shadow: var(--reader-pop-shadow);
 }
 
 .reader-download-action {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-sm, 6px);
   color: var(--ink);
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background 130ms ease;
@@ -382,7 +386,7 @@
 
 .reader-download-action:hover:not(:disabled),
 .reader-download-action:focus-visible:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: var(--reader-row-hover);
   outline: none;
 }
 

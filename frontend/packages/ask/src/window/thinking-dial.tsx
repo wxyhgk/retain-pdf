@@ -7,7 +7,7 @@
  * - 只能开 / 关的（Qwen3、DeepSeek 这类）：点一下就换，不弹东西；换的时候图标弹一下、小格亮起来或灭掉。
  */
 import { useRef, type CSSProperties, type ReactElement } from "react";
-import { Brain, Sparkles, Zap } from "lucide-react";
+import { DeepIcon, FastIcon, ITEM_ICON, SMALL_ICON, ThinkIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskConfigOption } from "../contract.js";
@@ -47,7 +47,7 @@ export function ThinkingButton({ thought, set, colorAt, nameOf }: ThinkingButton
   const face = (
     <>
       {/* key 跟着档位换：每换一档图标重新弹一下。 */}
-      <Brain key={`${thought.currentValue}`} size={15} className="ask-thinking-icon" aria-hidden />
+      <ThinkIcon key={`${thought.currentValue}`} {...ITEM_ICON} className="ask-thinking-icon" aria-hidden />
       <Meter index={index} count={count} />
     </>
   );
@@ -86,8 +86,8 @@ export function ThinkingButton({ thought, set, colorAt, nameOf }: ThinkingButton
           value={`${thought.currentValue}`}
           onChange={(value) => set(thought.id, value)}
           colorAt={colorAt}
-          start={<Zap size={12} aria-label="更快" />}
-          end={<Sparkles size={12} aria-label="想得更深" />}
+          start={<FastIcon {...SMALL_ICON} aria-label="更快" />}
+          end={<DeepIcon {...SMALL_ICON} aria-label="想得更深" />}
           aria-label={thought.name || "思考强度"}
         />
       </PopoverContent>
