@@ -4,6 +4,7 @@ export type ReaderBookHandle = {
     turn: (dir: 1 | -1) => void;
     zoomBy: (dir: 1 | -1) => void;
     zoomReset: () => void;
+    toggleLamp: () => void;
 };
 type ReaderBookOptions = {
     persistenceKey: string;
@@ -24,16 +25,24 @@ type ReaderBookOptions = {
 };
 export declare function useReaderBook({ persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions): {
     on: boolean;
+    pane: "source" | "translated";
     pdf: RegionPdfDocument;
     page: number;
+    pageTo: number;
     zoom: number;
+    desk: boolean;
+    lit: boolean;
+    history: import("./use-book-history.js").BookHistory;
     handle: {
         current: ReaderBookHandle | null;
     };
     setOn: (next: boolean) => void;
     toggle: () => void;
-    onPage: (next: number) => void;
+    toggleLamp: () => void;
+    onPage: (next: number, to: number) => void;
     onZoom: import("react").Dispatch<import("react").SetStateAction<number>>;
+    onDesk: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+    onLit: import("react").Dispatch<import("react").SetStateAction<boolean>>;
 };
 export type ReaderBookState = ReturnType<typeof useReaderBook>;
 export {};

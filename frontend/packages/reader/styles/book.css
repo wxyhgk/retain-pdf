@@ -22,3 +22,183 @@
   color: var(--muted);
   pointer-events: none;
 }
+
+/* 平铺的文字层（book-text.ts）：放在屏幕外面，看不见，只给选字、出处用。 */
+.reader-book-flat {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 2000px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-book-flat-page {
+  position: absolute;
+  top: 0;
+}
+
+/* 拿着笔时别的书页不让拖选（ink.css）；这一层要让，荧光笔就是顺着字选过去的，不让选取出来的字是空的。 */
+.reader-react-root .reader-book .reader-book-flat .textLayer {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.reader-book-canvas {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 书桌上的东西（笔筒、橡皮、台灯）画在画布里，这里是盖在上面看不见的按钮（BookDesk.tsx）。 */
+.reader-book-desk {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-book-thing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-md, 10px);
+  background: transparent;
+  cursor: var(--cursor-pointer, pointer);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.reader-book-thing[hidden] {
+  display: none;
+}
+
+.reader-book-desk[data-dragging] .reader-book-thing {
+  cursor: grabbing;
+}
+
+.reader-book-thing:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 2px;
+}
+
+/* —— 底栏中间立着的那排笔（BookTray.tsx） —— 笔从栏里往上伸出来，栏本身高一点；下半截裁在栏里。 */
+.reader-bottombar[data-reader-book-open] .reader-bottombar-center {
+  height: 48px;
+}
+
+.reader-book-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.reader-book-tool-slot {
+  position: relative;
+  display: inline-flex;
+}
+
+.reader-book-tool {
+  position: relative;
+  width: 38px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: var(--cursor-pointer, pointer);
+  clip-path: inset(-40px 0 0 0);
+}
+
+.reader-book-tool canvas {
+  position: absolute;
+  top: 0;
+  left: 1px;
+  width: 36px;
+  height: 78px;
+  transform: translateY(9px);
+  transition: transform 260ms cubic-bezier(0.3, 1.35, 0.5, 1);
+  filter: drop-shadow(0 0 1.5px rgb(40 36 28 / 0.42)); /* 橡皮和栏一样白 */
+}
+
+@media (hover: hover) {
+  .reader-book-tool:hover canvas {
+    transform: translateY(4px);
+  }
+}
+
+.reader-book-tool[aria-pressed="true"] canvas {
+  transform: translateY(-13px);
+}
+
+.reader-book-tool:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: -2px;
+}
+
+/* 拿着钢笔时，上面一小条换颜色。 */
+.reader-book-inks {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 50%;
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--paper);
+  box-shadow: var(--reader-chrome-bar-shadow, 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 10%, transparent));
+  transform: translateX(-50%);
+}
+
+.reader-book-ink {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: transparent;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-book-ink span {
+  width: 13px;
+  height: 13px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: currentColor;
+}
+
+.reader-book-ink[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-book-tool canvas { transition: none; }
+}
+
+/* 窄：那排笔单独一条，浮在底栏上面。 */
+@container reader-stage (max-width: 600px) {
+  .reader-bottombar[data-reader-book-open] .reader-bottombar-center {
+    height: auto;
+  }
+
+  .reader-book-tray {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    height: 46px;
+    padding: 0 10px;
+    border-radius: var(--ui-radius-pill, 999px);
+    background: var(--paper);
+    box-shadow: var(--reader-chrome-bar-shadow, 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--ink)) 10%, transparent));
+    transform: translateX(-50%);
+  }
+}
+
+/* 手机：翻页靠划，箭头收掉，给页码让地方。 */
+@container reader-stage (max-width: 460px) {
+  .reader-bottombar .reader-react-hud-turn {
+    display: none;
+  }
+}

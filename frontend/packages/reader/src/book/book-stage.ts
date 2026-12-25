@@ -17,9 +17,12 @@ import { applyPaper, reliefOf, resolvePaper } from "./folio/paper.js";
 import { PaperMaps } from "./folio/papermaps.js";
 import { _m, _v } from "./folio/reader-common.js";
 import { ReaderFit } from "./folio/reader-fit.js";
+import { Spots } from "./folio/spots.js";
 import { View } from "./folio/reader-view.js";
 import { canvasTexture, standInPage } from "./folio/textures.js";
 import { Turning } from "./folio/turning.js";
+import { Desk } from "./desk.js";
+import { paintMarks, type BookMarks, type PaperBox } from "./book-paint.js";
 
 const FOV = 18;
 const SHELF_Z = -36;
@@ -28,6 +31,8 @@ const LOOK = { cloth: "#2b2d33", material: "cloth" };
 /** 书页图比屏幕上看到的细多少（斜着贴上去会再糊一次）。 */
 const FINER = 1.6;
 const TEX_MAX = 4096;
+/** 画高亮、笔迹、选区的那层图有多宽。 */
+const MARKS_WIDTH = 1400;
 
 export type BookStageOptions = {
   canvas: HTMLCanvasElement;
@@ -42,13 +47,18 @@ export type BookStageOptions = {
   room: { top: number; bottom: number };
   /** 不要动画（系统「减弱动态效果」）。 */
   still?: boolean;
-  /** 翻到哪（一翻就报，不等落下）：眼前左边那一页。 */
-  onPage?: (page: number) => void;
+  /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
+  onPage?: (page: number, to: number) => void;
+  /** 书在屏幕上挪了、放大了、翻了（浮条要跟着走）。 */
+  onMove?: () => void;
   /** 放大了多少（1 是整本刚好放下）。 */
   onZoom?: (zoom: number) => void;
+  /** 画好一帧（桌上的按钮要跟着东西走）。 */
+  onFrame?: () => void;
 };
 
 type PageImage = { tex: THREE.Texture | null; h: number };
+type MarksLayer = { canvas: HTMLCanvasElement; tex: THREE.Texture; key: string };
 
 export class BookStage {
   // Folio 的模块在 this 上放的东西很多，见文件头。
@@ -112,6 +122,9 @@ export class BookStage {
     this.lastTap = { t: 0, x: 0, y: 0 };
     this.pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
     this.pages = new Map<number, PageImage>();
+    this.boxes = new Map<number, PaperBox>();
+    this.layers = new Map<number, MarksLayer>();
+    this.marksOf = null;
     this.wanted = new Map<number, { priority: number; height: number }>();
     this.meta = { rtl: false };
     this.paperRes = resolvePaper({ type: "wove" });
@@ -148,7 +161,11 @@ export class BookStage {
     this.layStacks();
     this.placePose(true);
     this.placeLightFrame();
-    this.light.read(this.lightFrame);
+    this.desk = new Desk(this);
+    this.setDesk();
+    // 灯没开也先把它照在书上的光算好，开灯只是调亮。
+    this.desk.shine();
+    this.readLight();
     book.relight(true);
     book.work(1e9);
     this.lightStale = false;
@@ -194,6 +211,7 @@ export class BookStage {
       this.onZoomSettled();
     }
     if (this.updateHover(dt)) busy = true;
+    if (this.desk.update(dt)) busy = true;
     if (this.updateFlights(dt)) busy = true;
     this.layStacks();
     this.syncLeaves();
@@ -225,6 +243,7 @@ export class BookStage {
     camera.zoom = this.zoom;
     camera.position.set(x, y, cameraBase.z);
     camera.updateProjectionMatrix();
+    this.options.onMove?.();
     return true;
   }
 
@@ -232,7 +251,8 @@ export class BookStage {
     const { renderer, camera, scene } = this.app;
     camera.updateMatrixWorld();
     this.placeLightFrame();
-    if (this.light.read(this.lightFrame)) this.lightStale = true;
+    this.desk.shine();
+    this.readLight();
     if (this.sheets.length || this.flew) this.model.fly(renderer, this.sheets);
     this.flew = this.sheets.length > 0;
     const g = this.model.group;
@@ -240,9 +260,18 @@ export class BookStage {
     lightUniforms.eye.value.copy(camera.position).applyMatrix4(_m.copy(g.matrixWorld).invert());
     lightUniforms.toWorld.value.setFromMatrix4(_m.extractRotation(g.matrixWorld));
     renderer.render(scene, camera);
+    this.options.onFrame?.();
   }
 
   // ------------------------------------------------------------------ 光
+  /** 灯挪了位置，照在书上的光要重新算。 */
+  readLight() {
+    const rig = this.light.read(this.lightFrame);
+    if (!rig) return;
+    this.model.setRig(rig);
+    this.lightStale = true;
+  }
+
   updateLight() {
     const book = this.model;
     const air = this.flights.length || this.lifted || this.fan;
@@ -285,9 +314,25 @@ export class BookStage {
   resize() {
     if (this.disposed) return;
     this.fit();
+    this.setDesk();
     this.placePose(true);
     this.prefetchSpread(this.s, 1);
     this.invalidate();
+  }
+
+  /** 桌上的东西重新摆一遍（两边让出多少地方由它定，书跟着变小一点）。 */
+  setDesk() {
+    this.moveCamera();
+    this.placePose(true);
+    const before = this.app.room.side;
+    this.desk.arrange();
+    if (this.app.room.side === before) return;
+    this.measureView();
+    if (!this.zoomed) this.home();
+    this.placePose(true);
+    this.computeTexHeight();
+    this.placeLightFrame();
+    this.desk.arrange();
   }
 
   setBackground(css: string) {
@@ -378,10 +423,19 @@ export class BookStage {
   }
 
   report(s = this.s) {
+    const { left, right } = this.spreadPages(s);
     const page = this.solo ? this.pageHere(s) : pageOf(this.d.from, this.d.pages, s);
-    if (page === this.reported) return;
-    this.reported = page;
-    this.options.onPage?.(page);
+    const to = this.solo ? page : right ?? left ?? page;
+    if (this.reported === `${page}-${to}`) return;
+    this.reported = `${page}-${to}`;
+    this.options.onPage?.(page, to);
+    this.options.onMove?.();
+  }
+
+  /** 从头报一次翻到哪（刚接上时）。 */
+  reportAgain() {
+    this.reported = null;
+    this.report();
   }
 
   onSpreadChanged() {
@@ -423,7 +477,8 @@ export class BookStage {
   assignLeafTextures(leaf: any) {
     const [front, back] = this.sidesOf(leaf.k);
     const pic = (n: number | null) => (n ? this.pages.get(n)?.tex || this.waiting(n) : this.blankPaper);
-    leaf.setPages(pic(front), pic(back), null, null);
+    const marks = (n: number | null) => (n ? this.layers.get(n)?.tex ?? null : null);
+    leaf.setPages(pic(front), pic(back), marks(front), marks(back));
     this.ageLeaf(leaf);
   }
 
@@ -482,6 +537,9 @@ export class BookStage {
     if (!context) throw new Error("没有画布");
     context.fillStyle = "#fff";
     context.fillRect(0, 0, width, height);
+    const w = (size.width * scale) / width;
+    const h = (size.height * scale) / height;
+    this.boxes.set(n, { x: (1 - w) / 2, y: (1 - h) / 2, w, h });
     const viewport = page.getViewport({ scale, offsetX: (width - size.width * scale) / 2, offsetY: (height - size.height * scale) / 2 });
     await page.render({ canvasContext: context, viewport }).promise;
     return canvas;
@@ -496,6 +554,7 @@ export class BookStage {
     };
     this.pages.get(n)?.tex?.dispose();
     this.pages.set(n, { tex, h: height });
+    this.refreshMarks(n);
     const leaf = this.leafOf.get(this.leafWith(n));
     if (leaf) this.assignLeafTextures(leaf);
     this.evictPages();
@@ -509,7 +568,79 @@ export class BookStage {
       if ((n >= l - 4 && n <= l + 5) || this.leafOf.has(this.leafWith(n))) continue;
       image.tex?.dispose();
       this.pages.delete(n);
+      this.dropMarks(n);
     }
+  }
+
+  // ------------------------------------------------------------------ 画在纸上的：高亮、笔迹、选区（book-paint.ts）
+  /** 每一页要画什么；换了就把眼前和预备着的几页对一遍，变了的才重画。 */
+  setMarks(marksOf: (page: number) => BookMarks | null, color: (name: string) => string) {
+    this.marksOf = marksOf;
+    this.inkColor = color;
+    for (const n of this.pages.keys()) this.refreshMarks(n);
+  }
+
+  refreshMarks(n: number) {
+    const box = this.boxes.get(n);
+    if (this.disposed || !box || !this.marksOf) return;
+    const marks: BookMarks | null = this.marksOf(n);
+    let layer: MarksLayer | undefined = this.layers.get(n);
+    if (!marks) {
+      if (layer) this.dropMarks(n);
+      return;
+    }
+    if (layer?.key === marks.key) return;
+    const fresh = !layer;
+    if (!layer) {
+      const canvas = document.createElement("canvas");
+      canvas.width = MARKS_WIDTH;
+      canvas.height = Math.round((MARKS_WIDTH * this.d.Hp) / this.d.Wp);
+      layer = { canvas, tex: canvasTexture(canvas, { aniso: this.app.maxAniso }), key: "" };
+      this.layers.set(n, layer);
+    }
+    const context = layer.canvas.getContext("2d");
+    if (!context) return;
+    paintMarks(context, box, marks, this.inkColor);
+    layer.key = marks.key;
+    layer.tex.needsUpdate = true;
+    if (fresh) this.reassign(n);
+    this.invalidate();
+  }
+
+  dropMarks(n: number) {
+    const layer: MarksLayer | undefined = this.layers.get(n);
+    if (!layer) return;
+    this.layers.delete(n);
+    this.reassign(n);
+    layer.tex.dispose();
+    layer.canvas.width = layer.canvas.height = 1;
+    this.invalidate();
+  }
+
+  reassign(n: number) {
+    const leaf = this.leafOf.get(this.leafWith(n));
+    if (leaf) this.assignLeafTextures(leaf);
+  }
+
+  // ------------------------------------------------------------------ 屏幕上的一点 ↔ 书页上的一处（页宽高的比例）
+  /** 画布上的一点压着哪一页的哪里；on 给了就一直算在那一页上（拖出页外也算）。书页正翻着、没压着页是 null。 */
+  spotAt(x: number, y: number, on: number | null = null): { page: number; x: number; y: number } | null {
+    const hit = this.hitPage(x, y);
+    const page = on ?? hit?.page;
+    const box = page && this.boxes.get(page);
+    if (!box) return null;
+    const at = hit?.page === page ? [hit.u, hit.v] : this.spotOn(page, x, y);
+    return at && { page, x: (at[0] - box.x) / box.w, y: (at[1] - box.y) / box.h };
+  }
+
+  /** 书页上的一处现在画在画布的哪一点；那一页没躺在眼前是 null。 */
+  pointOf(page: number, x: number, y: number): [number, number] | null {
+    const box = this.boxes.get(page);
+    return box ? this.pagePx(page, box.x + x * box.w, box.y + y * box.h) : null;
+  }
+
+  get inTheAir(): boolean {
+    return Boolean(this.flights.length || this.fan || this.lifted);
   }
 
   // ------------------------------------------------------------------ 收起来
@@ -522,15 +653,18 @@ export class BookStage {
     this.wanted.clear();
     for (const image of this.pages.values()) image.tex?.dispose();
     this.pages.clear();
+    for (const layer of this.layers.values()) layer.tex.dispose();
+    this.layers.clear();
     this.placeholder.dispose();
     this.blankPaper.dispose();
+    this.desk.dispose();
     this.app.scene.traverse((o: any) => o.geometry?.dispose());
     this.app.renderer.dispose();
     this.app.renderer.forceContextLoss();
   }
 }
 
-for (const part of [ReaderFit, View, Turning, Gestures]) {
+for (const part of [ReaderFit, View, Turning, Gestures, Spots]) {
   const props = Object.getOwnPropertyDescriptors((part as any).prototype) as PropertyDescriptorMap;
   delete props.constructor;
   // 这边自己写了的（跳页、收尾……）用自己的。

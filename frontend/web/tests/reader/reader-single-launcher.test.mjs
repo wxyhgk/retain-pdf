@@ -100,7 +100,7 @@ test("**只有一个**启动器：顶栏右段的面板按钮（2026-11-28 三�
   const rail = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderSideRail.tsx", import.meta.url), "utf8");
   assert.match(rail, /<ReaderBarTools place="side" active=\{active\} \/>/, "右缘竖条没挂面板那一组");
   assert.match(APP, /<ReaderSideRail active=\{assistantPanel\} \/>/, "阅读页没挂右缘竖条");
-  assert.match(APP, /toolsSlot=\{<ReaderBarTools place="bottom" \/>\}/, "底栏没挂书页工具");
+  assert.match(APP, /toolsSlot=\{<ReaderBarTools place="bottom"[^>]*\/>\}/, "底栏没挂书页工具");
   assert.equal((APP.match(/<ReaderPanelToggles\b/g) || []).length, 0, "阅读页另外又摆了一份面板按钮：两个启动器");
   assert.match(all, /\.reader-assistant-dock-tabs\b/, "启动器的 tab 条样式没了");
   assert.doesNotMatch(all, /\.reader-fab\b/, "旧圆钮的 CSS 又回来了");

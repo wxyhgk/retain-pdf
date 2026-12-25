@@ -1,4 +1,5 @@
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
+import { type BookMarks } from "./book-paint.js";
 export type BookStageOptions = {
     canvas: HTMLCanvasElement;
     pdf: RegionPdfDocument;
@@ -15,10 +16,14 @@ export type BookStageOptions = {
     };
     /** 不要动画（系统「减弱动态效果」）。 */
     still?: boolean;
-    /** 翻到哪（一翻就报，不等落下）：眼前左边那一页。 */
-    onPage?: (page: number) => void;
+    /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
+    onPage?: (page: number, to: number) => void;
+    /** 书在屏幕上挪了、放大了、翻了（浮条要跟着走）。 */
+    onMove?: () => void;
     /** 放大了多少（1 是整本刚好放下）。 */
     onZoom?: (zoom: number) => void;
+    /** 画好一帧（桌上的按钮要跟着东西走）。 */
+    onFrame?: () => void;
 };
 export declare class BookStage {
     [key: string]: any;
@@ -30,11 +35,15 @@ export declare class BookStage {
     placePose(now: boolean, dt?: number): boolean;
     moveCamera(): boolean;
     draw(): void;
+    /** 灯挪了位置，照在书上的光要重新算。 */
+    readLight(): void;
     updateLight(): void;
     placeLightFrame(): void;
     /** 画布的大小变了（CSS 像素）。 */
     fit(): void;
     resize(): void;
+    /** 桌上的东西重新摆一遍（两边让出多少地方由它定，书跟着变小一点）。 */
+    setDesk(): void;
     setBackground(css: string): void;
     applyPaper(): void;
     /** 新书：没有年月留下的痕迹，只有纸本身一点起伏。 */
@@ -52,6 +61,8 @@ export declare class BookStage {
     /** 按键、按钮翻一页。 */
     turn(dir: 1 | -1): void;
     report(s?: any): void;
+    /** 从头报一次翻到哪（刚接上时）。 */
+    reportAgain(): void;
     onSpreadChanged(): void;
     updateBar(): void;
     saveSpread(): void;
@@ -73,6 +84,20 @@ export declare class BookStage {
     showPage(n: number, canvas: HTMLCanvasElement, height: number): void;
     /** 只留眼前和前后各两面的图。 */
     evictPages(): void;
+    /** 每一页要画什么；换了就把眼前和预备着的几页对一遍，变了的才重画。 */
+    setMarks(marksOf: (page: number) => BookMarks | null, color: (name: string) => string): void;
+    refreshMarks(n: number): void;
+    dropMarks(n: number): void;
+    reassign(n: number): void;
+    /** 画布上的一点压着哪一页的哪里；on 给了就一直算在那一页上（拖出页外也算）。书页正翻着、没压着页是 null。 */
+    spotAt(x: number, y: number, on?: number | null): {
+        page: number;
+        x: number;
+        y: number;
+    } | null;
+    /** 书页上的一处现在画在画布的哪一点；那一页没躺在眼前是 null。 */
+    pointOf(page: number, x: number, y: number): [number, number] | null;
+    get inTheAir(): boolean;
     dispose(): void;
 }
 //# sourceMappingURL=book-stage.d.ts.map

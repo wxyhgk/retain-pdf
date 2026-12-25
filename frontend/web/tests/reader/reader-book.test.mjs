@@ -41,7 +41,8 @@ test("开关在底栏、对照时变灰；开着时缩放键和翻页键动的�
 test("从 Folio 搬来的目录写明来源提交和改动", () => {
   const readme = read("src/book/folio/README.md");
   assert.match(readme, /a158af032972846b8e803809348fd7e8ce88d636/);
-  for (const [, name] of readme.matchAll(/`([a-z0-9-]+\.js)`/g)) {
+  // 标着「没搬」的是上游的文件名，本来就不在这儿。
+  for (const [, name] of readme.matchAll(/`([a-z0-9-]+\.js)`(?!（没搬）)/g)) {
     assert.ok(existsSync(new URL(`../../../packages/reader/src/book/folio/${name}`, import.meta.url)), name);
   }
 });

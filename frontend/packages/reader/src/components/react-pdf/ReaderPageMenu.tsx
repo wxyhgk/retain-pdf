@@ -7,6 +7,7 @@ import { Button } from "@retainpdf/ui";
 
 import type { ReaderMenuSection } from "../../extensions/registry.js";
 import type { ReaderMenuItem } from "../../extensions/types.js";
+import { pagePointOf, pageSurfaceOf } from "../../pdf/page-surface.js";
 import { READER_PAGE_ATTR, READER_SCROLL_SHELL_CLASS } from "../../pdf/reader-dom-contract.js";
 
 export type ReaderPageMenuState = { x: number; y: number; page: number } | null;
@@ -19,8 +20,8 @@ function isTyping(target: EventTarget | null): boolean {
 export function pageMenuFromContextMenu(event: { shiftKey: boolean; target: EventTarget | null; clientX: number; clientY: number }): ReaderPageMenuState {
   if (event.shiftKey || isTyping(event.target)) return null;
   const target = event.target instanceof Element ? event.target : null;
-  if (!target?.closest(`.${READER_SCROLL_SHELL_CLASS}`)) return null;
-  const page = Number(target.closest(`[${READER_PAGE_ATTR}]`)?.getAttribute(READER_PAGE_ATTR)) || 0;
+  if (!target?.closest(`.${READER_SCROLL_SHELL_CLASS}`) && !pageSurfaceOf(target)) return null;
+  const page = Number(pagePointOf(event).target?.closest(`[${READER_PAGE_ATTR}]`)?.getAttribute(READER_PAGE_ATTR)) || 0;
   return { x: event.clientX, y: event.clientY, page };
 }
 

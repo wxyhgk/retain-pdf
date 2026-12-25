@@ -36,11 +36,17 @@ export function ReaderBarTools({
   place,
   active = null,
   extensions: registered = BUILTIN_READER_EXTENSIONS,
+  without,
+  off,
 }: {
   place: ReaderBarPlace;
   /** 开着哪个面板（右缘竖条的面板按钮按下）。 */
   active?: ReaderAssistantPanel | null;
   extensions?: readonly ReaderExtension[];
+  /** 这里不画的几颗（按钮的 key）：「书本」开着时画笔在中间那排，不放两份。 */
+  without?: readonly string[];
+  /** 变灰的几颗和原因。 */
+  off?: Readonly<Record<string, string>>;
 }): ReactElement | null {
   // 右缘竖条：提问排第一；底栏照扩展登记的顺序（画笔 ▾、截图）。
   const extensions = place === "side" ? toolOrder(registered) : registered;
@@ -48,7 +54,7 @@ export function ReaderBarTools({
   const [menu, setMenu] = useState<string | null>(null);
   const contributions = useReaderContributions();
   const itemsOf = (id: string): readonly ReaderToolbarItem[] =>
-    (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place);
+    (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place && !without?.includes(item.key));
   const close = () => setMenu(null);
   const opened = (() => {
     if (!menu) return null;
@@ -91,7 +97,8 @@ export function ReaderBarTools({
               <Button
                 className={place === "compare" ? "reader-bar-tool reader-bar-tool-compare" : "reader-bar-tool"}
                 aria-label={item.label}
-                title={item.title || item.label}
+                title={off?.[item.key] ?? (item.title || item.label)}
+                disabled={Boolean(off?.[item.key])}
                 aria-pressed={Boolean(item.pressed) || menu === `${key}:popup`}
                 aria-expanded={item.popup ? menu === `${key}:popup` : undefined}
                 data-bar-tool={item.key}

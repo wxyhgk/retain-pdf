@@ -14,9 +14,13 @@
 | 文件 | 改动 |
 |---|---|
 | `markers.js` | 书签小旗没搬，只留取景要用的 `FLAG` 尺寸 |
-| `reader-fit.js` | 书架没搬，`SHELF_Z` 写在本文件里；上下让出的地方改由外面给（`app.room`） |
+| `reader-fit.js` | 书架没搬，`SHELF_Z` 写在本文件里；上下和两边让出的地方改由外面给（`app.room`） |
 | `papermaps.js`、`bookmats.js`、`binding.js` | 贴图改从 `assets.js` 取 |
+| `spots.js` | 从 `words.js`（没搬）里摘出来的两个方法，原样：书页上的一处和屏幕上的一点互相换算 |
+| `tool-pictures.js`、`assets/tray.webp` | 从 `ui-pictures.js`（没搬）里摘出来的一段：底栏里立着的笔和橡皮 |
 | `assets.js` | 新加的：贴图由打包器带进「书本」那一块，只在打开书本时下载 |
 
-没搬的：书架、封面、房间和灯、书签旗、放大镜。接到阅读页上的代码是我们自己写的，在上一层：
-`book-stage.ts`（渲染循环、画 PDF 页）、`use-reader-book.ts`（开关、页码对接）、`ReaderBookView.tsx`（画布和输入）。
+没搬的：书架、封面、灯的样子和开关、书签旗、放大镜。灯照在书上的光（`booklight.js`）搬了，用的是我们自己的台灯。
+接到阅读页上的代码是我们自己写的，在上一层：
+`book-stage.ts`（渲染循环、画 PDF 页）、`use-reader-book.ts`（开关、页码对接）、`ReaderBookView.tsx`（画布和输入）、
+`desk.ts` 和 `desk-things.ts`（书桌上的笔筒、橡皮、台灯，模型是自己做的）。

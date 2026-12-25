@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { loadReaderViewState, saveReaderViewState } from "../shared/state/reader-view-state.js";
 import { spreadRowOf } from "../shared/state/reader-spread.js";
+import { useBookHistory } from "./use-book-history.js";
 
 /** 书停下这么久才让底下跟着滚。 */
 const SYNC_DOWN_MS = 350;
@@ -18,6 +19,7 @@ export type ReaderBookHandle = {
   turn: (dir: 1 | -1) => void;
   zoomBy: (dir: 1 | -1) => void;
   zoomReset: () => void;
+  toggleLamp: () => void;
 };
 
 type ReaderBookOptions = {
@@ -39,7 +41,15 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const on = wanted && available;
 
   const [page, setPage] = useState(currentPage);
+  /** 眼前右边那一页（一次看一页时就是 page）。 */
+  const [pageTo, setPageTo] = useState(currentPage);
   const [zoom, setZoom] = useState(1);
+  /** 笔就摆在书桌上（desk.ts）：底栏不用再摆一排。 */
+  const [desk, setDesk] = useState(false);
+  /** 台灯开着。 */
+  const [lit, setLit] = useState(false);
+  const toggleLamp = useCallback(() => handle.current?.toggleLamp(), [handle]);
+  const history = useBookHistory(on, `${persistenceKey}:${pane}`);
   const below = useRef({ page: currentPage, goToPage, syncedAt: 0 });
   below.current.page = currentPage;
   below.current.goToPage = goToPage;
@@ -64,8 +74,9 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const toggle = useCallback(() => setOn(!wanted), [setOn, wanted]);
 
   /** 书翻到了哪一页。 */
-  const onPage = useCallback((next: number) => {
+  const onPage = useCallback((next: number, to: number) => {
     setPage(next);
+    setPageTo(to);
     clearTimeout(downTimer.current);
     downTimer.current = setTimeout(() => {
       downTimer.current = undefined;
@@ -100,8 +111,8 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   }, [on, own, pane, loadTranslatedPdf]);
 
   return useMemo(
-    () => ({ on, pdf: own ?? loaded, page, zoom, handle, setOn, toggle, onPage, onZoom: setZoom }),
-    [on, own, loaded, page, zoom, handle, setOn, toggle, onPage],
+    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
+    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, history, handle, setOn, toggle, toggleLamp, onPage],
   );
 }
 

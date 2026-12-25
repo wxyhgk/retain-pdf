@@ -51,8 +51,10 @@ import { ReaderPeekHint, useHoldPeek } from "./app/use-hold-peek.js";
 import type { JumpSource } from "./shared/types/reader-jump.js";
 import { useReaderModePersistence } from "./app/use-reader-mode-persistence.js";
 import { useReaderPdfAssets } from "./app/use-reader-pdf-assets.js";
+import { BookTray } from "./book/BookTray.js";
 import { ReaderBookView } from "./book/ReaderBookView.js";
 import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
+import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
 
 export {
@@ -61,6 +63,10 @@ export {
   type ReaderPaneComposition,
 } from "./app/pane-composition.js";
 
+
+/** 「书本」开着时底栏右边不画、变灰的：画笔在中间那排；截图还没接到书上。 */
+const BOOK_HAS_OWN = ["ink"];
+const BOOK_OFF = { crop: "截图：书本里还不能用" };
 
 export function ReaderAppReactPdf() {
   const c = useReaderReactController();
@@ -345,7 +351,7 @@ export function ReaderAppReactPdf() {
             // 选着书页上的字：最上面是「复制」（ReaderSelectionLayer），扩展的（「高亮这段」「批注这段」「问这段」）跟在后面。
             const items = [
               ...selectionMenuItems(),
-              ...collectMenuItems(contributions, { target: event.target as Element, clientX: event.clientX, clientY: event.clientY, page: menu.page }),
+              ...collectMenuItems(contributions, { ...pagePointOf(event) as PagePoint, page: menu.page }),
             ];
             // 没有扩展往菜单里放东西：照旧是浏览器自己的菜单。
             if (!items.length && !menuSections.length) return;
@@ -400,12 +406,15 @@ export function ReaderAppReactPdf() {
                 bookmarkScope={c.viewStateKey}
                 startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
-                toolsSlot={<ReaderBarTools place="bottom" />}
+                toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}
                 spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread }}
                 book={{
                   on: book.on,
                   available: visiblePdfMode !== "compare",
                   zoom: book.zoom,
+                  pageTo: book.pageTo,
+                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} />,
+                  onTurn: (dir) => bookHandle.current?.turn(dir),
                   onToggle: book.toggle,
                   onZoom: (dir) => bookHandle.current?.zoomBy(dir),
                   onZoomReset: () => bookHandle.current?.zoomReset(),

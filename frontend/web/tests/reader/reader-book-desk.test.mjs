@@ -1,0 +1,79 @@
+/** 「书本」旁边的书桌（2026-12-25 用户：「然后工具放到书桌上，和平时看书一样」「还能自己改变位置」「还有开灯，关灯的按钮」）：
+ *  手里拿的是桌上哪一样、词从哪断、屏幕上的点怎么换到平铺的书页上；笔只摆一处；模型只在打开书本时下载。 */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
+
+import { heldOf } from "../../../packages/reader/src/book/BookDesk.tsx";
+import { before, wordRange } from "../../../packages/reader/src/book/book-text.ts";
+import { pagePointOf, pageSurfaceOf, registerPageSurface } from "../../../packages/reader/src/pdf/page-surface.ts";
+import { inkCss } from "../../../packages/reader/src/hooks/use-reader-ink.ts";
+
+const read = (path) => readFileSync(new URL(`../../../packages/reader/${path}`, import.meta.url), "utf8");
+
+test("手里是桌上的哪一样：每种颜色的钢笔各是一支，桌上没有的黄钢笔按红的算", () => {
+  assert.equal(heldOf(null), null);
+  assert.equal(heldOf({ tool: null, color: "danger" }), null);
+  for (const color of ["danger", "accent", "ok"]) assert.equal(heldOf({ tool: "pen", color }), color);
+  assert.equal(heldOf({ tool: "pen", color: "gold" }), "danger");
+  for (const tool of ["pencil", "highlighter", "eraser"]) assert.equal(heldOf({ tool, color: "ok" }), tool);
+});
+
+test("铅笔只有石墨灰，别的笔跟皮肤的颜色", () => {
+  assert.equal(inkCss({ tool: "pen", color: "ok" }), "var(--ok)");
+  assert.doesNotMatch(inkCss({ tool: "pencil", color: "ok" }), /var/);
+});
+
+test("按住一个词选上它：英文整个词，中文按词断，空白处不选东西", () => {
+  assert.deepEqual(wordRange("graph neural network", 8), [6, 12]);
+  const [from, to] = wordRange("消息传递神经网络", 0);
+  assert.ok(from === 0 && to >= 1 && to < 8);
+  const [a, b] = wordRange("a b", 1);
+  assert.equal(a, b);
+});
+
+test("两个字缝谁在前：同一段比位置，不同段比先后", () => {
+  const dom = new JSDOM("<p id=a>甲乙</p><p id=b>丙丁</p>");
+  globalThis.Node = dom.window.Node;
+  try {
+    const [a, b] = ["a", "b"].map((id) => dom.window.document.getElementById(id).firstChild);
+    assert.equal(before({ node: a, offset: 1 }, { node: a, offset: 2 }), true);
+    assert.equal(before({ node: a, offset: 2 }, { node: a, offset: 1 }), false);
+    assert.equal(before({ node: a, offset: 2 }, { node: b, offset: 0 }), true);
+    assert.equal(before({ node: b, offset: 0 }, { node: a, offset: 2 }), false);
+  } finally {
+    delete globalThis.Node;
+  }
+});
+
+test("点在书本画布上的换成平铺的书页上的同一处；没登记的地方、取消登记以后照原样", () => {
+  const dom = new JSDOM('<div id="book"><canvas id="canvas"></canvas><i id="slot"></i></div><p id="else"></p>');
+  const $ = (id) => dom.window.document.getElementById(id);
+  globalThis.Element = dom.window.Element;
+  try {
+    const drop = registerPageSurface($("book"), {
+      flatten: (x, y) => (x < 100 ? { target: $("slot"), clientX: x - 20000, clientY: y } : null),
+      project: (rect) => rect,
+    });
+    assert.deepEqual(pagePointOf({ target: $("canvas"), clientX: 50, clientY: 6 }), { target: $("slot"), clientX: -19950, clientY: 6 });
+    assert.deepEqual(pagePointOf({ target: $("canvas"), clientX: 500, clientY: 6 }), { target: $("canvas"), clientX: 500, clientY: 6 });
+    assert.deepEqual(pagePointOf({ target: $("else"), clientX: 50, clientY: 6 }), { target: $("else"), clientX: 50, clientY: 6 });
+    drop();
+    assert.equal(pageSurfaceOf($("canvas")), null);
+  } finally {
+    delete globalThis.Element;
+  }
+});
+
+test("笔只摆一处：书桌上有就不在底栏再摆一排，底栏的台灯按钮也只在没有书桌时出", () => {
+  const tray = read("src/book/BookTray.tsx");
+  assert.match(tray, /\(desk \? \[\] : TOOLS\)\.map/);
+  assert.match(tray, /\{desk \? null : \([\s\S]*?aria-label="台灯"/);
+});
+
+test("书桌的模型只在打开书本时下载", () => {
+  for (const file of ["src/book/BookDesk.tsx", "src/book/BookTray.tsx"]) {
+    assert.doesNotMatch(read(file), /^import (?!type\b)[^;]*from "(three|[^"]*\/desk\.js|[^"]*desk-things[^"]*|[^"]*folio\/[^"]*)"/m, file);
+  }
+});

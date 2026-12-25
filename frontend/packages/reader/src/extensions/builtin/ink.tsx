@@ -7,7 +7,7 @@ import { PenLine } from "lucide-react";
 import { BAR_ICON } from "../../components/react-pdf/bar-icon.js";
 
 import { ReaderInkMenuSection, useInkShortcuts } from "../../components/react-pdf/ReaderInkPalette.js";
-import { useReaderInk, type ReaderInk } from "../../hooks/use-reader-ink.js";
+import { onPane, useReaderInk, type ReaderInk } from "../../hooks/use-reader-ink.js";
 import { InkLayer } from "../../pdf/InkLayer.js";
 import { useReaderApi, useReaderContribution } from "../registry.js";
 import type { ReaderContribution, ReaderExtension } from "../types.js";
@@ -41,6 +41,10 @@ export function inkContribution(ink: ReaderInk): ReaderContribution {
     menuSection: ({ page, close }) => <ReaderInkMenuSection ink={ink} page={page} onPick={close} />,
     // 离视口远的页只是占位，笔迹先不画（和以前一样只画 active 的页）。
     pageLayer: ({ page, pane, width, height, active }) => (active ? <InkLayer page={page} pane={pane} width={width} height={height} ink={ink} /> : null),
+    book: {
+      ink,
+      paint: (page, pane) => ink.strokes.filter((stroke) => onPane(stroke, page, pane)).map((stroke) => ({ kind: "stroke", ...stroke })),
+    },
     takesPointer: Boolean(ink.tool),
     shortcuts: SHORTCUTS,
   };

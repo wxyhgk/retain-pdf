@@ -18,6 +18,7 @@ import { Button } from "@retainpdf/ui";
 import type { ReaderMenuContext, ReaderMenuItem } from "../../extensions/types.js";
 import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
 import { selectionCleanText, selectionLayerOf } from "../../pdf/page-selection.js";
+import { pageSurfaceOf } from "../../pdf/page-surface.js";
 import { selectionBands } from "../../pdf/selection-bands.js";
 import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-text.js";
 
@@ -168,10 +169,14 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
     const host = paint.current;
     if (!host) return;
     const selection = globalThis.getSelection?.() ?? null;
-    const bands = selectionBands(selection);
+    const flat = selectionBands(selection);
+    // 「书本」里选的字：选区由它自己画进纸里，这里只管浮条，位置换成屏幕上看到的。
+    const surface = flat.length && selection ? pageSurfaceOf(elementOf(selection.getRangeAt(0).startContainer)) : null;
+    const bands = surface ? flat.flatMap((band) => surface.project(band) ?? []) : flat;
+    const painted = surface ? [] : bands;
     const origin = host.getBoundingClientRect();
-    while (host.children.length > bands.length) host.lastElementChild!.remove();
-    bands.forEach((band, index) => {
+    while (host.children.length > painted.length) host.lastElementChild!.remove();
+    painted.forEach((band, index) => {
       const div = (host.children[index] as HTMLDivElement | undefined) ?? host.appendChild(document.createElement("div"));
       div.className = "reader-selection-band";
       div.style.left = `${band.left - origin.left}px`;
@@ -195,8 +200,8 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
     setBar((current) => {
       const actions = current && current.text === picked.text ? current.actions : menuItemsRef.current({
         target: picked.layer,
-        clientX: (first.left + first.right) / 2,
-        clientY: (first.top + first.bottom) / 2,
+        clientX: (flat[0].left + flat[0].right) / 2,
+        clientY: (flat[0].top + flat[0].bottom) / 2,
         page: picked.page,
       }).filter((item) => item.inSelectionBar);
       const width = barRef.current?.offsetWidth || 220;
@@ -225,7 +230,7 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
       setBar(null);
       // 按下在哪一栏的书页上：另一栏的文字层这一下不让选（对照时拖过栏缝不串到另一栏）。
       const pane = target?.closest?.(`[${READER_PAGE_ATTR}][${READER_PANE_ATTR}]`)?.getAttribute(READER_PANE_ATTR);
-      pressedOnPage.current = Boolean(pane) && event.button === 0;
+      pressedOnPage.current = Boolean(pane || pageSurfaceOf(target)) && event.button === 0;
       if (root && pane && event.button === 0) root.dataset.selectPane = pane;
     };
     const onPointerUp = (event: PointerEvent) => {

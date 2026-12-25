@@ -7,7 +7,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@retainpdf/ui";
-import { BookOpen, Columns2, Contrast, Minus, Plus } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Columns2, Contrast, Minus, Plus } from "lucide-react";
 import { BAR_ICON } from "./bar-icon.js";
 import {
   readerViewportWidth,
@@ -50,7 +50,8 @@ export type ReaderZoomHudProps = {
   book?: ReaderHudBook | null;
 };
 
-export type ReaderHudBook = { on: boolean; available: boolean; zoom: number; onToggle: () => void; onZoom: (dir: 1 | -1) => void; onZoomReset: () => void };
+/** pageTo：眼前右边那一页；onTurn：往前、往后翻一页；tray：立在中间的那排笔（book/BookTray）。 */
+export type ReaderHudBook = { pageTo: number; onTurn: (dir: 1 | -1) => void; tray?: ReactNode; on: boolean; available: boolean; zoom: number; onToggle: () => void; onZoom: (dir: 1 | -1) => void; onZoomReset: () => void };
 
 export type ReaderHudSpread = { on: boolean; fits: boolean; available: boolean; onToggle: () => void };
 
@@ -97,7 +98,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
   };
 
   return (
-    <footer className="reader-bottombar" data-reader-hud="true">
+    <footer className="reader-bottombar" data-reader-hud="true" data-reader-book-open={book ? "true" : undefined}>
       <div className="reader-bottombar-start">
         {props.startSlot}
         {props.bookmarkScope ? (
@@ -113,6 +114,11 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
       <div className="reader-bottombar-center">
       {modeControls ? <div className="reader-react-hud-group reader-react-hud-modes">{modeControls}</div> : null}
       <div className="reader-react-hud-group" aria-label="页码">
+        {book ? (
+          <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往前翻" title="往前翻（←）" disabled={currentPage <= 1} onClick={() => book.onTurn(-1)}>
+            <ChevronLeft {...BAR_ICON} aria-hidden />
+          </Button>
+        ) : null}
         {editing ? (
           <form
             className="reader-react-hud-page-form"
@@ -155,11 +161,17 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
             }}
           >
             {numPages > 0
-              ? `${Math.min(currentPage, numPages)} / ${numPages}`
+              ? `${Math.min(currentPage, numPages)}${book && book.pageTo > currentPage ? `–${book.pageTo}` : ""} / ${numPages}`
               : "—"}
           </button>
         )}
+        {book ? (
+          <Button className="reader-react-hud-btn reader-react-hud-turn" aria-label="往后翻" title="往后翻（→）" disabled={book.pageTo >= numPages} onClick={() => book.onTurn(1)}>
+            <ChevronRight {...BAR_ICON} aria-hidden />
+          </Button>
+        ) : null}
       </div>
+      {book?.tray}
       {props.searchSlot ? <div className="reader-react-hud-group" aria-label="搜索">{props.searchSlot}</div> : null}
       {ctx?.toggleDocDark || props.spread || props.book ? (
         <div className="reader-react-hud-group" aria-label="显示">

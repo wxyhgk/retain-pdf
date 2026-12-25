@@ -1,0 +1,169 @@
+// 书桌上那些东西的按钮：东西是画在画布里的（desk.ts），这里给每一样盖一个看不见的按钮，点、拖、提示、键盘都走它。
+// 点笔、橡皮是拿起来，再点一下（或点笔筒、按 Esc）放回去；按住拖是挪位置，挪哪支笔都是挪整个笔筒；点台灯是开灯、关灯。
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactElement, type RefObject } from "react";
+import { Button } from "@retainpdf/ui";
+
+import type { ReaderInk } from "../hooks/use-reader-ink.js";
+import type { BookStage } from "./book-stage.js";
+import type { DeskHeld, DeskPen, DeskSpot, DeskThing } from "./desk.js";
+import { rgbOf } from "./ink-colors.js";
+
+/** 拖过这么远才算挪，不然是点。 */
+const DRAG_PX = 5;
+
+/** 从大到小，后面的盖在前面的上面。 */
+const THINGS: readonly { key: string; thing: DeskThing; label: string; title: string }[] = [
+  { key: "cup", thing: "cup", label: "笔筒", title: "笔筒：按住能挪" },
+  { key: "lamp", thing: "lamp", label: "台灯", title: "" },
+  { key: "shade", thing: "lamp", label: "", title: "" },
+  { key: "eraser", thing: "eraser", label: "橡皮", title: "橡皮：擦笔迹和高亮（写了批注的高亮不擦），按住能挪" },
+  { key: "pencil", thing: "cup", label: "铅笔", title: "铅笔" },
+  { key: "accent", thing: "cup", label: "墨色钢笔", title: "墨色钢笔" },
+  { key: "highlighter", thing: "cup", label: "荧光笔", title: "荧光笔：顺着字划就是高亮，空白处随手画" },
+  { key: "danger", thing: "cup", label: "红色钢笔", title: "红色钢笔" },
+  { key: "ok", thing: "cup", label: "绿色钢笔", title: "绿色钢笔" },
+];
+const PENS: readonly string[] = ["danger", "accent", "ok"] satisfies DeskPen[];
+
+/** 画笔状态 → 手里是桌上的哪一样。桌上没有黄钢笔（黄的是荧光笔），选着黄的按红的算。 */
+export function heldOf(ink: ReaderInk | null): DeskHeld {
+  if (!ink?.tool) return null;
+  return ink.tool === "pen" ? ((PENS.includes(ink.color) ? ink.color : "danger") as DeskPen) : ink.tool;
+}
+
+type BookDeskProps = {
+  stage: RefObject<BookStage | null>;
+  ink: ReaderInk | null;
+  lit: boolean;
+  onLamp: () => void;
+  /** 画完一帧叫它一次：按钮跟到东西现在的位置。 */
+  frame: { current: (() => void) | null };
+};
+
+export function BookDesk({ stage, ink, lit, onLamp, frame }: BookDeskProps): ReactElement {
+  const layer = useRef<HTMLDivElement | null>(null);
+  const grab = useRef<{ thing: DeskThing; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
+  const held = heldOf(ink);
+
+  useEffect(() => {
+    const place = () => {
+      const spots = new Map<string, DeskSpot>((stage.current?.desk.spots() ?? []).map((spot: DeskSpot) => [spot.key, spot]));
+      for (const button of layer.current?.querySelectorAll<HTMLElement>("[data-desk]") ?? []) {
+        const spot = spots.get(button.dataset.desk ?? "");
+        button.hidden = !spot;
+        if (!spot) continue;
+        const style = `translate(${(spot.x - spot.w / 2).toFixed(1)}px, ${(spot.y - spot.h / 2).toFixed(1)}px) rotate(${spot.turn.toFixed(3)}rad)`;
+        if (button.style.transform === style) continue;
+        Object.assign(button.style, { transform: style, width: `${spot.w.toFixed(1)}px`, height: `${spot.h.toFixed(1)}px` });
+      }
+    };
+    frame.current = place;
+    place();
+    return () => { frame.current = null; };
+  }, [frame, stage]);
+
+  // 手里拿着什么；桌上没有的颜色换成有的。
+  useEffect(() => {
+    stage.current?.desk.hold(held);
+    if (ink?.tool === "pen" && held !== ink.color && stage.current?.desk.on) ink.setColor("danger");
+  }, [stage, held, ink]);
+
+  // 笔的颜色跟皮肤。
+  useEffect(() => {
+    const dress = () => {
+      const host = layer.current;
+      if (!host) return;
+      const [r, g, b] = rgbOf("var(--bg)", host);
+      stage.current?.desk.dress(Object.fromEntries(PENS.map((key) => [key, rgbOf(`var(--${key})`, host)])), r + g + b < 300);
+    };
+    dress();
+    const theme = new MutationObserver(dress);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+    return () => theme.disconnect();
+  }, [stage]);
+
+  const use = (key: string) => {
+    if (key === "lamp" || key === "shade") {
+      onLamp();
+      return;
+    }
+    if (!ink) return;
+    if (key === "cup" || key === held) ink.setTool(null);
+    else if (PENS.includes(key)) {
+      ink.setColor(key);
+      ink.setTool("pen");
+    } else ink.setTool(key as "pencil" | "highlighter" | "eraser");
+  };
+
+  const at = (event: ReactPointerEvent<HTMLElement>): [number, number] => {
+    const box = layer.current!.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top];
+  };
+  const down = (thing: DeskThing) => (event: ReactPointerEvent<HTMLElement>) => {
+    const desk = stage.current?.desk;
+    if (event.button > 0 || !desk) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const [x, y] = at(event);
+    const foot = desk.footOf(thing);
+    grab.current = { thing, x, y, dx: foot[0] - x, dy: foot[1] - y, moved: false };
+  };
+  const move = (event: ReactPointerEvent<HTMLElement>) => {
+    const held = grab.current;
+    const [x, y] = at(event);
+    if (!held || !event.buttons) {
+      const key = under(event.currentTarget.dataset.desk ?? "", [x, y]);
+      event.currentTarget.title = titleOf(key);
+      stage.current?.desk.hover(key);
+      return;
+    }
+    if (!held.moved && Math.hypot(x - held.x, y - held.y) < DRAG_PX) return;
+    held.moved = true;
+    layer.current?.setAttribute("data-dragging", "true");
+    stage.current?.desk.drag(held.thing, x + held.dx, y + held.dy);
+  };
+  const up = () => {
+    layer.current?.removeAttribute("data-dragging");
+    if (grab.current?.moved) stage.current?.desk.settle();
+  };
+  const click = (key: string) => () => {
+    const held = grab.current;
+    grab.current = null;
+    // 键盘按的没有位置，就是按钮自己那一样。
+    if (!held?.moved) use(held ? under(key, [held.x, held.y]) : key);
+  };
+  /** 几支笔叠在一起，按钮也叠着：到底指着哪支按位置算。 */
+  const under = (key: string, [x, y]: [number, number]): string =>
+    (THINGS.find((item) => item.key === key)?.thing === "cup" ? stage.current?.desk.penAt(x, y) ?? key : key);
+  const titleOf = (key: string): string => {
+    if (key === "lamp" || key === "shade") return lit ? "关灯（按住能挪）" : "开灯（按住能挪）";
+    if (held && (key === held || key === "cup")) return "放回去（Esc）";
+    return THINGS.find((item) => item.key === key)?.title ?? "";
+  };
+
+  return (
+    <div ref={layer} className="reader-book-desk" role="group" aria-label="书桌">
+      {THINGS.filter(({ thing }) => ink || thing === "lamp").map(({ key, thing, label }) => {
+        const lamp = thing === "lamp";
+        return (
+          <Button
+            key={key}
+            hidden
+            className="reader-book-thing"
+            data-desk={key}
+            aria-label={label || undefined}
+            aria-hidden={label ? undefined : true}
+            tabIndex={label ? undefined : -1}
+            aria-pressed={lamp ? lit : key === "cup" ? undefined : held === key}
+            title={titleOf(key)}
+            onPointerDown={down(thing)}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={up}
+            onPointerLeave={() => stage.current?.desk.hover(null)}
+            onClick={click(key)}
+          />
+        );
+      })}
+    </div>
+  );
+}

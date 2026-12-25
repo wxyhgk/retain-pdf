@@ -2,13 +2,14 @@
 // 两处是同一排按钮（InkTools），只用图标，名字在悬停里。
 // 快捷键：P 进入 / 退出画笔，Esc 退出，画笔模式下 ⌘Z / Ctrl+Z 撤销（光标在输入框里时都不接）。
 import { useEffect, useRef, type ReactElement } from "react";
-import { Eraser, Highlighter, PenLine, Trash2, Undo2, X } from "lucide-react";
+import { Eraser, Highlighter, Pencil, PenLine, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@retainpdf/ui";
 
 import { INK_COLORS, type InkTool, type ReaderInk } from "../../hooks/use-reader-ink.js";
 
 const TOOLS: Array<{ tool: InkTool; label: string; Icon: typeof PenLine }> = [
   { tool: "pen", label: "画笔", Icon: PenLine },
+  { tool: "pencil", label: "铅笔", Icon: Pencil },
   { tool: "highlighter", label: "荧光笔", Icon: Highlighter },
   { tool: "eraser", label: "橡皮", Icon: Eraser },
 ];
@@ -50,7 +51,7 @@ function InkTools({ ink, page = 0, onPick }: { ink: ReaderInk; page?: number; on
           style={{ color: `var(--${color.key})` }}
           onClick={() => {
             ink.setColor(color.key);
-            if (!ink.tool || ink.tool === "eraser") ink.setTool("pen");
+            if (!ink.tool || ink.tool === "eraser" || ink.tool === "pencil") ink.setTool("pen");
             done();
           }}
         >

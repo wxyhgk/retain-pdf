@@ -5,6 +5,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactEle
 import {
   INK_WIDTH,
   appendPoint,
+  inkCss,
   onPane,
   strokesHitByEraser,
   type InkPane,
@@ -26,7 +27,7 @@ function StrokePath({ stroke, width, height }: { stroke: Pick<InkStroke, "tool" 
     <path
       className={`reader-ink-stroke is-${stroke.tool}`}
       d={inkPath(stroke.points, width, height)}
-      style={{ stroke: `var(--${stroke.color})`, strokeWidth: Math.max(1, stroke.width * width) }}
+      style={{ stroke: inkCss(stroke), strokeWidth: Math.max(1, stroke.width * width) }}
     />
   );
 }

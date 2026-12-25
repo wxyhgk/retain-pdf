@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-export type InkTool = "pen" | "highlighter" | "eraser";
+export type InkTool = "pen" | "pencil" | "highlighter" | "eraser";
 
 /** 笔迹画在哪一栏：原文、译文，或「对比版本」时左栏放的另一份译文。 */
 export type InkPane = "source" | "translated" | "compare";
@@ -36,7 +36,12 @@ export const INK_COLORS: readonly InkColor[] = [
   { key: "gold", label: "黄" },
 ];
 
-export const INK_WIDTH: Record<Exclude<InkTool, "eraser">, number> = { pen: 0.0035, highlighter: 0.018 };
+export const INK_WIDTH: Record<Exclude<InkTool, "eraser">, number> = { pen: 0.0035, pencil: 0.0022, highlighter: 0.018 };
+
+/** 铅笔只有石墨灰；别的颜色是皮肤里的语义色名。 */
+export function inkCss(stroke: Pick<InkStroke, "tool" | "color">): string {
+  return stroke.tool === "pencil" ? "#55555b" : `var(--${stroke.color})`;
+}
 /** 橡皮擦的半径，按页宽的比例。 */
 export const ERASER_RADIUS = 0.015;
 
@@ -90,7 +95,10 @@ export type ReaderInk = {
   strokes: InkStroke[];
   setTool: (tool: InkTool | null) => void;
   setColor: (color: string) => void;
-  add: (stroke: Omit<InkStroke, "id">) => void;
+  /** 画一笔，返回它的编号。 */
+  add: (stroke: Omit<InkStroke, "id">) => string;
+  /** 擦掉的几笔放回来（编号不变）。 */
+  restore: (strokes: readonly InkStroke[]) => void;
   erase: (ids: readonly string[]) => void;
   undo: () => void;
   /** 清掉这一页的笔迹（几栏都清）。 */
@@ -127,8 +135,13 @@ export function useReaderInk(scope: string): ReaderInk {
   }, [commit]);
 
   const add = useCallback((stroke: Omit<InkStroke, "id">) => {
-    if (stroke.points.length < 1) return;
-    change((list) => [...list, { ...stroke, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` }]);
+    if (stroke.points.length < 1) return "";
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    change((list) => [...list, { ...stroke, id }]);
+    return id;
+  }, [change]);
+  const restore = useCallback((back: readonly InkStroke[]) => {
+    change((list) => [...list, ...back.filter((stroke) => !list.some(({ id }) => id === stroke.id))]);
   }, [change]);
   const erase = useCallback((ids: readonly string[]) => {
     if (!ids.length) return;
@@ -143,7 +156,7 @@ export function useReaderInk(scope: string): ReaderInk {
   }, [commit]);
 
   return useMemo(
-    () => ({ tool, color, strokes, setTool, setColor, add, erase, undo, clearPage }),
-    [tool, color, strokes, add, erase, undo, clearPage],
+    () => ({ tool, color, strokes, setTool, setColor, add, restore, erase, undo, clearPage }),
+    [tool, color, strokes, add, restore, erase, undo, clearPage],
   );
 }

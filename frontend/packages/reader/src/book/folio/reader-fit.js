@@ -36,13 +36,14 @@ export class ReaderFit {
     const W = app.width;
     const H = app.height;
     const base = app.cameraBase;
-    const key = `${W}x${H}|${base.x.toFixed(2)},${base.y.toFixed(2)},${base.z.toFixed(2)}|${this.flagsUp}`;
+    const side = app.room.side ?? FULL.side; // （RetainPDF 改：两边让出放东西的地方，desk.ts 定）
+    const key = `${W}x${H}|${side}|${base.x.toFixed(2)},${base.y.toFixed(2)},${base.z.toFixed(2)}|${this.flagsUp}`;
     if (this.fitCache && this.fitCache.key === key && this.fitCache.d === d) return this.fitCache.fit;
     const tanH = Math.tan((app.camera.fov * DEG) / 2);
     const { top } = app.room; // （RetainPDF 改：上下让出我们浮着的两条栏）
     const bottom = H - app.room.bottom;
     const availH = Math.max(100, bottom - top);
-    const availW = Math.max(100, W - 2 * FULL.side);
+    const availW = Math.max(100, W - 2 * side);
     const openW = 2 * this.halfWidth + 0.3;
     const projH = d.Hc * Math.cos(READ_PITCH) + d.tp * 0.4 + 0.8;
     const need = Math.max(projH / ((2 * tanH * availH) / H), openW / ((2 * tanH * (W / H) * availW) / W));
