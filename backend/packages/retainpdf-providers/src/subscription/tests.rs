@@ -345,6 +345,27 @@ async fn debug_output_never_shows_the_device_token() {
     assert!(shown.contains(&url) && !shown.contains(&stored_token(&root)));
 }
 
+fn set_routes(store: &Store) {
+    for (tier, protocol) in [("classic", "anthropic"), ("ocr", "glm_ocr")] {
+        store
+            .set_route(&Route {
+                tier: tier.into(),
+                protocol: protocol.into(),
+                base_url: "http://127.0.0.1:9".into(),
+                model: "test-model".into(),
+                key_env: "RELAY_TEST_UNUSED_KEY".into(),
+                per_page_tokens: 30_000,
+            })
+            .unwrap();
+    }
+}
+
+/// 开一单 10 页、归一个已经不在的任务（下一遍就按用量结，没用过全退）。
+fn open_order_of_a_gone_job(db: &Db, root: &Root) {
+    let order = open_subscription_order(db, &root.0, SubscriptionOrderMode::Classic, 10, "job").unwrap();
+    record_subscription_order(&root.0, &order, "job-gone", 1, SubscriptionSettleRule::Pages).unwrap();
+}
+
 /// 结算正在路上时换了令牌（本机解绑又激活）：旧令牌的 401 不能把这单忘掉，下一遍用新令牌结。
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_order_survives_the_token_changing_while_it_is_being_settled() {
@@ -367,23 +388,11 @@ async fn an_order_survives_the_token_changing_while_it_is_being_settled() {
         }))
     })
     .await;
-    for (tier, protocol) in [("classic", "anthropic"), ("ocr", "glm_ocr")] {
-        store
-            .set_route(&Route {
-                tier: tier.into(),
-                protocol: protocol.into(),
-                base_url: "http://127.0.0.1:9".into(),
-                model: "test-model".into(),
-                key_env: "RELAY_TEST_UNUSED_KEY".into(),
-                per_page_tokens: 30_000,
-            })
-            .unwrap();
-    }
+    set_routes(&store);
     activate_subscription(&root.0, Some(&url), activation(&invite)).await.unwrap();
-    let order = open_subscription_order(&root.0, SubscriptionOrderMode::Classic, 10, "job").unwrap();
-    record_subscription_order(&root.0, &order, "job-gone", 1, SubscriptionSettleRule::Pages).unwrap();
     let db = Db::new(root.0.join("db/jobs.db"), root.0.clone());
     db.init().unwrap();
+    open_order_of_a_gone_job(&db, &root);
     let credits_left = || store.me(&account, Utc::now()).unwrap().credits_left;
     assert_eq!(credits_left(), 390);
 
@@ -393,11 +402,65 @@ async fn an_order_survives_the_token_changing_while_it_is_being_settled() {
     // 任务不在了：按用量取消，没用过全退
     assert_eq!(settle_subscription_orders(&db, &root.0).await, 1);
     assert_eq!(credits_left(), 400);
+}
 
-    // 真被后台解绑了的还是忘掉（中转自己收）
-    let order = open_subscription_order(&root.0, SubscriptionOrderMode::Classic, 10, "job").unwrap();
-    record_subscription_order(&root.0, &order, "job-gone", 1, SubscriptionSettleRule::Pages).unwrap();
-    store.unbind_devices(&account, Utc::now()).unwrap();
+/// 任务刚跑完、还没结单时设备被解绑（后台解绑，或在本机解绑）：单留着、凭证先删，重新激活后接着结，不会在中转那边一直
+/// 开着占名额；中转不认的令牌不会每 20 秒再问一遍；过了 24 小时中转自己收了，记录才删。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_order_left_open_by_an_unbind_is_closed_after_activating_again() {
+    let root = temp_root("unbind");
+    let closes = Arc::new(AtomicUsize::new(0));
+    let counter = closes.clone();
+    let (url, store, invite, account) = relay_with(&root.0, |router| {
+        router.layer(from_fn(move |request: Request, next: Next| {
+            if request.uri().path().ends_with("/cancel") {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }
+            next.run(request)
+        }))
+    })
+    .await;
+    set_routes(&store);
+    let db = Db::new(root.0.join("db/jobs.db"), root.0.clone());
+    db.init().unwrap();
+    let credits_left = || store.me(&account, Utc::now()).unwrap().credits_left;
+    let records = || std::fs::read_dir(root.0.join("subscription/orders")).unwrap().map(|entry| entry.unwrap().path()).collect::<Vec<_>>();
+    let credentials = || crate::list_credentials(&root.0).unwrap().credentials.len();
+    activate_subscription(&root.0, Some(&url), activation(&invite)).await.unwrap();
+
+    for revoked_by_admin in [true, false] {
+        open_order_of_a_gone_job(&db, &root);
+        assert_eq!(credentials(), 2);
+        let token = stored_token(&root);
+        let asked = closes.load(Ordering::SeqCst);
+        if revoked_by_admin {
+            store.unbind_devices(&account, Utc::now()).unwrap();
+        } else {
+            deactivate_subscription(&root.0, Some(&url)).unwrap();
+        }
+        for _ in 0..3 {
+            assert_eq!(settle_subscription_orders(&db, &root.0).await, 0);
+        }
+        assert_eq!((credits_left(), records().len(), credentials()), (390, 1, 0));
+        assert_eq!(closes.load(Ordering::SeqCst) - asked, usize::from(revoked_by_admin), "不认的令牌只问一次");
+        assert!(!std::fs::read_to_string(&records()[0]).unwrap().contains(&token), "记录里没有令牌");
+
+        if revoked_by_admin {
+            deactivate_subscription(&root.0, Some(&url)).unwrap();
+        }
+        activate_subscription(&root.0, Some(&url), activation(&invite)).await.unwrap();
+        assert_eq!(settle_subscription_orders(&db, &root.0).await, 1);
+        assert_eq!((credits_left(), records().len()), (400, 0));
+    }
+
+    // 一直没再激活：过了 24 小时不留
+    open_order_of_a_gone_job(&db, &root);
+    deactivate_subscription(&root.0, Some(&url)).unwrap();
     assert_eq!(settle_subscription_orders(&db, &root.0).await, 0);
-    assert_eq!(std::fs::read_dir(root.0.join("subscription/orders")).unwrap().count(), 0);
+    let path = records().remove(0);
+    let mut record = read_json(&path);
+    record["opened_at"] = json!((Utc::now() - chrono::TimeDelta::hours(25)).to_rfc3339());
+    std::fs::write(&path, record.to_string()).unwrap();
+    settle_subscription_orders(&db, &root.0).await;
+    assert_eq!(records().len(), 0);
 }

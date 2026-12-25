@@ -321,6 +321,26 @@ async fn pages_without_reusable_ocr_need_no_ocr_settings_on_the_subscription() {
     assert_eq!(fx.credits_left(), 398);
 }
 
+/// 中转一个账号最多同时开 3 单。前面的任务已经跑完、只是还没轮到后台结单时，再提交会先结一遍再开，不会被拒；真有 3 个在跑才 409。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn finished_jobs_do_not_count_towards_the_three_open_orders() {
+    let fx = Fixture::new("slots").await;
+    fx.seed_upload("up-ten", 10);
+    let mut running = Vec::new();
+    for _ in 0..3 {
+        running.push(fx.submit(subscription_book("up-ten", "legacy")).await.expect("subscription job"));
+    }
+    let error = fx.submit(subscription_book("up-ten", "legacy")).await.unwrap_err();
+    assert_eq!(reason(&error), (409, Some("too_many_open_orders")));
+    assert_eq!((fx.credits_left(), fx.open_records()), (370, 3));
+
+    fx.finish(&running[0], JobStatusKind::Succeeded);
+    fx.finish(&running[1], JobStatusKind::Canceled);
+    fx.submit(subscription_book("up-ten", "legacy")).await.expect("a finished job frees its slot at once");
+    // 成功的扣 10、取消的没用过全退、在跑的两单各预扣 10
+    assert_eq!((fx.credits_left(), fx.open_records()), (370, 2));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn refused_subscription_jobs_leave_nothing_behind() {
     let fx = Fixture::new("refused").await;

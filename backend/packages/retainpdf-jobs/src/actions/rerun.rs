@@ -3,6 +3,7 @@ use crate::views::{ActionBlockReason, JobSubmissionView};
 use retainpdf_core::models::domain::{now_iso, JobSnapshot, JobStatusKind, WorkflowKind};
 use retainpdf_core::models::request::{CreateJobInput, JobSourceInput};
 use crate::actions::stage_plan::resume_plan;
+use crate::actions::streamed_ocr_artifacts::adopt_streamed_ocr_artifacts;
 use crate::actions::translation_request_recovery::load_translation_request_recovery;
 use crate::lifecycle::managed_credential_gc::cleanup_deleted_job_credentials;
 
@@ -24,7 +25,8 @@ impl<'a> JobsFacade<'a> {
         source_job_id: &str,
         overrides: &serde_json::Value,
     ) -> Result<JobSubmissionView, AppError> {
-        let source_job = load_job_or_404(self.command.db, source_job_id)?;
+        // 新任务运行时按 artifact_job_id 回库里读源任务的 OCR 结果：记录里缺的从 OCR 子任务补上并写回（在跑的不动）。
+        let source_job = adopt_streamed_ocr_artifacts(self.command.db, load_job_or_404(self.command.db, source_job_id)?)?;
         let plan = resume_plan(&source_job, self.command.control.data_root);
         // 在跑最先判：不管下面哪条路，都是「先取消」。
         if plan.reason_code == Some(ActionBlockReason::JobActive) {

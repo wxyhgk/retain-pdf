@@ -4,6 +4,9 @@
 //! 文档……）并回父任务，父任务的记录里就没有这些路径：「重试翻译」判成缺文件、灰着，新任务也找不到可复用的 OCR
 //! 结果（任务 20261103044311-4bdc13，6574 页，翻完 6.86 万条后失败）。runner 已经改了；以前留下的这些任务，在
 //! 看「能做哪些操作」和提交重试时从 OCR 子任务补回来。只补成功的子任务，父任务已经有规范化文档时不动。
+//!
+//! 2026-12-25 以前，翻译到一半被取消的任务也可能丢（worker 收尾比取消接口先落库时把规范化文档的记录清了），
+//! 「继续」同样走这里补。
 
 use retainpdf_api_base::error::AppError;
 use retainpdf_core::models::domain::{ocr_child_job_id, JobSnapshot, JobStatusKind, WorkflowKind};

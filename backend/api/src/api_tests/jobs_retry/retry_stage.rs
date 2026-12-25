@@ -976,6 +976,71 @@ async fn translation_retry_recovers_ocr_artifacts_from_the_streamed_ocr_child() 
     assert_eq!(retry_job.request_payload.source.artifact_job_id, parent_id);
 }
 
+/// 翻译到一半取消、记录里的规范化文档被清掉的任务（2026-12-25 以前会这样；OCR 子任务是成功的）：续跑计划判得出能从翻译接着做，
+/// 续跑时把 OCR 结果写回源任务。OCR 自己没做完的照旧不能续跑。
+#[tokio::test]
+async fn resume_recovers_ocr_artifacts_of_a_job_canceled_during_translation() {
+    let mut state = test_state("resume-canceled-translation");
+    hold_job_drivers(&mut state);
+    let app = build_app(state.clone());
+    let call = |method: &str, job_id: &str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(format!("/api/v1/jobs/{job_id}/actions/resume"))
+            .header("X-API-Key", "test-key")
+            .body(Body::empty())
+            .expect("resume request");
+        let app = app.clone();
+        async move {
+            let response = app.oneshot(request).await.expect("resume response");
+            (response.status(), read_json(response).await)
+        }
+    };
+    for (job_id, ocr_status) in [("job-canceled-late", JobStatusKind::Succeeded), ("job-canceled-in-ocr", JobStatusKind::Canceled)] {
+        let ocr_done = ocr_status == JobStatusKind::Succeeded;
+        let child_id = format!("{job_id}-ocr");
+        let document = format!("jobs/{job_id}/ocr/normalized/document.v1.json");
+        let mut parent = source_job_with_artifacts(
+            job_id,
+            JobArtifacts {
+                source_pdf: Some(format!("jobs/{job_id}/source/book.pdf")),
+                ocr_job_id: Some(child_id.clone()),
+                ..JobArtifacts::default()
+            },
+        );
+        parent.status = JobStatusKind::Canceled;
+        state.db.save_job(&parent).expect("save parent");
+        let mut child = source_job_with_artifacts(
+            &child_id,
+            JobArtifacts {
+                source_pdf: Some(format!("jobs/{job_id}/source/book.pdf")),
+                normalized_document_json: ocr_done.then(|| document.clone()),
+                ..JobArtifacts::default()
+            },
+        );
+        child.workflow = crate::models::WorkflowKind::Ocr;
+        child.status = ocr_status;
+        seed_ocr_checkpoint_files(&state, &child);
+        state.db.save_job(&child).expect("save ocr child");
+
+        let (_, plan) = call("GET", job_id).await;
+        assert_eq!(plan["data"]["can_resume"], ocr_done, "{plan}");
+        assert!(state.db.get_job(job_id).unwrap().artifacts.unwrap().normalized_document_json.is_none(), "只看不写");
+        let (status, resumed) = call("POST", job_id).await;
+        if ocr_done {
+            assert_eq!(plan["data"]["from_stage"], "translate");
+            assert_eq!(status, StatusCode::OK, "{resumed}");
+            let artifacts = state.db.get_job(job_id).unwrap().artifacts.unwrap();
+            assert_eq!(artifacts.normalized_document_json, Some(document));
+            let resumed = state.db.get_job(resumed["data"]["job_id"].as_str().unwrap()).unwrap();
+            assert_eq!(resumed.request_payload.source.artifact_job_id, job_id);
+        } else {
+            assert_eq!(plan["data"]["reason_code"], "artifacts_missing");
+            assert_eq!(status, StatusCode::CONFLICT, "{resumed}");
+        }
+    }
+}
+
 /// 前端换模型连接的做法（2026-11-19；key 存在前端本地）：重新翻译带内联 api_key 和新的地址、模型。
 /// 原任务的 credential_ref 被清掉，内联 key 导入成一条新的托管凭据；审校同理。不会拿旧凭据去请求新服务商。
 #[tokio::test]
