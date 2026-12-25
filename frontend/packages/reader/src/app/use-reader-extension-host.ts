@@ -15,6 +15,7 @@ import {
 } from "../extensions/registry.js";
 import type { ReaderApi } from "../extensions/types.js";
 import { marginLayer } from "../margin/MarginNotes.js";
+import { useRibbonLayer } from "../margin/PageRibbon.js";
 import type { ReaderReactController } from "../hooks/use-reader-react-controller.js";
 import type { ReaderTranslationVersions } from "../hooks/use-reader-version-compare.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
@@ -119,7 +120,11 @@ export function useReaderExtensionHost(
   const { contributionStore, contributions, reserveRight } = table;
   // 几个扩展的旁注合成一列画在页边，一起编号。
   const single = visiblePdfMode !== "compare";
-  const pageLayers = useMemo(() => [...collectPageLayers(contributions), ...marginLayer(contributions, single)], [contributions, single]);
+  const ribbon = useRibbonLayer(c.viewStateKey, single);
+  const pageLayers = useMemo(
+    () => [...collectPageLayers(contributions), ...marginLayer(contributions, single), ...(ribbon ? [ribbon] : [])],
+    [contributions, single, ribbon],
+  );
   // 对照时左栏换成的那一份（对比版本扩展给的）。
   const compareVersion = useMemo(() => pickComparedDocument(contributions), [contributions]);
   // 扩展给的文字层标记（交叉引用……）。

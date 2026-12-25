@@ -1,4 +1,4 @@
-// 阅读页的左栏：搜索、书签、待处理（2026-11-28 照原型 reader-prototype.html：目录挪去书页区左缘的 ReaderTocMinimap，
+// 阅读页的左栏：搜索、书签、待处理（2026-11-28 照原型 reader-prototype.html：目录挪去书页区左缘的 ReaderToc，
 // 左栏只管「找」——搜索在每块的原文和译文里找（shared/content/reader-find.ts），点一条按块跳过去）。
 //
 // 搜索词由阅读页持有（ReaderAppReactPdf）：防抖后的词同时给这里列命中、给书页文字层标出命中（PdfPageSlot）。

@@ -30,7 +30,7 @@ import { createRegionHoverStore } from "./shared/state/region-hover-store.js";
 import { ReaderBarTools } from "./components/react-pdf/ReaderBarTools.js";
 import { readerPanelWidth } from "./components/react-pdf/reader-dock-tabs.js";
 import { ReaderFinderToggles } from "./components/react-pdf/ReaderFinder.js";
-import { ReaderTocMinimap } from "./components/react-pdf/ReaderTocMinimap.js";
+import { ReaderToc } from "./components/react-pdf/ReaderToc.js";
 import { ReaderSideRail } from "./components/react-pdf/ReaderSideRail.js";
 import { ReaderSelectionLayer, selectionMenuItems } from "./components/react-pdf/ReaderSelectionLayer.js";
 import { useReaderIssueNav } from "./hooks/use-reader-issues.js";
@@ -415,13 +415,13 @@ export function ReaderAppReactPdf() {
           {/* 壳层（2026-11-28）：根节点里只有中间工作区一行（左栏、书页区、右边停靠栏），不再拿 --reader-stage-* 去算谁让谁。
               顶栏、底栏 11-28 下午起都不占行，浮在书页区的顶上、底下（ReaderWorkspaceTabs、ReaderZoomHud 画在 .reader-stage 里）。 */}
           <div className="reader-workspace">
-            {tocDocked ? <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={pinToc} /> : null}
+            {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={pinToc} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
             <div className="reader-stage">
               {/* 「书本」开着时照旧：顶上返回和页签两颗、右缘竖条、底下三颗胶囊；上下滚的书页只有底下一条线（ReaderLine）。 */}
               {book.on ? <ReaderWorkspaceTabs {...views} /> : null}
-              {/* 目录：书页区左缘一排短横线，移上去出目录卡（照原型 reader-prototype.html）；固定成一栏时画在上面工作区最左边。 */}
-              {tocDocked ? null : <ReaderTocMinimap bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} />}
+              {/* 目录：书页区左缘一排章节书签，底下那条线的「目录」叫出目录卡；固定成一栏时画在上面工作区最左边。 */}
+              {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={pinToc} called={tocCalled} onCalledChange={setTocCalled} tucked={book.on} />}
               {/* 右缘竖条：提问、Markdown、批注、下载（2026-11-28 从顶栏右边挪过来，悬浮不占栏）。 */}
               {book.on ? <ReaderSideRail active={assistantPanel} /> : null}
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}

@@ -4,7 +4,14 @@
 
 import type { ReaderRegion } from "../data/reader-regions.js";
 
-export type ReaderOutlineEntry = { itemId: string; level: number; page: number; text: string };
+export type ReaderOutlineEntry = {
+  itemId: string;
+  level: number;
+  page: number;
+  text: string;
+  /** 原文的标题（和 `text` 不一样时才有）：拿 PDF 书签上的外文标题对得上是哪一条。 */
+  original?: string;
+};
 
 export type ReaderSearchHit = {
   itemId: string;
@@ -60,7 +67,14 @@ export function readerOutline(regions: readonly ReaderRegion[]): ReaderOutlineEn
     if (!text || !Number.isFinite(page) || page < 1) continue;
     const last = entries[entries.length - 1];
     if (last && last.text === text && last.page === page) continue;
-    entries.push({ itemId: region.itemId, level: region.headingLevel && region.headingLevel > 1 ? 2 : 1, page, text });
+    const original = plainMath(oneLine(region.source.text));
+    entries.push({
+      itemId: region.itemId,
+      level: region.headingLevel && region.headingLevel > 1 ? 2 : 1,
+      page,
+      text,
+      ...(original && original !== text ? { original } : null),
+    });
   }
   return entries;
 }

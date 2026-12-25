@@ -1,6 +1,6 @@
 /* 左栏（ReaderFinder.tsx：搜索、书签、待改）：开关是底栏左边的「搜索」（2026-11-28 从顶栏左段挪下来）。2026-11-28 照原型 reader-prototype.html：
  * 屏够宽时是中间工作区横排里实占的一栏（248px，data-pinned）；窄屏浮在中间工作区左上角，点卡外、按 Esc 收起。
- * 目录挪去书页区左缘（toc-minimap.css），这里不再有目录树、「按 PDF 目录 / 按标题」切换和图钉。 */
+ * 目录挪去书页区左缘（toc.css），这里不再有目录树、「按 PDF 目录 / 按标题」切换和图钉。 */
 
 .reader-finder-toggles {
   display: flex;

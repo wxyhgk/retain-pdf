@@ -1,6 +1,6 @@
 // 左栏（搜索 / 书签 / 待改）：开着哪一页签、搜索词（防抖）、Cmd/Ctrl+F、点了跳（从 ReaderAppReactPdf 拆出，2026-11-27）。
 //
-// 2026-11-28 照原型 reader-prototype.html：目录挪去书页区左缘（ReaderTocMinimap），左栏只管「找」。
+// 2026-11-28 照原型 reader-prototype.html：目录挪去书页区左缘（ReaderToc），左栏只管「找」。
 // 打开阅读页时总是收着，点顶栏「搜索」或 ⌘F 才展开；屏够宽（>= 900px）时是中间工作区横排里实占的一栏，
 // 窄屏浮在书页上。以前（11-27）默认浮着、栏头图钉钉住才占一栏，原型里没有图钉，去掉了。上次看的哪一页签记在本机。
 import { useCallback, useEffect, useState } from "react";

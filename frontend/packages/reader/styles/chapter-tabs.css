@@ -1,0 +1,186 @@
+/* 书页区左缘的章节书签（ReaderChapterTabs.tsx，2026-12-25）：一章一张小签，贴着边；眼下这一章是墨色的，竖着写章名。 */
+.reader-chapter-tabs {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  max-height: calc(100% - 152px);
+  display: flex;
+  pointer-events: auto;
+  translate: 0 -50%;
+}
+
+.reader-chapter-column {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  /* 右边多接一点鼠标：小签和小条之间不断开。 */
+  padding-right: 8px;
+}
+
+.reader-chapter-tab {
+  display: flex;
+  flex: 0 1 28px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 26px;
+  min-width: 0;
+  min-height: 3px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-left: 0;
+  border-radius: 0;
+  background: var(--paper);
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+  font-size: var(--ui-text-xs, 11px);
+  line-height: 1;
+  cursor: pointer;
+  transition: width 140ms ease, color 100ms ease, border-color 100ms ease;
+}
+
+.reader-chapter-tab:hover {
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  color: var(--ink);
+}
+
+.reader-chapter-tab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.reader-chapter-tab:disabled {
+  cursor: default;
+}
+
+/* 章很多：挤的时候只压薄片，写着字的不压。 */
+.reader-chapter-column[data-dense="true"] {
+  gap: 2px;
+}
+
+.reader-chapter-column[data-dense="true"] .reader-chapter-tab:not([data-thin]) {
+  flex-shrink: 0;
+}
+
+.reader-chapter-tab[data-thin="true"] {
+  flex-basis: 8px;
+  width: 16px;
+  min-height: 2px;
+}
+
+.reader-chapter-tab[aria-current="true"] {
+  flex: 0 0 auto;
+  height: auto;
+  padding: 9px 0;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.reader-chapter-mark {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-chapter-name {
+  max-height: 132px;
+  overflow: hidden;
+  font-size: var(--ui-text-sm, 12px);
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* 书页挨着左缘：收成一条窄边，鼠标过来（或键盘到了）才伸出来，盖住一点书页的白边。 */
+.reader-chapter-tabs[data-tight="true"]:not(:hover, :focus-within) .reader-chapter-tab {
+  width: 6px;
+}
+
+.reader-chapter-tabs[data-tight="true"]:not(:hover, :focus-within) .reader-chapter-mark,
+.reader-chapter-tabs[data-tight="true"]:not(:hover, :focus-within) .reader-chapter-name {
+  visibility: hidden;
+}
+
+/* 停在一张上：旁边一张小条，全名和这一章的节。 */
+.reader-chapter-slip {
+  position: absolute;
+  left: 100%;
+  width: 264px;
+}
+
+.reader-chapter-slip-paper {
+  display: flex;
+  flex-direction: column;
+  max-height: min(440px, 64vh);
+  padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  background: var(--paper);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-color, var(--ink)) 9%, transparent);
+}
+
+.reader-chapter-slip-row {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.reader-chapter-slip-row[data-depth="1"] {
+  color: var(--ink);
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 600;
+}
+
+.reader-chapter-slip-row[data-depth="3"] {
+  padding-left: 24px;
+}
+
+.reader-chapter-slip-row:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+}
+
+.reader-chapter-slip-row[aria-current="location"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.reader-chapter-slip-page {
+  flex: none;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+/* 手机：不画，目录在底下那条线的「更多」里。 */
+@container reader-stage (max-width: 600px) {
+  .reader-chapter-tabs {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-chapter-tab {
+    transition: none;
+  }
+}

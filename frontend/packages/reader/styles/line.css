@@ -198,7 +198,7 @@
   margin-left: calc(-1 * clamp(10px, 1.7cqi, 24px));
 }
 
-/* —— 弹出来的都往上；「更多」盖在左缘的目录短横线（30）上 —— */
+/* —— 弹出来的都往上；「更多」盖在左缘的章节书签（30）上 —— */
 .reader-line:has(.reader-bar-more-panel) {
   z-index: 31;
 }
