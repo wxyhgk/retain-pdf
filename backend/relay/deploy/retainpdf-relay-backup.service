@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up the RetainPDF relay database
+
+[Service]
+Type=oneshot
+User=retainpdf-relay
+Group=retainpdf-relay
+UMask=0077
+StateDirectory=retainpdf-relay
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I /opt/retainpdf-relay/backup.py /var/lib/retainpdf-relay/relay.sqlite /var/lib/retainpdf-relay/backups
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
