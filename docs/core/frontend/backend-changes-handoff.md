@@ -115,6 +115,8 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 
 ## RetainPDF 订阅：订阅任务（feat/subscription-jobs）
 
+> 前端已接（2026-12-25，`feat/subscription-ui`），怎么接的见 [前端怎么接](../../ops/planning/translation-subscription/20261225-前端怎么接.md)。
+
 2026-12-04，只增不改，见 [RetainPDF 订阅](../../api/17-订阅/01-订阅账号.md#选订阅提交任务)。契约 `create-job.v1`（`library-documents.v1` 抄的那份同步改了）的
 `TranslationInput` 加了 `subscription`（布尔，默认 false），`OcrInput` 加了 `glm_api_url`（只有后端填，前端不用管）。
 
@@ -126,6 +128,8 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 | 剩余额度的显示 | 激活后显示一次 | 任务结束后（成功扣、失败按用量退，后端 20 秒内结）再查一次 `GET /api/v1/subscription` |
 
 ## RetainPDF 订阅：账号（feat/subscription-account）
+
+> 前端已接（2026-12-25，`feat/subscription-ui`），见上一节。
 
 2026-12-04，只增不改，见 [RetainPDF 订阅：账号](../../api/17-订阅/01-订阅账号.md)，方案
 [按页卖翻译的订阅](../../ops/planning/translation-subscription/README.md)（2026-12-04 用户定的客户端接入规则在 PR #288 的决定记录里）。

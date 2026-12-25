@@ -75,6 +75,7 @@ export function buildHomeServices({
       ocrDocument: library.libraryController.ocrDocument,
       // submitDocument 运行时由 controller 拼入，但 LibraryController 类型尚未暴露（见报告）。
       submitDocument: library.libraryController.submitDocument,
+      translatesWithAgent: library.libraryController.translatesWithAgent,
       getDocumentJobs: library.libraryController.getDocumentJobs,
       getDocumentByJobId: library.libraryController.getDocumentByJobId,
       getJobStageActions: library.libraryController.getJobStageActions,
@@ -102,6 +103,7 @@ export function buildHomeServices({
     credentials: {
       feature: mountedFeature(features, "browserCredentialsFeature"),
       view: credentials.credentialsView,
+      subscription: credentials.subscription,
     },
     settingsHub: {
       dialogStore: credentials.settingsHubDialogStore,

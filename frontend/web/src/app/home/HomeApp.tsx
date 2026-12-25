@@ -231,6 +231,7 @@ function CredentialsProviderSlot({ children }: { children: React.ReactNode }) {
       value={{
         feature: credentials?.feature,
         view: credentials?.view,
+        subscription: credentials?.subscription,
         credentialsStatePort,
       }}
     >

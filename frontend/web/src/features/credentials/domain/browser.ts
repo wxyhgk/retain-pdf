@@ -56,6 +56,8 @@ export interface CredentialsViewPort {
   dialogElements: () => CredentialDialogElements;
   setDeepSeekTopUpVisible: (visible?: boolean) => void;
   setTranslationProvider: (provider?: string) => void;
+  setSubscriptionSelected?: (selected?: boolean) => void;
+  subscriptionSelected?: () => boolean;
   setDeepSeekValidationMessage: (message?: string, tone?: string) => void;
   setDialogMode: (options?: {
     setupMode?: boolean;
@@ -159,6 +161,8 @@ export interface MountBrowserCredentialsFeatureOptions {
   dialogElementsPort: CredentialDialogElementsPort;
   deepSeekViewPort?: DeepSeekViewPort;
   setupModePort?: CredentialsSetupModePort;
+  /** 这台设备激活过「RetainPDF 订阅」。 */
+  subscriptionActivated?: () => boolean;
 }
 
 /**
@@ -201,6 +205,7 @@ export function mountBrowserCredentialsFeature({
   setupModePort = {
     currentSetupMode: () => Boolean(dialogDataset(viewPort.dialogElements()?.dialog)?.setupMode === "1"),
   },
+  subscriptionActivated,
 }: MountBrowserCredentialsFeatureOptions) {
   // state 是调用方传入的宿主态（unknown），这里按上传门禁需要的字段切片读取。
   const uploadState = uploadStatePort || createCredentialUploadReadinessPort(state as UploadReadinessSource);
@@ -247,6 +252,7 @@ export function mountBrowserCredentialsFeature({
     dialogElementsPort,
     syncBrowserDialogFromCredentialState: dialogFlow.syncBrowserDialogFromCredentialState,
     runtimeEnv,
+    subscriptionActivated,
   });
 
   const validation = createCredentialValidationFlow({

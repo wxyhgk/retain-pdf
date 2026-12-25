@@ -66,6 +66,10 @@ export interface MountWorkflowFeatureOptions {
   apiPrefix: string;
   setText?: (id: string, value?: string) => void;
   isOcrOnly?: () => boolean;
+  /** 设置里选的是「RetainPDF 订阅」（组合根接 isSubscriptionSelected）。 */
+  usesSubscription?: () => boolean;
+  /** 订阅这一期还剩多少页额度；不知道是 null。 */
+  subscriptionCreditsLeft?: () => number | null;
 }
 
 export function mountWorkflowFeature({
@@ -97,6 +101,8 @@ export function mountWorkflowFeature({
   apiPrefix,
   setText,
   isOcrOnly,
+  usesSubscription,
+  subscriptionCreditsLeft,
 }: MountWorkflowFeatureOptions) {
   const defaults = resolveWorkflowDefaults(constants);
 
@@ -146,6 +152,9 @@ export function mountWorkflowFeature({
     hasBrowserCredentials,
     updateCredentialGatePort,
     loadGlossaryOptions,
+    usesSubscription,
+    subscriptionCreditsLeft,
+    usesAgentTranslation: () => readSubmitValues?.()?.preferences?.translationQuality === "refined",
   });
 
   const dialog = createDeveloperDialogController({
@@ -180,6 +189,7 @@ export function mountWorkflowFeature({
     readSubmitValues,
     uploadTranslationOverride: viewPort.uploadTranslationOverride,
     uploadOcrProvider: viewPort.uploadOcrProvider,
+    usesSubscription,
   });
 
   return {

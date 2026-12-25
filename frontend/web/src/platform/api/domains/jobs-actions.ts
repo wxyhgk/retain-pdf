@@ -11,6 +11,7 @@ import {
   retryJobStage as _canonRetryJobStage,
 } from "@retainpdf/api/jobs-actions";
 import { mockable } from "./_mockable.js";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
 import { createTranslationSecretInjector } from "../translation-secret.js";
 
 export type {
@@ -78,7 +79,9 @@ async function retryJobStageWithCurrentKey(
   payload: Record<string, unknown> = {},
 ) {
   try {
-    return await _canonRetryJobStage(jobId, apiPrefix, stage, await injectTranslationSecret(jobId, apiPrefix, payload));
+    // 只重新渲染不调模型：选了订阅也不用带什么，更不能让它看起来像要另开一单。
+    const body = stage === "render" && isSubscriptionSelected() ? payload : await injectTranslationSecret(jobId, apiPrefix, payload);
+    return await _canonRetryJobStage(jobId, apiPrefix, stage, body);
   } catch (error) {
     const activeJobId = derivedActiveJobId(error);
     if (activeJobId) return alreadyActiveReceipt(jobId, activeJobId, payload || {});

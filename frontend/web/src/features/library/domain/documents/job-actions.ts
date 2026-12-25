@@ -126,6 +126,9 @@ export function createDocumentJobActions({
       : {};
     const baseTranslation: Record<string, unknown> = { ...(currentTranslation || {}) };
     if (`${requestedTranslation.api_key || ""}`.trim()) delete baseTranslation.credential_ref;
+    // 走不走「RetainPDF 订阅」要写明：后端把 overrides 按字段并进原任务的设置，原任务走的是订阅、这次用自己的
+    // Key，不写 false 就还是走订阅、照样扣页额度。选了某条自己的连接，就算设置里是订阅也用自己的。
+    baseTranslation.subscription = baseTranslation.subscription === true && !`${requestedTranslation.api_key || ""}`.trim();
     const stageOverrides = currentTranslation
       ? {
           ...requestedOverrides,

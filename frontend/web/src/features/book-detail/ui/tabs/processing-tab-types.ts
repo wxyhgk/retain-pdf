@@ -64,6 +64,8 @@ export type BookDetailTranslationWorkflowProps = {
   stageActionPending?: JobRetryStage | "";
   stageActionError?: string;
   ocrReuse?: { jobId: string } | null;
+  /** 什么都不选时用不用翻译 agent（照上次添加书选的那种）：算页额度用，agent 1 页扣 3 个。 */
+  agentByDefault?: boolean;
   onRangeOnChange: (value: boolean) => void;
   onPageSpecChange: (value: string) => void;
   onTranslate: () => void;

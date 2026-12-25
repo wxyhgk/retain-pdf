@@ -173,6 +173,8 @@ export type OcrDocumentPayload = {
     page_ranges?: string;
     [key: string]: unknown;
   };
+  /** 只做 OCR 也走「RetainPDF 订阅」时带 { subscription: true }；平时没有这一段。 */
+  translation?: { subscription?: boolean };
   [key: string]: unknown;
 };
 

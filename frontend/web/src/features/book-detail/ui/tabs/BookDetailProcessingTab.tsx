@@ -36,6 +36,7 @@ import { ProcessingHeadTools } from "../panels/processing/ProcessingHeadTools.js
 import { stationActionsOf } from "./processing-station-actions.jsx";
 import { useJobTimeline } from "../use-job-timeline.js";
 import { useStreamProgress } from "../use-stream-progress.js";
+import { useSubscriptionSelected } from "@/ui/hooks/use-subscription-selected.js";
 import { EditorialLivePanel, useEditorialLive } from "@/features/editorial-room/index.js";
 
 // resultActionsSlot：结果操作行（下载 / 对照阅读）由调用方注入。本组件保持纯展示——只读传入的
@@ -61,6 +62,7 @@ export function BookDetailProcessingTab({ ocr, translation, loading = false, err
         ? "失败"
         : "未执行";
   const facts = processingFacts(coverage);
+  const subscribed = useSubscriptionSelected();
   // 有任务在跑时，流水线每站只写「现在」的事：当前站写后端的实时说明（stage_detail），
   // 其它站不写 —— 覆盖接口给的是上一次跑完的结果，跑新任务时摆出来会让人以为是这次的。
   // OCR 和翻译并行时（GLM-OCR，翻译跟着 OCR 一片片翻）两站同时在跑，各写各的。
@@ -177,7 +179,14 @@ export function BookDetailProcessingTab({ ocr, translation, loading = false, err
   });
   // 「重新处理」清单：重新翻译那一行要知道这本书现在用的是哪个模型（HUD 上那个），「沿用原来的」后面写出来。
   const stationActions = stationMode
-    ? stationActionsOf({ ocr, translation, translationStopped, currentModel: hud.model?.name || "" })
+    ? stationActionsOf({
+      ocr,
+      translation,
+      translationStopped,
+      currentModel: hud.model?.name || "",
+      currentAgent: Boolean(hud.model?.agent),
+      subscribed,
+    })
     : {};
 
   // 细节区：错误、编辑部、活动，按要紧程度排；只摆有内容的。错误按段标 data-processing-region（ocr / translation）。

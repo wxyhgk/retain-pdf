@@ -349,7 +349,7 @@ export function BookDetailDialog({ extraTabs = [] }: BookDetailDialogProps = {})
                     translationSucceeded,
                     canTranslate,
                     readerAvailable,
-                    documentJobIds,
+                    documentJobIds, agentByDefault: Boolean(actions?.translatesWithAgent?.()),
                     onOpenLiveReader: openPinnedJob,
                   })}
                 />

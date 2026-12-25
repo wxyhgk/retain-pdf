@@ -68,6 +68,7 @@ import { createBridge } from "./composition/create-bridge.js";
 import { createWorkflowAndUpload } from "./composition/create-workflow-upload.js";
 import { createCredentials } from "./composition/create-credentials.js";
 import { hasDesktopCredentials } from "@/features/credentials/domain.js";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
 import { createGlossariesAndAppUpdate } from "./composition/create-glossaries-app-update.js";
 import { createStatusDomain } from "./composition/create-status-domain.js";
 import { createLibraryDomain } from "./composition/create-library-domain.js";
@@ -172,6 +173,9 @@ export function createHomeComposition({
     statusDetail: statusDetailHolder,
   });
 
+  // 上传窗口要写「还剩几页额度」，订阅的账号在后面的 createCredentials 里才建：先留个位置。
+  const subscriptionHolder: { creditsLeft: () => number | null } = { creditsLeft: () => null };
+
   // —— 各域（返回 bag，显式挂到 features） ——
   Object.assign(features, createWorkflowAndUpload({
     features,
@@ -184,6 +188,7 @@ export function createHomeComposition({
     setText: bridge.setText,
     fetchGlossaries,
     submitUploadRequest,
+    subscriptionCreditsLeft: () => subscriptionHolder.creditsLeft(),
   }));
 
   const credentials = createCredentials({
@@ -200,6 +205,7 @@ export function createHomeComposition({
     saveDesktopConfigOverride,
   });
   features.browserCredentialsFeature = credentials.browserCredentialsFeature;
+  subscriptionHolder.creditsLeft = credentials.subscription.creditsLeft;
 
   const glossaries = createGlossariesAndAppUpdate({
     features,
@@ -239,7 +245,7 @@ export function createHomeComposition({
     statusCardPresenter: status.statusCardPresenter,
     libraryEventPort: library.libraryEventPort,
     settingsHubDialogStore: credentials.settingsHubDialogStore,
-    desktopCredentialsReady: () => hasDesktopCredentials(credentialsStatePort.getCredentials()),
+    desktopCredentialsReady: () => isSubscriptionSelected() || hasDesktopCredentials(credentialsStatePort.getCredentials()),
   });
   features.appActionsFeature = appActionsFeature;
 
@@ -283,7 +289,10 @@ export function createHomeComposition({
     bridge,
     features,
     initialize: lifecycle.initialize,
-    dispose: lifecycle.dispose,
+    dispose: () => {
+      credentials.subscription.dispose();
+      lifecycle.dispose();
+    },
     ports: {
       credentialsStatePort,
       dialogStatePort,

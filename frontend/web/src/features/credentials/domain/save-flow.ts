@@ -38,6 +38,8 @@ type SaveFlowViewPort = {
   setDeepSeekValidationMessage: (message?: string, tone?: string) => void;
   setDialogStatus: (message?: string, tone?: string) => void;
   closeDialog: () => void;
+  /** 「API 服务」里现在选的是「RetainPDF 订阅」。测试里的假视图可以不给。 */
+  subscriptionSelected?: () => boolean;
 };
 
 type CredentialAccess = {
@@ -69,6 +71,7 @@ export function createBrowserCredentialSaveFlow({
   dialogElementsPort,
   syncBrowserDialogFromCredentialState,
   runtimeEnv,
+  subscriptionActivated = () => false,
   now = () => new Date(),
 }: {
   viewPort: SaveFlowViewPort;
@@ -91,12 +94,51 @@ export function createBrowserCredentialSaveFlow({
   dialogElementsPort: { elements: () => CredentialDialogElementsLike };
   syncBrowserDialogFromCredentialState: () => void;
   runtimeEnv: { isDesktopMode: () => boolean };
+  /** 这台设备激活过订阅（没激活不让存成走订阅）。 */
+  subscriptionActivated?: () => boolean;
   /** 注入时钟，保持本模块可预测；UI 用它区分"这次刚存"与"上次的残留"。 */
   now?: () => Date;
 }) {
   let credentialSaveInFlight = false;
 
+  function finishSave() {
+    // 写回可见输入，避免保存后输入框仍显示空
+    syncBrowserDialogFromCredentialState();
+    onCredentialStateChange?.();
+    notifyCredentialsChanged();
+    // 带上时刻：否则连续保存的状态是"已保存"→"已保存"，屏幕零变化，
+    // 用户无法判断这次到底存没存，只能反复点。时刻也让 UI 能识别出
+    // "这是一次新的保存"，从而重新播放成功反馈。
+    viewPort.setDialogStatus(`已保存 ${formatClockTime(now())}`, "valid");
+    // 首次配置弹窗保存后关闭；设置中心内嵌时保持打开以便继续改任务选项
+    if (setupModePort.currentSetupMode()) {
+      viewPort.closeDialog();
+    }
+  }
+
+  /** 选了订阅：只记下「走订阅」，自己的 Key、地址、模型都不动，也不要求填。 */
+  async function performSubscriptionSave() {
+    if (!subscriptionActivated()) {
+      viewPort.setDialogStatus("先填邀请码激活订阅", "error");
+      return;
+    }
+    try {
+      await saveTaskOptions?.({ useSubscription: true });
+      if (runtimeEnv.isDesktopMode() && saveDesktopConfig && setupModePort.currentSetupMode()) {
+        await saveDesktopConfig({ ...access.readCurrentCredentials(), markConfigured: true });
+      }
+    } catch (error) {
+      viewPort.setDialogStatus((error as { message?: string })?.message || String(error), "error");
+      return;
+    }
+    finishSave();
+  }
+
   async function performSave() {
+    if (viewPort.subscriptionSelected?.()) {
+      await performSubscriptionSave();
+      return;
+    }
     const definition = getOcrProviderDefinition(access.currentOcrProvider());
     const existing = access.readCurrentCredentials();
     translation.captureCurrent();
@@ -164,6 +206,8 @@ export function createBrowserCredentialSaveFlow({
       }),
       translationProvider: translation.getCurrentProvider(),
       translationProfiles: translation.persistable(),
+      // 存的是自己的 Key：换下订阅（桌面版按字段合并，要写明 false）。
+      useSubscription: false,
     };
 
     // 保存只做落盘；联网校验留给「检测」按钮。
@@ -222,18 +266,7 @@ export function createBrowserCredentialSaveFlow({
       viewPort.setDeepSeekValidationMessage(message, "error");
       return;
     }
-    // 写回可见输入，避免保存后输入框仍显示空
-    syncBrowserDialogFromCredentialState();
-    onCredentialStateChange?.();
-    notifyCredentialsChanged();
-    // 带上时刻：否则连续保存的状态是"已保存"→"已保存"，屏幕零变化，
-    // 用户无法判断这次到底存没存，只能反复点。时刻也让 UI 能识别出
-    // "这是一次新的保存"，从而重新播放成功反馈。
-    viewPort.setDialogStatus(`已保存 ${formatClockTime(now())}`, "valid");
-    // 首次配置弹窗保存后关闭；设置中心内嵌时保持打开以便继续改任务选项
-    if (setupModePort.currentSetupMode()) {
-      viewPort.closeDialog();
-    }
+    finishSave();
   }
 
   async function handleSave() {

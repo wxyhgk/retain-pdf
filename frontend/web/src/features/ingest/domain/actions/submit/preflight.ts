@@ -14,6 +14,7 @@
 // 不在屏上。改为经 notify 端口报出（composition 接的是 toast）。
 
 import { getApiAuthMode } from "@retainpdf/api/http";
+import { isSubscriptionSelected } from "@/platform/config/subscription.js";
 import { ensureDeepSeekBudgetReady, needsDeepSeekBudgetCheck } from "./budget.js";
 import { ensureOcrCredentialsForSubmit } from "./credentials.js";
 import { translationProbeInputOf, type ProbeTranslationKey } from "./translation-probe.js";
@@ -59,7 +60,8 @@ export function startSubmitPreflight({
 }: SubmitPreflightOptions = {}): Promise<void> {
   // 多用户模式下模型和 OCR 用平台的（服务器上配），本机的 DeepSeek 余额、OCR Token 跟这次提交无关，
   // 查了只会弹出「OCR 凭据未配置」之类的误导提示。
-  if (getApiAuthMode() === "multi") return Promise.resolve();
+  // 走「RetainPDF 订阅」也一样：不用自己的 Key，激活没有、额度够不够由后端开单时说。
+  if (getApiAuthMode() === "multi" || isSubscriptionSelected()) return Promise.resolve();
   const warn = (message: string) => {
     const text = `${message || ""}`.trim();
     // "-" 是 error-box 的清空约定，不是给人看的内容。

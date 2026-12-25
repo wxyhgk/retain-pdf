@@ -223,19 +223,53 @@ export function isRestoreInProgressError(error: unknown): boolean {
 }
 
 /**
- * 提交被拒但不是故障：页数额度不够、磁盘空间不够、排队的任务满了、正在恢复备份。message 是能照着做的中文，
+ * 走「RetainPDF 订阅」的任务开不了单（error.details.reason），后端的 message 是英文，这里给能照着做的中文。
+ * 见 docs/api/17-订阅/01-订阅账号.md。连不上、没激活、额度不够时都没有建任务，也没有扣页额度。
+ */
+export const SUBSCRIPTION_REFUSED_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
+  subscription_not_activated: "先在设置里激活订阅。",
+  device_revoked: "这台设备已被解绑，请到设置里重新激活订阅。",
+  too_many_open_orders: "订阅同时最多跑 3 个任务，等前面的跑完再交。",
+  insufficient_credits: "本月页额度不够。",
+  no_subscription: "订阅已到期。",
+  subscription_pages_unknown: "数不出这本书有几页，订阅没法按页扣；请重新上传 PDF 再试。",
+  subscription_unavailable: "这个版本没有接上订阅服务，请在设置里换成自己的 API。",
+  relay_not_configured: "订阅服务那边还没准备好，请稍后再试。",
+  relay_unreachable: "连不上订阅服务，请检查网络后再试。",
+  relay_error: "订阅服务出错了，请稍后再试。",
+});
+
+/** 错误响应是「订阅开不了单」就做成一句中文的错误（带 status、reason），不是就返回 null。 */
+export function subscriptionRefusedErrorFromPayload(status: number, payload: unknown, url?: string): HttpError | null {
+  const p = (isObject(payload) ? payload : {}) as Record<string, any>;
+  const reason = p.error?.details?.reason;
+  if (typeof reason !== "string" || !Object.hasOwn(SUBSCRIPTION_REFUSED_MESSAGES, reason)) return null;
+  const error = attachErrorDetails(new Error(SUBSCRIPTION_REFUSED_MESSAGES[reason]) as HttpError, payload);
+  error.name = "SubscriptionRefusedError";
+  error.status = status;
+  if (url) error.url = url;
+  return error;
+}
+
+export function isSubscriptionRefusedError(error: unknown): boolean {
+  return !!error && typeof error === "object" && (error as HttpError).name === "SubscriptionRefusedError";
+}
+
+/**
+ * 提交被拒但不是故障：页数额度不够、磁盘空间不够、排队的任务满了、正在恢复备份、订阅开不了单。message 是能照着做的中文，
  * 界面原样显示，不加「提交失败: 状态码」前缀，也不给诊断。都不是就返回 null。
  */
 export function refusedSubmissionError(status: number, payload: unknown, url?: string): HttpError | null {
   return pageQuotaErrorFromPayload(status, payload, url)
     ?? insufficientStorageErrorFromPayload(status, payload, url)
     ?? queueFullErrorFromPayload(status, payload, url)
-    ?? restoreInProgressErrorFromPayload(status, payload, url);
+    ?? restoreInProgressErrorFromPayload(status, payload, url)
+    ?? subscriptionRefusedErrorFromPayload(status, payload, url);
 }
 
 export function isRefusedSubmission(error: unknown): boolean {
   return isPageQuotaError(error) || isInsufficientStorageError(error) || isQueueFullError(error)
-    || isRestoreInProgressError(error);
+    || isRestoreInProgressError(error) || isSubscriptionRefusedError(error);
 }
 
 export interface SubmitJsonOptions {

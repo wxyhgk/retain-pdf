@@ -35,6 +35,8 @@ export type ProcessingTabPropsInput = {
   canTranslate: boolean;
   readerAvailable: boolean;
   documentJobIds: string[];
+  /** 什么都不选时用不用翻译 agent。 */
+  agentByDefault?: boolean;
   onOpenLiveReader: (jobId: string) => void;
 };
 
@@ -56,6 +58,7 @@ export function buildProcessingTabProps({
   canTranslate,
   readerAvailable,
   documentJobIds,
+  agentByDefault = false,
   onOpenLiveReader,
 }: ProcessingTabPropsInput): { ocr: BookDetailOcrPanelProps; translation: BookDetailTranslationPanelProps } {
   const latestTranslation = documentJobs.latestTranslation;
@@ -116,6 +119,7 @@ export function buildProcessingTabProps({
         await translateState.handleTranslate();
       },
       documentJobIds,
+      agentByDefault,
       onOpenLiveReader,
       onRetryStage: stageActionState.retry,
       resume: resumeState,

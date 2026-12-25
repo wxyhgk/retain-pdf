@@ -74,6 +74,10 @@
       "types": "./dist/sync.d.ts",
       "import": "./dist/sync.js"
     },
+    "./subscription": {
+      "types": "./dist/subscription.d.ts",
+      "import": "./dist/subscription.js"
+    },
     "./providers": {
       "types": "./dist/providers.d.ts",
       "import": "./dist/providers.js"

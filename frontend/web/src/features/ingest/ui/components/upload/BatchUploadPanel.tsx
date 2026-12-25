@@ -17,6 +17,8 @@ type BatchUploadPanelProps = {
   optionsSlot: ReactNode;
   /** 选了 Agent 翻译：主按钮写「Agent 翻译（N 本）」。 */
   agent?: boolean;
+  /** 走「RetainPDF 订阅」时这几本一共要扣多少页额度；不走订阅是空串。 */
+  costNote?: string;
 };
 
 function statusText(item: BatchItem): string {
@@ -54,6 +56,7 @@ export function BatchUploadPanel({
   onReset,
   optionsSlot,
   agent = false,
+  costNote = "",
 }: BatchUploadPanelProps) {
   const summary = summarizeBatch(batch);
   const busy = batch.submitting;
@@ -97,6 +100,7 @@ export function BatchUploadPanel({
       <p className="batch-upload-hint">
         每本都整本处理，用同一套选项。传上的书已经在书库里了，点「仅收藏」就先不处理。
       </p>
+      {costNote ? <p className="batch-upload-hint" data-batch-cost>{costNote}</p> : null}
 
       <div className="upload-action-group">
         <button

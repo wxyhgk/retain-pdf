@@ -83,6 +83,14 @@
   line-height: 1.55;
 }
 
+/* 「翻译整本」旁边：走订阅时要扣几页额度。 */
+.book-detail-processing-cost {
+  color: var(--muted);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .book-detail-processing-note {
   color: var(--muted);
 }

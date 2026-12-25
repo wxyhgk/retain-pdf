@@ -19,6 +19,7 @@ export * from "./domains/providers.js";
 export * from "./domains/glossaries.js";
 export * from "./domains/backups.js";
 export * from "./domains/sync.js";
+export * from "./domains/subscription.js";
 export * from "./domains/translation-debug.js";
 export * from "./domains/usage.js";
 export * from "./domains/quality.js";

@@ -49,6 +49,7 @@ import type {
   HomeCredentials,
   HomeGlossaries,
   HomeSettingsHub,
+  SubscriptionController,
 } from "./credentials.js";
 import type {
   CollectionsReloadSignal,
@@ -175,6 +176,7 @@ export type HomeServicesDomains = {
   credentials: {
     browserCredentialsFeature: BrowserCredentialsFeature;
     credentialsView: CredentialsViewBag;
+    subscription: SubscriptionController;
     settingsHubDialogStore: DialogStore<SettingsHubDialogPayload>;
   };
   glossaries: {

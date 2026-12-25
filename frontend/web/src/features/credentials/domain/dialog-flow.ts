@@ -5,6 +5,7 @@
 // 不直接触碰 DOM。
 
 import { getOcrProviderDefinition, normalizeOcrProvider } from "@/platform/config/providers.js";
+import { SUBSCRIPTION_PROVIDER_ID, subscriptionSelectedIn } from "@/platform/config/subscription.js";
 import { syncCredentialDialogFields } from "./dialog-sync.js";
 import { ocrTokenFromCredentials } from "./state-selectors.js";
 import type { ProviderChangeEvent, UpdateCredentialGateViewOptions } from "./view-contracts.js";
@@ -43,6 +44,8 @@ type DialogFlowViewPort = {
   setHiddenOcrProvider: (providerId?: string) => void;
   setOcrValidationMessage: (message?: string, tone?: string, providerId?: string) => void;
   setTranslationProvider: (provider?: string) => void;
+  /** 测试里的假视图可以不给。 */
+  setSubscriptionSelected?: (selected?: boolean) => void;
   syncOcrProviderControls: (providerId?: string) => void;
   updateCredentialGate: (options?: UpdateCredentialGateViewOptions) => boolean | void;
 };
@@ -139,6 +142,7 @@ export function createCredentialDialogFlow({
       elementsPort: dialogElementsPort,
     });
     viewPort.setTranslationProvider?.(translation.getCurrentProvider());
+    viewPort.setSubscriptionSelected?.(subscriptionSelectedIn(taskOptions));
     syncOcrCredentialFeedback();
     viewPort.setDeepSeekValidationMessage("", "");
     if (profile.apiKey) {
@@ -212,6 +216,13 @@ export function createCredentialDialogFlow({
   }
 
   function handleTranslationProviderChange(providerId: string) {
+    // 选订阅只是藏起自己那家的输入框，填过的都留着；换回来原样还在。
+    const subscription = providerId === SUBSCRIPTION_PROVIDER_ID;
+    viewPort.setSubscriptionSelected?.(subscription);
+    if (subscription) {
+      viewPort.setDialogStatus("", "");
+      return;
+    }
     translation.captureCurrent?.();
     translation.applyProfile(`${providerId || "custom"}`);
     viewPort.setDeepSeekValidationMessage("", "");

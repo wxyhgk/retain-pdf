@@ -51,6 +51,8 @@ export type CredentialsViewState = {
   deepSeek: CredentialsMessage;
   deepSeekTopUpVisible: boolean;
   translationProvider: string;
+  /** 「API 服务」里现在选的是「RetainPDF 订阅」（还没保存也算）。translationProvider 照旧记着自己的那家。 */
+  subscriptionSelected: boolean;
   dialogStatus: CredentialsMessage;
   /** 只读态,供 UploadTile 订阅决定上传瓦片锁定/credential-gate 可见性 */
   credentialGate: CredentialGateState;
@@ -69,6 +71,7 @@ export type CredentialsViewActions = {
   ): CredentialsViewState;
   setDeepSeekTopUpVisible(state: CredentialsViewState, visible?: boolean): CredentialsViewState;
   setTranslationProvider(state: CredentialsViewState, provider?: string): CredentialsViewState;
+  setSubscriptionSelected(state: CredentialsViewState, selected?: boolean): CredentialsViewState;
   setDialogStatus(
     state: CredentialsViewState,
     payload?: { message?: string; tone?: string },
@@ -100,6 +103,7 @@ export function createCredentialsViewFeature({
       deepSeek: { message: "", tone: "" },
       deepSeekTopUpVisible: false,
       translationProvider: "deepseek",
+      subscriptionSelected: false,
       dialogStatus: { message: "", tone: "" },
       // 只读态,供 UploadTile 订阅决定上传瓦片锁定/credential-gate 可见性
       // (蓝图 §2.2「upload 按钮锁定态移交 3a」——本域只写这份快照,不直接
@@ -136,6 +140,9 @@ export function createCredentialsViewFeature({
       },
       setTranslationProvider(currentState, provider = "custom") {
         return { ...currentState, translationProvider: `${provider || "custom"}` };
+      },
+      setSubscriptionSelected(currentState, selected = false) {
+        return { ...currentState, subscriptionSelected: Boolean(selected) };
       },
       setDialogStatus(currentState, { message = "", tone = "" } = {}) {
         return { ...currentState, dialogStatus: { message, tone } };
@@ -215,6 +222,8 @@ export function createCredentialsViewFeature({
     dialogElements: () => ({ dialog: true, ...elements() }),
     setDeepSeekTopUpVisible: (visible = false) => store.actions.setDeepSeekTopUpVisible(visible),
     setTranslationProvider: (provider = "custom") => store.actions.setTranslationProvider(provider),
+    setSubscriptionSelected: (selected = false) => store.actions.setSubscriptionSelected(selected),
+    subscriptionSelected: () => store.getSnapshot().subscriptionSelected,
     setDeepSeekValidationMessage: (message = "", tone = "") => store.actions.setDeepSeek({ message, tone }),
     setDialogMode: ({
       setupMode = false,

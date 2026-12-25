@@ -14,7 +14,7 @@ import {
   workflowUsesRenderStage as resolveWorkflowUsesRenderStage,
 } from "./rules.js";
 import { resolveSubmitControlState } from "./submit-controls.js";
-import { resolveTranslationBudgetState } from "./budget.js";
+import { resolveSubscriptionBudgetState, resolveTranslationBudgetState } from "./budget.js";
 import type { WorkflowViewPortLike } from "./contracts.js";
 import type { WorkflowDeveloperConfig } from "./payload.js";
 import type { WorkflowConfigPortLike } from "./contracts.js";
@@ -48,6 +48,12 @@ export interface CreateWorkflowModeControllerOptions {
   hasBrowserCredentials?: () => boolean;
   updateCredentialGatePort?: (options: CredentialGateRequest) => void;
   loadGlossaryOptions: () => void;
+  /** 设置里选的是「RetainPDF 订阅」。 */
+  usesSubscription?: () => boolean;
+  /** 订阅这一期还剩多少页额度；不知道是 null。 */
+  subscriptionCreditsLeft?: () => number | null;
+  /** 这次翻译用不用 Agent（扣三倍）。 */
+  usesAgentTranslation?: () => boolean;
 }
 
 export function createWorkflowModeController({
@@ -68,6 +74,9 @@ export function createWorkflowModeController({
   hasBrowserCredentials,
   updateCredentialGatePort,
   loadGlossaryOptions,
+  usesSubscription = () => false,
+  subscriptionCreditsLeft = () => null,
+  usesAgentTranslation = () => false,
 }: CreateWorkflowModeControllerOptions) {
   const { WORKFLOW_BOOK, WORKFLOW_TRANSLATE, WORKFLOW_RENDER } = constants;
   const WORKFLOW_OCR = (constants as { WORKFLOW_OCR?: string }).WORKFLOW_OCR || "ocr";
@@ -124,6 +133,16 @@ export function createWorkflowModeController({
   const credentialsReady = () => multiUser() || Boolean(hasBrowserCredentials?.());
 
   function currentBudgetState(workflow = currentWorkflow()) {
+    if (usesSubscription() && !multiUser()) {
+      const upload = getUploadState();
+      const paid = isOcrOnlyMode() || workflowUsesTranslation(workflow);
+      return resolveSubscriptionBudgetState({
+        pageRanges: currentPageRanges(),
+        uploadedPageCount: paid && upload.uploadId ? upload.uploadedPageCount : 0,
+        mode: isOcrOnlyMode() ? "ocr" : usesAgentTranslation() ? "agent" : "standard",
+        creditsLeft: subscriptionCreditsLeft(),
+      });
+    }
     if (isOcrOnlyMode() || multiUser()) {
       return { visible: false, blocking: false, tone: "", message: "", topUpUrl: "" };
     }
@@ -163,8 +182,8 @@ export function createWorkflowModeController({
       workflowNeedsCredentials,
       workflowSubmitLabel,
     });
-    // OCR-only 隐藏翻译预算提示
-    if (isOcrOnlyMode()) {
+    // OCR-only 隐藏翻译预算提示；走订阅时 OCR 也扣页额度，照样写。
+    if (isOcrOnlyMode() && !usesSubscription()) {
       viewPort.renderBudgetNote({ visible: false, blocking: false, message: "", tone: "", topUpUrl: "" });
     } else {
       viewPort.renderBudgetNote(budget);

@@ -13,12 +13,14 @@ import { toast } from "sonner";
 import { Button, Input } from "@retainpdf/ui";
 import { useStoreSnapshot } from "@/ui/hooks/use-store.js";
 import { BrandLogo } from "@/ui/icons/BrandLogo.jsx";
-import { modelLogoFor, vendorLogoForBaseUrl, type BrandLogo as BrandLogoEntry } from "@/platform/config/brand-logos.js";
+import { modelLogoFor, RETAINPDF_LOGO, VENDOR_LOGOS, vendorLogoForBaseUrl, type BrandLogo as BrandLogoEntry } from "@/platform/config/brand-logos.js";
 import {
   connectionValue,
   savedDefaultTranslationModel,
   savedTranslationConnections,
 } from "@/platform/config/translation-connections.js";
+import { SUBSCRIPTION_LABEL } from "@/platform/config/subscription.js";
+import { useSubscriptionSelected } from "@/ui/hooks/use-subscription-selected.js";
 import { isAgentTranslation, qualityForEngine } from "../../../domain/workflow-preferences.js";
 import { useIngestServices, useIngestWorkflowView } from "../../workflow-view-context.js";
 
@@ -224,7 +226,28 @@ function PagePicker() {
   );
 }
 
+/** 走订阅时模型和 OCR 由订阅定：按钮还在原处，灰着，悬停说去哪换。 */
+function SubscriptionChip({ kind, logo, label }: { kind: "model" | "ocr"; logo: BrandLogoEntry; label: string }) {
+  return (
+    <Button className="upload-enchant-chip" data-enchant={kind} disabled title={`翻译和 OCR 都走 ${SUBSCRIPTION_LABEL}；要用自己的 API，到设置里换。`}>
+      <ChoiceIcon logo={logo} fallback={Cpu} />
+      <span>{label}</span>
+    </Button>
+  );
+}
+
 export function UploadEnchantControls({ ocrOnly = false }: { ocrOnly?: boolean }) {
+  const subscribed = useSubscriptionSelected();
+  if (subscribed) {
+    return (
+      <div className="upload-enchant-controls" data-enchant-controls data-subscription>
+        {ocrOnly ? null : <SubscriptionChip kind="model" logo={RETAINPDF_LOGO} label={SUBSCRIPTION_LABEL} />}
+        {ocrOnly ? null : <EngineToggle />}
+        <SubscriptionChip kind="ocr" logo={VENDOR_LOGOS.zhipu} label="GLM-OCR" />
+        <PagePicker />
+      </div>
+    );
+  }
   return (
     <div className="upload-enchant-controls" data-enchant-controls>
       {ocrOnly ? null : <ModelPicker />}
