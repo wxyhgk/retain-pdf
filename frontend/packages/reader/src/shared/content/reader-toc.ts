@@ -1,4 +1,4 @@
-// 目录（ReaderToc、章节书签 ReaderChapterTabs）用的数据：章 + 节两级。
+// 书页区左缘的目录（ReaderToc）用的数据：章 + 节两级。
 // 来源两样：PDF 自带的书签（有就用它），没有就用 OCR 认出的标题（readerOutline）。这里都是纯函数，测试直接调。
 import { splitChapterTitle } from "./chapter-label.js";
 import type { ReaderOutlineEntry } from "./reader-find.js";
@@ -33,6 +33,10 @@ export type ReaderTocNode = {
 
 export type ReaderTocChapter = ReaderTocNode & { children: ReaderTocNode[] };
 
+/** 超过这么多条（章 + 节）时短横线只画「全部章 + 当前章的节」。 */
+export const TOC_COMPACT_BARS = 24;
+/** 短横线最多画这么多根（章本身就很多时隔几章画一根，当前章一定画）。 */
+export const TOC_MAX_BARS = 28;
 /** 超过这么多条时目录卡顶上出过滤框。 */
 export const TOC_FILTER_MIN = 15;
 
@@ -120,6 +124,33 @@ export function tocCurrent(chapters: readonly ReaderTocChapter[], page: number):
     for (const child of chapter.children) consider(child, false);
   }
   return { chapterId, nodeId: (found as ReaderTocNode | null)?.id ?? null };
+}
+
+export type ReaderTocBar = { id: string; kind: "h1" | "h2"; state: "current" | "chapter" | "" };
+
+/**
+ * 左缘那排短横线：条目不多时章、节全画；多了（百页大书）只画全部章 + 当前章的节，不撑爆屏幕。
+ * 章本身就多于 TOC_MAX_BARS 时隔几章画一根（当前章一定画）。
+ */
+export function tocBars(chapters: readonly ReaderTocChapter[], current: { chapterId: string | null; nodeId: string | null }): ReaderTocBar[] {
+  const compact = tocSize(chapters) > TOC_COMPACT_BARS;
+  const step = Math.max(1, Math.ceil(chapters.length / TOC_MAX_BARS));
+  const bars: ReaderTocBar[] = [];
+  chapters.forEach((chapter, index) => {
+    const isChapter = chapter.id === current.chapterId;
+    if (index % step !== 0 && !isChapter) return;
+    bars.push({ id: chapter.id, kind: "h1", state: chapter.id === current.nodeId ? "current" : isChapter ? "chapter" : "" });
+    if (compact && !isChapter) return;
+    for (const child of chapter.children) {
+      if (child.depth > 2 && !isChapter) continue;
+      bars.push({ id: child.id, kind: "h2", state: child.id === current.nodeId ? "current" : "" });
+    }
+  });
+  // 当前章的节太多也只留当前节附近的，总数不超过上限。
+  if (bars.length <= TOC_MAX_BARS) return bars;
+  const at = Math.max(0, bars.findIndex((bar) => bar.state === "current"));
+  const start = Math.min(Math.max(0, at - Math.floor(TOC_MAX_BARS / 2)), bars.length - TOC_MAX_BARS);
+  return bars.slice(start, start + TOC_MAX_BARS);
 }
 
 /** 目录卡的过滤：章名中了列整章；只有节中了，列这一章和中了的节。 */

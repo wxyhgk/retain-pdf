@@ -1,19 +1,22 @@
-// 目录：书页区左缘的章节书签（ReaderChapterTabs.tsx、chapter-tabs.css），底下那条线叫出来的目录卡（ReaderToc.tsx、toc.css），
-// 夹了书签的页顶上的红丝带（margin/PageRibbon.tsx）。数据在 packages/reader/src/shared/content/reader-toc.ts、chapter-label.ts。
+// 书页区左缘的目录：一排短横线，移上去出目录卡（ReaderToc.tsx、toc.css）；夹了书签的页顶上的红丝带（margin/PageRibbon.tsx）。
+// 数据在 packages/reader/src/shared/content/reader-toc.ts、chapter-label.ts。
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  TOC_COMPACT_BARS,
   TOC_FILTER_MIN,
+  TOC_MAX_BARS,
   filterToc,
   readerToc,
+  tocBars,
   tocCurrent,
   tocSize,
 } from "../../../packages/reader/src/shared/content/reader-toc.ts";
-import { chapterLabels, splitChapterTitle } from "../../../packages/reader/src/shared/content/chapter-label.ts";
-import { chapterTabs, TABS_ALL_NAMED, TABS_MOST } from "../../../packages/reader/src/components/react-pdf/ReaderChapterTabs.tsx";
+import { splitChapterTitle } from "../../../packages/reader/src/shared/content/chapter-label.ts";
 import { makeDom } from "../helpers/dom.mjs";
+import { waitFor } from "../helpers/async.mjs";
 
 const node = (id, title, page, level, children = []) => ({ id, title, page, level, children });
 /** 一本「大书」：12 章、每章 6 节（共 84 条）。 */
@@ -88,23 +91,6 @@ test("章号：各种写法都认，小节号、普通开头不当章号", () =>
   for (const [title, [number, name]] of Object.entries(cases)) assert.deepEqual(splitChapterTitle(title), { number, name }, title);
 });
 
-test("小签上写什么：有章号写章号，夹着的摘要写头一个字；一章都没号的按次序；只有章号没有章名的写整个标题", () => {
-  assert.deepEqual(chapterLabels(["摘要", "1 引言", "2 方法"]).map(({ mark, name }) => [mark, name]), [["摘", "摘要"], ["1", "引言"], ["2", "方法"]]);
-  assert.deepEqual(chapterLabels(["Water", "Fire"]).map(({ mark }) => mark), ["1", "2"]);
-  assert.deepEqual(chapterLabels(["第 12 章"]), [{ mark: "12", name: "第 12 章" }]);
-});
-
-test("画哪几张：不多时张张写字；章多时只有眼下前后几张写字，薄片不超过上限，眼下这一章一定画", () => {
-  const book = (count) => readerToc(Array.from({ length: count }, (_, c) => node(`${c}`, `第 ${c + 1} 章`, c + 1, 1)), []);
-  assert.ok(chapterTabs(book(TABS_ALL_NAMED), "3").every((tab) => !tab.thin));
-  const some = chapterTabs(book(30), "10");
-  assert.equal(some.length, 30);
-  assert.deepEqual(some.filter((tab) => !tab.thin).map((tab) => tab.mark), ["9", "10", "11", "12", "13"]);
-  const many = chapterTabs(book(300), "101");
-  assert.ok(many.length <= TABS_MOST + 5, `画了 ${many.length} 张`);
-  assert.equal(many.find((tab) => tab.current).mark, "102");
-});
-
 test("过滤：章名中了列整章；只有节中了列这一章和中了的节；空的原样", () => {
   const big = readerToc(BIG, []);
   assert.equal(filterToc(big, " ").length, 12);
@@ -113,74 +99,129 @@ test("过滤：章名中了列整章；只有节中了列这一章和中了的�
   assert.deepEqual(filterToc(big, "没有这个"), []);
 });
 
-async function mount() {
+test("短横线：条目少全画；大书只画全部章 + 当前章的节，当前节墨色、当前章深灰；章本身太多时隔几章画一根，总数不超过上限", () => {
+  const small = readerToc([node("0", "一", 1, 1, [node("0.0", "1.1", 2, 2)]), node("1", "二", 5, 1)], []);
+  assert.deepEqual(tocBars(small, tocCurrent(small, 2)).map((bar) => [bar.kind, bar.state]), [["h1", "chapter"], ["h2", "current"], ["h1", ""]]);
+  const big = readerToc(BIG, []);
+  assert.ok(tocSize(big) > TOC_COMPACT_BARS);
+  const bars = tocBars(big, tocCurrent(big, 95));
+  assert.equal(bars.filter((bar) => bar.kind === "h1").length, 12, "全部章");
+  assert.deepEqual(bars.filter((bar) => bar.kind === "h2").map((bar) => bar.id), ["3.0", "3.1", "3.2", "3.3", "3.4", "3.5"], "只画当前章的节");
+  assert.equal(bars.find((bar) => bar.state === "current").id, "3.0");
+  const many = readerToc(Array.from({ length: 90 }, (_, c) => node(`${c}`, `第 ${c + 1} 章`, c + 1, 1)), []);
+  const manyBars = tocBars(many, tocCurrent(many, 47));
+  assert.ok(manyBars.length <= TOC_MAX_BARS, `画了 ${manyBars.length} 根`);
+  assert.ok(manyBars.some((bar) => bar.id === "46" && bar.state === "current"), "当前章一定画");
+});
+
+test("目录卡：当前章展开、别的章收着；当前那一行标出来；点一条跳过去（书签跳页、标题跳块）；条目多时有过滤框；没有目录不画", async () => {
   const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div></body></html>" });
   const React = await import("react");
+  const { act } = React;
   const { createRoot } = await import("react-dom/client");
   const { ReaderToc } = await import("../../../packages/reader/src/components/react-pdf/ReaderToc.tsx");
   const { ReaderProvider } = await import("../../../packages/reader/src/components/react-pdf/reader-context.tsx");
+  const pages = [];
+  const blocks = [];
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const render = async (bookmarks, regions = []) => {
+    await act(async () => {
+      root.render(React.createElement(ReaderProvider, { value: { regions }, hud: { currentPage: 95 } },
+        React.createElement(ReaderToc, { bookmarks, onJumpPage: (page) => pages.push(page), onJumpBlock: (id) => blocks.push(id) })));
+    });
+  };
   const doc = dom.window.document;
-  const root = createRoot(doc.getElementById("root"));
-  const jumps = { pages: [], blocks: [], called: [] };
-  const render = (props, regions = []) => React.act(async () => {
-    root.render(React.createElement(ReaderProvider, { value: { regions }, hud: { currentPage: 95 } },
-      React.createElement(ReaderToc, {
-        onJumpPage: (page) => jumps.pages.push(page), onJumpBlock: (id) => jumps.blocks.push(id), onCalledChange: (next) => jumps.called.push(next), ...props,
-      })));
-  });
-  const fire = (target, event) => React.act(async () => { target.dispatchEvent(event); });
-  const click = (target) => fire(target, new dom.window.MouseEvent("click", { bubbles: true }));
-  return { dom, doc, render, fire, click, jumps, done: () => { root.unmount(); dom.window.close(); } };
-}
-
-test("章节书签：眼下这一章标出来、写着章名；停上去出小条（全名和节），点节、点小签都跳；移开、按 Esc 收起；没有目录不画", async () => {
-  const { dom, doc, render, fire, click, jumps, done } = await mount();
-  await render({ bookmarks: BIG });
-  const tabs = [...doc.querySelectorAll(".reader-chapter-tab")];
-  assert.equal(tabs.length, 12);
-  assert.equal(doc.querySelector('.reader-chapter-tab[aria-current="true"]').getAttribute("aria-label"), "第 4 章");
-  assert.equal(doc.querySelector(".reader-toc-card"), null, "平时没有目录卡");
-  assert.equal(doc.querySelector(".reader-chapter-slip"), null);
-  await fire(tabs[1], new dom.window.MouseEvent("pointerover", { bubbles: true }));
-  const slip = doc.querySelector(".reader-chapter-slip");
-  assert.equal(slip.id, tabs[1].getAttribute("aria-describedby"));
-  const rows = [...slip.querySelectorAll(".reader-chapter-slip-row")];
-  assert.deepEqual(rows.map((row) => row.textContent).slice(0, 2), ["第 2 章31", "2.1 小节32"]);
-  await click(rows[2]);
-  await click(tabs[0]);
-  assert.deepEqual(jumps.pages, [36, 1]);
-  await fire(tabs[1], new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  assert.equal(doc.querySelector(".reader-chapter-slip"), null);
-  await render({ bookmarks: [] }, [
-    { itemId: "h1", source: { page: 1, text: "Intro" }, translated: { page: 1, text: "引言" }, markdown: "", regionType: "text", status: "translated", assetIds: [], assetUrls: [], subType: "title", headingLevel: 1 },
-  ]);
-  await click(doc.querySelector(".reader-chapter-tab"));
-  assert.deepEqual(jumps.blocks, ["h1"], "按标题来的跳到那一块");
-  await render({ bookmarks: [] });
-  assert.equal(doc.querySelector(".reader-toc"), null, "没有目录不画");
-  done();
-});
-
-test("目录卡：底下那条线叫出来；当前章展开、别的章收着；点一条跳过去就收；条目多时有过滤框；开着时不画书签", async () => {
-  const { doc, render, click, jumps, done } = await mount();
-  await render({ bookmarks: BIG, called: true });
-  assert.equal(doc.querySelector(".reader-chapter-tab"), null);
-  const nav = doc.querySelector(".reader-toc");
+  await render(BIG);
+  const nav = await waitFor(() => doc.querySelector(".reader-toc"), "目录");
+  assert.equal(nav.querySelectorAll(".reader-toc-bar").length, 18, "12 章 + 当前章 6 节");
   assert.ok(nav.querySelector(".reader-toc-filter"), `超过 ${TOC_FILTER_MIN} 条有过滤框`);
-  assert.match(nav.querySelector('.reader-toc-entry[aria-current="location"]').textContent, /4\.1 小节/);
+  await act(async () => { nav.dispatchEvent(new dom.window.Event("pointerover", { bubbles: true })); });
+  await act(async () => { nav.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })); });
+  const current = nav.querySelector('.reader-toc-entry[aria-current="location"]');
+  assert.match(current.textContent, /4\.1 小节/);
   assert.ok(nav.querySelector('[aria-label="收起「第 4 章」"]'), "当前章展开");
   assert.ok(nav.querySelector('[aria-label="展开「第 2 章」"]'), "别的章收着");
-  await click(nav.querySelector('[aria-label="展开「第 2 章」"]'));
-  await click([...nav.querySelectorAll(".reader-toc-entry")].find((entry) => /2\.3 小节/.test(entry.textContent)));
-  assert.deepEqual(jumps.pages, [31 + 1 + 8]);
-  assert.deepEqual(jumps.called, [false]);
-  await render({ bookmarks: BIG.slice(0, 1), called: true });
+  assert.equal([...nav.querySelectorAll(".reader-toc-entry")].some((entry) => /2\.1 小节/.test(entry.textContent)), false);
+  await act(async () => { nav.querySelector('[aria-label="展开「第 2 章」"]').dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  const sub = [...nav.querySelectorAll(".reader-toc-entry")].find((entry) => /2\.3 小节/.test(entry.textContent));
+  await act(async () => { sub.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  assert.deepEqual(pages, [31 + 1 + 8], "书签跳到那一页");
+  await render([], [
+    { itemId: "h1", source: { page: 1, text: "Intro" }, translated: { page: 1, text: "引言" }, markdown: "", regionType: "text", status: "translated", assetIds: [], assetUrls: [], subType: "title", headingLevel: 1 },
+  ]);
+  await act(async () => { doc.querySelector(".reader-toc-entry").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  assert.deepEqual(blocks, ["h1"], "按标题来的跳到那一块");
   assert.equal(doc.querySelector(".reader-toc-filter"), null, "条目少没有过滤框");
-  done();
+  await render([], []);
+  assert.equal(doc.querySelector(".reader-toc"), null, "没有目录不画");
+  root.unmount();
+  dom.window.close();
+});
+
+test("摆在书页区左缘、竖着居中；平时只有短横线，悬停 / 键盘焦点才出卡片；只用墨色深浅；左栏不再有目录", () => {
+  const css = readFileSync(new URL("../../../packages/reader/styles/toc.css", import.meta.url), "utf8");
+  assert.match(css, /\.reader-toc\s*\{[^}]*position:\s*absolute[^}]*top:\s*50%[^}]*left:\s*var\(--reader-bar-edge, 12px\)/s);
+  assert.match(css, /\.reader-toc-card\s*\{[^}]*width:\s*268px[^}]*opacity:\s*0[^}]*pointer-events:\s*none/s);
+  assert.match(css, /\.reader-toc:hover \.reader-toc-card,\s*\.reader-toc:has\(:focus-visible\) \.reader-toc-card\s*\{[^}]*opacity:\s*1/s);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|--accent|--warn|--blue/i, "不用彩色");
+  const entry = readFileSync(new URL("../../../packages/reader/styles/entry.css", import.meta.url), "utf8");
+  assert.match(entry, /@import "\.\/toc\.css" layer\(pages\);/);
+  const app = readFileSync(new URL("../../../packages/reader/src/ReaderAppReactPdf.tsx", import.meta.url), "utf8");
+  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf("<ReaderCompareGrid"));
+  assert.match(stage, /\{tocDocked \? null : <ReaderToc bookmarks=\{bookmarks\} onJumpPage=\{tocJumpPage\} onJumpBlock=\{tocJumpBlock\} pinned=\{tocPinned\} onPinChange=\{setTocPinned\} \/>\}/, "在书页区里（没固定成一栏时）");
+  const workspace = app.slice(app.indexOf('<div className="reader-workspace">'), app.indexOf('<div className="reader-stage"'));
+  assert.match(workspace, /\{tocDocked \? <ReaderToc [^>]*pinned docked onPinChange=\{setTocPinned\} \/> : null\}\s*<ReaderFinderArea/, "固定成一栏时在中间工作区最左边");
+  assert.match(app, /const tocDocked = tocPinned && finderState\.pinned;/, "屏够宽才固定成一栏（和左栏同一条线）");
+  assert.match(app, /compareFitsStage\(c\.shell\.shellWidth, sideDocked \|\| leftDocked \|\| tocDocked\)/, "固定的目录也算让位");
+  const finder = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderFinder.tsx", import.meta.url), "utf8");
+  assert.match(finder, /const TAB_TITLES: Record<ReaderFinderTab, string> = \{ search: "搜索", bookmarks: "书签", visited: "去过", issues: "待改" \};/, "左栏没有目录页签（2026-11-30 加了「去过」）");
+});
+
+test("固定目录（2026-11-28）：卡片顶上的图钉（顶栏的「目录」按钮同一天去掉了）；浮着固定时卡片一直开着、按 Esc 收起；固定成一栏时不画短横线", async () => {
+  const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div></body></html>" });
+  const React = await import("react");
+  const { act } = React;
+  const { createRoot } = await import("react-dom/client");
+  const { ReaderToc } = await import("../../../packages/reader/src/components/react-pdf/ReaderToc.tsx");
+  const { ReaderProvider } = await import("../../../packages/reader/src/components/react-pdf/reader-context.tsx");
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const doc = dom.window.document;
+  const pins = [];
+  const render = async (pinned, docked = false) => {
+    await act(async () => {
+      root.render(React.createElement(ReaderProvider, { value: { regions: [] }, hud: { currentPage: 95 } },
+        React.createElement(ReaderToc, { bookmarks: BIG, onJumpPage() {}, onJumpBlock() {}, pinned, docked, onPinChange: (next) => pins.push(next) })));
+    });
+  };
+  await render(false);
+  const nav = doc.querySelector(".reader-toc");
+  assert.equal(nav.dataset.pinned, undefined);
+  const pin = nav.querySelector(".reader-toc-head .reader-toc-pin");
+  assert.equal(pin.getAttribute("aria-label"), "固定在左边");
+  await act(async () => { pin.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  assert.deepEqual(pins.splice(0), [true], "点图钉固定");
+  await render(true);
+  assert.equal(nav.dataset.pinned, "true");
+  assert.ok(nav.querySelector('[aria-label="收起「第 4 章」"]'), "一钉住就展开当前章");
+  assert.equal(nav.querySelector(".reader-toc-pin").getAttribute("aria-label"), "取消固定");
+  await act(async () => { nav.querySelector(".reader-toc-entry").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  assert.deepEqual(pins.splice(0), [false], "浮着固定时按 Esc 收起");
+  await render(true, true);
+  assert.equal(doc.querySelector(".reader-toc"), null, "固定成一栏时不画短横线");
+  const dock = doc.querySelector("nav.reader-toc-dock");
+  assert.ok(dock.querySelector('[aria-label="收起「第 4 章」"]'), "一栏里也展开当前章");
+  await act(async () => { dock.querySelector(".reader-toc-pin").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  assert.deepEqual(pins.splice(0), [false], "一栏里点图钉取消固定");
+  root.unmount();
+  dom.window.close();
+  const css = readFileSync(new URL("../../../packages/reader/styles/toc.css", import.meta.url), "utf8");
+  assert.match(css, /\.reader-toc\[data-pinned="true"\] \.reader-toc-card,[^{]*\{[^}]*opacity:\s*1/s, "固定时卡片开着");
+  assert.match(css, /\.reader-toc-dock\s*\{[^}]*flex:\s*none;[^}]*width:\s*var\(--reader-sidebar-width, 248px\)/s, "一栏和左栏一样宽、实占");
 });
 
 test("红丝带：夹了书签的页才有，对照时只在译文那一栏；点它取消书签", async () => {
-  const { dom, doc, fire, click, done } = await mount();
+  const dom = makeDom("", { html: "<!doctype html><html><body></body></html>" });
+  const doc = dom.window.document;
   const React = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { useRibbonLayer } = await import("../../../packages/reader/src/margin/PageRibbon.tsx");
@@ -198,67 +239,9 @@ test("红丝带：夹了书签的页才有，对照时只在译文那一栏；�
   assert.deepEqual(where(), ["translated-7", "source-7"], "单栏时眼前是哪一栏就在哪一栏");
   await React.act(async () => root.render(React.createElement(Pages, { single: false })));
   assert.deepEqual(where(), ["translated-7"]);
-  await click(host.querySelector(".reader-ribbon"));
+  await React.act(async () => host.querySelector(".reader-ribbon").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   assert.deepEqual(where(), []);
   assert.deepEqual(readReaderBookmarks("一本书"), []);
   await React.act(async () => root.unmount());
-  done();
-});
-
-test("摆在哪：书签贴着书页区左边、不占地方，手机上不画，书页挨着边和「书本」里收窄；目录卡固定成一栏时在中间工作区最左边", () => {
-  const read = (path) => readFileSync(new URL(`../../../packages/reader/${path}`, import.meta.url), "utf8");
-  const toc = read("styles/toc.css");
-  const tabs = read("styles/chapter-tabs.css");
-  assert.match(toc, /\.reader-toc\s*\{[^}]*position:\s*absolute[^}]*left:\s*0[^}]*pointer-events:\s*none/s);
-  assert.match(tabs, /@container reader-stage \(max-width: 600px\)\s*\{\s*\.reader-chapter-tabs\s*\{\s*display:\s*none/s);
-  assert.match(tabs, /\[data-tight="true"\]:not\(:hover, :focus-within\) \.reader-chapter-tab\s*\{[^}]*width:\s*6px/s);
-  assert.doesNotMatch(toc + tabs, /#[0-9a-f]{3,6}\b|--accent|--warn|--blue/i, "不用彩色");
-  const app = read("src/ReaderAppReactPdf.tsx");
-  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf("<ReaderCompareGrid"));
-  assert.match(stage, /\{tocDocked \? null : <ReaderToc [^>]*called=\{tocCalled\} onCalledChange=\{setTocCalled\} tucked=\{book\.on\} \/>\}/, "在书页区里（没固定成一栏时）");
-  const workspace = app.slice(app.indexOf('<div className="reader-workspace">'), app.indexOf('<div className="reader-stage"'));
-  assert.match(workspace, /\{tocDocked \? <ReaderToc [^>]*pinned docked onPinChange=\{pinToc\} \/> : null\}\s*<ReaderFinderArea/, "固定成一栏时在中间工作区最左边");
-  assert.match(app, /const tocDocked = tocPinned && finderState\.pinned;/, "屏够宽才固定成一栏（和左栏同一条线）");
-  assert.match(app, /compareFitsStage\(c\.shell\.shellWidth, sideDocked \|\| leftDocked \|\| tocDocked\)/, "固定的目录也算让位");
-  assert.match(read("src/components/react-pdf/ReaderFinder.tsx"), /const TAB_TITLES: Record<ReaderFinderTab, string> = \{ search: "搜索", bookmarks: "书签", visited: "去过", issues: "待改" \};/, "左栏没有目录页签（2026-11-30 加了「去过」）");
-});
-
-test("固定目录（2026-11-28）：卡片顶上的图钉（顶栏的「目录」按钮同一天去掉了）；浮着固定时卡片一直开着、按 Esc 收起；固定成一栏时不画书签", async () => {
-  const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div></body></html>" });
-  const React = await import("react");
-  const { act } = React;
-  const { createRoot } = await import("react-dom/client");
-  const { ReaderToc } = await import("../../../packages/reader/src/components/react-pdf/ReaderToc.tsx");
-  const { ReaderProvider } = await import("../../../packages/reader/src/components/react-pdf/reader-context.tsx");
-  const root = createRoot(dom.window.document.getElementById("root"));
-  const doc = dom.window.document;
-  const pins = [];
-  const render = async (pinned, docked = false, called = false) => {
-    await act(async () => {
-      root.render(React.createElement(ReaderProvider, { value: { regions: [] }, hud: { currentPage: 95 } },
-        React.createElement(ReaderToc, { bookmarks: BIG, onJumpPage() {}, onJumpBlock() {}, pinned, docked, called, onPinChange: (next) => pins.push(next) })));
-    });
-  };
-  await render(false, false, true);
-  const nav = doc.querySelector(".reader-toc");
-  const pin = nav.querySelector(".reader-toc-head .reader-toc-pin");
-  assert.equal(pin.getAttribute("aria-label"), "固定在左边");
-  await act(async () => { pin.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
-  assert.deepEqual(pins.splice(0), [true], "点图钉固定");
-  await render(true);
-  assert.ok(nav.querySelector(".reader-toc-card"), "没叫也开着");
-  assert.ok(nav.querySelector('[aria-label="收起「第 4 章」"]'), "一钉住就展开当前章");
-  assert.equal(nav.querySelector(".reader-toc-pin").getAttribute("aria-label"), "取消固定");
-  await act(async () => { nav.querySelector(".reader-toc-entry").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-  assert.deepEqual(pins.splice(0), [false], "浮着固定时按 Esc 收起");
-  await render(true, true);
-  assert.equal(doc.querySelector(".reader-toc"), null, "固定成一栏时不画书签");
-  const dock = doc.querySelector("nav.reader-toc-dock");
-  assert.ok(dock.querySelector('[aria-label="收起「第 4 章」"]'), "一栏里也展开当前章");
-  await act(async () => { dock.querySelector(".reader-toc-pin").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
-  assert.deepEqual(pins.splice(0), [false], "一栏里点图钉取消固定");
-  root.unmount();
   dom.window.close();
-  const css = readFileSync(new URL("../../../packages/reader/styles/toc.css", import.meta.url), "utf8");
-  assert.match(css, /\.reader-toc-dock\s*\{[^}]*flex:\s*none;[^}]*width:\s*var\(--reader-sidebar-width, 248px\)/s, "一栏和左栏一样宽、实占");
 });

@@ -1,5 +1,4 @@
 import { type ReactNode } from "react";
-import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import type { ReaderZoomMode } from "../../pdf/reader-zoom.js";
 import { type ReaderHudBook, type ReaderHudSpread } from "./ReaderDisplayTools.js";
 export type ReaderZoomHudProps = {
@@ -24,12 +23,6 @@ export type ReaderZoomHudProps = {
     askSlot?: ReactNode;
     /** 右边快捷键前面（阅读页：ReaderBarTools place="bottom"，截图）。 */
     toolsSlot?: ReactNode;
-    /** 「更多」里的「目录」：叫出书页区左缘的目录卡（ReaderToc）。 */
-    toc?: {
-        open: boolean;
-        bookmarks: readonly PdfOutlineNode[];
-        onToggle: () => void;
-    };
     /** 双页开关（2026-12-03）：available=false 是「对照」（已经是两栏，按钮变灰）；fits=false 是阅读区太窄，开着也照单页排。 */
     spread?: ReaderHudSpread | null;
     /** 「书本」开关；开着时缩放按书算（100% 是整本刚好放下）。 */
