@@ -20,10 +20,6 @@ export type ReaderTocNode = {
 export type ReaderTocChapter = ReaderTocNode & {
     children: ReaderTocNode[];
 };
-/** 超过这么多条（章 + 节）时短横线只画「全部章 + 当前章的节」。 */
-export declare const TOC_COMPACT_BARS = 24;
-/** 短横线最多画这么多根（章本身就很多时隔几章画一根，当前章一定画）。 */
-export declare const TOC_MAX_BARS = 28;
 /** 超过这么多条时目录卡顶上出过滤框。 */
 export declare const TOC_FILTER_MIN = 15;
 export declare function tocSize(chapters: readonly ReaderTocChapter[]): number;
@@ -37,19 +33,6 @@ export declare function tocCurrent(chapters: readonly ReaderTocChapter[], page: 
     chapterId: string | null;
     nodeId: string | null;
 };
-export type ReaderTocBar = {
-    id: string;
-    kind: "h1" | "h2";
-    state: "current" | "chapter" | "";
-};
-/**
- * 左缘那排短横线：条目不多时章、节全画；多了（百页大书）只画全部章 + 当前章的节，不撑爆屏幕。
- * 章本身就多于 TOC_MAX_BARS 时隔几章画一根（当前章一定画）。
- */
-export declare function tocBars(chapters: readonly ReaderTocChapter[], current: {
-    chapterId: string | null;
-    nodeId: string | null;
-}): ReaderTocBar[];
 /** 目录卡的过滤：章名中了列整章；只有节中了，列这一章和中了的节。 */
 export declare function filterToc(chapters: readonly ReaderTocChapter[], query: string): ReaderTocChapter[];
 //# sourceMappingURL=reader-toc.d.ts.map

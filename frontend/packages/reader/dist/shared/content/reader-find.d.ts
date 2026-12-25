@@ -4,6 +4,8 @@ export type ReaderOutlineEntry = {
     level: number;
     page: number;
     text: string;
+    /** 原文的标题（和 `text` 不一样时才有）：拿 PDF 书签上的外文标题对得上是哪一条。 */
+    original?: string;
 };
 export type ReaderSearchHit = {
     itemId: string;
