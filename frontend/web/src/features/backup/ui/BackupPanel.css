@@ -58,7 +58,7 @@
   gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 10px 16px;
 }
 
 .backup-settings-item + .backup-settings-item {

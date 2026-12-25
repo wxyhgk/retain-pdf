@@ -5,7 +5,7 @@
 
 .usage-summary {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -22,7 +22,7 @@
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
 }
 
@@ -34,7 +34,7 @@
 .usage-metric dd {
   margin: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--ui-text-lg, 16px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -112,7 +112,7 @@
 .usage-bar-name {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -153,7 +153,8 @@
   display: grid;
   gap: 2px;
   margin: 0;
-  padding-left: 16px;
+  padding: 0;
+  list-style: none;
   color: var(--muted);
   font-size: var(--ui-text-xs, 11px);
 }
@@ -199,7 +200,7 @@
 .usage-compact {
   display: grid;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-lg);
   background: var(--paper);
@@ -218,7 +219,7 @@
   display: inline-flex;
   min-height: 26px;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 0 10px;
   border-radius: var(--ui-radius-pill);
   color: var(--ink);
@@ -299,7 +300,7 @@
 .usage-compact-empty {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
+  gap: 6px;
   margin: 0;
   color: var(--muted);
   font-size: var(--ui-text-xs);

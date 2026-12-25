@@ -6,7 +6,7 @@
 
 .lan-share {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   max-width: 560px;
 }
 
@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-lg);
 }
@@ -48,7 +48,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-lg);
 }

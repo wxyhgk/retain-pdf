@@ -1,6 +1,6 @@
 @layer components {
   label {
-    @apply grid gap-2 text-[15px];
+    @apply grid gap-2 text-(length:--ui-text-base);
   }
 
   label > span {
@@ -14,9 +14,9 @@
   input[type="file"],
   textarea,
   select {
-    @apply w-full px-4 py-3.5 text-[15px] outline-hidden transition;
+    @apply w-full px-4 py-3 text-(length:--ui-text-base) outline-hidden transition;
     border: var(--field-border-width, var(--shape-edge-width, 1px)) solid var(--field-border-color, var(--shape-edge-color, transparent));
-    border-radius: var(--field-radius, var(--shape-radius-control, 20px));
+    border-radius: var(--field-radius, var(--shape-radius-control, var(--ui-radius-md, 10px)));
     background: var(--bg);
     color: var(--ink);
     box-shadow: var(--field-shadow, var(--shape-shadow-sm, none));
