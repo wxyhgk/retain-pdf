@@ -66,6 +66,8 @@ pub mod api {
         AskAnchorInput, AskMessageInput, AskPointInput, AskThreadDeleteResultView, AskThreadListView, AskThreadView,
         CreateAskThreadInput, PatchAskThreadInput,
         CreateHighlightInput, HighlightDeleteResultView, HighlightListView, HighlightRecord, HighlightRect, HighlightRectInput,
+        ListStudyWordClicksQuery, ListStudyWordsQuery, RecordStudyWordsInput, StudyWordClickListView, StudyWordListView,
+        StudyWordsRecorded,
         InkChanged, InkChangesInput, InkPageView, InkStroke, ListInkQuery,
         CreateNoteInput, NoteDeleteResultView, NoteListView, NotePoint, NotePointInput, NoteRecord, PatchNoteInput,
         AppendAskMessagesInput, AppendAskMessagesView, AskContextQuery, AskContextView, AskConversationDeleteResultView,

@@ -36,6 +36,7 @@ CONTRACT_NAMES = (
     "reader-highlights.v1.schema.json",
     "reader-ink.v1.schema.json",
     "reader-notes.v1.schema.json",
+    "study-words.v1.schema.json",
     "token-usage.v1.schema.json",
     "translation-revisions.v1.schema.json",
     "uploads.v1.schema.json",

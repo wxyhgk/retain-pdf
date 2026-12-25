@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 53
+-- user_version 54
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -836,6 +836,38 @@ TABLE sessions
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON UPDATE NO ACTION ON DELETE CASCADE
   INDEX sessions_by_user: CREATE INDEX sessions_by_user ON sessions(user_id)
   PRIMARY KEY (token_hash)
+
+TABLE study_word_clicks
+  click_id TEXT PRIMARY KEY#1
+  document_id TEXT
+  translation_version_id TEXT
+  lemma TEXT NOT NULL
+  word TEXT NOT NULL
+  zh TEXT NOT NULL
+  kind TEXT NOT NULL
+  page INTEGER NOT NULL
+  block_id TEXT NOT NULL
+  sentence TEXT NOT NULL DEFAULT ''
+  clicked_at INTEGER NOT NULL
+  FOREIGN KEY (document_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE SET NULL
+  FOREIGN KEY (translation_version_id) REFERENCES translation_versions(version_id) ON UPDATE NO ACTION ON DELETE SET NULL
+  INDEX idx_study_word_clicks_document: CREATE INDEX idx_study_word_clicks_document ON study_word_clicks(document_id)
+  INDEX idx_study_word_clicks_lemma: CREATE INDEX idx_study_word_clicks_lemma ON study_word_clicks(lemma, clicked_at)
+  INDEX idx_study_word_clicks_time: CREATE INDEX idx_study_word_clicks_time ON study_word_clicks(clicked_at, click_id)
+  INDEX idx_study_word_clicks_version: CREATE INDEX idx_study_word_clicks_version ON study_word_clicks(translation_version_id) WHERE translation_version_id IS NOT NULL
+  PRIMARY KEY (click_id)
+
+TABLE study_word_sightings
+  document_id TEXT
+  block_id TEXT NOT NULL
+  lemma TEXT NOT NULL
+  seen_on TEXT NOT NULL
+  zh TEXT NOT NULL
+  kind TEXT NOT NULL
+  page INTEGER NOT NULL
+  FOREIGN KEY (document_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE SET NULL
+  INDEX idx_study_word_sightings_lemma: CREATE INDEX idx_study_word_sightings_lemma ON study_word_sightings(lemma)
+  UNIQUE (document_id, block_id, lemma, seen_on)
 
 TABLE sync_apply_guard
   singleton INTEGER PRIMARY KEY#1

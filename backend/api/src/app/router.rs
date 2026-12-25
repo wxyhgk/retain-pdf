@@ -30,6 +30,7 @@ mod metrics;
 mod model_requests;
 mod providers;
 mod public;
+mod study_words;
 mod tags;
 
 /// 登记表里的全部接口（`app/endpoints.rs`）：访问控制按它查谁能用，接口目录和接口清单快照也从这里汇总。
@@ -50,6 +51,7 @@ pub(crate) fn registered_endpoints() -> Vec<crate::app::endpoints::Endpoint> {
     tables.extend([
         documents::ENDPOINTS,
         collections::ENDPOINTS,
+        study_words::ENDPOINTS,
         tags::ENDPOINTS,
         glossaries::ENDPOINTS,
         fonts::ENDPOINTS,
@@ -155,6 +157,7 @@ fn authenticated_api_routes(state: &AppState) -> Router<AppState> {
         .merge(backups::routes())
         .merge(documents::routes())
         .merge(collections::routes())
+        .merge(study_words::routes())
         .merge(tags::routes())
         .merge(jobs::routes())
         .merge(providers::routes())

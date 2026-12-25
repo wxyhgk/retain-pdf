@@ -25,6 +25,7 @@ pub mod metrics;
 pub mod highlights;
 pub mod ink;
 pub mod notes;
+pub mod study_words;
 pub mod model_requests;
 pub mod providers;
 pub mod tags;
