@@ -12,12 +12,18 @@ export function pagesToProcess(range: { rangeOn?: boolean; pageSpec?: string; pa
   return picked.ok ? picked.pages.length : 0;
 }
 
-/** 翻译整本（或选定的页），还没翻过和从头再来都一样：照设置里的翻译方式算。 */
-export function restartCostText(translation: { rangeOn?: boolean; pageSpec?: string; pageCount?: number; agentByDefault?: boolean }): string {
-  return subscriptionCostText(pagesToProcess(translation), translation.agentByDefault ? "agent" : "standard");
+/** 翻译整本（或选定的页），照设置里的翻译方式算。从头再来（again）写「最多扣」。 */
+export function translateCostText(
+  translation: { rangeOn?: boolean; pageSpec?: string; pageCount?: number; agentByDefault?: boolean },
+  again = false,
+): string {
+  return subscriptionCostText(pagesToProcess(translation), translation.agentByDefault ? "agent" : "standard", again);
 }
 
-/** 停下的任务接着翻：后端新开一单，按那个任务选的页全部再扣，已经翻好的也算（2026-12-25 联调查到）。 */
+/**
+ * 停下的任务原来用自己的 Key、现在改走订阅接着翻：第一次开单，按那个任务选的页全部扣，已经翻好的也算。
+ * 原来就走订阅的，要扣多少由后端的续跑计划给（subscription_charge，见 job-resume-model.ts）。
+ */
 export function resumeCostText(coverage: TranslationCoverageView | null | undefined, jobId: string, pageCount: number): string {
   const job = coverage?.jobs.find((item) => item.job_id === jobId);
   return subscriptionCostText(job?.pages.length || pageCount, job?.engine === "agent" ? "agent" : "standard");

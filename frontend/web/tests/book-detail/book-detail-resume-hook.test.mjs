@@ -54,3 +54,38 @@ test("默认实现读续跑计划、提交续跑，URL 都带 /api/v1", async ()
     dom.window.close();
   }
 });
+
+test("上一单还没结完：隔一会儿重读续跑计划，结完就停", async () => {
+  const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div></body></html>" });
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { useBookDetailResume } = await import("../../src/features/book-detail/ui/use-book-detail-resume.js");
+  let reads = 0;
+  const fetchResumePlan = async () => {
+    reads += 1;
+    if (reads === 3) throw new Error("断了一下");
+    const settling = reads < 3;
+    return { can_resume: true, from_stage: "translate", subscription_charge: { credits: settling ? 36 : 33, already_charged: settling ? 0 : 3, full_price: 36, settling } };
+  };
+  let api = null;
+  function Probe({ jobId }) {
+    api = useBookDetailResume({ open: true, job: { job_id: jobId, status: "canceled" }, fetchResumePlan, settlingRetryMs: 5 });
+    return null;
+  }
+  const root = createRoot(dom.window.document.getElementById("root"));
+  try {
+    root.render(React.createElement(Probe, { jobId: "job-1" }));
+    await waitFor(() => reads === 3, "重读了两次");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    // 重读失败：留着手上这份，不再读。
+    assert.equal(reads, 3);
+    assert.equal(api.plan.subscription_charge.credits, 36);
+    root.render(React.createElement(Probe, { jobId: "job-2" }));
+    await waitFor(() => api.plan?.subscription_charge.credits === 33, "读到结完的数");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(reads, 4);
+  } finally {
+    root.unmount();
+    dom.window.close();
+  }
+});

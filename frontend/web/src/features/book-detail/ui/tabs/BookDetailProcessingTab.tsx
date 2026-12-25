@@ -33,7 +33,7 @@ import { translationProcessModel } from "../../domain/translation-process-model.
 import { liveCountOf, liveStageKey, processingHeadOf, progressOf, unifiedPercentOf, upstreamWaitNoticeOf } from "./processing-summary-model.js";
 import type { BookDetailProcessingTabProps } from "./processing-tab-types.js";
 import { ProcessingHeadTools } from "../panels/processing/ProcessingHeadTools.jsx";
-import { restartCostText, resumeCostText } from "../../domain/subscription-cost.js";
+import { resumeCostText, translateCostText } from "../../domain/subscription-cost.js";
 import { stationActionsOf } from "./processing-station-actions.jsx";
 import { useJobTimeline } from "../use-job-timeline.js";
 import { useStreamProgress } from "../use-stream-progress.js";
@@ -141,7 +141,7 @@ export function BookDetailProcessingTab({ ocr, translation, loading = false, err
       resume: translation?.resume,
       onRestart: translation?.onTranslate,
       restarting: translation?.busy === "translate",
-      restartCost: subscribed ? restartCostText(translation) : "",
+      restartCost: subscribed ? translateCostText(translation, true) : "",
       resumeCost: subscribed ? resumeCostText(coverage, translationJobId, Number(translation?.pageCount) || 0) : "",
     })
     : { primary: null, notice: "" };

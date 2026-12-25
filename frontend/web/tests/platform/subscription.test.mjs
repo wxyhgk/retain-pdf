@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { subscriptionCostText, subscriptionCredits, subscriptionSelectedIn } from "../../src/platform/config/subscription.js";
 import { withCurrentTranslationSecret } from "../../src/platform/api/translation-secret.js";
-import { creditsShortText, pagesToProcess, restartCostText, resumeCostText, retranslateMode } from "../../src/features/book-detail/domain/subscription-cost.js";
+import { creditsShortText, pagesToProcess, resumeCostText, retranslateMode, translateCostText } from "../../src/features/book-detail/domain/subscription-cost.js";
 import { isRefusedSubmission, refusedSubmissionError } from "@retainpdf/api/http";
 
 test("页额度：普通 1 页 1 个，agent 3 个，只做 OCR 每 3 页 1 个向上取整", () => {
@@ -25,9 +25,9 @@ test("书详情：指定页码按填的算，填错不写；沿用原来的翻�
   assert.equal(pagesToProcess({ pageCount: 88 }), 88);
   assert.equal(pagesToProcess({ rangeOn: true, pageSpec: "1-5, 8", pageCount: 88 }), 6);
   assert.equal(pagesToProcess({ rangeOn: true, pageSpec: "90", pageCount: 88 }), 0);
-  assert.equal(restartCostText({ pageCount: 24 }), "要扣 24 页额度");
-  assert.equal(restartCostText({ pageCount: 24, agentByDefault: true }), "要扣 72 页额度");
-  // 接着翻：照停下的那个任务的翻译方式和它选的页，不看设置里现在选的。
+  assert.equal(translateCostText({ pageCount: 24 }), "要扣 24 页额度");
+  assert.equal(translateCostText({ pageCount: 24, agentByDefault: true }, true), "最多扣 72 页额度");
+  // 自己 Key 的任务改走订阅接着翻：照停下的那个任务的翻译方式和它选的页，不看设置里现在选的。
   const jobs = [{ job_id: "a", engine: "agent", pages: [1, 2, 3] }, { job_id: "c", engine: "classic", pages: [] }];
   assert.equal(resumeCostText({ jobs }, "a", 24), "要扣 9 页额度");
   assert.equal(resumeCostText({ jobs }, "c", 24), "要扣 24 页额度");

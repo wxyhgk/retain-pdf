@@ -23,6 +23,9 @@
 | 重新翻译前的提示 | 「要扣 N 页额度」 | 「最多扣 N 页额度」：译文全来自本机缓存的不扣 |
 | 取消后不能续、写着可能重复计费 | 走订阅的也会 | 走订阅的直接 `can_resume: true`，不用改；用自己 key 的照旧。「重新翻译」（`retry-stage`）走订阅时照旧要确认，没改 |
 
+前端已接（2026-12-25，`feat/subscription-resume-charge`）：续跑说明照 `subscription_charge` 写；原来用自己 key、现在改走订阅的任务这个字段是 `null`，仍由页面算，写「要扣 N 页额度」。
+「从 OCR 重新开始」也改成「最多扣」。`settling` 时每 1.5 秒重读一次，最多 16 次。
+
 ## 手写笔迹存书库（feat/reader-ink）
 
 2026-12-25，只增不改：`GET /documents/:document_id/ink`、`POST /documents/:document_id/ink/changes`，契约 `reader-ink.v1`
