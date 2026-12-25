@@ -32,7 +32,7 @@ test("下载收成一颗「下载」按钮，和中间的模式页签分得开",
   // 以前三路摊开、和模式页签同一套图标 + 都写着「对照」，靠一个 ⤓ 组前缀区分；
   // 现在收成一颗带下载图标和「下载」字样的按钮，三路在点开的菜单里。
   assert.match(DOWNLOADS, /<summary[^>]*className="reader-download-trigger"/, "下载不是一颗按钮");
-  assert.match(DOWNLOADS, /<Download\s/, "按钮上没有下载图标");
+  assert.match(DOWNLOADS, /<DownloadIcon\s/, "按钮上没有下载图标");
   assert.match(DOWNLOADS, /reader-download-trigger-label">下载</, "按钮上没有「下载」两个字");
   assert.doesNotMatch(DOWNLOADS, /reader-download-actions-prefix/, "组前缀那套已经不需要了");
 });
@@ -66,11 +66,11 @@ test("「下载」两个字一直收着（只给读屏），图标留着；不�
 });
 
 test("每一路仍然有自己的图标 —— 窄屏只剩图标时要分得出来", () => {
-  // 只查「文件里出现 FileText」是假的 —— import 行就满足了，图标从按钮上删掉
+  // 只查「文件里出现 SourceIcon」是假的 —— import 行就满足了，图标从按钮上删掉
   // 也照样绿。查 ICONS 这张表本身，外加按钮里确实渲染了它。
   const icons = DOWNLOADS.slice(DOWNLOADS.indexOf("const ICONS"), DOWNLOADS.indexOf("const SHORT"));
   assert.ok(icons.length > 0 && icons.length < 400, "ICONS 表没找到");
-  for (const icon of ["FileText", "Columns2", "Languages"]) {
+  for (const icon of ["SourceIcon", "CompareIcon", "TranslatedIcon"]) {
     assert.match(icons, new RegExp(`\\b${icon}\\b`), `${icon} 不在 ICONS 表里`);
   }
   assert.match(DOWNLOADS, /<Icon\s/, "按钮里没渲染图标 —— 窄屏三个按钮一模一样");
