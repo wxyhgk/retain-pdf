@@ -54,6 +54,8 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const group = useRef<HTMLDivElement>(null);
   const enabled = options.filter((option) => !option.disabled);
+  // 一个都没选中时，按 Tab 也要进得来：停在第一个上。
+  const anyChecked = options.some((option) => option.value === value);
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
@@ -84,7 +86,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
+            tabIndex={checked || (!anyChecked && option === enabled[0]) ? 0 : -1}
             className="ui-segmented-option"
             data-segment-value={option.value}
             disabled={disabled || option.disabled}

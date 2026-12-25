@@ -10,6 +10,8 @@ export type LinkedDocumentRecord = {
     document_id?: string;
     active_job_id?: string | null;
     active_version_id?: string | null;
+    /** 书库里的书名（用户能改）。 */
+    title?: string | null;
 };
 export type ReaderPayload = {
     jobPayload: unknown;

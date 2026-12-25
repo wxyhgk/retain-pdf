@@ -5,6 +5,7 @@ import { Button } from "@retainpdf/ui";
 
 import { INK_PENS, heldOf, pickTool, type InkHeld } from "../components/react-pdf/InkTools.js";
 import type { ReaderInk } from "../hooks/use-reader-ink.js";
+import { ROOM_LAMPS, type RoomLamp } from "../shared/state/reader-book-light.js";
 import type { BookStage } from "./book-stage.js";
 import type { DeskSpot, DeskThing } from "./desk.js";
 import { rgbOf } from "./ink-colors.js";
@@ -25,10 +26,14 @@ const THINGS: readonly { key: string; thing: DeskThing; label: string; title: st
   { key: "danger", thing: "cup", label: "红色钢笔", title: "红色钢笔" },
   { key: "ok", thing: "cup", label: "绿色钢笔", title: "绿色钢笔" },
 ];
+/** 点着、熄掉怎么说。 */
+const ROOM_LIT: Record<RoomLamp, [string, string]> = { desk: ["开灯", "关灯"], oil: ["点灯", "熄灯"], candle: ["点上蜡烛", "吹灭蜡烛"] };
+
 type BookDeskProps = {
   stage: RefObject<BookStage | null>;
   ink: ReaderInk | null;
   lit: boolean;
+  lamp: RoomLamp;
   onLamp: () => void;
   /** 有地方存便签：桌上摆一叠。 */
   pad: boolean;
@@ -39,7 +44,7 @@ type BookDeskProps = {
   onFrame: (listener: () => void) => () => void;
 };
 
-export function BookDesk({ stage, ink, lit, onLamp, pad, sheet, onSheet, onFrame }: BookDeskProps): ReactElement {
+export function BookDesk({ stage, ink, lit, lamp: kind, onLamp, pad, sheet, onSheet, onFrame }: BookDeskProps): ReactElement {
   const layer = useRef<HTMLDivElement | null>(null);
   const grab = useRef<{ thing: DeskThing; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
   const held = sheet ? "pad" : heldOf(ink);
@@ -136,7 +141,7 @@ export function BookDesk({ stage, ink, lit, onLamp, pad, sheet, onSheet, onFrame
   const under = (key: string, [x, y]: [number, number]): string =>
     (THINGS.find((item) => item.key === key)?.thing === "cup" ? stage.current?.desk.penAt(x, y) ?? key : key);
   const titleOf = (key: string): string => {
-    if (key === "lamp" || key === "shade") return lit ? "关灯（按住能挪）" : "开灯（按住能挪）";
+    if (key === "lamp" || key === "shade") return `${lit ? ROOM_LIT[kind][1] : ROOM_LIT[kind][0]}（按住能挪）`;
     if (held && (key === held || key === "cup")) return "放回去（Esc）";
     return THINGS.find((item) => item.key === key)?.title ?? "";
   };
@@ -151,7 +156,7 @@ export function BookDesk({ stage, ink, lit, onLamp, pad, sheet, onSheet, onFrame
             hidden
             className="reader-book-thing"
             data-desk={key}
-            aria-label={label || undefined}
+            aria-label={key === "lamp" ? ROOM_LAMPS.find((item) => item.key === kind)?.label : label || undefined}
             aria-hidden={label ? undefined : true}
             tabIndex={label ? undefined : -1}
             aria-pressed={lamp ? lit : key === "cup" ? undefined : held === key}

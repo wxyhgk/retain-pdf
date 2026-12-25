@@ -5,11 +5,12 @@ import * as THREE from "three";
 
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { clamp, easeInOutSine, lerp, smoothDamp, smoothstep } from "./folio/anim.js";
-import { bindingMaps, loadBindings, makeSkin } from "./folio/binding.js";
+import { bindingMaps, loadBindings, makeSkin, setBindingArt } from "./folio/binding.js";
 import { bookDims } from "./folio/book3d.js";
 import { BookLight } from "./folio/booklight.js";
 import { END_TINT, dressOpenBook, edgesPicture, lightUniforms, openBookMaterials } from "./folio/bookmats.js";
 import { Flags } from "./folio/flags.js";
+import { folioFonts } from "./folio/fonts.js";
 import { Gestures } from "./folio/gestures.js";
 import { Leaf } from "./folio/leaf.js";
 import { firstInside, onRight, pageOf, pagesAt, spreadOf } from "./folio/leaves.js";
@@ -17,12 +18,15 @@ import { makeFlagMesh } from "./folio/markers.js";
 import { OpenBook } from "./folio/openbook.js";
 import { applyPaper, reliefOf, resolvePaper } from "./folio/paper.js";
 import { PaperMaps } from "./folio/papermaps.js";
+import { printing } from "./folio/press.js";
 import { _m, _v } from "./folio/reader-common.js";
 import { ReaderFit } from "./folio/reader-fit.js";
 import { Spots } from "./folio/spots.js";
 import { View } from "./folio/reader-view.js";
+import { coverArt } from "./folio/stamping.js";
 import { canvasTexture, standInPage } from "./folio/textures.js";
 import { Turning } from "./folio/turning.js";
+import { coverOf } from "./covers/index.js";
 import { Desk } from "./desk.js";
 import { pageEdgeAt } from "./page-edge.js";
 import { groundOf, WHITE } from "./page-ground.js";
@@ -32,8 +36,6 @@ import { paintMarks, type BookMarks, type PaperBox } from "./book-paint.js";
 
 const FOV = 18;
 const SHELF_Z = -36;
-/** 封面布的颜色：和界面一样的墨色。 */
-const LOOK = { cloth: "#2b2d33", material: "cloth" };
 /** 书页图比屏幕上看到的细多少（斜着贴上去会再糊一次）。 */
 const FINER = 1.6;
 const TEX_MAX = 4096;
@@ -57,6 +59,10 @@ export type BookStageOptions = {
   room: { top: number; bottom: number };
   /** 哪种纸（folio/paper.js 的名字）。 */
   paper: string;
+  /** 按它挑封面（covers/）：同一本书每次都是同一张。 */
+  bookId: string;
+  /** 书名，烫在封面上；没有就只有花饰。 */
+  title: string;
   /** 不要动画（系统「减弱动态效果」）。 */
   still?: boolean;
   /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
@@ -71,7 +77,8 @@ export type BookStageOptions = {
   onFrame?: () => void;
 };
 
-type PageImage = { tex: THREE.Texture | null; h: number; ground: number[] };
+/** press：字是按哪种纸的油墨印的（folio/press.js）。 */
+type PageImage = { tex: THREE.Texture | null; h: number; ground: number[]; press: string };
 type MarksLayer = { canvas: HTMLCanvasElement; tex: THREE.Texture; key: string; lids: number[][] };
 
 export class BookStage {
@@ -168,9 +175,14 @@ export class BookStage {
       return leaf;
     });
     // 合上时看见的外面：封面、封底、书脊，一样的布面。
-    const color = new THREE.Color(LOOK.cloth);
-    const skin = (part: number, face: [number, number]) => makeSkin({ binding: LOOK.material, color, face, part });
-    book.use(d, { cover: skin(0, [d.Wc, d.Hc]), back: skin(1, [d.Wc, d.Hc]), spine: skin(2, [d.arc, d.Hc]), cloth: skin(3, [3, d.Hc]), hurt: { wear: 0, seed: 0.37 } });
+    const look = (this.look = coverOf(options.bookId));
+    const color = new THREE.Color(look.cloth);
+    const skin = (part: number, face: [number, number]) => makeSkin({ binding: "cloth", color, face, part });
+    // 封面上的布和烫金都在那张图里（coverArt），底色就不再乘一遍。
+    this.coverSkin = makeSkin({ binding: "cloth", face: [d.Wc, d.Hc], part: 0, stamped: true });
+    this.coverSkin.uniforms.dye.value.copy(color);
+    this.title = options.title;
+    book.use(d, { cover: this.coverSkin, back: skin(1, [d.Wc, d.Hc]), spine: skin(2, [d.arc, d.Hc]), cloth: skin(3, [3, d.Hc]), hurt: { wear: 0, seed: 0.37 } });
     book.group.position.copy(d.center).multiplyScalar(-1);
     this.root.add(book.group);
     this.shutTable = new ShutTable(book, d.closedW / 2);
@@ -203,6 +215,12 @@ export class BookStage {
   // ------------------------------------------------------------------ 渲染循环：有东西在动才画
   invalidate() {
     this.dirty = 2;
+    this.lightOnly = false;
+    this.wake();
+  }
+
+  wake() {
+    clearTimeout(this.lightTimer);
     if (this.running || this.disposed) return;
     this.running = true;
     this.lastT = 0;
@@ -222,8 +240,22 @@ export class BookStage {
       this.draw();
     }
     if (this.dirty > 0 || this.zoomSettleAt) requestAnimationFrame(this.frame);
-    else this.running = false;
+    else {
+      this.running = false;
+      this.nextLight();
+    }
   };
+
+  /** 只有火苗、雨、树影在动：按它要的快慢画，别的都不用跟着算。 */
+  nextLight() {
+    const { fps } = this.desk;
+    if (!fps || this.disposed) return;
+    this.lightTimer = setTimeout(() => {
+      this.dirty = Math.max(1, this.dirty);
+      this.lightOnly = true;
+      this.wake();
+    }, 1000 / fps - 8);
+  }
 
   update(dt: number, time: number): boolean {
     let busy = this.placePose(false, dt);
@@ -289,7 +321,7 @@ export class BookStage {
     lightUniforms.toWorld.value.setFromMatrix4(_m.extractRotation(g.matrixWorld));
     renderer.render(scene, camera);
     this.desk.draw();
-    this.options.onFrame?.();
+    if (!this.lightOnly) this.options.onFrame?.();
   }
 
   // ------------------------------------------------------------------ 光
@@ -394,6 +426,9 @@ export class BookStage {
     if (this.paperRes.type === type) return;
     this.paperRes = resolvePaper({ type });
     this.applyPaper();
+    // 每种纸吃墨不一样：眼前和预备着的几页重印，印好之前先用着旧的。
+    this.wanted.clear();
+    this.prefetchSpread(this.s, 0);
     for (const leaf of this.leafOf.values()) this.ageLeaf(leaf);
     this.invalidate();
   }
@@ -406,7 +441,7 @@ export class BookStage {
     applyPaper(paper.u, r, W, H);
     this.past = { seed: 0.37, leaves, W, H, leather: false };
     this.model.hurt = { wear: 0, seed: this.past.seed };
-    dressOpenBook(this.model.mats, { cloth: LOOK.cloth, maps: bindingMaps(LOOK), paper: r, book: this.past });
+    dressOpenBook(this.model.mats, { cloth: this.look.cloth, maps: bindingMaps({ material: "cloth" }), paper: r, book: this.past });
     this.ends.forEach((leaf: any) => this.ageLeaf(leaf));
   }
 
@@ -506,6 +541,7 @@ export class BookStage {
     this.riding = this.gesture = this.nextPage = null;
     this.pointers.clear();
     this.pointEdge(null);
+    if (!this.coverArt) void this.dressCover();
     this.swing("closing");
     this.shutTable.light();
     this.options.onShut?.(true);
@@ -528,6 +564,28 @@ export class BookStage {
     this.side = this.sideWith(n);
     this.onSpreadChanged();
     this.unshut();
+  }
+
+  // ------------------------------------------------------------------ 封面：布上压一圈花边，书名和花饰烫金
+  setTitle(title: string) {
+    if (this.title === title) return;
+    this.title = title;
+    if (this.coverArt) void this.dressCover();
+  }
+
+  /** 第一次合上才画。字体没下载完先用系统的字，来了再换。 */
+  async dressCover() {
+    const draw = () => {
+      if (this.disposed) return;
+      const { d, title } = this;
+      this.coverArt?.dispose();
+      this.coverArt = coverArt(title, this.look, d.Wc, d.Hc, this.app.maxAniso);
+      setBindingArt(this.coverSkin, this.coverArt);
+      this.invalidate();
+    };
+    draw();
+    await folioFonts();
+    draw();
   }
 
   private swing(phase: "closing" | "opening") {
@@ -723,7 +781,7 @@ export class BookStage {
   requestPage(n: number, priority: number, height = this.texH) {
     if (n < 1 || n > this.d.pages) return;
     const have = this.pages.get(n);
-    if (have && have.h >= height * 0.92) return;
+    if (have && have.h >= height * 0.92 && have.press === this.paperRes.press.key) return;
     const asked = this.wanted.get(n);
     this.wanted.set(n, { priority: Math.min(priority, asked?.priority ?? 9), height: Math.max(height, asked?.height ?? 0) });
     void this.pump();
@@ -736,9 +794,12 @@ export class BookStage {
       const [n, job] = [...this.wanted.entries()].sort((a, b) => a[1].priority - b[1].priority)[0];
       this.wanted.delete(n);
       try {
-        const canvas = await this.paintPage(n, job.height);
+        const { press } = this.paperRes;
+        const canvas = await this.paintPage(n, job.height, press);
         if (this.disposed) break;
-        this.showPage(n, canvas, job.height);
+        this.showPage(n, canvas, job.height, press.key);
+        // 画着的时候换了纸：按新的再印一遍。
+        if (press !== this.paperRes.press) this.requestPage(n, job.priority, job.height);
       } catch (error) {
         if (!this.disposed) console.warn(`[reader] 书本：第 ${n} 页没画出来`, error);
       }
@@ -746,8 +807,8 @@ export class BookStage {
     this.painting = false;
   }
 
-  /** 一页画成整张纸那么大；大小和书不一样的页（折页、横页）按比例放进纸里居中。 */
-  async paintPage(n: number, height: number): Promise<HTMLCanvasElement> {
+  /** 一页画成整张纸那么大，字像油墨印上去的；大小和书不一样的页（折页、横页）按比例放进纸里居中。 */
+  async paintPage(n: number, height: number, press: { spread: number; uneven: number }): Promise<HTMLCanvasElement> {
     const width = Math.round((height * this.d.Wp) / this.d.Hp);
     const page = await this.options.pdf.getPage(n);
     const size = page.getViewport({ scale: 1 });
@@ -763,11 +824,11 @@ export class BookStage {
     const h = (size.height * scale) / height;
     this.boxes.set(n, { x: (1 - w) / 2, y: (1 - h) / 2, w, h });
     const viewport = page.getViewport({ scale, offsetX: (width - size.width * scale) / 2, offsetY: (height - size.height * scale) / 2 });
-    await page.render({ canvasContext: context, viewport }).promise;
+    await printing(this.options.pdf, context, { ...press, perCm: height / this.d.Hp }, n, () => page.render({ canvasContext: context, viewport }).promise);
     return canvas;
   }
 
-  showPage(n: number, canvas: HTMLCanvasElement, height: number) {
+  showPage(n: number, canvas: HTMLCanvasElement, height: number, press: string) {
     const ground = groundOf(canvas);
     const tex = canvasTexture(canvas, { aniso: this.app.maxAniso });
     // 传到显卡以后画布就用不着了，马上放掉它的内存。
@@ -776,7 +837,7 @@ export class BookStage {
       tex.onUpdate = null;
     };
     this.pages.get(n)?.tex?.dispose();
-    this.pages.set(n, { tex, h: height, ground });
+    this.pages.set(n, { tex, h: height, ground, press });
     this.refreshMarks(n);
     const leaf = this.leafOf.get(this.leafWith(n));
     if (leaf) this.assignLeafTextures(leaf);
@@ -894,6 +955,7 @@ export class BookStage {
     this.disposed = true;
     this.active = false;
     clearTimeout(this._saveT);
+    clearTimeout(this.lightTimer);
     clearTimeout(this.wheelReset);
     this.wanted.clear();
     for (const image of this.pages.values()) image.tex?.dispose();
@@ -902,6 +964,7 @@ export class BookStage {
     this.layers.clear();
     this.placeholder.dispose();
     this.blankPaper.dispose();
+    this.coverArt?.dispose();
     this.desk.dispose();
     this.shutTable.dispose();
     this.app.scene.traverse((o: any) => o.geometry?.dispose());

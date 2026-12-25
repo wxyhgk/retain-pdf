@@ -6,6 +6,8 @@ import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { DEFAULT_BOOK_PAPER, type ReaderBookPaper } from "../shared/state/reader-book-paper.js";
 import { loadReaderViewState, saveReaderViewState } from "../shared/state/reader-view-state.js";
 import { spreadRowOf } from "../shared/state/reader-spread.js";
+import type { RoomLamp, RoomWindow } from "../shared/state/reader-book-light.js";
+import { useBookTitle } from "./use-book-title.js";
 import { useBookHistory } from "./use-book-history.js";
 
 /** 书停下这么久才让底下跟着滚。 */
@@ -15,17 +17,24 @@ const SYNC_UP_MS = 300;
 /** 刚让底下滚过，这段时间里它报的页码不算（最后一页滚不到顶，报的会是前一页）。 */
 const SETTLE_MS = 1200;
 
+export type BookLight = { lamp: RoomLamp; window: RoomWindow };
+
 export type ReaderBookHandle = {
   goToPage: (page: number) => void;
   turn: (dir: 1 | -1) => void;
   zoomBy: (dir: 1 | -1) => void;
   zoomReset: () => void;
   toggleLamp: () => void;
+  /** 换桌上的灯、换窗外的天。 */
+  setLight: (next: Partial<BookLight>) => void;
   /** 合上、翻开。 */
   toggleShut: () => void;
 };
 
 type ReaderBookOptions = {
+  documentId: string;
+  /** 任务自带的书名（封面先用书库里的，use-book-title.ts）；没有是空的。 */
+  jobTitle: string;
   persistenceKey: string;
   /** 只在原文、译文里能用（对照是两栏）。 */
   available: boolean;
@@ -38,10 +47,11 @@ type ReaderBookOptions = {
   handle: { current: ReaderBookHandle | null };
 };
 
-export function useReaderBook({ persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions) {
+export function useReaderBook({ documentId, jobTitle, persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions) {
   const [wanted, setWanted] = useState(() => loadReaderViewState(persistenceKey)?.book === true);
   useEffect(() => setWanted(loadReaderViewState(persistenceKey)?.book === true), [persistenceKey]);
   const on = wanted && available;
+  const title = useBookTitle(on, documentId, jobTitle);
   /** 哪种纸，按书记住。 */
   const [paper, choosePaper] = useState<ReaderBookPaper>(() => loadReaderViewState(persistenceKey)?.bookPaper ?? DEFAULT_BOOK_PAPER);
   useEffect(() => choosePaper(loadReaderViewState(persistenceKey)?.bookPaper ?? DEFAULT_BOOK_PAPER), [persistenceKey]);
@@ -61,6 +71,9 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const [desk, setDesk] = useState(false);
   /** 台灯开着。 */
   const [lit, setLit] = useState(false);
+  /** 桌上是哪种灯，窗外什么天。 */
+  const [lamp, setLamp] = useState<RoomLamp>("desk");
+  const [window, setWindow] = useState<RoomWindow>("day");
   /** 手里拿着一张要贴的便签。 */
   const [sheet, setSheet] = useState(false);
   useEffect(() => setSheet(false), [on, pane, persistenceKey]);
@@ -68,6 +81,12 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   const [shut, setShut] = useState(false);
   const toggleShut = useCallback(() => handle.current?.toggleShut(), [handle]);
   const toggleLamp = useCallback(() => handle.current?.toggleLamp(), [handle]);
+  const setLight = useCallback((next: Partial<BookLight>) => handle.current?.setLight(next), [handle]);
+  const onLight = useCallback((now: BookLight & { lit: boolean }) => {
+    setLit(now.lit);
+    setLamp(now.lamp);
+    setWindow(now.window);
+  }, []);
   const history = useBookHistory(on, `${persistenceKey}:${pane}`);
   const below = useRef({ page: currentPage, goToPage, syncedAt: -Infinity });
   below.current.page = currentPage;
@@ -134,8 +153,8 @@ export function useReaderBook({ persistenceKey, available, pane, documents, load
   }, [on, own, pane, loadTranslatedPdf]);
 
   return useMemo(
-    () => ({ on, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, shut, onShut: setShut, toggleShut, scope: persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, onLit: setLit }),
-    [on, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, shut, toggleShut, persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage],
+    () => ({ on, title, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, shut, onShut: setShut, toggleShut, scope: persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, lamp, window, setLight, onLight }),
+    [on, title, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, shut, toggleShut, persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, lamp, window, setLight, onLight],
   );
 }
 

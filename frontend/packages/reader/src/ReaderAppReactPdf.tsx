@@ -192,6 +192,8 @@ export function ReaderAppReactPdf() {
   }, [translatedPdfUrl]);
   // 「书本」：盖在书页区上的一本摊开的书（book/）；按 S 或点「双页」换回上下滚。
   const book = useReaderBook({
+    documentId: session.documentId,
+    jobTitle: session.title || "",
     persistenceKey: c.viewStateKey,
     available: visiblePdfMode !== "compare" && c.showHud,
     pane: visiblePdfMode === "translated" ? "translated" : "source",
@@ -414,7 +416,7 @@ export function ReaderAppReactPdf() {
                   zoom: book.zoom,
                   pageTo: book.pageTo,
                   shut: book.shut,
-                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} sheet={book.sheet} onSheet={book.setSheet} paper={book.paper} onPaper={book.setPaper} shut={book.shut} onShut={book.toggleShut} />,
+                  tray: <BookTray history={book.history} desk={book.desk} lit={book.lit} onLamp={book.toggleLamp} sheet={book.sheet} onSheet={book.setSheet} light={{ lamp: book.lamp, window: book.window }} onLight={book.setLight} paper={book.paper} onPaper={book.setPaper} shut={book.shut} onShut={book.toggleShut} />,
                   onTurn: (dir) => bookHandle.current?.turn(dir),
                   onToggle: book.toggle,
                   onZoom: (dir) => bookHandle.current?.zoomBy(dir),

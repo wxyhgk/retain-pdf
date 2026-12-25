@@ -16,6 +16,10 @@ export type BookStageOptions = {
     };
     /** 哪种纸（folio/paper.js 的名字）。 */
     paper: string;
+    /** 按它挑封面（covers/）：同一本书每次都是同一张。 */
+    bookId: string;
+    /** 书名，烫在封面上；没有就只有花饰。 */
+    title: string;
     /** 不要动画（系统「减弱动态效果」）。 */
     still?: boolean;
     /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
@@ -33,7 +37,10 @@ export declare class BookStage {
     [key: string]: any;
     constructor(options: BookStageOptions);
     invalidate(): void;
+    wake(): void;
     frame: (ms: number) => void;
+    /** 只有火苗、雨、树影在动：按它要的快慢画，别的都不用跟着算。 */
+    nextLight(): void;
     update(dt: number, time: number): boolean;
     /** 书摆到阅读的位置；now 直接到位。还在动就返回 true。 */
     placePose(now: boolean, dt?: number): boolean;
@@ -73,6 +80,9 @@ export declare class BookStage {
     unshut(): void;
     /** 去这一页；书合着就在那儿翻开。 */
     openAt(page: number): void;
+    setTitle(title: string): void;
+    /** 第一次合上才画。字体没下载完先用系统的字，来了再换。 */
+    dressCover(): Promise<void>;
     private swing;
     /** 封面在动：合上去、翻开来。书一边合一边挪到正中（摊开的桌面淡出以后才挪，不然桌上的光跟着跑）。 */
     swingCover(dt: number): boolean;
@@ -111,9 +121,12 @@ export declare class BookStage {
     prefetchSpread(s: number, priority?: number): void;
     requestPage(n: number, priority: number, height?: any): void;
     pump(): Promise<void>;
-    /** 一页画成整张纸那么大；大小和书不一样的页（折页、横页）按比例放进纸里居中。 */
-    paintPage(n: number, height: number): Promise<HTMLCanvasElement>;
-    showPage(n: number, canvas: HTMLCanvasElement, height: number): void;
+    /** 一页画成整张纸那么大，字像油墨印上去的；大小和书不一样的页（折页、横页）按比例放进纸里居中。 */
+    paintPage(n: number, height: number, press: {
+        spread: number;
+        uneven: number;
+    }): Promise<HTMLCanvasElement>;
+    showPage(n: number, canvas: HTMLCanvasElement, height: number, press: string): void;
     /** 只留眼前和前后各两面的图。 */
     evictPages(): void;
     /** 每一页要画什么；换了就把眼前和预备着的几页对一遍，变了的才重画。 */

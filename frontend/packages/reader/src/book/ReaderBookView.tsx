@@ -47,7 +47,7 @@ async function typicalAspect(pdf: NonNullable<ReaderBookState["pdf"]>, numPages:
 
 export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const numPages = useReaderHudContext()?.numPages ?? 0;
-  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, onDesk, onLit, onPage, onZoom, page, pageTo, paper, shut, onShut } = book;
+  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, lamp, onDesk, onLight, onPage, onZoom, page, pageTo, paper, title, shut, onShut } = book;
   const { bookmarks } = useReaderBookmarks(book.scope);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const flatRef = useRef<HTMLDivElement | null>(null);
@@ -69,6 +69,8 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   startPage.current = book.page;
   const paperRef = useRef(paper);
   paperRef.current = paper;
+  const titleRef = useRef(title);
+  titleRef.current = title;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
   /** 批注面板里刚点的那条（第 serial 次点）还框着吗；框一会儿就收。 */
@@ -138,12 +140,14 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         onFrame: () => {
           for (const listener of frames.current) listener();
           onDesk(Boolean(stage?.desk.on));
-          onLit(Boolean(stage?.desk.lit));
+          if (stage) onLight({ lit: stage.desk.lit, lamp: stage.desk.lamp, window: stage.desk.window });
           bars.check();
         },
         page: startPage.current,
         onShut,
         paper: paperRef.current,
+        title: titleRef.current,
+        bookId: book.scope,
         background: getComputedStyle(canvas).backgroundColor,
         still: matchMedia("(prefers-reduced-motion: reduce)").matches,
       });
@@ -157,6 +161,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         zoomBy: (dir) => stage?.zoomBy(dir),
         zoomReset: () => stage?.zoomReset(),
         toggleLamp: () => stage?.desk.toggleLamp(),
+        setLight: (next) => stage?.desk.setLight(next),
         toggleShut: () => (stage?.phase === "shut" || stage?.phase === "closing" ? stage.unshut() : stage?.shut()),
       };
       stage.reportAgain();
@@ -210,9 +215,10 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       stageRef.current = null;
       stage?.dispose();
     };
-  }, [pdf, numPages, handle, onDesk, onLit, onPage, onShut, onZoom, refresh, forHand]);
+  }, [pdf, numPages, handle, onDesk, onLight, onPage, onShut, onZoom, refresh, forHand, book.scope]);
 
   useEffect(() => { if (state === "ready") stageRef.current?.setPaper(paper); }, [state, paper]);
+  useEffect(() => { if (state === "ready") stageRef.current?.setTitle(title); }, [state, title]);
 
   // 合上之前：手里的笔、便签放回去，选着的字放开。
   const setTool = tools.ink?.setTool;
@@ -328,7 +334,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
         onPointerLeave={() => handRef.current?.leave()}
       />
       {state === "ready" ? <BookFlags key={`flags-${pdfKey(pdf)}`} stage={stageRef} bookmarks={bookmarks} onFrame={onFrame} /> : null}
-      {state === "ready" ? <BookDesk key={`desk-${pdfKey(pdf)}`} stage={stageRef} ink={tools.ink} lit={lit} onLamp={toggleLamp} pad={Boolean(tools.notes)} sheet={sheet} onSheet={setSheet} onFrame={onFrame} /> : null}
+      {state === "ready" ? <BookDesk key={`desk-${pdfKey(pdf)}`} stage={stageRef} ink={tools.ink} lit={lit} lamp={lamp} onLamp={toggleLamp} pad={Boolean(tools.notes)} sheet={sheet} onSheet={setSheet} onFrame={onFrame} /> : null}
       {state === "ready" ? <BookEdge key={`edge-${pdfKey(pdf)}`} stage={stageRef} onFrame={onFrame} /> : null}
       {state === "ready" && tools.notes ? <BookNotes stage={stageRef} notes={tools.notes} history={history} pages={[page, pageTo]} onFrame={onFrame} /> : null}
       <div ref={flatRef} className="reader-book-flat" />

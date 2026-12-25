@@ -117,7 +117,7 @@ test("米白之外的纸选了才下载；四种纸 Folio 那边都有", async (
   }
 });
 
-test("选纸的小面板：点了马上换、面板还开着；Esc 只收面板，点别处也收", async () => {
+test("选纸和光的小面板：点了马上换、面板还开着；Esc 只收面板，点别处也收", async () => {
   const dom = new JSDOM("<!doctype html><div id='root'></div><p id='else'></p>", { url: "http://localhost/" });
   const keys = ["window", "document", "HTMLElement", "Element", "Node", "Event", "KeyboardEvent"];
   const previous = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -130,7 +130,11 @@ test("选纸的小面板：点了马上换、面板还开着；Esc 只收面板�
     const picked = [];
     function Probe() {
       const [paper, setPaper] = useState("wove");
-      return createElement(BookPaper, { paper, onPaper: (next) => { picked.push(next); setPaper(next); } });
+      const [light, setLight] = useState({ lamp: "desk", window: "rain", lit: false });
+      return createElement(BookPaper, {
+        paper, onPaper: (next) => { picked.push(next); setPaper(next); },
+        light, lit: light.lit, onLight: (next) => { picked.push(next); setLight({ ...light, ...next, lit: Boolean(next.lamp) || light.lit }); },
+      });
     }
     const root = createRoot(document.getElementById("root"));
     await act(async () => root.render(createElement(Probe)));
@@ -142,6 +146,16 @@ test("选纸的小面板：点了马上换、面板还开着；Esc 只收面板�
     await click(document.querySelector('[data-segment-value="coated"]'));
     assert.deepEqual(picked, ["coated"]);
     assert.equal(document.querySelector('[data-segment-value="coated"]').getAttribute("aria-checked"), "true");
+    // 灯灭着：三样都没选中，按 Tab 照样进得来；点哪样就点着哪样。台灯亮着是夜里，窗外算「平常」。
+    const chosen = (group) => document.querySelector(`[aria-label="${group}"] [aria-checked="true"]`)?.textContent ?? null;
+    assert.deepEqual([chosen("窗外"), chosen("灯")], ["雨窗", null]);
+    assert.equal(document.querySelectorAll('[aria-label="灯"] [tabindex="0"]').length, 1);
+    await click(document.querySelector('[data-segment-value="desk"]'));
+    assert.deepEqual([chosen("窗外"), chosen("灯")], ["平常", "台灯"]);
+    await click(document.querySelector('[data-segment-value="candle"]'));
+    assert.deepEqual([chosen("窗外"), chosen("灯")], ["雨窗", "蜡烛"]);
+    await click(document.querySelector('[data-segment-value="sun"]'));
+    assert.deepEqual(picked.slice(1), [{ lamp: "desk" }, { lamp: "candle" }, { window: "sun" }]);
     let leaked = 0;
     dom.window.addEventListener("keydown", () => { leaked += 1; });
     await act(async () => document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));

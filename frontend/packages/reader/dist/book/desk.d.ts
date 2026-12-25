@@ -1,3 +1,4 @@
+import { type RoomLamp, type RoomWindow } from "../shared/state/reader-book-light.js";
 export type DeskThing = "cup" | "eraser" | "lamp" | "pad";
 /** 笔筒里的一支；每种颜色的钢笔各是一支。 */
 export type DeskPen = "pencil" | "danger" | "accent" | "ok" | "highlighter";
@@ -30,6 +31,10 @@ export declare class Desk {
     private sheetShade;
     private sheetHand;
     private lights;
+    /** 窗光、炉火、蜡烛、油灯。 */
+    private room;
+    /** 火苗、雨、树影自己在动：一秒要画几次。 */
+    fps: number;
     private ground;
     private underPen;
     private halo;
@@ -51,6 +56,8 @@ export declare class Desk {
     /** 桌上摆得下：笔就在桌上拿，底栏不用再摆一排。 */
     get on(): boolean;
     get lit(): boolean;
+    get lamp(): RoomLamp;
+    get window(): RoomWindow;
     /** 屏幕变了：看书的两边（或者上下）还有没有地方，有就摆上。 */
     arrange(): void;
     /** 有地方存便签才摆那一叠。 */
@@ -79,6 +86,11 @@ export declare class Desk {
     hover(key: string | null): void;
     /** 手里的东西正跟着鼠标画出来：光标不用再画一个。 */
     get follows(): boolean;
+    /** 换一样灯就点着它；换窗外的天，台灯先关上（它亮着是夜里，看不见窗外）。 */
+    setLight(next: {
+        lamp?: RoomLamp;
+        window?: RoomWindow;
+    }): void;
     toggleLamp(): void;
     /** 笔的颜色跟皮肤走；dark：深色皮肤（关了灯屋里更暗）。 */
     dress(colors: Record<string, [number, number, number]>, dark: boolean): void;

@@ -9,5 +9,9 @@ const LATER = {
   'assets/paper/bright.webp': () => import('./assets/bright.webp'),
   'assets/paper/antique.webp': () => import('./assets/antique.webp'),
   'assets/paper/coated.webp': () => import('./assets/coated.webp'),
+  'assets/light/sun.webp': () => import('./assets/sun.webp'),
+  'assets/light/rain.webp': () => import('./assets/rain.webp'),
+  'assets/light/candle-table.webp': () => import('./assets/candle-table.webp'),
+  'assets/light/oil-table.webp': () => import('./assets/oil-table.webp'),
 };
 export const folioAsset = (path) => FILES[path] || LATER[path]?.().then((file) => file.default) || '';
