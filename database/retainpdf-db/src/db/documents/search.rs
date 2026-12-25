@@ -57,11 +57,11 @@ impl Db {
     }
 
     /// 全文索引读哪份译文：书选了译文版本、而且那个版本（连同来源版本链）里有能建索引的翻译任务，就读那个版本；
-    /// 否则自动（逐页取最新，隐藏版本的任务不算）。和阅读入口（书库包 `reading::current_reading`）同一条规则：
+    /// 否则自动（逐页取最新，隐藏版本、学习版的任务不算；选的是学习版就读它的来源版本）。和阅读入口（书库包 `reading::current_reading`）同一条规则：
     /// 那边是「选的版本读不出译文就退回自动」，这里是「选的版本里没有成功、OCR 文档还在的翻译任务就退回自动」。
     pub fn fts_selection(&self, document_id: &str, jobs: &[crate::models::domain::JobSnapshot]) -> Result<FtsSelection> {
         use crate::models::domain::WorkflowKind;
-        if let Some(current) = self.document_current_translation_version(document_id)? {
+        if let Some(current) = self.document_text_translation_version(document_id)? {
             if let Some(layers) = self.translation_version_layers(document_id, &current)? {
                 let usable = jobs.iter().any(|job| {
                     job.workflow != WorkflowKind::Ocr
@@ -73,7 +73,7 @@ impl Db {
                 }
             }
         }
-        Ok(FtsSelection::Auto { excluded: self.hidden_translation_version_jobs(document_id)? })
+        Ok(FtsSelection::Auto { excluded: self.translation_version_jobs_not_in_auto(document_id)? })
     }
 
     /// 整体重建某文档的 FTS 行，行可以来自多个任务（见 `build_document_fts`）。

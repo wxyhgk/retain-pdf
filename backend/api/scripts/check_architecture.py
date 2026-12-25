@@ -225,6 +225,10 @@ ROUTE_SERVICE_IMPORT_ALLOWLIST = {
     Path("src/routes/ink.rs"): (
         "crate::services::library",
     ),
+    # 学习版的英文词，点过、见过几次（2026-12-25）
+    Path("src/routes/study_words.rs"): (
+        "crate::services::library",
+    ),
     # 阅读页笔记（2026-11-29，书库条目第 5c 步）
     Path("src/routes/notes.rs"): (
         "crate::services::library",

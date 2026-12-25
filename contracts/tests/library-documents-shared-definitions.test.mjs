@@ -18,6 +18,7 @@ const FROM_CREATE_JOB = [
   "ModelConnection",
   "OcrInput",
   "RenderInput",
+  "StudyInput",
   "RuntimeInput",
   "TranslationInput",
 ];

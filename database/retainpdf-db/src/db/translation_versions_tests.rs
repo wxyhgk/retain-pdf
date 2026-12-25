@@ -96,7 +96,7 @@ fn versions_group_jobs_and_the_document_remembers_its_choice() {
     assert_eq!(t.db.document_current_translation_version("doc-a").unwrap(), None);
     assert!(t.db.list_translation_versions("doc-a", false).unwrap().is_empty());
     assert_eq!(t.db.list_translation_versions("doc-a", true).unwrap().len(), 1);
-    assert_eq!(t.db.hidden_translation_version_jobs("doc-a").unwrap().len(), 2);
+    assert_eq!(t.db.translation_version_jobs_not_in_auto("doc-a").unwrap().len(), 2);
     t.db.set_translation_version_hidden(&version, false).unwrap();
     assert!(t.db.set_translation_version_label(&version, "第一版").unwrap());
     assert_eq!(t.db.list_translation_versions("doc-a", false).unwrap()[0].label, "第一版");
@@ -150,4 +150,29 @@ fn the_migration_backfills_one_version_per_translation_job() {
     );
     assert_eq!(versions[0].origin, "backfill");
     assert_eq!(db.document_current_translation_version("doc-b").unwrap(), None);
+}
+
+/// 学习版不参与自动模式；书正在看学习版时，要中文译文的地方（全文索引、给 AI 的书文件夹）读它的来源版本。
+#[test]
+fn study_versions_stay_out_of_auto_and_text_readers_use_their_base() {
+    let t = TestDb::new("study");
+    seed_document(&t.db, "doc-a");
+    insert_job(&t.db, "doc-a", "job-book", WorkflowKind::Book, "2026-12-01T00:00:00Z", "");
+    insert_job(&t.db, "doc-a", "job-study", WorkflowKind::Render, "2026-12-02T00:00:00Z", "job-book");
+    insert_job(&t.db, "doc-a", "job-rerender", WorkflowKind::Render, "2026-12-03T00:00:00Z", "job-book");
+    t.db.connect()
+        .unwrap()
+        .execute("UPDATE jobs SET request_json = ?1 WHERE job_id = 'job-study'", [r#"{"render":{"study":{"level":"cet6"}}}"#])
+        .unwrap();
+    // 还没有版本（从另一台设备同步来的）也认得出
+    assert_eq!(t.db.translation_version_jobs_not_in_auto("doc-a").unwrap(), ["job-study"]);
+
+    let base = t.db.create_translation_version("doc-a", None, "translate").unwrap();
+    t.db.add_job_to_translation_version(&base, "job-book").unwrap();
+    let study = t.db.create_translation_version("doc-a", Some(&base), "study").unwrap();
+    t.db.add_job_to_translation_version(&study, "job-study").unwrap();
+    assert_eq!(t.db.document_text_translation_version("doc-a").unwrap(), None);
+    t.db.set_document_current_translation_version("doc-a", Some(&study)).unwrap();
+    assert_eq!(t.db.document_current_translation_version("doc-a").unwrap(), Some(study));
+    assert_eq!(t.db.document_text_translation_version("doc-a").unwrap(), Some(base));
 }

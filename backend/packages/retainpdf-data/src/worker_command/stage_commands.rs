@@ -51,6 +51,8 @@ pub enum WorkerStageCommand<'a> {
         /// OCR 归一化文档；None 时渲染端按译文目录推算（老约定）。
         source_json_path: Option<&'a Path>,
         refine: RenderRefine,
+        /// 新建的学习版：从这个目录的译文换词，放进 `translations_dir`，再渲染。
+        study_source_dir: Option<&'a Path>,
     },
     /// 与翻译并行的渲染准备（辅助进程，不是任务阶段：不改任务状态，失败不影响任务）。
     RenderPrepare {
@@ -104,6 +106,7 @@ pub fn build_worker_stage_command(
             translations_dir,
             source_json_path,
             refine,
+            study_source_dir,
         } => build_render_only_command(
             config,
             request,
@@ -112,6 +115,7 @@ pub fn build_worker_stage_command(
             translations_dir,
             source_json_path,
             &refine,
+            study_source_dir,
         ),
         WorkerStageCommand::RenderPrepare {
             source_json_path,
@@ -162,6 +166,7 @@ fn build_render_only_command(
     translations_dir: &Path,
     source_json_path: Option<&Path>,
     refine: &RenderRefine,
+    study_source_dir: Option<&Path>,
 ) -> Result<Vec<String>> {
     let spec_path = write_render_stage_spec(
         request,
@@ -170,6 +175,7 @@ fn build_render_only_command(
         translations_dir,
         source_json_path,
         refine,
+        study_source_dir,
     )?;
     Ok(build_render_only_entrypoint(config, &spec_path))
 }

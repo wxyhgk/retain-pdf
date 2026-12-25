@@ -78,5 +78,7 @@ namespaces = true
 [tool.setuptools.package-data]
 "retainpdf_pipeline" = ["*.json", "*.md"]
 "retainpdf_pipeline.ocr.document_schema" = ["*.json"]
+# 学习版的词库（ECDICT 整理，devtools/build_study_dictionary.py 生成）和它的许可
+"retainpdf_pipeline.study" = ["lexicon/*"]
 # 导出水印（devtools/build_watermark_stamp.py 生成）：PDF 盖矢量那份，Word 放透明底位图
 "retainpdf_pipeline.render.output.watermark" = ["*.pdf", "*.png"]

@@ -21,7 +21,7 @@ use crate::models::api::{
     CreateDocumentMetadataSuggestionInput, DeleteDocumentQuery, FtsBlockRow,
     ListDocumentMetadataSuggestionsQuery, ListDocumentsQuery, PatchCollectionInput,
     ListDocumentJobsQuery, PatchDocumentInput, SearchQuery, CreateTagInput, PatchTagInput, SetDocumentTagsInput,
-    DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput, TranslationVersionsQuery,
+    CreateStudyVersionInput, DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput, TranslationVersionsQuery,
 };
 use crate::models::CreateJobInput;
 
@@ -509,6 +509,7 @@ fn request_bodies_and_queries_accept_exactly_the_contract_fields() {
     assert_request_fields_match::<TranslationVersionsQuery>(&contract, "TranslationVersionsQuery");
     assert_request_fields_match::<SetCurrentTranslationVersionInput>(&contract, "SetCurrentTranslationVersionInput");
     assert_request_fields_match::<PatchTranslationVersionInput>(&contract, "PatchTranslationVersionInput");
+    assert_request_fields_match::<CreateStudyVersionInput>(&contract, "CreateStudyVersionInput");
     // 翻译、OCR 的请求体是 POST /jobs 的 CreateJobInput：顶层字段在这里对上，五个段从 create-job.v1 原样抄来，
     // 由 contracts/tests/library-documents-shared-definitions.test.mjs 锁成一致，段和 Rust 的对照在
     // retainpdf-core 的 models/input/request.rs contract_tests。

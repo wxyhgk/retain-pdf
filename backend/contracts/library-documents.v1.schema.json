@@ -290,6 +290,20 @@
       "transport": "binary",
       "rust_view": "文件本身（Content-Type 按扩展名；支持 Range、ETag）",
       "note": "取书的一个文件：source.pdf、cover.jpg、thumbnail.jpg（地址从 DocumentFilesView 拿）。直接是文件，不带信封；默认在浏览器里打开，`?download=1` 下载。不认识的文件名、没有这个文件都是 404。只登记传输方式（2026-11-24），没有 client_name：前端用地址（`documentSourcePdfPath`）打开。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/:document_id/study-version",
+      "transport": "json",
+      "input": "CreateStudyVersionInput",
+      "output": "StudyVersionCreatedView",
+      "rust_view": "StudyVersionCreatedView",
+      "errors": {
+        "400": "BAD_REQUEST：设置不对，或 version_id 本身就是学习版",
+        "404": "NOT_FOUND：书不存在，或版本不属于这本书",
+        "409": "CONFLICT：not_translated 还没有翻好的译文；study_version_running 这本书的学习版正在生成"
+      },
+      "note": "生成学习版（英语学习，2026-12-25）：把一份翻好的译文按词典换进一部分英文词，重新排版，做成单独的译文版本（origin=study）；不调模型、不花钱，原来的译文不动。自动模式不会读到它，生成完用 PUT …/translation-version 切过去。同一份译文再生成（换难度）进同一个学习版，读最新的那次。英文词的位置和中文在 GET /jobs/:job_id/reader/regions 的 study_words。前端还没接，先不写 client_name。"
     }
   ],
   "definitions": {
@@ -696,6 +710,46 @@
         }
       }
     },
+    "CreateStudyVersionInput": {
+      "type": "object",
+      "description": "study.rs :: CreateStudyVersionInput（deny_unknown_fields）。字段都可省，空对象 = 六级起、通用词和专业词都换。",
+      "additionalProperties": false,
+      "properties": {
+        "version_id": {
+          "type": "string",
+          "description": "从哪个译文版本生成；不给 = 用户正在看的版本（自动模式是最新的那份译文，正在看学习版就是它的来源版本）。"
+        },
+        "study": {
+          "$ref": "#/definitions/StudyInput"
+        }
+      }
+    },
+    "StudyVersionCreatedView": {
+      "type": "object",
+      "description": "study.rs :: StudyVersionCreatedView。",
+      "required": [
+        "version_id",
+        "base_version_id",
+        "job_ids"
+      ],
+      "properties": {
+        "version_id": {
+          "type": "string",
+          "description": "学习版的译文版本编号。"
+        },
+        "base_version_id": {
+          "type": "string",
+          "description": "从哪个译文版本生成的。"
+        },
+        "job_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "这次建的渲染任务，都成功就生成完了（几次分段翻译拼成的书会有几个）。"
+        }
+      }
+    },
     "TranslationVersionView": {
       "type": "object",
       "description": "versions.rs :: TranslationVersionView。",
@@ -735,9 +789,10 @@
           "enum": [
             "translate",
             "retranslate",
-            "backfill"
+            "backfill",
+            "study"
           ],
-          "description": "translate 整本翻译（书库翻译入口、新上传）/ retranslate 重新翻译（重试翻译阶段）/ backfill 升级时从已有任务回填。"
+          "description": "translate 整本翻译（书库翻译入口、新上传）/ retranslate 重新翻译（重试翻译阶段）/ backfill 升级时从已有任务回填 / study 学习版（POST …/study-version）。"
         },
         "base_version_id": {
           "type": [
@@ -2109,6 +2164,33 @@
         }
       }
     },
+    "StudyInput": {
+      "type": "object",
+      "description": "models/input/render.rs :: StudyInput。学习版（英语学习，2026-12-25）：把翻好的译文按词典换进一部分英文词，不调模型。",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "cet4",
+            "cet6",
+            "ielts"
+          ],
+          "default": "cet6",
+          "description": "STUDY_LEVELS：通用词从哪一档起换，这一档和更难的都换。cet4 四级起 / cet6 六级起 / ielts 雅思起"
+        },
+        "general": {
+          "type": "boolean",
+          "default": true,
+          "description": "换通用词（四六级、雅思等考试的词）。"
+        },
+        "terms": {
+          "type": "boolean",
+          "default": true,
+          "description": "换专业词。general、terms 不能都是 false。"
+        }
+      }
+    },
     "RenderInput": {
       "type": "object",
       "description": "models/input/render.rs :: RenderInput。默认值的权威来源是 backend/api/RENDER_OPTIONS_CONTRACT.md。",
@@ -2168,6 +2250,14 @@
             "rpr_fit"
           ],
           "description": "RENDER_ENGINES：rpr_fit = 自研排版引擎，字号由引擎按测量决定、直接写 PDF（默认）；typst = 原 Typst 路线；rpr = 旧取值，照旧接受、按 rpr_fit 渲染（2026-11-02 起）。引擎不可用或失败时回退 typst"
+        },
+        "study": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/StudyInput"
+            }
+          ],
+          "description": "学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。"
         }
       }
     },

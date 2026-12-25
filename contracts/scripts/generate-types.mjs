@@ -118,6 +118,11 @@ const TARGETS = [
     rootName: "ReaderInkSchema",
   },
   {
+    input: "study-words.v1.schema.json",
+    output: "src/study-words.ts",
+    rootName: "StudyWordsSchema",
+  },
+  {
     input: "reader-notes.v1.schema.json",
     output: "src/reader-notes.ts",
     rootName: "ReaderNotesSchema",

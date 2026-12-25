@@ -1,7 +1,7 @@
 //! 书（文档）：一本 PDF 是一本书，同一本书的多个任务挂在它下面；书本身的文件；全文检索。
 
 use crate::app::AppState;
-use crate::routes::{ask_conversations, ask_threads, highlights, ink, library_data, notes, tags};
+use crate::routes::{ask_conversations, ask_threads, highlights, ink, library_data, notes, study_words, tags};
 
 crate::endpoints! {
     state: AppState;
@@ -22,6 +22,10 @@ crate::endpoints! {
     GET "/api/v1/documents/:document_id/reading" => library_data::get_document_reading_route, signed by(web);
     /// 这本书的译文版本和当前版本
     GET "/api/v1/documents/:document_id/translation-versions" => library_data::list_document_translation_versions_route, signed by(web);
+    /// 生成学习版：把一份翻好的译文按词典换进一部分英文词，做成单独的译文版本（不调模型）
+    POST "/api/v1/documents/:document_id/study-version" => library_data::create_document_study_version_route, signed by(none);
+    /// 记学习版的英文词：点了哪几次、见到了哪几处（重发不会重复记）
+    POST "/api/v1/documents/:document_id/study-words/events" => study_words::record_study_words_route, signed by(none);
     /// 切换当前译文版本（null 回到自动：逐页取最新）
     PUT "/api/v1/documents/:document_id/translation-version" => library_data::set_document_translation_version_route, signed by(web);
     /// 给译文版本改名、隐藏或恢复

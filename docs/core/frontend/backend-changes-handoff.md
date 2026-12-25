@@ -2541,3 +2541,16 @@ PaddleOCR 返回 `max_file_bytes = 104857600`（100MB）和 `limits.chunked_uplo
 最多等 2 秒让在途请求回来、写上终态再退出；连接都没建成的请求记 `failed_not_sent`，不算结果不明。效果是退出再打开、断网以后，
 落 `translation_request_ambiguous` 要用户确认的任务变少。**前端不用改**：没有新字段、新状态（「待确认」状态是第 1 步的事），
 桌面壳给后端的 10 秒退出时限没变（`frontend/desktop/src/main/graceful-stop.js`），后端在 7 秒左右收完。
+
+## 学习版：读中文译文顺带学英语（feat/study-version、feat/study-clicks）
+
+2026-12-25，只增不改，**不接也不受影响**。译文里换进一部分原文的英文词，做成单独的译文版本。说明见
+[书与文档 · 学习版](../../api/13-书库/01-书与文档.md#学习版)、[学习版的词](../../api/13-书库/09-学习版的词.md)。要接的话：
+
+- **生成**：书有翻好的译文时给入口，选难度（四级起、六级起、雅思起，默认六级）和换哪些词（通用词、专业词）。调
+  `POST /documents/:id/study-version`，等 `job_ids` 都成功，再 `PUT …/translation-version` 切到 `version_id`。409 看 `error.details.reason`：
+  `not_translated`、`study_version_running`。
+- **译文版本列表**：`TranslationVersionView.origin` 多一种 `study`，名字后端给好了（「学习版 · 六级起」）。`has_newer` 不会因为学习版变成 true。
+- **点词看意思**：`reader/regions` 的块多 `study_words`，`range` 是在这一块译文里的 UTF-16 起止，`zh` 是原来的中文。英文后面不带中文，点了才显示。
+- **送回来**：每点一次送一条 `clicks`（`click_id` 自己生成）；页面真的停下来看过，才把这页的词送 `seen`，一批一批送，失败整批重发。
+- 几个端点还没有 `client_name`，接的时候在契约两份里加上，和生成的客户端一起合。登记表里的 `by(none)` 改成 `by(web)` 由后端改，说一声就行。

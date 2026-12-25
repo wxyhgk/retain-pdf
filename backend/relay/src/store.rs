@@ -12,8 +12,10 @@ use serde::Serialize;
 use crate::billing::{self, Mode, Settlement};
 use crate::secrets::{hash_token, new_token};
 
+/// 同一个库被别的连接占着时，最多等这么久。
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 const SCHEMA: &str = r#"
-PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS accounts (
     account_id TEXT PRIMARY KEY,
@@ -205,7 +207,8 @@ fn short_id(prefix: &str) -> String {
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         let mut conn = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
-        conn.busy_timeout(std::time::Duration::from_secs(10))?;
+        conn.busy_timeout(BUSY_WAIT)?;
+        switch_to_wal(&conn)?;
         conn.execute_batch(SCHEMA)?;
         upgrade(&mut conn)?;
         Ok(Self { conn: Arc::new(Mutex::new(conn)) })
@@ -590,6 +593,22 @@ impl Store {
             Ok(orders.len())
         })
     }
+}
+
+/// 换成 WAL。老库第一次换时要独占整个库，别的连接也正在打开它，SQLite 就直接报 locked，不按 `busy_timeout` 等，
+/// 所以在这里自己重试；已经是 WAL 的库一次就过。
+fn switch_to_wal(conn: &Connection) -> Result<()> {
+    let deadline = std::time::Instant::now() + BUSY_WAIT;
+    loop {
+        match conn.execute_batch("PRAGMA journal_mode = WAL") {
+            Err(error) if is_busy(&error) && std::time::Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(10)),
+            result => return result.context("switch to WAL"),
+        }
+    }
+}
+
+fn is_busy(error: &rusqlite::Error) -> bool {
+    matches!(error.sqlite_error_code(), Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked))
 }
 
 /// 老库补上后来加的列。服务和后台命令可能同时打开同一个库，所以在写事务里先查再加。

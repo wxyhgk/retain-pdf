@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use retainpdf_api_base::error::AppError;
-use retainpdf_core::models::domain::{JobSnapshot, JobStatusKind};
+use retainpdf_core::models::domain::{JobSnapshot, JobStatusKind, TRANSLATION_VERSION_ORIGIN_STUDY};
 use retainpdf_data::db::{Db, TranslationVersionRecord};
 
 use crate::merge::page_count::book_page_count;
@@ -19,10 +19,11 @@ use crate::merge::reading::{document_merge_sources, ReadingSelection};
 /// 切到一个已隐藏的版本：409 的 `error.details.reason`（先 `PATCH … {hidden: false}` 恢复再选）。
 pub(crate) const VERSION_HIDDEN: &str = "version_hidden";
 
-/// 只翻一部分页时的来源版本：用户选了当前版本就是它，自动模式取最新的（没隐藏的）版本。
+/// 只翻一部分页时的来源版本：用户选了当前版本就是它（选的是学习版就是它的来源版本），自动模式取最新的（没隐藏的）版本。
 pub(crate) fn reading_base_version(db: &Db, document_id: &str) -> Result<Option<String>, AppError> {
-    let versions = db.list_translation_versions(document_id, false)?;
-    if let Some(current) = db.document_current_translation_version(document_id)? {
+    let mut versions = db.list_translation_versions(document_id, false)?;
+    versions.retain(|version| version.origin != TRANSLATION_VERSION_ORIGIN_STUDY);
+    if let Some(current) = db.document_text_translation_version(document_id)? {
         if versions.iter().any(|version| version.version_id == current) {
             return Ok(Some(current));
         }
@@ -45,9 +46,9 @@ pub(crate) fn version_selection(db: &Db, document_id: &str, version_id: &str) ->
     Ok(ReadingSelection::Version { layers })
 }
 
-/// 自动模式：隐藏版本的任务不用。
+/// 自动模式：隐藏版本的任务、学习版不用。
 pub(crate) fn auto_selection(db: &Db, document_id: &str) -> Result<ReadingSelection, AppError> {
-    Ok(ReadingSelection::Auto { excluded: db.hidden_translation_version_jobs(document_id)? })
+    Ok(ReadingSelection::Auto { excluded: db.translation_version_jobs_not_in_auto(document_id)? })
 }
 
 // ── 接口 ────────────────────────────────────────────────────────────────────
@@ -93,7 +94,7 @@ pub struct TranslationVersionView {
     pub name: String,
     /// 用户起的名字；没起是空串。
     pub label: String,
-    /// translate（整本翻译）/ retranslate（重新翻译）/ backfill（升级时从已有任务回填）。
+    /// translate（整本翻译）/ retranslate（重新翻译）/ backfill（升级时从已有任务回填）/ study（学习版）。
     pub origin: String,
     /// 只重翻一部分页时，其余页沿用的版本。
     pub base_version_id: Option<String>,
@@ -157,10 +158,12 @@ pub(crate) fn translation_versions_view(
                     (job.translation_engine().to_string(), job.translation_model().to_string(), job.translation_reviewer_model().to_string())
                 })
                 .unwrap_or_default();
+            // 同一个学习版重新生成过（换了难度），名字按最新的那次
+            let named_after = if record.origin == TRANSLATION_VERSION_ORIGIN_STUDY { own_jobs.last() } else { first };
             let page_ranges = ranges(&pages);
             let whole_book = page_count > 0 && pages.len() as u32 == page_count;
             let name = if record.label.trim().is_empty() {
-                generated_name(first.copied(), &page_ranges, whole_book)
+                generated_name(named_after.copied(), &page_ranges, whole_book)
             } else {
                 record.label.clone()
             };
@@ -184,11 +187,11 @@ pub(crate) fn translation_versions_view(
             }
         })
         .collect();
-    // 列表已经从旧到新：当前版本后面还有没隐藏的就是有新版本
+    // 列表已经从旧到新：当前版本后面还有没隐藏的就是有新版本（学习版不是新的译文，不算）
     let has_newer = versions
         .iter()
         .position(|version| version.is_current)
-        .is_some_and(|index| versions[index + 1..].iter().any(|version| !version.hidden));
+        .is_some_and(|index| versions[index + 1..].iter().any(|version| !version.hidden && version.origin != TRANSLATION_VERSION_ORIGIN_STUDY));
     Ok(TranslationVersionsView {
         document_id: document_id.to_string(),
         current_version_id: versions.iter().find(|version| version.is_current).map(|version| version.version_id.clone()),
@@ -266,6 +269,14 @@ fn generated_name(job: Option<&JobSnapshot>, page_ranges: &[[u32; 2]], whole_boo
     let Some(job) = job else {
         return "译文".to_string();
     };
+    if let Some(study) = job.study_options() {
+        let level = match study.level.as_str() {
+            "cet4" => "四级起",
+            "ielts" => "雅思起",
+            _ => "六级起",
+        };
+        return format!("学习版 · {level}");
+    }
     let preparation = job.translation_preparation();
     let kind = if job.translation_engine() == "agent" {
         "精翻"

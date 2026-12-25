@@ -28,6 +28,8 @@ mod notes;
 mod ocr;
 mod reading;
 mod search;
+mod study;
+mod study_words;
 mod tags;
 mod translate;
 mod translate_plan;
@@ -35,6 +37,13 @@ mod versions;
 mod views;
 
 // 门面：领域外只能用这里导出的东西，子模块都是私有的（见 BOUNDARIES.md「Domain Facades」）。
+pub use study_words::{
+    list_study_word_clicks_view, list_study_words_view, record_study_words_view, ListStudyWordClicksQuery, ListStudyWordsQuery,
+    RecordStudyWordsInput, StudyWordClickListView, StudyWordListView, MAX_STUDY_CLICKS, MAX_STUDY_SEEN,
+};
+/// 学习版的词的记录就是接口收、返回的形状。
+pub use retainpdf_data::db::{StudyWordClick, StudyWordSighting, StudyWordsRecorded};
+pub use study::{create_study_version, CreateStudyVersionInput, StudyVersionCreatedView};
 pub use api::{
     add_collection_documents_view, apply_document_metadata_suggestion_view, create_collection_view,
     create_document_metadata_suggestion_view, delete_collection_view, delete_document_view,

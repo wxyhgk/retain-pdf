@@ -191,9 +191,10 @@ test("tag endpoints carry their client names", () => {
     ["PUT", "/api/v1/documents/:document_id/tags", "setDocumentTags", "json", undefined, "SetDocumentTagsInput", "DocumentRecord"],
   ]);
   assert.ok(documents.definitions.DocumentRecord.required.includes("tags"));
-  // 2026-11-24 起端点表最后登记书的文件下载（binary，不生成函数）。
+  // 2026-11-24 起登记书的文件下载（binary，不生成函数）；最后是生成学习版（2026-12-25，前端还没接，先没有名字）。
   assert.deepEqual(documents.endpoints.slice(28).map(({ method, path, client_name, transport, output }) => [method, path, client_name, transport, output]), [
     ["GET", "/api/v1/documents/:document_id/files/:name", undefined, "binary", undefined],
+    ["POST", "/api/v1/documents/:document_id/study-version", undefined, "json", "StudyVersionCreatedView"],
   ]);
   assert.equal(documents.definitions.ListDocumentsQuery.properties.tag_id.type, "string");
 });

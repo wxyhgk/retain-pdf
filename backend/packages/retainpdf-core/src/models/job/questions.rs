@@ -6,7 +6,7 @@
 //! `check_architecture.py`（`KNOWN_REQUEST_PAYLOAD_WRITERS`）。
 
 use crate::model_connection::ModelConnection;
-use crate::models::{GlossaryEntryInput, JobRecord, OcrInput, RenderInput, WorkflowKind};
+use crate::models::{GlossaryEntryInput, JobRecord, OcrInput, RenderInput, StudyInput, WorkflowKind};
 
 fn non_empty(value: &str) -> Option<&str> {
     let value = value.trim();
@@ -189,6 +189,11 @@ impl JobRecord {
     /// 整份排版设置，给要原样记下来的地方（例如快照）。
     pub fn render_options(&self) -> &RenderInput {
         &self.request_payload.render
+    }
+
+    /// 学习版（英语学习）的设置；不是学习版是 `None`。只有渲染任务算：从学习版重新翻译出来的任务带着抄来的设置，不是学习版。
+    pub fn study_options(&self) -> Option<&StudyInput> {
+        (self.workflow == WorkflowKind::Render).then_some(self.request_payload.render.study.as_ref()).flatten()
     }
 
     /// 排版用的字体（去掉空白）。

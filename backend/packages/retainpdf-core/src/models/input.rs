@@ -22,7 +22,7 @@ pub use ocr::OcrInput;
 pub use page_ranges::parse_page_ranges;
 pub use render::{
     RenderInput, DEFAULT_RENDER_ENGINE, DEFAULT_SOURCE_CLEANUP_STRATEGY, RENDER_ENGINES,
-    SOURCE_CLEANUP_STRATEGIES,
+    SOURCE_CLEANUP_STRATEGIES, StudyInput, DEFAULT_STUDY_LEVEL, STUDY_LEVELS, TRANSLATION_VERSION_ORIGIN_STUDY,
 };
 pub use request::CreateJobInput;
 pub use resolved::ResolvedJobSpec;

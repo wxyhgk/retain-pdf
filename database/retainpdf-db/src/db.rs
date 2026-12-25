@@ -35,6 +35,8 @@ mod ask_threads;
 mod item_annotations;
 #[path = "db/item_notes.rs"]
 mod item_notes;
+#[path = "db/study_words.rs"]
+mod study_words;
 #[path = "db/reader_ink.rs"]
 mod reader_ink;
 #[path = "db/backup.rs"]
@@ -114,6 +116,9 @@ pub use ask_threads::{
     AskAnchorRecord, AskMessageRecord, AskPoint, AskThreadChanges, AskThreadCreated, AskThreadRecord, NewAskThread,
 };
 pub use item_annotations::{HighlightCreated, HighlightRect, HighlightRecord, NewHighlight};
+pub use study_words::{
+    StudyClickFilter, StudyWordClick, StudyWordClickRecord, StudyWordSighting, StudyWordSort, StudyWordSummary, StudyWordsRecorded,
+};
 pub use reader_ink::{InkChange, InkChanged, InkPosition, InkRange, InkStroke};
 pub use item_notes::{NewNote, NoteChanges, NoteCreated, NotePoint, NoteRecord};
 pub use page_quota::{

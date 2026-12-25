@@ -561,6 +561,10 @@ export interface ReaderRegionItem {
      * Present with continuation_group_id: this block's own share of the translation, while translated.text carries the whole group.
      */
     translated_block_text?: string;
+    /**
+     * Study version only (2026-12-25): the English words put into this block's translation, in reading order. Omitted when there are none.
+     */
+    study_words?: ReaderStudyWord[];
 }
 /**
  * Reader regions use a one-based page number and a [x0,y0,x1,y1] bbox in top-left-origin PDF points. text may be null for non-text/image blocks.
@@ -580,6 +584,34 @@ export interface ReaderRegionBox {
     unit: "pdf_point";
     origin: "top_left";
     text: string | null;
+}
+/**
+ * views/job_types.rs :: ReaderStudyWordView. One English word in a study version (made by POST /documents/:document_id/study-version).
+ */
+export interface ReaderStudyWord {
+    /**
+     * The word as written in the translation, e.g. extracted, or neural network.
+     */
+    word: string;
+    /**
+     * Base form; use it to count clicks.
+     */
+    lemma: string;
+    /**
+     * The Chinese it replaced here, i.e. its meaning in this sentence.
+     */
+    zh: string;
+    /**
+     * general: exam vocabulary (CET-4/6, IELTS...); term: technical term.
+     */
+    kind: "general" | "term";
+    /**
+     * [start, end) in UTF-16 code units, in translated_block_text when present, otherwise in translated.text.
+     *
+     * @minItems 2
+     * @maxItems 2
+     */
+    range: [number, number];
 }
 export interface ReaderSentencesView {
     /**
