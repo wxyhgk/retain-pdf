@@ -296,8 +296,8 @@
 }
 
 /* —— 便签 —— */
-/* 上下滚的书页在书底下：它页边的便签不出来，不然输入框两份，还抢焦点。 */
-.reader-stage:has(> .reader-book) .reader-note-pins {
+/* 上下滚的书页在书底下：它页边的旁注不出来，不然输入框两份，还抢焦点。 */
+.reader-stage:has(> .reader-book) .reader-margin {
   display: none;
 }
 

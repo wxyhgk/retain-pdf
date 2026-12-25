@@ -66,7 +66,7 @@ export function spotOf(source: QuestionSource, { regions, metadata, visibleMode 
 
 export type QuizDot = { key: string; page: number; pane: QuizPane; box: PageRect; ids: string[]; left: number };
 
-/** 页边的小圆点：做过的题按出处那一块合成一个；left 是里面还不会的有几道。 */
+/** 页边的一条：做过的题按出处那一块合成一个；left 是里面还不会的有几道。 */
 export function quizDots(questions: readonly Question[], known: (id: string) => boolean | null, view: Parameters<typeof spotOf>[1]): QuizDot[] {
   const dots = new Map<string, QuizDot>();
   for (const question of questions) {

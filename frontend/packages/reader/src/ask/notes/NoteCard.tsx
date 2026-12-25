@@ -1,8 +1,8 @@
-/** 书页上的笔记（2026-11-29）：右边白边里一个小便签，悬停看头一行；点开浮卡（Markdown 和公式照样画），能改、删、回到对话。
- * 右键「在这里记一笔」那张还没存的也画在这里，开着改。和左边的「?」（ReaderAskMarks）分两边，不挤。 */
+/** 一条笔记的浮卡（2026-11-29）：Markdown 和公式照样画，能改、删、回到对话；右键「在这里记一笔」那张还没存的也是它，开着改。
+ * 「书本」上的便签、页边写不下时点号码弹出来的都是这张；页边写得下就直接写在页边（annotations/AnnotationMargin）。 */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
-import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ITEM_ICON, SMALL_ICON, StickyIcon } from "@retainpdf/icons";
+import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ITEM_ICON, StickyIcon } from "@retainpdf/icons";
 
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import { useMarkdownBody } from "../../shared/react/use-markdown-body.js";
@@ -114,54 +114,6 @@ export function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
         </>
       ) : null}
       {notes.error ? <p className="reader-note-error" role="alert">{notes.error}</p> : null}
-    </div>
-  );
-}
-
-/** 一页上的笔记：便签按页内高低摆在右边白边，开着的那张旁边浮卡片。 */
-export function ReaderNotePins({ notes, page, height, onBack, onCite, pane, single = true }: {
-  notes: ReaderNotesState;
-  page: number;
-  /** 这一页画出来多高（像素）。 */
-  height: number;
-  onBack?: (note: ReaderNote) => void;
-  /** 笔记里的出处角标点了（跳到书页那一处）。 */
-  onCite?: ((ref: string) => void) | null;
-  /** 画在哪一栏；对照时（single 是 false）只画笔记钉的那一栏，两栏不重复。 */
-  pane?: "source" | "translated" | "compare";
-  single?: boolean;
-}): ReactElement | null {
-  // 对照时只画在钉的那一栏（以前两栏各画一张一样的）；只看一栏时两栏的都画，免得找不到。
-  const mine = (anchor: ReaderNoteAnchor) => anchor.page === page && (single || !pane || pane === anchor.pane);
-  const here = notes.notes.filter((note) => mine(note.anchor));
-  const draft = notes.draft && mine(notes.draft) ? notes.draft : null;
-  if (!here.length && !draft) return null;
-  const top = (anchor: ReaderNoteAnchor) => Math.round((anchor.point?.y ?? 0.04) * height);
-  const pins: { note: ReaderNote | null; anchor: ReaderNoteAnchor; id: string }[] = [
-    ...here.map((note) => ({ note, anchor: note.anchor, id: note.id })),
-    ...(draft ? [{ note: null, anchor: draft, id: DRAFT_NOTE_ID }] : []),
-  ];
-  return (
-    <div className="reader-note-pins" aria-label="这一页的笔记">
-      {pins.map(({ note, anchor, id }) => {
-        const open = notes.open?.id === id;
-        return (
-          <div key={id} className="reader-note-pin-slot" style={{ top: top(anchor) }} data-open={open ? "true" : undefined}>
-            <Button
-              className="reader-note-pin"
-              data-draft={note ? undefined : "true"}
-              aria-expanded={open}
-              aria-label={note ? `笔记：${noteTitle(note.body)}` : "正在记的这一笔"}
-              title={note ? noteTitle(note.body, 80) : "正在记的这一笔"}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => (open ? notes.close() : notes.setOpen({ id, editing: !note }))}
-            >
-              <StickyIcon {...SMALL_ICON} aria-hidden />
-            </Button>
-            {open ? <NoteCard note={note} anchor={anchor} editing={notes.open?.editing ?? false} notes={notes} onBack={onBack} onCite={onCite ?? undefined} /> : null}
-          </div>
-        );
-      })}
     </div>
   );
 }

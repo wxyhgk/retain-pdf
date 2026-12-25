@@ -1,5 +1,5 @@
 // 阅读页提问作为内置扩展（贡献表的第一个，2026-11-27）：宿主给了 ACP 端口才有。
-// 登记右键「在这里提问 / 问这段」、书页白边上的「?」、顶栏右边的「提问」（不带出处地打开这本书的主对话：问整本书、翻以前的对话、开记忆）、底栏右边的「截图」、
+// 登记右键「在这里提问 / 问这段」、写在页边的问过的地方、顶栏右边的「提问」（不带出处地打开这本书的主对话：问整本书、翻以前的对话、开记忆）、底栏右边的「截图」、
 // 快捷键说明（选着字按 ? 在 use-reader-ask 里自己监听）；提问窗是这个组件自己画的浮层。
 import { useEffect, useMemo, type ReactElement } from "react";
 import { AskIcon, CropIcon } from "@retainpdf/icons";
@@ -7,9 +7,8 @@ import { AskIcon, CropIcon } from "@retainpdf/icons";
 import { readerSessionDataPort } from "../external.js";
 import { useReaderApi, useReaderContribution } from "../extensions/registry.js";
 import type { ReaderContribution, ReaderExtension } from "../extensions/types.js";
-import { ReaderAskMarks } from "./ReaderAskMarks.js";
+import { askMargin } from "./AskMargin.js";
 import { useReaderAnnotations } from "../annotations/annotations-state.js";
-import { ReaderNotePins } from "./notes/ReaderNotePins.js";
 import { ReaderCitationFlash } from "./citations/use-reader-citations.js";
 import { useReaderAsk } from "./use-reader-ask.js";
 
@@ -24,7 +23,7 @@ function ReaderAskExtension(): ReactElement | null {
       return null;
     }
   }, []);
-  const { notes, bridge } = useReaderAnnotations();
+  const { notes, bridge, margin } = useReaderAnnotations();
   const ask = useReaderAsk({
     port,
     notes,
@@ -47,13 +46,17 @@ function ReaderAskExtension(): ReactElement | null {
     activePanel: api.activePanel,
     panelHost: api.panelHost,
   });
-  const { marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, backToConversation, citationFlash, openCitation } = ask;
-  const hasNotes = notes.enabled;
+  const { marks, pointOf, onMark, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, backToConversation, citationFlash, openCitation } = ask;
   // 批注面板里的「回到对话」、出处角标：只有这里做得到。
   useEffect(() => {
     bridge.current = enabled ? { backToConversation, openCitation } : {};
     return () => { bridge.current = {}; };
   }, [bridge, enabled, backToConversation, openCitation]);
+  const { documentId } = api;
+  const entries = useMemo(
+    () => (port ? askMargin({ marks, pointOf, port, documentId, open: margin.open, setOpen: margin.setOpen, onMark, onCite: openCitation }) : []),
+    [marks, pointOf, port, documentId, margin, onMark, openCitation],
+  );
   const contribution = useMemo<ReaderContribution>(() => (enabled ? {
     toolbarItems: [{
       key: "ask",
@@ -73,22 +76,16 @@ function ReaderAskExtension(): ReactElement | null {
       onClick: toggleCrop,
     }],
     menuItems,
-    // 左边白边的「?」、右边白边的笔记便签。
-    pageLayer: marks.length || notes.notes.length || notes.draft || citationFlash
-      ? ({ page, width, height, pane }) => (
-        <>
-          {/* 点了回答里的出处角标：原文栏那一页上那几句亮几秒（只看译文时是译文栏整段）。 */}
-          <ReaderCitationFlash flash={citationFlash} page={page} pane={pane} width={width} height={height} />
-          {marks.length ? <ReaderAskMarks marks={marks} page={page} height={height} onOpen={onMark} /> : null}
-          {hasNotes ? <ReaderNotePins notes={notes} page={page} height={height} onBack={backToConversation} onCite={openCitation} pane={pane} single={api.visibleMode !== "compare"} /> : null}
-        </>
-      )
+    margin: entries,
+    // 点了回答里的出处角标：原文栏那一页上那几句亮几秒（只看译文时是译文栏整段）。
+    pageLayer: citationFlash
+      ? ({ page, width, height, pane }) => <ReaderCitationFlash flash={citationFlash} page={page} pane={pane} width={width} height={height} />
       : undefined,
     shortcuts: SHORTCUTS,
     reserveRight,
     // 「截一块问」时占着书页上的指针：不出悬停框、不选字。
     takesPointer: cropping,
-  } : {}), [enabled, menuItems, marks, onMark, toggle, showing, reserveRight, cropping, toggleCrop, hasNotes, notes, backToConversation, api.visibleMode, citationFlash, openCitation]);
+  } : {}), [enabled, menuItems, entries, toggle, showing, reserveRight, cropping, toggleCrop, citationFlash]);
   useReaderContribution(contribution);
   return <>{panel}{overlay}</>;
 }

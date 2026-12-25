@@ -1,53 +1,4 @@
-/* 阅读页笔记（src/ask/notes/，2026-11-29）：书页右边白边里的便签、点开的浮卡、存好以后浮的一句。这本书的笔记列在批注面板里（annotations.css）。
- * 和左边白边的「?」（ask-marks.css）分两边。 */
-.reader-note-pins {
-  position: absolute;
-  z-index: 7;
-  inset: 0 0 0 auto;
-  width: 0;
-  pointer-events: none;
-}
-
-.reader-note-pin-slot {
-  position: absolute;
-  right: 4px;
-  transform: translateY(-50%);
-}
-
-.reader-note-pin-slot[data-open="true"] {
-  z-index: 2;
-}
-
-.reader-note-pin {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
-  border-radius: var(--ui-radius-sm, 6px);
-  background: color-mix(in srgb, var(--warn) 14%, var(--paper));
-  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
-  pointer-events: auto;
-  cursor: var(--cursor-pointer, pointer);
-  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease;
-  animation: reader-note-pin-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.reader-note-pin:hover,
-.reader-note-pin[aria-expanded="true"] {
-  transform: scale(1.12);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--warn) 30%, transparent);
-}
-
-.reader-note-pin[data-draft="true"] {
-  border-style: dashed;
-}
-
-@keyframes reader-note-pin-in {
-  from { opacity: 0; transform: scale(0.4) rotate(-12deg); }
-}
-
+/* 阅读页笔记（src/ask/notes/，2026-11-29）：笔记的浮卡、存好以后浮的一句。写在页边的样子在 margin.css，这本书的笔记列在批注面板里（annotations.css）。 */
 /* 浮卡：从便签往左长出来，压在书页上。 */
 .reader-note-card {
   position: absolute;
@@ -203,7 +154,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reader-note-pin,
   .reader-note-card,
   .reader-note-saved { animation: none; transition: none; }
 }

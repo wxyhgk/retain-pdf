@@ -134,8 +134,7 @@
 
 .reader-quiz-option:focus-visible,
 .reader-quiz-row-open:focus-visible,
-.reader-quiz-link:focus-visible,
-.reader-quiz-dot:focus-visible {
+.reader-quiz-link:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
   outline-offset: 1px;
 }
@@ -275,46 +274,6 @@
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--ink);
   color: var(--paper);
-}
-
-/* —— 页边小圆点 —— */
-/* 画在书页上：跟着书页是白纸还是黑纸，不跟皮肤。 */
-.reader-quiz-dot {
-  --quiz-ink: #1c1c1e;
-  --quiz-page: #fff;
-  position: absolute;
-  z-index: 6;
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1.5px solid var(--quiz-ink);
-  border-radius: var(--ui-radius-pill, 999px);
-  background: var(--quiz-page);
-  color: var(--quiz-ink);
-  font-size: var(--ui-text-xs, 11px);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  cursor: var(--cursor-pointer, pointer);
-}
-
-/* 看着小，手指点得到。 */
-.reader-quiz-dot::after {
-  position: absolute;
-  inset: -11px;
-  content: "";
-}
-
-.reader-quiz-dot[data-known="true"] {
-  background: var(--quiz-ink);
-  color: var(--quiz-page);
-}
-
-:root[data-reader-doc="dark"] .reader-quiz-dot {
-  --quiz-ink: #f2f2f0;
-  --quiz-page: var(--reader-doc-dark-paper);
 }
 
 /* —— 批注面板最上面的复习 —— */
@@ -459,6 +418,5 @@
 }
 
 @media print {
-  .reader-quiz-card,
-  .reader-quiz-dot { display: none; }
+  .reader-quiz-card { display: none; }
 }

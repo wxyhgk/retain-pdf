@@ -1,6 +1,6 @@
 // 考考我和复习作为内置扩展（2026-12-25）。规则（出题、检查、判分、排期、认习题、存）在 @retainpdf/quiz，这里只把它接到阅读页上：
 // - 选字浮条、右键菜单里的「考考我」：考选着的那几块，没选字考右键点到的那一块；同一块出过题就先看出过的，不重复花钱；
-// - 书页旁边的题卡（quiz/QuizCard）、出处标黄、做过题的地方页边一个小圆点；
+// - 书页旁边的题卡（quiz/QuizCard）、出处标黄、做过的题写在页边（quiz/QuizMargin）；
 // - 批注面板最上面的复习（quiz/QuizReview，画进批注面板留的那块地方），不另开入口。
 // 打开书时只读一次题库；题卡、复习、出题、排期（ts-fsrs）都是用到才加载。
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
@@ -16,6 +16,7 @@ import { READER_PAGE_ATTR } from "../../pdf/reader-dom-contract.js";
 import { pageBoxOf, selectionPageRects } from "../../pdf/selection-bands.js";
 import { blocksUnder, materialBlocks, quizDots, spotOf, type QuizDot } from "../../quiz/quiz-blocks.js";
 import type { QuizSession } from "../../quiz/QuizCard.js";
+import { quizMargin } from "../../quiz/QuizMargin.js";
 import { QuizMarks } from "../../quiz/QuizMarks.js";
 import { useQuizBook } from "../../quiz/use-quiz-book.js";
 import { useQuizSource } from "../../quiz/use-quiz-source.js";
@@ -40,7 +41,7 @@ function hostPorts() {
 function QuizExtension(): ReactElement | null {
   const api = useReaderApi();
   const { documentId, resetKey, regions, metadata, visibleMode, closePanel } = api;
-  const { offerUndo, top } = useReaderAnnotations();
+  const { offerUndo, top, margin } = useReaderAnnotations();
   const ports = useMemo(hostPorts, []);
   const book = useQuizBook(ports.learning, documentId, offerUndo);
   const source = useQuizSource(api);
@@ -103,19 +104,20 @@ function QuizExtension(): ReactElement | null {
     return record ? record.last === "right" : null;
   }, { regions, metadata, visibleMode }), [questions, records, regions, metadata, visibleMode]);
   const openDot = useCallback((dot: QuizDot) => open({ kind: "review", ids: dot.ids, material: null, spot: null }), [open]);
+  const entries = useMemo(() => quizMargin({ dots, questions, open: margin.open, setOpen: margin.setOpen, onOpen: openDot }), [dots, questions, margin, openDot]);
   const { marks } = source;
   const contribution = useMemo<ReaderContribution>(() => ({
     menuItems,
-    ...(marks.length || dots.length ? {
-      pageLayer: ({ page, pane, width, height, active }) => {
-        const here = <T extends { page: number; pane: string }>(list: readonly T[]) => list.filter((entry) => entry.page === page && entry.pane === pane);
-        return active ? <QuizMarks marks={here(marks)} dots={here(dots)} width={width} height={height} onOpen={openDot} /> : null;
-      },
+    margin: entries,
+    ...(marks.length ? {
+      pageLayer: ({ page, pane, width, height, active }) => (active
+        ? <QuizMarks marks={marks.filter((mark) => mark.page === page && mark.pane === pane)} width={width} height={height} />
+        : null),
     } : {}),
     ...(marks.length ? {
       book: { paint: (page, pane) => marks.filter((mark) => mark.page === page && mark.pane === pane).map(({ rects }, index) => ({ kind: "highlight" as const, id: `quiz-${index}`, rects })) },
     } : {}),
-  }), [menuItems, marks, dots, openDot]);
+  }), [menuItems, marks, entries]);
   useReaderContribution(contribution);
 
   const start = useCallback((ids: readonly string[]) => {

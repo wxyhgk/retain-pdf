@@ -76,6 +76,44 @@
   color: var(--ink);
 }
 
+/* 写在书页左边的白边里：一列字，靠右对齐，没有底子没有边；写在纸上，颜色跟着纸不跟皮肤（ReaderSelectionLayer 的 asideEdge）。 */
+.reader-selection-bar[data-aside="true"] {
+  --aside-ink: #1c1c1e;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: translateX(-100%);
+}
+
+:root[data-reader-doc="dark"] .reader-selection-bar[data-aside="true"] {
+  --aside-ink: #f2f2f0;
+}
+
+.reader-selection-bar[data-aside="true"] .reader-selection-action {
+  height: 28px;
+  padding: 0 0 0 10px;
+  border-radius: 0;
+  color: color-mix(in srgb, var(--aside-ink) 62%, transparent);
+  font-weight: 400;
+  font-size: var(--ui-text-md, 13px);
+}
+
+.reader-selection-bar[data-aside="true"] .reader-selection-action > svg {
+  display: none;
+}
+
+.reader-selection-bar[data-aside="true"] .reader-selection-action:hover:not(:disabled),
+.reader-selection-bar[data-aside="true"] .reader-selection-action:focus-visible {
+  background: none;
+  color: var(--aside-ink);
+  font-weight: 650;
+}
+
 /* 手机上放不下六个带图标的：只写字（2026-12-25 加了考考我、白板以后）。 */
 @media (max-width: 480px) {
   .reader-selection-action > svg {

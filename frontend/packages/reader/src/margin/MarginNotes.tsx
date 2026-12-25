@@ -1,0 +1,132 @@
+// 页边的旁注（2026-12-25）：自己写的、问过的、做过的题，一页一起按高低编号，写在书页外侧的空白里。
+// 平时只有小号码；鼠标移到页边，每条露出一行；点开一条就地展开，别的让开。
+// 外面放不下（对照、窄窗口、手机）时号码退回书页边上，点了照旧弹出来。谁给的内容见 extensions/types.ts 的 ReaderMarginEntry。
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
+import { Button } from "@retainpdf/ui";
+
+import type { ReaderContributions, ReaderPageLayer } from "../extensions/registry.js";
+import type { ReaderMarginEntry, ReaderPageLayerProps } from "../extensions/types.js";
+import { READER_PDF_PANE_CLASS } from "../pdf/reader-dom-contract.js";
+import { marginSpace, measureMargin, placeMargin, type MarginSpace } from "./margin-place.js";
+
+/** 号码那一行多高；中线对着书上那一行字。 */
+const ROW = 22;
+const ABOVE = 3;
+/** 展开的一条下面空一点再排别的。 */
+const AFTER_OPEN = 14;
+const NONE = marginSpace(0);
+
+function useMarginSpace(host: RefObject<HTMLElement | null>, width: number): MarginSpace {
+  const [space, setSpace] = useState(NONE);
+  useLayoutEffect(() => {
+    const slot = host.current?.parentElement ?? null;
+    const measure = () => setSpace((current) => {
+      const next = measureMargin(slot);
+      return next.room === current.room && next.side === current.side && next.width === current.width ? current : next;
+    });
+    measure();
+    const pane = slot?.closest(`.${READER_PDF_PANE_CLASS}`);
+    if (!pane || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [host, width]);
+  return space;
+}
+
+/** 展开的那条有多高：公式排好、写着字变高了，下面的跟着让。 */
+function useHeight(open: string | null): [RefObject<HTMLDivElement | null>, number] {
+  const body = useRef<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) {
+      setHeight(0);
+      return undefined;
+    }
+    const read = () => setHeight(element.offsetHeight);
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [open]);
+  return [body, height];
+}
+
+/** 这一页的旁注，按高低排；对照时只写在它自己那一栏旁边，只看一栏时两栏的都写。 */
+export function marginOnPage(entries: readonly ReaderMarginEntry[], page: number, pane: ReaderPageLayerProps["pane"], single: boolean): ReaderMarginEntry[] {
+  return entries.filter((entry) => entry.page === page && (single || entry.pane === pane)).sort((a, b) => a.y - b.y);
+}
+
+export function MarginNotes({ entries, height, width }: { entries: readonly ReaderMarginEntry[]; width: number; height: number }): ReactElement {
+  const host = useRef<HTMLDivElement | null>(null);
+  const { room, side, width: wide } = useMarginSpace(host, width);
+  const open = entries.find((entry) => entry.open) ?? null;
+  const spread = room === "wide" ? open?.key ?? null : null;
+  const [body, tall] = useHeight(spread);
+  const tops = useMemo(() => placeMargin(entries.map(({ key, y }) => ({
+    key,
+    at: Math.max(0, Math.round(y * height) - ABOVE),
+    height: key === spread ? Math.max(ROW, tall) + AFTER_OPEN : ROW,
+  })), spread), [entries, height, spread, tall]);
+  return (
+    <div
+      ref={host}
+      className="reader-margin"
+      role="group"
+      aria-label="这一页的旁注"
+      data-room={room}
+      data-side={side}
+      data-open={spread ? "true" : undefined}
+      style={room === "wide" ? { width: wide } as CSSProperties : undefined}
+    >
+      {entries.map((entry, index) => {
+        const { key, kind, title, label, away, toggle } = entry;
+        const expanded = entry.open && (room === "wide" || !away);
+        return (
+          <div key={key} className="reader-margin-item" data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }}>
+            <Button
+              className="reader-margin-head"
+              aria-expanded={expanded}
+              aria-label={label}
+              title={room === "wide" ? undefined : label}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => (room !== "wide" && away ? away() : toggle(!expanded))}
+            >
+              <span className="reader-margin-number">{index + 1}</span>
+              {room === "wide" && !expanded ? <span className="reader-margin-line">{title}</span> : null}
+            </Button>
+            {expanded ? (
+              <div
+                ref={room === "wide" ? body : undefined}
+                className="reader-margin-body"
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.stopPropagation();
+                  toggle(false);
+                }}
+              >
+                {entry.body(room)}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 几个扩展给的旁注合成一层；谁都没给就没有这一层。 */
+export function marginLayer(contributions: ReaderContributions, single: boolean): ReaderPageLayer[] {
+  const all = contributions.flatMap(({ contribution }) => contribution.margin ?? []);
+  if (!all.length) return [];
+  return [{
+    id: "margin",
+    render: ({ page, pane, width, height }) => {
+      const here = marginOnPage(all, page, pane, single);
+      return here.length ? <MarginNotes entries={here} width={width} height={height} /> : null;
+    },
+  }];
+}

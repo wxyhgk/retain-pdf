@@ -1,0 +1,311 @@
+/* 页边的旁注（src/margin/，2026-12-25）：写在书页外侧的空白里，平时只有小号码，鼠标移过来每条露一行，点开的那条就地展开。
+ * 外面放不下时（data-room="none"）号码在书页里面靠边，颜色跟着纸不跟皮肤。
+ * 字体分得出是谁说的：自己写的楷体，AI 说的宋体，题黑体。 */
+.reader-margin {
+  --margin-hand: "Kaiti SC", STKaiti, KaiTi, "AR PL UKai CN", var(--font-sans);
+  --margin-print: "Songti SC", STSong, "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  --margin-quiet: color-mix(in srgb, var(--ink) 52%, transparent);
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 0;
+  pointer-events: none;
+}
+
+.reader-margin[data-side="left"] {
+  right: 100%;
+  left: auto;
+}
+
+/* 鼠标进了这一列就露出每条的那一行。 */
+.reader-margin[data-room="wide"] {
+  pointer-events: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 展开的那条可能比这一页长，压在下一页的号码上面。 */
+.reader-margin[data-open="true"] {
+  z-index: 8;
+}
+
+.reader-margin[data-room="none"] {
+  --margin-quiet: #7a7a7e;
+  --ink: #1c1c1e;
+}
+
+:root[data-reader-doc="dark"] .reader-margin[data-room="none"] {
+  --margin-quiet: #9a9a9e;
+  --ink: #f2f2f0;
+}
+
+.reader-margin-item {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transition: top 180ms var(--ease-out, ease-out);
+}
+
+.reader-margin[data-room="wide"] .reader-margin-item[data-kind="note"] { font-family: var(--margin-hand); }
+.reader-margin[data-room="wide"] .reader-margin-item[data-kind="ask"] { font-family: var(--margin-print); }
+
+.reader-margin-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--margin-quiet);
+  font: inherit;
+  text-align: start;
+  cursor: var(--cursor-pointer, pointer);
+  pointer-events: auto;
+}
+
+.reader-margin-head:hover,
+.reader-margin-item[data-open="true"] > .reader-margin-head {
+  color: var(--ink);
+}
+
+.reader-margin-head:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: 1px;
+}
+
+/* 号码：不管谁说的，都是一样的小数字。 */
+.reader-margin-number {
+  flex: none;
+  min-width: 14px;
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: end;
+}
+
+/* 看着小，手指点得到。 */
+.reader-margin-number::after {
+  position: absolute;
+  inset: -4px auto -4px 0;
+  width: 34px;
+  content: "";
+}
+
+/* 号码贴着书页里面的边时，点得到的地方往字那边伸：往外伸会把书页撑出横向滚动。 */
+.reader-margin[data-room="none"] .reader-margin-number::after { inset-inline: auto -4px; }
+
+/* —— 外面写得下 —— */
+.reader-margin[data-room="wide"] .reader-margin-number { margin-inline-start: 24px; }
+.reader-margin[data-room="slim"] .reader-margin-number { margin-inline-start: 10px; }
+
+/* 从书页边上牵过来的一小截线。 */
+.reader-margin[data-room="wide"] .reader-margin-item::before {
+  position: absolute;
+  top: 11px;
+  left: 4px;
+  width: 16px;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  content: "";
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.reader-margin-line {
+  min-width: 0;
+  margin-inline-start: 10px;
+  overflow: hidden;
+  font-size: var(--ui-text-md, 13px);
+  opacity: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity 140ms ease;
+}
+
+.reader-margin-item[data-kind="quiz"] .reader-margin-line { font-weight: 600; }
+
+.reader-margin:hover .reader-margin-line,
+.reader-margin:hover .reader-margin-item::before,
+.reader-margin:focus-within .reader-margin-line,
+.reader-margin:focus-within .reader-margin-item::before,
+.reader-margin[data-open="true"] .reader-margin-line,
+.reader-margin[data-open="true"] .reader-margin-item::before {
+  opacity: 1;
+}
+
+.reader-margin .reader-margin-item[data-open="true"]::before {
+  background: var(--ink);
+}
+
+/* 展开的那条：盖住底下露出来的别页的号码，所以要有书桌的底色。 */
+.reader-margin[data-room="wide"] .reader-margin-item[data-open="true"] {
+  z-index: 1;
+}
+
+.reader-margin[data-room="wide"] .reader-margin-body {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 48px;
+  display: grid;
+  gap: 6px;
+  padding: 1px 0 4px;
+  background: var(--bg, var(--reader-page-bg));
+  color: var(--ink);
+  font-size: var(--ui-text-md, 14px);
+  line-height: 1.7;
+  -webkit-user-select: text;
+  user-select: text;
+  animation: reader-margin-in 180ms var(--ease-out, ease-out);
+}
+
+@keyframes reader-margin-in {
+  from { opacity: 0; }
+}
+
+/* —— 写在左边那一页的外侧（双页）：照着镜子排 —— */
+.reader-margin[data-side="left"] .reader-margin-head {
+  flex-direction: row-reverse;
+  margin-inline-start: auto;
+}
+
+.reader-margin[data-side="left"] .reader-margin-number {
+  margin-inline: 0 24px;
+  text-align: start;
+}
+
+.reader-margin[data-side="left"][data-room="slim"] .reader-margin-number { margin-inline-end: 10px; }
+.reader-margin[data-side="left"] .reader-margin-number::after { inset-inline: auto 0; }
+.reader-margin[data-side="left"] .reader-margin-line { margin-inline: 0 10px; }
+
+.reader-margin[data-side="left"][data-room="wide"] .reader-margin-item::before {
+  right: 4px;
+  left: auto;
+}
+
+.reader-margin[data-side="left"][data-room="wide"] .reader-margin-body {
+  right: 48px;
+  left: 0;
+}
+
+/* —— 外面写不下：号码贴着书页里面的边 —— */
+.reader-margin[data-room="none"] .reader-margin-item {
+  right: 5px;
+  left: auto;
+}
+
+/* —— 展开以后 —— */
+.reader-margin-quote,
+.reader-margin-question,
+.reader-margin-quiet {
+  margin: 0;
+}
+
+/* 书上的原话：细一点、淡一点，最多两行。 */
+.reader-margin-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--margin-quiet);
+  font-family: var(--margin-print);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
+}
+
+.reader-margin-question {
+  font-family: var(--margin-hand);
+}
+
+.reader-margin-quiet {
+  color: var(--margin-quiet);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.reader-margin-text { cursor: text; }
+
+.reader-margin-body .reader-note-body {
+  max-height: 46vh;
+  line-height: 1.7;
+}
+
+.reader-margin-stem {
+  display: grid;
+  gap: 1px;
+}
+
+.reader-margin-stem[data-left="true"] .reader-margin-quiet { color: var(--ink); }
+
+.reader-margin-words {
+  display: flex;
+  gap: 14px;
+}
+
+.reader-margin-word {
+  position: relative;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--margin-quiet);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-sm, 12px);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-margin-word::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+
+.reader-margin-word:hover,
+.reader-margin-word:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+}
+
+/* 写字的地方：没有框，只有底下一条线。 */
+.reader-margin-body .ui-textarea {
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: var(--margin-hand);
+  line-height: 1.7;
+}
+
+.reader-margin-body .ui-textarea:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .reader-margin-body .ui-textarea { font-size: var(--ui-text-md, 14px); }
+}
+
+/* 没有鼠标的平板：不点开就不会误点到看不见的那一行。 */
+@media (hover: none) {
+  .reader-margin[data-room="wide"]:not([data-open="true"]) .reader-margin-line { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-margin-item,
+  .reader-margin-line,
+  .reader-margin-body { animation: none; transition: none; }
+}
+
+@media print {
+  .reader-margin { display: none; }
+}

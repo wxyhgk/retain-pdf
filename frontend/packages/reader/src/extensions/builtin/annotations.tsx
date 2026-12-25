@@ -1,9 +1,10 @@
-// 批注面板作为内置扩展（2026-12-24）：右边停靠的一个面板，第一次打开才加载。书页上的黄色、浮条在 highlights.tsx，
+// 批注面板作为内置扩展（2026-12-24）：右边停靠的一个面板，第一次打开才加载。写在页边的在 annotations/AnnotationMargin，书页上的黄色、浮条在 highlights.tsx，
 // 几处共用的状态在 annotations/annotations-state.tsx。
 import { lazy, Suspense, useMemo, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { AnnotateIcon } from "@retainpdf/icons";
+import { useAnnotationMargin } from "../../annotations/AnnotationMargin.js";
 import { AnnotationUndo } from "../../annotations/AnnotationUndo.js";
 import { ANNOTATIONS_PANEL_ID, useReaderAnnotations } from "../../annotations/annotations-state.js";
 import { useMountedSinceFirstOpen } from "../../shared/react/use-mounted-since-first-open.js";
@@ -31,7 +32,9 @@ function AnnotationsDock(): ReactElement | null {
 function AnnotationsExtension(): ReactElement {
   const { activePanel, versionId } = useReaderApi();
   const { removed, undo, problem, canWrite, notes, focus, bridge } = useReaderAnnotations();
+  const margin = useAnnotationMargin();
   const contribution = useMemo<ReaderContribution>(() => (canWrite ? {
+    margin,
     book: {
       notes: {
         state: notes,
@@ -41,7 +44,7 @@ function AnnotationsExtension(): ReactElement {
         onCite: (ref) => bridge.current.openCitation?.(ref),
       },
     },
-  } : {}), [canWrite, notes, versionId, focus, bridge]);
+  } : {}), [canWrite, margin, notes, versionId, focus, bridge]);
   useReaderContribution(contribution);
   return (
     <>

@@ -1,6 +1,6 @@
 // 阅读页提问接到阅读页上的那一层（扩展 ask/ReaderAskExtension 只调这一个，2026-11-27 起经贡献表接进阅读页）：
 // - 问的是哪儿：右键（「在这里提问 / 问这段」）、选字浮条上的「提问」、选着书页上的字按 ?（选字本身不往提问里带东西，2026-11-28）。
-// - 书页上的「?」（use-ask-marks）：主对话里的点了打开主对话，以前按书存的只读地看。
+// - 页边问过的地方（use-ask-marks、AskMargin）：主对话里的点了打开主对话，以前按书存的只读地看。
 // - 提问窗（ReaderAskPanel，第一次提问才加载）。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { AttachPageIcon, ITEM_ICON } from "@retainpdf/icons";
@@ -18,9 +18,8 @@ import { isEditableReaderBlock } from "../shared/data/block-edit.js";
 import { buildAskAnchor, selectedPageText } from "./anchor.js";
 import { focusAnchorWithin } from "./anchor-sentences.js";
 import { ReaderAskCrop, type AskCropResult } from "./ReaderAskCrop.js";
-import type { AskMark } from "./ReaderAskMarks.js";
 import { MAX_EXTRAS, useAskConversation } from "./use-ask-conversation.js";
-import { useAskMarks } from "./use-ask-marks.js";
+import { useAskMarks, type AskMark } from "./use-ask-marks.js";
 import { SavedNoteChip, anchorOfContext, answerNoteAction, toNoteAnchor } from "./notes/note-actions.js";
 import type { ReaderNotesState } from "./notes/use-reader-notes.js";
 import type { ReaderNote } from "../contracts/ask.js";
@@ -389,7 +388,7 @@ export function useReaderAsk({
     void ask.openMain();
   }, [showing, closeAsk, ask.openMain]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { marks: marks.marks, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), backToConversation, citationFlash: cite.flash, openCitation: cite.openRef };
+  return { marks: marks.marks, pointOf, onMark, menuItems, panel, overlay, cropping, toggleCrop, open: ask.openMain, toggle, showing, reserveRight: showing ? docked : 0, enabled: Boolean(port), backToConversation, citationFlash: cite.flash, openCitation: cite.openRef };
 }
 
 /** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
