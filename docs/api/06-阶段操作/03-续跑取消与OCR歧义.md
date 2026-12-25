@@ -30,9 +30,14 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
   "reuses_artifacts": ["source_pdf", "translations_dir", "normalized_document_json"],
   "reruns_stages": ["rendering"],
   "reason": null,
-  "reason_code": null
+  "reason_code": null,
+  "subscription_charge": null
 }
 ```
+
+- `subscription_charge`（2026-12-25 起）：走「RetainPDF 订阅」的任务从翻译续跑要扣多少页额度，别的情况是 `null`。
+  `{"credits": 33, "already_charged": 3, "full_price": 36, "settling": false}`：这次最多扣 33，没做完的那几次已经扣了 3，一次跑完的价是 36。
+  `settling: true` 是上一次的单还没结完，`already_charged` 先按 0 算；取这个地址会催后台马上结，隔一两秒再取就准了。
 
 - 不能续跑时 `can_resume=false`，`reason` 是给人看的说明，`reason_code` 是机器可读版本（能续跑时 `null`）：
   `job_active`、`model_executor_unsupported`、`ambiguous_translation_request`、`request_journal_corrupt`、`artifacts_missing`。
@@ -77,7 +82,7 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
 - 排队、运行中：`job_active`。
 - 没有能用的产物：`artifacts_missing`（不是 400）。
 - OCR 派发或翻译请求的结果不确定：`ambiguous_ocr_dispatch` / `ambiguous_translation_request`（请求日志损坏是
-  `request_journal_corrupt`）。通用续跑一律挡住，要走下面的 [OCR 歧义处理](#ocr-请求结果不确定)，或用
+  `request_journal_corrupt`）。通用续跑一律挡住（走「RetainPDF 订阅」的翻译请求除外，2026-12-25 起直接能续：重发不多扣用户的页额度），要走下面的 [OCR 歧义处理](#ocr-请求结果不确定)，或用
   [retry-stage](02-retry-stage.md) 显式接受重复风险。
 - 绑定了 Rust 模型执行器：`model_executor_unsupported`。
 - 原地重渲染时读到之后任务又跑过一次：`stale_resolution`；出新任务时源任务的术语表已删 / 停用：`glossary_missing` / `glossary_disabled`。

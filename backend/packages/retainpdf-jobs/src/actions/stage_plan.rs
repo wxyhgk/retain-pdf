@@ -172,7 +172,11 @@ pub(crate) fn resume_plan(job: &JobSnapshot, data_root: &Path) -> JobResumePlan 
             reason_code: Some(ActionBlockReason::ModelExecutorUnsupported),
         };
     }
-    if availability.ocr_available && availability.translation_retry_requires_confirmation {
+    // 有请求发出去了没收到结果，重发可能重复计费：用自己 key 的要先确认。走订阅的重发不多扣用户的页额度（几次合起来不超过一次
+    // 跑完的价），多出来的成本我们担，直接续（2026-12-25 用户定）；请求日志坏了的照旧挡住。
+    let needs_confirmation = availability.translation_retry_requires_confirmation
+        && (!job.uses_subscription() || availability.translation_request_journal_corrupt);
+    if availability.ocr_available && needs_confirmation {
         return JobResumePlan {
             can_resume: false,
             from_stage: Some("translate".to_string()),

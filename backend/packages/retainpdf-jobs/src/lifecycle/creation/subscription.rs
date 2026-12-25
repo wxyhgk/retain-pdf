@@ -14,7 +14,7 @@ use retainpdf_core::models::domain::{CreateJobInput, JobSnapshot, ResolvedJobSpe
 use retainpdf_core::models::request::{OcrInput, TranslationInput};
 use retainpdf_data::db::Db;
 use retainpdf_providers::{
-    abandon_subscription_order, open_subscription_order, record_subscription_order, SubscriptionOrder,
+    abandon_subscription_order, continuation_price, open_subscription_order, record_subscription_order, ContinuationPrice, SubscriptionOrder,
     SubscriptionOrderMode, SubscriptionSettleRule,
 };
 
@@ -45,12 +45,13 @@ impl Drop for PendingOrder<'_> {
     }
 }
 
-/// 新任务：走订阅就开单并换掉请求里的翻译、OCR 设置；不走订阅就清掉只许后端填的 `ocr.glm_api_url`。
+/// 新任务：`continues` 是从哪个没做完的任务续跑（那次扣过的减掉）。走订阅就开单并换掉请求里的翻译、OCR 设置；不走订阅就清掉只许后端填的 `ocr.glm_api_url`。
 pub(super) fn open_for_input<'a>(
     db: &Db,
     data_root: &'a Path,
     platform_mode: bool,
     input: &mut CreateJobInput,
+    continues: Option<&str>,
 ) -> Result<Option<PendingOrder<'a>>, AppError> {
     if !input.translation.subscription || platform_mode {
         input.translation.subscription = false;
@@ -63,7 +64,7 @@ pub(super) fn open_for_input<'a>(
     let spec = ResolvedJobSpec::from_input(input.clone());
     let pages = count_pages(db, &spec)?;
     let mode = order_mode(&spec.workflow, &spec.translation.engine);
-    let order = open_subscription_order(db, data_root, mode, pages, "")?;
+    let order = open_subscription_order(db, data_root, mode, pages, "", continues)?;
     apply_order(&mut input.translation, &mut input.ocr, &order);
     let settle = match mode {
         SubscriptionOrderMode::Ocr => SubscriptionSettleRule::Usage,
@@ -94,9 +95,19 @@ pub(super) fn open_for_relaunch<'a>(db: &Db, data_root: &'a Path, job: &mut JobS
     }
     let pages = count_pages(db, &job.request_payload)?;
     let mode = order_mode(job.requested_workflow(), job.translation_engine());
-    let order = open_subscription_order(db, data_root, mode, pages, &job.job_id)?;
+    let order = open_subscription_order(db, data_root, mode, pages, &job.job_id, None)?;
     super::ocr_credentials::swap_in_subscription_order(job, &order);
     Ok(Some(PendingOrder { data_root, order: Some(order), settle: SubscriptionSettleRule::Usage }))
+}
+
+/// 从 `source` 续跑（[`open_for_input`] 带 `continues`）要扣多少；不走订阅、数不出页数是 None。
+pub(crate) fn price_to_continue(db: &Db, data_root: &Path, source: &JobSnapshot) -> Option<ContinuationPrice> {
+    if !source.uses_subscription() {
+        return None;
+    }
+    let pages = count_pages(db, &source.request_payload).ok()?;
+    let mode = order_mode(&WorkflowKind::Book, source.translation_engine());
+    Some(continuation_price(data_root, mode, pages, &source.job_id))
 }
 
 fn order_mode(workflow: &WorkflowKind, engine: &str) -> SubscriptionOrderMode {

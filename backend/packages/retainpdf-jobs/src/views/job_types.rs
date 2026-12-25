@@ -444,6 +444,21 @@ pub struct JobResumePlanView {
     pub reason: Option<String>,
     /// `reason` 的机器可读版本，能续跑时为 null。取值见 [`ActionBlockReason`]。
     pub reason_code: Option<ActionBlockReason>,
+    /// 走「RetainPDF 订阅」的任务从翻译续跑要扣多少页额度；别的情况是 null。
+    pub subscription_charge: Option<ResumeSubscriptionCharge>,
+}
+
+/// 续跑要扣的页额度：减掉没做完的那几次已经扣的，合起来不超过一次跑完的价。
+#[derive(Debug, Serialize)]
+pub struct ResumeSubscriptionCharge {
+    /// 这次最多扣多少（全从本机缓存来、又没做完时更少）。
+    pub credits: i64,
+    /// 没做完的那几次已经扣了多少。
+    pub already_charged: i64,
+    /// 一次跑完的价。
+    pub full_price: i64,
+    /// 上一次还没结完，`already_charged` 先按 0 算；几秒后再取就准了。
+    pub settling: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]

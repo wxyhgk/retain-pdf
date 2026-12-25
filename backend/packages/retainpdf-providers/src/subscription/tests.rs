@@ -362,7 +362,7 @@ fn set_routes(store: &Store) {
 
 /// 开一单 10 页、归一个已经不在的任务（下一遍就按用量结，没用过全退）。
 fn open_order_of_a_gone_job(db: &Db, root: &Root) {
-    let order = open_subscription_order(db, &root.0, SubscriptionOrderMode::Classic, 10, "job").unwrap();
+    let order = open_subscription_order(db, &root.0, SubscriptionOrderMode::Classic, 10, "job", None).unwrap();
     record_subscription_order(&root.0, &order, "job-gone", 1, SubscriptionSettleRule::Pages).unwrap();
 }
 

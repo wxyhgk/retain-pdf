@@ -47,6 +47,7 @@ pub struct NewJob<'a> {
     ocr_recovery: Option<OcrRecovery<'a>>,
     version: VersionLink<'a>,
     derived_run_of: Option<&'a str>,
+    continues: Option<&'a str>,
 }
 
 /// OCR 请求结果不确定之后的恢复任务：和"源任务那次 OCR 已处理"写在同一个事务里，
@@ -66,6 +67,7 @@ impl<'a> NewJob<'a> {
             ocr_recovery: None,
             version: VersionLink::Auto,
             derived_run_of: None,
+            continues: None,
         }
     }
 
@@ -86,6 +88,12 @@ impl<'a> NewJob<'a> {
     /// 已经有了就 409 `derived_job_active`（见模块说明）。和 [`NewJob::derived_from`]（归属继承）无关，各设各的。
     pub(crate) fn derived_run_of(mut self, source_job_id: &'a str) -> Self {
         self.derived_run_of = Some(source_job_id);
+        self
+    }
+
+    /// 续跑：接着 `source_job_id` 没做完的做。走订阅时减掉那次已经扣的页额度。
+    pub(crate) fn continuing(mut self, source_job_id: &'a str) -> Self {
+        self.continues = Some(source_job_id);
         self
     }
 
@@ -141,6 +149,7 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
         ocr_recovery,
         version,
         derived_run_of,
+        continues,
     } = new;
     // 恢复备份期间不建：建出来的行会被换库盖掉，任务目录却留着。守卫拿到落库完（见 `Db::hold_off_restore`）。
     let _no_restore = deps.launcher.db.hold_off_restore().map_err(restore_in_progress)?;
@@ -182,6 +191,7 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
         deps.snapshot.config.data_root,
         deps.launcher.platform.is_some(),
         &mut input,
+        continues,
     )?;
 
     let job = if ocr_only {

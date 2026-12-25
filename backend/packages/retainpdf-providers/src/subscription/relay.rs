@@ -23,6 +23,8 @@ pub(super) struct RelayOrder {
     pub(super) order_id: String,
     pub(super) order_token: String,
     pub(super) credits_reserved: i64,
+    #[serde(default)]
+    pub(super) token_budget: i64,
     pub(super) endpoints: RelayEndpoints,
 }
 

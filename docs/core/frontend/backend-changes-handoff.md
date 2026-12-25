@@ -12,6 +12,17 @@
 
 ---
 
+## 订阅：续跑只扣剩下的、不用确认重复计费，全来自缓存的不扣（feat/subscription-resume-price）
+
+2026-12-25，只增不改。`GET /jobs/:job_id/actions/resume` 多一个字段 `subscription_charge`（契约 `job-actions.v1` 的 `ResumeSubscriptionCharge`，
+可以是 `null`）：`credits` 这次最多扣多少、`already_charged` 没做完的那几次已经扣的、`full_price` 一次跑完的价、`settling` 上一次还没结完。
+
+| 地方 | 旧写法 | 新写法 |
+|---|---|---|
+| 续跑按钮的说明 | 「要扣 N 页额度，已经翻好的也算在内」，N 是页面自己算的 | 有 `subscription_charge` 时写「最多再扣 `credits` 页额度」，可以补一句已经扣了 `already_charged`；`settling` 是 `true` 时隔一两秒再取一次 |
+| 重新翻译前的提示 | 「要扣 N 页额度」 | 「最多扣 N 页额度」：译文全来自本机缓存的不扣 |
+| 取消后不能续、写着可能重复计费 | 走订阅的也会 | 走订阅的直接 `can_resume: true`，不用改；用自己 key 的照旧。「重新翻译」（`retry-stage`）走订阅时照旧要确认，没改 |
+
 ## 手写笔迹存书库（feat/reader-ink）
 
 2026-12-25，只增不改：`GET /documents/:document_id/ink`、`POST /documents/:document_id/ink/changes`，契约 `reader-ink.v1`

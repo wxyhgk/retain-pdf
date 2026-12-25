@@ -275,7 +275,8 @@
         "reuses_artifacts",
         "reruns_stages",
         "reason",
-        "reason_code"
+        "reason_code",
+        "subscription_charge"
       ],
       "properties": {
         "can_resume": {
@@ -331,6 +332,46 @@
             }
           ],
           "description": "reason 的机器可读版本；能续跑时为 null"
+        },
+        "subscription_charge": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ResumeSubscriptionCharge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "走「RetainPDF 订阅」的任务从翻译续跑要扣多少页额度；不走订阅、不能续跑、只重新渲染时为 null（2026-12-25 起）"
+        }
+      }
+    },
+    "ResumeSubscriptionCharge": {
+      "type": "object",
+      "description": "job_types.rs :: ResumeSubscriptionCharge。续跑要扣的页额度：减掉没做完的那几次已经扣的，合起来不超过一次跑完的价。",
+      "additionalProperties": false,
+      "required": [
+        "credits",
+        "already_charged",
+        "full_price",
+        "settling"
+      ],
+      "properties": {
+        "credits": {
+          "type": "integer",
+          "description": "这次最多扣多少；译文全从本机缓存来、又没做完时更少"
+        },
+        "already_charged": {
+          "type": "integer",
+          "description": "没做完的那几次已经扣了多少"
+        },
+        "full_price": {
+          "type": "integer",
+          "description": "一次跑完的价"
+        },
+        "settling": {
+          "type": "boolean",
+          "description": "上一次还没结完，already_charged 先按 0 算；几秒后再取就准了"
         }
       }
     },

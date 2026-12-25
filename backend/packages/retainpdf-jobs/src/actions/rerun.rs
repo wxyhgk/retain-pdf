@@ -68,10 +68,12 @@ impl<'a> JobsFacade<'a> {
                 "OCR request outcome is ambiguous; generic rerun is paused. Use the OCR ambiguity resolution endpoint to bind an existing provider task or explicitly accept duplicate request risk",
             ));
         }
-        if let Some(state) =
-            load_translation_request_recovery(&source_job, self.command.control.data_root)
-                .filter(|state| state.requires_confirmation)
-        {
+        let unconfirmed = load_translation_request_recovery(&source_job, self.command.control.data_root)
+            .filter(|state| state.requires_confirmation);
+        // 走订阅的不用确认：重发的请求不多扣用户的页额度（见 stage_plan 的 resume_plan）。
+        let resends_on_subscription =
+            source_job.uses_subscription() && unconfirmed.as_ref().is_some_and(|state| state.status != "corrupt");
+        if let Some(state) = unconfirmed.filter(|_| !resends_on_subscription) {
             if state.status == "corrupt" {
                 return Err(ActionBlockReason::RequestJournalCorrupt.conflict(
                     "translation request journal is corrupt; generic rerun is paused because duplicate-risk acceptance cannot repair control-state corruption",
@@ -83,6 +85,9 @@ impl<'a> JobsFacade<'a> {
         }
         let mut request = build_rerun_request(&source_job, self.command.control.data_root)?;
         apply_retry_overrides(&mut request, overrides)?;
+        if resends_on_subscription {
+            request.translation.accepted_ambiguous_request_risk = true;
+        }
         require_source_glossary(self.command.db, &source_job, &request)?;
         let workflow = request.workflow.clone();
         // 归属（jobs.document_id + 书卡）沿 artifact_job_id 继承；续跑是同一份译文，加进源任务的译文版本。
@@ -91,7 +96,8 @@ impl<'a> JobsFacade<'a> {
             &self.command.submit,
             NewJob::new(request)
                 .in_version(VersionLink::JoinVersionOf(&source_job.job_id))
-                .derived_run_of(source_job_id),
+                .derived_run_of(source_job_id)
+                .continuing(source_job_id),
         )?;
         Ok(self.build_submission_view(base_url, &job, JobStatusKind::Queued, workflow))
     }
