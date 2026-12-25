@@ -4,7 +4,7 @@ var U = (c, t, e) => ii(c, typeof t != "symbol" ? t + "" : t, e);
 import * as u from "three";
 import { RoomEnvironment as ai } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry as ls } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { I as ni } from "./ReaderApp-D4vWi4-G.js";
+import { I as ni } from "./ReaderApp-DbYk8vbn.js";
 const N = (c, t, e) => c < t ? t : c > e ? e : c, C = (c, t, e) => c + (t - c) * e, ri = (c, t, e) => N((e - c) / (t - c), 0, 1), D = (c, t, e) => {
   const s = ri(c, t, e);
   return s * s * (3 - 2 * s);
@@ -5589,6 +5589,15 @@ class Fo {
   zoomReset() {
     this.both = !1, this.home();
   }
+  /** 按住中键拖书（book-carry.ts）：先停在眼前这儿，返回这时的位置。 */
+  takeHold() {
+    return this.holdView(), [this.pan.x, this.pan.y];
+  }
+  /** 从 from 起跟着手走了 dx、dy 像素：不带缓动，贴着鼠标。 */
+  carry([t, e], s, o) {
+    const i = this.worldPerPx(this.zoomTarget);
+    this.panTarget.set(t - s * i, e + o * i), this.clampPan(), this.pan.copy(this.panTarget), this.panVX.v = this.panVY.v = 0, this.seen(), this.invalidate();
+  }
   onZoomSettled() {
     const t = this.zoom / (this.alone || 1), e = Math.round(N(this.texH * Math.max(1, t * 0.95), 0, this.texMax));
     if (e <= this.texH * 1.1) return;
@@ -5741,4 +5750,4 @@ for (const c of [$a, rn, wn, Ja, en]) {
 export {
   Fo as BookStage
 };
-//# sourceMappingURL=book-stage-C8vvWhi8.js.map
+//# sourceMappingURL=book-stage-BNtwurta.js.map

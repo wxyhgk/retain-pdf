@@ -9,6 +9,7 @@ import { pageBoxOf, selectionPageRects } from "../pdf/selection-bands.js";
 import { registerPageSurface } from "../pdf/page-surface.js";
 import { watchBarGround } from "./bar-ground.js";
 import { BookDesk } from "./BookDesk.js";
+import { carryBook } from "./book-carry.js";
 import { BookHand } from "./book-hand.js";
 import type { BookMarks } from "./book-paint.js";
 import type { BookStage } from "./book-stage.js";
@@ -163,6 +164,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
     // 挂在外层：指着桌上的东西滚，动的也是书。
     const host = hostRef.current;
     host?.addEventListener("wheel", onWheel, { passive: false });
+    const letGo = host ? carryBook(host, () => stage) : null;
     window.addEventListener("keydown", onKeyDown);
     return () => {
       gone = true;
@@ -170,6 +172,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       theme.disconnect();
       bars.stop();
       host?.removeEventListener("wheel", onWheel);
+      letGo?.();
       window.removeEventListener("keydown", onKeyDown);
       handle.current = null;
       handRef.current?.drop();

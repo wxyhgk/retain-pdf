@@ -7,6 +7,7 @@ import { JSDOM } from "jsdom";
 
 import { INK_TOOLS, heldOf, pickTool } from "../../../packages/reader/src/components/react-pdf/InkTools.tsx";
 import { isOver, watchBarGround } from "../../../packages/reader/src/book/bar-ground.ts";
+import { carryBook } from "../../../packages/reader/src/book/book-carry.ts";
 import { before, wordRange } from "../../../packages/reader/src/book/book-text.ts";
 import { pagePointOf, pageSurfaceOf, registerPageSurface } from "../../../packages/reader/src/pdf/page-surface.ts";
 import { inkCss } from "../../../packages/reader/src/hooks/use-reader-ink.ts";
@@ -123,4 +124,34 @@ test("合上书，栏上的标记都拿掉", async () => {
   assert.equal(rail.hasAttribute("data-over"), true);
   bars.stop();
   assert.equal(rail.hasAttribute("data-over"), false);
+});
+
+test("按住中键拖书：左键照旧交给笔，中键不落到笔上，整本都看得见时不动（用户：「使用鼠标中键可以移动书籍」）", () => {
+  const dom = new JSDOM('<div id="book"><canvas></canvas></div>');
+  const host = dom.window.document.getElementById("book");
+  const canvas = host.firstElementChild;
+  host.setPointerCapture = () => {};
+  const moves = [];
+  const seen = [];
+  const stage = { zoomed: true, pointers: new Map(), desk: { follows: true }, takeHold: () => [1, 2], carry: (from, dx, dy) => moves.push([from, dx, dy]) };
+  for (const type of ["pointerdown", "pointermove", "pointerup"]) canvas.addEventListener(type, () => seen.push(type));
+  const fire = (type, button, x, y) => {
+    const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, button, clientX: x, clientY: y });
+    event.pointerId = 1;
+    canvas.dispatchEvent(event);
+    return event;
+  };
+  const stop = carryBook(host, () => stage);
+  fire("pointerdown", 0, 10, 10); fire("pointermove", -1, 20, 20); fire("pointerup", 0, 20, 20);
+  assert.deepEqual([moves, seen], [[], ["pointerdown", "pointermove", "pointerup"]]);
+  seen.length = 0;
+  fire("pointerdown", 1, 10, 10); fire("pointermove", -1, 40, 5); fire("pointerup", 1, 40, 5); fire("pointermove", -1, 90, 90);
+  assert.deepEqual(moves, [[[1, 2], 30, -5]]);
+  assert.deepEqual(seen, ["pointermove"], "松开以后鼠标又归笔");
+  assert.equal(fire("mousedown", 1, 0, 0).defaultPrevented, true);
+  assert.equal(fire("mousedown", 0, 0, 0).defaultPrevented, false);
+  stage.zoomed = false;
+  fire("pointerdown", 1, 10, 10); fire("pointermove", -1, 40, 5);
+  assert.equal(moves.length, 1);
+  stop();
 });

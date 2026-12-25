@@ -467,6 +467,22 @@ export class BookStage {
   zoomBy(dir: 1 | -1) { this.setZoom(this.zoomStep(dir > 0 ? 1.2 : 1 / 1.2)); }
   zoomReset() { this.both = false; this.home(); }
 
+  /** 按住中键拖书（book-carry.ts）：先停在眼前这儿，返回这时的位置。 */
+  takeHold(): [number, number] {
+    this.holdView();
+    return [this.pan.x, this.pan.y];
+  }
+  /** 从 from 起跟着手走了 dx、dy 像素：不带缓动，贴着鼠标。 */
+  carry([x, y]: [number, number], dx: number, dy: number) {
+    const cm = this.worldPerPx(this.zoomTarget);
+    this.panTarget.set(x - dx * cm, y + dy * cm);
+    this.clampPan();
+    this.pan.copy(this.panTarget);
+    this.panVX.v = this.panVY.v = 0;
+    this.seen();
+    this.invalidate();
+  }
+
   onZoomSettled() {
     const near = this.zoom / (this.alone || 1);
     const want = Math.round(clamp(this.texH * Math.max(1, near * 0.95), 0, this.texMax));
