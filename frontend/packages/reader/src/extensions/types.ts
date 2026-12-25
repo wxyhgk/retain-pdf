@@ -210,6 +210,8 @@ export type ReaderContribution = {
   pageLayer?: (props: ReaderPageLayerProps) => ReactNode;
   /** 写在页边的旁注。 */
   margin?: readonly ReaderMarginEntry[];
+  /** 右边尺子旁边写着重点的名字：页边够宽时旁注让出一条（margin/margin-place 的 NAMES_EDGE）。 */
+  rulerNames?: boolean;
   /** 「书本」开着时画在纸上的、拿在手里的。 */
   book?: ReaderBookContribution;
   /** 右键菜单里菜单项下面的一块（画笔的笔和颜色那一排）：page 是右键的那一页（认不出是 0），close 收起菜单。 */

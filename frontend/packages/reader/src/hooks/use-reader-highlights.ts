@@ -10,6 +10,8 @@ export type ReaderHighlights = {
   highlights: readonly ReaderHighlight[];
   /** 划一条，返回存好的；没成是 null（原因在 error 里）。 */
   add: (input: ReaderHighlightInput) => Promise<ReaderHighlight | null>;
+  /** 标成重点、取消重点；没成是 false。 */
+  setImportant: (highlightId: string, important: boolean) => Promise<boolean>;
   /** 删一条；没删成是 false。 */
   remove: (highlightId: string) => Promise<boolean>;
   /** 打开时那一次列没列出来（批注面板写「读不出来 · 重试」用）。 */
@@ -60,7 +62,7 @@ export function useReaderHighlights(port: ReaderHighlightsPort | null, documentI
   const add = useCallback(async (input: ReaderHighlightInput) => {
     if (!port || !documentId) return null;
     pendingSeq.current += 1;
-    const pending: ReaderHighlight = { ...input, id: `pending-${pendingSeq.current}`, createdAt: "" };
+    const pending: ReaderHighlight = { ...input, important: input.important ?? false, id: `pending-${pendingSeq.current}`, createdAt: "" };
     setHighlights((current) => [...current, pending]);
     try {
       const saved = await port.create(documentId, input);
@@ -70,6 +72,20 @@ export function useReaderHighlights(port: ReaderHighlightsPort | null, documentI
       setHighlights((current) => current.filter((highlight) => highlight.id !== pending.id));
       setError(messageOf(failure));
       return null;
+    }
+  }, [port, documentId]);
+
+  const setImportant = useCallback(async (highlightId: string, important: boolean) => {
+    if (!port || !documentId || highlightId.startsWith("pending-")) return false;
+    const put = (value: boolean) => setHighlights((current) => current.map((highlight) => (highlight.id === highlightId ? { ...highlight, important: value } : highlight)));
+    put(important);
+    try {
+      await port.update(documentId, highlightId, { important });
+      return true;
+    } catch (failure) {
+      put(!important);
+      setError(messageOf(failure));
+      return false;
     }
   }, [port, documentId]);
 
@@ -92,5 +108,5 @@ export function useReaderHighlights(port: ReaderHighlightsPort | null, documentI
     }
   }, [port, documentId]);
 
-  return useMemo(() => ({ highlights, add, remove, error, load, reload }), [highlights, add, remove, error, load, reload]);
+  return useMemo(() => ({ highlights, add, setImportant, remove, error, load, reload }), [highlights, add, setImportant, remove, error, load, reload]);
 }

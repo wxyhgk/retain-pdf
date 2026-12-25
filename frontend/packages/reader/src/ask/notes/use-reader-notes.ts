@@ -68,10 +68,10 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   };
 
   /** 存一条新的（回答「存成笔记」、右键记一笔存的时候）；返回存好的。 */
-  const create = useCallback(async (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"]) => {
+  const create = useCallback(async (anchor: ReaderNoteAnchor, body: string, source?: ReaderNote["source"], important = false) => {
     if (!port) throw new Error("这里存不了笔记");
     setError("");
-    const note = await port.create({ documentId, anchor, body, ...(source ? { source } : {}) }).catch(fail);
+    const note = await port.create({ documentId, anchor, body, ...(source ? { source } : {}), ...(important ? { important } : {}) }).catch(fail);
     if (book.current === documentId) setNotes((current) => sortNotes([...current.filter((entry) => entry.id !== note.id), note]));
     return note;
   }, [port, documentId]);
@@ -127,6 +127,19 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     }
   }, [port, documentId]);
 
+  /** 标成重点、取消重点：先改界面，没存成退回去，原因抛出去。 */
+  const setImportant = useCallback(async (noteId: string, important: boolean) => {
+    if (!port) return;
+    const put = (value: boolean) => setNotes((current) => current.map((entry) => (entry.id === noteId ? { ...entry, important: value } : entry)));
+    put(important);
+    try {
+      await port.update(documentId, noteId, { important });
+    } catch (failure) {
+      put(!important);
+      throw failure;
+    }
+  }, [port, documentId]);
+
   /** 右键「在这里记一笔」：先放一张没存的，开着改。 */
   const startDraft = useCallback((anchor: ReaderNoteAnchor) => {
     setDraft(anchor);
@@ -139,8 +152,8 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   }, []);
 
   return useMemo(
-    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, move, remove, /** 直接删，不给「撤销」那一句（批注那层把 remove 换成了能撤销的）。 */ drop: remove, startDraft, close }),
-    [port, notes, open, draft, error, load, reload, create, save, updateBody, move, remove, startDraft, close],
+    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, move, setImportant, remove, /** 直接删，不给「撤销」那一句（批注那层把 remove 换成了能撤销的）。 */ drop: remove, startDraft, close }),
+    [port, notes, open, draft, error, load, reload, create, save, updateBody, move, setImportant, remove, startDraft, close],
   );
 }
 

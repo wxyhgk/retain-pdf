@@ -42,6 +42,8 @@ export type ReaderAnnotationsState = {
   annotate: (highlight: ReaderHighlight) => void;
   /** 草稿、排队存、没存成的原因。 */
   saver: AnnotationSaver;
+  /** 标成重点、取消重点；收藏（存在本机的）标不了。 */
+  setImportant: (entry: ReaderAnnotation, important: boolean) => Promise<void>;
   remove: (entry: ReaderAnnotation) => Promise<void>;
   removed: RemovedAnnotations | null;
   undo: () => void;
@@ -51,7 +53,7 @@ export type ReaderAnnotationsState = {
   top: { host: HTMLElement | null; setHost: (host: HTMLElement | null) => void; taken: boolean; setTaken: (taken: boolean) => void };
   /** 页边开着的是哪条问过的、做过的题（笔记开没开在 notes.open）；页边同一时间只开一条。 */
   margin: { open: string | null; setOpen: (key: string | null) => void };
-  /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
+  /** 没删成、没标成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
   problem: string;
   bridge: { current: AnnotationBridge };
 };
@@ -135,11 +137,11 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
   }, [openPanel, point, activePanel, shellEl, closeNote]);
 
   const canWrite = Boolean(ports.notes && documentId);
-  const { create, updateBody, remove: dropNote } = stored;
+  const { create, updateBody, setImportant: markNote, remove: dropNote } = stored;
   const dropWithUndo = useCallback(async (note: ReaderNote) => {
     await dropNote(note.id);
     const label = highlights.highlights.some((highlight) => annotatesHighlight(note, highlight)) ? "批注" : "笔记";
-    offerUndo(label, async () => { await create(note.anchor, note.body, note.source); });
+    offerUndo(label, async () => { await create(note.anchor, note.body, note.source, note.important); });
   }, [highlights.highlights, dropNote, create, offerUndo]);
   const saver = useAnnotationSaver({
     documentId,
@@ -152,7 +154,13 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
     removeNote: dropWithUndo,
   });
 
-  const { add: addHighlight, remove: dropHighlight } = highlights;
+  const { add: addHighlight, setImportant: markHighlight, remove: dropHighlight } = highlights;
+  const setImportant = useCallback(async ({ highlight, note }: ReaderAnnotation, important: boolean) => {
+    // 记在高亮上，没标成的原因 highlights.error 会说；笔记自己标过的，取消时一起去掉。
+    if (highlight && highlight.important !== important && !await markHighlight(highlight.id, important)) return;
+    if (!note || note.important === important || (highlight && important)) return;
+    await markNote(note.id, important).catch((error: unknown) => setProblem(`没标成：${error instanceof Error ? error.message : String(error)}`));
+  }, [markHighlight, markNote]);
   const { drafts, close, closed } = saver;
   const remove = useCallback(async (entry: ReaderAnnotation) => {
     const { key, highlight, favorite } = entry;
@@ -180,7 +188,7 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
         const { id: _id, createdAt: _createdAt, ...input } = highlight;
         if (!highlightBack && !await addHighlight(input)) throw new Error("高亮没存成");
         highlightBack = true;
-        if (body) await create(anchor, body, note?.source);
+        if (body) await create(anchor, body, note?.source, note?.important);
       });
     } catch (error) {
       setProblem(`没删成：${error instanceof Error ? error.message : String(error)}`);
@@ -201,8 +209,8 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
 
   const canHighlight = Boolean(ports.highlights && documentId);
   const value = useMemo<ReaderAnnotationsState>(
-    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, remove, removed, undo, offerUndo, top, margin, problem, bridge }),
-    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, remove, removed, undo, offerUndo, top, margin, problem],
+    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, setImportant, remove, removed, undo, offerUndo, top, margin, problem, bridge }),
+    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, setImportant, remove, removed, undo, offerUndo, top, margin, problem],
   );
   return <AnnotationsContext.Provider value={value}>{children}</AnnotationsContext.Provider>;
 }

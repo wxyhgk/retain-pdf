@@ -6,11 +6,16 @@ export type MarginSpace = {
     side: "left" | "right"; /** 旁注这一列多宽（像素）。 */
     width: number;
 };
+/** 给名字让出来以后，旁注这一列离书页区的边这么多。 */
+export declare const NAMES_EDGE: number;
 /** 就写在书页旁边或者缝里，不用另外弹一张卡、开一个窗。 */
 export declare const inPlace: (room: MarginRoom) => boolean;
-export declare function marginSpace(blank: number, side?: "left" | "right"): MarginSpace;
+/** 尺子旁边能写多宽的名字，写不下是 0。written：页边写着旁注——旁注先占，剩下的才写名字。 */
+export declare function namesRoom(blank: number, written: boolean): number;
+/** names：右边尺子旁边要写名字，让得出来就让（NAMES_EDGE），不够宽照旧。 */
+export declare function marginSpace(blank: number, side?: "left" | "right", names?: boolean): MarginSpace;
 /** 量这一页外面空着多宽。双页时左边那页写在左边，右边那页写在右边，和书一样都在外侧。 */
-export declare function measureMargin(slot: Element | null | undefined): MarginSpace;
+export declare function measureMargin(slot: Element | null | undefined, names?: boolean): MarginSpace;
 export type MarginBox = {
     key: string; /** 想放的高度（像素）。 */
     at: number;

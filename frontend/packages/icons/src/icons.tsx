@@ -7,7 +7,7 @@ import {
   CalendarPlus, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleArrowUp,
   CircleDashed, CircleHelp, CircleMinus, CircleX, ClipboardList, Clock, CodeXml, Coins, Columns2, Construction,
   Contrast, Copy, Cpu, DatabaseZap, Download, Eraser, Expand, ExternalLink, Eye, EyeOff, File, FileArchive,
-  FileImage, FileJson, FileStack, FileText, FileType, FileUp, Flag, Folder, FolderPlus, Gauge, GitBranch,
+  FileImage, FileJson, FileStack, FileText, FileType, FileUp, Flag, FlagTriangleRight, Folder, FolderPlus, Gauge, GitBranch,
   GitCompareArrows, GraduationCap, Hand, HardDrive, HardDriveUpload, Hash, Highlighter, History, Hourglass,
   Image, Inbox, Info, KeyRound, LampDesk, Languages, Layers, LayoutGrid, LayoutTemplate, LibraryBig, Link2,
   List, ListChecks, ListFilter, ListTree, LoaderCircle, Lock, MapPin, Maximize2, MessageCircle,
@@ -183,6 +183,9 @@ export const HideIcon = /* @__PURE__ */ thin(EyeOff);
 // —— 一本书、一次处理 ——
 export const OcrIcon = /* @__PURE__ */ thin(ScanText);
 export const LayoutIcon = /* @__PURE__ */ thin(LayoutTemplate);
+/** 标成重点；涂实的是已经标了。 */
+export const ImportantIcon = /* @__PURE__ */ thin(FlagTriangleRight);
+export const ImportantOnIcon = /* @__PURE__ */ thin(FlagTriangleRight, true);
 export const GoalIcon = /* @__PURE__ */ thin(Flag);
 export const QualityIcon = /* @__PURE__ */ thin(ShieldCheck);
 export const ReadDoneIcon = /* @__PURE__ */ thin(BookOpenCheck);

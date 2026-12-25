@@ -11,6 +11,7 @@ import { RulerRow } from "./RulerRow.js";
 
 const FILTERS: readonly { value: RulerFilter; label: string }[] = [
   { value: "all", label: "全部" },
+  { value: "important", label: "重点" },
   { value: "note", label: "批注" },
   { value: "highlight", label: "高亮" },
   { value: "ask", label: "问过" },
@@ -90,7 +91,7 @@ export function RulerFind({ found, copies, chapters, from, query, onQuery, filte
         )) : groups.map((group) => (
           <section key={`${group.id}:${group.entries[0]!.key}`}>
             {group.title ? <h3 className="reader-ruler-chapter">{group.title}</h3> : null}
-            {group.entries.map((entry) => <RulerRow key={entry.key} kind={entry.kind} title={entry.title} page={entry.page} onOpen={() => onOpen(entry)} />)}
+            {group.entries.map((entry) => <RulerRow key={entry.key} kind={entry.kind} title={entry.title} page={entry.page} important={entry.important && filter !== "important"} onOpen={() => onOpen(entry)} />)}
           </section>
         ))}
         {count ? null : <p className="reader-ruler-none">{query.trim() ? "没有对得上的。" : copied ? "从书上复制过的会留在这里，只存在这台电脑上。" : "还没有。"}</p>}

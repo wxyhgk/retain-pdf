@@ -19,13 +19,20 @@ export type ReaderHighlight = {
     /** 选中的字（收拾过断行）。 */
     text: string;
     color: ReaderHighlightColor;
+    /** 用户标成了重点。 */
+    important: boolean;
     createdAt: string;
 };
-export type ReaderHighlightInput = Omit<ReaderHighlight, "id" | "createdAt">;
-/** 按书列、划、删。错误照抛（Error 的 message 是给用户看的话）。 */
+export type ReaderHighlightInput = Omit<ReaderHighlight, "id" | "createdAt" | "important"> & {
+    important?: boolean;
+};
+/** 按书列、划、标重点、删。错误照抛（Error 的 message 是给用户看的话）。 */
 export type ReaderHighlightsPort = {
     list: (documentId: string) => Promise<ReaderHighlight[]>;
     create: (documentId: string, input: ReaderHighlightInput) => Promise<ReaderHighlight>;
+    update: (documentId: string, highlightId: string, patch: {
+        important: boolean;
+    }) => Promise<ReaderHighlight>;
     remove: (documentId: string, highlightId: string) => Promise<void>;
 };
 //# sourceMappingURL=highlights.d.ts.map

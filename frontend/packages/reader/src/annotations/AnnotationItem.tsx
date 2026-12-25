@@ -1,6 +1,6 @@
 // 批注面板里的一条（2026-12-24）：书上的字（点了跳过去）、自己写的（点了就地改）、鼠标移上去才出的几个动作。
 import { memo, useEffect, useRef, useState, type ReactElement } from "react";
-import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ITEM_ICON } from "@retainpdf/icons";
+import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { NoteBody } from "../ask/notes/NoteCard.js";
@@ -40,12 +40,13 @@ export type AnnotationItemProps = {
   saver: ReaderAnnotationsState["saver"];
   /** 笔记没读出来：不知道原来写没写过，先不让写。 */
   notesReady: boolean;
+  onImportant: (entry: ReaderAnnotation) => void;
   onRemove: (entry: ReaderAnnotation) => void;
   onJump: (entry: ReaderAnnotation) => void;
   bridge: ReaderAnnotationsState["bridge"];
 };
 
-export const AnnotationItem = memo(function AnnotationItem({ entry, where, active, editing, canWrite, setEditing, saver, notesReady, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
+export const AnnotationItem = memo(function AnnotationItem({ entry, where, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -81,6 +82,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, activ
       ) : null}
       {writing ? null : (
         <div className="reader-annotation-foot">
+          {entry.important ? <span className="reader-annotation-important"><ImportantOnIcon {...SMALL_ICON} aria-hidden />重点</span> : null}
           {where ? <span className="reader-annotation-pane">{where}</span> : null}
           <span className="reader-annotation-actions">
             {source ? (
@@ -88,6 +90,11 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, activ
             ) : null}
             {entry.favorite ? null : (
               <Button className="reader-note-icon" disabled={!writable} aria-label={entry.body ? "改" : "写批注"} title={writable ? (entry.body ? "改" : "写批注") : canWrite ? "笔记没读出来，写不了" : "这里只能看，写不了批注"} onClick={edit}><EditIcon {...ITEM_ICON} aria-hidden /></Button>
+            )}
+            {entry.favorite ? null : (
+              <Button className="reader-note-icon" aria-pressed={entry.important} aria-label={entry.important ? "取消重点" : "标为重点"} title={entry.important ? "取消重点" : "标为重点"} onClick={() => onImportant(entry)}>
+                {entry.important ? <ImportantOnIcon {...ITEM_ICON} aria-hidden /> : <ImportantIcon {...ITEM_ICON} aria-hidden />}
+              </Button>
             )}
             <Button className="reader-note-icon" aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copyText(annotationText(entry)).then(setCopied)}><CopyIcon {...ITEM_ICON} aria-hidden /></Button>
             <Button className="reader-note-icon" aria-label="删除" title="删除" onClick={() => onRemove(entry)}><DeleteIcon {...ITEM_ICON} aria-hidden /></Button>

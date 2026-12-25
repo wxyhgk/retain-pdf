@@ -159,6 +159,15 @@
   font-size: var(--ui-text-xs, 11px);
 }
 
+.reader-annotation-important {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  color: var(--ink);
+  font-size: var(--ui-text-xs, 11px);
+}
+
 .reader-annotation-page .reader-annotation-pane {
   margin-left: 6px;
 }

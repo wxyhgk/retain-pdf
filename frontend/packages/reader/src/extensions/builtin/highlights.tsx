@@ -1,9 +1,9 @@
 // 选中高亮作为内置扩展（2026-12-03 用户：「增加选中高亮」，定了存数据库、只要黄色；方案 docs/ops/planning/reader-redesign/20261203-选中高亮.md）。
 // 登记：右键菜单「高亮这段」（选字浮条上写「高亮」，荧光笔图标）、每页一层黄色（按页宽高的比例画，不接鼠标、不挡选字）。
-// 点在已有的高亮上（没在拖选）：那里浮一条「批注 · 复制 · 删除」。宿主没给高亮端口、没有书编号就什么都不登记。
+// 点在已有的高亮上（没在拖选）：那里浮一条「批注 · 重点 · 复制 · 删除」；右键点在上面也能标重点（2026-12-26）。宿主没给高亮端口、没有书编号就什么都不登记。
 // 2026-12-24 加「批注」：划上黄色、打开批注面板接着写；这本书的高亮列在那里（annotations/）。
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { AnnotateIcon, CopyIcon, DeleteIcon, HighlightIcon, ITEM_ICON } from "@retainpdf/icons";
+import { AnnotateIcon, CopyIcon, DeleteIcon, HighlightIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { nearestRegion } from "../../ask/anchor.js";
@@ -16,28 +16,28 @@ import { pagePointOf, pageSurfaceOf } from "../../pdf/page-surface.js";
 import { pageBoxOf, selectionPageRects } from "../../pdf/selection-bands.js";
 import { findSameHighlight, highlightsOnPage, hitHighlight } from "../../shared/content/reader-highlights.js";
 import { useReaderApi, useReaderContribution } from "../registry.js";
-import type { ReaderApi, ReaderBookMarker, ReaderContribution, ReaderExtension, ReaderMenuItem } from "../types.js";
+import type { ReaderApi, ReaderBookMarker, ReaderContribution, ReaderExtension, ReaderMenuContext, ReaderMenuItem } from "../types.js";
 
 /** 一条高亮最多这么多字（后端上限 4000）。 */
 const TEXT_LIMIT = 4000;
 
-/** 浮条半个宽（它按点的那一处横向居中）：靠窗口左边的高亮，浮条不伸出去。 */
-const BAR_HALF = 104;
+/** 浮条半个宽（它按点的那一处横向居中）：靠窗口两边的高亮，浮条不伸出去。 */
+const BAR_HALF = 146;
 
 type Picked = { highlight: ReaderHighlight; left: number; top: number };
 
 type HighlightApi = Pick<ReaderApi, "regions" | "metadata" | "versionId">;
-type HighlightStore = Pick<ReaderHighlights, "highlights" | "add">;
+type HighlightStore = Pick<ReaderHighlights, "highlights" | "add" | "setImportant">;
 
-/** 现在选着的书页上的字，一页一条；done 是都划过了。mark 划上（划完选区收掉）：每页那条，划过的是原来那条，没存成的是 null。 */
-function selectionToMark(api: HighlightApi, store: HighlightStore) {
+/** 现在选着的书页上的字，一页一条；done 是都划过了。mark 划上（划完选区收掉）：每页那条，划过的是原来那条，没存成的是 null；important 新划的直接标成重点。 */
+function selectionToMark(api: HighlightApi, store: Pick<HighlightStore, "highlights" | "add">) {
   const picked = readPageSelection();
   if (!picked) return null;
   const groups = selectionPageRects().filter((group) => group.pane === "source" || group.pane === "translated");
   if (!groups.length) return null;
   const text = picked.text.slice(0, TEXT_LIMIT);
   const sames = groups.map((group) => findSameHighlight(store.highlights, group.page, group.pane, text));
-  const mark = (): Promise<ReaderHighlight | null>[] => {
+  const mark = (important = false): Promise<ReaderHighlight | null>[] => {
     const marked = groups.map(async (group, index) => {
       const pane = group.pane as "source" | "translated";
       if (sames[index]) return sames[index];
@@ -51,6 +51,7 @@ function selectionToMark(api: HighlightApi, store: HighlightStore) {
         rects: group.rects.slice(0, 200),
         text,
         color: "yellow",
+        important,
       });
     });
     globalThis.getSelection?.()?.removeAllRanges();
@@ -68,7 +69,8 @@ export function highlightMenuItems(
 ): ReaderMenuItem[] {
   const found = selectionToMark(api, store);
   if (!found) return [];
-  const { done, mark } = found;
+  const { done, mark, sames } = found;
+  const marked = sames.every((highlight) => highlight?.important);
   return [{
     key: "highlight",
     label: done ? "已高亮" : "高亮这段",
@@ -76,6 +78,14 @@ export function highlightMenuItems(
     icon: HighlightIcon,
     onSelect: () => {
       if (!done) void mark();
+    },
+  }, {
+    key: "important",
+    label: marked ? "取消重点" : "标为重点",
+    inSelectionBar: marked ? "取消重点" : "重点",
+    icon: marked ? ImportantOnIcon : ImportantIcon,
+    onSelect: () => {
+      for (const highlight of mark(true)) void highlight.then((saved) => { if (saved && saved.important === marked) return store.setImportant(saved.id, !marked); });
     },
   }, ...(annotate ? [{
     key: "annotate",
@@ -118,7 +128,7 @@ function HighlightLayer({ highlights, width, height, focus, shown }: { highlight
   );
 }
 
-function HighlightBar({ picked, onAnnotate, onRemove, onClose }: { picked: Picked; onAnnotate: (() => void) | null; onRemove: () => void; onClose: () => void }): ReactElement {
+function HighlightBar({ picked, important, onAnnotate, onImportant, onRemove, onClose }: { picked: Picked; important: boolean; onAnnotate: (() => void) | null; onImportant: () => void; onRemove: () => void; onClose: () => void }): ReactElement {
   const [copied, setCopied] = useState(false);
   return (
     <div
@@ -134,6 +144,10 @@ function HighlightBar({ picked, onAnnotate, onRemove, onClose }: { picked: Picke
           <span>批注</span>
         </Button>
       ) : null}
+      <Button className="reader-selection-action" title={important ? "不再是重点" : "标成重点：右边的尺子上画一条黄线、写着名字"} onClick={onImportant}>
+        {important ? <ImportantOnIcon {...ITEM_ICON} aria-hidden /> : <ImportantIcon {...ITEM_ICON} aria-hidden />}
+        <span>{important ? "取消重点" : "重点"}</span>
+      </Button>
       <Button className="reader-selection-action" title="复制这段" onClick={() => { void copyPicked(picked.highlight).then((ok) => { setCopied(ok); if (ok) setTimeout(onClose, 600); }); }}>
         <CopyIcon {...ITEM_ICON} aria-hidden />
         <span>{copied ? "已复制" : "复制"}</span>
@@ -148,7 +162,7 @@ function HighlightBar({ picked, onAnnotate, onRemove, onClose }: { picked: Picke
 
 function HighlightsExtension(): ReactElement | null {
   const api = useReaderApi();
-  const { highlights: store, annotations, canHighlight: enabled, canWrite, focus, point, annotate, remove } = useReaderAnnotations();
+  const { highlights: store, annotations, canHighlight: enabled, canWrite, focus, point, annotate, setImportant, remove } = useReaderAnnotations();
   const [picked, setPicked] = useState<Picked | null>(null);
   const shown = useRef(0);
   const barOpen = useRef(false);
@@ -171,7 +185,7 @@ function HighlightsExtension(): ReactElement | null {
       }
       const onPage = highlightsOnPage(store.highlights, box.page, box.pane, versionId);
       const hit = hitHighlight(onPage, (at.clientX - box.left) / box.width, (at.clientY - box.top) / box.height);
-      setPicked(hit ? { highlight: hit, left: Math.max(BAR_HALF, event.clientX), top: Math.max(8, event.clientY - 42) } : null);
+      setPicked(hit ? { highlight: hit, left: Math.max(BAR_HALF, Math.min(event.clientX, globalThis.innerWidth - BAR_HALF)), top: Math.max(8, event.clientY - 42) } : null);
       if (hit) point(`highlight:${hit.id}`, "page");
     };
     const close = () => setPicked(null);
@@ -191,9 +205,24 @@ function HighlightsExtension(): ReactElement | null {
     };
   }, [shellEl, enabled, store.highlights, versionId, point]);
 
-  const { highlights, add, remove: drop } = store;
+  const { highlights, add, setImportant: markHighlight, remove: drop } = store;
   const { regions, metadata } = api;
-  const menuItems = useCallback(() => highlightMenuItems({ regions, metadata, versionId }, { highlights, add }, canWrite ? annotate : null), [regions, metadata, versionId, highlights, add, canWrite, annotate]);
+  const menuItems = useCallback((context: ReaderMenuContext): ReaderMenuItem[] => {
+    const picked = highlightMenuItems({ regions, metadata, versionId }, { highlights, add, setImportant: markHighlight }, canWrite ? annotate : null);
+    if (picked.length) return picked;
+    // 没选着字、右键点在划过的那段上。
+    const at = pagePointOf(context);
+    const slot = at.target?.closest?.(`[${READER_PAGE_ATTR}][${READER_PANE_ATTR}]`);
+    const box = slot ? pageBoxOf(slot) : null;
+    const hit = box ? hitHighlight(highlightsOnPage(highlights, box.page, box.pane, versionId), (at.clientX - box.left) / box.width, (at.clientY - box.top) / box.height) : null;
+    const entry = hit ? annotations.find(({ highlight }) => highlight?.id === hit.id) : null;
+    return entry ? [{
+      key: "important",
+      label: entry.important ? "取消重点" : "标为重点",
+      icon: entry.important ? ImportantOnIcon : ImportantIcon,
+      onSelect: () => void setImportant(entry, !entry.important),
+    }] : [];
+  }, [regions, metadata, versionId, highlights, add, markHighlight, canWrite, annotate, annotations, setImportant]);
   const marker = useMemo<ReaderBookMarker>(() => ({
     mark: async () => {
       const found = selectionToMark({ regions, metadata, versionId }, { highlights, add });
@@ -220,17 +249,22 @@ function HighlightsExtension(): ReactElement | null {
   } : {}), [enabled, menuItems, highlights, versionId, focus, marker]);
   useReaderContribution(contribution);
 
+  const chosen = picked ? annotations.find(({ highlight }) => highlight?.id === picked.highlight.id) : null;
   return (
     <>
       {picked ? (
         <HighlightBar
           picked={picked}
+          important={chosen?.important ?? false}
+          onImportant={() => {
+            setPicked(null);
+            if (chosen) void setImportant(chosen, !chosen.important);
+          }}
           onClose={() => setPicked(null)}
           onAnnotate={canWrite ? () => { setPicked(null); annotate(picked.highlight); } : null}
           onRemove={() => {
             setPicked(null);
-            const entry = annotations.find(({ highlight }) => highlight?.id === picked.highlight.id);
-            if (entry) void remove(entry).catch(() => {});
+            if (chosen) void remove(chosen).catch(() => {});
           }}
         />
       ) : null}

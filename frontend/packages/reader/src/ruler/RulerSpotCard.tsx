@@ -24,7 +24,7 @@ export function RulerSpotCard({ entries, spot, at, chapters, onOpen, onFind }: {
         <span className="reader-ruler-section">{section || pages}</span>
         {section ? <span className="reader-ruler-page">{pages}</span> : null}
       </div>
-      {shown.map((entry) => <RulerRow key={entry.key} kind={entry.kind} title={entry.title} page={entry.page} onOpen={() => onOpen(entry)} />)}
+      {shown.map((entry) => <RulerRow key={entry.key} kind={entry.kind} title={entry.title} page={entry.page} important={entry.important} onOpen={() => onOpen(entry)} />)}
       <div className="reader-ruler-foot">
         <span>{more ? `这几页还有 ${more} 条` : shown.length ? "" : "这里没记过"}</span>
         <Button className="reader-ruler-find" onClick={onFind}>找笔记</Button>

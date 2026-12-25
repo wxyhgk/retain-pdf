@@ -51,7 +51,9 @@ test("这一页画哪几条：栏要对上；译文上的只画正在读的那�
 
 test("后端的一条 → 阅读页的高亮；满了、版本不对、三种 404（旧后端没接口、书不在、高亮没了）各给中文", () => {
   const record = { highlight_id: "hl-1", document_id: "doc-1", pane: "translated", page: 5, translation_version_id: "v1", item_id: "p005-b0002", rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }], text: "离子电导", color: "yellow", created_at: "2026-12-03T01:00:00Z" };
-  assert.deepEqual(fromHighlightRecord(record), { id: "hl-1", page: 5, pane: "translated", versionId: "v1", itemId: "p005-b0002", rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }], text: "离子电导", color: "yellow", createdAt: "2026-12-03T01:00:00Z" });
+  assert.deepEqual(fromHighlightRecord(record), { id: "hl-1", page: 5, pane: "translated", versionId: "v1", itemId: "p005-b0002", rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }], text: "离子电导", color: "yellow", important: false, createdAt: "2026-12-03T01:00:00Z" });
+  assert.equal(fromHighlightRecord({ ...record, important: true }).important, true);
+  assert.match(highlightFailure(405, {}).message, /后端版本太旧/);
   assert.match(highlightFailure(409, { error: { details: { reason: "highlight_limit" } } }).message, /满 5000 条/);
   assert.match(highlightFailure(400, { error: { details: { reason: "translation_version_not_in_document" } } }).message, /换到原文上/);
   assert.match(highlightFailure(404, {}).message, /不在了/);
@@ -72,6 +74,9 @@ test("演示数据：按页、高低排；字不能空、矩形 1–200 条；�
   assert.deepEqual((await mockReaderHighlights.list(doc)).map((h) => h.text), ["先", "后"]);
   await assert.rejects(mockReaderHighlights.create(doc, { ...base, page: 1, rects: [{ x: 0, y: 0, w: 0.1, h: 0.1 }], text: "  " }), /不能空/);
   await assert.rejects(mockReaderHighlights.create(doc, { ...base, page: 1, rects: [], text: "字" }), /位置不对/);
+  assert.equal(first.important, false);
+  assert.equal((await mockReaderHighlights.update(doc, first.id, { important: true })).important, true);
+  assert.deepEqual((await mockReaderHighlights.list(doc)).map((h) => h.important), [true, false]);
   await mockReaderHighlights.remove(doc, first.id);
   assert.equal((await mockReaderHighlights.list(doc)).length, 1);
   await assert.rejects(mockReaderHighlights.remove(doc, first.id), /没有这条/);

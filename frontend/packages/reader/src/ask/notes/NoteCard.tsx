@@ -2,7 +2,7 @@
  * 「书本」上的便签、页边写不下时点号码弹出来的都是这张；页边写得下就直接写在页边（annotations/AnnotationMargin）。 */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
-import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ITEM_ICON, StickyIcon } from "@retainpdf/icons";
+import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON, StickyIcon } from "@retainpdf/icons";
 
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import { useMarkdownBody } from "../../shared/react/use-markdown-body.js";
@@ -36,11 +36,13 @@ export function NoteBody({ body, onCite }: { body: string; onCite?: (ref: string
   );
 }
 
-export function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
+export function NoteCard({ note, anchor, editing, notes, important, onBack, onCite }: {
   note: ReaderNote | null;
   anchor: ReaderNoteAnchor;
   editing: boolean;
   notes: ReaderNotesState;
+  /** 能标重点的地方才给（「书本」上的便签不给，在批注面板里标）。 */
+  important?: { on: boolean; toggle: () => void };
   onBack?: (note: ReaderNote) => void;
   onCite?: (ref: string) => void;
 }): ReactElement {
@@ -107,6 +109,11 @@ export function NoteCard({ note, anchor, editing, notes, onBack, onCite }: {
               </Button>
             ) : null}
             <span className="reader-note-spacer" />
+            {important ? (
+              <Button className="reader-note-icon" aria-pressed={important.on} aria-label={important.on ? "取消重点" : "标为重点"} title={important.on ? "取消重点" : "标为重点"} onClick={important.toggle}>
+                {important.on ? <ImportantOnIcon {...ITEM_ICON} aria-hidden /> : <ImportantIcon {...ITEM_ICON} aria-hidden />}
+              </Button>
+            ) : null}
             {/* 删掉不先问：底下浮一句「已删除 · 撤销」（annotations/AnnotationUndo，2026-12-24）。 */}
             <Button className="reader-note-icon" disabled={busy} aria-label="删掉这条笔记" title="删掉" onClick={() => void run(() => notes.remove(note.id))}><DeleteIcon {...ITEM_ICON} aria-hidden /></Button>
             <Button className="reader-note-icon" aria-label="改这条笔记" title="改" onClick={() => notes.setOpen({ id: note.id, editing: true })}><EditIcon {...ITEM_ICON} aria-hidden /></Button>

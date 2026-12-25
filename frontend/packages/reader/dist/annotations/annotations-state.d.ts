@@ -36,6 +36,8 @@ export type ReaderAnnotationsState = {
     annotate: (highlight: ReaderHighlight) => void;
     /** 草稿、排队存、没存成的原因。 */
     saver: AnnotationSaver;
+    /** 标成重点、取消重点；收藏（存在本机的）标不了。 */
+    setImportant: (entry: ReaderAnnotation, important: boolean) => Promise<void>;
     remove: (entry: ReaderAnnotation) => Promise<void>;
     removed: RemovedAnnotations | null;
     undo: () => void;
@@ -53,7 +55,7 @@ export type ReaderAnnotationsState = {
         open: string | null;
         setOpen: (key: string | null) => void;
     };
-    /** 没删成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
+    /** 没删成、没标成的原因（面板关着时在书页底下说一句，几秒后自己没）。 */
     problem: string;
     bridge: {
         current: AnnotationBridge;

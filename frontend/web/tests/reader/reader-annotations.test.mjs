@@ -183,6 +183,32 @@ test("删带批注的高亮：两样一起删、不先问，撤销两样都回�
   }, { documentId });
 });
 
+test("标为重点：高亮带批注的记在高亮上，删了撤销还是重点；没标成退回去、说一句", async () => {
+  const documentId = "ann-important";
+  const made = await mockReaderHighlights.create(documentId, { ...plain, page: 2, text: "戊" });
+  await mockReaderNotes.create({ documentId, anchor: noteAnchorOfHighlight(made), body: "批注" });
+  await mockReaderNotes.create({ documentId, anchor: { page: 5, pane: "source", itemId: null, point: null, selectedText: "" }, body: "单独一条" });
+  await withPanel(async (ui) => {
+    await ui.click('[aria-label="标为重点"]');
+    assert.deepEqual([(await mockReaderHighlights.list(documentId))[0].important, (await mockReaderNotes.list(documentId))[0].important], [true, false]);
+    assert.match(rows()[0].textContent, /重点/);
+    await ui.click('[aria-label="删除"]');
+    await ui.click(".reader-note-saved-show");
+    assert.deepEqual(ui.state.annotations.map((entry) => [entry.body, entry.important]), [["批注", true], ["单独一条", false]]);
+    await ui.click('[aria-label="标为重点"]');
+    assert.equal((await mockReaderNotes.list(documentId)).find(({ body }) => body === "单独一条").important, true);
+    const { update } = mockReaderNotes;
+    try {
+      mockReaderNotes.update = async () => { throw new Error("断了"); };
+      await ui.act(async () => { await ui.state.setImportant(ui.state.annotations[1], false); });
+    } finally {
+      mockReaderNotes.update = update;
+    }
+    assert.equal(ui.state.annotations[1].important, true, "没存成没退回去");
+    assert.match(ui.state.problem, /没标成：断了/);
+  }, { documentId });
+});
+
 test("点一条跳过去：另一栏的先切过去；记一笔记在正读的那页", async () => {
   const documentId = "ann-jump";
   await mockReaderHighlights.create(documentId, { ...plain, pane: "translated", page: 3, text: "丙" });
@@ -398,7 +424,7 @@ test("页边够宽：批注直接写在页边，不开面板；只划了没写�
     assert.deepEqual((await mockReaderNotes.list(documentId)).map(({ body }) => body), ["写在边上"]);
     assert.deepEqual(ui.margin.map(({ title, open }) => [title, open]), [["写在边上", false]], "写完收成一行");
     await ui.act(async () => ui.margin[0].toggle(true));
-    assert.match(document.querySelector("aside").textContent, /子写在边上\s*改删/);
+    assert.match(document.querySelector("aside").textContent, /子写在边上\s*改标为重点删/);
     await ui.act(async () => ui.state.margin.setOpen("ask:1"));
     assert.equal(ui.margin[0].open, false, "页边同一时间只开一条");
     await ui.act(async () => ui.margin[0].toggle(true));

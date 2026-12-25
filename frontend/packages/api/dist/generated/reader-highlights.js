@@ -9,6 +9,10 @@ export function listReaderHighlights(apiPrefix, args, options) {
 export function createReaderHighlight(apiPrefix, args, options) {
     return request({ apiPrefix, method: "POST", path: `documents/${encodePathParam(args.document_id)}/highlights`, body: args.body, options });
 }
+/** PATCH /api/v1/documents/:document_id/highlights/:highlight_id */
+export function updateReaderHighlight(apiPrefix, args, options) {
+    return request({ apiPrefix, method: "PATCH", path: `documents/${encodePathParam(args.document_id)}/highlights/${encodePathParam(args.highlight_id)}`, body: args.body, options });
+}
 /** DELETE /api/v1/documents/:document_id/highlights/:highlight_id */
 export function deleteReaderHighlight(apiPrefix, args, options) {
     return request({ apiPrefix, method: "DELETE", path: `documents/${encodePathParam(args.document_id)}/highlights/${encodePathParam(args.highlight_id)}`, options });

@@ -6,6 +6,7 @@ import type {
   HighlightDeleteResultView,
   HighlightListView,
   HighlightRecord,
+  PatchHighlightInput,
 } from "@retainpdf/contracts/reader-highlights";
 import { encodePathParam, request, type RequestOptions } from "../request.js";
 
@@ -25,6 +26,15 @@ export function createReaderHighlight(
   options?: RequestOptions,
 ): Promise<HighlightRecord> {
   return request<HighlightRecord>({ apiPrefix, method: "POST", path: `documents/${encodePathParam(args.document_id)}/highlights`, body: args.body, options });
+}
+
+/** PATCH /api/v1/documents/:document_id/highlights/:highlight_id */
+export function updateReaderHighlight(
+  apiPrefix: string | undefined,
+  args: { document_id: string; highlight_id: string; body: PatchHighlightInput },
+  options?: RequestOptions,
+): Promise<HighlightRecord> {
+  return request<HighlightRecord>({ apiPrefix, method: "PATCH", path: `documents/${encodePathParam(args.document_id)}/highlights/${encodePathParam(args.highlight_id)}`, body: args.body, options });
 }
 
 /** DELETE /api/v1/documents/:document_id/highlights/:highlight_id */

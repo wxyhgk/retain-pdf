@@ -189,6 +189,8 @@ export type ReaderNote = {
     documentId: string;
     anchor: ReaderNoteAnchor;
     body: string;
+    /** 用户标成了重点。 */
+    important: boolean;
     source?: {
         conversationId: string;
         messageId: string;
@@ -204,10 +206,12 @@ export type ReaderNotesPort = {
         anchor: ReaderNoteAnchor;
         body: string;
         source?: ReaderNote["source"];
+        important?: boolean;
     }) => Promise<ReaderNote>;
     update: (documentId: string, noteId: string, patch: {
         body?: string;
         anchor?: ReaderNoteAnchor;
+        important?: boolean;
     }) => Promise<ReaderNote>;
     /** 删掉（后端是进回收站）。 */
     remove: (documentId: string, noteId: string) => Promise<void>;

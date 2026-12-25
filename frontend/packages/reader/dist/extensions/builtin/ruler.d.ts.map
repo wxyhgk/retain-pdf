@@ -1,1 +1,1 @@
-{"version":3,"file":"ruler.d.ts","sourceRoot":"","sources":["../../../src/extensions/builtin/ruler.tsx"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,aAAa,CAAC;AAEnD,eAAO,MAAM,oBAAoB,EAAE,eAAyE,CAAC"}
+{"version":3,"file":"ruler.d.ts","sourceRoot":"","sources":["../../../src/extensions/builtin/ruler.tsx"],"names":[],"mappings":"AAOA,OAAO,KAAK,EAAsB,eAAe,EAAE,MAAM,aAAa,CAAC;AAQvE,eAAO,MAAM,oBAAoB,EAAE,eAA4E,CAAC"}

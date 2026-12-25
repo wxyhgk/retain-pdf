@@ -65,6 +65,8 @@ test("后端记录 ↔ 阅读页笔记（字段照 feat/notes-store）：版本�
   const mapped = fromNoteRecord(record);
   assert.deepEqual(mapped.anchor, { page: 9, pane: "translated", translationVersion: "v1", itemId: null, point: { x: 0.3, y: 0.6 }, selectedText: "" });
   assert.equal(mapped.source, null, "只有对话没有消息：不算来源");
+  assert.equal(mapped.important, false, "旧后端没有这个字段");
+  assert.equal(createNoteBody({ anchor: mapped.anchor, body: "正文", important: true }).important, true);
   assert.deepEqual(createNoteBody({ anchor: mapped.anchor, body: "正文", source: { conversationId: "c1", messageId: "m1" } }), {
     pane: "translated", page: 9, translation_version_id: "v1", item_id: null, point: { x: 0.3, y: 0.6 }, selected_text: "", body: "正文", conversation_id: "c1", message_id: "m1",
   });
@@ -75,6 +77,8 @@ test("接后端（#261）：改正文只发 body，挪位置才带位置字段�
   assert.deepEqual(patchNoteBody({ anchor: { page: 3, pane: "source", itemId: null, point: null, selectedText: "" } }), {
     pane: "source", page: 3, translation_version_id: null, item_id: null, point: null, selected_text: "",
   });
+  assert.deepEqual(patchNoteBody({ important: false }), { important: false });
+  assert.match(noteFailure(400, { message: "unknown field `important`, expected one of …" }).message, /后端版本太旧/);
   const limit = noteFailure(409, { error: { message: "note limit", details: { reason: "note_limit", limit: 2000 } } });
   assert.match(limit.message, /满 2000 条/);
   assert.equal(limit.status, 409);

@@ -1,18 +1,21 @@
 // 全书的尺子（2026-12-26，用户：侧边栏不好用，右侧要一眼看到记过的东西；笔记一多，列出来反而增加阅读负担、不好找位置）：
 // 书页区右边一条固定长度的尺子就是整本书。灰线越长那里记得越多，黑三角是现在读到的地方。
 // 鼠标停在哪一段，旁边出那几页的笔记（RulerSpotCard），移开就收；点一下跳过去；「找笔记」把卡片换成 RulerFind，尺子上只剩找到的。
+// 标成重点的画黄线，旁边一直写着名字（页边放得下时），点名字翻到那一处；挨得太近的合成一个、记个数。
 // 触屏点一下、上下拖着看，点别处收起；窄的时候卡片从底下出来（ruler.css）。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactElement } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "@retainpdf/ui";
 
 import { noteTitle } from "../ask/notes/use-reader-notes.js";
 import { useReaderAnnotations } from "../annotations/annotations-state.js";
 import { listCoversPage, useAnnotationJump } from "../annotations/use-annotation-jump.js";
 import { useReaderContext, useReaderHudContext } from "../components/react-pdf/reader-context.js";
 import { useReaderChapters } from "../components/react-pdf/ReaderToc.js";
-import { useRailRoom } from "../components/react-pdf/use-rail-room.js";
+import { useRailGutter } from "../components/react-pdf/use-rail-room.js";
 import { useReaderApi, useReaderContributions } from "../extensions/registry.js";
-import { findRulerEntries, nextRecordedPage, rulerAt, rulerEntries, rulerSpot, rulerTicks, RULER_STEP, type RulerEntry, type RulerFilter } from "../shared/content/reader-ruler.js";
+import { namesRoom } from "../margin/margin-place.js";
+import { findRulerEntries, NAME_ROW, nextRecordedPage, rulerAt, rulerEntries, rulerNames, rulerSpot, rulerTicks, RULER_STEP, type RulerEntry, type RulerFilter } from "../shared/content/reader-ruler.js";
 import type { ReaderCopy } from "../shared/state/reader-copies.js";
 import { RulerFind } from "./RulerFind.js";
 import { RulerSpotCard } from "./RulerSpotCard.js";
@@ -72,8 +75,12 @@ function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }):
 
   const root = useRef<HTMLElement | null>(null);
   const [track, height] = useHeight();
-  const tight = useRailRoom(root, [ctx?.userZoom, ctx?.spread, ctx?.mountSource, ctx?.mountTranslated, ctx?.shellWidth].join());
+  const { tight, gutter } = useRailGutter(root, [ctx?.userZoom, ctx?.spread, ctx?.mountSource, ctx?.mountTranslated, ctx?.shellWidth].join());
   const ticks = useMemo(() => rulerTicks(narrowed ? found : entries, pageCount, height), [narrowed, found, entries, pageCount, height]);
+  // 写着旁注的页边先归旁注；找东西时尺子只管找到的，名字收起来。
+  const written = contributions.some(({ contribution }) => contribution.margin?.length);
+  const nameWidth = finding || tight ? 0 : namesRoom(gutter, written);
+  const names = useMemo(() => (nameWidth ? rulerNames(entries, pageCount, height) : []), [nameWidth, entries, pageCount, height]);
   const spot = view?.kind === "spot" ? rulerSpot(view.at, pageCount, height) : null;
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -194,12 +201,25 @@ function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }):
         // 尺子不在滚动的那一层里：滚轮照样滚书页。
         onWheel={(event) => { if (!event.ctrlKey) shell.scrollBy({ top: event.deltaY }); }}
       >
-        {ticks.map(({ row, weight }) => {
+        {ticks.map(({ row, weight, important }) => {
           const near = view?.kind === "spot" && Math.abs((row + 0.5) * RULER_STEP - here * height) <= RULER_STEP * 2;
-          return <span key={row} className="reader-ruler-tick" data-near={near || narrowed ? "true" : undefined} style={{ top: row * RULER_STEP, width: narrowed ? long : short + Math.round((long - short) * weight) } as CSSProperties} aria-hidden />;
+          return <span key={row} className="reader-ruler-tick" data-near={near || narrowed ? "true" : undefined} data-important={important ? "true" : undefined} style={{ top: row * RULER_STEP, width: narrowed || important ? long : short + Math.round((long - short) * weight) } as CSSProperties} aria-hidden />;
         })}
         <span className="reader-ruler-now" style={{ top: `${rulerAt(currentPage, 0.5, pageCount) * 100}%` }} aria-hidden />
       </div>
+      {names.map(({ entry, row, more }) => (
+        <Button
+          key={entry.key}
+          className="reader-ruler-name"
+          title={more ? `${entry.title}（这附近还有 ${more} 条重点）` : entry.title}
+          aria-label={`重点：${entry.title}，第 ${entry.page} 页${more ? `，附近还有 ${more} 条` : ""}`}
+          style={{ top: Math.max(0, Math.min(height - NAME_ROW, (row + 0.5) * RULER_STEP - NAME_ROW / 2)), maxWidth: nameWidth }}
+          onClick={() => open(entry)}
+        >
+          <span className="reader-ruler-title">{entry.title}</span>
+          {more ? <span className="reader-ruler-page">+{more}</span> : null}
+        </Button>
+      ))}
       {spot ? (
         <RulerSpotCard entries={entries} spot={spot} at={here} chapters={chapters} onOpen={open} onFind={() => setView({ kind: "find", from: spot.from })} />
       ) : null}

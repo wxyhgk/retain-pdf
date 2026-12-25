@@ -1,6 +1,6 @@
-// 阅读页高亮接后端（2026-12-03，用户定存数据库）：按书列、划、删，请求是契约 reader-highlights.v1 生成的（@retainpdf/api/reader）。
+// 阅读页高亮接后端（2026-12-03，用户定存数据库）：按书列、划、标重点、删，请求是契约 reader-highlights.v1 生成的（@retainpdf/api/reader）。
 // 满了（409 highlight_limit）、译文版本不是这本书的（400）、三种 404（旧后端没这个地址、书不在、高亮没了）各给一句中文，别的用后端回的话。
-import { createReaderHighlight, deleteReaderHighlight, listReaderHighlights } from "@retainpdf/api/reader";
+import { createReaderHighlight, deleteReaderHighlight, listReaderHighlights, updateReaderHighlight } from "@retainpdf/api/reader";
 import type { HighlightRecord } from "@retainpdf/contracts/reader-highlights";
 import type { ReaderHighlight, ReaderHighlightsPort } from "@retainpdf/reader/contracts";
 
@@ -40,6 +40,8 @@ export function highlightFailure(status: number, payload: any): Error {
       ? "这版译文不是这本书的，换到原文上再划"
       : missing
         ? MISSING_MESSAGE[missing]
+        : status === 405
+          ? "后端版本太旧，还标不了重点，更新或重启一下后端"
         : `${backendMessage(payload) || "高亮没存成，请稍后重试"}(${status})`;
   return Object.assign(new Error(message), { status, missing });
 }
@@ -54,6 +56,7 @@ export function fromHighlightRecord(record: HighlightRecord): ReaderHighlight {
     rects: (record.rects || []).map(({ x, y, w, h }) => ({ x, y, w, h })),
     text: record.text || "",
     color: "yellow",
+    important: record.important === true,
     createdAt: record.created_at || "",
   };
 }
@@ -72,8 +75,12 @@ export const readerHighlightsPort: ReaderHighlightsPort = {
       rects: input.rects,
       text: input.text,
       color: input.color,
+      // 只在标了的时候带：旧后端不认这个字段，照旧能划。
+      ...(input.important ? { important: true } : {}),
     },
   }, options)),
+  update: async (documentId, highlightId, { important }) =>
+    fromHighlightRecord(await updateReaderHighlight(API_PREFIX, { document_id: documentId, highlight_id: highlightId, body: { important } }, options)),
   remove: async (documentId, highlightId) => {
     await deleteReaderHighlight(API_PREFIX, { document_id: documentId, highlight_id: highlightId }, options);
   },

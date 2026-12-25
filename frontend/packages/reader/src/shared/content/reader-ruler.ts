@@ -14,10 +14,12 @@ export type RulerEntry = {
   /** 在这一页多高（0–1）。 */
   y: number;
   title: string;
+  /** 标成了重点：尺子上画黄线，旁边一直写着名字。 */
+  important: boolean;
   /** 批注面板里的同一条；问过的没有。 */
   annotation: ReaderAnnotation | null;
 };
-export type RulerFilter = "all" | "note" | "highlight" | "ask" | "copied";
+export type RulerFilter = "all" | "important" | "note" | "highlight" | "ask" | "copied";
 
 /** 问过的一处（页边旁注里 kind 是 ask 的那些）。 */
 export type RulerAsked = { key: string; page: number; pane: "source" | "translated"; y: number; title: string };
@@ -25,9 +27,9 @@ export type RulerAsked = { key: string; page: number; pane: "source" | "translat
 export function rulerEntries(annotations: readonly ReaderAnnotation[], asked: readonly RulerAsked[], titleOf: (body: string) => string): RulerEntry[] {
   const kept = annotations.map((entry): RulerEntry => ({
     key: entry.key, kind: entry.body ? "note" : "highlight", page: entry.page, pane: entry.pane, y: entry.y,
-    title: entry.body ? titleOf(entry.body) : entry.quote, annotation: entry,
+    title: entry.body ? titleOf(entry.body) : entry.quote, important: entry.important, annotation: entry,
   }));
-  const questions = asked.map(({ key, page, pane, y, title }): RulerEntry => ({ key, kind: "ask", page, pane, y, title, annotation: null }));
+  const questions = asked.map(({ key, page, pane, y, title }): RulerEntry => ({ key, kind: "ask", page, pane, y, title, important: false, annotation: null }));
   return [...kept, ...questions].sort((a, b) => a.page - b.page || a.y - b.y);
 }
 
@@ -43,18 +45,41 @@ export const RULER_STEP = 7;
 /** 一处记了这么多条才算「多」：整本只记了一条时，那根线不会是最长的。 */
 const FULL_FROM = 4;
 
-export type RulerTick = { row: number; /** 多长（0–1，1 是最长）。 */ weight: number };
+export type RulerTick = { row: number; /** 多长（0–1，1 是最长）。 */ weight: number; /** 里头有标成重点的。 */ important: boolean };
+
+const rowOf = ({ page, y }: RulerEntry, pageCount: number, rows: number) => Math.min(rows - 1, Math.floor(rulerAt(page, y, pageCount) * rows));
 
 export function rulerTicks(entries: readonly RulerEntry[], pageCount: number, height: number): RulerTick[] {
   const rows = Math.floor(height / RULER_STEP);
   if (rows < 1 || pageCount < 1) return [];
   const counts = new Map<number, number>();
-  for (const { page, y } of entries) {
-    const row = Math.min(rows - 1, Math.floor(rulerAt(page, y, pageCount) * rows));
+  const important = new Set<number>();
+  for (const entry of entries) {
+    const row = rowOf(entry, pageCount, rows);
     counts.set(row, (counts.get(row) ?? 0) + 1);
+    if (entry.important) important.add(row);
   }
   const most = Math.max(FULL_FROM, ...counts.values());
-  return [...counts].sort(([a], [b]) => a - b).map(([row, count]) => ({ row, weight: count / most }));
+  return [...counts].sort(([a], [b]) => a - b).map(([row, count]) => ({ row, weight: count / most, important: important.has(row) }));
+}
+
+/** 名字一行多高（像素）：排得再密也不叠。 */
+export const NAME_ROW = 20;
+export type RulerName = { entry: RulerEntry; row: number; /** 挨得太近、没写出来的还有几条。 */ more: number };
+
+/** 标成重点的一直写着名字；和上一个挨得太近的不另写，只在它后面记个数，所以标得再多也只有尺子这么高。 */
+export function rulerNames(entries: readonly RulerEntry[], pageCount: number, height: number): RulerName[] {
+  const rows = Math.floor(height / RULER_STEP);
+  if (rows < 1 || pageCount < 1) return [];
+  const names: RulerName[] = [];
+  for (const entry of entries) {
+    if (!entry.important) continue;
+    const row = rowOf(entry, pageCount, rows);
+    const last = names[names.length - 1];
+    if (last && (row - last.row) * RULER_STEP < NAME_ROW) last.more += 1;
+    else names.push({ entry, row, more: 0 });
+  }
+  return names;
 }
 
 export type RulerSpot = { from: number; to: number };
@@ -70,10 +95,10 @@ export function rulerSpot(ratio: number, pageCount: number, height: number): Rul
 export const SPOT_MOST = 5;
 const RANK: Record<RulerKind, number> = { note: 0, ask: 1, highlight: 2 };
 
-/** 这几页的笔记：多了先留自己写的，再是问过的、划过的；留下的照旧按书页排。more 是没列出来的几条。 */
+/** 这几页的笔记：多了先留重点，再是自己写的，再是问过的、划过的；留下的照旧按书页排。more 是没列出来的几条。 */
 export function spotEntries(entries: readonly RulerEntry[], { from, to }: RulerSpot): { shown: RulerEntry[]; more: number } {
   const here = entries.filter(({ page }) => page >= from && page <= to);
-  const kept = new Set(here.map((entry, index) => ({ entry, index })).sort((a, b) => RANK[a.entry.kind] - RANK[b.entry.kind] || a.index - b.index).slice(0, SPOT_MOST).map(({ entry }) => entry));
+  const kept = new Set(here.map((entry, index) => ({ entry, index })).sort((a, b) => Number(b.entry.important) - Number(a.entry.important) || RANK[a.entry.kind] - RANK[b.entry.kind] || a.index - b.index).slice(0, SPOT_MOST).map(({ entry }) => entry));
   return { shown: here.filter((entry) => kept.has(entry)), more: here.length - kept.size };
 }
 
@@ -88,8 +113,8 @@ export function nextRecordedPage(entries: readonly RulerEntry[], page: number, d
 export function findRulerEntries(entries: readonly RulerEntry[], filter: RulerFilter, query: string): RulerEntry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matched = new Set(filterAnnotations(entries.flatMap(({ annotation }) => annotation ?? []), "all", query));
-  return entries.filter(({ kind, title, annotation }) => {
-    if (filter !== "all" && filter !== kind) return false;
+  return entries.filter(({ kind, title, important, annotation }) => {
+    if (filter === "important" ? !important : filter !== "all" && filter !== kind) return false;
     return annotation ? matched.has(annotation) : words.every((word) => title.toLowerCase().includes(word));
   });
 }

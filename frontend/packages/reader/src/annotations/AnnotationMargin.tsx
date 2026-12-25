@@ -16,11 +16,11 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
   entry: ReaderAnnotation;
   writing: boolean;
   focused: boolean;
-  state: Pick<ReaderAnnotationsState, "saver" | "setEditing" | "remove" | "bridge" | "canWrite">;
+  state: Pick<ReaderAnnotationsState, "saver" | "setEditing" | "setImportant" | "remove" | "bridge" | "canWrite">;
   /** 写完了：留着看，还是整条收起。 */
   onDone: () => void;
 }): ReactElement {
-  const { saver, setEditing, remove, bridge, canWrite } = state;
+  const { saver, setEditing, setImportant, remove, bridge, canWrite } = state;
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   const quote = entry.quote ? <p className="reader-margin-quote">{entry.quote}</p> : null;
   if (writing) {
@@ -41,6 +41,7 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
       </div>
       <div className="reader-margin-words">
         {canWrite ? <Button className="reader-margin-word" onClick={() => setEditing(entry.key)}>改</Button> : null}
+        {canWrite ? <Button className="reader-margin-word" onClick={() => void setImportant(entry, !entry.important)}>{entry.important ? "取消重点" : "标为重点"}</Button> : null}
         <Button className="reader-margin-word" onClick={() => void remove(entry).catch(() => {})}>删</Button>
         {source ? <Button className="reader-margin-word" title="打开对话，滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}>回到对话</Button> : null}
       </div>
@@ -91,13 +92,13 @@ function MarginDraft({ notes }: { notes: ReaderNotesState }): ReactElement {
 /** 写了字的都在页边有一条；只划了没写的不占地方。 */
 export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
   const { activePanel } = useReaderApi();
-  const { annotations, notes, editing, setEditing, saver, remove, bridge, canWrite } = useReaderAnnotations();
+  const { annotations, notes, editing, setEditing, saver, setImportant, remove, bridge, canWrite } = useReaderAnnotations();
   const { open, draft, setOpen, close } = notes;
   // 面板开着时在面板里写。
   const inPanel = activePanel === ANNOTATIONS_PANEL_ID;
   return useMemo<ReaderMarginEntry[]>(() => {
     if (!canWrite) return [];
-    const state = { saver, setEditing, remove, bridge, canWrite };
+    const state = { saver, setEditing, setImportant, remove, bridge, canWrite };
     const onBack = (note: Parameters<NonNullable<typeof bridge.current.backToConversation>>[0]) => bridge.current.backToConversation?.(note);
     const onCite = (ref: string) => bridge.current.openCitation?.(ref);
     const list = annotations.flatMap((entry): ReaderMarginEntry[] => {
@@ -137,7 +138,7 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
           );
           if (!floating) return written;
           return note && !writing
-            ? <NoteCard note={note} anchor={note.anchor} editing={open?.editing ?? false} notes={notes} onBack={bridge.current.backToConversation ? onBack : undefined} onCite={onCite} />
+            ? <NoteCard note={note} anchor={note.anchor} editing={open?.editing ?? false} notes={notes} important={{ on: entry.important, toggle: () => void setImportant(entry, !entry.important) }} onBack={bridge.current.backToConversation ? onBack : undefined} onCite={onCite} />
             : <div className="reader-note-card reader-floating-surface">{written}</div>;
         },
       }];
@@ -152,5 +153,5 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
       });
     }
     return list;
-  }, [annotations, notes, open, draft, setOpen, close, editing, setEditing, saver, remove, bridge, canWrite, inPanel]);
+  }, [annotations, notes, open, draft, setOpen, close, editing, setEditing, saver, setImportant, remove, bridge, canWrite, inPanel]);
 }

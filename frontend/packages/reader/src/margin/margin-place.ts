@@ -13,21 +13,34 @@ const WIDEST = 372;
 /** 离书页区的边留这么多，让开右边的尺子（ruler.css：宽 34）；只放号码时留一点就够，尺子自己会收窄（use-rail-room.ts）。 */
 const EDGE = 60;
 const SLIM_EDGE = 10;
+/** 尺子旁边写着重点的名字：贴着尺子从这么远起，窄于 LEAST 就不写，最多写 MOST 这么宽。 */
+const NAMES = { from: 44, least: 96, most: 150 };
+/** 给名字让出来以后，旁注这一列离书页区的边这么多。 */
+export const NAMES_EDGE = NAMES.from + NAMES.least;
 /** 书页区窄到这样算手机（和 hud.css 的 reader-stage 一条线）。 */
 const PHONE = 600;
 
 /** 就写在书页旁边或者缝里，不用另外弹一张卡、开一个窗。 */
 export const inPlace = (room: MarginRoom): boolean => room === "wide" || room === "split";
 
-export function marginSpace(blank: number, side: "left" | "right" = "right"): MarginSpace {
-  const width = Math.min(WIDEST, Math.floor(blank) - EDGE);
+/** 尺子旁边能写多宽的名字，写不下是 0。written：页边写着旁注——旁注先占，剩下的才写名字。 */
+export function namesRoom(blank: number, written: boolean): number {
+  const free = Math.floor(blank) - NAMES.from;
+  const taken = !written ? 0 : blank - EDGE >= WIDE_FROM ? Math.min(WIDEST, Math.max(WIDE_FROM, Math.floor(blank) - NAMES_EDGE)) : SLIM_FROM;
+  return free - taken >= NAMES.least ? Math.min(NAMES.most, free - taken) : 0;
+}
+
+/** names：右边尺子旁边要写名字，让得出来就让（NAMES_EDGE），不够宽照旧。 */
+export function marginSpace(blank: number, side: "left" | "right" = "right", names = false): MarginSpace {
+  const given = names && side === "right" && Math.floor(blank) - NAMES_EDGE >= WIDE_FROM ? NAMES_EDGE : EDGE;
+  const width = Math.min(WIDEST, Math.floor(blank) - given);
   if (width >= WIDE_FROM) return { room: "wide", side, width };
   // 退回书页里面的号码都靠右边，双页的左页也是。
   return Math.floor(blank) - SLIM_EDGE >= SLIM_FROM ? { room: "slim", side, width: 0 } : { room: "none", side: "right", width: 0 };
 }
 
 /** 量这一页外面空着多宽。双页时左边那页写在左边，右边那页写在右边，和书一样都在外侧。 */
-export function measureMargin(slot: Element | null | undefined): MarginSpace {
+export function measureMargin(slot: Element | null | undefined, names = false): MarginSpace {
   const pane = slot?.closest(`.${READER_PDF_PANE_CLASS}`);
   if (!slot || !pane) return marginSpace(0);
   const stage = slot.closest(".reader-stage");
@@ -36,7 +49,7 @@ export function measureMargin(slot: Element | null | undefined): MarginSpace {
   const area = pane.getBoundingClientRect();
   const spread = slot.closest("[data-reader-spread]");
   const left = Boolean(spread) && page.left + page.width / 2 < area.left + area.width / 2;
-  return left ? marginSpace(page.left - area.left, "left") : marginSpace(area.right - page.right);
+  return left ? marginSpace(page.left - area.left, "left") : marginSpace(area.right - page.right, "right", names);
 }
 
 export type MarginBox = { key: string; /** 想放的高度（像素）。 */ at: number; height: number };
