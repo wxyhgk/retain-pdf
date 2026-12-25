@@ -31,7 +31,7 @@ export type QuizDot = {
     ids: string[];
     left: number;
 };
-/** 页边的小圆点：做过的题按出处那一块合成一个；left 是里面还不会的有几道。 */
+/** 页边的一条：做过的题按出处那一块合成一个；left 是里面还不会的有几道。 */
 export declare function quizDots(questions: readonly Question[], known: (id: string) => boolean | null, view: Parameters<typeof spotOf>[1]): QuizDot[];
 /** 正读的这一页在哪一节：从最小的一节到整章。有书签用书签，没有用标题块。 */
 export declare function sectionRanges(bookmarks: readonly PdfOutlineNode[], regions: readonly ReaderRegion[], page: number): PageRange[];

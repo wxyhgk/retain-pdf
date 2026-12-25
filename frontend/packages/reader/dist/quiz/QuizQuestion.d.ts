@@ -1,10 +1,5 @@
 import { type ReactElement } from "react";
 import { type Question, type QuizAnswer, type Round } from "@retainpdf/quiz";
-export declare function QuizText({ body, inline, className }: {
-    body: string;
-    inline?: boolean;
-    className?: string;
-}): ReactElement;
 export declare function QuizQuestion({ question, round, draft, onDraft, onAnswer, onSubmit }: {
     question: Question;
     round: Round;

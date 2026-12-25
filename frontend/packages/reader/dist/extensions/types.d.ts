@@ -112,6 +112,29 @@ export type ReaderPageLayerProps = {
     pane: "source" | "translated" | "compare";
     active: boolean;
 };
+/**
+ * 页边的一条旁注（margin/MarginNotes，2026-12-25）：自己写的、问过的、做过的题都写在这一列里，一页一起编号。
+ * 谁开着由扩展自己记（annotations-state 的 margin 管着同一时间只开一条）。
+ */
+export type ReaderMarginEntry = {
+    key: string;
+    /** 字体跟着它变：AI 说的宋体、自己写的黑体、题加粗。 */
+    kind: "note" | "ask" | "quiz";
+    page: number;
+    pane: "source" | "translated";
+    /** 对着这一页多高的地方（0–1）。 */
+    y: number;
+    /** 收着时露出的那一行。 */
+    title: string;
+    /** 读屏、悬停的说明。 */
+    label: string;
+    open: boolean;
+    toggle: (open: boolean) => void;
+    /** 展开以后的样子；room 不是 wide 时要自己是一张浮卡。 */
+    body: (room: "wide" | "slim" | "none") => ReactNode;
+    /** 页边写不下时，点号码改做这个（打开提问窗、题卡），不展开。 */
+    away?: () => void;
+};
 /** 书页区右缘竖条或底栏右边的一颗按钮（ReaderBarTools，2026-11-28 起三行壳层：顶栏、底栏都是全宽实占位的栏）。
  * 给了 popup 的点了弹出它（done 收起），没给的点了调 onClick。 */
 export type ReaderToolbarItem = {
@@ -194,6 +217,8 @@ export type ReaderContribution = {
     menuItems?: (context: ReaderMenuContext) => readonly ReaderMenuItem[];
     /** 每一页上画的一层。 */
     pageLayer?: (props: ReaderPageLayerProps) => ReactNode;
+    /** 写在页边的旁注。 */
+    margin?: readonly ReaderMarginEntry[];
     /** 「书本」开着时画在纸上的、拿在手里的。 */
     book?: ReaderBookContribution;
     /** 右键菜单里菜单项下面的一块（画笔的笔和颜色那一排）：page 是右键的那一页（认不出是 0），close 收起菜单。 */
