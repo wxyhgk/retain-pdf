@@ -97,6 +97,10 @@
       "types": "./dist/reader-highlights.d.ts",
       "import": "./dist/reader-highlights.js"
     },
+    "./reader-ink": {
+      "types": "./dist/reader-ink.d.ts",
+      "import": "./dist/reader-ink.js"
+    },
     "./reader-notes": {
       "types": "./dist/reader-notes.d.ts",
       "import": "./dist/reader-notes.js"
@@ -141,6 +145,7 @@
     "./ask-threads.v1.schema.json": "./ask-threads.v1.schema.json",
     "./reader-data.v1.schema.json": "./reader-data.v1.schema.json",
     "./reader-highlights.v1.schema.json": "./reader-highlights.v1.schema.json",
+    "./reader-ink.v1.schema.json": "./reader-ink.v1.schema.json",
     "./reader-notes.v1.schema.json": "./reader-notes.v1.schema.json",
     "./refine-report.v1.schema.json": "./refine-report.v1.schema.json",
     "./token-usage.v1.schema.json": "./token-usage.v1.schema.json",

@@ -61,6 +61,7 @@ mod library_paging;
 mod live_translation;
 mod model_requests;
 mod highlights;
+mod ink;
 mod notes;
 mod not_ready;
 mod origin_checks;

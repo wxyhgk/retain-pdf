@@ -23,6 +23,7 @@ mod media;
 mod merge;
 mod metadata_suggestions;
 mod highlights;
+mod ink;
 mod notes;
 mod ocr;
 mod reading;
@@ -93,6 +94,12 @@ pub use highlights::{
 };
 /// 高亮的记录就是接口返回的形状。
 pub use retainpdf_data::db::{HighlightRect, HighlightRecord};
+pub use ink::{
+    change_ink_view, list_ink_view, InkChangesInput, InkPageView, ListInkQuery, MAX_INK_PAGE_POINTS, MAX_INK_PAGE_STROKES,
+    MAX_INK_STROKES_PER_DOCUMENT, MAX_INK_STROKE_POINTS, MAX_INK_UPSERTS, MAX_INK_UPSERT_POINTS,
+};
+/// 一笔的记录就是接口收、返回的形状。
+pub use retainpdf_data::db::{InkChanged, InkStroke};
 pub use notes::{
     create_note_view, delete_note_view, list_notes_view, patch_note_view, CreateNoteInput, NoteDeleteResultView, NoteListView,
     NotePointInput, PatchNoteInput,

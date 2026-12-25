@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retainpdf/contracts/reader-ink/v1",
+  "title": "阅读页手写笔迹（reader ink）",
+  "description": "阅读页手写笔迹（2026-12-25，数据库 v53）：在原文或译文的书页上用画笔、铅笔、荧光笔画的，一笔一行，存在书库里。笔迹只有加和删，没有改：存下的一笔不会再变，编号已经存着的再送来原样留着（内容不一样也以存着的为准，算在 existing 里），所以没收到回复时整批重发是安全的。删是真删，不进回收站，要撤销就用原来的编号和 drawn_at 再存一次；删书跟着删；不进多设备同步，只在这台后端上。画在译文上又没记版本（translation_version_id 是 null）的，哪一版译文上都显示；记着的版本删了也会变成 null。客户端要按先后一批一批送，上一批回来再送下一批。生产者：backend/packages/retainpdf-library/src/ink.rs（校验、上限、请求和返回类型），database/retainpdf-db/src/db/reader_ink.rs（存取），backend/api/src/routes/ink.rs（处理函数）；backend/api/src/api_tests/ink.rs 钉键集合。消费者：@retainpdf/contracts/reader-ink，阅读页的画笔、iPad 客户端。client_name 等前端接时连同生成客户端一起加。成功响应包在 {code, message, data} 里，本契约描述 data 部分。上限：一本书最多 50000 笔（多了 409 ink_limit），一笔 1–2000 个点，一次最多存 200 笔、40000 个点，删 1000 笔；超了 400。方案 docs/ops/planning/reader-redesign/20261225-手写笔迹存书库-后端.md，接口说明 docs/api/13-书库/ 下的「阅读页手写笔迹」。",
+  "base_path": "/api/v1",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/documents/:document_id/ink",
+      "transport": "json",
+      "query": "ListInkQuery",
+      "output": "InkPageView",
+      "rust_view": "InkPageView",
+      "note": "这本书的笔迹，按 page、drawn_at、stroke_id 排；不给页是整本。一次最多 1000 笔、约 200000 个点，后面还有就给 next_cursor。没有这本书 404；页不是从 1 起、page_from 大于 page_to、cursor 不是这个接口给的 400。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/:document_id/ink/changes",
+      "transport": "json",
+      "input": "InkChangesInput",
+      "output": "InkChanged",
+      "rust_view": "InkChanged",
+      "note": "存一批改动，在一个事务里，要么全成要么全不成。同一个编号不能同时在 upserts 和 deletes 里（400）。没有这本书 404；translation_version_id 不是这本书的 400（reason translation_version_not_in_document）；存完会超过一本书 50000 笔 409，error.details.reason = ink_limit、details.limit = 50000，整批都不存。"
+    }
+  ],
+  "definitions": {
+    "InkPane": {
+      "type": "string",
+      "enum": [
+        "source",
+        "translated"
+      ],
+      "description": "画在哪一栏：source 原文 / translated 译文。"
+    },
+    "InkTool": {
+      "type": "string",
+      "enum": [
+        "pen",
+        "pencil",
+        "highlighter"
+      ],
+      "description": "用什么画的：pen 画笔 / pencil 铅笔 / highlighter 荧光笔。橡皮不是一笔，擦掉就是删。"
+    },
+    "InkColor": {
+      "type": "string",
+      "enum": [
+        "danger",
+        "accent",
+        "ok",
+        "gold"
+      ],
+      "description": "颜色，皮肤里的语义色名；哪种笔都能用。"
+    },
+    "InkStroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stroke_id",
+        "page",
+        "pane",
+        "translation_version_id",
+        "tool",
+        "color",
+        "width",
+        "points",
+        "drawn_at"
+      ],
+      "description": "一笔，存和取是同一个形状。存下以后不会变。",
+      "properties": {
+        "stroke_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "description": "编号，客户端给；同一本书里不重复，1–64 个字母、数字、_、-。"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "第几页，从 1 起（原文 PDF 的页码）。"
+        },
+        "pane": {
+          "$ref": "#/definitions/InkPane"
+        },
+        "translation_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "画在译文上时是哪一版译文。pane = translated 而这里是 null 的意思是「没记版本，哪一版上都显示」；记着的那一版删了也会变成 null，所以旧笔迹这时可能出现在别的版本上、和字对不齐（和高亮一样）。"
+        },
+        "tool": {
+          "$ref": "#/definitions/InkTool"
+        },
+        "color": {
+          "$ref": "#/definitions/InkColor"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.0005,
+          "maximum": 0.1,
+          "description": "线宽，按页宽的比例。"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "[x, y]，按这一页宽、高的比例（0–1，超出 400），1–2000 个点（后端校验，超了 400）。存的时候收成五位小数。"
+        },
+        "drawn_at": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "画完的时刻，毫秒（Date.now()）。客户端给；同一页上按它叠放。撤销删除时送原来的值，叠放的先后就不变。"
+        }
+      }
+    },
+    "ListInkQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page_from": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "从第几页（含）。不给是第一页。"
+        },
+        "page_to": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "到第几页（含）。不给是最后一页。"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "上一段返回的 next_cursor，原样带回来；页的范围也要带一样的。"
+        }
+      }
+    },
+    "InkPageView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strokes",
+        "next_cursor"
+      ],
+      "properties": {
+        "strokes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/InkStroke"
+          },
+          "description": "按 page、drawn_at、stroke_id 排。"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "后面还有时给，带回来接着取；取完了是 null。只看它，不要拿这一段有几笔来猜。"
+        }
+      }
+    },
+    "InkChangesInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "两项都可以不给，不给当空的。",
+      "properties": {
+        "upserts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/InkStroke"
+          },
+          "description": "要存的笔，最多 200 笔、一共 40000 个点（后端校验，超了 400）。编号已经存着的不动，内容不一样也以存着的为准。"
+        },
+        "deletes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "要删的编号，最多 1000 个；没有的编号不算错。"
+        }
+      }
+    },
+    "InkChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "saved",
+        "existing",
+        "deleted"
+      ],
+      "properties": {
+        "saved": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "新存了几笔。"
+        },
+        "existing": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "编号已经存着、没动的几笔。"
+        },
+        "deleted": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "真删掉了几笔。"
+        }
+      }
+    }
+  }
+}

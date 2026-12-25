@@ -29,6 +29,7 @@ const EXPECTED_SCHEMAS = [
   "provider-probes.v1.schema.json",
   "reader-data.v1.schema.json",
   "reader-highlights.v1.schema.json",
+  "reader-ink.v1.schema.json",
   "reader-notes.v1.schema.json",
   "refine-report.v1.schema.json",
   "subscription.v1.schema.json",

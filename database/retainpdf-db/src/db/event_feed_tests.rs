@@ -125,6 +125,8 @@ fn event_uid_is_backfilled_for_legacy_schema_and_migrations_are_idempotent() {
          -- v48（2026-11-29）的笔记子表指向书和译文版本，先撤掉，重跑的 v48 再建。
          -- v50（2026-12-03）的高亮子表同样指向书和译文版本，先撤掉，重跑的 v50 再建。
          -- v52（2026-12-24）给消息加了排序键、换了 agent 会话的几列，撤掉，重跑的 v52 再改。
+         -- v53（2026-12-25）的手写笔迹指向书和译文版本，先撤掉，重跑的 v53 再建。
+         DROP TABLE reader_ink_strokes;
          ALTER TABLE ask_agent_sessions DROP COLUMN heard;
          ALTER TABLE ask_agent_sessions ADD COLUMN heard_seq INTEGER NOT NULL DEFAULT 0;
          ALTER TABLE ask_agent_sessions ADD COLUMN superseded_count INTEGER NOT NULL DEFAULT 0;

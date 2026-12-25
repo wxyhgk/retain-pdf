@@ -1,7 +1,7 @@
 //! 书（文档）：一本 PDF 是一本书，同一本书的多个任务挂在它下面；书本身的文件；全文检索。
 
 use crate::app::AppState;
-use crate::routes::{ask_conversations, ask_threads, highlights, library_data, notes, tags};
+use crate::routes::{ask_conversations, ask_threads, highlights, ink, library_data, notes, tags};
 
 crate::endpoints! {
     state: AppState;
@@ -66,6 +66,10 @@ crate::endpoints! {
     POST "/api/v1/documents/:document_id/highlights" => highlights::create_highlight_route, signed by(web);
     /// 删一条高亮（进回收站）
     DELETE "/api/v1/documents/:document_id/highlights/:highlight_id" => highlights::delete_highlight_route, signed by(web);
+    /// 这本书的手写笔迹（按页、画的时刻排；可以只要几页，一段一段取）
+    GET "/api/v1/documents/:document_id/ink" => ink::list_ink_route, signed by(none);
+    /// 存一批手写笔迹的改动（加、删，要么全成要么全不成；重发不会重复存）
+    POST "/api/v1/documents/:document_id/ink/changes" => ink::change_ink_route, signed by(none);
     /// 这本书上问过的地方：所有阅读页提问对话里属于这本书、有页码的问（画书页上的「?」；全局的对话没有归属，多用户下关闭）
     GET "/api/v1/documents/:document_id/ask-messages" => ask_conversations::document_ask_messages_route, closed by(none);
     /// 这本书的任务历史

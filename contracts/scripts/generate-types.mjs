@@ -113,6 +113,11 @@ const TARGETS = [
     rootName: "ReaderHighlightsSchema",
   },
   {
+    input: "reader-ink.v1.schema.json",
+    output: "src/reader-ink.ts",
+    rootName: "ReaderInkSchema",
+  },
+  {
     input: "reader-notes.v1.schema.json",
     output: "src/reader-notes.ts",
     rootName: "ReaderNotesSchema",

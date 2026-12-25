@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 52
+-- user_version 53
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -810,6 +810,23 @@ TABLE platform_settings
   ocr_credential_owned INTEGER NOT NULL DEFAULT 0
   updated_at TEXT NOT NULL
   updated_by TEXT NOT NULL DEFAULT ''
+
+TABLE reader_ink_strokes
+  document_id TEXT NOT NULL PRIMARY KEY#1
+  stroke_id TEXT NOT NULL PRIMARY KEY#2
+  page INTEGER NOT NULL
+  pane TEXT NOT NULL
+  translation_version_id TEXT
+  tool TEXT NOT NULL
+  color TEXT NOT NULL
+  width REAL NOT NULL
+  points_json TEXT NOT NULL
+  drawn_at INTEGER NOT NULL
+  FOREIGN KEY (document_id) REFERENCES item_files(file_id) ON UPDATE NO ACTION ON DELETE CASCADE
+  FOREIGN KEY (translation_version_id) REFERENCES translation_versions(version_id) ON UPDATE NO ACTION ON DELETE SET NULL
+  INDEX idx_reader_ink_strokes_order: CREATE INDEX idx_reader_ink_strokes_order ON reader_ink_strokes(document_id, page, drawn_at, stroke_id)
+  INDEX idx_reader_ink_strokes_version: CREATE INDEX idx_reader_ink_strokes_version ON reader_ink_strokes(translation_version_id) WHERE translation_version_id IS NOT NULL
+  PRIMARY KEY (document_id, stroke_id)
 
 TABLE sessions
   token_hash TEXT PRIMARY KEY#1

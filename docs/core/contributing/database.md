@@ -86,6 +86,8 @@
   加 `status`（`streaming` 是正在答的，不是定稿：上下文跳过，同步也跳过，定稿才发；以前的都是 `complete`）、`blocks_json`、`error_json`，回答只在 `streaming` 时
   改得动；`ask_agent_sessions` 一个对话在一个 agent 那边的会话编号、听到了哪些话（`heard`，v52 起是内容的指纹，不用 `seq`）、用户选的设置项；`ask_agent_processes` 开着的 agent 进程
   （pid 加启动时间，后端被强杀后下次启动照着清）。后两张是这台机器自己的，不同步，比对工具不导出。
+- 阅读页手写笔迹（v53，见 [手写笔迹存书库](../../ops/planning/reader-redesign/20261225-手写笔迹存书库-后端.md)，`db/reader_ink.rs`）：`reader_ink_strokes` 一笔一行，
+  主键（书，客户端给的编号），不是书库条目；只有加和真删，删书跟着删，不同步，比对工具不导出。
 - 多设备同步的数据库一侧在 `db/sync.rs`（机制写在文件开头），阅读页那几种（v52：笔记、高亮、对话、消息、记忆）写进本机时要多算的在
   `db/sync/local_view.rs`。给同步的表加列默认会发出去：只在本机有意义的登记在 `local_only_columns`，指向本机可能没有的行的外键登记在
   `soft_refs` 并照 v52 加两个触发器。消息先后看 `order_key`，`seq` 只在本机有效。
