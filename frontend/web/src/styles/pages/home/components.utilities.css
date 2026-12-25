@@ -28,7 +28,7 @@
 
 @utility muted {
   .page-range-dialog & {
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     line-height: 1.55;
   }
 
@@ -244,7 +244,7 @@
 @utility md-math-inline {
   display: inline-block;
   padding: 0.14em 0.5em;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--selection);
   color: var(--accent);
   font-family: 'Times New Roman', serif;
@@ -254,7 +254,7 @@
 @utility md-math-block {
   margin: 0 0 1em;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg, 14px);
   background: color-mix(in srgb, var(--selection) 70%, var(--paper));
   border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
   color: color-mix(in srgb, var(--accent) 75%, var(--ink));

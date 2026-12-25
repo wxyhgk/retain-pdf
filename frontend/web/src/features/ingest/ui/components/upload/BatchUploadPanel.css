@@ -15,7 +15,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .batch-upload-link {
@@ -25,7 +25,7 @@
   background: none;
   box-shadow: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -95,13 +95,13 @@
   bottom: 0;
   height: 3px;
   background: var(--ink);
-  transition: width 0.2s ease;
+  transition: width var(--ui-motion-slow, 220ms) ease;
 }
 
 .batch-upload-hint {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.5;
   text-align: center;
 }

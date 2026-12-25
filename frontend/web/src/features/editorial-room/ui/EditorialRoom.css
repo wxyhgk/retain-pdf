@@ -44,24 +44,24 @@
 
 .editorial-room-title strong {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: var(--ui-text-lg, 16px);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .editorial-room-doc {
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .editorial-room-model {
   padding: 1px 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--muted);
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .editorial-room-status {
@@ -69,10 +69,10 @@
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--muted);
   background: var(--bg);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
 }
 
@@ -80,7 +80,7 @@
   content: "";
   width: 7px;
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: currentColor;
 }
 
@@ -123,13 +123,13 @@
   gap: 2px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: var(--editorial-room-card);
 }
 
 .editorial-room-stat dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .editorial-room-stat dd {
@@ -190,17 +190,17 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper);
-  transition: background 240ms var(--ease-out), border-color 240ms var(--ease-out);
+  transition: background var(--ui-motion-slow, 220ms) var(--ease-out), border-color var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 .editorial-room-rail-label {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 650;
 }
 
 .editorial-room-rail-stage {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 }
 
 .editorial-room-rail-page.is-waiting {
@@ -234,7 +234,7 @@
   right: 4px;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--danger);
 }
 
@@ -245,10 +245,10 @@
   gap: 4px;
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: var(--editorial-room-card);
   list-style: none;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .editorial-room-log-line {
@@ -263,7 +263,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--line);
   transform: translateY(-1px);
 }

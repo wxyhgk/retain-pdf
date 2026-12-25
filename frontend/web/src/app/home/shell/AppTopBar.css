@@ -10,14 +10,14 @@
   & .hero-actions button {
     min-height: 32px;
     padding-inline: 10px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     border-radius: var(--btn-radius);
   }
 
   & .hero-actions .button-link {
     min-height: 32px;
     padding-inline: 10px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     border-radius: var(--btn-radius);
   }
 
@@ -104,12 +104,12 @@
   box-shadow: var(--library-top-tab-shadow);
   /* 四 tab（图书馆/合集/收藏/AI）略收紧水平 padding，窄屏不易挤换行 */
   padding: 7px 10px;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 
   @media (max-width: 720px) {
     gap: 4px;
     padding: 6px 8px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
 
   /* 最窄（≤ 359px）连标签图标也放不下：只留文字。 */
@@ -121,7 +121,7 @@
   font-weight: var(--topbar-tab-weight, 600);
   color: var(--muted);
   cursor: pointer;
-  transition: transform 0.12s var(--ease-out), background-color 0.15s ease, color 0.15s ease;
+  transition: transform var(--ui-motion-fast, 120ms) var(--ease-out), background-color var(--ui-motion-base, 160ms) ease, color var(--ui-motion-base, 160ms) ease;
 
   & svg {
     width: 16px;
@@ -250,15 +250,15 @@
   .topbar & button {
     min-height: 32px;
     padding-inline: 10px;
-    font-size: 12px;
-    border-radius: 999px;
+    font-size: var(--ui-text-sm, 12px);
+    border-radius: var(--ui-radius-pill, 999px);
   }
 
   .topbar & .button-link {
     min-height: 32px;
     padding-inline: 10px;
-    font-size: 12px;
-    border-radius: 999px;
+    font-size: var(--ui-text-sm, 12px);
+    border-radius: var(--ui-radius-pill, 999px);
   }
 }
 

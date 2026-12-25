@@ -73,7 +73,7 @@
 .reader-note-body h3,
 .reader-note-body h4 {
   margin: 0.4em 0 0.3em;
-  font-size: var(--ui-text-md, 14px);
+  font-size: var(--ui-text-md, 13px);
   font-weight: 650;
 }
 
@@ -162,7 +162,7 @@
 .reader-note-body .reader-note-cite {
   margin: 0 1px;
   padding: 0 3px;
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   font-size: var(--ui-text-xs, 11px);

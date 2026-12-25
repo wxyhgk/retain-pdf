@@ -13,12 +13,12 @@
   margin: 0 -8px;
   padding: 2px 8px;
   border: 2px dashed transparent;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm, 6px);
   cursor: pointer;
   /* 离屏块跳过布局 / 绘制：几百块的书滚动才不卡。 */
   content-visibility: auto;
   contain-intrinsic-size: auto 72px;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition: border-color var(--ui-motion-fast, 120ms) ease, background var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-md-block-body {
@@ -56,7 +56,7 @@
 }
 
 .reader-md-block.is-reference {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }
 
@@ -87,7 +87,7 @@
 .reader-md-formula-label {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 /* 双语：原文在上、浅色；译文在下，正常颜色。 */

@@ -128,9 +128,9 @@
   background: transparent;
   color: var(--muted);
   transition:
-    background-color 150ms var(--ease-out),
-    color 150ms var(--ease-out),
-    transform 160ms var(--ease-out);
+    background-color var(--ui-motion-base, 160ms) var(--ease-out),
+    color var(--ui-motion-base, 160ms) var(--ease-out),
+    transform var(--ui-motion-base, 160ms) var(--ease-out);
 
   &:hover {
     background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -167,7 +167,7 @@
 
 @utility app-confirm-description {
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   line-height: 1.65;
 }
 
@@ -188,7 +188,7 @@
   @apply inline-flex h-[34px] min-h-[34px] w-[34px] min-w-[34px] items-center justify-center rounded-full border-0 p-0 shadow-none outline-none;
   background: transparent;
   color: var(--muted);
-  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 160ms var(--ease-out);
+  transition: background-color var(--ui-motion-base, 160ms) var(--ease-out), color var(--ui-motion-base, 160ms) var(--ease-out), transform var(--ui-motion-base, 160ms) var(--ease-out);
 
   &:hover {
     background: color-mix(in srgb, var(--ink) 6%, transparent);

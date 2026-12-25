@@ -12,9 +12,9 @@
   gap: 14px;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--ink) 4%, var(--paper));
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .admin-bulkbar > span {
@@ -40,9 +40,9 @@
   gap: 6px;
   padding: 10px 14px;
   border: 1px solid color-mix(in srgb, var(--ok) 50%, var(--line));
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--ok) 8%, var(--paper));
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .admin-report.is-warn {
@@ -58,7 +58,7 @@
 .admin-report ul,
 .admin-skipped {
   padding-left: 18px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .admin-bulk-body {
@@ -88,7 +88,7 @@
 .admin-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .admin-table th,
@@ -102,7 +102,7 @@
 .admin-table thead th {
   border-top: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 500;
 }
 
@@ -170,10 +170,10 @@
 .admin-job-status {
   display: inline-block;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .admin-status[data-status="disabled"],
@@ -201,6 +201,6 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--muted);
 }

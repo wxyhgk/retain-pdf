@@ -39,7 +39,7 @@
 .detail-page .detail-hero p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .detail-page .detail-actions {
@@ -92,7 +92,7 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .detail-page .detail-meta-row .label {
@@ -123,7 +123,7 @@
 .detail-page .detail-trigger-copy {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   line-height: 1.6;
 }
 
@@ -134,12 +134,12 @@
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 600;
-  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition: background var(--ui-motion-base, 160ms) ease, border-color var(--ui-motion-base, 160ms) ease, transform var(--ui-motion-base, 160ms) ease;
 }
 
 .detail-page .detail-trigger-btn:hover {
@@ -154,7 +154,7 @@
   border-radius: 18px;
   background: var(--bg);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -178,7 +178,7 @@
 
 .detail-page .detail-debug-label {
   font-family: SF Mono, JetBrains Mono, monospace;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--muted);
   word-break: break-word;
 }
@@ -186,7 +186,7 @@
 .detail-page .detail-debug-value {
   margin: 0;
   font-family: SF Mono, JetBrains Mono, monospace;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
   color: var(--ink);
   white-space: pre-wrap;

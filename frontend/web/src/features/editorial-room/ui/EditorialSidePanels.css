@@ -18,7 +18,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .editorial-room-panel-head svg {
@@ -34,7 +34,7 @@
 .editorial-room-panel-empty {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   line-height: 1.5;
 }
 
@@ -47,11 +47,11 @@
 .editorial-room-board-version {
   margin-left: auto;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--ink);
   background: var(--accent-weak);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   animation: editorial-room-pop 420ms var(--ease-out);
 }
 
@@ -69,8 +69,8 @@
   align-items: baseline;
   gap: 5px;
   padding: 3px 6px;
-  border-radius: 6px;
-  font-size: 11px;
+  border-radius: var(--ui-radius-sm, 6px);
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .editorial-room-board-terms li.is-fresh {
@@ -98,7 +98,7 @@
 
 .editorial-room-board-action {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 }
 
 /* 歧义单：贴在白板上的黄色便签 */
@@ -117,7 +117,7 @@
   border-left: 3px solid var(--warn);
   border-radius: 4px 8px 8px 4px;
   background: var(--warn-weak);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   transform: rotate(-0.8deg);
   animation: editorial-room-stick 420ms var(--ease-out);
 }
@@ -128,7 +128,7 @@
 
 .editorial-room-ticket-page {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 }
 
 /* —— 待人看 —— */
@@ -137,10 +137,10 @@
   margin-left: auto;
   min-width: 22px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   color: var(--muted);
   background: var(--bg);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -156,7 +156,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .editorial-room-basket-items li {
@@ -188,14 +188,14 @@
   gap: 2px;
   padding: 7px 9px;
   border: 1px dashed var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   opacity: 0.75;
 }
 
 .editorial-room-planned-item strong {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
 }
 

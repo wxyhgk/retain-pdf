@@ -123,12 +123,12 @@
 .editorial-room-office-lamp {
   fill: var(--line);
   stroke: color-mix(in srgb, var(--ink) 30%, var(--line));
-  transition: fill 200ms var(--ease-out);
+  transition: fill var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 .editorial-room-office-lamp-glow {
   fill: transparent;
-  transition: fill 200ms var(--ease-out);
+  transition: fill var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 .editorial-room-office-gate.is-on .editorial-room-office-lamp {
@@ -194,7 +194,7 @@
 .editorial-room-office-version {
   fill: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 /* —— 稿纸 —— */
@@ -231,7 +231,7 @@
 
 .editorial-room-office-page-no {
   fill: var(--ink);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -245,7 +245,7 @@
 
 .editorial-room-office-tag text {
   fill: var(--paper);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   font-weight: 600;
 }
 
@@ -255,7 +255,7 @@
 
 .editorial-room-office-note {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 @keyframes editorial-room-office-belt-run {

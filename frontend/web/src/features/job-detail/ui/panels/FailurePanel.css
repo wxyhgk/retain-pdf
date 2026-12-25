@@ -10,7 +10,7 @@
   border: 1px solid color-mix(in srgb, var(--danger) 12%, transparent);
 
   & .label {
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     letter-spacing: 0.01em;
     color: var(--danger);
     text-transform: uppercase;
@@ -42,7 +42,7 @@
 
   & strong {
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
   }
 
   & p {

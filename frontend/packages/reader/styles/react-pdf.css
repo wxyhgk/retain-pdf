@@ -76,7 +76,7 @@
   cursor: col-resize;
   outline: none;
   background: color-mix(in srgb, var(--ink) 10%, var(--line));
-  transition: background 120ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease;
 }
 .reader-ai-split-separator::before {
   content: "";
@@ -89,11 +89,11 @@
   left: 50%;
   width: 5px;
   height: 44px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 24%, var(--paper));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 78%, transparent);
   transform: translate(-50%, -50%);
-  transition: width 120ms ease, background 120ms ease;
+  transition: width var(--ui-motion-fast, 120ms) ease, background var(--ui-motion-fast, 120ms) ease;
 }
 .reader-ai-split-separator:hover,
 .reader-ai-split-separator:focus-visible {
@@ -203,7 +203,7 @@
   border-radius: var(--ui-radius-pill, 999px);
   background: var(--reader-pane-scrollbar-thumb, var(--scrollbar-thumb, color-mix(in srgb, var(--ink) 38%, transparent)));
   cursor: grab;
-  transition: background 120ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease;
 }
 .reader-pane-scrollbar:hover .reader-pane-scrollbar-thumb,
 .reader-pane-scrollbar-thumb:active {
@@ -230,13 +230,13 @@
   border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1;
   padding: 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   cursor: var(--cursor-pointer, pointer);
   backdrop-filter: blur(6px);
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease, border-color var(--ui-motion-fast, 120ms) ease, color var(--ui-motion-fast, 120ms) ease;
 }
 .reader-live-translation-toggle:hover {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -342,7 +342,7 @@
   position: absolute;
   box-sizing: border-box;
   border: 1.5px solid color-mix(in srgb, var(--accent) 42%, transparent);
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--accent) 5%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent);
   animation: reader-text-hover-in 100ms ease-out both;
@@ -420,10 +420,10 @@
   min-height: 20px;
   padding: 0 8px;
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
   color: color-mix(in srgb, var(--ink) 82%, var(--muted));
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   font-weight: 650;
   line-height: 1;
   white-space: nowrap;
@@ -438,7 +438,7 @@
   min-height: 20px;
   padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -652,7 +652,7 @@
   padding: 80px 24px;
   text-align: center;
   color: var(--muted, var(--muted));
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 600;
 }
 
@@ -670,7 +670,7 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--ink) 92%, transparent);
   color: var(--paper);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -710,7 +710,7 @@
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   background: color-mix(in srgb, var(--warn) 14%, var(--paper, #fff));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
   box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
 }
@@ -742,10 +742,10 @@
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: transparent;
   color: inherit;
-  font-size: 16px;
+  font-size: var(--ui-text-lg, 16px);
   line-height: 1;
   cursor: var(--cursor-pointer, pointer);
 }

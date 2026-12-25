@@ -21,9 +21,9 @@
   font-size: var(--status-stage-step-font-size, 11px);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 2%, transparent);
   transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
+    background var(--ui-motion-slow, 220ms) ease,
+    color var(--ui-motion-slow, 220ms) ease,
+    box-shadow var(--ui-motion-slow, 220ms) ease;
 
   /* 这排药丸是「看哪个阶段」的选择器，不是进度展示。
    *
@@ -53,7 +53,7 @@
 
   @media (max-width: 767px) {
     min-height: 30px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
 }
 

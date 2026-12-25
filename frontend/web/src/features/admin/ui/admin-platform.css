@@ -10,7 +10,7 @@
   border: 1px solid color-mix(in srgb, var(--ok) 50%, var(--line));
   border-radius: 12px;
   background: color-mix(in srgb, var(--ok) 8%, var(--paper));
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .admin-platform-status[data-ready="false"] {
@@ -20,7 +20,7 @@
 
 .admin-platform-status small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .admin-platform-form {
@@ -39,7 +39,7 @@
   gap: 4px;
   min-width: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .admin-field-wide {
@@ -56,7 +56,7 @@
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   box-sizing: border-box;
 }
 
@@ -72,7 +72,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .admin-test-ok {

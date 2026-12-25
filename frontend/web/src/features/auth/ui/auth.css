@@ -25,7 +25,7 @@
 .auth-card h1 {
   margin: 0;
   color: var(--ink);
-  font-size: 20px;
+  font-size: var(--ui-text-xl, 20px);
   font-weight: 700;
 }
 
@@ -33,7 +33,7 @@
 .auth-foot {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }
 
@@ -46,7 +46,7 @@
   display: grid;
   gap: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .auth-field input {
@@ -56,7 +56,7 @@
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .auth-field input:focus {
@@ -70,7 +70,7 @@
   border: 1px solid var(--ink);
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 600;
   cursor: pointer;
 }
@@ -105,7 +105,7 @@ a.auth-secondary {
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -119,19 +119,19 @@ a.auth-secondary {
 
 .auth-field small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .auth-error {
   margin: 0;
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .auth-ok {
   margin: 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .auth-account {
@@ -155,13 +155,13 @@ a.auth-secondary {
 
 .auth-account-facts dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .auth-account-facts dd {
   margin: 2px 0 0;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--ui-text-base, 14px);
   font-weight: 600;
 }
 
@@ -173,7 +173,7 @@ a.auth-secondary {
 .auth-account-section h4 {
   margin: 0;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .auth-issued {
@@ -181,10 +181,10 @@ a.auth-secondary {
   gap: 8px;
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--warn) 60%, var(--line));
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md, 10px);
   background: color-mix(in srgb, var(--warn) 10%, var(--paper));
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .auth-issued p {
@@ -200,10 +200,10 @@ a.auth-secondary {
 
 .auth-issued-password {
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm, 6px);
   background: var(--paper);
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--ui-text-lg, 16px);
   font-weight: 700;
   letter-spacing: 0.04em;
   user-select: all;
@@ -212,7 +212,7 @@ a.auth-secondary {
 .auth-admin-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .auth-admin-table th,

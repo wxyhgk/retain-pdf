@@ -232,14 +232,14 @@
 }
 
 .ask-edit-line del {
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--ink);
   text-decoration-color: color-mix(in srgb, var(--danger) 70%, transparent);
 }
 
 .ask-edit-line ins {
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--ok) 16%, transparent);
   color: var(--ink);
   text-decoration: none;

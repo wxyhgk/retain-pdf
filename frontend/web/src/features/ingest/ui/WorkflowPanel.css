@@ -38,9 +38,9 @@
     box-shadow: none;
     gap: 8px;
     transition:
-      border-color 180ms var(--ease-out),
-      background 180ms var(--ease-out),
-      transform 180ms var(--ease-out);
+      border-color var(--ui-motion-base, 160ms) var(--ease-out),
+      background var(--ui-motion-base, 160ms) var(--ease-out),
+      transform var(--ui-motion-base, 160ms) var(--ease-out);
   }
 
   & .upload-tile:hover {
@@ -69,12 +69,12 @@
 
   & #upload-help {
     display: flex;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
 
   & .upload-meta {
     display: flex;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     gap: 8px;
   }
 }
@@ -104,7 +104,7 @@
   align-items: center;
   width: 100%;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
 }
 
@@ -117,10 +117,10 @@
   min-height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 600;
   box-shadow: none;
 

@@ -17,7 +17,7 @@
   background-color: var(--card-bg, transparent);
   box-shadow: var(--card-shadow, var(--shape-shadow-md, none));
   transition-property: transform, translate, scale, rotate, box-shadow;
-  transition-duration: 150ms;
+  transition-duration: var(--ui-motion-base, 160ms);
   transition-timing-function: var(--ease-out);
 }
 
@@ -42,9 +42,9 @@
   /* 倾斜：用独立属性 rotate，不和悬停的 translate 冲突；兜底 none，不设变量时不生成任何变换。 */
   rotate: var(--card-tilt, none);
   transition:
-    transform 200ms var(--ease-out),
-    rotate 200ms var(--ease-out),
-    box-shadow 200ms var(--ease-out);
+    transform var(--ui-motion-slow, 220ms) var(--ease-out),
+    rotate var(--ui-motion-slow, 220ms) var(--ease-out),
+    box-shadow var(--ui-motion-slow, 220ms) var(--ease-out);
 }
 
 /* 偶数位用相反方向（--card-tilt-alt，不设就和奇数位一样）。 */

@@ -151,7 +151,7 @@
 .ask-error {
   margin: 8px 0;
   color: var(--muted);
-  font-size: var(--ui-text-sm, 13px);
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }
 
@@ -197,7 +197,7 @@
   min-width: 0;
   align-items: center;
   color: var(--ink);
-  font-size: var(--ui-text-sm, 13px);
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 600;
 }
 

@@ -49,7 +49,7 @@
   font: inherit;
   font-size: var(--ui-text-md);
   box-shadow: var(--field-shadow, var(--shape-shadow-sm, none));
-  transition: border-color 120ms ease;
+  transition: border-color var(--ui-motion-fast, 120ms) ease;
 }
 
 .ui-input,

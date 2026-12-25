@@ -27,13 +27,13 @@
 
   & > strong {
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     font-weight: 650;
   }
 
   & > span {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
   }
 }
 
@@ -56,14 +56,14 @@
   min-height: 54px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--bg);
   color: var(--ink);
   box-shadow: none;
   transition:
-    border-color 160ms var(--ease-out),
-    background 160ms var(--ease-out),
-    transform 160ms var(--ease-out);
+    border-color var(--ui-motion-base, 160ms) var(--ease-out),
+    background var(--ui-motion-base, 160ms) var(--ease-out),
+    transform var(--ui-motion-base, 160ms) var(--ease-out);
 
   &:hover:not(:disabled) {
     border-color: var(--line);
@@ -98,7 +98,7 @@
   min-height: 48px;
   padding: 7px 8px 7px 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg, 14px);
   background: var(--paper);
 
   & > span {
@@ -107,7 +107,7 @@
     gap: 6px;
     min-width: 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
 
   & strong {
@@ -127,7 +127,7 @@
     border: 0;
     background: var(--bg);
     color: var(--ink);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
 }
 
@@ -157,7 +157,7 @@
     min-width: 0;
     min-height: 36px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: var(--ui-radius-md, 10px);
     font-size: 12.5px;
     font-weight: 650;
     box-shadow: none;
@@ -210,7 +210,7 @@
 @utility submit-hint {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.5;
   text-align: center;
 }
@@ -250,7 +250,7 @@
   min-height: 38px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg, 14px);
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent);
   color: var(--ink);
@@ -260,7 +260,7 @@
     border: none;
     background: transparent;
     padding: 0;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     color: var(--ink);
     box-shadow: none;
   }
@@ -277,14 +277,14 @@
 }
 
 @utility math-mode-inline-label {
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   color: var(--muted);
   white-space: nowrap;
 }
 
 @utility page-range-mini {
   position: static;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
 }
 
 @utility page-range-summary {

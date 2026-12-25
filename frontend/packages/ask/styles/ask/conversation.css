@@ -79,7 +79,7 @@
 }
 
 .ask-quote-toggle svg {
-  transition: transform 160ms ease;
+  transition: transform var(--ui-motion-base, 160ms) ease;
 }
 
 .ask-quote[data-open="true"] .ask-quote-toggle svg {
@@ -92,7 +92,7 @@
   margin: 0 1px;
   padding: 0 4px;
   border: 0;
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   font: inherit;
@@ -439,7 +439,7 @@
 
 /* 宿主让窗口滚到的那一问（focus-message.ts，书页上点「?」进来，2026-11-29）：底色亮一下再退掉。 */
 [data-ask-flash] {
-  border-radius: var(--ui-radius-md, 8px);
+  border-radius: var(--ui-radius-md, 10px);
   animation: ask-flash 1600ms ease-out;
 }
 

@@ -39,12 +39,12 @@
   margin: 0;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg, 14px);
   background: color-mix(in srgb, var(--ink) 3%, var(--paper));
   color: var(--ink);
   padding: 14px 16px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

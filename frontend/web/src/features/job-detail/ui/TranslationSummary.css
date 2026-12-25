@@ -21,7 +21,7 @@
 
   & .info-value {
     min-width: 0;
-    font-size: 20px;
+    font-size: var(--ui-text-xl, 20px);
     font-weight: 700;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
@@ -29,7 +29,7 @@
 
   /* Provider 是文本型指标(如 deepseek_official),比数字长,降一级字号 */
   & #translation-provider-family {
-    font-size: 14px;
+    font-size: var(--ui-text-base, 14px);
     line-height: 1.6;
   }
 }

@@ -145,7 +145,7 @@
   width: 66px;
   height: 66px;
   transform: translate(-50%, 6px);
-  transition: transform 240ms cubic-bezier(0.3, 1.35, 0.5, 1);
+  transition: transform var(--ui-motion-slow, 220ms) cubic-bezier(0.3, 1.35, 0.5, 1);
   filter: drop-shadow(0 0 1.2px rgb(40 36 28 / 0.42)); /* 橡皮和栏一样白 */
   pointer-events: none;
 }

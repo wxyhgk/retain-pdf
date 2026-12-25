@@ -70,13 +70,13 @@
 
   & p {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.35;
     color: var(--muted);
   }
 
   .glossary-manager-dialog & h2 {
-    font-size: 16px;
+    font-size: var(--ui-text-lg, 16px);
     line-height: 1.2;
   }
 }
@@ -87,7 +87,7 @@
 
 @utility credential-dialog-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.55;
   color: var(--muted);
 }
@@ -105,7 +105,7 @@
 
   #developer-auth-dialog label {
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
   }
 
   #developer-auth-dialog input[type="password"] {
@@ -113,12 +113,12 @@
     min-height: 42px;
     border-radius: var(--field-radius, var(--shape-radius-control, 16px));
     padding: 0 14px;
-    font-size: 14px;
+    font-size: var(--ui-text-base, 14px);
   }
 
   #developer-dialog label {
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
   }
 
   #developer-dialog label > span {
@@ -131,12 +131,12 @@
     min-height: 42px;
     border-radius: var(--field-radius, var(--shape-radius-control, 16px));
     padding: 0 14px;
-    font-size: 14px;
+    font-size: var(--ui-text-base, 14px);
   }
 
   #browser-credentials-dialog label {
     gap: 3px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
   }
 
   #browser-credentials-dialog input[type="text"],
@@ -146,6 +146,6 @@
     min-height: 30px;
     border-radius: var(--field-radius, var(--shape-radius-control, 9px));
     padding: 0 10px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
   }
 }

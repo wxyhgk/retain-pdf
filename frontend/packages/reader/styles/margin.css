@@ -45,7 +45,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  transition: top 180ms var(--ease-out, ease-out);
+  transition: top var(--ui-motion-base, 160ms) var(--ease-out, ease-out);
 }
 
 .reader-margin[data-room="wide"] .reader-margin-item[data-kind="ask"] { font-family: var(--margin-print); }
@@ -170,7 +170,7 @@
   padding: 1px 0 4px;
   background: var(--bg, var(--reader-page-bg));
   color: var(--ink);
-  font-size: var(--ui-text-md, 14px);
+  font-size: var(--ui-text-md, 13px);
   line-height: 1.7;
   -webkit-user-select: text;
   user-select: text;
@@ -305,7 +305,7 @@
 }
 
 @media (hover: hover) {
-  .reader-margin-body .ui-textarea { font-size: var(--ui-text-md, 14px); }
+  .reader-margin-body .ui-textarea { font-size: var(--ui-text-md, 13px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

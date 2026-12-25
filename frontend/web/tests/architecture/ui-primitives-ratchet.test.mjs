@@ -3,7 +3,7 @@
 // 背景：按钮、下拉、输入框各个功能自己手写，按钮类名长到 125 种、字号 50 种、圆角 37 种。基础组件在
 // @retainpdf/ui 里，这条门禁防止迁移期间回潮，按文件记数（同 module-size / strict-ratchet）：
 //   - 手写的 <button> / <select> / <input> / <textarea>，以及 shadcn 旧按钮 LegacyButton / legacyButtonVariants；
-//   - CSS 里写死的 font-size、border-radius（不是 var(--…)）；
+//   - CSS 里写死的 font-size、border-radius（不是 var(--…)）；写死的过渡时长、阴影；不在刻度上的间距（2026-12-25 加）；
 //   - 按钮一类的类名（*-btn、*-button）：只许用登记过的，新造的报错。
 // 不在 baseline 的文件（含新文件）必须是 0；在 baseline 的不许涨；降了就要拧紧（只减不增）。
 // 扫描 web 的 src、阅读器包和提问窗包（src、styles）；基础组件自己（packages/ui）和提问窗照搬的 assistant-ui（packages/ask/src/ui）不算。
@@ -19,7 +19,7 @@ import { PROJECT_ROOT, stripCommentsAndStrings, toRelative } from "./helpers/sou
 
 const BASELINE_PATH = join(PROJECT_ROOT, "tests/architecture/helpers/ui-primitives-baseline.json");
 const UPDATE_ENV = "UPDATE_UI_PRIMITIVES_BASELINE";
-const SCAN_ROOTS = ["src", "../packages/reader/src", "../packages/reader/styles", "../packages/ask/src", "../packages/ask/styles"].map((dir) => join(PROJECT_ROOT, dir));
+const SCAN_ROOTS = ["src", "../packages/reader/src", "../packages/reader/styles", "../packages/ask/src", "../packages/ask/styles", "../packages/quiz/src", "../packages/quiz/styles", "../packages/whiteboard/src", "../packages/whiteboard/styles"].map((dir) => join(PROJECT_ROOT, dir));
 // 照搬的第三方组件（assistant-ui 官方组件、shadcn/ui，MIT）：原样拷进来、方便对着上游更新，不按我们手写控件的规矩算。
 const EXCLUDED = ["src/platform/api/mocks/", "src/platform/mock/", "src/platform/generated/", "../packages/ask/src/ui/"];
 
@@ -33,7 +33,34 @@ const CONTROL_PATTERNS = {
 const CSS_PATTERNS = {
   fontSize: /font-size\s*:\s*-?[\d.]+(px|rem|em)\b/g,
   borderRadius: /border-radius\s*:\s*(?![^;]*var\()[^;]*\d+(px|rem|em)\b[^;]*;/g,
+  // 一条阴影只要不是 var(--…)、none、inherit 就算写死。
+  boxShadow: /box-shadow\s*:\s*(?!var\(|none|inherit)[^;]+;/g,
 };
+// 间距只用这几档（px）。别的数按出现次数记。
+const SPACE_STEPS = new Set([0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64]);
+const SPACE_DECL = /(?<![\w-])(?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)*\s*:\s*([^;}]+)/g;
+const TRANSITION_DECL = /(?<![\w-])transition(?:-duration)?\s*:\s*([^;}]+)/g;
+
+/** 去掉 var(--x, 后备值)：里面的数不算写死。 */
+function withoutVars(value) {
+  let text = value;
+  for (let prev = ""; prev !== text;) {
+    prev = text;
+    text = text.replace(/var\([^()]*\)/g, "");
+  }
+  return text;
+}
+
+function countOffScale(css) {
+  const space = [...css.matchAll(SPACE_DECL)]
+    .flatMap(([, value]) => [...withoutVars(value).matchAll(/(?<![\w.])(\d*\.?\d+)px\b/g)])
+    .filter(([, px]) => !SPACE_STEPS.has(Number(px))).length;
+  // 每一段过渡里第一个时间是时长，第二个是延迟：只看时长。
+  const motion = [...css.matchAll(TRANSITION_DECL)]
+    .flatMap(([, value]) => value.split(/,(?![^(]*\))/))
+    .filter((part) => !part.includes("var(--ui-motion-") && /(?<![\w.-])(?!0m?s)\d*\.?\d+m?s\b/.test(withoutVars(part))).length;
+  return { ...(space ? { space } : {}), ...(motion ? { motion } : {}) };
+}
 const BUTTON_CLASS_NAME = /\b[a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:btn|button)\b/g;
 // baseline 里的类名把 - 存成 _：这个文件在 Tailwind 的自动扫描范围里，原样写类名会让同名的 @utility
 // 被生成出来（改变 CSS 产物，哪怕没有元素用它）。
@@ -79,7 +106,7 @@ function measure() {
     const raw = readFileSync(full, "utf8");
     if (rel.endsWith(".css")) {
       const css = stripCssComments(raw);
-      const counts = countAll(css, CSS_PATTERNS);
+      const counts = { ...countAll(css, CSS_PATTERNS), ...countOffScale(css) };
       if (Object.keys(counts).length) cssLiterals[rel] = counts;
       for (const name of css.match(BUTTON_CLASS_NAME) || []) names.add(name);
     } else {
@@ -128,9 +155,9 @@ test("手写控件只减不增：新代码用 @retainpdf/ui 的 Button、IconBut
   assert.deepEqual(grew, [], `以下文件手写控件变多了，改用基础组件：\n  ${grew.join("\n  ")}`);
 });
 
-test("CSS 写死的字号、圆角只减不增：用 var(--ui-text-*)、var(--ui-radius-*)", () => {
+test("CSS 写死的字号、圆角、过渡时长、阴影和刻度外的间距只减不增", () => {
   const { grew } = compareCounts(current.cssLiterals, readBaseline().cssLiterals);
-  assert.deepEqual(grew, [], `以下样式文件写死的字号或圆角变多了，改用刻度变量：\n  ${grew.join("\n  ")}`);
+  assert.deepEqual(grew, [], `以下样式文件写死的数变多了，改用 var(--ui-text-*)、var(--ui-radius-*)、var(--ui-motion-*)，间距用刻度里的数：\n  ${grew.join("\n  ")}`);
 });
 
 test("不再新造按钮类名（*-btn、*-button）：用 Button / IconButton", () => {

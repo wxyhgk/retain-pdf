@@ -33,7 +33,7 @@
   & .progress-track {
     height: var(--status-progress-track-height, 5px);
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-pill, 999px);
     background: var(--line);
   }
 
@@ -42,7 +42,7 @@
     height: 100%;
     border-radius: inherit;
     background: var(--ink);
-    transition: width 0.25s ease;
+    transition: width var(--ui-motion-slow, 220ms) ease;
   }
 
   & .progress-bar.is-indeterminate {
@@ -223,9 +223,9 @@
   font-weight: 650;
   line-height: 1;
   transition:
-    background 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    background var(--ui-motion-base, 160ms) ease,
+    border-color var(--ui-motion-base, 160ms) ease,
+    color var(--ui-motion-base, 160ms) ease;
 
   &:hover:not(:disabled):not(.disabled) {
     border-color: var(--ink);

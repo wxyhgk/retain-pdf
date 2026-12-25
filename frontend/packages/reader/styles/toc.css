@@ -18,7 +18,7 @@
   padding: 12px 8px;
   border-radius: var(--ui-radius-sm, 6px);
   cursor: pointer;
-  transition: opacity 140ms ease;
+  transition: opacity var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-toc-bars:focus-visible {
@@ -30,7 +30,7 @@
   height: 2.5px;
   border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 16%, transparent);
-  transition: background 150ms ease, width 150ms ease;
+  transition: background var(--ui-motion-base, 160ms) ease, width var(--ui-motion-base, 160ms) ease;
 }
 
 .reader-toc-bar[data-kind="h1"] {
@@ -67,7 +67,7 @@
   pointer-events: none;
   transform: translateY(-50%) scale(0.96);
   transform-origin: left center;
-  transition: opacity 150ms ease, transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: opacity var(--ui-motion-base, 160ms) ease, transform var(--ui-motion-base, 160ms) cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
 .reader-toc-card[data-compact="true"] {
@@ -203,7 +203,7 @@
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: var(--ui-radius-sm, 4px);
+  border-radius: var(--ui-radius-sm, 6px);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -222,7 +222,7 @@
   min-width: 0;
   padding: 5px 8px;
   border: 0;
-  border-radius: var(--ui-radius-md, 8px);
+  border-radius: var(--ui-radius-md, 10px);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -230,7 +230,7 @@
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
-  transition: background 100ms ease, color 100ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease, color var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-toc-chapter-row .reader-toc-entry {
@@ -281,7 +281,7 @@
   font-size: var(--ui-text-2xs, 10px);
   font-variant-numeric: tabular-nums;
   opacity: 0;
-  transition: opacity 100ms ease;
+  transition: opacity var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-toc-entry:hover .reader-toc-page,

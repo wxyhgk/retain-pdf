@@ -41,7 +41,7 @@
   }
 
   &.info-row .info-value {
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
     text-align: right;
   }
 }
@@ -55,10 +55,10 @@
   & pre {
     margin: 0;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--ui-radius-md, 10px);
     background: var(--bg);
     color: var(--ink);
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     line-height: 1.65;
     white-space: pre-wrap;
     word-break: break-word;

@@ -20,7 +20,7 @@
   position: absolute;
   border: 1px dashed color-mix(in srgb, var(--trace-tone) 70%, transparent);
   border-radius: var(--ui-radius-sm, 6px);
-  transition: border-color 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+  transition: border-color var(--ui-motion-slow, 220ms) ease, background-color var(--ui-motion-slow, 220ms) ease, box-shadow var(--ui-motion-slow, 220ms) ease;
 }
 
 .reader-trace-block[data-state="skipped"] { --trace-tone: var(--muted); border-style: solid; opacity: 0.7; }
@@ -149,7 +149,7 @@
   width: min(300px, 80vw);
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-md, 8px);
+  border-radius: var(--ui-radius-md, 10px);
   background: var(--paper);
   box-shadow: var(--reader-float-card-shadow, 0 8px 24px var(--shadow-color));
   color: var(--ink);
@@ -293,7 +293,7 @@
   max-width: min(720px, calc(100vw - 32px));
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-lg, 12px);
+  border-radius: var(--ui-radius-lg, 14px);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   box-shadow: var(--reader-float-card-shadow, 0 8px 24px var(--shadow-color));
   backdrop-filter: blur(10px);

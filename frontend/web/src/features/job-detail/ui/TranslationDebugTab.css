@@ -83,7 +83,7 @@
 @utility ring-reader {
   min-height: 38px;
   padding-inline: 14px;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 
@@ -91,5 +91,5 @@
 @utility ring-download {
   min-height: 38px;
   padding-inline: 14px;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }

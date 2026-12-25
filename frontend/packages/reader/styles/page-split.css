@@ -11,7 +11,7 @@
 }
 
 /* 后面的页让开。 */
-.reader-react-pdf-page-slot:has(> .reader-split) { transition: margin-bottom 240ms var(--ease-out, ease-out); }
+.reader-react-pdf-page-slot:has(> .reader-split) { transition: margin-bottom var(--ui-motion-slow, 220ms) var(--ease-out, ease-out); }
 
 /* 手指点过那一段留下的框和工具：裂开时收起来，不然被断口切成一半。 */
 .reader-react-pdf-page-slot:has(> .reader-split) > .reader-text-hover-layer {
@@ -24,7 +24,7 @@
 }
 
 .reader-margin[data-room="split"] .reader-margin-item {
-  transition: top 240ms var(--ease-out, ease-out);
+  transition: top var(--ui-motion-slow, 220ms) var(--ease-out, ease-out);
 }
 
 .reader-split-gap {
@@ -34,7 +34,7 @@
   box-sizing: border-box;
   background: var(--bg, var(--reader-page-bg));
   color: var(--ink);
-  transition: height 240ms var(--ease-out, ease-out);
+  transition: height var(--ui-motion-slow, 220ms) var(--ease-out, ease-out);
 }
 
 /* 上面那条断口的小尖：指着说的那几个字。 */
@@ -48,7 +48,7 @@
   border-bottom: 0;
   background: linear-gradient(135deg, var(--bg, var(--reader-page-bg)) 50%, transparent 50%);
   rotate: 45deg;
-  transition: opacity 120ms ease;
+  transition: opacity var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-split-notch[data-flat="true"] { opacity: 0; }
@@ -67,7 +67,7 @@
 
 .reader-split[data-kind="ask"] .reader-split-note { font-family: var(--margin-print); }
 .reader-split-note .reader-note-body { max-height: none; font-size: inherit; line-height: inherit; }
-.reader-split-note .reader-margin-quote { font-size: var(--ui-text-md, 14px); }
+.reader-split-note .reader-margin-quote { font-size: var(--ui-text-md, 13px); }
 .reader-split-note .reader-margin-quiet { font-size: var(--ui-text-md, 13px); }
 
 /* 手指点的：高一点，字大一点。 */
@@ -80,7 +80,7 @@
 
 .reader-split-note .reader-margin-word {
   height: 32px;
-  font-size: var(--ui-text-md, 14px);
+  font-size: var(--ui-text-md, 13px);
 }
 
 .reader-split-note .reader-split-close {

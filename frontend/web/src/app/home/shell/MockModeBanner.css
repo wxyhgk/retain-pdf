@@ -14,18 +14,18 @@
   border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
   background: color-mix(in srgb, var(--warn) 12%, var(--paper));
   color: color-mix(in srgb, var(--warn) 55%, var(--ink));
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   line-height: 1.45;
 }
 
 .mock-mode-banner strong {
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .mock-mode-banner code {
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   padding: 0.05rem 0.3rem;
   border-radius: 0.3rem;
   background: color-mix(in srgb, var(--warn) 10%, var(--paper));

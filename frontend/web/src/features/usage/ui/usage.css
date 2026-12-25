@@ -28,7 +28,7 @@
 
 .usage-metric dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .usage-metric dd {
@@ -45,7 +45,7 @@
 
 .usage-metric-note {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
 }
 
 .usage-section {
@@ -57,7 +57,7 @@
 .usage-section h4 {
   margin: 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 620;
 }
 
@@ -70,7 +70,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .usage-group-head strong {
@@ -96,7 +96,7 @@
   grid-template-columns: minmax(72px, 32%) minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .usage-bar-label {
@@ -126,14 +126,14 @@
 .usage-bar-label small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-2xs, 10px);
   text-overflow: ellipsis;
 }
 
 .usage-bar-track {
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
@@ -155,13 +155,13 @@
   margin: 0;
   padding-left: 16px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .usage-empty {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .usage-retry {
@@ -176,7 +176,7 @@
 
 .usage-settings-sub {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 .usage-settings {
@@ -191,7 +191,7 @@
 .usage-settings-foot {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
 }
 
 /* —— 书籍详情「进度」页的「用量」（UsageCompact）：一排图标 + 数，按环节一行一条 —— */

@@ -72,7 +72,7 @@
   & .button-link {
     min-height: 40px;
     padding-inline: 16px;
-    font-size: 13px;
+    font-size: var(--ui-text-md, 13px);
   }
 }
 
@@ -102,7 +102,7 @@
   &::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--ink) 18%, transparent);
     border: 3px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-pill, 999px);
     background-clip: padding-box;
   }
 

@@ -42,30 +42,30 @@
 
 .detail-body .detail-modal-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--ui-text-lg, 16px);
 }
 
 .detail-body .detail-modal-subtitle {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
 }
 
 .detail-body .detail-modal-close {
   width: 34px;
   height: 34px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: var(--paper);
   color: var(--ink);
-  font-size: 20px;
+  font-size: var(--ui-text-xl, 20px);
   line-height: 1;
 }
 
 .detail-body .detail-modal-status {
   margin-bottom: 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
 }
 
 .detail-inline-note {

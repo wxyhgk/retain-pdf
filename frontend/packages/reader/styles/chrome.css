@@ -54,7 +54,7 @@
  * 触屏没有悬停，鼠标那套出不来，只在 (hover: hover) 的设备上藏。 */
 .reader-workspace-start,
 .reader-workspace-center {
-  transition: opacity 180ms ease;
+  transition: opacity var(--ui-motion-base, 160ms) ease;
 }
 
 @media (hover: hover) {
@@ -231,7 +231,7 @@
   font-size: var(--ui-text-xs, 11px);
   font-weight: 650;
   cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 100ms ease;
+  transition: color var(--ui-motion-fast, 120ms) ease, background var(--ui-motion-fast, 120ms) ease, border-color var(--ui-motion-fast, 120ms) ease, transform var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-live-translation-toggle svg {
@@ -296,7 +296,7 @@
   font-size: 11.5px;
   font-weight: 650;
   cursor: pointer;
-  transition: background 130ms ease, color 130ms ease, transform 100ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease, color var(--ui-motion-fast, 120ms) ease, transform var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-workspace-tab:hover:not(:disabled) {
@@ -363,7 +363,7 @@
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background 130ms ease;
+  transition: background var(--ui-motion-fast, 120ms) ease;
 }
 
 .reader-download-action svg {
@@ -380,7 +380,7 @@
 /* 没就绪的那一路不隐藏、就地写原因（以前是 title，要悬停才看得到）。 */
 .reader-download-action-reason {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-xs, 11px);
   font-weight: 450;
 }
 
@@ -426,7 +426,7 @@
 
 .reader-boot-loading-text {
   text-align: center;
-  font-size: 13px;
+  font-size: var(--ui-text-md, 13px);
   font-weight: 600;
   color: var(--ink);
   letter-spacing: -0.01em;
@@ -435,7 +435,7 @@
 .reader-boot-loading-track {
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill, 999px);
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
@@ -445,5 +445,5 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 100%);
-  transition: width 0.24s ease;
+  transition: width var(--ui-motion-slow, 220ms) ease;
 }

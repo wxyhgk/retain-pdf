@@ -205,7 +205,7 @@
   height: auto;
   min-height: calc(var(--reader-bar-key, 28px) + 4px);
   padding: 4px 9px;
-  border-radius: var(--ui-radius-md, 8px);
+  border-radius: var(--ui-radius-md, 10px);
   text-align: left;
 }
 

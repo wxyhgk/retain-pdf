@@ -16,7 +16,7 @@
   }
 
   & .credential-dialog-head h2 {
-    font-size: 16px;
+    font-size: var(--ui-text-lg, 16px);
     line-height: 1.2;
   }
 
@@ -89,14 +89,14 @@
   border-bottom: 1px solid var(--line);
 
   & strong {
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
   }
 
   & button {
     min-height: 26px;
     padding-inline: 8px;
     border-radius: 8px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
   }
 }
 
@@ -134,14 +134,14 @@
 
   & strong {
     overflow: hidden;
-    font-size: 12px;
+    font-size: var(--ui-text-sm, 12px);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   & span {
-    font-size: 10px;
+    font-size: var(--ui-text-2xs, 10px);
     color: var(--muted);
   }
 }
@@ -149,7 +149,7 @@
 @utility glossary-name-field {
   display: grid;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm, 12px);
   font-weight: 550;
 
   & input {
@@ -163,7 +163,7 @@
     height: 30px;
     border-radius: 8px;
     padding: 0 9px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
   }
 }
 
@@ -195,7 +195,7 @@
     resize: vertical;
     border-radius: 9px;
     padding: 8px;
-    font-size: 11px;
+    font-size: var(--ui-text-xs, 11px);
     line-height: 1.5;
   }
 }
