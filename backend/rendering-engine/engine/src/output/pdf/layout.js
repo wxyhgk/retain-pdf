@@ -16,7 +16,7 @@
 // OCR boxes and of the typeset result):
 //   { schema: "rpr_layout_v1",
 //     pages: [{ index, width, height,
-//       covers: [{ block, rect: [x0, y0, x1, y1], fill: [r, g, b] }],   // drawn first
+//       covers: [{ block, rect: [x0, y0, x1, y1], fill: [r, g, b] }],   // drawn first; a block may have several
 //       blocks: [{ id, fontSize, weight: "regular" | "bold", color: [r, g, b],
 //         lines: [{ text, x, baseline, width, justified,
 //           items: [{ x, t }                      // a cluster: its text, drawn at x
@@ -33,6 +33,7 @@
 
 const { OBJECT, LINE_SEPARATOR } = require("../../text/linebreak");
 const { STRONG_SCRIPT } = require("./shaping");
+const { coverRects } = require("../overlay");
 
 const LAYOUT_SCHEMA = "rpr_layout_v1";
 
@@ -73,9 +74,11 @@ function buildLayout(result, paint, { measurers }) {
     const nodes = (page.nodes || []).filter(node => paint[node.id]);
     const covers = [];
     for (const node of nodes) {
-      const { cover, fill } = paint[node.id];
-      if (!cover || !fill || !(cover[2] > cover[0]) || !(cover[3] > cover[1])) continue;
-      covers.push({ block: String(node.id), rect: cover.slice(0, 4).map(Number), fill: fill.slice(0, 3).map(Number) });
+      const { fill } = paint[node.id];
+      if (!fill) continue;
+      for (const cover of coverRects(paint[node.id])) {
+        covers.push({ block: String(node.id), rect: cover.slice(0, 4).map(Number), fill: fill.slice(0, 3).map(Number) });
+      }
     }
     const blocks = [];
     for (const node of nodes) {
