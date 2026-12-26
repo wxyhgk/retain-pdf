@@ -7615,7 +7615,7 @@ function Cv({ saved: e, onShow: t, onDone: n }) {
     e.error
   ] }) }, e.serial) : null;
 }
-const Ov = pn(() => import("./ReaderAskPanel-C3PcSe12.js"));
+const Ov = pn(() => import("./ReaderAskPanel-D1cO8l41.js"));
 function Dv({
   port: e,
   notes: t,
@@ -8113,7 +8113,7 @@ function Js(e) {
   const t = I(!1);
   return e && (t.current = !0), t.current;
 }
-const Xv = pn(() => import("./AnnotationsPanel-CdLBlnFd.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), Mu = { id: jn, label: "批注", short: "批注", Icon: Zn, needsJob: !1, width: 340 };
+const Xv = pn(() => import("./AnnotationsPanel-CWJRp_in.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), Mu = { id: jn, label: "批注", short: "批注", Icon: Zn, needsJob: !1, width: 340 };
 function Yv() {
   const e = Ue(), t = e.activePanel === Mu.id;
   if (!Js(t)) return null;
@@ -9301,7 +9301,7 @@ function G0() {
   const n = B0(t), r = q(() => J0(t, n), [t, n]);
   return at(r), null;
 }
-const Z0 = { id: "ink", title: "画笔", Component: G0 }, Q0 = pn(() => import("./ReaderMarkdownPanel-BXGFToGg.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Hu = { id: "markdown", label: "Markdown", short: "MD", Icon: Bf, needsJob: !0 };
+const Z0 = { id: "ink", title: "画笔", Component: G0 }, Q0 = pn(() => import("./ReaderMarkdownPanel-soj-9VSk.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Hu = { id: "markdown", label: "Markdown", short: "MD", Icon: Bf, needsJob: !0 };
 function ek() {
   const e = Ue(), t = e.activePanel === Hu.id;
   if (!Js(t)) return null;
@@ -9612,7 +9612,7 @@ function Sk(e) {
     o.current += 1;
   }, []), q(() => ({ marks: n, show: a, clear: s }), [n, a, s]);
 }
-const Tk = pn(() => import("./QuizCard-B2BCX5cz.js")), Ek = pn(() => import("./QuizReview-CB2OX-pz.js")), Mk = "(max-width: 899px)";
+const Tk = pn(() => import("./QuizCard-CV6vMUwG.js")), Ek = pn(() => import("./QuizReview-BY3jvhEd.js")), Mk = "(max-width: 899px)";
 function xk() {
   try {
     const e = Qe();
@@ -10757,7 +10757,7 @@ function YS(e, t, { put: n, teachBlocked: r }) {
 const JS = () => {
   var e;
   return ((e = globalThis.matchMedia) == null ? void 0 : e.call(globalThis, "(max-width: 899px)").matches) ?? !1;
-}, GS = pn(() => import("./ReaderWhiteboardPanel-Dq7ARz8N.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), ys = { id: "whiteboard", label: "白板", short: "白板", Icon: rl, needsJob: !1 };
+}, GS = pn(() => import("./ReaderWhiteboardPanel-B4W5DACE.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), ys = { id: "whiteboard", label: "白板", short: "白板", Icon: rl, needsJob: !1 };
 function ZS() {
   const e = Ue(), t = e.activePanel === ys.id, n = Js(t), { resetKey: r, regions: o, metadata: s, hoveredItemId: a, pdfDocuments: i, translatedPane: c, openPanel: l } = e, u = q(() => zS(), [r]), d = q(() => {
     try {
@@ -16922,7 +16922,7 @@ function UR({ book: e }) {
       things: F.desk.spots().map(({ x: le, y: Se, w: Pe, h: Ie }) => ({ left: le - Pe / 2, right: le + Pe / 2, top: Se - Ie / 2, bottom: Se + Ie / 2 }))
     }), ee = () => F == null ? void 0 : F.setBackground(getComputedStyle(B).backgroundColor), re = new MutationObserver(ee);
     (async () => {
-      const [{ BookStage: le }, Se] = await Promise.all([import("./book-stage-x6mbVJp7.js"), HR(n, t)]);
+      const [{ BookStage: le }, Se] = await Promise.all([import("./book-stage-JqYcwIMe.js"), HR(n, t)]);
       if (X) return;
       F = Y.current = new le({
         canvas: B,
@@ -17626,4 +17626,4 @@ export {
   bv as y,
   Tu as z
 };
-//# sourceMappingURL=ReaderApp-Agjj1MmY.js.map
+//# sourceMappingURL=ReaderApp-CO7tDo5H.js.map
