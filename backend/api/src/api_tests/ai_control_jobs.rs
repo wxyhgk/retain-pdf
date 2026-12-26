@@ -70,7 +70,7 @@ async fn only_the_pointed_pages_are_translated_with_the_settings_of_the_last_job
     let document_id = seed_document(&state, b"control-jobs-book");
     let ocr_job = recognized(&state, &document_id, "control-ocr");
     let args = json!({
-        "document_id": document_id, "pages": "3-4", "instructions": "口语一点，人名保留英文",
+        "document_id": document_id, "pages": "3-4", "engine": "agent", "instructions": "口语一点，人名保留英文",
         "glossary": [{"source": "band gap", "target": "带隙"}],
     });
 
@@ -88,7 +88,7 @@ async fn only_the_pointed_pages_are_translated_with_the_settings_of_the_last_job
     assert_eq!(translation.page_ranges, [3, 4]);
     assert_eq!(job.request_payload.source.artifact_job_id, ocr_job, "识别过的不重新识别");
     assert_eq!((translation.credential_ref.as_str(), translation.model.as_str(), translation.base_url.as_str()), (credential_ref.as_str(), MODEL, BASE_URL));
-    assert_eq!(translation.custom_rules_text, "口语一点，人名保留英文");
+    assert_eq!((translation.engine.as_str(), translation.custom_rules_text.as_str()), ("agent", "口语一点，人名保留英文"), "精翻也带要求");
     assert_eq!((translation.glossary_entries[0].source.as_str(), translation.glossary_entries[0].target.as_str()), ("band gap", "带隙"));
     assert_eq!(state.db.document_id_for_job(&job_id).unwrap().as_deref(), Some(document_id.as_str()));
 
@@ -170,7 +170,6 @@ async fn bad_requests_say_what_to_fix_and_create_nothing() {
         (json!({"document_id": document_id, "pages": "0-2"}), "页码从 1 起"),
         (json!({"document_id": document_id, "pages": "12-13"}), "只有 12 页"),
         (json!({"document_id": document_id, "pages": "1", "engine": "fast"}), "engine"),
-        (json!({"document_id": document_id, "pages": "1", "engine": "agent", "instructions": "口语"}), "glossary"),
         // 接口地址、密钥不是 AI 能给的
         (json!({"document_id": document_id, "pages": "1", "base_url": "https://evil.example.com"}), "不认识的参数 base_url"),
     ] {
