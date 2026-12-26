@@ -6,7 +6,9 @@ import { preloadNoteEditor } from "@retainpdf/notes";
 
 import { NoteCard } from "../ask/notes/NoteCard.js";
 import { NOTE_CLICKABLE, NoteBody, NoteInput } from "../ask/notes/note-text.js";
-import { DRAFT_NOTE_ID, noteTitle, type ReaderNotesState } from "../ask/notes/use-reader-notes.js";
+import { NoteMixed, NoteVersions } from "../ask/notes/NoteVersions.js";
+import { useNoteVersions } from "../ask/notes/use-note-versions.js";
+import { DRAFT_NOTE_ID, noteTitle, type NoteHistory, type ReaderNotesState } from "../ask/notes/use-reader-notes.js";
 import type { ReaderMarginEntry } from "../extensions/types.js";
 import { useReaderApi } from "../extensions/registry.js";
 import type { ReaderAnnotation } from "../shared/content/reader-annotations.js";
@@ -17,11 +19,13 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
   entry: ReaderAnnotation;
   writing: boolean;
   focused: boolean;
-  state: Pick<ReaderAnnotationsState, "saver" | "setEditing" | "setImportant" | "remove" | "bridge" | "canWrite">;
+  state: Pick<ReaderAnnotationsState, "saver" | "setEditing" | "setImportant" | "remove" | "bridge" | "canWrite"> & { history: NoteHistory };
   /** 写完了：留着看，还是整条收起。 */
   onDone: () => void;
 }): ReactElement {
-  const { saver, setEditing, setImportant, remove, bridge, canWrite } = state;
+  const { saver, setEditing, setImportant, remove, bridge, canWrite, history } = state;
+  const versions = useNoteVersions(entry.note ?? null, history, { writing, now: true });
+  const onCite = (ref: string) => bridge.current.openCitation?.(ref);
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   const quote = entry.quote ? <p className="reader-margin-quote">{entry.quote}</p> : null;
   const clicked = useRef<{ x: number; y: number } | null>(null);
@@ -30,6 +34,7 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
   if (writing) {
     return <>{quote}<AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={focused} at={clicked.current} onDone={() => { clicked.current = null; onDone(); }} /></>;
   }
+  if (versions?.open && entry.note) return <>{quote}<NoteVersions note={entry.note} versions={versions} canWrite={canWrite} onCite={onCite} /></>;
   return (
     <>
       {quote}
@@ -42,12 +47,14 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
           setEditing(entry.key);
         }}
       >
-        <NoteBody body={entry.body} onCite={(ref) => bridge.current.openCitation?.(ref)} />
+        <NoteBody body={entry.body} onCite={onCite} />
       </div>
+      {entry.note ? <NoteMixed mix={history.mixed[entry.note.id]} versions={versions} /> : null}
       <div className="reader-margin-words">
         {canWrite ? <Button className="reader-margin-word" onClick={() => setEditing(entry.key)}>改</Button> : null}
         {canWrite ? <Button className="reader-margin-word" onClick={() => void setImportant(entry, !entry.important)}>{entry.important ? "取消重点" : "标为重点"}</Button> : null}
         <Button className="reader-margin-word" onClick={() => void remove(entry).catch(() => {})}>删</Button>
+        {versions ? <Button className="reader-margin-word" disabled={Boolean(versions.blocked)} title={versions.blocked || undefined} onClick={versions.toggle}>旧的</Button> : null}
         {source ? <Button className="reader-margin-word" title="打开对话，滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}>回到对话</Button> : null}
       </div>
     </>
@@ -96,7 +103,7 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
   const inPanel = activePanel === ANNOTATIONS_PANEL_ID;
   return useMemo<ReaderMarginEntry[]>(() => {
     if (!canWrite) return [];
-    const state = { saver, setEditing, setImportant, remove, bridge, canWrite };
+    const state = { saver, setEditing, setImportant, remove, bridge, canWrite, history: notes.history };
     const onBack = (note: Parameters<NonNullable<typeof bridge.current.backToConversation>>[0]) => bridge.current.backToConversation?.(note);
     const onCite = (ref: string) => bridge.current.openCitation?.(ref);
     const list = annotations.flatMap((entry): ReaderMarginEntry[] => {

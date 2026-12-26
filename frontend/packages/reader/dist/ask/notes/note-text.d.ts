@@ -8,6 +8,11 @@ export declare function NoteBody({ body, onCite }: {
     body: string;
     onCite?: (ref: string) => void;
 }): ReactElement;
+/** 一份旧的和现在差在哪。 */
+export declare function NoteChanges({ old, now }: {
+    old: string;
+    now: string;
+}): ReactElement;
 /** 写的：边打边排版，进出都是 Markdown。 */
 export declare function NoteInput(props: Omit<NoteEditorProps, "katexStylesheetUrl">): ReactElement;
 //# sourceMappingURL=note-text.d.ts.map

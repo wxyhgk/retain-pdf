@@ -2,11 +2,27 @@
 // 右键「在这里记一笔」还没存的那张（draft）。存取都经宿主的 ReaderNotesPort；没有端口就什么都没有。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { ReaderNote, ReaderNoteAnchor, ReaderNotesPort } from "../../contracts/ask.js";
+import { mergeNotes, type NoteMix } from "@retainpdf/notes";
+
+import type { ReaderNote, ReaderNoteAnchor, ReaderNoteChangedError, ReaderNotesPort, ReaderNoteVersion } from "../../contracts/ask.js";
 import type { ReaderLoadState } from "../../hooks/use-reader-highlights.js";
 
 /** 还没存的那张（右键记一笔）的编号。 */
 export const DRAFT_NOTE_ID = "draft";
+
+/** 旧正文和「别处也改过」：笔记面板、页边、浮卡都用这一份。 */
+export type NoteHistory = {
+  /** 刚才存的时候和别处的合过：joined 改的不是同一处，both 同一处两份都留着。下次改完就没了。 */
+  mixed: Readonly<Record<string, NoteMix>>;
+  versions: ((note: ReaderNote) => Promise<ReaderNoteVersion[]>) | null;
+  version: (note: ReaderNote, versionId: string) => Promise<string>;
+  restore: (note: ReaderNote, body: string) => Promise<unknown>;
+};
+
+const same = (a: string, b: string) => a.trim() === b.trim();
+
+/** 合正文的那块代码没下成：别处的在上，自己的接在后面，不丢字。 */
+const mergeOr = (base: string, mine: string, theirs: string) => mergeNotes(base, mine, theirs).catch(() => ({ body: `${theirs.trim()}\n\n${mine.trim()}`, mix: "both" as const }));
 
 export type OpenNote = { id: string; editing: boolean };
 
@@ -40,6 +56,7 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
   const [error, setError] = useState("");
   const [load, setLoad] = useState<ReaderLoadState>({ status: "loading", message: "" });
   const [attempt, setAttempt] = useState(0);
+  const [mixed, setMixed] = useState<Record<string, NoteMix>>({});
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
   /** 正开着的那本书。存、改、删都认发起时的那本：换书的当口才存上的（关面板时收尾存的批注）不能记到新书上。 */
   const book = useRef(documentId);
@@ -52,6 +69,7 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     setOpen(null);
     setDraft(null);
     setError("");
+    setMixed({});
     setLoad({ status: port && documentId ? "loading" : "ready", message: "" });
     if (!port || !documentId) return;
     let alive = true;
@@ -71,7 +89,7 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     return () => { alive = false; };
   }, [port, documentId, resetKey, attempt]);
 
-  const fail = (failure: unknown) => {
+  const fail = (failure: unknown): never => {
     setError(failure instanceof Error ? failure.message : String(failure));
     throw failure;
   };
@@ -85,13 +103,28 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     return note;
   }, [port, documentId]);
 
-  /** 改正文，不动开着哪张卡片（笔记面板里就地改）。 */
-  const updateBody = useCallback(async (noteId: string, body: string) => {
+  /** 改正文，不动开着哪张卡片（笔记面板里就地改）。base 是动笔时的正文：这中间别处改过，就把两边的合在一起再存，返回存成的那条。 */
+  const updateBody = useCallback(async (note: ReaderNote, body: string, base = note.body): Promise<ReaderNote | null> => {
     if (!port) return null;
     setError("");
-    const note = await port.update(documentId, noteId, { body }).catch(fail);
-    if (book.current === documentId) setNotes((current) => sortNotes(current.map((entry) => (entry.id === note.id ? note : entry))));
-    return note;
+    let current = (book.current === documentId && latest.current.find((entry) => entry.id === note.id)) || note;
+    for (let left = 3; ; left -= 1) {
+      const elsewhere = !same(current.body, base) && !same(current.body, body);
+      const { body: text, mix } = elsewhere ? await mergeOr(base, body, current.body) : { body, mix: null };
+      try {
+        const saved = same(text, current.body) ? current : await port.update(documentId, note.id, { body: text, ...(current.revision ? { expectedRevision: current.revision } : {}) });
+        if (book.current === documentId) {
+          latest.current = sortNotes(latest.current.map((entry) => (entry.id === saved.id ? saved : entry)));
+          setNotes(latest.current);
+          setMixed(({ [saved.id]: _last, ...rest }) => (mix ? { ...rest, [saved.id]: mix } : rest));
+        }
+        return saved;
+      } catch (failure) {
+        const changed = (failure as Partial<ReaderNoteChangedError>).current;
+        if (!changed || !left) return fail(failure);
+        current = changed;
+      }
+    }
   }, [port, documentId]);
 
   const save = useCallback(async (noteId: string, body: string) => {
@@ -103,7 +136,8 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
       setOpen({ id: note.id, editing: false });
       return;
     }
-    await updateBody(noteId, body);
+    const note = latest.current.find((entry) => entry.id === noteId);
+    if (note) await updateBody(note, body);
     setOpen({ id: noteId, editing: false });
   }, [port, draft, create, updateBody]);
 
@@ -155,14 +189,24 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     setOpen({ id: DRAFT_NOTE_ID, editing: true });
   }, []);
 
+  const history = useMemo<NoteHistory>(() => {
+    const { versions, version } = port ?? {};
+    return {
+      mixed,
+      versions: versions && version ? (note) => versions(note.documentId, note.id) : null,
+      version: async (note, versionId) => (version ? version(note.documentId, note.id, versionId) : ""),
+      restore: (note, body) => updateBody(note, body),
+    };
+  }, [port, mixed, updateBody]);
+
   const close = useCallback(() => {
     setOpen(null);
     setDraft(null);
   }, []);
 
   return useMemo(
-    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, move, setImportant, remove, /** 直接删，不给「撤销」那一句（批注那层把 remove 换成了能撤销的）。 */ drop: remove, startDraft, close }),
-    [port, notes, open, draft, error, load, reload, create, save, updateBody, move, setImportant, remove, startDraft, close],
+    () => ({ enabled: Boolean(port), notes, open, setOpen, draft, error, setError, load, reload, create, save, updateBody, move, setImportant, remove, /** 直接删，不给「撤销」那一句（批注那层把 remove 换成了能撤销的）。 */ drop: remove, startDraft, close, history }),
+    [port, notes, open, draft, error, load, reload, create, save, updateBody, move, setImportant, remove, startDraft, close, history],
   );
 }
 

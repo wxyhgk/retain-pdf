@@ -87,6 +87,17 @@ test("接后端（#261）：改正文只发 body，挪位置才带位置字段�
   assert.equal(noteFailure(500, { message: "磁盘满了" }).message, "磁盘满了(500)");
 });
 
+test("正文的版本：改正文时带上、挪位置不带；别处改过的 409 带回现在的那条", () => {
+  const record = { note_id: "n1", document_id: "doc", pane: "source", page: 9, body: "别处写的", created_at: "t0", updated_at: "t1", revision: "abc" };
+  assert.equal(fromNoteRecord(record).revision, "abc");
+  assert.equal("revision" in fromNoteRecord({ ...record, revision: undefined }), false);
+  assert.deepEqual(patchNoteBody({ body: "改过", expectedRevision: "abc" }), { body: "改过", expected_revision: "abc" });
+  assert.deepEqual(patchNoteBody({ important: true, expectedRevision: "abc" }), { important: true });
+  const failure = noteFailure(409, { error: { message: "note changed", details: { reason: "note_changed", note: record } } });
+  assert.deepEqual([failure.status, failure.current.id, failure.current.body, failure.current.revision], [409, "n1", "别处写的", "abc"]);
+  assert.equal("current" in noteFailure(404, {}), false);
+});
+
 test("笔记的浮卡：能看、改、删；右键记一笔那张开着改，存了换成真的", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "KeyboardEvent"];

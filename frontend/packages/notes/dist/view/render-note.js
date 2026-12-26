@@ -227,9 +227,13 @@ export function drawNote(markdown) {
         holder.append(...draw(child, drawing));
     return holder;
 }
-/** 画进 `host`（原来有什么都换掉）；太宽的行间公式缩到放得下，栏宽变了再量一次。返回：不看了。 */
+/** 画进 `host`（原来有什么都换掉）。返回：不看了。 */
 export function renderNote(host, markdown) {
-    host.replaceChildren(drawNote(markdown));
+    return showDrawn(host, drawNote(markdown));
+}
+/** 把画好的放进 `host`；太宽的行间公式缩到放得下，栏宽变了再量一次。返回：不看了。 */
+export function showDrawn(host, drawn) {
+    host.replaceChildren(drawn);
     const displays = [...host.querySelectorAll('.katex-display')];
     if (!displays.length)
         return () => { };

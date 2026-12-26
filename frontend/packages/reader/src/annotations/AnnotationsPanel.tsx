@@ -149,6 +149,7 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
             onImportant={onImportant}
             onRemove={onRemove}
             bridge={bridge}
+            history={notes.history}
           />
         ) : failed.length ? null : (
           <p className="reader-annotations-empty">{entries.length || filter === "copied" ? "没有对得上的。" : loading ? "正在读…" : "在书页上选一段字，点「高亮」「批注」或「提问」。"}</p>
