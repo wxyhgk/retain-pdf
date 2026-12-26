@@ -771,6 +771,7 @@
         "devtools/tests/translation/test_translation_validation_protocols.py",
         "devtools/tests/translation/test_upstream_resilience.py",
         "devtools/tests/translation/test_usage_ledger.py",
+        "devtools/tests/translation/test_user_instructions.py",
         "devtools/tests/translation/test_zero_translated_failure_cause.py"
       ],
       "runtime_required": false,
@@ -1215,6 +1216,7 @@
         "devtools/tests/translation/test_upstream_resilience.py",
         "devtools/tests/translation/test_upstream_wait_events.py",
         "devtools/tests/translation/test_usage_ledger.py",
+        "devtools/tests/translation/test_user_instructions.py",
         "devtools/tests/translation/test_validation_boundaries.py",
         "devtools/tests/translation/test_zero_translated_failure_cause.py"
       ],
@@ -1362,6 +1364,7 @@
         "devtools/tests/translation/test_translation_tail_retry.py",
         "devtools/tests/translation/test_translation_toc_entries.py",
         "devtools/tests/translation/test_translation_validation_protocols.py",
+        "devtools/tests/translation/test_user_instructions.py",
         "devtools/tests/translation/test_validation_boundaries.py"
       ],
       "runtime_required": true,

@@ -69,11 +69,11 @@ pub(super) fn translate_schema() -> Value {
             "document_id": {"type": "string", "description": "哪本书：书编号。用户正在读的那本不用给"},
             "pages": {"type": "string", "description": "翻哪几页：原文 PDF 的页码，写成 12-15 或 3,8,10-12；整本写 all（用户明说要整本才写）"},
             "instructions": {"type": "string", "maxLength": MAX_INSTRUCTIONS_CHARS,
-                             "description": "用户对译文的要求（语气、详略、保留什么），用自己的话写清楚"},
-            "glossary": {"type": "array", "maxItems": MAX_GLOSSARY_TERMS, "description": "这次要统一的术语",
+                             "description": "用户对译文的要求（语气、详略、要不要括注原文这类），用自己的话写清楚。某个词怎么译、哪些词保留英文不写在这里，写进 glossary"},
+            "glossary": {"type": "array", "maxItems": MAX_GLOSSARY_TERMS, "description": "哪个词要怎么译、哪些词保留英文：一个词一条，比写在 instructions 里准",
                          "items": {"type": "object", "properties": {
                              "source": {"type": "string", "description": "原文"},
-                             "target": {"type": "string", "description": "译法；要保留原文就写原文"},
+                             "target": {"type": "string", "description": "译法；要保留英文就照抄 source"},
                              "note": {"type": "string", "description": "说明，可选"},
                          }, "required": ["source", "target"], "additionalProperties": false}},
             "engine": {"type": "string", "enum": ["legacy", "agent"], "description": "legacy 普通翻译（默认）；agent 精翻：先通读再逐页翻、逐页审校，慢、费用高，用户要才用"},
@@ -127,20 +127,47 @@ fn glossary_entries(args: &Value) -> Result<Vec<Value>, String> {
     if items.len() > MAX_GLOSSARY_TERMS {
         return Err(format!("glossary 太多：最多 {MAX_GLOSSARY_TERMS} 条"));
     }
-    items
-        .iter()
-        .map(|item| {
-            if !item.is_object() {
-                return Err("glossary 里每一条要是 {\"source\": 原文, \"target\": 译法}".to_string());
-            }
-            check_keys(item, &["source", "target", "note"])?;
-            Ok(json!({
-                "source": required_string(item, "source", "术语的原文")?,
-                "target": required_string(item, "target", "术语的译法")?,
-                "note": optional_string(item, "note")?.unwrap_or_default(),
-            }))
-        })
-        .collect()
+    let mut entries = Vec::new();
+    for item in items {
+        if !item.is_object() {
+            return Err("glossary 里每一条要是 {\"source\": 原文, \"target\": 译法}".to_string());
+        }
+        check_keys(item, &["source", "target", "note"])?;
+        let source = required_string(item, "source", "术语的原文")?;
+        let target = required_string(item, "target", "术语的译法")?;
+        let note = optional_string(item, "note")?.unwrap_or_default();
+        let plural = plural_form(&source).filter(|plural| !names_source(items, plural));
+        entries.push(glossary_entry(&source, &target, &note));
+        if let Some(plural) = plural {
+            let target = if target == source { plural.clone() } else { target };
+            entries.push(glossary_entry(&plural, &target, &note));
+        }
+    }
+    Ok(entries)
+}
+
+/// 术语按整词匹配。译法就是原文的标成「保留」：翻译时换成占位，译完原样放回，不靠模型记得；
+/// 全小写的词句首大写也算。有大写的（IT、WHO）照原样比，不然会碰上 it、who。
+fn glossary_entry(source: &str, target: &str, note: &str) -> Value {
+    let mut entry = json!({"source": source, "target": target, "note": note});
+    if source == target {
+        entry["level"] = json!("preserve");
+    }
+    if source.chars().any(|c| c.is_ascii_lowercase()) && !source.chars().any(char::is_uppercase) {
+        entry["match_mode"] = json!("case_insensitive");
+    }
+    entry
+}
+
+/// 英文小写词的复数（只加 s）：用户说 annotator，正文里多半是 annotators，整词匹配碰不上。
+fn plural_form(source: &str) -> Option<String> {
+    let last = source.chars().last()?;
+    let lowercase_word = source.chars().all(|c| c.is_ascii_lowercase() || c == ' ' || c == '-');
+    (lowercase_word && last.is_ascii_lowercase() && last != 's' && source.len() > 2).then(|| format!("{source}s"))
+}
+
+fn names_source(items: &[Value], source: &str) -> bool {
+    items.iter().any(|item| item["source"].as_str().is_some_and(|given| given.trim() == source))
 }
 
 /// 会话的书：桥登记了书编号用它，只登记了任务的按任务找。
@@ -489,7 +516,10 @@ fn submitted(
         lines.push(hold_line(job_id, hold));
     }
     if held.len() < job_ids.len() {
-        lines.push("用 jobs.wait 等它；等一两次还没完就告诉用户在翻、过会儿再问你，不要一直等。翻好后是这本书的一个新译文版本，没翻的页沿用原来的译文。".into());
+        lines.push(format!(
+            "现在就可以告诉用户：在翻了，翻好会出现在书里（一个新译文版本，没翻的页沿用原来的译文）。用户要你等，再 control_invoke jobs.wait，args={{\"job_id\": \"{}\"}}；等一两次还没完就先回答，不要一直等。",
+            job_ids[0]
+        ));
     }
     let summary = if held.is_empty() { format!("交了{pages}") } else { format!("交了{pages}，等用户同意") };
     ControlResultView {
@@ -525,6 +555,9 @@ pub fn control_job_view(deps: &LibraryDeps<'_>, job_id: &str, title: &str) -> (C
         Some(book) => format!("任务 {job_id}（《{book}》）：{status}。"),
         None => format!("任务 {job_id}：{status}。"),
     }];
+    if let Some(submitted) = deps.db.get_job(job_id).ok().and_then(|job| submitted_line(&job)) {
+        lines.push(submitted);
+    }
     lines.extend(detail_lines(&detail));
     let progress = detail.stage_snapshot.as_ref().map(|stage| {
         json!({"stage": stage.stage, "current": stage.progress.current, "total": stage.progress.total, "percent": stage.progress.percent})
@@ -541,6 +574,37 @@ pub fn control_job_view(deps: &LibraryDeps<'_>, job_id: &str, title: &str) -> (C
         ..ControlResultView::new(lines.join("\n"), status, title)
     };
     (view, settled)
+}
+
+/// 交的时候说的页、要求：重交时照着给，不用再问用户。
+fn submitted_line(job: &JobSnapshot) -> Option<String> {
+    if job.workflow == WorkflowKind::Ocr || job.workflow == WorkflowKind::Render {
+        return None;
+    }
+    let pages = chosen_pages(job);
+    let mut line = format!("交的是：翻{}", pages_word(pages.as_deref()));
+    if job.translation_engine() == "agent" {
+        line.push_str("，精翻（engine=agent）");
+    }
+    if let Some(instructions) = job.translation_instructions() {
+        line.push_str(&format!("，要求：{}", take_chars(instructions, 300)));
+    }
+    let terms = job.glossary_inline_entries_for_rerun();
+    if !terms.is_empty() {
+        let shown: Vec<String> = terms.iter().take(20).map(|term| format!("{}→{}", term.source, term.target)).collect();
+        line.push_str(&format!("，指定的词：{}", take_chars(&shown.join("、"), 400)));
+    }
+    line.push('。');
+    Some(line)
+}
+
+/// 停下来的任务怎么再来：有做完的部分就接着跑；识别都没过的没东西可接，照原来的重交。
+fn retry_line(detail: &JobDetailView) -> &'static str {
+    if detail.actions.resume.enabled {
+        "要接着跑用 jobs.resume：做完的部分不重做。先跟用户说原因。"
+    } else {
+        "没有做完的部分可以接着跑（jobs.resume 用不上）：要再来就照原来的页和要求重新 jobs.translate。先跟用户说原因；用户已经叫你再试的，直接交。"
+    }
 }
 
 fn detail_lines(detail: &JobDetailView) -> Vec<String> {
@@ -572,7 +636,7 @@ fn detail_lines(detail: &JobDetailView) -> Vec<String> {
         JobStatusKind::Succeeded if detail.artifacts.pdf_ready => {
             lines.push(format!("译文 PDF 排好了，用户在 RetainPDF 里能看；要文件在终端运行 retainpdf jobs download {}。", detail.job_id));
         }
-        JobStatusKind::Failed | JobStatusKind::Canceled => lines.push("要接着跑用 jobs.resume：做完的部分不重做。先跟用户说原因。".into()),
+        JobStatusKind::Failed | JobStatusKind::Canceled => lines.push(retry_line(detail).into()),
         _ => {}
     }
     lines
@@ -680,17 +744,31 @@ pub fn control_resume_result(
             let mut text = if new_id == job_id { format!("任务 {job_id} 接着跑了。") } else { format!("接着跑了，新任务是 {new_id}。") };
             match &submission.hold {
                 Some(hold) => text.push_str(&format!("\n{}", hold_line(new_id, hold))),
-                None => text.push_str("用 jobs.wait 等它。"),
+                None => text.push_str(&format!("要等就 jobs.wait，args={{\"job_id\": \"{new_id}\"}}。")),
             }
             ControlResultView {
                 value: Some(json!({"job_id": new_id, "held": submission.hold.is_some()})),
                 ..ControlResultView::new(text, "接着跑了", title)
             }
         }
-        Err(error) => job_failed(&error, job_id, &title),
+        Err(error) => match nothing_to_resume(deps, job_id) {
+            Some(text) => ControlResultView::fail("failed", text, &title),
+            None => job_failed(&error, job_id, &title),
+        },
     };
     audit(deps.data_root, caller, "jobs.resume", view.code.unwrap_or("done"));
     view
+}
+
+/// 没有做完的部分可接时说全：原来交的是什么、为什么失败、该重新交；不把内部那句英文原因丢给模型。
+fn nothing_to_resume(deps: &LibraryDeps<'_>, job_id: &str) -> Option<String> {
+    let detail = JobQueries::new(deps.db, deps.data_root).job_detail_view("", job_id).ok()?;
+    let stopped = matches!(detail.status, JobStatusKind::Failed | JobStatusKind::Canceled);
+    if !stopped || detail.actions.resume.enabled {
+        return None;
+    }
+    let submitted = deps.db.get_job(job_id).ok().and_then(|job| submitted_line(&job));
+    Some(submitted.into_iter().chain(detail_lines(&detail)).collect::<Vec<_>>().join("\n"))
 }
 
 fn job_failed(error: &AppError, job_id: &str, title: &str) -> ControlResultView {
