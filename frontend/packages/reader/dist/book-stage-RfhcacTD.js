@@ -2,7 +2,7 @@ var Bi = Object.defineProperty;
 var Zi = (e, t, o) => t in e ? Bi(e, t, { enumerable: !0, configurable: !0, writable: !0, value: o }) : e[t] = o;
 var ot = (e, t, o) => Zi(e, typeof t != "symbol" ? t + "" : t, o);
 import * as v from "three";
-import { H as Hi, I as Ii, J as Oi, K as k0, L as Ki, M as _i } from "./ReaderApp-CRZ_3FRz.js";
+import { H as Hi, I as Ii, J as Oi, K as k0, L as Ki, M as _i } from "./ReaderApp-DGRwzl9r.js";
 import { RoomEnvironment as $i } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry as As } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 const G = (e, t, o) => e < t ? t : e > o ? o : e, Z = (e, t, o) => e + (t - e) * o, tn = (e, t, o) => G((o - e) / (t - e), 0, 1), nt = (e, t, o) => {
@@ -9822,4 +9822,4 @@ for (const e of [tl, Ri, Zl, Lr, sl, Nr]) {
 export {
   ii as BookStage
 };
-//# sourceMappingURL=book-stage-CSy-2Oxw.js.map
+//# sourceMappingURL=book-stage-RfhcacTD.js.map

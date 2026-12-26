@@ -52,4 +52,12 @@ export declare function tocBars(chapters: readonly ReaderTocChapter[], current: 
 }): ReaderTocBar[];
 /** 目录卡的过滤：章名中了列整章；只有节中了，列这一章和中了的节。 */
 export declare function filterToc(chapters: readonly ReaderTocChapter[], query: string): ReaderTocChapter[];
+export type ReaderTocRow = {
+    node: ReaderTocNode; /** 节（缩进一点）。 */
+    section: boolean; /** 正读的那一章。 */
+    open: boolean;
+    current: boolean;
+};
+/** 钉在左边的目录：每章一行，只展开正读的那一章，只到节；读到更深的一条时算在它所在的那一节上。 */
+export declare function tocColumn(chapters: readonly ReaderTocChapter[], page: number): ReaderTocRow[];
 //# sourceMappingURL=reader-toc.d.ts.map

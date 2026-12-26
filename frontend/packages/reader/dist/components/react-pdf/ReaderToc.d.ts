@@ -11,7 +11,7 @@ export declare function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned, 
     onJumpBlock: (itemId: string) => void;
     /** 固定了（卡片顶上的图钉）：卡片一直开着。 */
     pinned?: boolean;
-    /** 固定成实占的一栏（屏够宽时阅读页把它摆进中间工作区最左边）：不画短横线，只画卡片的内容。 */
+    /** 固定成实占的一栏（屏够宽时阅读页把它摆进中间工作区最左边）：画 ReaderTocColumn。 */
     docked?: boolean;
     /** 点图钉；浮着固定时在卡片里按 Esc 是 false。 */
     onPinChange?: (pinned: boolean) => void;

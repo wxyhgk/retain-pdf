@@ -10,6 +10,6 @@ export declare function MarginNotes({ entries, height, width, names }: {
     /** 右边尺子旁边写着重点的名字：让出一条。 */
     names?: boolean;
 }): ReactElement;
-/** 几个扩展给的旁注合成一层；谁都没给就没有这一层。 */
-export declare function marginLayer(contributions: ReaderContributions, single: boolean): ReaderPageLayer[];
+/** 几个扩展给的旁注合成一层；谁都没给就没有这一层。pinned：钉在右边，对照时两栏的都写在译文那一栏外面。 */
+export declare function marginLayer(contributions: ReaderContributions, single: boolean, pinned?: boolean): ReaderPageLayer[];
 //# sourceMappingURL=MarginNotes.d.ts.map

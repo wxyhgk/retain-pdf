@@ -39,6 +39,8 @@ export type ReaderCompareGridProps = {
     assistantSplit?: boolean;
     /** 停着的面板自己定的宽度（px），见 resolveReaderPageWidthBasis。 */
     fixedPanelWidth?: number;
+    /** 钉在两边的目录、旁注一共占多宽：单栏时书页按没钉住时的宽度算，钉上去书页不变小。 */
+    keptWidth?: number;
     liveTranslation?: LiveTranslationState;
     /** 源栏右上角动作（如「译文」叠加开关）；挂在 pane="source" 容器内。 */
     sourcePaneAction?: ReactNode;
@@ -88,7 +90,9 @@ export declare function resolveReaderGridPresentation({ mode, compareMode, showS
  */
 export declare function resolveReaderPageWidthBasis(shellWidth: number, sidePanelSplit: boolean, viewportWidth?: number, 
 /** 右边停的面板自己定了多宽（批注）；0 是分栏线拖出来的那种。 */
-fixedPanelWidth?: number): number;
+fixedPanelWidth?: number, 
+/** 钉在两边的占了多宽：一样按没钉住时的宽度算。 */
+keptWidth?: number): number;
 export declare function liveTranslationPendingCopy(state: LiveTranslationState | undefined): string;
 export declare function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement;
 //# sourceMappingURL=ReaderCompareGrid.d.ts.map

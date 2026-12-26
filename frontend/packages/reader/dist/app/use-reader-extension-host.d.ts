@@ -15,7 +15,7 @@ export type ReaderContributionTable = ReturnType<typeof useReaderContributionTab
 /** 右边只停一个：扩展的浮层刚贴到右边时，关掉停着的面板（Markdown）；面板刚打开时，扩展从 activePanel 看到、自己挪开
  * （提问窗变回浮动，见 use-reader-ask 的 dockTaken）。两头都只看「刚变」的那一下，后来的那个留下。 */
 export declare function useRightDockSlot(reserveRight: number, assistantPanel: unknown, closeAssistant: () => void): void;
-export declare function useReaderExtensionHost(c: ReaderReactController, table: ReaderContributionTable, { translationVersions, bookmarks, regionHover, assistantPanel, closeAssistant, openAssistant, visiblePdfMode, changeWorkspace, jumpToBlockIn, zoomDocuments, editBlock, translatedPane, panelHost, goToPage, }: {
+export declare function useReaderExtensionHost(c: ReaderReactController, table: ReaderContributionTable, { translationVersions, bookmarks, regionHover, assistantPanel, closeAssistant, openAssistant, visiblePdfMode, changeWorkspace, jumpToBlockIn, zoomDocuments, editBlock, translatedPane, panelHost, goToPage, setNotesPinned, }: {
     translationVersions: ReaderTranslationVersions;
     bookmarks: readonly PdfOutlineNode[];
     regionHover: RegionHoverStore;
@@ -31,6 +31,8 @@ export declare function useReaderExtensionHost(c: ReaderReactController, table: 
     panelHost?: HTMLElement | null;
     /** 记足迹的跳页（app/use-jump-journal）；不给就是不记的 c.goToPage。 */
     goToPage?: ReaderApi["goToPage"];
+    /** 旁注钉在右边、取消（hooks/use-side-pins）。 */
+    setNotesPinned: (on: boolean) => void;
 }): {
     readerApi: ReaderApi;
     contributionStore: import("../extensions/registry.js").ReaderContributionStore;
