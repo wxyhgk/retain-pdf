@@ -1,6 +1,6 @@
 """任务目录 → 工作目录：把要排的几页准备好。任务目录只读，一个字节都不写。
 
-- 译文：``translated/page-NNN.json``（一块一条，按 ``block_idx`` 对到归一化文档的 ``order``）；
+- 译文：每页一份，文件名按 ``translated/translation-manifest.json`` 里写的，没有清单就是 ``page-NNN.json``（一块一条，按 ``block_idx`` 对到归一化文档的 ``order``）；
 - 图、表、参考文献、页眉页码只在归一化文档 ``ocr/normalized/document.v1.json`` 里；表格译文在 ``translated/tables.v1.json``；
 - 原文 PDF：``source/*.pdf``。重新渲染的任务自己没有原文和归一化文档，按 ``specs/render.spec.json`` 里写的地址取。
 """
@@ -50,9 +50,16 @@ def find_job_files(job_dir: Path, source_pdf: Path | None = None) -> JobFiles:
     return JobFiles(sources[0], next((path for path in documents if path.is_file()), None), translated)
 
 
+def _page_file(number: int, translated: Path) -> Path:
+    manifest = translated / "translation-manifest.json"
+    pages = json.loads(manifest.read_text(encoding="utf-8")).get("pages") or [] if manifest.is_file() else []
+    name = next((page["path"] for page in pages if page.get("page_index") == number - 1), f"page-{number:03d}.json")
+    return translated / Path(name).name
+
+
 def _page_blocks(number: int, document: dict[str, Any] | None, translated: Path) -> list[dict[str, Any]]:
     """一页的块，按阅读顺序。归一化文档里的每一块都在，译文按块号补上；没有归一化文档就只有翻译过的那些。"""
-    path = translated / f"page-{number:03d}.json"
+    path = _page_file(number, translated)
     items = {int(item["block_idx"]): item for item in json.loads(path.read_text(encoding="utf-8"))} if path.is_file() else {}
     page = next((page for page in (document or {}).get("pages") or [] if page["page_index"] == number - 1), None)
     if page is None and not path.is_file():

@@ -31,6 +31,7 @@ class View:
     page_size: tuple[float, float]
     shown: list[int]
     images: list[dict[str, str]]  # {"mime_type", "data"（base64）}
+    zoom: float = 1.0  # 图上每 pt 几个像素，几张里最小的
 
 
 class Viewer(Protocol):
@@ -156,6 +157,8 @@ class ToolBox:
         text = f"{note}共 {view.page_count} 页，第 1 页 {width:g}×{height:g} pt。"
         if view.shown:
             text += f"图依次是第 {'、'.join(map(str, view.shown))} 页" + ("的这一块。" if box else "。")
+        if view.shown and view.zoom < 1:
+            text += f"图缩小了，每 pt 只有 {view.zoom:.2f} 像素，小字看不清；要细看就用 region 分段看。"
         absent = [page for page in wanted if page not in view.shown]
         if absent and pages is not None:
             text += f"没有第 {'、'.join(map(str, absent))} 页。"

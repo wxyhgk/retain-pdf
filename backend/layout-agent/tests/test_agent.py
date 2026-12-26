@@ -40,6 +40,14 @@ def test_missing_text_is_reported_once_and_the_model_decides(toolbox, blocks) ->
     assert (result.status, result.message, [item.block.id for item in result.missing]) == ("done", "故意不放的", ["p001-b000"])
 
 
+def test_a_page_too_long_to_read_says_so(toolbox, blocks) -> None:
+    source = "#set page(width: 100pt, height: 4000pt)\n" + GOOD
+    model = ScriptedModel([write(source), render(), render(region=[0, 0, 100, 200])], "好了")
+    run(model, toolbox, blocks)
+    _, whole, part = results(model.seen[1])
+    assert "0.40 像素" in whole["content"] and "region" in whole["content"] and "像素" not in part["content"]
+
+
 def test_finishing_with_broken_source_is_told_and_can_be_fixed(toolbox, blocks) -> None:
     model = ScriptedModel([write(GOOD), render()], [write("#broken(")], "好了", [write(GOOD + " Again.")], "这次好了")
     result = run(model, toolbox, blocks)

@@ -206,8 +206,10 @@ class LayoutAgent:
         if not missing:
             return ""
         self._told_missing = True
-        return ("检查了一遍成品 PDF 里的文字（只查文字在不在，不评判排版，也查不了公式和图）。这些块的文字没找到：\n"
-                f"{describe(missing)}\n漏了就补上；本来就不该出现的（比如页眉页码换了写法），说一声就行。这份清单只给这一次。")
+        return ("检查了一遍成品 PDF 里的文字（只查文字在不在，不评判排版，也查不了公式和图；以图片放进去的表格也会列在这里）。"
+                f"这些块的文字没找到：\n{describe(missing)}\n"
+                "真漏了的补上。有意不放的、换了写法的、用图代替的都不算漏，不用为了这份清单改排版。这份清单只给这一次。"
+                "最后的说明讲整份成品，不要只讲这一步。")
 
     def _missing(self, version: Version) -> list[Missing]:
         return missing_blocks(self.blocks, self.toolbox.viewer.text(version.pdf))

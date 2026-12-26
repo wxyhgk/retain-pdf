@@ -171,6 +171,13 @@ def test_the_workspace_describes_the_chosen_pages(job, tmp_path, typst_bin, monk
     assert "@PAGES@" not in (root / "README.md").read_text(encoding="utf-8") and "lib/mitex" in (root / "README.md").read_text(encoding="utf-8")
 
 
+def test_page_files_are_named_by_the_manifest(job, tmp_path, typst_bin) -> None:
+    (job / "translated/page-002.json").rename(job / "translated/page-002-deepseek.json")
+    (job / "translated/translation-manifest.json").write_text(json.dumps({"pages": [{"page_index": 1, "path": "page-002-deepseek.json"}]}))
+    assert main(["--job", str(job), "--pages", "2", "--out", str(tmp_path / "out"), "--prepare-only"]) == 0
+    assert "水流的速度" in (tmp_path / "out/workspace/pages/page-002.json").read_text(encoding="utf-8")
+
+
 def test_the_examples_in_the_readme_compile(job, tmp_path, typst_bin) -> None:
     """说明文件里的例子照抄要能编过。真的 mitex 要本机有（CI 上没有，跳过公式那段）。"""
     from retainpdf_layout_agent import Workspace

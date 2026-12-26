@@ -16,9 +16,12 @@ MAX_ZOOM = 6.0
 MAX_PNG_BYTES = 2_500_000
 
 
+def zoom_for(area: fitz.Rect, *, long_side: int = LONG_SIDE, max_zoom: float = MAX_ZOOM) -> float:
+    return min(long_side / max(area.width, area.height, 1.0), max_zoom)
+
+
 def picture(page: fitz.Page, clip: fitz.Rect | None = None, *, long_side: int = LONG_SIDE, max_zoom: float = MAX_ZOOM) -> tuple[str, bytes]:
-    area = clip or page.rect
-    zoom = min(long_side / max(area.width, area.height, 1.0), max_zoom)
+    zoom = zoom_for(clip or page.rect, long_side=long_side, max_zoom=max_zoom)
     pixmap = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
     data = pixmap.tobytes("png")
     return ("image/png", data) if len(data) <= MAX_PNG_BYTES else ("image/jpeg", pixmap.tobytes("jpeg", jpg_quality=85))
@@ -29,7 +32,7 @@ class PdfViewer:
         try:
             with fitz.open(path) as document:
                 shown = [page for page in pages if 1 <= page <= document.page_count]
-                images = []
+                images, zooms = [], [MAX_ZOOM]
                 for number in shown:
                     page = document[number - 1]
                     clip = None
@@ -38,9 +41,10 @@ class PdfViewer:
                         if clip.is_empty:
                             raise WorkspaceError(f"region 不在第 {number} 页上（{page.rect.width:g}×{page.rect.height:g} pt）。")
                     mime, data = picture(page, clip)
+                    zooms.append(zoom_for(clip or page.rect))
                     images.append({"mime_type": mime, "data": base64.b64encode(data).decode("ascii")})
                 first = document[0].rect
-                return View(document.page_count, (round(first.width, 2), round(first.height, 2)), shown, images)
+                return View(document.page_count, (round(first.width, 2), round(first.height, 2)), shown, images, min(zooms))
         except (RuntimeError, ValueError, IndexError) as error:
             if isinstance(error, WorkspaceError):
                 raise

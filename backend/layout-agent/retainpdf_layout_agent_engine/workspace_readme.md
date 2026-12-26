@@ -19,8 +19,10 @@
 - `id`、`type`（`title`、`heading`、`body`、`formula`、`image`、`table`、`figure_caption`、`footnote`、`header`、`page_number`……，是识别出来的，可能不准）
 - `bbox`：在原页上的框 `[左, 上, 右, 下]`，单位 pt，原点在左上角
 - `source` 原文；`translation` 译文，没有这一项的是没翻（公式、参考文献、图），用原文
-- `group`：有这一项、而且相同的几块，是被分栏或分页切断的同一段
+- `group`：有这一项、而且相同的几块，是被分栏或分页切断的同一段；译文分开存着，前后接上才是完整的句子
 - `figure`：裁好的图。表格的 `source`、`translation` 是 HTML
+
+文字是识别出来的，换行和缩进可能丢了（代码、算法、诗），表格合并的格子也可能没标出来；拿不准就看 `source.pdf`。
 
 文字里的公式是 LaTeX：行内 `$…$`，单独成行的 `$$…$$`。
 
