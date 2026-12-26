@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retainpdf-layout-agent"
+version = "4.2.6"
+description = "RetainPDF layout agent: a small harness (read, write, edit, list, render) in which a model typesets translated pages by writing Typst"
+requires-python = ">=3.11,<3.12"
+# 核心 retainpdf_layout_agent 不依赖第三方库：模型调用、看 PDF 都由调用方传进来，测试钉着。
+dependencies = []
+
+[project.optional-dependencies]
+# 接线 retainpdf_layout_agent_engine：模型请求用提问 agent 的那一层（三种协议），看页图、裁图用 PyMuPDF（版本和流水线一样）。
+engine = [
+  "PyMuPDF==1.26.5",
+  "retainpdf-ask-agent[engine]",
+]
+test = [
+  "pytest==9.0.3",
+]
+
+[tool.uv.sources]
+retainpdf-ask-agent = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+  "retainpdf_layout_agent",
+  "retainpdf_layout_agent.prompts",
+  "retainpdf_layout_agent_engine",
+]
+
+[tool.setuptools.package-data]
+"retainpdf_layout_agent.prompts" = ["*.txt"]
+"retainpdf_layout_agent_engine" = ["*.md"]

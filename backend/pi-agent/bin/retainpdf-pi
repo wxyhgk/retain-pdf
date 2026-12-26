@@ -40,7 +40,7 @@ set -- "$@" \
   --system-prompt "$RETAIN_PI_PROMPTS_DIR/ask_system.txt" \
   --extension "$here/extension/index.ts" \
   --no-builtin-tools \
-  --tools read_pages,search_book,view_page,openui_spec,openui_check,remember,search_memories \
+  --tools read_pages,search_book,view_page,openui_spec,openui_check,remember,search_memories,control_list,control_read,control_invoke,control_write \
   --no-mcp \
   --no-extensions \
   --no-skills \

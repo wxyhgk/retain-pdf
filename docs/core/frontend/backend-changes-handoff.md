@@ -2612,3 +2612,12 @@ PaddleOCR 返回 `max_file_bytes = 104857600`（100MB）和 `limits.chunked_uplo
 - **点词看意思**：`reader/regions` 的块多 `study_words`，`range` 是在这一块译文里的 UTF-16 起止，`zh` 是原来的中文。英文后面不带中文，点了才显示。
 - **送回来**：每点一次送一条 `clicks`（`click_id` 自己生成）；页面真的停下来看过，才把这页的词送 `seen`，一批一批送，失败整批重发。
 - `client_name` 已经在契约两份里加上（`createStudyVersion`、`recordStudyWords`）。登记表里这两条也是 `by(web)` 了；取汇总、取点击明细的两个前端还没用。
+
+## AI 能交「只翻这些页」（2026-12-26，feat/agent-translate-pages）
+
+AI 控制树多了六个任务节点（`jobs.translate`、`jobs.list`、`jobs.show`、`jobs.wait`、`jobs.cancel`、`jobs.resume`），
+说明见 [AI 控制树 · 任务](../../api/16-AI/03-AI控制树.md#任务指哪翻哪)。**前端不用改**：没有新接口、新字段，工具卡片的标题照旧是后端给的
+（「翻译第 12-15 页」「等任务 …」）。
+
+可选：AI 交的任务超了额度会挂着（任务的 `hold` 有值），现在只能在终端里同意。阅读页、任务列表给一个「同意开跑」按钮就调
+`POST /jobs/{job_id}/actions/approve`。

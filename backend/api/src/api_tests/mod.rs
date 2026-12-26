@@ -1,6 +1,7 @@
 mod acp_bridge;
 mod accounts;
 mod ai_control;
+mod ai_control_jobs;
 mod ask_conversations;
 mod ask_sessions;
 mod ask_threads;

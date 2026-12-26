@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -644,3 +645,40 @@ def test_anthropic_requests_also_trust_certifi_roots(monkeypatch) -> None:
     monkeypatch.setattr(agent_flow, "make_http_transport", lambda api_key, **options: seen.update(options) or (lambda body: {}))
     agent_flow._connection_transport(api_key="k", model="claude-haiku-5-5", base_url="https://api.anthropic.com/v1")
     assert seen["ssl_context"] is context
+
+
+def _system(body: dict) -> str:
+    return "".join(part["text"] for part in body["system"])
+
+
+@pytest.mark.parametrize("genre", ["science_paper", "humanities"])
+def test_every_role_sees_the_users_instructions(tmp_path: Path, fake_transport, genre: str) -> None:
+    """要求走 translation.custom_rules_text，和普通翻译同一个字段；以前精翻悄悄丢掉它（2026-12-26 补上）。"""
+    model = fake_transport(FakeModel(genre=genre))
+    execute_translation_request(_request(tmp_path, custom_rules_text="  口语一点，{人名}保留英文  "))
+    assert len(model.bodies) >= 3
+    for body in model.bodies:
+        assert _system(body).count("<user_instructions>\n口语一点，{人名}保留英文\n</user_instructions>") == 1
+
+
+def test_requests_do_not_change_without_instructions(tmp_path: Path, fake_transport) -> None:
+    model = fake_transport(FakeModel())
+    execute_translation_request(_request(tmp_path, custom_rules_text="  "))
+    assert model.bodies and not any("user_instructions" in _system(body) for body in model.bodies)
+    state = json.loads(next((tmp_path / "translated").rglob(agent_flow.STATE_FINGERPRINT)).read_text(encoding="utf-8"))
+    assert "instructions" not in state["model"], "没有要求时指纹照旧，已有任务接着跑"
+
+
+def test_changed_instructions_drop_the_old_progress(tmp_path: Path, fake_transport) -> None:
+    """同一个任务里换要求，外层断点就拦住了；从别的任务带过来的精翻状态也要认要求，不拿按旧要求翻的页接着用。"""
+    fake_transport(FakeModel())
+    execute_translation_request(_request(tmp_path, custom_rules_text="口语一点"))
+    state = tmp_path / "translated" / agent_flow.AGENT_STATE_DIR
+
+    other = tmp_path / "other"
+    other.mkdir()
+    shutil.copytree(state, other / "translated" / agent_flow.AGENT_STATE_DIR)
+    model = fake_transport(FakeModel())
+    execute_translation_request(_request(tmp_path, output_dir=other / "translated", custom_rules_text="正式一点"))
+    assert model.bodies[0]["tools"][0]["name"] == "submit_reading", "从通读重新开始"
+    assert all("正式一点" in _system(body) and "口语一点" not in _system(body) for body in model.bodies)

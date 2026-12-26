@@ -30,7 +30,7 @@
 `backend/relay`（2026-11-27 新建）是按页卖翻译的中转服务，单独部署在海外服务器上，不进桌面安装包，不依赖 rust_api 和其他包；说明见 [`backend/relay/README.md`](../../../backend/relay/README.md)。
 
 Python 的翻译 agent 包 `retainpdf-translation-agent`（`backend/translation-agent`，2026-10-29 新建）：一次翻一整页、逐块校验、
-按重排 agent 的要求改稿，只用标准库；测试系统在 `backend/pipeline/devtools/agent_lab/`。以后的重排 agent 另建 `retainpdf-layout-agent`。
+按重排 agent 的要求改稿，只用标准库；测试系统在 `backend/pipeline/devtools/agent_lab/`。重排 agent 是另一个包 `retainpdf-layout-agent`（见下）。
 任务选 `translation.engine=agent` 时由接线 `retainpdf_translation_agent_engine/agent_flow.py` 调（见 [翻译层说明](../python/translation.md)），运行时镜像也装它。接线 2026-11-20 从翻译包挪进这个包（以前翻译包依赖 agent 包，现在反过来：接线依赖翻译包，装 `retainpdf-translation-agent[engine]`；核心照旧只用标准库）。
 Python 的普通翻译引擎包 `retainpdf-translation-classic`（`backend/translation-classic`，2026-11-20 从翻译包拆出来）：批量逐块翻、修复兜底、
 译前准备、精修、编辑部，目录结构和翻译包一样；依赖翻译包，翻译包经引擎登记表 `workflow/engines.py` 延迟加载它，不 import 它。
@@ -44,6 +44,9 @@ Python 的目录 agent 包 `retainpdf-toc-agent`（`backend/toc-agent`，2026-11
 作为「定好的译文」交给翻译引擎（目录和正文一字不差、这些块不再发请求）。核心 `retainpdf_toc_agent` 只用标准库，接线 `retainpdf_toc_agent_engine`
 接翻译底座的模型调用、从 document.v1 取条目和标题；流水线 `translate/toc_stage.py` 在 `translation.toc=agent` 时把它交给翻译请求，
 底座 `workflow/fixed_translations.py` 在建计划时和领域识别同时跑它。
+Python 的重排 agent 包 `retainpdf-layout-agent`（`backend/layout-agent`，2026-12-26 新建）：给模型一个工作目录和五样通用工具（读、写、改、列文件，
+`render`），由它写 Typst 把译好的几页重新排版。核心 `retainpdf_layout_agent` 只用标准库，接线 `retainpdf_layout_agent_engine` 从任务目录
+准备材料、用 PyMuPDF 看页图、用 `retainpdf_ask_agent_engine` 请求模型。目前只有本地命令，没接进流水线，运行时镜像不装；它不 import 流水线。
 Rust 的底座包 `retainpdf-api-base` 和 Python 的底座包 `retainpdf-base`（`backend/base`，翻译拆包时新建）是两个东西。`retainpdf-api-base`（2026-10-16 新建）是 API 各领域包共用的底座：
 错误类型 `AppError` 和按编号读出任务 `job_loading`，在 `services` 下面一层。
 

@@ -25,6 +25,9 @@
   工具结果是 ``role: tool`` 消息（只能是文字），图片另起一条用户消息。
 - Responses：``response.output_item.done`` 里的 ``function_call``；结果是 ``function_call_output``，图片另起一条用户消息。
   带回时不带条目的 ``id``、不带推理条目（``store: false`` 时服务商那边查不到）。
+
+重排 agent（``backend/layout-agent``，2026-12-26）也用这一层，为它加了三样，提问用不到、行为不变：工具来回之后可以再接用户消息；
+``make_stream_fn(max_output_tokens=…)`` 改一次回答的长度上限；HTTP 出错的异常带 ``status_code``（调用方据此决定要不要重试）。
 """
 from __future__ import annotations
 
@@ -66,7 +69,9 @@ def _http_error(response: requests.Response) -> RuntimeError:
         detail = (error.get("message") if isinstance(error, dict) else error) or payload
     except ValueError:
         detail = response.text
-    return RuntimeError(f"模型服务返回 HTTP {response.status_code}：{str(detail)[:ERROR_BODY_CHARS]}")
+    error = RuntimeError(f"模型服务返回 HTTP {response.status_code}：{str(detail)[:ERROR_BODY_CHARS]}")
+    error.status_code = response.status_code  # type: ignore[attr-defined]
+    return error
 
 
 def _sse_events(response: requests.Response, cancel: threading.Event) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -168,7 +173,16 @@ def _anthropic_tool_turns(suffix: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     {"type": "tool_use", "id": call["id"], "name": call["name"], "input": _arguments(call)}
                     for call in message.get("tool_calls") or []
                 ]
-            turns.append({"role": "assistant", "content": blocks})
+            if blocks:
+                turns.append({"role": "assistant", "content": blocks})
+        elif message.get("role") == "user":
+            # 工具来回之后接着说的话：上一条已经是用户消息（工具结果）就并进去，Messages API 要求两边交替
+            content = model_wire.anthropic_message_content(message.get("content"))
+            blocks = content if isinstance(content, list) else [{"type": "text", "text": content}]
+            if turns and turns[-1]["role"] == "user":
+                turns[-1]["content"].extend(blocks)
+            else:
+                turns.append({"role": "user", "content": blocks})
         elif message.get("role") == "tool":
             content: list[dict[str, Any]] = [{"type": "text", "text": str(message.get("content") or "（空）")}]
             content += [{"type": "image", "source": {"type": "base64", "media_type": image.get("mime_type") or "image/jpeg", "data": image.get("data") or ""}}
@@ -196,7 +210,8 @@ def _mark_last_message(body: dict[str, Any]) -> None:
         last["content"] = blocks
 
 
-def _anthropic(messages, cancel, *, model, base_url, api_key, candidates, tools=None, tool_choice=None) -> Iterator[Event]:
+def _anthropic(messages, cancel, *, model, base_url, api_key, candidates, tools=None, tool_choice=None,
+               max_output_tokens=None) -> Iterator[Event]:
     url = model_wire.anthropic_messages_url(base_url or ANTHROPIC_DEFAULT_BASE_URL)
     headers = model_wire.anthropic_headers(api_key)
     candidates = _with_summarized_thinking(candidates)
@@ -205,6 +220,8 @@ def _anthropic(messages, cancel, *, model, base_url, api_key, candidates, tools=
     for index, fields in enumerate(candidates):
         body = model_wire.anthropic_body(model=model, messages=prefix, temperature=None, response_format=None, thinking_fields=fields)
         _effort_max_tokens(body, fields)
+        if max_output_tokens:
+            body["max_tokens"] = int(max_output_tokens)
         body["stream"] = True
         _mark_history_cache(body)
         if tools:
@@ -348,7 +365,8 @@ def _post_first_accepted(url: str, headers: dict[str, str], bodies: list[dict[st
     return response
 
 
-def _openai_chat(messages, cancel, *, model, base_url, api_key, candidates, tools=None, tool_choice=None) -> Iterator[Event]:
+def _openai_chat(messages, cancel, *, model, base_url, api_key, candidates, tools=None, tool_choice=None,
+                 max_output_tokens=None) -> Iterator[Event]:
     base_url = base_url or DEFAULT_BASE_URL
     url = chat_completions_url(base_url)
     headers = build_headers(api_key, base_url)
@@ -356,6 +374,8 @@ def _openai_chat(messages, cancel, *, model, base_url, api_key, candidates, tool
     if tools:
         base["tools"] = _openai_tool_specs(tools)
         base["tool_choice"] = tool_choice or "auto"
+    if max_output_tokens:
+        base["max_tokens"] = int(max_output_tokens)
     response = _post_first_accepted(url, headers, [{**base, **fields} for fields in candidates])
     if response.status_code >= 400:
         raise _http_error(response)
@@ -417,6 +437,9 @@ def _responses_tool_turns(suffix: list[dict[str, Any]]) -> list[dict[str, Any]]:
             images.extend(message.get("images") or [])
             continue
         flush()
+        if message.get("role") == "user":
+            items.append({"role": "user", "content": model_wire.responses_message_content(message.get("content"))})
+            continue
         if message.get("content"):
             items.append({"role": "assistant", "content": message["content"]})
         for call in message.get("tool_calls") or []:
@@ -426,7 +449,8 @@ def _responses_tool_turns(suffix: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return items
 
 
-def _openai_responses(messages, cancel, *, model, base_url, api_key, candidates, tools=None, tool_choice=None) -> Iterator[Event]:
+def _openai_responses(messages, cancel, *, model, base_url, api_key, candidates, tools=None, tool_choice=None,
+                      max_output_tokens=None) -> Iterator[Event]:
     base_url = base_url or DEFAULT_BASE_URL
     url = model_wire.responses_url(base_url)
     headers = build_headers(api_key, base_url)
@@ -438,6 +462,8 @@ def _openai_responses(messages, cancel, *, model, base_url, api_key, candidates,
         body["stream"] = True
         if isinstance(body.get("reasoning"), dict) and body["reasoning"].get("effort") not in (None, "none"):
             body["reasoning"]["summary"] = "auto"
+        if max_output_tokens:
+            body["max_output_tokens"] = int(max_output_tokens)
         if tools:
             body["input"] += _responses_tool_turns(suffix)
             # strict 默认是真，要所有参数都必填；我们的参数有可选的
@@ -566,13 +592,15 @@ def thinking_options(*, model: str, base_url: str, protocol: str = "", thinking:
 
 
 def make_stream_fn(*, model: str, base_url: str, api_key: str, protocol: str = "", thinking: str = "", remembered: str = "",
-                   menu: Any = _DEFAULT_MENU):
+                   menu: Any = _DEFAULT_MENU, max_output_tokens: int | None = None):
     """按连接配置给核心一个 ``stream_fn(messages, cancel, *, tools=None, tool_choice=None, thinking_level=None)``。
 
     ``thinking_level`` 是会话里用 ``session/set_config_option`` 改过的档位（``thinking_options`` 报的值之一）：给了就按档位表发那一档的字段；
     没给按握手的思考深度发（和翻译同一套换法，``auto`` 对没实测过的模型什么都不加）；``remembered``（上次选的，``thinking_options`` 报成了当前档）
     还在档位表里就发那一档；档位表是问接口问到的或我们维护的表里的（``menu.source`` 不是 code），没改过也按报的当前档发那一档的字段
-    （报的和发的一致；代码里的规则照旧按设置换字段，和翻译一样）。"""
+    （报的和发的一致；代码里的规则照旧按设置换字段，和翻译一样）。
+
+    ``max_output_tokens`` 给了就是一次回答的长度上限（Anthropic 连思考一起算）；不给照旧（提问不给）。"""
     profile = _profile(model=model, base_url=base_url, protocol=protocol, thinking=thinking)
     wire_base_url = _wire_base_url(profile.protocol, base_url)
     if menu is _DEFAULT_MENU:
@@ -583,7 +611,7 @@ def make_stream_fn(*, model: str, base_url: str, api_key: str, protocol: str = "
         initial = menu.candidates(menu.level_for(profile.thinking))
     else:
         initial = model_wire.setting_thinking_candidates(protocol=profile.protocol, model=model, base_url=wire_base_url, thinking=profile.thinking)
-    options = {"model": model, "base_url": base_url, "api_key": api_key}
+    options = {"model": model, "base_url": base_url, "api_key": api_key, "max_output_tokens": max_output_tokens}
     if profile.protocol == model_wire.PROTOCOL_ANTHROPIC:
         target = _anthropic
     elif profile.protocol == model_wire.PROTOCOL_OPENAI_RESPONSES:

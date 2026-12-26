@@ -28,7 +28,7 @@
 - [iPhone / iPad 客户端（2026-12 起）](./ios-client/README.md)
 - [用户使用说明书（2026-11 起）](./user-guide/README.md)
 - [译文版本（2026-11 起）](./translation-versions/README.md)
-- [排版 agent（2026-11，整页暂缓；表格排版 agent 写了方案）](./layout-agent/README.md)
+- [排版 agent（2026-12-26 用户定：自己的 harness、简单工具，新包 `backend/layout-agent`）](./layout-agent/README.md)
 - [模型用量与花费（2026-11 起）](./model-usage/README.md)
 - [按页卖翻译的订阅（2026-11 起，未开工）](./translation-subscription/README.md)
 - [导出水印（2026-11）](./export-watermark/README.md)

@@ -13,6 +13,23 @@ fn non_empty(value: &str) -> Option<&str> {
     (!value.is_empty()).then_some(value)
 }
 
+/// 一个任务翻译用的连接（[`JobRecord::translation_connection`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TranslationConnection<'a> {
+    /// 走「RetainPDF 订阅」：地址、模型、凭证由建任务时开的单定。
+    Subscription,
+    /// 用户自己的 key（凭据库里的编号）。
+    OwnKey {
+        credential_ref: &'a str,
+        model: &'a str,
+        base_url: &'a str,
+        api_protocol: &'a str,
+        thinking: &'a str,
+        workers: i64,
+        batch_size: i64,
+    },
+}
+
 impl JobRecord {
     /// 提交时请求的 workflow。一般和 `workflow` 相同；预扣页数等要按请求算的地方用这个。
     pub fn requested_workflow(&self) -> &WorkflowKind {
@@ -140,6 +157,27 @@ impl JobRecord {
     /// 翻译用的凭据编号（没有是 `None`）。
     pub fn translation_credential_ref(&self) -> Option<&str> {
         non_empty(&self.request_payload.translation.credential_ref)
+    }
+
+    /// 这个任务翻译用的连接，给「照上次的设置再交一个」用（AI 指哪翻哪，2026-12-26）：只有凭据编号，没有密钥。
+    /// 走 Rust 模型执行器的、没有凭据编号的（老任务、只识别的）是 `None`。
+    pub fn translation_connection(&self) -> Option<TranslationConnection<'_>> {
+        let translation = &self.request_payload.translation;
+        if translation.subscription {
+            return Some(TranslationConnection::Subscription);
+        }
+        if self.uses_model_executor() {
+            return None;
+        }
+        Some(TranslationConnection::OwnKey {
+            credential_ref: non_empty(&translation.credential_ref)?,
+            model: non_empty(&translation.model)?,
+            base_url: non_empty(&translation.base_url)?,
+            api_protocol: &translation.api_protocol,
+            thinking: &translation.thinking,
+            workers: translation.workers,
+            batch_size: translation.batch_size,
+        })
     }
 
     /// 这个任务引用的全部凭据编号：翻译、审校、OCR，去掉空的。

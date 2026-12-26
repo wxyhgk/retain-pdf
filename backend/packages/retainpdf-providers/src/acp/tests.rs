@@ -500,7 +500,7 @@ fn retainpdf_pi_handshake_is_gated_and_launches_pi_acp_through_the_wrapper() {
     let settings: serde_json::Value = serde_json::from_slice(&std::fs::read(agent_dir.join("settings.json")).unwrap()).unwrap();
     assert_eq!(
         settings["defaultTools"],
-        serde_json::json!(["read_pages", "search_book", "view_page", "openui_spec", "openui_check", "remember", "search_memories"])
+        serde_json::json!(["read_pages", "search_book", "view_page", "openui_spec", "openui_check", "remember", "search_memories", "control_list", "control_read", "control_invoke", "control_write"])
     );
     assert_eq!(settings["cacheWarming"], "off");
     assert_eq!(settings["defaultProjectTrust"], "never");
