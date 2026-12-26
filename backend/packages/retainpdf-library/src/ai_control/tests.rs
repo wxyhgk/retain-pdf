@@ -71,11 +71,11 @@ fn list_shows_what_this_session_can_use() {
     let root = control_list_view(&caller(true), &ControlPathInput { path: None, document_id: None });
     assert!(!root.is_error);
     let dirs: Vec<&str> = root.value.as_ref().unwrap().as_array().unwrap().iter().map(|entry| entry["path"].as_str().unwrap()).collect();
-    assert_eq!(dirs, ["/book", "/library", "/memories", "/settings"]);
+    assert_eq!(dirs, ["/book", "/jobs", "/library", "/memories", "/settings"]);
     // 没有书的会话看不到 /book
     let bookless = control_list_view(&caller(false), &ControlPathInput { path: Some("/".into()), document_id: None });
     let dirs: Vec<&str> = bookless.value.as_ref().unwrap().as_array().unwrap().iter().map(|entry| entry["path"].as_str().unwrap()).collect();
-    assert_eq!(dirs, ["/library", "/memories", "/settings"]);
+    assert_eq!(dirs, ["/jobs", "/library", "/memories", "/settings"]);
     assert_eq!(control_list_view(&caller(false), &ControlPathInput { path: Some("/book".into()), document_id: None }).code, Some("unavailable"));
 
     let book = control_list_view(&caller(true), &ControlPathInput { path: Some("/book".into()), document_id: None });
@@ -239,6 +239,7 @@ fn invoke(deps: &LibraryDeps<'_>, caller: &ControlCaller, id: &str, args: Value)
     match control_invoke_view(deps, caller, &ControlInvokeInput { id: id.into(), args, turn: None }) {
         ControlInvoke::Done(view) => view,
         ControlInvoke::Confirm(request) => panic!("unexpected confirm {request:?}"),
+        ControlInvoke::Job(call) => panic!("unexpected job call {call:?}"),
     }
 }
 

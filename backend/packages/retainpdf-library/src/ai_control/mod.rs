@@ -15,6 +15,7 @@
 //!   靠 agent 自己调工具前的许可（用户定）。书库节点（[`library`]）两种都有。
 
 mod book;
+mod jobs;
 mod library;
 mod memories;
 
@@ -28,6 +29,8 @@ use serde_json::{json, Value};
 
 use crate::LibraryDeps;
 use book::{Book, BookText, MAX_READ_PAGES, MAX_SEARCH_LIMIT};
+
+pub use jobs::{control_cancel_result, control_job_view, control_resume_result, control_translate, ControlJobCall, ControlTranslateRequest};
 
 /// 节点的版本（声明改了就加一；`list` 报出来）。
 const VERSION: u32 = 1;
@@ -416,6 +419,74 @@ scope=all 时也查以前对话的摘要（副对话的结论、压缩了的旧�
         schema: Some(library::add_note_schema),
         shortcut: None,
     },
+    // 任务（2026-12-26，指哪翻哪）：按 AI 的页数额度记账，超了挂着等用户同意；不给同意、删除。
+    Node {
+        path: "/jobs/translate",
+        kind: Kind::Action,
+        op: "jobs.translate",
+        access: Access::Write,
+        book: BookUse::No,
+        confirm: false,
+        description: "翻译一本书里指到的那些页（几页、一章、整本），用户在 RetainPDF 里能看到。会花用户的钱：只在用户要你翻的时候用，只交用户指到的页。\
+只改一两段的译文不用它，用 book.revise_translation",
+        schema: Some(jobs::translate_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/jobs/list",
+        kind: Kind::Action,
+        op: "jobs.list",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "列翻译、识别任务（新的在前）：编号、书名、状态",
+        schema: Some(jobs::list_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/jobs/show",
+        kind: Kind::Action,
+        op: "jobs.show",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "看一个任务：状态、做到哪了、为什么失败",
+        schema: Some(jobs::job_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/jobs/wait",
+        kind: Kind::Action,
+        op: "jobs.wait",
+        access: Access::Read,
+        book: BookUse::No,
+        confirm: false,
+        description: "等一个任务做完，最多等一分钟，到时候还没完就回现在的进度（再调一次接着等）",
+        schema: Some(jobs::wait_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/jobs/cancel",
+        kind: Kind::Action,
+        op: "jobs.cancel",
+        access: Access::Write,
+        book: BookUse::No,
+        confirm: false,
+        description: "取消排队或在跑的任务。只在用户要你停的时候用",
+        schema: Some(jobs::job_schema),
+        shortcut: None,
+    },
+    Node {
+        path: "/jobs/resume",
+        kind: Kind::Action,
+        op: "jobs.resume",
+        access: Access::Write,
+        book: BookUse::No,
+        confirm: false,
+        description: "失败或取消的任务接着跑，做完的部分不重做。会接着花用户的钱，先跟用户说",
+        schema: Some(jobs::job_schema),
+        shortcut: None,
+    },
 ];
 
 // 返回给调用方的 -----------------------------------------------------------------------
@@ -544,11 +615,12 @@ pub struct ControlInvokeInput {
     pub turn: Option<ControlTurnInput>,
 }
 
-/// `invoke` 的两种结果：做完了，或要先问用户（改译文）。
+/// `invoke` 的几种结果：做完了；要先问用户（改译文）；要路由层接着做（任务，2026-12-26）。
 #[derive(Debug)]
 pub enum ControlInvoke {
     Done(ControlResultView),
     Confirm(ControlReviseRequest),
+    Job(ControlJobCall),
 }
 
 /// 等用户确认的一次改译文。
@@ -677,7 +749,8 @@ pub fn control_tools_view(unbound: bool) -> ControlToolsView {
     let list_description = if unbound {
         "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）\
 还是动作（用 control_invoke 按操作 ID 调，带参数说明）。书库：list_books 找书拿 document_id；读一本书用 read_pages、search_book、view_page，\
-都带 document_id，整本书的问题（评价、总结、讲讲这篇）先 control_read /book/overview（带 document_id）看页数和目录。"
+都带 document_id，整本书的问题（评价、总结、讲讲这篇）先 control_read /book/overview（带 document_id）看页数和目录。\
+翻译几页、一章：control_invoke jobs.translate 交，jobs.wait 等。"
     } else {
         "看 RetainPDF 能做什么：列控制树里一个目录下的节点（不给 path 就是根 /）。每个节点写着是状态（用 control_read 读）\
 还是动作（用 control_invoke 按操作 ID 调，带参数说明）。读书不用先列：读页用 read_pages、搜书用 search_book、看页图用 view_page，\
@@ -979,6 +1052,16 @@ fn invoke_title(node: Option<&Node>, args: &Value) -> String {
         Some("library.update_book") => format!("改书 {}", text("document_id")),
         Some("library.list_notes") => format!("看书 {} 的笔记", text("document_id")),
         Some("library.add_note") => format!("给第 {} 页加笔记", args.get("page").map(json_word).unwrap_or_else(|| "?".into())),
+        Some("jobs.translate") => match text("pages").trim() {
+            "" => "交翻译".into(),
+            pages if pages.eq_ignore_ascii_case("all") => "翻译整本".into(),
+            pages => format!("翻译第 {} 页", book::take_chars(pages, 40)),
+        },
+        Some("jobs.list") => "看有哪些任务".into(),
+        Some("jobs.show") => format!("看任务 {}", text("job_id")),
+        Some("jobs.wait") => format!("等任务 {}", text("job_id")),
+        Some("jobs.cancel") => format!("取消任务 {}", text("job_id")),
+        Some("jobs.resume") => format!("接着跑任务 {}", text("job_id")),
         Some(op) => op.to_string(),
         None => "调用".into(),
     }
@@ -1048,6 +1131,12 @@ pub fn control_invoke_view(deps: &LibraryDeps<'_>, caller: &ControlCaller, input
         }
         "memories.search" => ControlResultView::from_book(memories::search(deps, caller, &args).text, title.clone()),
         "book.revise_translation" => return revise_request(deps, caller, &args, title),
+        "jobs.translate" => return jobs::translate(deps, caller, &args, &title),
+        "jobs.wait" => return jobs::wait(&args, &title),
+        "jobs.cancel" => return jobs::cancel(deps, caller, &args, &title),
+        "jobs.resume" => return jobs::resume(deps, caller, &args, &title),
+        "jobs.list" => jobs::list(deps, &args, &title),
+        "jobs.show" => jobs::show(deps, &args, &title),
         "library.list_books" => library::list_books(deps, &args, &title),
         "library.get_book" => library::get_book(deps, &args, &title),
         "library.search" => library::search(deps, &args, &title),

@@ -6,6 +6,7 @@ description = "书库：书、书架、合集、全文检索、合并阅读"
 
 [dependencies]
 retainpdf-api-base = { path = "../retainpdf-api-base" }
+retainpdf-config = { path = "../retainpdf-config" }
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
 retainpdf-files = { path = "../retainpdf-files" }

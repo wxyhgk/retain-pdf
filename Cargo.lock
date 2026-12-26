@@ -1803,6 +1803,7 @@ dependencies = [
  "fastrand",
  "lopdf",
  "retainpdf-api-base",
+ "retainpdf-config",
  "retainpdf-core",
  "retainpdf-data",
  "retainpdf-files",
