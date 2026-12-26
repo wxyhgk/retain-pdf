@@ -299,6 +299,16 @@ async fn a_finished_translation_gets_a_study_version_that_follows_it() {
     let created = step(&state).expect("a study version");
     assert_eq!((created.base_version_id.as_str(), sources(&state, &created)), (first.as_str(), vec!["job-book".to_string()]));
     assert_eq!(state.db.get_job(&created.job_ids[0]).unwrap().study_options().unwrap().level, "cet6");
+    // 两处任务列表都认得出哪个是学习版（前端不为它弹「做好了」），别的任务没有这个键
+    let app = build_app(state.clone());
+    for uri in ["/api/v1/jobs".to_string(), format!("/api/v1/documents/{document_id}/jobs")] {
+        let listed = ok(&app, "GET", &uri, Value::Null).await;
+        let study = |id: &str| {
+            let items = listed["items"].as_array().unwrap();
+            items.iter().find(|item| item["job_id"] == id).unwrap().get("study").cloned()
+        };
+        assert_eq!((study(&created.job_ids[0]), study("job-book")), (Some(json!(true)), None), "{uri}");
+    }
     // 正在做、做完了，都不再来一次；用户在读什么也没变
     assert!(step(&state).is_none());
     finish(&state, &created.job_ids[0]);

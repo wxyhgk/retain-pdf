@@ -807,6 +807,10 @@ pub struct JobListItemView {
     /// AI 交的、超了额度挂着等用户同意（2026-12-02）；没挂着整个键不出现。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold: Option<crate::views::JobHoldView>,
+    /// 做学习版的任务（请求里有 `render.study`，2026-12-26）：翻完自动建的和手动点的都算，
+    /// 完成提示据此跳过。不是的话整个键不出现。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub study: bool,
 }
 
 /// 列表里那份**精简**失败信息。
