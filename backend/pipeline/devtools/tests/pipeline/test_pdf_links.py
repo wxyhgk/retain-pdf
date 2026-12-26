@@ -1,7 +1,6 @@
 """去外链：会离开这份 PDF 的动作都去掉，页内跳转、文字、画面不动。"""
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -112,10 +111,10 @@ def test_links_written_in_typst(tmp_path: Path) -> None:
     source.write_text('#link("https://evil.example/a")[网址] #link("mailto:evil@example.com")[信] #link(<there>)[跳到第二页]\n'
                       "#outline()\n#pagebreak()\n= 第二页 <there>\n", encoding="utf-8")
     subprocess.run([resolve_typst_bin(), "compile", str(source), str(tmp_path / "in.pdf")], check=True)
-    shutil.copyfile(tmp_path / "in.pdf", tmp_path / "copy.pdf")
     assert strip_external_links(tmp_path / "in.pdf", tmp_path / "out.pdf") == 2
     assert b"evil" not in _raw(tmp_path / "out.pdf")
-    with fitz.open(tmp_path / "out.pdf") as document:
+    with fitz.open(tmp_path / "in.pdf") as before, fitz.open(tmp_path / "out.pdf") as document:
         links = document[0].get_links()
         assert len(links) >= 2 and all(link["page"] == 1 for link in links)
-        assert "网址" in document[0].get_text()
+        # 和去之前比，不写死字：有的中文字体抽出来的字不全
+        assert document[0].get_text().strip() and [p.get_text() for p in document] == [p.get_text() for p in before]
