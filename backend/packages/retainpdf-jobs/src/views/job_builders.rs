@@ -221,6 +221,7 @@ pub fn job_to_list_item(
             // 夹具：这里不构造失败。真实填充在 presentation/listing.rs 与 helpers.rs。
         failure: None,
         hold: None,
+        study: job.study_options().is_some(),
         source_artifact_job_id: Some(job.request_payload.source.artifact_job_id.trim().to_string())
             .filter(|value| !value.is_empty()),
     }
