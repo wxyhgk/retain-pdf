@@ -3,7 +3,7 @@ import type { AskAgent } from "../contract.js";
 import type { ModelOption } from "../ui/utils/model-selection.js";
 import { type AskHeaderMenuItem } from "./head-menu.js";
 export { shortAgentName } from "./agent-row.js";
-export type AskWindowMode = "float" | "dock" | "full";
+export type AskWindowMode = "dock" | "full";
 /** agent 列表换成 ModelSelector 的选项（没装的灰着）；留给宿主自己摆选择器用。 */
 export declare function agentOptions(agents: readonly AskAgent[]): ModelOption[];
 export type AskHeaderProps = {

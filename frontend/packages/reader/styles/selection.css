@@ -2,7 +2,7 @@
  * - 选区自己画：每行一条齐整的色带（.reader-selection-band），浅冷色（用户：把黄色换成浅冷色）；浏览器的那层在文字层里透明（react-pdf.css）。
  *   画在书页区里一层，不接鼠标；超出书页区的裁掉。
  * - 对照时按下在哪一栏（根节点 data-select-pane），另一栏的文字层这一下不让选，拖过栏缝不串过去。
- * - 松手后选区上面一条浮条：复制 · 收藏 · 提问，纸色小胶囊，和书页区上别的浮着的一个样子。 */
+ * - 松手后选区上面一条浮条：复制 · 高亮 · 批注 · 提问，纸色小胶囊，和书页区上别的浮着的一个样子。 */
 
 .reader-selection-paint {
   position: absolute;
@@ -112,13 +112,6 @@
   background: none;
   color: var(--aside-ink);
   font-weight: 650;
-}
-
-/* 手机上放不下六个带图标的：只写字（2026-12-25 加了考考我、白板以后）。 */
-@media (max-width: 480px) {
-  .reader-selection-action > svg {
-    display: none;
-  }
 }
 
 @media print {

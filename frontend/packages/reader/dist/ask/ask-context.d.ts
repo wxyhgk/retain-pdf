@@ -15,8 +15,8 @@ export declare function anchorPreamble(anchor: ReaderAskAnchor, jobId: string, b
 export declare function pageContext(page: number, pane: "source" | "translated", jobId: string, bookTitle?: string): AskContext;
 /** 同一问另外带的几处（「再加一段」）：一段字，认结构化出处的 agent 也照带（_meta 只放得下第一处）。 */
 export declare function extraPreamble(extras: readonly ReaderAskAnchor[]): string;
-/** selection 给了就放进这一问的 _meta.retainpdf.selection（自带 agent 认结构化出处，追加消息也存它）。extras 是另外带的几处。 */
-export declare function toAskContext(anchor: ReaderAskAnchor, jobId: string, bookTitle?: string, selection?: AskSelectionInput, extras?: readonly ReaderAskAnchor[]): AskContext;
+/** selection 给了就放进这一问的 _meta.retainpdf.selection（自带 agent 认结构化出处，追加消息也存它）。extras 是另外带的几处；key 是写在页边的那一处的记号（use-ask-place.ts）。 */
+export declare function toAskContext(anchor: ReaderAskAnchor, jobId: string, bookTitle?: string, selection?: AskSelectionInput, extras?: readonly ReaderAskAnchor[], key?: string): AskContext;
 /**
  * 阅读页的端口 → 提问窗的端口：开会话时绑上这本书的任务号（自带 agent 拿它读书）和对话编号（自带 agent 自己取前文）。
  * 本机 agent 不认对话：新会话第一问前面带上下文接口拼好的前文（conversationPreamble）。
@@ -25,4 +25,8 @@ export declare function bindAskPort(port: ReaderAskPort, jobId: string, conversa
     id: string;
     documentId: string;
 } | null): AskPort;
+/** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
+export declare function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean;
+/** 「换成这段 / 再加一段」那一行写的：第几页、选了多少字（没选字写那一块）。 */
+export declare function offerLabel(anchor: ReaderAskAnchor): string;
 //# sourceMappingURL=ask-context.d.ts.map

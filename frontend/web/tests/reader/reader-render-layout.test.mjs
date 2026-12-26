@@ -132,7 +132,7 @@ test("HTML 页上选字（2026-11-28 用户：「继续做下面的两个」）�
   const shared = read("src/pdf/page-selection.ts");
   assert.match(shared, /export const SELECTABLE_LAYER = "\.textLayer, \.reader-layout-page, \.reader-html-page";/);
   // 复制、浮条、提问取出处都走同一份。
-  assert.match(read("src/components/react-pdf/ReaderSelectionLayer.tsx"), /const text = selectionCleanText\(selection\);/);
+  assert.match(read("src/components/react-pdf/selection-copy.ts"), /const text = selectionCleanText\(selection\);/);
   assert.match(read("src/ask/anchor.ts"), /const text = selectionCleanText\(selection\)\.slice\(0, SELECTION_LIMIT\);/);
   // 照版面画的那页，底下被盖住的 pdf.js 文字层不让选。
   assert.match(read("styles/selection.css"), /\[data-reader-page\]:has\(> \.reader-layout-page\) \.textLayer \{[^}]*user-select: none;[^}]*pointer-events: none;/);

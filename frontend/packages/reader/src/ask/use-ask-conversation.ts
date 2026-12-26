@@ -40,7 +40,7 @@ function errorReason(error: unknown): string {
   return `${value?.reason || value?.details?.reason || value?.payload?.error?.details?.reason || (error instanceof Error ? error.message : "")}`;
 }
 
-export function useAskConversation({ port, book, onAppended }: { port: ReaderAskPort | null; book: AskBook; onAppended?: (records: AskConversationMessageRecord[]) => void }) {
+export function useAskConversation({ port, book, onAppended }: { port: ReaderAskPort | null; book: AskBook; onAppended?: (records: AskConversationMessageRecord[], turn: AskTurnRecord) => void }) {
   const conversations = port?.conversations ?? null;
   const memories = port?.memories ?? null;
   const [visible, setVisible] = useState(false);
@@ -187,7 +187,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     setView((state) => (state.conversation?.conversation_id === conversation.conversation_id
       ? { ...state, conversation: result.conversation, records: [...state.records, ...result.messages] }
       : state));
-    onAppended?.(result.messages);
+    onAppended?.(result.messages, turn);
     // 压完了：本机 agent 的会话里还攒着压缩前的整段来回，下一问换新会话、只带压缩后的前文（2026-12-02 长对话）。
     if (result.compaction_due && conversation.kind === "main") {
       void conversations.compact(conversation.conversation_id).then(() => setCompacted((count) => count + 1), () => {});

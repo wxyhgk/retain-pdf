@@ -18,7 +18,7 @@ export type AskConversationView = {
 export declare function useAskConversation({ port, book, onAppended }: {
     port: ReaderAskPort | null;
     book: AskBook;
-    onAppended?: (records: AskConversationMessageRecord[]) => void;
+    onAppended?: (records: AskConversationMessageRecord[], turn: AskTurnRecord) => void;
 }): {
     visible: boolean;
     view: AskConversationView;

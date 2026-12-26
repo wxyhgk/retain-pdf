@@ -62,7 +62,7 @@ function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }):
   const jump = useAnnotationJump();
 
   const entries = useMemo(
-    () => rulerEntries(annotations, contributions.flatMap(({ contribution }) => contribution.margin ?? []).filter(({ kind }) => kind === "ask"), (body) => noteTitle(body, 80)),
+    () => rulerEntries(annotations, contributions.flatMap(({ contribution }) => contribution.margin ?? []).filter(({ kind, fresh }) => kind === "ask" && !fresh), (body) => noteTitle(body, 80)),
     [annotations, contributions],
   );
   const [view, setView] = useState<View | null>(null);

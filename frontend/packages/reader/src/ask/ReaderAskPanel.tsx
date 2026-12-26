@@ -1,8 +1,8 @@
-/** 阅读页的提问窗：把主对话（use-ask-conversation）、下一问的出处、任务号、跳页、KaTeX 地址接到 @retainpdf/ask 的 AskWindow 上。
+/** 阅读页的提问：写在页边、放在右边都是它（place，use-ask-place.ts）。把主对话（use-ask-conversation）、下一问的出处、任务号、跳页、KaTeX 地址接到 @retainpdf/ask 的 AskWindow 上。
  * 单独一块，第一次提问才加载。以前按书存的问答（只读）也用它看。 */
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import AskWindow, { AskSpinner } from "@retainpdf/ask/window";
-import type { AskAnswerAction, AskAttachTool, AskCitations, AskContextOffer, AskMessageContext } from "@retainpdf/ask";
+import type { AskAnswerAction, AskAttachTool, AskCitations, AskContextOffer, AskHostStarter, AskMessageContext } from "@retainpdf/ask";
 import { ITEM_ICON, SettingsIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
@@ -10,10 +10,10 @@ import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contra
 import { resolveKatexStylesheetUrl } from "../external.js";
 import { bindAskPort, pageContext, toAskContext } from "./ask-context.js";
 import { anchorSelection, contextBlock, contextSelection, selectionAnchor, suggestedTranslation, type AskBook } from "./conversation-messages.js";
-import { READER_DOCK_INSETS } from "../app/shell-metrics.js";
 import { ReaderAskConversationMenu } from "./ReaderAskConversationMenu.js";
 import { ReaderMemoryPanel } from "./ReaderMemoryPanel.js";
 import type { useAskConversation } from "./use-ask-conversation.js";
+import type { AskPlace } from "./use-ask-place.js";
 
 type AskState = ReturnType<typeof useAskConversation>;
 
@@ -37,10 +37,12 @@ export type ReaderAskPanelProps = {
   attachRequest?: { id: number; files: readonly File[] } | null;
   /** 窗口摆法变了（贴右边时宽多少）：阅读页给书页让出右边。 */
   onLayout?: (layout: { mode: string; width: number }) => void;
-  /** 阅读页右边停着面板（Markdown）：刚停上时贴右边的提问窗变回浮动。 */
-  dockTaken?: boolean;
-  /** 阅读页右边停靠栏里放面板的元素：贴右边时提问窗画进去。 */
+  /** 阅读页右边停靠栏里放面板的元素：放在右边时画进去。 */
   dockHost?: HTMLElement | null;
+  /** 画在页边还是右边、问的是哪一处。 */
+  place: AskPlace;
+  /** 多给的常问（考考我）。 */
+  starters?: readonly AskHostStarter[];
   /** 回答底下另外加的动作（「存成笔记」）。 */
   extraAnswerActions?: readonly AskAnswerAction[];
   /** 回答里的出处（2026-11-30）：查、点了跳过去、浮卡缩略图。 */
@@ -54,6 +56,8 @@ export type ReaderAskPanelProps = {
   /** 以前按书存的一次提问（只读看）；给了就不画主对话。 */
   legacy?: { anchor: ReaderAskAnchor; messages: readonly ReaderAskMessage[]; onClose: () => void; onDelete?: () => void } | null;
 };
+
+const NO_EXTRAS: AskState["extras"] = [];
 
 function SideBar({ ask }: { ask: AskState }): ReactElement | null {
   const side = ask.view.conversation;
@@ -70,13 +74,16 @@ function SideBar({ ask }: { ask: AskState }): ReactElement | null {
   );
 }
 
-export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null, contextOffer = null, focusMessage = null, extraAnswerActions, citations }: ReaderAskPanelProps): ReactElement {
+export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockHost, place, starters, onEditBlock, canEditBlock, attachTools, attachRequest, reading = null, contextOffer = null, focusMessage = null, extraAnswerActions, citations }: ReaderAskPanelProps): ReactElement {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const conversation = ask.view.conversation;
   const bound = legacy ? null : conversation ? { id: conversation.conversation_id, documentId: book.documentId } : null;
   const askPort = useMemo(() => bindAskPort(port, jobId, bound), [port, jobId, bound?.id, bound?.documentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pending = legacy ? null : ask.pending;
-  const extras = ask.extras;
+  // 写在页边时一直带着那一处，接着问也是问它。
+  const { live, mark, margin } = place;
+  const beside = margin ? live : null;
+  const pending = legacy ? null : margin ? live?.anchor ?? null : ask.pending;
+  const extras = margin ? NO_EXTRAS : ask.extras;
   // 没选字时带现在读的这一页（2026-11-29）；点 × 这一页就不带了，翻到别的页再带。
   const [droppedPage, setDroppedPage] = useState(0);
   useEffect(() => {
@@ -84,9 +91,9 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
   }, [reading?.page]); // eslint-disable-line react-hooks/exhaustive-deps
   const readingPage = !legacy && reading && reading.page !== droppedPage ? reading : null;
   const context = useMemo(() => (pending
-    ? toAskContext(pending, jobId, bookTitle, anchorSelection(pending, book), extras)
+    ? toAskContext(pending, jobId, bookTitle, anchorSelection(pending, book), extras, beside ? mark ?? undefined : undefined)
     : readingPage ? pageContext(readingPage.page, readingPage.pane, jobId, bookTitle) : null
-  ), [pending, jobId, bookTitle, book, extras, readingPage?.page, readingPage?.pane]); // eslint-disable-line react-hooks/exhaustive-deps
+  ), [pending, jobId, bookTitle, book, extras, beside?.serial, readingPage?.page, readingPage?.pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const showContext = onShowSelection
     ? (target: AskMessageContext) => {
       // 读回来的是出处本身，这次刚问的是发问时的 _meta（11-27 以前这种点了不跳）。
@@ -125,8 +132,6 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
         pageCount={pageCount}
         katexStylesheetUrl={katex}
         onLayout={onLayout}
-        dockTaken={dockTaken}
-        dockInsets={READER_DOCK_INSETS}
         dockHost={dockHost}
       />
     );
@@ -140,12 +145,15 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       key={ask.view.key}
       port={askPort}
       context={context}
-      onContextUsed={() => { if (pending) ask.setPending(null); }}
+      onContextUsed={(used) => {
+        if (used.key) place.onAsked(used);
+        else if (pending) ask.setPending(null);
+      }}
       onContextClear={() => {
         if (pending) ask.setPending(null);
         else if (readingPage) setDroppedPage(readingPage.page);
       }}
-      onClose={ask.close}
+      onClose={margin ? place.collapse : place.closeDock}
       readOnly={archived}
       title={<ReaderAskConversationMenu ask={ask} canList={Boolean(port.conversations?.archived)} />}
       onNewConversation={main && ask.persistent ? ask.archiveMain : undefined}
@@ -178,9 +186,10 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       pageCount={pageCount}
       katexStylesheetUrl={katex}
       onLayout={onLayout}
-      dockTaken={dockTaken}
-        dockInsets={READER_DOCK_INSETS}
-        dockHost={dockHost}
+      dockHost={dockHost}
+      margin={margin}
+      onProgress={place.setProgress}
+      starters={starters}
       answerAction={extraAnswerActions?.length ? [...(answerAction ? [answerAction] : []), ...extraAnswerActions] : answerAction}
       attachTools={attachTools}
       attachRequest={attachRequest}

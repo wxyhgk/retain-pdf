@@ -216,7 +216,12 @@ export type AskContext = {
   meta?: Record<string, unknown>;
   /** 另外几处出处（一段字）：认结构化出处的 agent 也照带（_meta 只放得下一处）。 */
   extra?: string;
+  /** 宿主自己认的记号，跟着这一问回到 onTurn 里（阅读页：页边正在问的那一处）；不发给 agent。 */
+  key?: string;
 };
+
+/** 宿主多给的一个常问：点了不发问，做宿主自己的事（阅读页「考考我」）。 */
+export type AskHostStarter = { key: string; label: string; title?: string; run: () => void };
 
 /** 输入框上面问一句：已经带着出处时，宿主那边又选了一处（书页上新选的字），换成它还是再加上它。 */
 export type AskContextOffer = {

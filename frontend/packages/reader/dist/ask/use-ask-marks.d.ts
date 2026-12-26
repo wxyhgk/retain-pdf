@@ -25,7 +25,7 @@ export declare function useAskMarks({ port, documentId, resetKey, pointOf }: {
     pointOf: AskPointOf;
 }): {
     marks: AskMark[];
-    addRecords: (records: readonly AskConversationMessageRecord[]) => void;
+    addRecords: (records: readonly AskConversationMessageRecord[], point?: ReaderAskAnchor["point"]) => void;
     removeMark: (key: number) => void;
 };
 //# sourceMappingURL=use-ask-marks.d.ts.map

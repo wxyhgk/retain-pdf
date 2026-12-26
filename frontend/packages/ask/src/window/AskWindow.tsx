@@ -1,6 +1,7 @@
 /** 提问窗（@retainpdf/ask/window；宿主懒加载这一块）。
  *
- * - 窗口：react-rnd。三种摆法：浮动（标题栏拖动、边角调大小）、贴右边（占满右侧，左边框拖宽窄）、放大；双击标题栏放大 / 还原。
+ * - 两种摆法（2026-12-26 起没有浮窗）：宿主右边的一栏（左边框拖宽窄）、放大；双击标题栏放大 / 还原。
+ * - 宿主给了 margin 就写在页边：同一个对话、同一个会话，只画眼前这几问（margin-thread.tsx）；展开到右边时正在写的回答不断。
  *   Esc / ✕ 关。标题栏见 AskHeader.tsx（对话、「···」、窗口摆法）；谁来答（agent、模型、思考）在输入框那颗按钮（AskModelPicker.tsx）。
  * - 一直延续的对话（2026-11-26 主对话）：输入框上面是下一问带的出处、问题上面是问的哪儿、「深挖」、「已记住（撤销）」，见 conversation.tsx；
  *   每答完一轮交给宿主追加（use-turns.ts）。回答里选字，下一问引用那段（answer-quote.tsx）。
@@ -10,14 +11,13 @@
  * - 回答和工具调用里的页码能点（page-citations.ts、AskPageLink.tsx），点了交给宿主跳页。
  * 宿主给什么、能改什么：见包的 README.md。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { createPortal } from "react-dom";
-import { Rnd } from "react-rnd";
 import { FullIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { AssistantRuntimeProvider, makeAssistantDataUI, useLocalRuntime } from "@assistant-ui/react";
 
-import type { AskAgent, AskAnswerAction, AskAttachTool, AskConfigOption, AskContext, AskContextOffer, AskMemoryNotice, AskMessage, AskMessageContext, AskPort, AskTurnRecord } from "../contract.js";
+import type { AskAgent, AskConfigOption, AskMessageContext } from "../contract.js";
 import { toInitialMessages } from "../acp/messages.js";
 import { PermissionStore, createAcpChatAdapter } from "../acp/adapter.js";
 import { Thread } from "../ui/elements/thread.aui.js";
@@ -40,15 +40,16 @@ import { SwitchNote, useSwitchNote } from "./switch-note.js";
 import { useFocusMessage } from "./focus-message.js";
 import { AskQuestionIndex } from "./question-index.js";
 import { useKatexStylesheet } from "./katex-link.js";
-import type { AskHeaderMenuItem } from "./head-menu.js";
-import type { AskWindowMode } from "./AskHeader.js";
+import type { AskWindowProps } from "./window-props.js";
 import { AskPageContext, type AskPageJump } from "./AskPageLink.js";
-import { AskCitationContext, useCitationHost, type AskCitations } from "./AskCitation.js";
+import { AskCitationContext, useCitationHost } from "./AskCitation.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort, type AskConfigState } from "./AskModelPicker.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
 import { saveWindowMemory } from "./window-memory.js";
-import { useWindowLayout, type AskDockInsets } from "./use-window-layout.js";
+import { MarginThread, useMarginStart } from "./margin-thread.js";
+import { useProgress } from "./use-progress.js";
+import { useWindowLayout } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
 import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfter, QuestionContextTag, type AskConversationUi } from "./conversation.js";
@@ -73,83 +74,11 @@ const PlanDataUI = makeAssistantDataUI({ name: "plan", render: PlanBlock });
 const SubagentDataUI = makeAssistantDataUI({ name: "subagent", render: SubagentBlock });
 
 // 测试和别处照旧从这里取。
+export type { AskWindowProps } from "./window-props.js";
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, ASK_SLOW_HINT_MS } from "./blocks.js";
 
-export type AskWindowProps = {
-  port: AskPort;
-  /**
-   * 下一问带的出处（输入框上面的小标签、发给 agent 的那段字和 _meta）；没有是 null。
-   * 发问那一刻读；发出去以后交 onContextUsed，宿主清掉（不然下一问还带）。
-   */
-  context: AskContext | null;
-  onContextUsed?: (context: AskContext) => void;
-  /** 小标签上的 ×：这一问不带出处。不给就没有 ×。 */
-  onContextClear?: () => void;
-  onClose: () => void;
-  /** 标题栏左边（主对话 / 副对话的面包屑）。 */
-  title?: ReactNode;
-  /** 标题栏右边多放的按钮（旧写法；不常用的放 headerMenu）。 */
-  headerActions?: ReactNode;
-  /** 标题栏「···」里的项（不常用的：阅读页的记忆）。 */
-  headerMenu?: readonly AskHeaderMenuItem[];
-  /** 对话下面、输入框外面多放的一条（副对话的「结束」）。 */
-  footer?: ReactNode;
-  /** 点问题上面的小标签：回到问的那一处。 */
-  onShowContext?: (context: AskMessageContext) => void;
-  /** 之前的问答（宿主存的），接着显示。 */
-  initialMessages?: readonly AskMessage[];
-  /** 「看更早的」：宿主再取一页、换掉 initialMessages 重开窗口。没有更早的给 null。 */
-  earlier?: { loading: boolean; load: () => void } | null;
-  /** 每答完一轮：这一轮交出去追加（问题、回答、出处、记下的记忆）。 */
-  onTurn?: (turn: AskTurnRecord) => void;
-  /** 每答完一轮：整段问答交出去存（按书存问答记录的老用法）。sessionId 是答这一轮的 ACP 会话。 */
-  onTurnDone?: (messages: AskMessage[], agentId: string, sessionId?: string) => void;
-  /** 「深挖」：从这条回答开副对话。不给就没有这个按钮。 */
-  onFork?: (message: { id?: string; text: string }) => void;
-  /** 结论卡片上的「看副对话」。 */
-  onOpenSide?: (sideId: string) => void;
-  /** 「已记住」的撤销。不给就不能撤销。 */
-  onForgetMemory?: (memoryId: string) => Promise<void>;
-  /** 改了一条已经发过的问 / 重新回答（窗口里的编号）：宿主先作废它和之后的，返回那一问原来的出处。不给就照旧只在窗口里分叉。 */
-  onRewrite?: (questionId: string) => Promise<AskContext | null | void>;
-  /** 宿主事后查到的「已记住」（按 onTurn 交出的 answerId）：agent 不在工具卡片 _meta 里报记忆时用。 */
-  memories?: ReadonlyMap<string, readonly AskMemoryNotice[]>;
-  /** 只能看（以前按书存的问答）：没有输入框。 */
-  readOnly?: boolean;
-  /** 删掉这次提问。不给就没有删除按钮。 */
-  onDelete?: () => void;
-  /** 回答里的页码点了跳到那一页。不给页码就不能点。 */
-  onJumpToPage?: (page: number) => void;
-  /** 回答里的出处 [[段号#句号]]：查、点了跳过去、浮卡里的缩略图（2026-11-30）。不给就只画号。 */
-  citations?: AskCitations;
-  /** 一共几页（越界的数字不当页码）；0 是不知道。 */
-  pageCount?: number;
-  /** KaTeX 样式表的地址（宿主自己托管字体）；不给就不插，公式靠宿主页面已有的样式。 */
-  katexStylesheetUrl?: string;
-  /** 已经带着出处时宿主那边又选了一处（书页上新选的字）：输入框上面问换成它还是再加上它。 */
-  contextOffer?: AskContextOffer | null;
-  focusMessage?: { id: string; serial: number } | null; // 滚到这条、闪一下（宿主的「?」点进来），serial 变了再滚
-  renewSession?: number; // 变了：下一问换新会话、只带压缩后的前文（主对话压缩过了，2026-12-02 长对话）
-  /** 输入框那一行宿主加的「带上……」按钮（阅读页：带上这一页的截图）。 */
-  attachTools?: readonly AskAttachTool[];
-  /** 宿主从外面塞进来的附件（框选截图）：id 变了就加进输入框。 */
-  attachRequest?: { id: number; files: readonly File[] } | null;
-  /** 回答底下宿主加的动作（阅读页：「改这段译文」），只出在问题带着出处、宿主认这处的回答下面。 */
-  answerAction?: AskAnswerAction | readonly AskAnswerAction[]; // 回答底下宿主加的动作（「改这段译文」「存成笔记」……）
-  /** 窗口摆法变了（贴右边时宽多少）：宿主据此给书页让出右边（不盖字）。 */
-  onLayout?: (layout: { mode: AskWindowMode; width: number }) => void;
-  /** 宿主右边停了别的东西（阅读页的 Markdown 面板）：变成 true 的那一下，贴右边的窗口变回浮动。 */
-  dockTaken?: boolean;
-  /** 贴右边时上下让出宿主的栏（阅读页：顶栏、底栏的高）；不给是上 60、下 0。宿主给了 dockHost 时用不着。 */
-  dockInsets?: AskDockInsets;
-  /** 宿主的停靠栏（阅读页 .reader-dock 里那一格）：贴右边时窗口画进去，是页面的一栏而不是浮窗；不给就照旧浮在右边。 */
-  dockHost?: HTMLElement | null;
-  /** 输入框那一排最右边的「开个新对话」（2026-12-04 从阅读页标题栏菜单挪下来）：宿主收起现在这段、换个新的。不给就没有。 */
-  onNewConversation?: () => Promise<void> | void;
-};
-
 export default function AskWindow(props: AskWindowProps): ReactElement {
-  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost, onNewConversation } = props;
+  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockHost, onNewConversation, margin = null, starters } = props;
   useKatexStylesheet(katexStylesheetUrl);
   // agent 列表、默认挑哪个、代装（use-agents.ts）。
   const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
@@ -201,10 +130,13 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const runtime = useLocalRuntime(chat.adapter as never, { initialMessages: initial as never, adapters: { attachments } });
   // 每答完一轮交给宿主（use-turns.ts）。
   const currentAgent = useCallback(() => live.current.agentId, []);
+  useProgress(runtime.thread as never, props.onProgress);
+  const marginFocused = useRef(0);
+  const marginFrom = useMarginStart(runtime.thread as never, margin?.serial ?? null, initial.length);
   useTurns({ thread: runtime.thread as never, agentId: currentAgent, run: chat.lastRun, sessionId: chat.sessionId, onTurn, onTurnDone });
   // 回答里选字 → 下一问引用这段（answer-quote.tsx）。
   const threadRoot = useRef<HTMLDivElement | null>(null);
-  const answerQuote = useAnswerQuote(threadRoot, !readOnly);
+  const answerQuote = useAnswerQuote(threadRoot, !readOnly && !margin);
   const quoteNow = useRef(answerQuote.quote);
   quoteNow.current = answerQuote.quote;
   const answerSelection = useCallback(() => quoteNow.current, []);
@@ -221,7 +153,8 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
     answerAction,
     answerSelection,
     offer: contextOffer,
-  }), [context, onContextClear, asked, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, answerAction, answerSelection, contextOffer]);
+    starters,
+  }), [context, onContextClear, asked, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, answerAction, answerSelection, contextOffer, starters]);
   const agentName = () => agents?.find((agent) => agent.id === live.current.agentId)?.name || "";
   // 替用户发一句：常问、互动块里的 @ToAssistant、「让它修」。
   // 替用户发一句。输入框里有附件（截图）时走输入框发，图跟着这一问一起发（2026-11-29：截了图点「图里是什么」）。
@@ -258,9 +191,11 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const pages = useMemo<AskPageJump | null>(() => (onJumpToPage ? { pageCount, jump: onJumpToPage } : null), [onJumpToPage, pageCount]);
   const citationHost = useCitationHost(citations);
 
+  /** 写在页边、那一页这会儿没画出来：没有东西可收。 */
+  const away = Boolean(margin && !margin.host);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || away) return;
       // 开着弹层（用量、更多设置）或「谁来答」弹窗时 Esc 只关它，不关窗。
       if (document.querySelector("[data-radix-popper-content-wrapper], .ask-answerer-dialog")) return;
       const typing = (event.target as HTMLElement | null)?.closest?.("textarea, input, select");
@@ -270,13 +205,13 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, away]);
 
-  // 摆法（浮动 / 贴右边 / 放大）和记住它（use-window-layout.ts）。
-  const layout = useWindowLayout(onLayout, dockTaken, dockInsets);
-  const { mode, rect } = layout;
+  // 右边一栏多宽、放大（use-window-layout.ts）。
+  const layout = useWindowLayout(onLayout);
+  const { mode } = layout;
   // 太宽的公式、表格：缩一点放得下就缩，再宽就横着滚、给一个「放大看」（wide-blocks.ts）。
-  const wideBlocks = useWideBlocks(threadRoot);
+  const wideBlocks = useWideBlocks(threadRoot, margin ? margin.host : mode);
   useFocusMessage(threadRoot, props.focusMessage);
   const switchNote = useSwitchNote();
   const chooseAgent = useCallback((id: string) => {
@@ -296,77 +231,74 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const tint = (effort ? { "--ask-effort-color": effort.color } : {}) as CSSProperties;
   const hosted = mode === "dock" && Boolean(dockHost);
 
-  const panel = (
-      <section className="ask-panel" role="dialog" aria-label="提问" data-mode={mode} data-hosted={hosted ? "true" : undefined} data-readonly={readOnly ? "1" : undefined} data-effort={effort?.on ? "on" : "off"} style={tint}>
-        <AskHeader
-          title={title}
-          actions={<><AskQuestionIndex thread={runtime.thread} root={threadRoot} contexts={asked} earlier={earlier} />{headerActions}</>}
-          menu={headerMenu}
-          mode={mode}
-          onMode={layout.changeMode}
-          onDelete={onDelete}
-          onClose={onClose}
-        />
-        <AskPageContext.Provider value={pages}><AskCitationContext.Provider value={citationHost}>
-          {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
-          {installing ? <InstallNote installing={installing} onRetry={() => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent) void install(agent); }} /> : null}
-          {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
-          <AskConversationContext.Provider value={conversationUi}>
-          <PermissionContext.Provider value={permissions}>
-            <AskSendContext.Provider value={send}>
-            <AskPhaseContext.Provider value={chat.phase}>
-            <AskConfigContext.Provider value={configState}>
-            <AskAgentsContext.Provider value={agentsUi}>
-            <AttachToolsContext.Provider value={attachUi}>
-            <NewConversationContext.Provider value={readOnly ? null : onNewConversation ?? null}>
-            <AnswerQuoteProvider value={answerQuote.ui}>
-            <AssistantRuntimeProvider runtime={runtime}>
-              <PlanDataUI />
-              <SubagentDataUI />
-              <div className="ask-thread" ref={threadRoot}>
-                {wideBlocks && mode !== "full" ? (
-                  <Button className="ask-wide-open" title="有公式或表格太宽，要横着滚：放大窗口看" onClick={() => layout.changeMode("full")}>
-                    <FullIcon {...SMALL_ICON} aria-hidden /> 放大看
-                  </Button>
-                ) : null}
-                <Thread components={threadComponents} autoFocus />
-              </div>
-            </AssistantRuntimeProvider>
-            </AnswerQuoteProvider>
-            </NewConversationContext.Provider>
-            </AttachToolsContext.Provider>
-            </AskAgentsContext.Provider>
-            </AskConfigContext.Provider>
-            </AskPhaseContext.Provider>
-            </AskSendContext.Provider>
-          </PermissionContext.Provider>
-          </AskConversationContext.Provider>
-          <SwitchNote note={switchNote.note} carried={runtime.thread.getState().messages.length > 0} />
-          {footer}
-        </AskCitationContext.Provider></AskPageContext.Provider>
-      </section>
+  const notes = (
+    <>
+      {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
+      {installing ? <InstallNote installing={installing} onRetry={() => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent) void install(agent); }} /> : null}
+      {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
+    </>
   );
-
-  // 贴右边、宿主给了停靠栏：画进去，是页面的一栏。
-  if (hosted && dockHost) {
-    return createPortal(<HostedDock width={rect.width} onResize={layout.resizeDock}>{panel}</HostedDock>, dockHost);
-  }
+  const panel = () => (
+    <section className="ask-panel" role="dialog" aria-label="提问" data-mode={mode} data-hosted={hosted ? "true" : undefined} data-readonly={readOnly ? "1" : undefined} data-effort={effort?.on ? "on" : "off"} style={tint}>
+      <AskHeader
+        title={title}
+        actions={<><AskQuestionIndex thread={runtime.thread} root={threadRoot} contexts={asked} earlier={earlier} />{headerActions}</>}
+        menu={headerMenu}
+        mode={mode}
+        onMode={layout.changeMode}
+        onDelete={onDelete}
+        onClose={onClose}
+      />
+      {notes}
+      <div className="ask-thread" ref={threadRoot}>
+        {wideBlocks && mode !== "full" ? (
+          <Button className="ask-wide-open" title="有公式或表格太宽，要横着滚：放大窗口看" onClick={() => layout.changeMode("full")}>
+            <FullIcon {...SMALL_ICON} aria-hidden /> 放大看
+          </Button>
+        ) : null}
+        <Thread components={threadComponents} autoFocus />
+      </div>
+      <SwitchNote note={switchNote.note} carried={runtime.thread.getState().messages.length > 0} />
+      {footer}
+    </section>
+  );
+  // 写在页边、贴右边、放大：画在哪儿不一样，下面这一套（会话、runtime）一直挂着不动，换地方时正在写的回答不会断。
+  const place = () => {
+    if (margin) {
+      return margin.host ? createPortal(
+        <MarginThread ref={threadRoot} from={marginFrom} serial={margin.serial} focused={marginFocused} onExpand={margin.onExpand}>{notes}{footer}</MarginThread>,
+        margin.host,
+      ) : null;
+    }
+    // 宿主给了停靠栏：画进去，是页面的一栏。
+    if (hosted && dockHost) return createPortal(<HostedDock width={layout.width} onResize={layout.resizeDock}>{panel()}</HostedDock>, dockHost);
+    return <div className={`ask-window ask-window--${mode}`} style={mode === "dock" ? { width: layout.width } : undefined}>{panel()}</div>;
+  };
   return (
-    <Rnd
-      className={`ask-window ask-window--${mode}`}
-      position={{ x: rect.x, y: rect.y }}
-      size={{ width: rect.width, height: rect.height }}
-      minWidth={320}
-      minHeight={280}
-      bounds="window"
-      dragHandleClassName="ask-head"
-      cancel=".ask-head button, .ask-head select, .ask-head summary, .ask-head .ui-select, .ask-head-menu-body"
-      disableDragging={mode !== "float"}
-      enableResizing={mode === "full" ? false : mode === "dock" ? { left: true } : true}
-      onDragStop={layout.onDragStop}
-      onResizeStop={layout.onResizeStop}
-    >
-      {panel}
-    </Rnd>
+    <AskPageContext.Provider value={pages}><AskCitationContext.Provider value={citationHost}>
+      <AskConversationContext.Provider value={conversationUi}>
+      <PermissionContext.Provider value={permissions}>
+        <AskSendContext.Provider value={send}>
+        <AskPhaseContext.Provider value={chat.phase}>
+        <AskConfigContext.Provider value={configState}>
+        <AskAgentsContext.Provider value={agentsUi}>
+        <AttachToolsContext.Provider value={attachUi}>
+        <NewConversationContext.Provider value={readOnly ? null : onNewConversation ?? null}>
+        <AnswerQuoteProvider value={answerQuote.ui}>
+        <AssistantRuntimeProvider runtime={runtime}>
+          <PlanDataUI />
+          <SubagentDataUI />
+          {place()}
+        </AssistantRuntimeProvider>
+        </AnswerQuoteProvider>
+        </NewConversationContext.Provider>
+        </AttachToolsContext.Provider>
+        </AskAgentsContext.Provider>
+        </AskConfigContext.Provider>
+        </AskPhaseContext.Provider>
+        </AskSendContext.Provider>
+      </PermissionContext.Provider>
+      </AskConversationContext.Provider>
+    </AskCitationContext.Provider></AskPageContext.Provider>
   );
 }

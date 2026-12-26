@@ -13,6 +13,7 @@ export type {
   AskContext,
   AskContextOffer,
   AskHandlers,
+  AskHostStarter,
   AskMemoryNotice,
   AskMessage,
   AskMessageContext,

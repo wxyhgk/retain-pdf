@@ -1,5 +1,5 @@
 /* @retainpdf/ask 的提问窗（src/window/）。宿主按 layer(pages) 引入这一份；Tailwind 那部分见 styles/tailwind.css。
- * 颜色只用皮肤变量；窗口用 react-rnd 定位（它写 transform 和宽高），这里只管里面。
+ * 颜色只用皮肤变量。写在书页边上的那种画法在 margin.css。
  *
  * 2026-11-27 起按组件拆成 ask/ 下几份（以前一整份 1475 行，加功能往末尾追加同一个选择器、靠先后顺序互相覆盖）。
  * 每个组件的类名只写在自己那一份里（web/tests/architecture/ask-package-boundary.test.mjs 守着）；
@@ -13,3 +13,4 @@
 @import "./ask/questions.css";
 @import "./ask/usage.css";
 @import "./ask/citations.css";
+@import "./ask/margin.css";

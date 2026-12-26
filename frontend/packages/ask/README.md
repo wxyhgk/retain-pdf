@@ -34,9 +34,11 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
   onJumpToPage={(page) => goTo(page)}  // 回答里的页码点了
   pageCount={481}                   // 越界的数字不当页码
   katexStylesheetUrl={url}          // KaTeX 样式（宿主托管字体）
-  onLayout={({ mode, width }) => …}  // 摆法变了（浮动 / 贴右边 / 放大）：宿主据此给页面让出右边
-  dockTaken={…}                      // 宿主右边停了别的：变成 true 的那一下，贴右边的窗口变回浮动（记住的摆法不改）
-  dockInsets={{ top, bottom }}       // 贴右边时上下让出宿主的栏（阅读页：顶栏 54、底栏 36）；不给是上 60、下 0
+  onLayout={({ mode, width }) => …}  // 摆法变了（右边一栏 / 放大）：宿主据此给页面让出右边
+  dockHost={element}                 // 宿主的停靠栏：画进去，是页面的一栏；不给就贴着窗口右边
+  margin={{ host, serial, onExpand }}  // 写在页边（见下）；null 是照旧画成一栏
+  onProgress={(progress) => …}       // 在答没在答、最后问的是哪句、写了一半的字（收起来以后宿主画那一条用）
+  starters={[{ key, label, run }]}   // 宿主多给的常问（阅读页「考考我」）
   answerAction={action}             // AskAnswerAction：回答底下宿主加的一个动作（阅读页「改这段译文」）
   attachTools={[tool]}              // AskAttachTool[]：输入框那一行「带上……」（阅读页「带上这一页」的截图）
   attachRequest={{ id, files }}     // 宿主从外面塞进来的附件（框选截图），id 变了就加
@@ -54,8 +56,11 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
 - **`AskMessage`** 是存的格式（`role`、`text`、`thought`、`usage`，2026-11-26 加 `id`、`context`、`marks`）。字段只增不改。
 - **引用回复**：在回答上选字，输入框上面出「引用回答」，发问时写成「> …」放在问题前面，问题气泡里开头的引用画成引用框（`src/window/answer-quote.tsx`）。
   照搬的 Thread 为它加了 `prepareSend`、`UserText` 两个插槽。
+- **写在页边**（2026-12-26，`src/window/margin-thread.tsx`）：给了 `margin` 就不画窗口，只把 `serial` 换了以后问的几句画进 `margin.host`：
+  问的加粗、回答、一条线当输入框。`host` 是 `null` 时什么都不画，会话和正在写的回答照旧；`margin` 变回 `null` 就画成右边一栏，同一段对话接着写。
+  思考、用过的工具、换模型不在这里，点「展开到右边」（`onExpand`，宿主去掉 `margin`）。`AskContext.key` 是宿主自己的记号，原样交回，用来认是哪一处问的。
 - **2026-11-27 加的**（[方案](../../../docs/ops/planning/reader-ask/20261127-提问窗七处改进.md)）：
-  - 窗口的摆法、浮动位置大小、贴右边的宽度、上次用的 agent 记在本机（`window-memory.ts`，`use-window-layout.ts`）；放大不记。
+  - 右边那一栏的宽度、上次用的 agent 记在本机（`window-memory.ts`，`use-window-layout.ts`）；放大不记。浮动窗口 2026-12-26 去掉了。
   - 带着出处、输入框空着时，出处下面一排常问（`PendingStarters`）；空白对话带着出处时不再在下面重复。
   - `AskContext.extra`：另外几处出处（一段字），认结构化出处的 agent 也照带（`_meta` 只放第一处）。
   - 回答里太宽的独立公式、表格：1.5 倍以内缩到放得下（`style.zoom`），再宽横着滚、对话区出「放大看」（`wide-blocks.ts`）。
@@ -74,11 +79,11 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
 | `src/openui/` | 回答里的互动块：```` ```openui-lang ```` 代码块用 OpenUI 的渲染器画成能动手的界面（`OpenUIBlock.tsx`，单独一块懒加载）；组件库去掉了 `Image`、YouTube（`library.ts`） |
 | `scripts/openui-spec.mjs` | 从同一个组件库生成给后端的分层说明 `contracts/openui/`（`npm run generate:openui`）；组件库或 OpenUI 升级了要重新生成 |
 | `src/ui/` | **照搬** assistant-ui 官方组件（MIT，https://r.assistant-ui.com）；思考强度滑块 `elements/effort-slider.tsx` 改自 [zanwei/claude-model-selector](https://github.com/zanwei/claude-model-selector)（MIT）。每个文件开头写了改了什么，别处不动，方便对着上游更新 |
-| `styles/ask.css` | 窗口的样式入口：只按固定顺序 `@import` `styles/ask/` 下按组件分的几份（window、menus、conversation、tools、openui、composer、usage）。颜色、字号、圆角只用宿主的皮肤变量（`--paper`、`--ink`、`--ui-text-*`、`--ui-radius-*`） |
+| `styles/ask.css` | 窗口的样式入口：只按固定顺序 `@import` `styles/ask/` 下按组件分的几份（window、menus、conversation、tools、openui、composer、usage、margin）。颜色、字号、圆角只用宿主的皮肤变量（`--paper`、`--ink`、`--ui-text-*`、`--ui-radius-*`） |
 | `styles/tailwind.css` | 照搬组件要的 Tailwind 部分（动画、流光、打字光标，并扫这个包的源码） |
 
 依赖：`@assistant-ui/react`（对话）、`@assistant-ui/react-markdown` + remark-math / rehype-katex（Markdown 和公式）、
-react-rnd（窗口拖动）、ACP SDK、`@retainpdf/ui`（按钮、下拉框）。
+ACP SDK、`@retainpdf/ui`（按钮、下拉框）。
 
 ## 选模型、思考强度
 
@@ -139,8 +144,8 @@ shadcn 那套主题变量（`--color-muted`、`--color-foreground` 等）由宿�
 
 ```css
 :root {
-  --ask-z-float: …;    /* 浮动、放大的窗口 */
-  --ask-z-dock: …;     /* 贴右边（页面的一栏，通常压在宿主顶栏下面） */
+  --ask-z-full: …;     /* 放大的窗口 */
+  --ask-z-dock: …;     /* 右边一栏（页面的一部分，通常压在宿主顶栏下面） */
   --ask-z-popover: …;  /* 弹层、弹窗：ACP、模型、思考、更多设置、用量（挂在 body 上，要在窗口上面） */
 }
 ```

@@ -1,12 +1,14 @@
-// 在书上问过的，写在页边（margin/，2026-12-25，以前是左边白边的「?」）：收着是问的那句，展开看当时的回答；接着问才打开提问窗。
-// 回答点开时才去库里取，取过的留着。
+// 在书上问过的，写在页边（margin/，2026-12-25，以前是左边白边的「?」）：收着是问的那句，展开看当时的回答，「接着问」就在下面写。
+// 回答点开时才去库里取，取过的留着。同一处接连问的几句并成一条（2026-12-26）。正在问的那一处见 use-ask-place.ts。
 import { useEffect, useState, type ReactElement } from "react";
 import { Button } from "@retainpdf/ui";
 
-import type { ReaderAskPort } from "../contracts/ask.js";
+import type { ReaderAskAnchor, ReaderAskPort } from "../contracts/ask.js";
 import type { ReaderMarginEntry } from "../extensions/types.js";
 import { NoteBody } from "./notes/NoteCard.js";
+import { sameSpot } from "./ask-context.js";
 import type { AskMark, AskPointOf } from "./use-ask-marks.js";
+import { LIVE_KEY, type AskPlace } from "./use-ask-place.js";
 
 type AnswerPort = Pick<ReaderAskPort, "threads" | "conversations">;
 
@@ -26,10 +28,35 @@ export async function loadAnswer(port: AnswerPort, documentId: string, mark: Ask
 /** 问的那句：没留下字的（以前的记录）写选中的那段。 */
 export const askTitle = ({ title, anchor }: AskMark): string => (title || anchor.selection || anchor.sourceText || `第 ${anchor.page} 页`).replace(/\s+/g, " ").trim();
 
-const answers = new Map<string, string>();
+/** 对着同一处、一句接一句问的并成一条（按问的先后，认得出是哪一块、选的哪几个字才并）。 */
+export function askGroups(marks: readonly AskMark[]): AskMark[][] {
+  const groups: AskMark[][] = [];
+  const last = new Map<string, AskMark[]>();
+  const bySeq = [...marks].sort((a, b) => (a.stored?.seq ?? 0) - (b.stored?.seq ?? 0));
+  for (const mark of bySeq) {
+    const conversation = mark.stored?.conversationId;
+    const group = conversation ? last.get(conversation) : undefined;
+    const known: ReaderAskAnchor | undefined = group?.[0].anchor;
+    if (group && known && (known.itemId || known.selection) && sameSpot(known, mark.anchor)) {
+      group.push(mark);
+      continue;
+    }
+    const next = [mark];
+    groups.push(next);
+    if (conversation) last.set(conversation, next);
+  }
+  return groups;
+}
 
-function MarginAnswer({ mark, port, documentId, onOpen, onCite }: { mark: AskMark; port: AnswerPort; documentId: string; onOpen: () => void; onCite: ((ref: string) => void) | null }): ReactElement {
-  const id = `${documentId}:${mark.messageId ?? mark.threadId ?? mark.key}`;
+const answers = new Map<string, string>();
+const answerKey = (documentId: string, mark: Pick<AskMark, "messageId" | "threadId" | "key">) => `${documentId}:${mark.messageId ?? mark.threadId ?? mark.key}`;
+/** 刚答完的先记着：收起来再点开不用再去取。 */
+export function rememberAnswer(documentId: string, messageId: string, text: string): void {
+  if (text) answers.set(answerKey(documentId, { messageId, key: 0 }), text);
+}
+
+function MarginAnswer({ mark, port, documentId, onCite }: { mark: AskMark; port: AnswerPort; documentId: string; onCite: ((ref: string) => void) | null }): ReactElement {
+  const id = answerKey(documentId, mark);
   const [answer, setAnswer] = useState<string | null>(() => answers.get(id) ?? null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
@@ -44,47 +71,84 @@ function MarginAnswer({ mark, port, documentId, onOpen, onCite }: { mark: AskMar
     );
     return () => { alive = false; };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const quote = mark.anchor.selection.trim();
   return (
     <>
-      {quote ? <p className="reader-margin-quote">{quote}</p> : null}
       <p className="reader-margin-question">{askTitle(mark)}</p>
       {answer ? <div className="reader-margin-answer"><NoteBody body={answer} onCite={onCite ?? undefined} /></div> : null}
       {problem || answer !== null && !answer ? <p className="reader-margin-quiet">{problem ? `回答没读出来：${problem}` : "这一问没有留下回答"}</p> : null}
-      <div className="reader-margin-words">
-        <Button className="reader-margin-word" title="打开提问窗，滚到这一问" onClick={onOpen}>接着问</Button>
-      </div>
     </>
   );
 }
 
-export function askMargin({ marks, pointOf, port, documentId, open, setOpen, onMark, onCite }: {
+type MarginCommon = {
+  port: AnswerPort;
+  documentId: string;
+  onCite: ((ref: string) => void) | null;
+};
+
+export function askMargin({ marks, pointOf, port, documentId, open, setOpen, onMark, onFollow, onCite }: MarginCommon & {
   marks: readonly AskMark[];
   /** 问的那一块现在在哪（书的块常常比问过的记录晚读出来）。 */
   pointOf: AskPointOf;
-  port: AnswerPort;
-  documentId: string;
   open: string | null;
   setOpen: (key: string | null) => void;
-  /** 打开提问窗，滚到这一问。 */
+  /** 打开右边那一栏，滚到这一问。 */
   onMark: (mark: AskMark) => void;
-  onCite: ((ref: string) => void) | null;
+  /** 接着问：写在这几句下面（页边写不下时自己会放右边）。以前按书存的只能看。 */
+  onFollow: (marks: readonly AskMark[]) => void;
 }): ReaderMarginEntry[] {
-  return marks.map((mark) => {
-    const { page, pane, itemId, point } = mark.anchor;
+  return askGroups(marks).map((group) => {
+    const [mark] = group;
+    const { page, pane, itemId, point, selection } = mark.anchor;
     const key = `ask:${mark.messageId ?? mark.threadId ?? mark.key}`;
     const title = askTitle(mark);
+    const quote = selection.trim();
     const more = () => {
       setOpen(null);
-      onMark(mark);
+      onMark(group[group.length - 1]!);
     };
     return {
       key, kind: "ask", page, pane, y: (point ?? pointOf(itemId, pane, page))?.y ?? 0,
-      title, label: `问过：${title.slice(0, 80)}`,
+      title, ...(group.length > 1 ? { meta: `问了 ${group.length} 句` } : {}), label: `问过：${title.slice(0, 80)}`,
       open: open === key,
       toggle: (next) => setOpen(next ? key : null),
-      body: () => <MarginAnswer mark={mark} port={port} documentId={documentId} onOpen={more} onCite={onCite} />,
+      body: () => (
+        <>
+          {quote ? <p className="reader-margin-quote">{quote}</p> : null}
+          {group.map((one) => <MarginAnswer key={one.key} mark={one} port={port} documentId={documentId} onCite={onCite} />)}
+          <div className="reader-margin-words">
+            {mark.threadId ? null : <Button className="reader-margin-word" onClick={() => onFollow(group)}>接着问</Button>}
+            <Button className="reader-margin-word" title="在右边那一栏看整段对话，滚到这一问" onClick={more}>展开到右边</Button>
+          </div>
+        </>
+      ),
       away: more,
     };
   });
+}
+
+/** 正在问的那一处：开着时提问窗画进 setHost 的那个元素里。 */
+export function liveMargin({ place, setOpen, port, documentId, onCite }: MarginCommon & { place: AskPlace; setOpen: (key: string | null) => void }): ReaderMarginEntry[] {
+  const { live, progress, opened, expand, setHost, docked } = place;
+  if (!live) return [];
+  const { page, pane, point } = live.anchor;
+  const last = live.rects[live.rects.length - 1];
+  const title = (live.asked ? progress.question : progress.draft) || "在这里提问";
+  return [{
+    key: LIVE_KEY, kind: "ask", page, pane, y: point?.y ?? 0,
+    ...(last ? { foot: { x: last.x, y: last.y + last.h } } : {}),
+    title, ...(progress.running && live.asked ? { meta: "在答" } : live.asked ? {} : { meta: "没发" }),
+    label: `正在问：${title.slice(0, 80)}`,
+    fresh: !live.asked,
+    open: opened,
+    // 右边那一栏开着时就在那里，点了不动。
+    toggle: (next) => { if (!docked) setOpen(next ? LIVE_KEY : null); },
+    body: () => (
+      <>
+        {live.before.map((mark) => <MarginAnswer key={mark.key} mark={mark} port={port} documentId={documentId} onCite={onCite} />)}
+        <div className="reader-margin-live" ref={setHost} />
+      </>
+    ),
+    away: expand,
+  }];
 }

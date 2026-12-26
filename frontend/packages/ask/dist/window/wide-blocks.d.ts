@@ -8,5 +8,5 @@ export declare function fitPlan(contentWidth: number, boxWidth: number): {
 };
 /** 扫一遍：每块先还原再量，返回还要横着滚的块数。 */
 export declare function fitWideBlocks(root: HTMLElement): number;
-/** 盯着对话区：内容变了（流式写出来）、窗口宽窄变了，重新放一遍。返回还要横着滚的块数。 */
-export declare function useWideBlocks(root: RefObject<HTMLElement | null>): number;
+/** 盯着对话区：内容变了（流式写出来）、窗口宽窄变了，重新放一遍。返回还要横着滚的块数。place 变了（页边、右边一栏、放大）对话区是新画的，重新盯。 */
+export declare function useWideBlocks(root: RefObject<HTMLElement | null>, place?: unknown): number;

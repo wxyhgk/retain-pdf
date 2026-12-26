@@ -56,7 +56,6 @@
     "cmdk": "^1.1.1",
     "katex": "^0.19.1",
     "radix-ui": "^1.8.1",
-    "react-rnd": "^10.5.3",
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
