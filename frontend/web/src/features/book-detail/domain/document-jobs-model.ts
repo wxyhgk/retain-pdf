@@ -38,6 +38,14 @@ export function workflowCategory(job?: DocumentJobSummary | null) {
   return workflow;
 }
 
+/**
+ * 算不算这本书的翻译。学习版不算（列表项带 study）：每翻完一本后端自己接着做一份，算进来的话
+ * 刚翻好的书又写成处理中，学习版没做成就像整本翻译失败了。它的状态在「学习版」那一块看。
+ */
+export function isBookTranslationJob(job?: DocumentJobSummary | null) {
+  return workflowCategory(job) === "translation" && job?.study !== true;
+}
+
 function createdAtOf(job?: DocumentJobSummary | null) {
   const value = Date.parse(`${job?.created_at || ""}`.trim());
   return Number.isFinite(value) ? value : Number.NEGATIVE_INFINITY;
@@ -81,7 +89,7 @@ export function selectRetryBaseJob(
   if (!isDocumentJobTerminal(latestTranslation)) return latestTranslation;
   return selectLatestDocumentJob(
     jobs,
-    (job) => workflowCategory(job) === "translation" && workflowOf(job) !== "render",
+    (job) => isBookTranslationJob(job) && workflowOf(job) !== "render",
   ) || latestTranslation;
 }
 

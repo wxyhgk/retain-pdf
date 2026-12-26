@@ -22,6 +22,8 @@
   （别的任务没有这个键，契约 `JobListItemView`），看见就跳过，不弹「做好了」。
 - 重翻几页后，学习版的 `version_id` 不变、`base_version_id` 换成新的译文版本。
 
+前端已接（2026-12-26，`feat/subscription-qr-expired`）：带 `study` 的任务跑完、没跑成都不弹；第二处不用改。
+
 ## 译文版本失败过、后来重做好了，状态是成功（fix/version-status-after-retry）
 
 2026-12-26，字段没变，**前端不用改**。`GET /documents/:document_id/translation-versions` 每个版本的 `status`：以前只要有一个任务失败过就一直是

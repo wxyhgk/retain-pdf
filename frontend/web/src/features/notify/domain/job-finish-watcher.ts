@@ -9,7 +9,8 @@
 // - 或者第一次见到它就已经跑完了，但它是在开始盯以后才建的（跑得比一拍还快的小任务）。
 //   「开始盯以后」用后端的 created_at 比：第一拍看到的最新 created_at 当基线，
 //   不用本机时钟——网页连远端后端时两边的钟不一定对得上。
-// 用户自己取消的（canceled）不报。同一个任务原地重跑又跑完，会再报一次。
+// 用户自己取消的（canceled）不报；学习版也不报：每翻完一本后端自己接着做一份，报了就是一本书弹两次。
+// 同一个任务原地重跑又跑完，会再报一次。
 
 import type { JobListItemView } from "@retainpdf/contracts/job-status";
 
@@ -20,7 +21,7 @@ export const JOB_FINISH_ACTIVE_INTERVAL_MS = 5000;
 export const JOB_FINISH_IDLE_INTERVAL_MS = 20000;
 
 export type WatchedJob = Pick<JobListItemView, "job_id" | "display_name" | "workflow" | "status" | "created_at"> &
-  Partial<Pick<JobListItemView, "completion_note" | "failure" | "source_file_name">>;
+  Partial<Pick<JobListItemView, "completion_note" | "failure" | "source_file_name" | "study">>;
 
 export type FinishedJob = {
   jobId: string;
@@ -93,7 +94,7 @@ export function createJobFinishWatcher({
       return;
     }
     const wasActive = active.delete(id);
-    if (job.status !== "succeeded" && job.status !== "failed") return;
+    if (job.study || (job.status !== "succeeded" && job.status !== "failed")) return;
     const createdAfterBaseline = baselineCreatedAt !== null && `${job.created_at || ""}` > baselineCreatedAt;
     if (!wasActive && !(firstSight && createdAfterBaseline)) return;
     onFinished({ jobId: id, title: jobTitle(job), workflow: `${job.workflow || ""}`, status: job.status, note: finishedNote(job) });

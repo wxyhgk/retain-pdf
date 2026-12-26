@@ -74,6 +74,19 @@ test("见过在跑、后来成功了：报一次，之后不再报", async () =>
   assert.deepEqual(h.finished, [{ jobId: "a", title: "书 a", workflow: "book", status: "succeeded", note: "有 2 块保留原文" }]);
 });
 
+test("学习版跑完、没跑成都不报：每翻完一本后端自己接着做一份", async () => {
+  const study = { workflow: "render", study: true };
+  const h = harness({ recent: [job("a", "running", undefined, study), job("b", "running", undefined, study), job("c", "running")] });
+  h.watcher.start();
+  await h.runNext();
+  h.state.recent = [
+    job("a", "succeeded", undefined, study), job("b", "failed", undefined, study), job("c", "succeeded"),
+    job("d", "succeeded", "2026-10-25T09:00:00Z", study),
+  ];
+  await h.runNext();
+  assert.deepEqual(h.finished.map((item) => item.jobId), ["c"]);
+});
+
 test("开始盯以后才建、一拍之内就跑完的小任务也报；以前的老任务被顶上来不报", async () => {
   const h = harness({ recent: [job("old", "succeeded", "2026-10-25T08:00:00Z")] });
   h.watcher.start();

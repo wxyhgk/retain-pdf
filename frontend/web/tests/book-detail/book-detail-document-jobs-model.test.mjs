@@ -126,6 +126,18 @@ test("document-jobs-model：upsert/merge/latest 组合保持任务身份与最�
   assert.equal(typeof DOCUMENT_JOBS_REFRESH_INTERVAL_MS, "number");
 });
 
+test("学习版不算这本书的翻译：它在做、没做成，都不顶掉翻好的那次", async () => {
+  const { isBookTranslationJob, selectRetryBaseJob } = await import("../../src/features/book-detail/domain/document-jobs-model.js");
+  const book = { job_id: "book", workflow: "book", status: "succeeded", created_at: "2026-12-26T01:00:00Z" };
+  const render = { job_id: "render", workflow: "render", status: "failed", created_at: "2026-12-26T01:05:00Z" };
+  for (const status of ["running", "failed", "succeeded"]) {
+    const study = { job_id: "study", workflow: "render", status, study: true, created_at: "2026-12-26T01:10:00Z" };
+    assert.equal(selectLatestDocumentJob([study, book], isBookTranslationJob), book);
+    assert.equal(selectLatestDocumentJob([study, render, book], isBookTranslationJob), render, "重新排版照旧算");
+    assert.equal(selectRetryBaseJob([study, render, book], render), book);
+  }
+});
+
 // 「重新渲染」以谁为底：最新的是一次已结束的重新渲染时，退回最新的翻译。
 // 实测：书里先重翻过一次（06:05），后来在更早那份译文上重新渲染（06:36）；之后每次点「重新
 // 渲染」都以 06:36 那个渲染任务为底，底子一直是最早那份译文，而「阅读」按「最新的翻译胜出」
