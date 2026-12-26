@@ -137,12 +137,23 @@ export type ReaderVersionOption = {
 /** 这本书生成过的学习版（译文里换进一部分英文词）。 */
 export type ReaderStudyVersion = { versionId: string; jobIds: string[] };
 
+/** 正在做的一份学习版：做进哪个版本、哪几个任务都成了才算做完。 */
+export type ReaderStudyMaking = { versionId: string; jobIds: string[] };
+
 /** 译文版本：列出来、按版本取阅读用的任务（可能是合并出来的虚拟任务）、设成这本书阅读用的那一份。 */
 export type ReaderTranslationVersionsPort = {
   list: (documentId: string) => Promise<{ currentVersionId: string | null; versions: ReaderVersionOption[]; study?: ReaderStudyVersion | null }>;
   /** versionId 是 null：自动（逐页取最新的译文）。 */
   resolveJob: (documentId: string, versionId: string | null) => Promise<string>;
   select: (documentId: string, versionId: string | null) => Promise<void>;
+  /** 生成学习版（2026-12-26 起阅读页顶上点一下就做，六级起、两类词都换；要挑难度去书籍详情）。不给就只有生成过的书才有「学习版」。 */
+  study?: {
+    /** 开始做；这本书正在做的话就接着等那一份。错误的 message 直接给用户看。 */
+    start: (documentId: string) => Promise<ReaderStudyMaking>;
+    /** 打开书时已经在做的那一份；没有是 null。 */
+    pending: (documentId: string) => Promise<ReaderStudyMaking | null>;
+    state: (jobIds: readonly string[]) => Promise<"running" | "succeeded" | "failed">;
+  };
 };
 
 /** 底栏「待处理」的一条：failed 没翻成（显示原文）、content 质检挑出的内容问题、layout 版面放不下。 */

@@ -359,7 +359,7 @@ export function ReaderAppReactPdf() {
   });
 
   // 换到学习版、换回来：停在现在读的页。
-  const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage });
+  const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage, mode: visiblePdfMode, translated: !sourceViewOnly });
   return (
     <ReaderExtensionsProvider api={readerApi} store={contributionStore}>
       <ReaderProvider value={readerContext} hud={readerHud}>

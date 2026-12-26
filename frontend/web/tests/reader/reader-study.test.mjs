@@ -111,9 +111,9 @@ test("换到学习版：先问到能读的任务，再设成它、换地址；�
     const Probe = (props) => { toggle = useStudyVersion(props); return null; };
     const root = createRoot(env.dom.window.document.body.appendChild(env.dom.window.document.createElement("div")));
     const study = { versionId: "tv-s", jobIds: ["job-s"] };
-    const draw = (jobId, currentVersionId, extra = {}) => act(async () => root.render(createElement(Probe, { documentId: "d", jobId, page: 12, versions: { versions: [], readingVersionId: "", currentVersionId, study, ...extra } })));
+    const draw = (jobId, currentVersionId, extra = {}) => act(async () => root.render(createElement(Probe, { documentId: "d", jobId, page: 12, mode: "translated", translated: true, versions: { versions: [], readingVersionId: "", currentVersionId, study, loaded: true, ...extra } })));
     await draw("job-a", "tv-a", { study: null });
-    assert.equal(toggle, null);
+    assert.equal(toggle, null, "宿主不会生成，又没有现成的");
     await draw("job-a", "tv-a");
     assert.equal(toggle.on, false);
     ready = false;
@@ -138,5 +138,120 @@ test("换到学习版：先问到能读的任务，再设成它、换地址；�
     await act(async () => root.unmount());
   } finally {
     env.restore();
+  }
+});
+
+/** 会生成学习版的宿主；state 由测试说了算。 */
+async function maker(run) {
+  const env = installReaderDom();
+  try {
+    const { setReaderAdapters } = await import("../../../packages/reader/src/adapters.ts");
+    const { createRoot } = await import("react-dom/client");
+    localStorage.clear();
+    env.dom.window.history.replaceState(null, "", "/reader.html?job_id=job-a");
+    const host = { did: [], pending: null, fail: null, answer: () => {} };
+    setReaderAdapters({ sessionData: { translationVersions: {
+      resolveJob: async (_doc, id) => (id === "tv-s" ? "job-s" : "job-a"),
+      select: async (_doc, id) => { host.did.push(["设", id]); },
+      study: {
+        start: async (id) => { host.did.push(["生成", id]); if (host.fail) throw host.fail; return { versionId: "tv-s", jobIds: ["job-s"] }; },
+        pending: async () => host.pending,
+        state: () => new Promise((resolve) => { host.answer = resolve; }),
+      },
+    } } });
+    let toggle;
+    const Probe = (props) => { toggle = useStudyVersion(props); return null; };
+    const root = createRoot(env.dom.window.document.body.appendChild(env.dom.window.document.createElement("div")));
+    const draw = (extra = {}) => act(async () => root.render(createElement(Probe, { documentId: "d", jobId: "job-a", page: 12, mode: "translated", translated: true, versions: { versions: [], readingVersionId: "", currentVersionId: "tv-a", study: null, loaded: true }, ...extra })));
+    await run({ host, draw, search: () => env.dom.window.location.search, document: env.dom.window.document, get toggle() { return toggle; }, choose: (on) => act(async () => toggle.choose(on)), answer: (state) => act(async () => host.answer(state)) });
+    await act(async () => root.unmount());
+  } finally {
+    env.restore();
+  }
+}
+
+test("没生成过：有译文才有这一颗；点一下就生成，做完停在这一页换过去", async () => {
+  await maker(async (at) => {
+    await at.draw({ translated: false });
+    assert.equal(at.toggle, null, "没有译文");
+    await at.draw({ versions: { versions: [], readingVersionId: "", currentVersionId: null, study: null, loaded: false } });
+    assert.equal(at.toggle, null, "还不知道有没有");
+    await at.draw();
+    assert.equal(at.toggle.state, "none");
+    await at.choose(true);
+    assert.equal(at.toggle.state, "making");
+    await at.choose(true);
+    assert.deepEqual(at.host.did, [["生成", "d"]], "正在做时再点不重做");
+    await at.answer("succeeded");
+    assert.deepEqual(at.host.did.at(-1), ["设", "tv-s"]);
+    assert.match(at.search(), /job_id=job-s&page_idx=11/);
+  });
+});
+
+test("等的时候改看别的、或者正在写字：做完不抢着换，写着做好了，点了才换", async () => {
+  await maker(async (at) => {
+    await at.draw();
+    await at.choose(true);
+    await at.draw({ mode: "source" });
+    await at.answer("succeeded");
+    assert.deepEqual([at.toggle.state, at.host.did.length], ["fresh", 1]);
+    await at.choose(true);
+    assert.match(at.search(), /job_id=job-s/);
+  });
+  await maker(async (at) => {
+    await at.draw();
+    await at.choose(true);
+    at.document.body.appendChild(at.document.createElement("textarea")).focus();
+    await at.answer("succeeded");
+    assert.equal(at.toggle.state, "fresh");
+    assert.match(at.search(), /job_id=job-a/);
+  });
+});
+
+test("打开书时已经在做：写着正在生成，做完不替他换；没做成、开始不了都说原因，能再做一次", async () => {
+  await maker(async (at) => {
+    at.host.pending = { versionId: "tv-s", jobIds: ["job-s"] };
+    await at.draw();
+    assert.equal(at.toggle.state, "making");
+    await at.answer("failed");
+    assert.deepEqual([at.toggle.state, at.toggle.error], ["failed", "学习版没生成成"]);
+    await at.choose(false);
+    assert.equal(at.toggle.state, "none", "点「译文」就收起那句");
+    at.host.fail = new Error("这本书还没有翻好的译文");
+    await at.choose(true);
+    assert.deepEqual([at.toggle.state, at.toggle.error], ["failed", "这本书还没有翻好的译文"]);
+    at.host.fail = null;
+    await at.choose(true);
+    assert.deepEqual([at.toggle.state, at.toggle.error], ["making", ""]);
+  });
+});
+
+test("宿主那头：正在做的（409）就等那一份，只等还没完的任务；这次的任务都成了才算成，不看版本的状态", async () => {
+  const { translationVersionsPort } = await import("../../src/features/reader/domain/translation-versions-port.ts");
+  const before = globalThis.fetch;
+  const jobs = { old: "failed", now: "running", other: "succeeded" };
+  let conflict = "study_version_running";
+  const reply = (data, status = 200) => new Response(JSON.stringify(status === 200 ? { code: 0, message: "ok", data } : { code: status, message: "conflict", error: { code: "conflict", details: { reason: conflict } } }), { status, headers: { "content-type": "application/json" } });
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(`${input?.url ?? input}`, "http://localhost");
+    if (url.pathname.endsWith("/study-version")) return conflict ? reply(null, 409) : reply({ version_id: "tv-s", base_version_id: "a", job_ids: ["now", "other"] });
+    if (url.pathname.endsWith("/translation-versions")) return reply({ document_id: "d", current_version_id: null, has_newer: false, versions: [{ version_id: "tv-s", origin: "study", status: "running", name: "", label: "", job_ids: ["old", "now"], hidden: false }] });
+    return reply({ items: Object.entries(jobs).map(([job_id, status]) => ({ job_id, status })) });
+  };
+  try {
+    const { study } = translationVersionsPort;
+    assert.deepEqual(await study.start("d"), { versionId: "tv-s", jobIds: ["now"] });
+    assert.deepEqual(await study.pending("d"), { versionId: "tv-s", jobIds: ["now"] });
+    conflict = "not_translated";
+    await assert.rejects(study.start("d"), /还没有翻好的译文/);
+    conflict = "";
+    assert.deepEqual(await study.start("d"), { versionId: "tv-s", jobIds: ["now", "other"] });
+    assert.equal(await study.state(["now", "other"]), "running");
+    jobs.now = "succeeded";
+    assert.equal(await study.state(["now", "other"]), "succeeded");
+    assert.equal(await study.state(["old", "now"]), "failed");
+    assert.equal(await study.state(["不见了"]), "failed");
+  } finally {
+    globalThis.fetch = before;
   }
 });

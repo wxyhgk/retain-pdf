@@ -3,7 +3,7 @@
 // - 鼠标移到书页区顶上 TOPBAR_REVEAL_ZONE_PX 以内才出来；只是在书页上动（悬停段落、选字）不出来，免得一闪一闪；
 // - 离开那一条（或移出书页区）TOPBAR_HIDE_DELAY_MS 后淡掉；刚打开先露 TOPBAR_FIRST_SHOW_MS，让人知道它在哪；
 // - 滚动书页时也出来（11-28 用户：「滚动的时候得出现这些按钮，不然用户可能看不到」），停下 TOPBAR_HIDE_DELAY_MS 后淡掉；
-// - 换了模式（按 1 / 2 / 3）闪出来 TOPBAR_FLASH_MS，看得到切到了哪个。
+// - 换了模式（按 1 / 2 / 3）、学习版做好了或没做成，闪出来 TOPBAR_FLASH_MS，看得到变了什么。
 // - 键盘 Tab 到上面（焦点是 :focus-visible 的）就出来，焦点在上面时不收；鼠标点过留在按钮上的焦点不算
 //   （不放 CSS 的 :has(:focus-visible)：点过页签再按 1 / 2 / 3，浏览器会把那颗按钮改算成 :focus-visible，顶栏就一直挂着）。
 // 别的不藏的几种（翻译进行中的进度、「对照」▾ 开着、触屏没有悬停）在 CSS 里按 :has / @media (hover) 判断（chrome.css）。

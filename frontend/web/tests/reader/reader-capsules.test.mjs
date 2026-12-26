@@ -28,9 +28,9 @@ async function withTabs(props, run) {
   }
 }
 
-test("生成过学习版：「译文」后面多一个「学习版」，点它换过去、点「译文」换回来；没有就不出现", async () => {
+test("有译文：「译文」后面多一个「学习版」，点它换过去、点「译文」换回来；没有译文就不出现", async () => {
   const chosen = [];
-  const study = (on, extra = {}) => ({ on, busy: false, error: "", choose: (next) => chosen.push(next), ...extra });
+  const study = (on, extra = {}) => ({ on, busy: false, error: "", state: "ready", choose: (next) => chosen.push(next), ...extra });
   const picked = (tabs) => tabs.map((tab) => [tab.getAttribute("aria-label"), tab.getAttribute("aria-selected")]);
   await withTabs({}, (tabs) => assert.deepEqual(tabs.map((tab) => tab.getAttribute("aria-label")), ["原文", "对照", "译文"]));
   await withTabs({ study: study(false) }, async (tabs, went) => {
@@ -49,6 +49,28 @@ test("生成过学习版：「译文」后面多一个「学习版」，点它�
     assert.equal(tabs[3].disabled, true);
     assert.equal(tabs[3].title, "学习版还没生成好。");
   });
+});
+
+test("学习版没生成过：说清楚点了就生成；正在生成、没做成、做好了没换过去都写在页签旁边，后两样点得动、不把顶栏一直挂着", async () => {
+  const chosen = [];
+  const study = (state, extra = {}) => ({ study: { on: false, busy: false, error: "", state, choose: (next) => chosen.push(next), ...extra } });
+  const strip = (host) => host.querySelector(".reader-live-strip");
+  await withTabs(study("none"), (tabs, went, host) => {
+    assert.match(tabs[3].title, /点一下生成/);
+    assert.equal(strip(host), null);
+  });
+  await withTabs(study("making"), (tabs, went, host) => {
+    assert.deepEqual([strip(host).textContent, strip(host).querySelector("button"), strip(host).dataset.quiet], ["正在生成学习版…", null, undefined]);
+    assert.equal(tabs[3].disabled, false);
+  });
+  await withTabs({ mode: "source", ...study("failed", { error: "学习版没生成成" }) }, async (tabs, went, host) => {
+    assert.equal(strip(host).textContent, "学习版没生成成 · 再试一次");
+    assert.equal(strip(host).dataset.quiet, "true");
+    await act(async () => strip(host).querySelector("button").click());
+    assert.deepEqual([chosen.splice(0), went.splice(0)], [[true], ["translated"]]);
+  });
+  await withTabs(study("fresh"), (tabs, went, host) => assert.equal(strip(host).textContent, "学习版做好了 · 去读"));
+  assert.match(read("styles/chrome.css"), /\.reader-live-strip:not\(\[data-quiet\]\)/);
 });
 
 test("翻译完成的提示挂在页签右边，点了去对照", async () => {

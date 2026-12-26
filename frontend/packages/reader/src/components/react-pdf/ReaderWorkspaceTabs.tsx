@@ -40,7 +40,7 @@ export type ReaderWorkspaceTabsProps = {
   start?: ReactNode;
   /** 「对照」后面紧跟的东西（对比版本的 ▾，ReaderBarTools place="compare"；只有一份译文时没有）。 */
   compareExtra?: ReactNode;
-  /** 这本书生成过学习版时，「译文」后面多一个「学习版」（study/use-study-version）。 */
+  /** 有译文的书，「译文」后面多一个「学习版」；没生成过的点一下就生成（study/use-study-version）。 */
   study?: StudyToggle | null;
 };
 
@@ -88,7 +88,16 @@ export type ReaderView = {
   pick: () => void;
 };
 
-/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。 */
+/** 「学习版」悬停的说明。 */
+function studyTitle({ state, busy, error }: StudyToggle): string {
+  if (error) return error;
+  if (busy) return "正在换过去…";
+  if (state === "making") return "学习版正在生成";
+  if (state === "none") return "学习版：把译文里的一部分词换回英文，点词看意思。点一下生成，不用 AI、不花钱";
+  return "学习版：译文里夹着英文词，点词看意思";
+}
+
+/** 看哪一份：原文、对照、译文，有译文的书后面还有「学习版」。 */
 export function readerViews({ mode, documentReady, sourceViewOnly = false, liveTranslation = null, onModeChange, study = null }: Pick<ReaderWorkspaceTabsProps, "mode" | "documentReady" | "sourceViewOnly" | "liveTranslation" | "onModeChange" | "study">): ReaderView[] {
   const reading = Boolean(study?.on) && mode === "translated";
   const views: ReaderView[] = WORKSPACES.map(({ id, label, Icon }) => {
@@ -113,7 +122,7 @@ export function readerViews({ mode, documentReady, sourceViewOnly = false, liveT
       Icon: StudyIcon,
       active: reading,
       disabled: study.busy,
-      title: study.error || (study.busy ? "正在换过去…" : "学习版：译文里夹着英文词，点词看意思"),
+      title: studyTitle(study),
       pick: () => {
         study.choose(true);
         onModeChange("translated");
@@ -123,8 +132,28 @@ export function readerViews({ mode, documentReady, sourceViewOnly = false, liveT
   return views;
 }
 
-/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。挂在页签右边。 */
-export function ReaderLiveStrip({ liveTranslation = null, completion = null }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null {
+/** 学习版做到哪了：正在生成、没做成（点了再做）、做好了没换过去（点了去读）。 */
+function StudyStrip({ study, onRead }: { study: StudyToggle; onRead: () => void }): ReactElement | null {
+  const { state, error } = study;
+  if (state === "making") {
+    return (
+      <span className="reader-live-translation-toggle is-connecting" role="status">
+        <StudyIcon {...BAR_ICON} aria-hidden />
+        <span className="reader-live-translation-toggle-label">正在生成学习版…</span>
+      </span>
+    );
+  }
+  if (state !== "failed" && state !== "fresh") return null;
+  return (
+    <Button className="reader-live-translation-toggle" title={state === "failed" ? "再生成一次" : "换到学习版，停在这一页"} onClick={onRead}>
+      <StudyIcon {...BAR_ICON} aria-hidden />
+      <span className="reader-live-translation-toggle-label">{state === "failed" ? `${error.replace(/[。.]$/, "")} · 再试一次` : "学习版做好了 · 去读"}</span>
+    </Button>
+  );
+}
+
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」；然后是学习版做到哪了。挂在页签右边。 */
+export function ReaderLiveStrip({ liveTranslation = null, completion = null, study = null, onModeChange }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion" | "study" | "onModeChange">): ReactElement | null {
   if (liveTranslation) {
     const liveCopy = liveTranslationStatusCopy(liveTranslation.state);
     return (
@@ -157,6 +186,13 @@ export function ReaderLiveStrip({ liveTranslation = null, completion = null }: P
       </div>
     );
   }
+  if (study && ["making", "failed", "fresh"].includes(study.state)) {
+    return (
+      <div className="reader-live-strip" data-quiet={study.state === "making" ? undefined : "true"}>
+        <StudyStrip study={study} onRead={() => { study.choose(true); onModeChange("translated"); }} />
+      </div>
+    );
+  }
   if (!completion) return null;
   return (
     <div className="reader-live-strip">
@@ -181,7 +217,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
   } = props;
   const sourceViewOnly = props.sourceViewOnly ?? ctx?.sourceViewOnly ?? false;
   const bar = useRef<HTMLElement | null>(null);
-  const shown = useTopBarReveal(bar, mode);
+  const shown = useTopBarReveal(bar, `${mode} ${props.study?.state ?? ""}`);
   return (
     // 浮在书页区顶上（2026-11-28 用户：「顶部的 bar 不要保留了，用悬浮的方式……更有沉浸感」）：
     // 这一层本身透明、不接点击，只有左上的胶囊和正中的页签接；左右两段同宽，页签在书页区正中。
@@ -212,7 +248,7 @@ export function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactEleme
             </Fragment>
           ))}
         </div>
-        <ReaderLiveStrip liveTranslation={liveTranslation} completion={completion} />
+        <ReaderLiveStrip liveTranslation={liveTranslation} completion={completion} study={props.study} onModeChange={props.onModeChange} />
       </div>
       {/* 右段空着（提问和「⋯」是右上角单独一颗胶囊，读的时候不藏），只为让页签居中。 */}
       <span className="reader-workspace-end" aria-hidden="true" />

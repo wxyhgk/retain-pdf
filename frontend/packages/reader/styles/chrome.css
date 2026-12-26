@@ -58,8 +58,8 @@
 }
 
 @media (hover: hover) {
-  .reader-workspace-bar[data-revealed="false"]:not(:has(.reader-bar-tools-popup, .reader-live-strip)) > .reader-workspace-start,
-  .reader-workspace-bar[data-revealed="false"]:not(:has(.reader-bar-tools-popup, .reader-live-strip)) > .reader-workspace-center {
+  .reader-workspace-bar[data-revealed="false"]:not(:has(.reader-bar-tools-popup, .reader-live-strip:not([data-quiet]))) > .reader-workspace-start,
+  .reader-workspace-bar[data-revealed="false"]:not(:has(.reader-bar-tools-popup, .reader-live-strip:not([data-quiet]))) > .reader-workspace-center {
     opacity: 0;
     pointer-events: none;
   }
