@@ -895,6 +895,7 @@
         "retainpdf_pipeline/render/workflow/prewarm_entry.py",
         "retainpdf_pipeline/render/workflow/render_only.py",
         "retainpdf_pipeline/runtime/pipeline/book_pipeline.py",
+        "retainpdf_pipeline/runtime/pipeline/pdf_links.py",
         "retainpdf_pipeline/runtime/pipeline/phone_layout.py",
         "retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py",
         "retainpdf_pipeline/services/pipeline_shared/summary.py",
