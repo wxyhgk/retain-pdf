@@ -36,5 +36,6 @@
 `one-page.ts`（一次看一页：换掉 Folio 按左右两半算的那几个方法）、`book-keys.ts`（书管的键）、
 `page-edge.ts`（指着书侧面是第几页）、`shut-table.ts`（合上时的桌面）、
 `covers/`（100 张封面）、`cover-title.ts`（书名怎么收拾、怎么断行）、`room-lights.ts`（窗光、炉火、蜡烛、油灯）、
+`leaf-over-desk.ts`（翻着的纸从桌上的东西上面过去）、
 `desk.ts` 和 `desk-things.ts`（书桌上的笔筒、橡皮、台灯，模型是自己做的；
 `assets/tools.webp` 是从这套模型画出来的小图）。

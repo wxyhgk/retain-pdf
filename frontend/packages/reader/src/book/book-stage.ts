@@ -28,6 +28,7 @@ import { canvasTexture, standInPage } from "./folio/textures.js";
 import { Turning } from "./folio/turning.js";
 import { coverOf } from "./covers/index.js";
 import { Desk } from "./desk.js";
+import { airborne, drawLeafOverDesk } from "./leaf-over-desk.js";
 import { pageEdgeAt } from "./page-edge.js";
 import { groundOf, WHITE } from "./page-ground.js";
 import { ShutTable } from "./shut-table.js";
@@ -92,7 +93,7 @@ export class BookStage {
   constructor(options: BookStageOptions) {
     const { canvas } = options;
     this.options = options;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 1200);
     const scene = new THREE.Scene();
@@ -376,8 +377,13 @@ export class BookStage {
     g.updateWorldMatrix(true, false);
     lightUniforms.eye.value.copy(camera.position).applyMatrix4(_m.copy(g.matrixWorld).invert());
     lightUniforms.toWorld.value.setFromMatrix4(_m.extractRotation(g.matrixWorld));
-    renderer.render(scene, camera);
-    this.desk.draw();
+    // 纸正翻着、桌上又摆着东西：纸要从东西上面过去（leaf-over-desk.ts）。
+    const air = this.flying && this.desk.on ? airborne(this) : [];
+    if (air.length) drawLeafOverDesk(renderer, scene, camera, air, this.desk);
+    else {
+      renderer.render(scene, camera);
+      this.desk.draw();
+    }
     if (!this.lightOnly) this.options.onFrame?.();
   }
 

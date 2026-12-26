@@ -57,6 +57,9 @@ const BULK: Record<DeskThing, { foot: number; box: number; near: number; aside: 
 /** 便签随手一放，歪一点。 */
 const PAD_TURN = 0.09;
 
+/** 手里拿着的东西单独画一遍时用的那一层；灯两层都照。 */
+const HELD_LAYER = 1;
+
 type Layout = "sides" | "ends";
 /** 从书边算：在左边还是右边、离书边多远、多高（书高的一半是 1）。 */
 type Spot = { side: 1 | -1; out: number; up: number };
@@ -204,6 +207,7 @@ export class Desk {
     this.halo.renderOrder = 8;
     this.group.add(this.halo);
     this.group.traverse((mesh: any) => {
+      if (mesh.isLight) mesh.layers.enable(HELD_LAYER);
       if (mesh.isMesh && mesh !== this.ground && mesh !== this.underPen && mesh !== this.sheet && mesh !== this.sheetShade) mesh.castShadow = true;
     });
     // 灯罩、灯杆伸得高，影子会甩到书页上挡字，只留底座的。
@@ -709,8 +713,18 @@ export class Desk {
     }
   }
 
-  /** 画在书的上面一层。 */
-  draw(): void {
+  /** 正拿在手里的（和它的影子）。 */
+  private inHand(): any[] {
+    const mine = ({ b }: Hand) => smooth(b) >= 0.5;
+    const held = this.pens.filter(({ hand }) => mine(hand)).map(({ mesh }) => mesh);
+    if (mine(this.eraserHand)) held.push(this.things.eraser.children[0]);
+    if (held.length) held.push(this.underPen);
+    if (mine(this.sheetHand)) held.push(this.sheet, this.sheetShade);
+    return held;
+  }
+
+  /** 画在书的上面一层。between：翻着的纸，画在桌上的东西上面、手里拿着的下面。 */
+  draw(between?: () => void): void {
     if (!this.layout) return;
     const { renderer } = this.stage.app;
     this.sync();
@@ -720,7 +734,21 @@ export class Desk {
     this.ground.material.clippingPlanes = zoomed ? [] : sides.map(([x, y, far]) => new THREE.Plane(new THREE.Vector3(x, y, 0), -far).applyMatrix4(this.frame.matrixWorld));
     renderer.autoClear = false;
     renderer.clearDepth();
-    renderer.render(this.scene, this.camera);
+    if (between) {
+      const { layers } = this.camera;
+      const held = this.inHand();
+      const lift = (layer: number) => held.forEach((thing) => thing.traverse((part: any) => part.layers.set(layer)));
+      lift(HELD_LAYER);
+      renderer.render(this.scene, this.camera);
+      between();
+      if (held.length) {
+        renderer.clearDepth();
+        layers.set(HELD_LAYER);
+        renderer.render(this.scene, this.camera);
+        layers.set(0);
+      }
+      lift(0);
+    } else renderer.render(this.scene, this.camera);
     renderer.autoClear = true;
   }
 
