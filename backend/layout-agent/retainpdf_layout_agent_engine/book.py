@@ -57,8 +57,8 @@ def _page_file(number: int, translated: Path) -> Path:
     return translated / Path(name).name
 
 
-def _page_blocks(number: int, document: dict[str, Any] | None, translated: Path) -> list[dict[str, Any]]:
-    """一页的块，按阅读顺序。归一化文档里的每一块都在，译文按块号补上；没有归一化文档就只有翻译过的那些。"""
+def _page_blocks(number: int, document: dict[str, Any] | None, translated: Path, shown: int) -> list[dict[str, Any]]:
+    """任务里第 ``number`` 页的块，按阅读顺序；块号用给人看的页码 ``shown``。归一化文档里的每一块都在，译文按块号补上；没有归一化文档就只有翻译过的那些。"""
     path = _page_file(number, translated)
     items = {int(item["block_idx"]): item for item in json.loads(path.read_text(encoding="utf-8"))} if path.is_file() else {}
     page = next((page for page in (document or {}).get("pages") or [] if page["page_index"] == number - 1), None)
@@ -75,7 +75,7 @@ def _page_blocks(number: int, document: dict[str, Any] | None, translated: Path)
     blocks = []
     for entry in sorted(raw, key=lambda entry: (entry["reading"], entry["index"])):
         item = items.get(entry["index"], {})
-        block = {"id": f"p{number:03d}-b{entry['index']:03d}", "type": entry["type"], "bbox": [round(float(value), 2) for value in entry["bbox"]],
+        block = {"id": f"p{shown:03d}-b{entry['index']:03d}", "type": entry["type"], "bbox": [round(float(value), 2) for value in entry["bbox"]],
                  "source": entry["source"]}
         translation = str(item.get("translated_text") or "").strip()
         if translation:
@@ -94,8 +94,15 @@ def _tables(translated: Path) -> dict[str, str]:
             if table.get("translated_html")}
 
 
-def prepare_workspace(files: JobFiles, pages: list[int], root: Path, *, typst: Typst, mitex: Path | None) -> list[Block]:
-    """写好工作目录，返回事后检查要对的块。"""
+def prepare_workspace(files: JobFiles, pages: list[int], root: Path, *, typst: Typst, mitex: Path | None,
+                      labels: list[int] | None = None) -> list[Block]:
+    """写好工作目录，返回事后检查要对的块。
+
+    ``pages`` 是任务里的第几页；``labels`` 是它们在书里的页码（只翻了一部分页的书两者对不上），不给就一样。模型看到的、结果里报的都是书里的页码。
+    """
+    labels = pages if labels is None else labels
+    if len(labels) != len(pages) or len(set(labels)) != len(labels):
+        raise JobError("书里的页码要和页一一对应、不能重复")
     document = json.loads(files.document.read_text(encoding="utf-8")) if files.document else None
     tables = _tables(files.translated)
     for name in ("pages", "figures"):
@@ -106,9 +113,9 @@ def prepare_workspace(files: JobFiles, pages: list[int], root: Path, *, typst: T
         absent = [page for page in pages if not 1 <= page <= source.page_count]
         if absent:
             raise JobError(f"原文只有 {source.page_count} 页，没有第 {'、'.join(map(str, absent))} 页")
-        for position, number in enumerate(pages, 1):
+        for position, (number, shown) in enumerate(zip(pages, labels), 1):
             page = source[number - 1]
-            blocks = _page_blocks(number, document, files.translated)
+            blocks = _page_blocks(number, document, files.translated, shown)
             for block in blocks:
                 block_id = block.pop("_block_id")
                 if block["type"] == "table" and tables.get(block_id):
@@ -120,12 +127,12 @@ def prepare_workspace(files: JobFiles, pages: list[int], root: Path, *, typst: T
                         block["figure"] = f"figures/{block['id']}.{'jpg' if mime == 'image/jpeg' else 'png'}"
                         (root / block["figure"]).write_bytes(data)
                 if block["type"] != "image":
-                    expected.append(Block(block["id"], number, block["type"], block.get("translation") or block["source"]))
-            name = f"page-{number:03d}.json"
-            payload = {"page": number, "source_pdf_page": position, "width": round(page.rect.width, 2), "height": round(page.rect.height, 2),
+                    expected.append(Block(block["id"], shown, block["type"], block.get("translation") or block["source"]))
+            name = f"page-{shown:03d}.json"
+            payload = {"page": shown, "source_pdf_page": position, "width": round(page.rect.width, 2), "height": round(page.rect.height, 2),
                        "blocks": blocks}
             (root / "pages" / name).write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-            overview.append(f"- 书里第 {number} 页：`source.pdf` 的第 {position} 页，`pages/{name}`，{len(blocks)} 块，"
+            overview.append(f"- 书里第 {shown} 页：`source.pdf` 的第 {position} 页，`pages/{name}`，{len(blocks)} 块，"
                             f"{payload['width']:g}×{payload['height']:g} pt")
             subset.insert_pdf(source, from_page=number - 1, to_page=number - 1, links=False, annots=False)
         subset.save(root / "source.pdf", garbage=4, deflate=True)
@@ -135,7 +142,7 @@ def prepare_workspace(files: JobFiles, pages: list[int], root: Path, *, typst: T
     else:
         math = "这台机器上没有现成的 LaTeX 转换包，直接写 Typst 的公式。"
     (root / "fonts.txt").write_text("\n".join(typst.fonts()) + "\n", encoding="utf-8")
-    readme = _template("workspace_readme.md").replace("@PAGES@", "\n".join(overview)).replace("@FIRST@", f"page-{pages[0]:03d}.json")
+    readme = _template("workspace_readme.md").replace("@PAGES@", "\n".join(overview)).replace("@FIRST@", f"page-{labels[0]:03d}.json")
     (root / "README.md").write_text(readme.replace("@MATH@", math.strip()), encoding="utf-8")
     return expected
 

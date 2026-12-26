@@ -15,6 +15,8 @@ dependencies = []
 engine = [
   "PyMuPDF==1.26.5",
   "retainpdf-ask-agent[engine]",
+  # 认服务商的业务码（额度用完、模型不可用）
+  "retainpdf-translation",
 ]
 test = [
   "pytest==9.0.3",
@@ -22,6 +24,7 @@ test = [
 
 [tool.uv.sources]
 retainpdf-ask-agent = { workspace = true }
+retainpdf-translation = { workspace = true }
 
 [tool.setuptools.packages.find]
 where = ["."]

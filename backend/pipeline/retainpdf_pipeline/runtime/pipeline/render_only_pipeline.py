@@ -7,6 +7,7 @@ render 阶段不能 import translate（阶段解耦），所以跨阶段编排�
    写回走修订链路）；mode=off（含旧 spec 没有这个对象）时什么都不做，行为与没有精修时一致；
 2. 原样跑 render-only；
 3. 成功后再调 retainpdf_translation.public 的 QA 重算入口。
+有 ``params.phone``（手机版，2026-12-26）时上面几步都不做，整个交给 ``phone_layout.py``：让模型把选的几页排成单栏。
 学习版（自己重新排版时也一样）不精修、不算 QA：正文里的英文是有意放的，两边都会当成漏翻。
 精修和 QA 失败都只记日志 / 报告，不影响渲染结果。
 """
@@ -118,7 +119,23 @@ def refresh_translation_qa_for_render_spec(spec_path: Path) -> Path | None:
     return refresh_translation_qa_after_render(job_root, translations_dir=translations_dir)
 
 
+def make_phone_layout_for_render_spec(spec_path: Path | None) -> bool:
+    """这个 spec 是手机版就做完它、返回 True；普通渲染和学习版返回 False，什么都不做。"""
+    if spec_path is None or not spec_path.is_file():
+        return False  # spec 不在由后面的步骤报，和以前一样
+    spec = RenderStageSpec.load(spec_path)
+    if spec.params.phone is None:
+        return False
+    # 用到才 import：普通渲染不用带上模型请求和重排 agent
+    from retainpdf_pipeline.runtime.pipeline.phone_layout import run_phone_layout
+
+    run_phone_layout(spec)
+    return True
+
+
 def main() -> None:
+    if make_phone_layout_for_render_spec(_optional_spec_path_from_argv()):
+        return
     build_study_version_for_render_spec(_optional_spec_path_from_argv())
     refine_translation_for_render_spec(_optional_spec_path_from_argv())
     render_only_main()
@@ -128,6 +145,7 @@ def main() -> None:
 __all__ = [
     "build_study_version_for_render_spec",
     "main",
+    "make_phone_layout_for_render_spec",
     "refine_config_for_render_spec",
     "refine_translation_for_render_spec",
     "refresh_translation_qa_for_render_spec",

@@ -29,8 +29,8 @@ from retainpdf_layout_agent_engine.viewer import PdfViewer
 
 def run_layout(files: JobFiles, pages: list[int], out: Path, stream_fn: Callable[..., Any] | None, *, typst: Typst, mitex: Path | None = None,
                task: str | None = None, limits: Limits = Limits(), secrets: Iterable[str] = (),
-               listener: Callable[[str, dict[str, Any]], None] | None = None) -> RunResult | None:
-    """``stream_fn`` 是 None 就只准备工作目录，返回 None。"""
+               listener: Callable[[str, dict[str, Any]], None] | None = None, labels: list[int] | None = None) -> RunResult | None:
+    """``stream_fn`` 是 None 就只准备工作目录，返回 None。``labels`` 是 ``pages`` 在书里的页码（见 ``prepare_workspace``）。"""
     out = Path(out).resolve()
     # 用户的任务目录只读：成品不许写进去
     if out.is_relative_to(files.translated.resolve().parent):
@@ -39,7 +39,7 @@ def run_layout(files: JobFiles, pages: list[int], out: Path, stream_fn: Callable
         raise JobError(f"{out} 不是空目录")
     root = out / "workspace"
     root.mkdir(parents=True)
-    blocks = prepare_workspace(files, pages, root, typst=typst, mitex=mitex)
+    blocks = prepare_workspace(files, pages, root, typst=typst, mitex=mitex, labels=labels)
     if stream_fn is None:
         return None
     log = RunLog(out / "run", secrets=secrets, listener=listener)
@@ -47,7 +47,7 @@ def run_layout(files: JobFiles, pages: list[int], out: Path, stream_fn: Callable
     result = LayoutAgent(stream_fn, toolbox, blocks=blocks, limits=limits).run(task)
     if result.pdf is not None:
         shutil.copyfile(result.pdf, out / "result.pdf")
-    summary = {"status": result.status, "note": result.note, "message": result.message, "pages": pages,
+    summary = {"status": result.status, "note": result.note, "message": result.message, "pages": labels or pages,
                "version": result.version.number if result.version else None, "requests": result.requests, "tool_calls": result.tool_calls,
                "usage": result.usage, "seconds": result.seconds,
                "missing": [{"id": item.block.id, "page": item.block.page, "found": round(item.found, 2)} for item in result.missing]}

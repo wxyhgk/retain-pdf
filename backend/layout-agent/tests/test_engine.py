@@ -171,6 +171,23 @@ def test_the_workspace_describes_the_chosen_pages(job, tmp_path, typst_bin, monk
     assert "@PAGES@" not in (root / "README.md").read_text(encoding="utf-8") and "lib/mitex" in (root / "README.md").read_text(encoding="utf-8")
 
 
+def test_pages_are_called_what_the_book_calls_them(job, tmp_path, typst_bin) -> None:
+    """只翻了一部分页的书：任务里的第 2 页是书的第 48 页。取数据按任务的，模型看到的、报漏的都按书的。"""
+    root = tmp_path / "ws"
+    root.mkdir()
+    files, typst = book.find_job_files(job), Typst(typst_bin)
+    blocks = book.prepare_workspace(files, [2], root, typst=typst, mitex=None, labels=[48])
+    assert [(block.id, block.page) for block in blocks] == [("p048-b000", 48), ("p048-b001", 48), ("p048-b002", 48)]
+    page = json.loads((root / "pages/page-048.json").read_text(encoding="utf-8"))
+    assert page["page"] == 48 and "水流的速度" in page["blocks"][0]["translation"] and "船的长度" in page["blocks"][1]["translation"]
+    assert (root / page["blocks"][1]["figure"]).is_file()
+    guide = (root / "README.md").read_text(encoding="utf-8")
+    assert "书里第 48 页" in guide and "page-048.json" in guide and "page-002" not in guide
+    for labels in ([1, 2], []):
+        with pytest.raises(book.JobError, match="一一对应"):
+            book.prepare_workspace(files, [2], tmp_path / "other", typst=typst, mitex=None, labels=labels)
+
+
 def test_page_files_are_named_by_the_manifest(job, tmp_path, typst_bin) -> None:
     (job / "translated/page-002.json").rename(job / "translated/page-002-deepseek.json")
     (job / "translated/translation-manifest.json").write_text(json.dumps({"pages": [{"page_index": 1, "path": "page-002-deepseek.json"}]}))

@@ -54,6 +54,8 @@ _STAGE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("table-translate", "table_translation"),
     # 目录 agent（backend/toc-agent，2026-11-25）：目录条目的译名，和普通翻译同步跑
     ("toc-translate", "toc_translation"),
+    # 手机版（backend/layout-agent，2026-12-26）：重排 agent 的每次请求，连试看图
+    ("phone-layout", "phone_layout"),
     # OCR 识别（GLM-OCR 按 token 计费，2026-11-19 起记账）
     ("ocr ", "ocr"),
 )
