@@ -111,8 +111,10 @@ export declare class Desk {
     private aimLights;
     /** 画之前：屋里的天光还剩多少、灯多亮，交给书（booklight.js）和桌上的东西。 */
     shine(): void;
-    /** 画在书的上面一层。 */
-    draw(): void;
+    /** 正拿在手里的（和它的影子）。 */
+    private inHand;
+    /** 画在书的上面一层。between：翻着的纸，画在桌上的东西上面、手里拿着的下面。 */
+    draw(between?: () => void): void;
     /** 自己的相机：和书没放大、没移动时的那台一样。 */
     private sync;
     private screenOf;
