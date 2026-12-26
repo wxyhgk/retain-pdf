@@ -62,7 +62,8 @@ test("压缩以后换新会话：问过的会话下一问关掉重开，第一�
 test("接线：标题栏放问题目录；阅读页主对话压完记一次，提问窗收到就 renew", () => {
   const window = readFileSync(new URL("../../../packages/ask/src/window/AskWindow.tsx", import.meta.url), "utf8");
   assert.match(window, /actions=\{<><AskQuestionIndex thread=\{runtime\.thread\} root=\{threadRoot\} contexts=\{asked\} earlier=\{earlier\} \/>\{headerActions\}<\/>\}/);
-  assert.match(window, /useEffect\(\(\) => \{ if \(props\.renewSession\) chat\.renew\(\); \}, \[chat, props\.renewSession\]\);/);
+  const local = readFileSync(new URL("../../../packages/ask/src/window/use-local-chat.ts", import.meta.url), "utf8");
+  assert.match(local, /useEffect\(\(\) => \{ if \(renewSession\) chat\.renew\(\); \}, \[chat, renewSession\]\);/);
   const panel = readFileSync(new URL("../../../packages/reader/src/ask/ReaderAskPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /renewSession=\{ask\.compacted\}/);
 });

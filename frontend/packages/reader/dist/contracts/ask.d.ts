@@ -1,4 +1,4 @@
-import type { AskAgent, AskHandlers, AskMessage, AskSession } from "@retainpdf/ask";
+import type { AskAgent, AskHandlers, AskLivePort, AskMessage, AskSession } from "@retainpdf/ask";
 import type { AppendAskMessagesView, AskConversationMessageInput, AskConversationMessageRecord, AskConversationRecord, AskMemoryCreatedView, AskMemoryRecord, AskMessagePageView, AskSettingsRecord, CloseAskConversationView, CreateAskMemoryInput, CreateAskSideConversationInput, ListAskMemoriesQuery, PatchAskMemoryInput, SupersedeAskMessagesView } from "@retainpdf/api/ai";
 /** 能用的 agent。和提问窗的 AskAgent 是同一个东西。 */
 export type ReaderAskAgent = AskAgent;
@@ -17,6 +17,15 @@ export type ReaderAskPort = {
         conversationId?: string;
         config?: Readonly<Record<string, string | boolean>>;
     }, handlers: ReaderAskHandlers) => Promise<ReaderAskSession>;
+    /**
+     * 一个对话的后端会话（2026-12-26，docs/api/16-AI/04-后端托管的问答会话.md）：关页、刷新 agent 照样答，问和答由后端存。
+     * 给了、又有 conversations，提问窗就用它；不给照旧走 openSession，答完由阅读页追加。
+     */
+    openLive?: (bound: {
+        conversationId: string;
+        documentId: string;
+        jobId: string;
+    }) => AskLivePort;
     /** 以前按书存的问答记录（2026-11-26 起只读：书页上照旧画、能点开看，不再往里写）。 */
     threads?: ReaderAskThreadsPort | null;
     /** 全局主对话、副对话、记忆（2026-11-26，docs/api/16-AI/02-主对话和记忆.md）。不给就只记在这次打开里。 */

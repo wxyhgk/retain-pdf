@@ -1,5 +1,5 @@
 /** 写在页边的提问（2026-12-26，「不弹窗，问的那句写在哪儿，回答就写在哪儿」）：阅读页把它画进书页外面的旁注那一列。
- * 和右边那一栏是同一个对话、同一个 runtime，这里只画眼前这几问（从 from 起）：问的那句加粗、回答是印书的宋体，
+ * 和右边那一栏是同一个对话、同一个 runtime，这里只画眼前这几问（从 start 起）：问的那句加粗、回答是印书的宋体，
  * 底下一条线是输入框，接着问就写在那条线上。思考、用过的工具不画，要用户点头的、agent 反问的照旧画卡片。
  * 想看全的（思考、工具、用量、以前的对话）「展开到右边」。
  */
@@ -35,13 +35,28 @@ export type AskMarginPlace = {
   onExpand: () => void;
 };
 
-type ThreadLike = { getState: () => { messages: readonly unknown[] } };
+/** 从哪儿起：after 那条以后的（null 是从头）；那条没有了（改过、作废了）就从第 count 条起。按编号认，前面再读进来更早的也不会错。 */
+export type AskMarginStart = { after: string | null; count: number };
 
-/** 这一处从第几条消息起；serial 是 null（不在页边）时照旧记着。initial：以前的对话有几条（刚开窗时 runtime 里还没有）。 */
-export function useMarginStart(thread: ThreadLike, serial: number | null, initial: number): number {
-  const start = useRef<{ serial: number; from: number } | null>(null);
-  if (serial !== null && start.current?.serial !== serial) start.current = { serial, from: thread.getState().messages.length || initial };
-  return start.current?.from ?? 0;
+type ThreadLike = { getState: () => { messages: readonly { id: string }[] } };
+
+/** 这一处从哪条消息以后起；serial 是 null（不在页边）时照旧记着。opening：刚打开窗口时对话到哪儿了（那时 runtime 里可能还没有）。 */
+export function useMarginStart(thread: ThreadLike, serial: number | null, opening: AskMarginStart): AskMarginStart {
+  const start = useRef<{ serial: number; from: AskMarginStart } | null>(null);
+  if (serial !== null && start.current?.serial !== serial) {
+    const { messages } = thread.getState();
+    start.current = { serial, from: messages.length ? { after: messages[messages.length - 1]!.id, count: messages.length } : opening };
+  }
+  return start.current?.from ?? NOWHERE;
+}
+
+const NOWHERE: AskMarginStart = { after: null, count: 0 };
+
+/** 现在是第几条起。 */
+export function marginFrom({ after, count }: AskMarginStart, messages: readonly { id: string }[]): number {
+  if (!count) return 0;
+  const at = after === null ? -1 : messages.findIndex(({ id }) => id === after);
+  return at >= 0 ? at + 1 : Math.min(count, messages.length);
 }
 
 const quietly = groupPartByType<"group-quiet">({ reasoning: ["group-quiet"], "tool-call": ["group-quiet"], "standalone-tool-call": [] });
@@ -82,6 +97,7 @@ function MarginQuestion(): ReactElement {
 
 function MarginAnswer(): ReactElement {
   const failed = useAuiState((state) => state.message.status?.type === "incomplete" && state.message.status.reason === "error");
+  const failure = useAuiState((state) => (state.message.metadata?.custom as { failure?: string } | undefined)?.failure || "");
   return (
     <MessagePrimitive.Root className="ask-margin-answer" data-role="assistant">
       <MessagePrimitive.GroupedParts groupBy={quietly}>
@@ -96,6 +112,7 @@ function MarginAnswer(): ReactElement {
       </MessagePrimitive.GroupedParts>
       <MarginWaiting />
       <MessageAfter />
+      {failure ? <p className="ask-margin-quiet" role="alert">{failure}</p> : null}
       {failed ? <ActionBarPrimitive.Reload asChild><Button className="ask-margin-word">再问一次</Button></ActionBarPrimitive.Reload> : null}
     </MessagePrimitive.Root>
   );
@@ -138,8 +155,8 @@ function MarginComposer({ asked, autoFocus }: { asked: boolean; autoFocus: boole
   );
 }
 
-export function MarginThread({ from, serial, focused, onExpand, children, ref }: {
-  from: number;
+export function MarginThread({ start, serial, focused, onExpand, children, ref }: {
+  start: AskMarginStart;
   serial: number;
   /** 光标放进来过的是哪一处：只在刚开始问的那一下放，滚远了再滚回来重画时不抢。 */
   focused: RefObject<number>;
@@ -149,6 +166,7 @@ export function MarginThread({ from, serial, focused, onExpand, children, ref }:
   ref: Ref<HTMLDivElement>;
 }): ReactElement {
   const count = useAuiState((state) => state.thread.messages.length);
+  const from = useAuiState((state) => marginFrom(start, state.thread.messages));
   const running = useAuiState((state) => state.thread.isRunning);
   const asked = count > from;
   const autoFocus = focused.current !== serial;

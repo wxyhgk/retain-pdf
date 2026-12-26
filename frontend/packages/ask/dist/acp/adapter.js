@@ -7,16 +7,8 @@
 import { applyDesiredConfig, needsReopen, normalizeConfigOptions } from "./config.js";
 import { ASK_CONNECTION_CLOSED } from "./errors.js";
 import { applySessionUpdate, closeOpenReasoning, emptyTurn, turnMemoryIds, turnSpeed, usageFromMeta } from "./parts.js";
-import { historyText } from "./messages.js";
+import { historyText, toAssistantParts } from "./messages.js";
 export { PermissionStore } from "./permissions.js";
-/** 一轮回答 → assistant-ui 的 content parts。 */
-export function toAssistantParts(parts) {
-    return parts.map((part) => {
-        if (part.type === "tool-call")
-            return { ...part, args: part.args };
-        return part;
-    });
-}
 /** 用户贴的图（assistant-ui 的图片附件，data URL）→ ACP 的 image 内容块。不是 data URL 的不发。 */
 export function imageBlocks(message) {
     if (!message)
