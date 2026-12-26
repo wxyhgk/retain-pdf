@@ -103,6 +103,31 @@ test("status follows electron-updater events and is pushed to the renderer; inst
   assert.deepEqual(updater.installs, [[false, true]]);
 });
 
+test("restart-and-update marks the app as quitting before closing windows, and takes it back when it fails", async () => {
+  const order = [];
+  const { appUpdater, updater } = setup({
+    onInstallStart: () => order.push("quitting"),
+    onInstallFailed: () => order.push("not quitting"),
+  });
+  await appUpdater.check();
+  updater.emit("error", new Error("offline"));
+  assert.deepEqual(order, [], "a failed check is not a failed install");
+
+  updater.quitAndInstall = () => order.push("quitAndInstall");
+  updater.emit("update-downloaded", { version: "2026.11.23" });
+  assert.equal(appUpdater.install().ok, true);
+  assert.deepEqual(order, ["quitting", "quitAndInstall"]);
+  updater.emit("error", new Error("Squirrel failed"));
+  assert.deepEqual(order, ["quitting", "quitAndInstall", "not quitting"]);
+
+  updater.quitAndInstall = () => { throw new Error("boom"); };
+  updater.emit("update-downloaded", { version: "2026.11.23" });
+  const result = appUpdater.install();
+  assert.equal(result.ok, false);
+  assert.match(result.status.error, /boom/);
+  assert.deepEqual(order.slice(3), ["quitting", "not quitting"]);
+});
+
 test("not-available and errors are reported, and a failed check can be retried", async () => {
   const { appUpdater, updater } = setup();
   await appUpdater.check();

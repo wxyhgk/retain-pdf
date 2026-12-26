@@ -10,6 +10,9 @@ import { bootHomeApp } from "../helpers/home-app.mjs";
 const dom = makeDom();
 globalThis.localStorage = dom.window.localStorage;
 
+globalThis.DOMParser = dom.window.DOMParser;
+
+const { desktopReleaseNotesText } = await import("../../src/features/app-update/domain/release-notes.js");
 const { createHomeComposition } = await import("../../src/app/home/create-home-composition.js");
 
 const waitFor = (predicate, description) => waitForBase(predicate, description, 3000);
@@ -50,6 +53,17 @@ function boot(desktopUpdater, fetchLatestRelease = async () => { throw new Error
     desktopUpdater,
   });
 }
+
+test("GitHub 给的更新说明是 HTML：换成纯文字，去掉挑安装包那一段", () => {
+  const downloads = "<h2>下载 / Download</h2>\n<table><tbody><tr><td>Windows</td><td><a href=\"https://example.com/a.exe\">a.exe</a></td></tr></tbody></table>\n<p>校验用 <code>SHA256SUMS.txt</code></p>";
+  assert.equal(desktopReleaseNotesText(downloads), "");
+  assert.equal(
+    desktopReleaseNotesText(`<h2>这次更新</h2>\n<ul>\n<li>阅读页 &amp; 笔记</li>\n<li><strong>订阅</strong></li>\n</ul>\n<p>几台设备同步的，<br>要一起升级。</p>\n${downloads}\n<h2>其他</h2><p>完</p>`),
+    "这次更新\n\n• 阅读页 & 笔记\n• 订阅\n\n几台设备同步的，\n要一起升级。\n\n其他\n\n完",
+  );
+  assert.equal(desktopReleaseNotesText("a < b，纯文字照旧"), "a < b，纯文字照旧");
+  assert.equal(desktopReleaseNotesText(undefined), "");
+});
 
 test("桌面自动更新：检查走主进程，下载中显示进度，下好以后给「重启并更新」，点了才装", async () => {
   const updater = fakeDesktopUpdater();

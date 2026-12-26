@@ -272,6 +272,13 @@ if (gotSingleInstanceLock) {
       },
       log: logDesktop,
       logError: logDesktopError,
+      // Mac 的 quitAndInstall 先关窗口再退出：不先标上，主窗口只会藏起来，程序退不掉、也就装不上。
+      onInstallStart: () => {
+        isQuitting = true;
+      },
+      onInstallFailed: () => {
+        isQuitting = false;
+      },
     });
     appContext = startDesktopApp();
     appUpdater.start();
