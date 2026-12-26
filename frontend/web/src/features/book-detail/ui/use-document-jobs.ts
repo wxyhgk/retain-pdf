@@ -8,6 +8,7 @@ import {
   DOCUMENT_JOBS_IDLE_REFRESH_INTERVAL_MS,
   DOCUMENT_JOBS_REFRESH_INTERVAL_MS,
   documentIdOf,
+  isBookTranslationJob,
   isDocumentJobActive as isJobActive,
   isDocumentJobTerminal,
   jobIdOf,
@@ -17,7 +18,6 @@ import {
   selectNewlySucceededJobs,
   selectRetryBaseJob,
   upsertDocumentJob,
-  workflowCategory,
   workflowOf,
 } from "../domain/document-jobs-model.js";
 import type { RuntimeJobState } from "../domain/document-jobs-model.js";
@@ -210,11 +210,11 @@ export function useDocumentJobs({
 
   const latestOptimisticTranslation = effectiveJobs.find((job) => (
     optimisticJobsRef.current.has(jobIdOf(job))
-    && workflowCategory(job) === "translation"
+    && isBookTranslationJob(job)
   )) || null;
   const latestTranslation = latestOptimisticTranslation || selectLatestDocumentJob(
     effectiveJobs,
-    (job) => workflowCategory(job) === "translation",
+    isBookTranslationJob,
   );
 
   // 任务从非成功态进入 succeeded 时发布一次完成修订。调用方可订阅

@@ -1,7 +1,7 @@
 // 「RetainPDF 订阅」底下的海报（2026-12-26 用户：苹果发布会那种，要短，翻译那块能左右拉）：黑场、一句大字、
 // 一页书上一束光，光的左边是译文、右边是原文，拖着光走；底下是去哪儿要邀请码。是排出来的字，不是图片。
 //
-// 只在还没激活时出现；不写价格、不放购买按钮。扣多少照 platform/config/subscription.ts 的 subscriptionCredits。
+// 还没激活、已经到期时出现；不写价格、不放购买按钮。扣多少照 platform/config/subscription.ts 的 subscriptionCredits。
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { QQ_GROUP, SUBSCRIPTION_LABEL } from "@/platform/config/subscription.js";
 
@@ -79,7 +79,8 @@ function TranslatedPage() {
   );
 }
 
-export function SubscriptionPoster() {
+/** renew：已经到期的人看的，进群是去续期，不是要邀请码。 */
+export function SubscriptionPoster({ renew = false }: { renew?: boolean }) {
   return (
     <section className="subscription-poster" aria-label={`${SUBSCRIPTION_LABEL}介绍`}>
       <h3>不用 Key。<em>直接翻。</em></h3>
@@ -90,8 +91,8 @@ export function SubscriptionPoster() {
           <img src={QQ_GROUP.qr} alt="RetainPDF QQ 交流群二维码" width={96} height={96} />
         </a>
         <div>
-          <h4>邀请码，进群拿。</h4>
-          <p>用 QQ 扫码进群，找群主获取。<span>群号 <b>{QQ_GROUP.number}</b></span></p>
+          <h4>{renew ? "续期，进群办。" : "邀请码，进群拿。"}</h4>
+          <p>用 QQ 扫码进群，找群主{renew ? "续期" : "获取"}。<span>群号 <b>{QQ_GROUP.number}</b></span></p>
           <p>普通翻译 1 页扣 1，精翻 1 页扣 3，只识别每 3 页扣 1。</p>
         </div>
       </footer>

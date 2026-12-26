@@ -185,6 +185,33 @@ test("设置里那一块：没激活填邀请码，激活后顺手保存；激�
   }
 });
 
+test("订阅到期：放海报，写的是进群续期；连不上订阅服务时不放", async () => {
+  const dom = makeDom("", { keys: [...DOM_GLOBAL_KEYS, "localStorage"] });
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { SubscriptionPanel } = await import("../../src/features/credentials/ui/SubscriptionPanel.jsx");
+  const { CredentialsProvider } = await import("../../src/features/credentials/ui/credentials-context.jsx");
+  const { createCredentialsViewFeature } = await import("../../src/features/credentials/index.js");
+  const show = async (view) => {
+    const { subject } = controller({ fetchView: async () => view });
+    const host = dom.window.document.createElement("div");
+    dom.window.document.body.appendChild(host);
+    const root = createRoot(host);
+    const value = { feature: {}, view: createCredentialsViewFeature({ closeDialog() {} }), credentialsStatePort: { store: { getSnapshot: () => ({}), subscribe: () => () => {} } }, subscription: subject };
+    root.render(React.createElement(CredentialsProvider, { value }, React.createElement(SubscriptionPanel)));
+    await waitFor(() => host.querySelector('[data-subscription-state="active"]'));
+    const text = host.textContent;
+    const poster = host.querySelector(".subscription-poster")?.textContent ?? "";
+    root.unmount();
+    return { text, poster };
+  };
+  const expired = await show({ ...ACTIVE, account: { plan: "standard", period_ends_at: null, credits_total: 0, credits_left: 0 } });
+  assert.match(expired.text, /订阅已到期。/);
+  assert.match(expired.poster, /进群，找群主续期.*1101779791/);
+  assert.doesNotMatch(expired.poster, /邀请码|¥|购买|元/);
+  assert.equal((await show({ ...ACTIVE, account: null, error: { code: "relay_unreachable", message: "" } })).poster, "");
+});
+
 test("接口设置最上面选订阅还是自己的 Key：没接订阅服务就没有这张卡；还在填邀请码时没有保存按钮", async () => {
   const dom = makeDom("", { keys: [...DOM_GLOBAL_KEYS, "localStorage"] });
   const React = await import("react");
