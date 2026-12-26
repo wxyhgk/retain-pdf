@@ -33,6 +33,8 @@ mod ask_memories;
 mod ask_threads;
 #[path = "db/item_annotations.rs"]
 mod item_annotations;
+#[path = "db/item_note_versions.rs"]
+mod item_note_versions;
 #[path = "db/item_notes.rs"]
 mod item_notes;
 #[path = "db/study_words.rs"]
@@ -120,7 +122,8 @@ pub use study_words::{
     StudyClickFilter, StudyWordClick, StudyWordClickRecord, StudyWordSighting, StudyWordSort, StudyWordSummary, StudyWordsRecorded,
 };
 pub use reader_ink::{InkChange, InkChanged, InkPosition, InkRange, InkStroke};
-pub use item_notes::{NewNote, NoteChanges, NoteCreated, NotePoint, NoteRecord};
+pub use item_note_versions::{NoteVersionRecord, NoteVersionSummary, MAX_NOTE_VERSIONS};
+pub use item_notes::{NewNote, NoteChanges, NoteCreated, NotePoint, NoteRecord, NoteUpdated};
 pub use page_quota::{
     BillingSource, PageBalanceWouldGoNegative, PageChargeRecord, PageLedgerEntry, PageReservation,
 };

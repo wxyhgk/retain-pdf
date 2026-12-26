@@ -972,6 +972,11 @@ fn write_entity(tx: &Transaction<'_>, update: &SyncEntityUpdate<'_>, rows: Optio
                     remove_rows_not_in(tx, table, &info, columns, &parts[..columns.len()], incoming)?;
                 }
                 for row in incoming {
+                    if *table == "item_notes" {
+                        if let Some(body) = row.get("body").and_then(Value::as_str) {
+                            super::item_note_versions::keep_replaced_body(tx, update.key, body)?;
+                        }
+                    }
                     local_view::write_row(tx, table, &info, row, upsert)?;
                 }
             }

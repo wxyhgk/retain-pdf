@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 55
+-- user_version 56
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -407,6 +407,14 @@ TABLE item_files
   TRIGGER sync_dirty_item_files_delete: CREATE TRIGGER sync_dirty_item_files_delete AFTER DELETE ON item_files WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', OLD.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
   TRIGGER sync_dirty_item_files_insert: CREATE TRIGGER sync_dirty_item_files_insert AFTER INSERT ON item_files WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', NEW.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
   TRIGGER sync_dirty_item_files_update: CREATE TRIGGER sync_dirty_item_files_update AFTER UPDATE ON item_files WHEN NOT EXISTS (SELECT 1 FROM sync_apply_guard) BEGIN INSERT INTO sync_dirty(kind, entity_key, changed_at) VALUES('document', NEW.item_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT(kind, entity_key) DO UPDATE SET changed_at = excluded.changed_at; END
+
+TABLE item_note_versions
+  seq INTEGER PRIMARY KEY#1
+  item_id TEXT NOT NULL
+  body TEXT NOT NULL
+  replaced_at TEXT NOT NULL
+  FOREIGN KEY (item_id) REFERENCES item_notes(item_id) ON UPDATE NO ACTION ON DELETE CASCADE
+  INDEX idx_item_note_versions_note: CREATE INDEX idx_item_note_versions_note ON item_note_versions(item_id, seq)
 
 TABLE item_notes
   item_id TEXT PRIMARY KEY#1

@@ -111,11 +111,11 @@ pub use ink::{
 /// 一笔的记录就是接口收、返回的形状。
 pub use retainpdf_data::db::{InkChanged, InkStroke};
 pub use notes::{
-    create_note_view, delete_note_view, list_notes_view, patch_note_view, CreateNoteInput, NoteDeleteResultView, NoteListView,
-    NotePointInput, PatchNoteInput,
+    create_note_view, delete_note_view, get_note_version_view, list_note_versions_view, list_notes_view, patch_note_view,
+    CreateNoteInput, NoteDeleteResultView, NoteListView, NotePointInput, NoteVersionListView, PatchNoteInput,
 };
 /// 笔记的记录就是接口返回的形状。
-pub use retainpdf_data::db::{NotePoint, NoteRecord};
+pub use retainpdf_data::db::{NotePoint, NoteRecord, NoteVersionRecord, NoteVersionSummary};
 pub use tags::{create_tag_view, delete_tag_view, list_tags_view, patch_tag_view, set_document_tags_view};
 pub use views::{
     AskAnchorInput, AskMessageInput, AskPointInput, AskThreadDeleteResultView, AskThreadListView, AskThreadView,

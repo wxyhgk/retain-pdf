@@ -86,6 +86,9 @@
   加 `status`（`streaming` 是正在答的，不是定稿：上下文跳过，同步也跳过，定稿才发；以前的都是 `complete`）、`blocks_json`、`error_json`，回答只在 `streaming` 时
   改得动；`ask_agent_sessions` 一个对话在一个 agent 那边的会话编号、听到了哪些话（`heard`，v52 起是内容的指纹，不用 `seq`）、用户选的设置项；`ask_agent_processes` 开着的 agent 进程
   （pid 加启动时间，后端被强杀后下次启动照着清）。后两张是这台机器自己的，不同步，比对工具不导出。
+- 笔记的旧正文（v56，见 [笔记的版本和历史](../../ops/planning/reader-redesign/20261226-笔记的版本和历史-后端.md)，`db/item_note_versions.rs`）：
+  `item_note_versions` 一份一行，挂在 `item_notes` 上级联删。改 `item_notes.body` 的地方（接口的 `update_note`、同步的 `write_entity`）都要先调
+  `keep_replaced_body`；版本 `revision` 是正文的指纹，不存。只在本机，不同步，比对工具不导出。
 - 学习版的词（v54，见 [记录点击和见过几次](../../ops/planning/study-version/20261225-记录点击和见过.md)，`db/study_words.rs`）：
   `study_word_clicks` 点一次一行，`study_word_sightings` 一处一天一行。只加不改；删书、删版本只把关联清空，记录留着；不同步，比对工具不导出。
 - 阅读页手写笔迹（v53，见 [手写笔迹存书库](../../ops/planning/reader-redesign/20261225-手写笔迹存书库-后端.md)，`db/reader_ink.rs`）：`reader_ink_strokes` 一笔一行，

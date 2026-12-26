@@ -5,7 +5,7 @@
 /**
  * Endpoint input, query, and output DTOs published by reader-notes.v1.schema.json.
  */
-export type ReaderNotesSchema = CreateNoteInput | NoteDeleteResultView | NoteListView | NoteRecord | PatchNoteInput;
+export type ReaderNotesSchema = CreateNoteInput | NoteDeleteResultView | NoteListView | NoteRecord | NoteVersionListView | NoteVersionRecord | PatchNoteInput;
 /**
  * 钉在哪一栏：source 原文 / translated 译文。
  */
@@ -77,6 +77,10 @@ export interface NoteRecord {
      */
     body: string;
     /**
+     * 正文的版本（2026-12-26 起）：正文变了它就变，改回去它也回去；位置、重点变了它不变。改的时候放进 expected_revision。当成不透明的串，只比是否相等。
+     */
+    revision: string;
+    /**
      * 用户标成了重点（2026-12-26 起；以前的都是 false）。
      */
     important: boolean;
@@ -92,6 +96,59 @@ export interface NoteRecord {
     updated_at: string;
 }
 /**
+ * 留着的旧正文，新的在前。
+ */
+export interface NoteVersionListView {
+    versions: NoteVersionSummary[];
+}
+/**
+ * 一份旧正文，不带全文。
+ */
+export interface NoteVersionSummary {
+    /**
+     * 这一份的编号（nv-…）。
+     */
+    version_id: string;
+    /**
+     * 这份正文的版本，和 NoteRecord.revision 一个算法。
+     */
+    revision: string;
+    /**
+     * 什么时候被换下来的。
+     */
+    replaced_at: string;
+    /**
+     * 全文多少字。
+     */
+    chars: number;
+    /**
+     * 开头 120 个字。
+     */
+    preview: string;
+}
+/**
+ * 一份旧正文，带全文。
+ */
+export interface NoteVersionRecord {
+    /**
+     * 这一份的编号（nv-…）。
+     */
+    version_id: string;
+    note_id: string;
+    /**
+     * 这份正文的版本，和 NoteRecord.revision 一个算法。
+     */
+    revision: string;
+    /**
+     * 什么时候被换下来的。
+     */
+    replaced_at: string;
+    /**
+     * 正文，Markdown。
+     */
+    body: string;
+}
+/**
  * 给了的才改；translation_version_id、item_id、point 给 null 是清掉。
  */
 export interface PatchNoteInput {
@@ -103,4 +160,8 @@ export interface PatchNoteInput {
     point?: NotePoint | null;
     selected_text?: string;
     important?: boolean;
+    /**
+     * 改之前这条笔记的 revision；正文已经被别处改过就 409 note_changed、什么都不改。不给就直接改。
+     */
+    expected_revision?: string | null;
 }

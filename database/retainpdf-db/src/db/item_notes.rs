@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use crate::models::domain::{build_job_id, now_iso};
 
+use super::item_note_versions::{keep_replaced_body, revision_of};
 use super::Db;
 
 /// 页内位置（占整页的比例，0–1）。
@@ -34,6 +35,8 @@ pub struct NoteRecord {
     /// 选中的字；没选是空串。
     pub selected_text: String,
     pub body: String,
+    /// 正文的版本：正文变了它就变（见 `item_note_versions.rs`）。
+    pub revision: String,
     /// 用户标成了重点。
     pub important: bool,
     pub conversation_id: Option<String>,
@@ -68,6 +71,16 @@ pub struct NoteChanges<'a> {
     pub point: Option<Option<NotePoint>>,
     pub selected_text: Option<&'a str>,
     pub important: Option<bool>,
+    /// 改之前正文该是哪个版本；对不上就什么都不改（[`NoteUpdated::BodyChanged`]）。不给不查。
+    pub expected_revision: Option<&'a str>,
+}
+
+pub enum NoteUpdated {
+    Updated(NoteRecord),
+    /// 正文已经不是 `expected_revision` 那个版本：什么都没改，带现在的整条。
+    BodyChanged(NoteRecord),
+    /// 没有这条（不在这本书上、在回收站里）。
+    Missing,
 }
 
 pub enum NoteCreated {
@@ -84,6 +97,7 @@ const NOTE_COLUMNS: &str = "n.item_id, n.file_id, n.pane, n.page, n.translation_
 fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
     let point_x: Option<f64> = row.get(6)?;
     let point_y: Option<f64> = row.get(7)?;
+    let body: String = row.get(9)?;
     Ok(NoteRecord {
         note_id: row.get(0)?,
         document_id: row.get(1)?,
@@ -93,7 +107,8 @@ fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
         item_id: row.get(5)?,
         point: point_x.zip(point_y).map(|(x, y)| NotePoint { x, y }),
         selected_text: row.get(8)?,
-        body: row.get(9)?,
+        revision: revision_of(&body),
+        body,
         conversation_id: row.get(10)?,
         message_id: row.get(11)?,
         created_at: row.get(12)?,
@@ -102,7 +117,7 @@ fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
     })
 }
 
-fn load_note(conn: &Connection, document_id: &str, note_id: &str) -> Result<Option<NoteRecord>> {
+pub(super) fn load_note(conn: &Connection, document_id: &str, note_id: &str) -> Result<Option<NoteRecord>> {
     Ok(conn
         .query_row(
             &format!(
@@ -211,18 +226,23 @@ impl Db {
         load_note(&conn, document_id, note_id)
     }
 
-    /// 改一条（见 [`NoteChanges`]），`updated_at` 换成现在。不在这本书上返回 None。
-    pub fn update_note(&self, document_id: &str, note_id: &str, changes: &NoteChanges<'_>) -> Result<Option<NoteRecord>> {
+    /// 改一条（见 [`NoteChanges`]），`updated_at` 换成现在；正文换掉之前该留的留一份。
+    ///
+    /// 正文已经是要存的样子不算对不上：上一次其实存上了、只是没收到回答，重发一次照样成功。
+    pub fn update_note(&self, document_id: &str, note_id: &str, changes: &NoteChanges<'_>) -> Result<NoteUpdated> {
         let mut conn = self.connect()?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if load_note(&tx, document_id, note_id)?.is_none() {
-            return Ok(None);
+        let Some(current) = load_note(&tx, document_id, note_id)? else { return Ok(NoteUpdated::Missing) };
+        let already_saved = changes.body == Some(current.body.as_str());
+        if changes.expected_revision.is_some_and(|expected| expected != current.revision) && !already_saved {
+            return Ok(NoteUpdated::BodyChanged(current));
         }
         let set = |column: &str, value: &dyn rusqlite::ToSql| -> Result<()> {
             tx.execute(&format!("UPDATE item_notes SET {column} = ?1 WHERE item_id = ?2"), params![value, note_id])?;
             Ok(())
         };
         if let Some(body) = changes.body {
+            keep_replaced_body(&tx, note_id, body)?;
             set("body", &body)?;
         }
         if let Some(pane) = changes.pane {
@@ -250,9 +270,9 @@ impl Db {
             set("important", &important)?;
         }
         tx.execute("UPDATE library_items SET updated_at = ?1 WHERE item_id = ?2", params![now_iso(), note_id])?;
-        let record = load_note(&tx, document_id, note_id)?;
+        let record = load_note(&tx, document_id, note_id)?.context("load updated note")?;
         tx.commit()?;
-        Ok(record)
+        Ok(NoteUpdated::Updated(record))
     }
 
     /// 删一条：进回收站（主表写 `deleted_at`）。不在这本书上、已经在回收站里返回 false。
