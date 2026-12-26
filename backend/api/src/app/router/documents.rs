@@ -65,9 +65,9 @@ crate::endpoints! {
     /// 删一条笔记（进回收站）
     DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web, cli, agent);
     /// 一条笔记留着的旧正文（新的在前，只有开头几个字；最多 50 份）
-    GET "/api/v1/documents/:document_id/notes/:note_id/versions" => notes::list_note_versions_route, signed by(none);
+    GET "/api/v1/documents/:document_id/notes/:note_id/versions" => notes::list_note_versions_route, signed by(web);
     /// 一份旧正文的全文（恢复就是用 PATCH 写回去）
-    GET "/api/v1/documents/:document_id/notes/:note_id/versions/:version_id" => notes::get_note_version_route, signed by(none);
+    GET "/api/v1/documents/:document_id/notes/:note_id/versions/:version_id" => notes::get_note_version_route, signed by(web);
     /// 这本书的选中高亮（按页、第一个框的纵坐标排；回收站里的不列）
     GET "/api/v1/documents/:document_id/highlights" => highlights::list_highlights_route, signed by(web);
     /// 划一条高亮（原文 / 译文、页、这一页上的框、选中的字、颜色）
