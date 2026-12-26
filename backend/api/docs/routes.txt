@@ -110,8 +110,8 @@ GET    /api/v1/documents/:document_id/notes  signed  library  by web,cli,agent
 POST   /api/v1/documents/:document_id/notes  signed  library  by web,cli,agent
 DELETE /api/v1/documents/:document_id/notes/:note_id  signed  library  by web,cli,agent
 PATCH  /api/v1/documents/:document_id/notes/:note_id  signed  library  by web,cli,agent
-GET    /api/v1/documents/:document_id/notes/:note_id/versions  signed  library  by none
-GET    /api/v1/documents/:document_id/notes/:note_id/versions/:version_id  signed  library  by none
+GET    /api/v1/documents/:document_id/notes/:note_id/versions  signed  library  by web
+GET    /api/v1/documents/:document_id/notes/:note_id/versions/:version_id  signed  library  by web
 POST   /api/v1/documents/:document_id/ocr  signed  library  by web
 GET    /api/v1/documents/:document_id/reading  signed  library  by web
 POST   /api/v1/documents/:document_id/study-version  signed  library  by web
