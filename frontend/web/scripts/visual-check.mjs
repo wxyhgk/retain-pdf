@@ -177,7 +177,7 @@ const STATES = [
   { name: "reader-search", ...openReader, then: (frame) => frame.locator(".reader-finder-toggle").first().click() },
   { name: "reader-download", ...openReader, then: (frame) => frame.locator(".reader-corner-more").click() },
   { name: "reader-ruler", ...openReader, then: async (frame) => { await frame.locator(".reader-ruler-track").hover(); await frame.locator(".reader-ruler-card").waitFor(); } },
-  { name: "reader-ruler-find", ...openReader, then: async (frame) => { await frame.locator(".reader-ruler-track").hover(); await frame.locator(".reader-ruler-find").click(); } },
+  { name: "reader-notes", ...openReader, then: async (frame) => { await frame.locator("[data-bar-tool='annotations']").first().click(); await frame.locator(".reader-annotation-toolbar").waitFor(); } },
   { name: "reader-shortcuts", ...openReader, then: (frame) => frame.locator(".reader-react-shortcuts-btn").first().click() },
   { name: "reader-ask", ...openReader, then: (frame) => frame.locator("[data-bar-tool='ask']").first().click() },
   { name: "reader-panel", ...openReader, then: async (frame) => { await frame.locator(".reader-corner-more").click(); await frame.locator(".reader-corner-panel .reader-panel-toggle").first().click(); } },

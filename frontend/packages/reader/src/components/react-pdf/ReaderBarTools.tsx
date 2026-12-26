@@ -1,5 +1,5 @@
 // 书页区右上角、底栏右边的工具（2026-11-28 起三行壳层：顶栏、底栏都是全宽实占位的栏）。按钮来自贡献表，按 place 分：
-// - 书页区右上角（place 不写或 "side"，ReaderCornerMenu）：打开面板的——提问在外面，扩展带的面板（批注、Markdown、白板）在「⋯」里。
+// - 书页区右上角（place 不写或 "side"，ReaderCornerMenu）：打开面板的——提问和笔记在外面，别的面板（Markdown、白板）在「⋯」里。
 //   2026-12-26 以前是右缘一条竖着的图标条，右缘让给了全书的尺子（ruler/）；
 // - 底栏右边（"bottom"）：在书页上动手的——画笔 ▾（钢笔右下角一个当前笔色的小点，▾ 弹出笔型、颜色、撤销）、截图；
 // 两条栏只用图标、一个尺寸（@retainpdf/icons），名字在 aria-label 和悬停里（2026-11-28 用户）。
@@ -20,7 +20,7 @@ import { ReaderPanelToggles } from "./ReaderAssistantDock.js";
 import { ReaderBarItem } from "./ReaderBarMore.js";
 import { readerDockTabs } from "./reader-dock-tabs.js";
 
-const FIRST = ["ask"];
+const FIRST = ["ask", "annotations"];
 
 function toolOrder(extensions: readonly ReaderExtension[]): readonly ReaderExtension[] {
   const rank = (extension: ReaderExtension) => {
@@ -32,9 +32,10 @@ function toolOrder(extensions: readonly ReaderExtension[]): readonly ReaderExten
 
 export type ReaderBarPlace = "side" | "bottom" | "compare";
 
-/** 工具分两处画：留在栏上的（"bar"：底栏的画笔、右上角的提问），别的进「更多」（"more"，一行一个、写名字）。
+/** 工具分两处画：留在栏上的（"bar"：底栏的画笔、右上角的提问和笔记），别的进「更多」（"more"，一行一个、写名字）。
+ * "list"：全在一张单子里（右上角收成小把手时）。
  * 底栏放不下时（ReaderZoomHud）、右上角（ReaderCornerMenu）用。null：都在栏上。 */
-export const ReaderBarPart = createContext<{ part: "bar" | "more"; close?: () => void } | null>(null);
+export const ReaderBarPart = createContext<{ part: "bar" | "more" | "list"; close?: () => void } | null>(null);
 const STAYS = ["ink", "ask"];
 
 export function ReaderBarTools({
@@ -56,14 +57,14 @@ export function ReaderBarTools({
   /** 变灰的几颗和原因。 */
   off?: Readonly<Record<string, string>>;
 }): ReactElement | null {
-  // 右上角：提问排第一；底栏照扩展登记的顺序（画笔 ▾、截图）。
+  // 右上角：提问排第一，笔记第二；底栏照扩展登记的顺序（画笔 ▾、截图）。
   const extensions = place === "side" ? toolOrder(registered) : registered;
   // 开着哪颗按钮的弹出（扩展 id + 按钮 key + popup / dropdown）。
   const [menu, setMenu] = useState<string | null>(null);
   const contributions = useReaderContributions();
   const split = useContext(ReaderBarPart);
   const part = place === "compare" ? undefined : split?.part;
-  const here = (key: string) => !part || Boolean(only) || STAYS.includes(key) === (part === "bar");
+  const here = (key: string) => !part || part === "list" || Boolean(only) || STAYS.includes(key) === (part === "bar");
   const itemsOf = (id: string): readonly ReaderToolbarItem[] =>
     (contributions.find((entry) => entry.id === id)?.contribution.toolbarItems ?? []).filter((item) => (item.place ?? "side") === place && !without?.includes(item.key) && (!only || only.includes(item.key)) && here(item.key));
   const close = () => setMenu(null);
@@ -96,7 +97,7 @@ export function ReaderBarTools({
 
   const groups = extensions.map((extension) => {
     const items = itemsOf(extension.id);
-    const tabs = place === "side" && !only && part !== "bar" ? readerDockTabs([extension]) : [];
+    const tabs = place === "side" && !only ? readerDockTabs([extension]).filter(({ outside }) => !part || part === "list" || outside === (part === "bar")) : [];
     if (!items.length && !tabs.length) return null;
     return (
       <Fragment key={extension.id}>
@@ -106,7 +107,7 @@ export function ReaderBarTools({
           return (
             <span key={key} className="reader-bar-tool-group" data-has-dropdown={item.dropdown ? "true" : undefined}>
               <ReaderBarItem
-                name={part === "more" ? item.label : undefined}
+                name={part && part !== "bar" ? item.label : undefined}
                 note={off?.[item.key]?.split("：").pop()}
                 className={place === "compare" ? "reader-bar-tool reader-bar-tool-compare" : "reader-bar-tool"}
                 aria-label={item.label}
@@ -142,7 +143,7 @@ export function ReaderBarTools({
             </span>
           );
         })}
-        {tabs.length ? <ReaderPanelToggles active={active} tabs={tabs} named={part === "more"} /> : null}
+        {tabs.length ? <ReaderPanelToggles active={active} tabs={tabs} named={Boolean(part) && part !== "bar"} /> : null}
       </Fragment>
     );
   }).filter(Boolean);

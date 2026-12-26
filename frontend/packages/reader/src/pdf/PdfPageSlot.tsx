@@ -35,6 +35,7 @@ import {
   ReaderTextHoverLayer,
   readerShowsItemIds,
 } from "./ReaderTextHoverLayer.js";
+import { SourceBlocksLayer, useSourceBlocks } from "./SourceBlocks.js";
 import { EditedTranslationOverlay } from "./EditedTranslationOverlay.js";
 import { useHoverPresentation } from "./hover-presentation.js";
 import { inWordsLane } from "./hover-words-placement.js";
@@ -195,7 +196,9 @@ function PdfPageSlotInner({
   const [showItemId] = useState(() => readerShowsItemIds());
   const wordsTarget = active && !readerContext?.pointerTaken && hoveredTextTarget?.itemId !== editingTarget?.itemId ? hoveredTextTarget : null;
   const textPane = pane === "translated" ? "translated" : "source";
-  const words = hoverWords(wordsTarget, { pane: textPane, touch: touched, canEdit: Boolean(editBlock), canZoom: Boolean(readerContext?.zoomBlock), showId: showItemId });
+  const slotPage = { number: pageNumber, width, height: naturalHeight };
+  const sourceBlocks = useSourceBlocks(active && pane === "translated", slotPage);
+  const words = hoverWords(wordsTarget, { pane: textPane, touch: touched, canSource: sourceBlocks.can(wordsTarget), canEdit: Boolean(editBlock), canZoom: Boolean(readerContext?.zoomBlock), showId: showItemId });
   const hoverPresentation = useHoverPresentation(pageBoxRef, wordsTarget, textHoverTargets, width, words.length);
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -386,6 +389,7 @@ function PdfPageSlotInner({
           {layer.render({ page: pageNumber, width, height: naturalHeight, pane: layerPane, active })}
         </Fragment>
       ))}
+      <SourceBlocksLayer blocks={sourceBlocks} targets={textHoverTargets} page={slotPage} />
       <ReaderTextHoverLayer
         target={wordsTarget}
         pane={textPane}
@@ -394,6 +398,8 @@ function PdfPageSlotInner({
         place={hoverPresentation?.place}
         touch={touched}
         revisedCount={hoveredTextTarget ? revisedBlocks?.get(hoveredTextTarget.itemId) || 0 : 0}
+        sourceShown={Boolean(wordsTarget && sourceBlocks.shown.has(wordsTarget.itemId))}
+        onSource={sourceBlocks.toggle}
         onEdit={editBlock}
         onZoom={readerContext?.zoomBlock}
       />

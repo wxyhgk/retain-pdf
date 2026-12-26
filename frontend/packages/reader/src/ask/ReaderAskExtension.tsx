@@ -53,7 +53,7 @@ function ReaderAskExtension(): ReactElement | null {
     bridge,
   });
   const { marks, pointOf, onMark, onFollow, place, menuItems, panel, overlay, cropping, toggleCrop, enabled, toggle, showing, reserveRight, backToConversation, citationFlash, openCitation } = ask;
-  // 批注面板里的「回到对话」、出处角标：只有这里做得到。
+  // 笔记面板里的「回到对话」、出处角标：只有这里做得到。
   useEffect(() => {
     if (!enabled) return undefined;
     Object.assign(bridge.current, { backToConversation, openCitation });

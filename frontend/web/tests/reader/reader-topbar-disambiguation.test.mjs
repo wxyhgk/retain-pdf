@@ -49,20 +49,15 @@ test("顶栏浮在书页区顶上的左-中-右三段网格（2026-11-28 下午�
   // 2026-11-28 下午用户：「左侧的返回按钮不要给书籍的标题」——左上那颗胶囊只有返回。
   assert.match(APP, /start=\{<ReaderCloseHome onBeforeClose=\{session\.prepareClose\} \/>\}/, "左上只有返回");
   assert.doesNotMatch(APP, /reader-workspace-title/, "左上又画了书名");
-  assert.match(APP, /startSlot=\{<ReaderFinderToggles open=\{finder\} onToggle=\{finderState\.toggleSidebar\} issueCount=\{issueNav\.issues\.length\} \/>\}/, "搜索在底栏左边");
+  assert.match(APP, /startSlot=\{<ReaderFinderToggles open=\{finder\} onToggle=\{finderState\.toggleSidebar\} \/>\}/, "搜索在底栏左边");
   // 右段空着（2026-11-28：提问、Markdown、下载在右上角单独一颗胶囊，2026-12-26），留着让页签在正中。
   assert.doesNotMatch(APP, /\bend=\{/, "顶栏右段又放东西了");
 });
 
-test("每一路仍然有自己的图标 —— 窄屏只剩图标时要分得出来", () => {
-  // 只查「文件里出现 SourceIcon」是假的 —— import 行就满足了，图标从按钮上删掉
-  // 也照样绿。查 ICONS 这张表本身，外加按钮里确实渲染了它。
-  const icons = DOWNLOADS.slice(DOWNLOADS.indexOf("const ICONS"), DOWNLOADS.indexOf("const SHORT"));
-  assert.ok(icons.length > 0 && icons.length < 400, "ICONS 表没找到");
-  for (const icon of ["SourceIcon", "CompareIcon", "TranslatedIcon"]) {
-    assert.match(icons, new RegExp(`\\b${icon}\\b`), `${icon} 不在 ICONS 表里`);
-  }
-  assert.match(DOWNLOADS, /<Icon\s/, "按钮里没渲染图标 —— 窄屏三个按钮一模一样");
+test("下载的三行：名字写全「下载… PDF」，图标是下载，不拿原文 / 对照 / 译文页签的图标（那是换着看的）", () => {
+  assert.match(DOWNLOADS, /<DownloadIcon\s/);
+  assert.match(DOWNLOADS, /下载\{SHORT\[action\]\} PDF/);
+  assert.doesNotMatch(DOWNLOADS, /\b(?:SourceIcon|CompareIcon|TranslatedIcon)\b/);
 });
 
 test("任务终态后顶栏 pill 不再渲染", () => {

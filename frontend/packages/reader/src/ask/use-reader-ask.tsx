@@ -63,7 +63,7 @@ export function useReaderAsk({
   bridge,
 }: {
   port: ReaderAskPort | null;
-  /** 这本书的笔记（annotations/annotations-state 里开的那一份，批注面板也用它）。 */
+  /** 这本书的笔记（annotations/annotations-state 里开的那一份，笔记面板也用它）。 */
   notes: ReaderNotesState;
   documentId: string;
   jobId: string;

@@ -41,7 +41,7 @@ export function NoteCard({ note, anchor, editing, notes, important, onBack, onCi
   anchor: ReaderNoteAnchor;
   editing: boolean;
   notes: ReaderNotesState;
-  /** 能标重点的地方才给（「书本」上的便签不给，在批注面板里标）。 */
+  /** 能标重点的地方才给（「书本」上的便签不给，在笔记面板里标）。 */
   important?: { on: boolean; toggle: () => void };
   onBack?: (note: ReaderNote) => void;
   onCite?: (ref: string) => void;

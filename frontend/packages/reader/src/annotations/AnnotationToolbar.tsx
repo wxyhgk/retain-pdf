@@ -1,43 +1,53 @@
-// 批注面板顶上那一行（2026-12-24）：条数（多了换成搜索框）、复制全部、下载 .md。条目多到要找的时候才出搜索和筛选。
+// 笔记面板顶上那两行（2026-12-24；2026-12-26 起搜索一直在，尺子上的「找笔记」并进来）：搜、复制全部、下载 .md、固定在右边；底下挑看哪一种。
 import type { ReactElement } from "react";
-import { CopyIcon, DoneIcon, DownloadIcon, FilterIcon, ITEM_ICON } from "@retainpdf/icons";
+import { CopyIcon, DoneIcon, DownloadIcon, ITEM_ICON, PinIcon, PinnedIcon } from "@retainpdf/icons";
 import { Button, Input } from "@retainpdf/ui";
 
-import type { ReaderAnnotationFilter } from "../shared/content/reader-annotations.js";
+import type { RulerFilter } from "../shared/content/reader-ruler.js";
 
-/** 超过这么多条才出搜索和筛选。 */
-export const SEARCH_FROM = 10;
+export const FILTER_NAMES: Record<RulerFilter, string> = { all: "全部", important: "重点", note: "批注", highlight: "高亮", ask: "问过", quiz: "做题", copied: "复制过" };
 
-export function AnnotationToolbar({ total, titled = false, query, onQuery, filter, onFilter, copied, onCopy, onDownload }: {
+export function AnnotationToolbar({ total, empty, filters, query, onQuery, filter, onFilter, copied, onCopy, onDownload, pinned = false, onPin }: {
   total: number;
-  /** 上面还有复习：这一行写明「批注」。 */
-  titled?: boolean;
+  /** 眼前一条都没有：没东西可复制、下载。 */
+  empty: boolean;
+  /** 有哪几种可挑；只有一种就不列。 */
+  filters: readonly RulerFilter[];
   query: string;
   onQuery: (query: string) => void;
-  filter: ReaderAnnotationFilter;
-  onFilter: (filter: ReaderAnnotationFilter) => void;
+  filter: RulerFilter;
+  onFilter: (filter: RulerFilter) => void;
   copied: boolean;
   onCopy: () => void;
   onDownload: () => void;
+  /** 笔记固定在书页右边没有；onPin 固定上或取消，窗口放不下时不给。 */
+  pinned?: boolean;
+  onPin?: () => void;
 }): ReactElement {
-  const searchable = total > SEARCH_FROM;
-  const empty = total ? "" : "：还没有批注";
+  const pin = pinned ? "取消固定" : "固定在右边：一直写在书页旁边";
   return (
     <div className="reader-annotation-toolbar">
-      {searchable ? (
-        <Input type="search" size="sm" value={query} placeholder={`在 ${total} 条里找`} aria-label="搜批注" onChange={(event) => onQuery(event.target.value)} />
-      ) : <span className="reader-annotation-total">{titled ? <strong>批注</strong> : null}{total ? `${total} 条` : ""}</span>}
-      {searchable ? (
-        <Button className="reader-note-icon" aria-label="只看写了字的" title={filter === "written" ? "全部都看" : "只看写了字的"} aria-pressed={filter === "written"} onClick={() => onFilter(filter === "written" ? "all" : "written")}>
-          <FilterIcon {...ITEM_ICON} aria-hidden />
+      <div className="reader-annotation-tools">
+        <Input type="search" size="sm" value={query} placeholder={filter === "copied" ? "在复制过的里找" : `在 ${total} 条里找`} aria-label="找笔记" onChange={(event) => onQuery(event.target.value)} />
+        <Button className="reader-note-icon" disabled={empty} aria-label="复制全部" title={copied ? "已复制" : "复制全部（Markdown）"} onClick={onCopy}>
+          {copied ? <DoneIcon {...ITEM_ICON} aria-hidden /> : <CopyIcon {...ITEM_ICON} aria-hidden />}
         </Button>
+        <Button className="reader-note-icon" disabled={empty} aria-label="下载" title="下载成 Markdown 文件" onClick={onDownload}>
+          <DownloadIcon {...ITEM_ICON} aria-hidden />
+        </Button>
+        {onPin ? (
+          <Button className="reader-note-icon" aria-label={pinned ? "取消固定" : "固定在右边"} title={pin} aria-pressed={pinned} onClick={onPin}>
+            {pinned ? <PinnedIcon {...ITEM_ICON} aria-hidden /> : <PinIcon {...ITEM_ICON} aria-hidden />}
+          </Button>
+        ) : null}
+      </div>
+      {filters.length > 2 ? (
+        <div className="reader-annotation-filters" role="group" aria-label="看哪一种">
+          {filters.map((value) => (
+            <Button key={value} className="reader-annotation-filter" aria-pressed={filter === value} onClick={() => onFilter(value)}>{FILTER_NAMES[value]}</Button>
+          ))}
+        </div>
       ) : null}
-      <Button className="reader-note-icon" disabled={!total} aria-label="复制全部" title={copied ? "已复制" : `复制全部（Markdown）${empty}`} onClick={onCopy}>
-        {copied ? <DoneIcon {...ITEM_ICON} aria-hidden /> : <CopyIcon {...ITEM_ICON} aria-hidden />}
-      </Button>
-      <Button className="reader-note-icon" disabled={!total} aria-label="下载" title={`下载成 Markdown 文件${empty}`} onClick={onDownload}>
-        <DownloadIcon {...ITEM_ICON} aria-hidden />
-      </Button>
     </div>
   );
 }

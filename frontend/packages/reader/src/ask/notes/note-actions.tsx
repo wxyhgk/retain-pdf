@@ -1,4 +1,4 @@
-/** 笔记接到阅读页上的几处（2026-11-29）：右键「在这里记一笔」的位置、回答底下「存成笔记」、存好以后浮一句。这本书的笔记列在批注面板里（annotations/）。 */
+/** 笔记接到阅读页上的几处（2026-11-29）：右键「在这里记一笔」的位置、回答底下「存成笔记」、存好以后浮一句。这本书的笔记列在笔记面板里（annotations/）。 */
 import { useEffect, type ReactElement } from "react";
 import type { AskAnswerAction, AskMessageContext } from "@retainpdf/ask";
 import { Button } from "@retainpdf/ui";

@@ -110,6 +110,7 @@ export function askMargin({ marks, pointOf, port, documentId, open, setOpen, onM
     return {
       key, kind: "ask", page, pane, y: (point ?? pointOf(itemId, pane, page))?.y ?? 0,
       title, ...(group.length > 1 ? { meta: `问了 ${group.length} 句` } : {}), label: `问过：${title.slice(0, 80)}`,
+      ...(group[group.length - 1]!.at ? { at: group[group.length - 1]!.at } : {}),
       open: open === key,
       toggle: (next) => setOpen(next ? key : null),
       body: () => (
@@ -140,6 +141,7 @@ export function liveMargin({ place, setOpen, port, documentId, onCite }: MarginC
     title, ...(progress.running && live.asked ? { meta: "在答" } : live.asked ? {} : { meta: "没发" }),
     label: `正在问：${title.slice(0, 80)}`,
     fresh: !live.asked,
+    stays: true,
     open: opened,
     // 右边那一栏开着时就在那里，点了不动。
     toggle: (next) => { if (!docked) setOpen(next ? LIVE_KEY : null); },

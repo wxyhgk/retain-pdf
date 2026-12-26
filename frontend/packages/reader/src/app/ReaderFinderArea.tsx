@@ -1,11 +1,12 @@
 // 左栏（搜索 / 书签 / 待改；目录 2026-11-28 挪去书页区左缘的 ReaderToc，从 ReaderAppReactPdf 拆出，2026-11-27；状态在 use-reader-finder）。
 // 2026-11-28 起开关在顶栏左段（ReaderFinderToggles 由阅读页摆），这里只画中间工作区里的那一栏；
-// 待处理的数据和 N / Shift+N 也由阅读页拿（useReaderIssueNav），顶栏的角标和这里的列表用同一份。
+// 待处理的数据和 N / Shift+N 也由阅读页拿（useReaderIssueNav），右上角「⋯」里的「译文待改」和这里的列表用同一份。
 import type { ReactElement } from "react";
 
 import { ReaderFinder } from "../components/react-pdf/ReaderFinder.js";
 import { ReaderBookmarkList, ReaderIssueList, ReaderJumpList } from "../components/react-pdf/ReaderSidebarLists.js";
 import { useReaderContext, useReaderHudContext } from "../components/react-pdf/reader-context.js";
+import { useReaderContributions } from "../extensions/registry.js";
 import type { ReaderIssueNav } from "../hooks/use-reader-issues.js";
 import type { ReaderFinderState } from "./use-reader-finder.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
@@ -27,6 +28,7 @@ export function ReaderFinderArea({ state, bookmarkScope, issues, journal, outlin
   const hud = useReaderHudContext();
   const currentPage = hud?.currentPage ?? 1;
   const issueCount = issues.issues.length;
+  const noteList = useReaderContributions().find(({ contribution }) => contribution.noteList)?.contribution.noteList;
   return (
     <>
       {finder ? (
@@ -62,6 +64,7 @@ export function ReaderFinderArea({ state, bookmarkScope, issues, journal, outlin
           ) : undefined}
           issuesPane={issueCount ? <ReaderIssueList nav={issues} /> : undefined}
           issueCount={issueCount}
+          notes={noteList ? { count: noteList.count, open: noteList.search } : undefined}
         />
       ) : null}
     </>

@@ -27,7 +27,7 @@ import type { ReaderBookState } from "./use-reader-book.js";
 
 /** 书上下让出的地方：浮着的顶栏、底栏（窄的时候那排笔单独一行，多让一点）。 */
 const roomFor = (width: number) => ({ top: 60, bottom: width <= 600 ? 112 : 74 });
-/** 批注面板里点了一条高亮，框多久。 */
+/** 笔记面板里点了一条高亮，框多久。 */
 const POINT_MS = 1600;
 
 /** Folio 的手势按「画布占满窗口」算坐标，这里换成相对画布的。 */
@@ -76,7 +76,7 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   singleRef.current = single;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
-  /** 批注面板里刚点的那条（第 serial 次点）还框着吗；框一会儿就收。 */
+  /** 笔记面板里刚点的那条（第 serial 次点）还框着吗；框一会儿就收。 */
   const stillPointed = useCallback((serial: number): boolean => {
     if (serial !== pointed.current.serial) {
       pointed.current = { serial, over: performance.now() + POINT_MS };

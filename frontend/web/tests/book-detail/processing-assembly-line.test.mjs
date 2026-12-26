@@ -166,8 +166,11 @@ test("读计时：在跑时轮询，跑完读一次；读失败保留上一次",
     return RUNNING;
   };
   let seen = null;
+  let applied = null;
   function Harness({ poll }) {
     seen = useJobTimeline("job-a", { poll, fetchPayload, intervalMs: 20 });
+    // 排在 hook 自己的 effect 后面：到这里 poll 已经真的换过去了（机器慢时重画会晚好几拍）。
+    React.useEffect(() => { applied = poll; }, [poll]);
     return null;
   }
   const host = globalThis.document.createElement("div");
@@ -183,7 +186,7 @@ test("读计时：在跑时轮询，跑完读一次；读失败保留上一次",
     assert.equal(seen.timeline.history.length, 3, "读失败保留上一次");
     fail = false;
     root.render(React.createElement(Harness, { poll: false }));
-    await waitFor(() => calls >= 1, "跑完读一次");
+    await waitFor(() => applied === false, "停了轮询");
     const settledAt = calls;
     await new Promise((resolve) => setTimeout(resolve, 80));
     assert.ok(calls <= settledAt + 1, "不在跑时不再轮询");

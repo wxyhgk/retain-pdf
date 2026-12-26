@@ -1,5 +1,5 @@
 /* 放大查看一块（components/react-pdf/ReaderZoomViewer.tsx）：盖在书上的大框，这一块按高分辨率重新画（pdf/RegionCanvas.tsx）。
- * 引用悬停预览（ReaderXrefPreview.tsx）是小号的同一套，「回到第 N 页」也在这里。
+ * 引用悬停预览（ReaderXrefPreview.tsx）是小号的同一套。
  * 颜色只用皮肤变量；深色文档时画布照书页一样反色（doc-theme.css 的变量）。 */
 
 .reader-zoom {
@@ -178,31 +178,6 @@
   font-size: var(--ui-text-sm, 12px);
 }
 
-.reader-xref-back {
-  position: fixed;
-  z-index: calc(var(--z-hud, 36) + 1);
-  left: 16px;
-  bottom: 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border: var(--reader-pop-edge);
-  border-radius: var(--ui-radius-pill, 999px);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--ui-text-sm, 12px);
-  white-space: nowrap;
-  cursor: var(--cursor-pointer, pointer);
-  box-shadow: var(--reader-pop-shadow);
-}
-
-.reader-xref-back:hover {
-  background: color-mix(in srgb, var(--ink) 5%, var(--paper));
-}
-
 @media (max-width: 720px) {
   .reader-zoom-panel {
     width: 100vw;
@@ -224,4 +199,27 @@
 
 .reader-zoom-layout-page {
   position: absolute;
+}
+
+/* 点了「[12]」写出来的那条文献（extensions/builtin/refs.tsx）：写在页边，页边写不下时是号码旁边的一张小卡。 */
+.reader-ref-card {
+  position: fixed;
+  z-index: calc(var(--z-hud, 36) + 4);
+  box-sizing: border-box;
+  max-height: 40vh;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-radius: var(--ui-radius-md, 10px);
+}
+
+.reader-ref-entry {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.reader-ref-entry + .reader-ref-entry {
+  margin-top: 8px;
 }

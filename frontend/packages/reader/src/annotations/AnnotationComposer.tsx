@@ -1,4 +1,4 @@
-// 批注面板底下的「记一笔」（2026-12-24）：不选字，直接给正读的这一页记一条。平时一行，点进去才展开；没记下的字收起、关面板、刷新都留着。
+// 笔记面板底下的「记一笔」（2026-12-24）：不选字，直接给正读的这一页记一条。平时一行，点进去才展开；没记下的字收起、关面板、刷新都留着。
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
 

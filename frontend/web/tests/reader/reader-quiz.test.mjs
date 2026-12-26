@@ -1,4 +1,4 @@
-/** 考考我和复习接在阅读页上（2026-12-25）：点一下出题、答错标出处、做过的写在页边、同一段不重复花钱、复习排在批注面板最上面。
+/** 考考我和复习接在阅读页上（2026-12-25）：点一下出题、答错标出处、做过的写在页边、同一段不重复花钱、复习排在笔记面板最上面。
  * 书和 AI 的回答都是编的。 */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -124,7 +124,7 @@ async function withReader(run, { ask = null, learning = createMemoryStore(), ove
       documentId: "doc", jobId: "job", resetKey: "doc", title: "", versionId: null, visibleMode: "translated", regions: REGIONS, metadata: METADATA, bookmarks: [],
       shellEl: document.getElementById("shell"), activePanel: "annotations", currentPage: () => 2, goToPage: (...args) => jumps.push(args), closePanel() {}, openPanel() {}, ...over,
     };
-    /** 批注面板里留给复习的那块地方。 */
+    /** 笔记面板里留给复习的那块地方。 */
     function Panel() {
       const { top, removed, undo } = useReaderAnnotations();
       useEffect(() => { top.setHost(document.getElementById("top")); }, []); // eslint-disable-line

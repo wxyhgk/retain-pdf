@@ -4,7 +4,8 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 
 import { askMargin, askTitle, loadAnswer } from "../../../packages/reader/src/ask/AskMargin.tsx";
-import { MarginNotes, marginOnPage } from "../../../packages/reader/src/margin/MarginNotes.tsx";
+import { MarginNotes } from "../../../packages/reader/src/margin/MarginNotes.tsx";
+import { marginOnPage } from "../../../packages/reader/src/margin/margin-order.ts";
 import { inPlace, keepOnPage, marginSpace, measureMargin, placeAroundSplit, placeMargin, wirePath } from "../../../packages/reader/src/margin/margin-place.ts";
 import { splitAt } from "../../../packages/reader/src/margin/split-place.ts";
 import { textColumn } from "../../../packages/reader/src/margin/text-column.ts";

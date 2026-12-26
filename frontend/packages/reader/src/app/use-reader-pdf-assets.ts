@@ -3,10 +3,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ReaderReactController } from "../hooks/use-reader-react-controller.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
+import { loadLayoutBackground } from "../pdf/layout-background.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 
 /** 稳定的空书签列表（每次新建一个会让目录卡白白重算）。 */
 const NO_BOOKMARKS: PdfOutlineNode[] = [];
+
+/** 要的时候才下的一份 PDF：同一个地址只下一次，没下成下回再试；没有地址是 null。 */
+export function useLazyPdf(url: string, name: string): () => Promise<RegionPdfDocument | null> {
+  const kept = useRef<{ url: string; promise: Promise<RegionPdfDocument | null> } | null>(null);
+  return useCallback(() => {
+    if (!url) return Promise.resolve(null);
+    if (kept.current?.url !== url) {
+      const promise = loadLayoutBackground(url).catch((error) => {
+        console.warn(`[reader] ${name} PDF 没读到：`, error);
+        kept.current = null;
+        return null;
+      });
+      kept.current = { url, promise };
+    }
+    return kept.current.promise;
+  }, [url, name]);
+}
 
 export function useReaderPdfAssets(c: ReaderReactController) {
   const { sessionFiles } = c;
@@ -42,5 +60,8 @@ export function useReaderPdfAssets(c: ReaderReactController) {
     };
     return { source: pick("source", sessionFiles.sourceUrl), translated: pick("translated", sessionFiles.translatedUrl) };
   }, [pdfDocsVersion, sessionFiles.sourceUrl, sessionFiles.translatedUrl]);
-  return { bookmarks, onPdfOutline, onPdfDocument, zoomItem, setZoomItem, zoomBlock, closeZoom, zoomDocuments };
+  // 译文 PDF（截图带进提问要译文的图时；HTML 画的译文栏没下载它）、原文 PDF（只看译文时把一段换成原文）。
+  const loadTranslatedPdf = useLazyPdf(sessionFiles.translatedUrl, "译文");
+  const loadSourcePdf = useLazyPdf(sessionFiles.sourceUrl, "原文");
+  return { loadTranslatedPdf, loadSourcePdf, bookmarks, onPdfOutline, onPdfDocument, zoomItem, setZoomItem, zoomBlock, closeZoom, zoomDocuments };
 }
