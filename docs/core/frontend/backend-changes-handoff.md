@@ -12,6 +12,40 @@
 
 ---
 
+## 手机版：选几页排成手机上看的单栏 PDF（2026-12-26，feat/phone-layout-api）
+
+新功能，旧接口不变，不接也不受影响。用户在书里选几页译好的，后端调模型排成一份单栏 PDF，**花用户自己 key 的钱**。
+接口、字段、每种错误见 [书与文档 · 手机版](../../api/13-书库/01-书与文档.md#手机版)，契约 `library-documents.v1`。
+
+**要做的**
+
+1. 契约里两个接口还没有 `client_name`，接的时候加上，重新生成 `frontend/packages/api`。`contracts/tests/endpoint-client-names.test.mjs` 的名单、
+   登记表 `backend/api/src/app/router/documents.rs` 的 `by(none)`（改成 `by(web)`）跟着改，再 `UPDATE_ROUTES=1` 生成接口目录。
+2. 书里加「排成手机版」，最多选 6 页。点下去前说明会调用模型、花自己的 key 的钱。
+3. `POST /documents/:document_id/phone-layouts`，每次点击生成一个新的 `Idempotency-Key`。被拒时按 `error.details.reason` 说：
+
+   | `reason` | 怎么说、怎么办 |
+   |---|---|
+   | `too_many_pages` | 最多选 6 页 |
+   | `not_translated` | 第几页还没翻好（`details.pages`） |
+   | `pages_from_several_jobs` | 这几页是分几次翻的，要分开做；按 `details.page_groups` 给出每一组 |
+   | `phone_layout_running` | 这本书已经有一个在做，带去看 `details.active_job_id` |
+   | `subscription_not_supported`、`connection_unavailable` | 让用户另选一个存好的连接，带上 `connection` 再发 |
+
+4. 进度用任务已有的接口，显示文字，不显示百分比。取消、删除也用任务已有的。
+5. 书的详情里单独列「手机版」，数据来自 `GET /documents/:document_id/phone-layouts`。`notice` 不是 `null` 就显示它；`missing` 有内容时提示
+   「第 4 页可能有内容没排进去」。失败原因是 `phone_layout_model_no_vision` 时，也让用户换一个连接。
+6. 打开 `pdf_url` 就是一份普通 PDF（在页面里看带 `?watermark=0`）。不要当译文版本打开，不能和原文左右对照。
+
+**已有的地方要跟着改的**
+
+| 地方 | 旧写法 | 新写法 |
+|---|---|---|
+| 任务列表、完成提示 | 每个做完的任务都说翻译好了 | 列表项带 `phone_layout: true` 的（契约 `JobListItemView`，别的任务没有这个键）说「手机版做好了」，或者不弹 |
+| 「重试」「继续」 | 按任务状态显示 | 手机版回 409 `phone_layout_unsupported`，换成「再做一次」，走第 3 条。`jobs-actions.ts` 的 `ACTION_CONFLICT_MESSAGES` 没有这一条时会显示后端的英文原话，建议加上 |
+| 下载菜单 | 对照版、Word、整包 | 手机版没有这三样，`/jobs/:job_id/files` 里 `ready` 是 `false` |
+
+**顺带的，不用改**：从别的任务的产物建出来的任务（重新排版、续跑、学习版），列表的 `display_name` 和下载文件名以前是任务号，现在是书名。
 
 ## 任务列表标出 OCR 子任务（2026-12-26，fix/ocr-token-and-child-jobs）
 

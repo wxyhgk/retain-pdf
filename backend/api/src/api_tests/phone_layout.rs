@@ -1,5 +1,5 @@
-//! 端到端：手机版（`render.phone`，2026-12-26）任务这一侧。建任务的接口还没有，直接调任务包的
-//! `create_phone_layout_submission`；别的入口都不能带出一个手机版，建好之后也不当译文用、不能再跑一次。
+//! 端到端：手机版（`render.phone`，2026-12-26）任务这一侧，直接调任务包的 `create_phone_layout_submission`；
+//! 别的入口都不能带出一个手机版，建好之后也不当译文用、不能再跑一次。书的接口在 `phone_layout_api.rs`。
 
 use std::path::Path;
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use crate::AppState;
 
 const SECRET: &str = "synthetic-phone-secret";
 
-async fn call(app: &axum::Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+pub(super) async fn call(app: &axum::Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
     let request = Request::builder()
         .method(method)
         .uri(uri)
@@ -34,7 +34,7 @@ async fn call(app: &axum::Router, method: &str, uri: &str, body: Value) -> (Stat
     (status, read_json(response).await)
 }
 
-async fn get(app: &axum::Router, uri: &str) -> Value {
+pub(super) async fn get(app: &axum::Router, uri: &str) -> Value {
     let (status, payload) = call(app, "GET", uri, json!({})).await;
     assert_eq!(status, StatusCode::OK, "GET {uri}: {payload}");
     payload["data"].clone()
@@ -58,11 +58,17 @@ fn write_vault(data_root: &Path) {
     }
 }
 
-/// 一本 2 页的书，`job-book` 用 `cred_mine` 翻好了；driver 不真跑。
-fn translated_book(name: &str) -> (AppState, String) {
+/// 凭据库写好了、driver 不真跑，书还没放。
+pub(super) fn state_with_a_vault(name: &str) -> AppState {
     let mut state = state_with_real_pipeline(name);
     hold_job_drivers(&mut state);
     write_vault(&state.config.data_root);
+    state
+}
+
+/// 一本 2 页的书，`job-book` 用 `cred_mine` 翻好了；driver 不真跑。
+pub(super) fn translated_book(name: &str) -> (AppState, String) {
+    let state = state_with_a_vault(name);
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1, 2], &["OLD 1", "OLD 2"]);
     change(&state, "job-book", |job| {
@@ -76,7 +82,7 @@ fn translated_book(name: &str) -> (AppState, String) {
     (state, document_id)
 }
 
-fn change(state: &AppState, job_id: &str, edit: impl FnOnce(&mut crate::models::domain::JobSnapshot)) {
+pub(super) fn change(state: &AppState, job_id: &str, edit: impl FnOnce(&mut crate::models::domain::JobSnapshot)) {
     let mut job = state.db.get_job(job_id).unwrap();
     edit(&mut job);
     state.db.save_job(&job).unwrap();
@@ -99,12 +105,12 @@ fn reason(result: Result<String, AppError>) -> &'static str {
     }
 }
 
-fn job_count(state: &AppState) -> usize {
+pub(super) fn job_count(state: &AppState) -> usize {
     state.db.list_jobs(100, 0, None, None).unwrap().len()
 }
 
 /// 1 页做成 1 页，页数正好对得上——最容易被当成那一页译文的情形。
-fn finish(state: &AppState, job_id: &str) {
+pub(super) fn finish(state: &AppState, job_id: &str) {
     let root = state.config.data_root.join("jobs").join(job_id).join("rendered");
     std::fs::create_dir_all(&root).unwrap();
     super::merged_reading::make_pdf(&root.join("phone-layout.pdf"), &["PHONE"]);

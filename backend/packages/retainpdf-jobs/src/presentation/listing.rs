@@ -5,7 +5,7 @@ use crate::query::list_jobs_filtered;
 use crate::progress::stage_view::build_job_stage_view;
 use crate::summary_loaders::SummaryCache;
 use crate::support::checked_limit;
-use super::helpers::{book_document_id, cover_url, job_path_prefix, thumbnail_url};
+use super::helpers::{cover_url, job_path_prefix, thumbnail_url};
 use retainpdf_core::config::limits::MAX_JOB_LIMIT;
 use retainpdf_data::db::Db;
 use retainpdf_core::job_failure::classify_job_failure;
@@ -16,7 +16,7 @@ use crate::views::{
     JobListView, ListDocumentJobsQuery, ListJobsQuery,
 };
 use retainpdf_core::models::domain::{JobFailureInfo, JobSnapshot, UploadRecord, WorkflowKind};
-use retainpdf_files::{display_title, job_upload_id, source_file_name};
+use retainpdf_files::{book_document_id, display_title, job_upload_id, source_file_name};
 
 pub fn build_job_list_view(
     db: &Db,
@@ -81,7 +81,9 @@ fn build_job_list_items(
     // Upload metadata was always optional: an unavailable record falls back to
     // job artifacts and the source URL, without retrying per display field.
     let uploads = db.get_uploads(&ids).unwrap_or_default();
-    let titles = retainpdf_files::document_titles_for(db, uploads.values());
+    let upload_of = |job: &JobSnapshot| job_upload_id(job).and_then(|id| uploads.get(id));
+    let document_ids: Vec<Option<String>> = jobs.iter().map(|job| book_document_id(db, job, upload_of(job))).collect();
+    let titles = retainpdf_files::document_titles_for(db, document_ids.iter().cloned());
     let live_stages = if include_live_stage {
         load_live_stage_snapshots(db, jobs, data_root)
     } else {
@@ -100,14 +102,13 @@ fn build_job_list_items(
     let ocr_jobs: Vec<&str> = jobs.iter().filter(|job| job.workflow == WorkflowKind::Ocr).map(|job| job.job_id.as_str()).collect();
     let mut parents = db.parent_jobs(&ocr_jobs).unwrap_or_default();
     jobs.iter()
-        .map(|job| {
-            let upload = job_upload_id(job).and_then(|id| uploads.get(id));
-            let document_id = book_document_id(db, job, upload);
+        .zip(&document_ids)
+        .map(|(job, document_id)| {
             let mut item = build_job_list_item_view(
                 data_root,
                 job,
                 base_url,
-                upload,
+                upload_of(job),
                 document_id.as_deref(),
                 &titles,
                 &mut summaries,
@@ -138,7 +139,7 @@ fn build_job_list_item_view(
     let thumbnail_url = thumbnail_url(job, document_id, data_root, base_url);
     JobListItemView {
         job_id: job.job_id.clone(),
-        display_name: display_title(upload, job, titles),
+        display_name: display_title(document_id, upload, job, titles),
         workflow: job.workflow.clone(),
         status: job.status.clone(),
         completion_note: crate::progress::stage_view::terminal_completion_note(job),
@@ -180,11 +181,12 @@ fn build_job_list_item_view(
         // 建议」，用户看到的只有「失败」两个字。
         //
         // 这里给的是精简版（不含 traceback，列表 2 秒轮询一次）。
-        failure: build_list_failure_brief(job),
+        failure: job_failure_brief(job),
         // 这两项列表一次查完再填（`build_job_list_items`）。
         hold: None,
         parent_job_id: None,
         study: job.study_options().is_some(),
+        phone_layout: job.is_phone_layout(),
         source_artifact_job_id: job.source_job_id().map(str::to_string),
     }
 }
@@ -193,7 +195,7 @@ fn build_job_list_item_view(
 ///
 /// 和详情端点走同一条分类：优先用任务自己存的 `failure`，没有就现场 classify ——
 /// 否则同一个任务在列表和详情里会给出两种说法。
-fn build_list_failure_brief(job: &JobSnapshot) -> Option<JobFailureBriefView> {
+pub fn job_failure_brief(job: &JobSnapshot) -> Option<JobFailureBriefView> {
     job.failure
         .clone()
         .map(JobFailureInfo::with_formal_fields)

@@ -62,6 +62,7 @@ pub mod api {
         DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput,
         TranslationVersionView, TranslationVersionsQuery, TranslationVersionsView,
         CreateStudyVersionInput, StudyVersionCreatedView,
+        CreatePhoneLayoutInput, PhoneLayoutCreatedView, PhoneLayoutListView,
         CreateTagInput, PatchTagInput, SetDocumentTagsInput, TagDeleteResultView, TagListView,
         AskAnchorInput, AskMessageInput, AskPointInput, AskThreadDeleteResultView, AskThreadListView, AskThreadView,
         CreateAskThreadInput, PatchAskThreadInput,

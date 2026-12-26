@@ -25,7 +25,7 @@
 | `render.inner_bbox_dense_shrink_x` | number | `0.0` | `>= 0` 且 finite | 密集 bbox 横向内缩。 |
 | `render.inner_bbox_dense_shrink_y` | number | `0.0` | `>= 0` 且 finite | 密集 bbox 纵向内缩。 |
 | `render.study` | object | 不出现 | `{level: cet4 / cet6 / ielts, general: bool, terms: bool}` | 学习版：渲染前把来源译文按词典换进一部分英文词。只许 `workflow=render`，`general`、`terms` 不能都是 `false`，重试的 `overrides` 不收。worker spec 里是 `params.study`，多一个 `source_translations_dir`。 |
-| `render.phone` | object | 不出现 | `{document_pages: [int], job_pages: [int]}`，1 起、等长、不重复，最多 6 页 | 手机版：把这几页交给重排 agent 排成手机单栏，**会调模型、花用户自己 key 的钱**。只能由后端从书里建，`POST /jobs`、翻译入口、重试的 `overrides` 带了都是 400（接口还没开）。只许 `workflow=render`，不能和 `render.study` 一起。连接在 `translation` 里，只收 `credential_ref`，不能用订阅。别的 `render.*` 对它不起作用。worker spec 里是 `params.phone`。 |
+| `render.phone` | object | 不出现 | `{document_pages: [int], job_pages: [int]}`，1 起、等长、不重复，最多 6 页 | 手机版：把这几页交给重排 agent 排成手机单栏，**会调模型、花用户自己 key 的钱**。只能由后端从书里建，`POST /jobs`、翻译入口、重试的 `overrides` 带了都是 400；接口是 `POST /documents/:document_id/phone-layouts`。只许 `workflow=render`，不能和 `render.study` 一起。连接在 `translation` 里，只收 `credential_ref`，不能用订阅。别的 `render.*` 对它不起作用。worker spec 里是 `params.phone`。 |
 
 ## `source_cleanup_strategy`
 

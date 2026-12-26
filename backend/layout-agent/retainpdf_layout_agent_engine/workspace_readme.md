@@ -16,7 +16,7 @@
 
 `width`、`height` 是页面大小；`blocks` 按阅读顺序排，每块有：
 
-- `id`、`type`（`title`、`heading`、`body`、`formula`、`image`、`table`、`figure_caption`、`footnote`、`header`、`page_number`……，是识别出来的，可能不准）
+- `id`、`type`（`title`、`heading`、`body`、`formula`、`image`、`table`、`figure_caption`、`footnote`、`header`、`page_number`、页边的 `aside_text`……，是识别出来的，可能不准）
 - `bbox`：在原页上的框 `[左, 上, 右, 下]`，单位 pt，原点在左上角
 - `source` 原文；`translation` 译文，没有这一项的是没翻（公式、参考文献、图），用原文
 - `group`：有这一项、而且相同的几块，是被分栏或分页切断的同一段；译文分开存着，前后接上才是完整的句子

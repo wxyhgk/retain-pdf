@@ -339,6 +339,7 @@ mod tests {
             routes,
             [
                 "POST /api/v1/documents/:document_id/ocr",
+                "POST /api/v1/documents/:document_id/phone-layouts",
                 "POST /api/v1/documents/:document_id/translate",
                 "POST /api/v1/jobs",
                 "POST /api/v1/jobs/:job_id/actions/resolve-ocr-ambiguity",

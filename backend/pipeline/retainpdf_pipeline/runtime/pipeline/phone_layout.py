@@ -63,6 +63,8 @@ LIMIT_NOTICE = "到了上限，这是最后一个能打开的版本，可能没�
 WORK_DIR_NAME = "phone"
 REPORT_FILE_NAME = "phone-layout.v1.json"
 REPORT_SCHEMA = "phone_layout.v1"
+# 手机版本来就不放这些：没找到也不用告诉用户，不然每篇论文都提示「可能有内容没排进去」
+NOT_CONTENT = frozenset({"header", "footer", "page_number", "aside_text"})
 STAGE = "rendering"
 SUBSTAGE = "phone_layout"
 
@@ -266,7 +268,8 @@ def run_phone_layout(spec: RenderStageSpec) -> None:
             "limit_reached": limit_reached,
             "notice": LIMIT_NOTICE if limit_reached else None,
             "limit_detail": result.note if limit_reached else "",
-            "missing": [{"page": item.block.page, "block_id": item.block.id, "found": round(item.found, 2)} for item in result.missing],
+            "missing": [{"page": item.block.page, "block_id": item.block.id, "found": round(item.found, 2)}
+                        for item in result.missing if item.block.type not in NOT_CONTENT],
             "page_count": page_count,
             "requests": result.requests,
             "tool_calls": result.tool_calls,

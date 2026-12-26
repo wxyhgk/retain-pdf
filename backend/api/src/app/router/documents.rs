@@ -24,6 +24,10 @@ crate::endpoints! {
     GET "/api/v1/documents/:document_id/translation-versions" => library_data::list_document_translation_versions_route, signed by(web);
     /// 生成学习版：把一份翻好的译文按词典换进一部分英文词，做成单独的译文版本（不调模型）
     POST "/api/v1/documents/:document_id/study-version" => library_data::create_document_study_version_route, signed by(web);
+    /// 把选的几页排成手机上看的单栏 PDF（手机版）。会调模型，花用户自己 key 的钱
+    POST "/api/v1/documents/:document_id/phone-layouts" => library_data::create_document_phone_layout_route, signed by(none) [idempotent];
+    /// 这本书做过的手机版，新的在前
+    GET "/api/v1/documents/:document_id/phone-layouts" => library_data::list_document_phone_layouts_route, signed by(none);
     /// 记学习版的英文词：点了哪几次、见到了哪几处（重发不会重复记）
     POST "/api/v1/documents/:document_id/study-words/events" => study_words::record_study_words_route, signed by(web);
     /// 切换当前译文版本（null 回到自动：逐页取最新）
