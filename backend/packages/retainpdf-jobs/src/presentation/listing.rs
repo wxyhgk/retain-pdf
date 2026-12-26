@@ -180,6 +180,7 @@ fn build_job_list_item_view(
         failure: build_list_failure_brief(job),
         // 列表一次查完再填（`build_job_list_items`）。
         hold: None,
+        study: job.study_options().is_some(),
         source_artifact_job_id: job.source_job_id().map(str::to_string),
     }
 }

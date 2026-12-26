@@ -4,7 +4,7 @@ use rusqlite::params;
 use crate::storage_paths::resolve_data_path;
 
 use super::crud::repair_wrong_document_cards;
-use super::rows::not_phone_layout_sql;
+use super::rows::{not_phone_layout_sql, not_study_sql};
 use super::search::fts_normalized_document;
 use super::sha256_hex;
 use crate::db::Db;
@@ -95,6 +95,7 @@ pub(super) fn fts_backfill_targets(db: &Db) -> Result<Vec<String>> {
               AND j.status = 'succeeded'
               AND j.workflow <> 'ocr'
               AND "#, not_phone_layout_sql!("j"), r#"
+              AND "#, not_study_sql!("j"), r#"
               AND j.created_at > i.newest
             "#),
         )?;

@@ -983,6 +983,68 @@ fn only_an_unfinished_phone_layout_depends_on_its_source() {
     assert_eq!(dependents, ["p-queued", "p-running"]);
 }
 
+/// 翻完自动做的学习版往往是书里最近做完、或正在跑的任务：别的任务失败、被删以后，书卡退回的仍是译文任务。
+#[test]
+fn study_jobs_never_become_the_book_card() {
+    let fs = TestDbFs::new("study-card");
+    let db = fs.db();
+    db.init().expect("init");
+    let document_id = seed_document(&db, "up-study", b"book with study versions");
+    let card = || db.get_document(&document_id).unwrap().active_job_id;
+    let point_at = |job_id: Option<&str>| {
+        db.connect()
+            .unwrap()
+            .execute("UPDATE item_files SET active_job_id = ?1 WHERE file_id = ?2", params![job_id, document_id])
+            .unwrap();
+    };
+    insert_succeeded_job(&db, &document_id, "book", WorkflowKind::Book, "2026-10-01T00:00:00Z");
+    insert_succeeded_job(&db, &document_id, "s-done", WorkflowKind::Render, "2026-10-02T00:00:00Z");
+    insert_job_with_status(&db, &document_id, "s-run", "render", "running", "2026-10-03T00:00:00Z");
+    let study = r#"{"workflow":"render","render":{"study":{"level":"cet6"}}}"#;
+    let changed = db
+        .connect()
+        .unwrap()
+        .execute("UPDATE jobs SET request_json = ?1 WHERE job_id IN ('s-done', 's-run')", [study])
+        .unwrap();
+    assert_eq!(changed, 2);
+
+    // 重新翻译失败、取消。
+    insert_job_with_status(&db, &document_id, "redo", "book", "failed", "2026-10-04T00:00:00Z");
+    point_at(Some("redo"));
+    assert!(db.release_document_active_job(&document_id, "redo").unwrap());
+    assert_eq!(card().as_deref(), Some("book"));
+    // 指着的任务删了、指针空了、以前已经指到学习版上的：都修回译文任务。
+    for wrong in [Some("gone"), None, Some("s-done")] {
+        point_at(wrong);
+        db.reconcile_document_active_job(&document_id).unwrap();
+        assert_eq!(card().as_deref(), Some("book"), "{wrong:?}");
+    }
+}
+
+/// 学习版不进全文索引（索引用它的来源译文），不能因为它比索引新就每次启动都重建一遍。
+#[test]
+fn startup_backfill_does_not_rebuild_for_a_newer_study_job() {
+    let fs = TestDbFs::new("fts-study-newer");
+    let db = fs.db();
+    db.init().expect("init");
+    let document_id = seed_document(&db, "up-1", b"study newer than index");
+    seed_fts_job(&db, &fs.data_root, &document_id, "job-whole", "2026-10-01T00:00:00", "job-whole", &[1], &[("one", "第一页")]);
+    db.set_document_active_job(&document_id, "job-whole", None).expect("active");
+    db.rebuild_document_fts(&document_id).expect("initial index");
+    seed_fts_job(&db, &fs.data_root, &document_id, "job-newer", "2026-10-02T00:00:00", "job-newer", &[1], &[("one", "学习版第一页")]);
+    assert_eq!(backfill::fts_backfill_targets(&db).unwrap(), [document_id.clone()], "普通的新任务照旧要重建");
+
+    db.connect()
+        .unwrap()
+        .execute(
+            "UPDATE jobs SET workflow = 'render', request_json = json_set(request_json, '$.workflow', 'render', \
+             '$.render.study', json('{\"level\":\"cet6\"}')) WHERE job_id = 'job-newer'",
+            [],
+        )
+        .unwrap();
+    assert!(backfill::fts_backfill_targets(&db).unwrap().is_empty());
+}
+
 /// 没有成功任务的书不进全文索引回填：保留失败卡后，不能让它每次启动都被判成「没有索引」重建一遍。
 #[test]
 fn fts_backfill_skips_books_without_any_success() {

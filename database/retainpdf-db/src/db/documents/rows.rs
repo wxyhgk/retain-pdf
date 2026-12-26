@@ -17,6 +17,20 @@ macro_rules! not_phone_layout_sql {
 }
 pub(in crate::db) use not_phone_layout_sql;
 
+/// SQL 条件：`$job`（`jobs` 表在查询里的名字）不是学习版（`render.study`，见 `JobRecord::study_options`）。
+///
+/// 学习版不上书卡，全文索引用的也是它的来源译文；翻完会自动做一份，书里最近做完的往往就是它。
+/// 先看 `workflow`，别的任务不用解析请求。
+macro_rules! not_study_sql {
+    ($job:literal) => {
+        concat!(
+            "(", $job, ".workflow <> 'render' OR COALESCE(CASE WHEN json_valid(", $job, ".request_json) THEN json_type(",
+            $job, ".request_json, '$.render.study') END, '') <> 'object')"
+        )
+    };
+}
+pub(in crate::db) use not_study_sql;
+
 /// 一本书从视图 `library_documents` 读（v36：文件 + 所属条目的书目信息，见迁移 `v36_library_items.sql`）。
 /// 最后一列 `has_translation`：有没有成功的非 OCR 任务（走 idx_jobs_document_updated，每行一次
 /// 索引探测）。规则和 `BEST_SUCCEEDED_JOB_SQL` 的「非 OCR 优先」同源，见 DocumentRecord 字段注释。

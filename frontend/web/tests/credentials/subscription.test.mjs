@@ -1,6 +1,7 @@
 // 「RetainPDF 订阅」的账号：激活、解绑、什么时候查额度；选了它怎么保存；设置里那一块画什么。
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { waitFor } from "../helpers/async.mjs";
 import { DOM_GLOBAL_KEYS, click, makeDom } from "../helpers/dom.mjs";
 import { createSubscriptionController, hasActivePeriod, needsInvite, planLabel, SETTLE_DELAY_MS } from "../../src/features/credentials/domain/subscription.js";
@@ -115,6 +116,33 @@ test("保存：只记下走订阅，自己的 Key 不动；没激活不让存", 
   assert.deepEqual(inactive.status.at(-1), ["先填邀请码激活订阅", "error"]);
 });
 
+/** 海报上那一页能左右拉：键盘一下一下走，到头就停；拖着走时按手指那一高度的纸有多宽算（纸上窄下宽）。 */
+async function dragsPoster(window, slider) {
+  const at = (value) => waitFor(() => slider.getAttribute("aria-valuenow") === value);
+  const press = (key) => slider.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
+  const point = (type, clientX, clientY) => slider.dispatchEvent(new window.MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }));
+  press("End");
+  await at("100");
+  press("ArrowRight");
+  press("ArrowLeft");
+  await at("96");
+
+  let captured = false;
+  slider.setPointerCapture = () => { captured = true; };
+  slider.hasPointerCapture = () => captured;
+  slider.querySelector(".subscription-poster-edge").getBoundingClientRect = () => ({ width: 400 });
+  slider.querySelector(".subscription-poster-page").getBoundingClientRect = () => ({ left: 0, width: 500, top: 0, height: 200 });
+  point("pointermove", 350, 0);
+  point("pointerdown", 150, 0);
+  await at("25");
+  point("pointermove", 125, 200);
+  await waitFor(() => slider.style.getPropertyValue("--split") === "25%");
+  point("pointermove", 450, 200);
+  await at("90");
+  point("pointermove", 900, 200);
+  await at("100");
+}
+
 test("设置里那一块：没激活填邀请码，激活后顺手保存；激活了写档位和剩余，能解绑", async () => {
   const dom = makeDom("", { keys: [...DOM_GLOBAL_KEYS, "localStorage"] });
   const React = await import("react");
@@ -133,6 +161,11 @@ test("设置里那一块：没激活填邀请码，激活后顺手保存；激�
   try {
     const input = await waitFor(() => host.querySelector("#subscription-invite-code"));
     assert.equal(host.querySelector("#subscription-activate").disabled, true, "没填不能激活");
+    const group = host.querySelector(".subscription-poster");
+    assert.match(group.textContent, /进群，找群主获取.*1101779791/);
+    assert.doesNotMatch(group.textContent, /¥|购买|元/, "海报上不写价格，不放购买");
+    assert.ok(existsSync(new URL(`../../${group.querySelector("img").getAttribute("src")}`, import.meta.url)), "二维码图在");
+    await dragsPoster(dom.window, group.querySelector('[role="slider"]'));
     Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(input, "inv_test");
     input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
     await waitFor(() => !host.querySelector("#subscription-activate").disabled);
@@ -140,6 +173,7 @@ test("设置里那一块：没激活填邀请码，激活后顺手保存；激�
     await waitFor(() => host.querySelector('[data-subscription-state="active"]'));
     assert.deepEqual(calls, [["activate", "inv_test"]]);
     assert.match(host.textContent, /873\s*\/ 1,200 页额度/);
+    assert.equal(host.querySelector(".subscription-poster"), null, "激活了就不用再进群要码");
     assert.match(host.textContent, /标准版 · 2027 年 1 月 24 日到期/);
     assert.doesNotMatch(host.textContent, /¥|购买/, "不写价格，不放购买");
     await waitFor(() => saves.length === 1);
@@ -149,6 +183,33 @@ test("设置里那一块：没激活填邀请码，激活后顺手保存；激�
   } finally {
     root.unmount();
   }
+});
+
+test("订阅到期：放海报，写的是进群续期；连不上订阅服务时不放", async () => {
+  const dom = makeDom("", { keys: [...DOM_GLOBAL_KEYS, "localStorage"] });
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { SubscriptionPanel } = await import("../../src/features/credentials/ui/SubscriptionPanel.jsx");
+  const { CredentialsProvider } = await import("../../src/features/credentials/ui/credentials-context.jsx");
+  const { createCredentialsViewFeature } = await import("../../src/features/credentials/index.js");
+  const show = async (view) => {
+    const { subject } = controller({ fetchView: async () => view });
+    const host = dom.window.document.createElement("div");
+    dom.window.document.body.appendChild(host);
+    const root = createRoot(host);
+    const value = { feature: {}, view: createCredentialsViewFeature({ closeDialog() {} }), credentialsStatePort: { store: { getSnapshot: () => ({}), subscribe: () => () => {} } }, subscription: subject };
+    root.render(React.createElement(CredentialsProvider, { value }, React.createElement(SubscriptionPanel)));
+    await waitFor(() => host.querySelector('[data-subscription-state="active"]'));
+    const text = host.textContent;
+    const poster = host.querySelector(".subscription-poster")?.textContent ?? "";
+    root.unmount();
+    return { text, poster };
+  };
+  const expired = await show({ ...ACTIVE, account: { plan: "standard", period_ends_at: null, credits_total: 0, credits_left: 0 } });
+  assert.match(expired.text, /订阅已到期。/);
+  assert.match(expired.poster, /进群，找群主续期.*1101779791/);
+  assert.doesNotMatch(expired.poster, /邀请码|¥|购买|元/);
+  assert.equal((await show({ ...ACTIVE, account: null, error: { code: "relay_unreachable", message: "" } })).poster, "");
 });
 
 test("接口设置最上面选订阅还是自己的 Key：没接订阅服务就没有这张卡；还在填邀请码时没有保存按钮", async () => {
