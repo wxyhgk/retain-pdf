@@ -1,7 +1,7 @@
 // 阅读页提问的端口：提问窗本身在 @retainpdf/ask（只说 ACP），这里是阅读页这一侧——宿主给的端口、问的是书上哪儿、问答记录。
 // 宿主不给这个端口时，阅读页没有提问入口。方案见 docs/ops/planning/reader-ask/；提问窗说明见 frontend/packages/ask/README.md。
 
-import type { AskAgent, AskHandlers, AskMessage, AskSession } from "@retainpdf/ask";
+import type { AskAgent, AskHandlers, AskLivePort, AskMessage, AskSession } from "@retainpdf/ask";
 import type {
   AppendAskMessagesView,
   AskConversationMessageInput,
@@ -32,6 +32,11 @@ export type ReaderAskPort = {
   /** config：用户选过的设置（模型、思考强度……），见 @retainpdf/ask 的 AskPort。 */
   /** conversationId：主对话或副对话的编号，自带 agent 握手带上（自己取前文、记忆出处记它）。 */
   openSession: (options: { agentId: string; jobId: string; conversationId?: string; config?: Readonly<Record<string, string | boolean>> }, handlers: ReaderAskHandlers) => Promise<ReaderAskSession>;
+  /**
+   * 一个对话的后端会话（2026-12-26，docs/api/16-AI/04-后端托管的问答会话.md）：关页、刷新 agent 照样答，问和答由后端存。
+   * 给了、又有 conversations，提问窗就用它；不给照旧走 openSession，答完由阅读页追加。
+   */
+  openLive?: (bound: { conversationId: string; documentId: string; jobId: string }) => AskLivePort;
   /** 以前按书存的问答记录（2026-11-26 起只读：书页上照旧画、能点开看，不再往里写）。 */
   threads?: ReaderAskThreadsPort | null;
   /** 全局主对话、副对话、记忆（2026-11-26，docs/api/16-AI/02-主对话和记忆.md）。不给就只记在这次打开里。 */

@@ -8,6 +8,7 @@
     {
       "method": "POST",
       "path": "/api/v1/ai/ask-sessions",
+      "client_name": "openAskSession",
       "transport": "json",
       "input": "OpenAskSessionInput",
       "output": "AskSessionSnapshot",
@@ -17,6 +18,7 @@
     {
       "method": "GET",
       "path": "/api/v1/ai/ask-sessions",
+      "client_name": "listAskSessions",
       "transport": "json",
       "output": "AskSessionListView",
       "rust_view": "AskSessionListView",
@@ -25,6 +27,7 @@
     {
       "method": "GET",
       "path": "/api/v1/ai/ask-sessions/:session_id",
+      "client_name": "getAskSession",
       "transport": "json",
       "output": "AskSessionSnapshot",
       "rust_view": "AskSessionSnapshot",
@@ -42,6 +45,7 @@
     {
       "method": "POST",
       "path": "/api/v1/ai/ask-sessions/:session_id/prompts",
+      "client_name": "promptAskSession",
       "transport": "json",
       "input": "AskPromptInput",
       "output": "PromptAccepted",
@@ -51,6 +55,7 @@
     {
       "method": "DELETE",
       "path": "/api/v1/ai/ask-sessions/:session_id/prompts/:prompt_id",
+      "client_name": "withdrawAskPrompt",
       "transport": "json",
       "output": "AskSessionSnapshot",
       "rust_view": "AskSessionSnapshot",
@@ -59,6 +64,7 @@
     {
       "method": "POST",
       "path": "/api/v1/ai/ask-sessions/:session_id/cancel",
+      "client_name": "cancelAskSession",
       "transport": "json",
       "output": "AskSessionCancelView",
       "rust_view": "AskSessionCancelView",
@@ -67,6 +73,7 @@
     {
       "method": "POST",
       "path": "/api/v1/ai/ask-sessions/:session_id/resume",
+      "client_name": "resumeAskSession",
       "transport": "json",
       "input": "ResumeAskSessionInput",
       "output": "AskSessionSnapshot",
@@ -76,6 +83,7 @@
     {
       "method": "POST",
       "path": "/api/v1/ai/ask-sessions/:session_id/requests/:request_id",
+      "client_name": "answerAskRequest",
       "transport": "json",
       "input": "AnswerAskRequestInput",
       "output": "AskRequestResolution",
@@ -85,6 +93,7 @@
     {
       "method": "POST",
       "path": "/api/v1/ai/ask-sessions/:session_id/config",
+      "client_name": "setAskSessionConfig",
       "transport": "json",
       "input": "SetAskConfigInput",
       "output": "AskSessionConfigView",
@@ -94,6 +103,7 @@
     {
       "method": "DELETE",
       "path": "/api/v1/ai/ask-sessions/:session_id",
+      "client_name": "closeAskSession",
       "transport": "json",
       "output": "AskSessionClosedView",
       "rust_view": "AskSessionClosedView",

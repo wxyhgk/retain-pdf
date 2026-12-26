@@ -2,15 +2,17 @@
 // - 打开：取主对话、读最近一页消息；「看更早的」再往前取一页（窗口按新的 initialMessages 重开）。
 // - 每答完一轮：问和答一起追加（带出处、幂等号、这一轮记下的记忆）；后端说该压了就让它压。
 // - 下一问带的出处：右键「在这里提问 / 问这段」、书页上选字时更新，发出去以后清掉。
+// - 宿主给了后端托管的会话（port.openLive，2026-12-26）：问和答由后端存，这里不追加，答完重读最近一页并进来，窗口不用重开。
 // - 「深挖」开副对话（面包屑「主对话 › 标题」），「结束」让后端写结论卡片回到主对话；卡片上能「看副对话」。
 // 宿主没给 conversations 端口（演示模式、局域网共享）：只记在这次打开里。
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AskMemoryNotice, AskMessage, AskTurnRecord } from "@retainpdf/ask";
+import type { AskLiveSettled, AskMessage, AskTurnRecord } from "@retainpdf/ask";
 import type { AskCompactionPointView, AskConversationMessageRecord, AskConversationRecord } from "@retainpdf/api/ai";
 
 import type { ReaderAskAnchor, ReaderAskPort } from "../contracts/ask.js";
-import { findForkSource, forkTitle, laterMemories, memoriesSince, recordsToMessages, turnToAppend, type AskBook } from "./conversation-messages.js";
+import { findForkSource, forkTitle, mergeRecords, recordsToMessages, turnToAppend, type AskBook } from "./conversation-messages.js";
+import { useTurnMemories } from "./use-turn-memories.js";
 
 const PAGE = 50;
 /** 一问除了第一处，最多再带几处。 */
@@ -40,9 +42,17 @@ function errorReason(error: unknown): string {
   return `${value?.reason || value?.details?.reason || value?.payload?.error?.details?.reason || (error instanceof Error ? error.message : "")}`;
 }
 
-export function useAskConversation({ port, book, onAppended }: { port: ReaderAskPort | null; book: AskBook; onAppended?: (records: AskConversationMessageRecord[], turn: AskTurnRecord) => void }) {
+export function useAskConversation({ port, book, onAppended, onSuperseded }: {
+  port: ReaderAskPort | null;
+  book: AskBook;
+  /** 一轮存好了（没答成的也算）。 */
+  onAppended?: (records: AskConversationMessageRecord[], turn: Pick<AskTurnRecord, "context">) => void;
+  /** 这几条作废了（改了一问、重新回答）。 */
+  onSuperseded?: (messageIds: readonly string[]) => void;
+}) {
   const conversations = port?.conversations ?? null;
-  const memories = port?.memories ?? null;
+  /** 问和答由后端存。 */
+  const hosted = Boolean(conversations && port?.openLive);
   const [visible, setVisible] = useState(false);
   const [view, setView] = useState<AskConversationView>(EMPTY);
   const [loading, setLoading] = useState(false);
@@ -58,15 +68,15 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     setExtras([]);
   }, []);
   const addExtra = useCallback((anchor: ReaderAskAnchor) => setExtras((current) => [...current, anchor].slice(-MAX_EXTRAS)), []);
-  // 一轮答完以后查到的「已记住」（按回答在窗口里的消息编号），和画过的记忆编号。
-  const [notices, setNotices] = useState<ReadonlyMap<string, readonly AskMemoryNotice[]>>(() => new Map());
-  const seenMemories = useRef(new Set<string>());
+  const { notices, turnMemories, clearNotices } = useTurnMemories(port?.memories ?? null);
   // 窗口里的消息编号 → 库里的编号（刚追加的；读回来的两边一样），改一问时认得改的是哪条。
   const storedIds = useRef(new Map<string, string>());
   const resolveId = (windowId: string | undefined): string | null => {
     if (!windowId) return null;
     const mapped = storedIds.current.get(windowId);
     if (mapped) return mapped;
+    // 后端托管的会话：后端收下以后窗口里用的就是库里的编号，不用等重读回来。
+    if (hosted) return windowId.startsWith("msg-") ? windowId : null;
     return viewRef.current.records.some((record) => record.message_id === windowId) ? windowId : null;
   };
   const viewRef = useRef(view);
@@ -79,7 +89,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
   const load = useCallback(async (conversation: AskConversationRecord, main: AskConversationRecord | null, beforeSeq?: number, older: AskConversationMessageRecord[] = []) => {
     if (!conversations) return;
     const page = await conversations.messages(conversation.conversation_id, { limit: PAGE, ...(beforeSeq ? { beforeSeq } : {}) });
-    const records = [...page.messages, ...older];
+    const records = beforeSeq && hosted ? mergeRecords(viewRef.current.records, page.messages) : [...page.messages, ...older];
     reloads.current += 1;
     const next: AskConversationView = {
       conversation,
@@ -87,19 +97,50 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
       records,
       compactions: page.compactions || [],
       hasMore: page.has_more,
-      key: `${conversation.conversation_id}:${reloads.current}`,
+      key: hosted ? conversation.conversation_id : `${conversation.conversation_id}:${reloads.current}`,
       initial: recordsToMessages(records, page.compactions || [], bookRef.current.documentId),
     };
     // 马上记下（不等重画）：locate 接着往前读要看到这一页。
     viewRef.current = next;
     setView(next);
+  }, [conversations, hosted]);
+
+  /** 重读最近一页，并进来（后端托管的会话：答完了、别的窗口问了、刚回来）。 */
+  const refresh = useCallback(async () => {
+    const shown = viewRef.current.conversation;
+    if (!conversations || !shown) return;
+    const id = shown.conversation_id;
+    const [page, conversation] = await Promise.all([
+      conversations.messages(id, { limit: PAGE }),
+      // 结束了的副对话接着问，后端已经再开了。
+      shown.kind === "side" && shown.status !== "open" ? conversations.get(id) : shown,
+    ]);
+    const current = viewRef.current;
+    if (current.conversation?.conversation_id !== id) return;
+    const records = mergeRecords(current.records, page.messages);
+    const compactions = page.compactions || [];
+    const next: AskConversationView = {
+      ...current,
+      conversation,
+      records,
+      compactions,
+      hasMore: records[0]?.seq === page.messages[0]?.seq ? page.has_more : current.hasMore,
+      initial: recordsToMessages(records, compactions, bookRef.current.documentId),
+    };
+    viewRef.current = next;
+    setView(next);
   }, [conversations]);
+  const onStale = useCallback(() => void refresh().catch(() => {}), [refresh]);
 
   const openMain = useCallback(async () => {
     setVisible(true);
     const shown = viewRef.current.conversation;
     // 正看着一个归档了的（「以前的对话」）：回到这本书现在的主对话。
-    if (!conversations || (shown?.kind === "main" && shown.status !== "archived")) return;
+    if (!conversations || (shown?.kind === "main" && shown.status !== "archived")) {
+      // 窗口关着的时候可能答完了。
+      if (hosted) onStale();
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -110,7 +151,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     } finally {
       setLoading(false);
     }
-  }, [conversations, load]);
+  }, [conversations, hosted, load, onStale]);
 
   /** 右键「在这里提问 / 问这段」：打开窗口，下一问带上这一处。 */
   const ask = useCallback((anchor: ReaderAskAnchor) => {
@@ -126,10 +167,10 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     viewRef.current = EMPTY;
     setView(EMPTY);
     setPending(null);
-    setNotices(new Map());
+    clearNotices();
     storedIds.current.clear();
     if (visible) void openMain();
-  }, [book.documentId, visible, openMain]);
+  }, [book.documentId, visible, openMain, clearNotices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadEarlier = useCallback(async () => {
     const current = viewRef.current;
@@ -154,23 +195,27 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     return has() ? storedId : null;
   }, [loadEarlier]);
 
+  /** 后端托管的会话：一轮结束了，后端已经存好（没答成的也存）。 */
+  const onSettled = useCallback(async (turn: AskLiveSettled) => {
+    const conversation = viewRef.current.conversation;
+    if (!conversation) return;
+    void turnMemories(conversation.conversation_id, turn);
+    await refresh().catch(() => {});
+    const saved = viewRef.current.records.filter(({ message_id: id }) => id === turn.questionId || id === turn.answerId);
+    if (saved.length) onAppended?.(saved, turn);
+  }, [refresh, turnMemories, onAppended]);
+
+  /** 后端托管的会话：前文太长了。只压主对话；没配模型的宿主那边不压。 */
+  const onCompactionDue = useCallback(() => {
+    const conversation = viewRef.current.conversation;
+    if (conversations && conversation?.kind === "main") void conversations.compact(conversation.conversation_id).then(onStale, () => {});
+  }, [conversations, onStale]);
+
   const appendTurn = useCallback(async (turn: AskTurnRecord) => {
     const current = viewRef.current;
     const conversation = current.conversation;
     if (!conversations || !conversation) return;
-    for (const id of turn.memoryIds) seenMemories.current.add(id);
-    // agent 没在工具卡片里报记忆：按对话和这一轮开始的时间查新记的（RetainPDF + pi）。
-    let memoryIds = turn.memoryIds;
-    if (!memoryIds.length && memories && turn.startedAt) {
-      const found = laterMemories(
-        await memories.list({ source_conversation_id: conversation.conversation_id, created_after: memoriesSince(turn.startedAt) }).catch(() => []),
-        seenMemories.current,
-      );
-      for (const memory of found) seenMemories.current.add(memory.id);
-      memoryIds = found.map((memory) => memory.id);
-      const answerId = turn.answerId;
-      if (found.length && answerId) setNotices((current) => new Map(current).set(answerId, found));
-    }
+    const memoryIds = await turnMemories(conversation.conversation_id, turn);
     const input = turnToAppend({ ...turn, memoryIds }, bookRef.current.documentId, newClientId(), resolveId(turn.editedFrom));
     let result;
     try {
@@ -192,7 +237,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     if (result.compaction_due && conversation.kind === "main") {
       void conversations.compact(conversation.conversation_id).then(() => setCompacted((count) => count + 1), () => {});
     }
-  }, [conversations, memories, onAppended]);
+  }, [conversations, turnMemories, onAppended]);
 
   /**
    * 窗口里改了一条已发出的问 / 重新回答：让后端把它和之后的作废（已经作废的不算错），返回那一问原来的出处。
@@ -207,11 +252,16 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     } catch (failure) {
       if (!/ask_message_superseded/.test(errorReason(failure))) throw failure;
     }
-    const record = viewRef.current.records.find((entry) => entry.message_id === messageId);
-    const at = viewRef.current.records.findIndex((entry) => entry.message_id === messageId);
-    setView((state) => ({ ...state, records: state.records.map((entry, index) => (index >= at && at >= 0 && !entry.superseded_at ? { ...entry, superseded_at: "now" } : entry)) }));
-    return record?.selection ?? null;
-  }, [conversations]); // eslint-disable-line react-hooks/exhaustive-deps
+    const state = viewRef.current;
+    const at = state.records.findIndex((entry) => entry.message_id === messageId);
+    const gone = at >= 0 ? state.records.slice(at) : [];
+    const records = [...state.records.slice(0, state.records.length - gone.length), ...gone.map((entry) => (entry.superseded_at ? entry : { ...entry, superseded_at: "now" }))];
+    const next = { ...state, records, ...(hosted ? { initial: recordsToMessages(records, state.compactions, bookRef.current.documentId) } : {}) };
+    viewRef.current = next;
+    setView(next);
+    onSuperseded?.([messageId, ...gone.map(({ message_id: id }) => id)]);
+    return gone[0]?.selection ?? null;
+  }, [conversations, hosted, onSuperseded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onTurn = useCallback((turn: AskTurnRecord) => {
     void appendTurn(turn).catch((failure) => setError(`这一轮没存上：${failure instanceof Error ? failure.message : String(failure)}`));
@@ -223,7 +273,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     if (!conversations || !main || current.conversation?.kind !== "main") return;
     setError("");
     try {
-      const source = findForkSource(current.records, message);
+      const source = resolveId(message.id) ?? findForkSource(current.records, message);
       const side = await conversations.fork({
         parent_id: main.conversation_id,
         ...(source ? { forked_from_message_id: source } : {}),
@@ -234,7 +284,7 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     } catch (failure) {
       setError(`开不了副对话：${failure instanceof Error ? failure.message : String(failure)}`);
     }
-  }, [conversations, load]);
+  }, [conversations, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openSide = useCallback(async (sideId: string) => {
     const main = viewRef.current.main;
@@ -308,6 +358,8 @@ export function useAskConversation({ port, book, onAppended }: { port: ReaderAsk
     /** 窗口里的消息编号 → 库里的编号（存笔记记来源用）；不认得是 null。 */
     storedIdOf: resolveId,
     onTurn,
+    /** 后端托管的会话才有的三样（不用 onTurn）。 */
+    live: hosted ? { onSettled, onStale, onCompactionDue } : null,
     rewrite,
     fork,
     openSide,

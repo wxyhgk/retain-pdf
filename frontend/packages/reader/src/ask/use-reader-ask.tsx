@@ -103,9 +103,9 @@ export function useReaderAsk({
   }, [regions, metadata]);
   const marks = useAskMarks({ port, documentId, resetKey, pointOf });
   const stored = useRef<ReturnType<typeof useAskPlace>["onStored"] | null>(null);
-  const ask = useAskConversation({ port, book, onAppended: (records, turn) => {
+  const ask = useAskConversation({ port, book, onSuperseded: marks.removeMessages, onAppended: (records, turn) => {
     const [question, answer] = records;
-    if (question && answer) rememberAnswer(documentId, question.message_id, answer.text);
+    if (question && answer) rememberAnswer(documentId, question.message_id, answer);
     marks.addRecords(records, stored.current?.(records, turn));
   } });
   const place = useAskPlace({ ask, view: marginView, open: margin.open, setOpen: margin.setOpen, resetKey, activePanel });

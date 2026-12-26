@@ -2,7 +2,7 @@
  * 「在想…」、回答底下的用量（图标）、空白时的几个常问。图标多、字少，细节放悬停提示。
  */
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ComponentType, type PropsWithChildren, type ReactElement } from "react";
-import { SimpleImageAttachmentAdapter, useAuiState, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
+import { useAuiState, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, SumIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
@@ -15,14 +15,14 @@ import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
 import { BrandIcon, brandFor } from "./BrandIcon.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/shadcn/popover.js";
-import type { PermissionStore } from "../acp/adapter.js";
+import type { AskRequests } from "../acp/permissions.js";
 import { ToolFallback } from "../ui/elements/tool-fallback.aui.js";
 import { ToolGroupContent, ToolGroupRoot, ToolGroupTrigger } from "../ui/elements/tool-group.aui.js";
 import { TodoList, type TodoItem } from "../ui/elements/todo-list.js";
 import { AgentStatus, type AgentState } from "../ui/elements/agent-status.js";
 import type { ThreadGroupPart } from "../ui/elements/thread.aui.js";
 
-export const PermissionContext = createContext<PermissionStore | null>(null);
+export const PermissionContext = createContext<AskRequests | null>(null);
 
 const ACP_TO_AUI_KIND: Record<string, string> = {
   allow_once: "allow-once",
@@ -180,20 +180,7 @@ export function SubagentBlock({ data }: DataMessagePartProps<AskSubagent>): Reac
 }
 
 export { ASK_SLOW_HINT_MS, AskPhaseContext, Waiting } from "./waiting.js";
-
-/** 自带 agent 只认 png / jpeg / webp / gif，单张最好 4MB 以内（Anthropic 单张约 5MB 上限，一条 WebSocket 消息最大 32MB；后端 11-26 说的）。 */
-export const ASK_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
-export const ASK_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-
-export class AskImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
-  public override accept = ASK_IMAGE_TYPES;
-
-  public override async add(state: { file: File }) {
-    if (!ASK_IMAGE_TYPES.split(",").includes(state.file.type)) throw new Error("只能贴 PNG、JPEG、WebP、GIF 图片");
-    if (state.file.size > ASK_IMAGE_MAX_BYTES) throw new Error("图片太大（超过 4MB），先压一下再贴");
-    return super.add(state);
-  }
-}
+export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, AskImageAttachmentAdapter } from "./image-attachments.js";
 
 const FOOTER_ICONS: Record<FooterItem["key"], IconType> = {
   model: ModelIcon,

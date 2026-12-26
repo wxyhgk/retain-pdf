@@ -68,5 +68,8 @@ export function useAskMarks({ port, documentId, resetKey, pointOf }: { port: Rea
 
   const removeMark = useCallback((key: number) => setMarks((current) => current.filter((mark) => mark.key !== key)), []);
 
-  return { marks, addRecords, removeMark };
+  /** 作废了的问（改了一问、重新回答）不再画。 */
+  const removeMessages = useCallback((ids: readonly string[]) => setMarks((current) => (current.some(({ messageId }) => messageId && ids.includes(messageId)) ? current.filter(({ messageId }) => !messageId || !ids.includes(messageId)) : current)), []);
+
+  return { marks, addRecords, removeMark, removeMessages };
 }

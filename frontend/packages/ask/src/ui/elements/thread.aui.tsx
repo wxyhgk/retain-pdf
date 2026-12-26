@@ -11,6 +11,7 @@
 // （--ask-composer-edge / -bg / -glow、--ask-send-bg / -fg / -hover，没定时照原样），思考强度靠它染色；加 readOnly：不画输入框和操作条。
 // 2026-11-29 正在回答时输入框提示改成「先打下一句，答完再发」（本来就能打，只是没人知道）。
 // 2026-11-29 输入框底下那一排永远一行：左边那组（附件、ComposerExtra）min-w-0 flex-1 可以缩，里面的按钮自己截字，不再折到第二行。
+// 2026-12-26 没答成的那一条底下加「再问一次」；会话不能切换版本时（后端托管）不画「n / m」。
 
 import {
   ComposerAddAttachment,
@@ -733,6 +734,17 @@ const MessageError: FC = () => {
             重新回答
           </Button>
         </ActionBarPrimitive.RefreshRun>
+        {/* 我们加的（上游没有）：没答成的就地再问一次，不用去底下找「重新回答」。 */}
+        <ActionBarPrimitive.Reload asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 text-[length:var(--ui-text-sm,12px)] disabled:hidden"
+          >
+            <RefreshCwIcon className="size-3.5" />
+            再问一次
+          </Button>
+        </ActionBarPrimitive.Reload>
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
   );
@@ -1030,6 +1042,9 @@ const BranchPicker: FC<BranchPickerPrimitive.Root.Props> = ({
   className,
   ...rest
 }) => {
+  // 我们加的（上游没有）：后端托管的会话不能翻回旧的那一版（作废了，看「改过」），不画。
+  const canSwitch = useAuiState((state) => state.thread.capabilities.switchToBranch);
+  if (!canSwitch) return null;
   return (
     <BranchPickerPrimitive.Root
       hideWhenSingleBranch

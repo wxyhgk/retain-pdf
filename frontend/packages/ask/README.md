@@ -48,6 +48,14 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
 
 - **`AskPort.openSession`** 一般就是拼好 WebSocket 地址交给 `openAcpWebSocketSession(url, handlers)`；会话要带的东西
   （RetainPDF 的任务号、模型配置、凭据引用）由宿主绑进地址或闭包里，窗口不管。
+- **`AskPort.live`**（2026-12-26，`AskLivePort`）：后端托管的会话。给了就不用 `openSession`：会话的正本在后端，窗口只是接上去看
+  （打开 → 快照 → 从快照的 `seq` 订阅事件），关窗、刷新、断网 agent 照样答，几个窗口能同时看。问和答由后端存，所以宿主**不要**再用 `onTurn` 追加：
+  - `initialMessages` 可以随时换：一轮结束（`onSettled`，停掉、没答成的也算）、别处问过（`onStale`）时宿主重读最近一页换掉它，窗口不用重开（`key` 用对话编号）；
+  - `onCompactionDue`：前文太长，宿主让后端压缩；换新会话、带前文都由后端做；
+  - 消息编号就是库里的（刚发出去、后端还没收下的是 `ask-…`）；没有版本切换，改过的问看「改过」；
+  - 出错抛的 `Error` 带 `status`、`reason`：会话没了（404）重新打开再发，换 agent 时正在答（`ask_session_busy`）等答完再换，副对话结束了
+    （`ask_conversation_not_open`）先 `reopenConversation`。没发成的那一问留着，「再问一次」用同一个幂等号，不会问两遍；
+  - 演示模式、没有对话可存的地方不给，照旧由窗口自己连（`src/window/use-local-chat.ts`）。
 - **`AskContext`** 是一问的出处：`preamble` 写在这一问前面（agent 报了 `capabilities.selection` 就不写，它认 `meta`），`meta` 放进
   `session/prompt` 的 `_meta`。重新回答照用那一问的出处。RetainPDF 的阅读页在 `packages/reader/src/ask/ask-context.ts` 里拼；
   **后端的自带 agent 按 preamble 最后一行解析任务号和块号，格式别改**。
@@ -75,7 +83,8 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
 | `src/acp/parts.ts` | `session/update` → 一轮回答的各部分（正文、思考、工具调用、计划、子 agent、用量）；速度、用量那一行 |
 | `src/acp/adapter.ts` | 接 assistant-ui 的 `LocalRuntime`：出处和之前几轮、边收边吐、许可、重新回答时重开会话 |
 | `src/acp/messages.ts` | assistant-ui 的对话 ↔ 存的问答 |
-| `src/window/` | 窗口（`AskWindow.tsx`）、标题栏、顶上引的那段、工具调用 / 计划 / 用量这几块（`blocks.tsx`）、能点的页码 |
+| `src/live/` | 后端托管的会话，不认识 React：`reduce.ts` 快照 + 事件，`session.ts` 打开、换 agent、订阅、断了接回来，`chat.ts` 发问、停、重问，`messages.ts` 和库里的消息拼成对话（没变的给同一个对象），`requests.ts` 等用户点的 |
+| `src/window/` | 窗口（`AskWindow.tsx`；对话怎么连的在 `use-live-chat.ts` / `use-local-chat.ts`，给窗口的是同一个 `AskChat`）、标题栏、顶上引的那段、工具调用 / 计划 / 用量这几块（`blocks.tsx`）、能点的页码 |
 | `src/openui/` | 回答里的互动块：```` ```openui-lang ```` 代码块用 OpenUI 的渲染器画成能动手的界面（`OpenUIBlock.tsx`，单独一块懒加载）；组件库去掉了 `Image`、YouTube（`library.ts`） |
 | `scripts/openui-spec.mjs` | 从同一个组件库生成给后端的分层说明 `contracts/openui/`（`npm run generate:openui`）；组件库或 OpenUI 升级了要重新生成 |
 | `src/ui/` | **照搬** assistant-ui 官方组件（MIT，https://r.assistant-ui.com）；思考强度滑块 `elements/effort-slider.tsx` 改自 [zanwei/claude-model-selector](https://github.com/zanwei/claude-model-selector)（MIT）。每个文件开头写了改了什么，别处不动，方便对着上游更新 |
