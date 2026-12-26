@@ -11,6 +11,7 @@
 // （--ask-composer-edge / -bg / -glow、--ask-send-bg / -fg / -hover，没定时照原样），思考强度靠它染色；加 readOnly：不画输入框和操作条。
 // 2026-11-29 正在回答时输入框提示改成「先打下一句，答完再发」（本来就能打，只是没人知道）。
 // 2026-11-29 输入框底下那一排永远一行：左边那组（附件、ComposerExtra）min-w-0 flex-1 可以缩，里面的按钮自己截字，不再折到第二行。
+// 2026-12-26 正在答时能接着发（队列）：写了字就多一颗发送；思考、工具、中途那句套进 ProcessGroup（../../window/process-group.tsx），正文写起来收成一行。
 // 2026-12-26 没答成的那一条底下加「再问一次」；会话不能切换版本时（后端托管）不画「n / m」。
 
 import {
@@ -85,6 +86,7 @@ import {
   type FC,
   type PropsWithChildren,
 } from "react";
+import { ProcessGroup, useProcessGroupBy } from "../../window/process-group.js";
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
@@ -569,6 +571,7 @@ const ThreadSuggestionItem: FC = () => {
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const beforeSend = useBeforeSend();
   const running = useAuiState((s) => s.thread.isRunning);
+  const queues = useAuiState((s) => s.thread.capabilities.queue);
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col" onSubmit={beforeSend}>
       <ComposerPrimitive.AttachmentDropzone asChild>
@@ -578,7 +581,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
         >
           <ComposerAttachments />
           <ComposerPrimitive.Input
-            placeholder={running ? "先打下一句，答完再发" : "问点什么…"}
+            placeholder={!running ? "问点什么…" : queues ? "接着问，答完就答这一问" : "先打下一句，答完再发"}
             className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-0 w-full resize-none bg-transparent px-2.5 py-1 text-[length:var(--ui-text-md,13px)] leading-[1.6] outline-none"
             rows={1}
             autoFocus={autoFocus}
@@ -649,6 +652,7 @@ const ComposerAction: FC = () => {
         <AuiIf
           condition={(s) =>
             (!s.composer.canCancel ||
+              (s.thread.capabilities.queue && !s.composer.isEmpty) ||
               (s.thread.voice !== undefined &&
                 s.composer.submission === undefined)) &&
             !shouldShowComposerResume(s)
@@ -761,7 +765,7 @@ const AssistantMessage: FC = () => {
     MessageAfter,
     readOnly,
   } = useContext(ThreadComponentsContext);
-  const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
+  const groupBy = useProcessGroupBy(TaskGroupComponent ? taskAwareGroupBy : messageGroupBy);
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -780,6 +784,8 @@ const AssistantMessage: FC = () => {
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
             switch (part.type) {
+              case "group-process":
+                return <ProcessGroup indices={part.indices}>{children}</ProcessGroup>;
               case "group-chainOfThought":
                 return <div data-slot="aui_chain-of-thought">{children}</div>;
               case "group-task":

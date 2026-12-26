@@ -58,5 +58,5 @@ export function useLocalChat({ port, context, onContextUsed, onRewrite, initialM
   const currentAgent = useCallback(() => live.current.agentId, []);
   useTurns({ thread: runtime.thread as never, agentId: currentAgent, run: chat.lastRun, sessionId: chat.sessionId, onTurn, onTurnDone });
   const [opening] = useState(() => ({ after: initial[initial.length - 1]?.id ?? null, count: initial.length }));
-  return { runtime, config, setConfig, requests: permissions, phase: chat.phase, asked, opening, problem: "" };
+  return { runtime, config, setConfig, requests: permissions, phase: chat.phase, queue: null, asked, opening, problem: "" };
 }

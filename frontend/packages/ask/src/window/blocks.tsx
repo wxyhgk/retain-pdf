@@ -1,7 +1,7 @@
 /** 提问窗往 assistant-ui 的 Thread 里塞的几块（AskWindow 用）：工具调用一行一个、工具分组的图标、计划、子 agent、
  * 「在想…」、回答底下的用量（图标）、空白时的几个常问。图标多、字少，细节放悬停提示。
  */
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ComponentType, type PropsWithChildren, type ReactElement } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore, type ComponentType, type PropsWithChildren, type ReactElement } from "react";
 import { useAuiState, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, SumIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
@@ -10,19 +10,18 @@ import { turnFooterItems, type AskSubagent, type AskToolCall, type AskTurn, type
 import type { AskContext } from "../contract.js";
 import { AskPageText } from "./AskPageLink.js";
 import { EditConfirm, EditDiff } from "./edit-diff.js";
+import { PermissionContext } from "./permission-context.js";
+import { ProcessFlatContext } from "./process-group.js";
 import { QuestionToolCard, toolQuestions } from "./question-tool.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
 import { BrandIcon, brandFor } from "./BrandIcon.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/shadcn/popover.js";
-import type { AskRequests } from "../acp/permissions.js";
 import { ToolFallback } from "../ui/elements/tool-fallback.aui.js";
 import { ToolGroupContent, ToolGroupRoot, ToolGroupTrigger } from "../ui/elements/tool-group.aui.js";
 import { TodoList, type TodoItem } from "../ui/elements/todo-list.js";
 import { AgentStatus, type AgentState } from "../ui/elements/agent-status.js";
 import type { ThreadGroupPart } from "../ui/elements/thread.aui.js";
-
-export const PermissionContext = createContext<AskRequests | null>(null);
 
 const ACP_TO_AUI_KIND: Record<string, string> = {
   allow_once: "allow-once",
@@ -128,6 +127,7 @@ export function ToolCard(props: ToolCallMessagePartProps): ReactElement {
 export function AskToolGroup({ group, children }: PropsWithChildren<{ group: ThreadGroupPart }>): ReactElement {
   const parts = useAuiState((state) => state.message.parts) as readonly { type: string; artifact?: AskToolCall["artifact"]; toolName?: string; args?: unknown; argsText?: string }[];
   const [open, setOpen] = useState(false);
+  const flat = useContext(ProcessFlatContext);
   const tools = group.indices.map((index) => parts[index]).filter((part) => part?.type === "tool-call");
   const running = group.status.type === "running";
   const current = running ? tools.find((part) => part.artifact?.status !== "completed" && part.artifact?.status !== "failed") || tools[tools.length - 1] : null;
@@ -137,7 +137,8 @@ export function AskToolGroup({ group, children }: PropsWithChildren<{ group: Thr
     return [Icon, Icon] as const;
   })).values()].slice(0, 4);
   // 只有一个工具（子 agent、计划夹在中间时 assistant-ui 会把每个工具单独分一组）：直接画那一行，不套一层「用了 1 个工具」。
-  if (tools.length <= 1) return <>{children}</>;
+  // 摊开收成一行的过程时也直接画：点一下就看到每一步。
+  if (tools.length <= 1 || flat) return <>{children}</>;
   const text = current?.artifact?.title || current?.toolName || "";
   const label = (
     <span className="ask-toolgroup" title={`用了 ${tools.length} 个工具`}>
@@ -179,6 +180,7 @@ export function SubagentBlock({ data }: DataMessagePartProps<AskSubagent>): Reac
   );
 }
 
+export { PermissionContext } from "./permission-context.js";
 export { ASK_SLOW_HINT_MS, AskPhaseContext, Waiting } from "./waiting.js";
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, AskImageAttachmentAdapter } from "./image-attachments.js";
 
@@ -278,7 +280,7 @@ export function PendingStarters(): ReactElement | null {
   const send = useContext(AskSendContext);
   const empty = useAuiState((state) => !state.composer.text.trim());
   const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
-  const running = useAuiState((state) => state.thread.isRunning);
+  const running = useAuiState((state) => state.thread.isRunning && !state.thread.capabilities.queue);
   // 只带着页码（没选字，2026-11-29 起一直有）不出这一排：省地方，空对话时下面的欢迎处有。
   const hasQuote = Boolean(pending?.quote);
   if (!(hasQuote || hasImage) || !send || !empty || running) return null;

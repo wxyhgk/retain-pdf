@@ -1,17 +1,19 @@
 // 后端托管的会话接到 assistant-ui 上（2026-12-26）：对话由我们给（ExternalStoreRuntime），点了什么交给 live/chat.ts。
 // 画的是「库里存好的」（宿主的 initialMessages，读了新的就换）+「这个窗口看着的几轮」，拼法见 live/messages.ts。
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useExternalStoreRuntime, type AppendMessage } from "@assistant-ui/react";
+import { useExternalStoreRuntime, type AppendMessage, type ExternalThreadQueueAdapter } from "@assistant-ui/react";
 
 import type { AskMessage, AskMessageContext } from "../contract.js";
 import { imageBlocks } from "../acp/adapter.js";
 import { LiveChat, isAnswering } from "../live/chat.js";
 import { createLiveMessages, type LiveMessage } from "../live/messages.js";
 import { millis } from "../live/parts.js";
+import { queueRows } from "../live/queue.js";
 import type { AskLivePort, LiveImage, LiveNotice } from "../live/types.js";
 import type { AskChat, AskChatAgent } from "./ask-chat.js";
 import { AskImageAttachmentAdapter } from "./image-attachments.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
+import type { AskQueue } from "./queue-strip.js";
 import type { AskPhaseStore } from "./waiting.js";
 import type { AskWindowProps } from "./window-props.js";
 
@@ -63,9 +65,27 @@ export function useLiveChat(props: AskWindowProps, live: AskLivePort, { agentId,
     const content = now.current.find((message) => message.id === id)?.content;
     return typeof content === "string" ? content : "";
   };
+  // 正在答时也能发：官方的队列接口只用来接住这一问，先后由后端排，排着的几问在 queue-strip.tsx。
+  const waiting = state.snapshot?.queue;
+  const rows = useMemo(() => queueRows(state.entries, state.snapshot), [state.entries, waiting, opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  const adapter = useMemo<ExternalThreadQueueAdapter>(() => {
+    const take = (message: AppendMessage) => void chat.send(readQuestion(message));
+    const nothing = () => {};
+    const items = rows.map(({ id, text }) => ({ id, prompt: text, parts: [{ type: "text" as const, text }] }));
+    return { items, steerItems: [], enqueue: take, steer: take, move: nothing, edit: nothing, remove: (id) => void chat.withdraw(id) };
+  }, [chat, rows]);
+  const paused = Boolean(state.snapshot?.queue_paused);
+  const queue = useMemo<AskQueue>(() => ({
+    rows,
+    paused,
+    withdraw: (id) => chat.withdraw(id),
+    retry: ({ id, text }) => void chat.askAgain(id, { text }),
+    resume: () => chat.resumeQueue(),
+  }), [chat, rows, paused]);
   const runtime = useExternalStoreRuntime<LiveMessage>({
     messages,
     isRunning,
+    queue: adapter,
     convertMessage: same,
     onNew: async (message) => chat.send(readQuestion(message)),
     onEdit: async (message) => {
@@ -103,6 +123,7 @@ export function useLiveChat(props: AskWindowProps, live: AskLivePort, { agentId,
     setConfig,
     requests: chat.requests,
     phase,
+    queue,
     asked: NO_CONTEXTS,
     opening,
     problem: state.offline ? "和后端断开了，正在接回来" : state.problem,

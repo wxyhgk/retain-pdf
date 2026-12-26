@@ -55,6 +55,7 @@ import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-to
 import type { AskChat } from "./ask-chat.js";
 import { useLiveChat } from "./use-live-chat.js";
 import { useLocalChat } from "./use-local-chat.js";
+import { AskQueueContext } from "./queue-strip.js";
 import { NewConversationButton, NewConversationContext } from "./new-conversation.js";
 
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度），最右边（发送左边）开个新对话。 */
@@ -253,6 +254,7 @@ function WindowView(props: AskWindowProps & { agents: Agents; chat: AskChat }): 
       <PermissionContext.Provider value={chat.requests}>
         <AskSendContext.Provider value={send}>
         <AskPhaseContext.Provider value={chat.phase}>
+        <AskQueueContext.Provider value={chat.queue}>
         <AskConfigContext.Provider value={configState}>
         <AskAgentsContext.Provider value={agentsUi}>
         <AttachToolsContext.Provider value={attachUi}>
@@ -268,6 +270,7 @@ function WindowView(props: AskWindowProps & { agents: Agents; chat: AskChat }): 
         </AttachToolsContext.Provider>
         </AskAgentsContext.Provider>
         </AskConfigContext.Provider>
+        </AskQueueContext.Provider>
         </AskPhaseContext.Provider>
         </AskSendContext.Provider>
       </PermissionContext.Provider>

@@ -8,6 +8,7 @@ import { CloseIcon, QuoteIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { PendingStarters } from "./blocks.js";
 import { ContextOfferBar, PendingContextBar } from "./conversation.js";
+import { QueueStrip } from "./queue-strip.js";
 import { AskQuestions } from "./ask-question.js";
 /** 引用最多带多少字（超出截断加「…」）。 */
 export const QUOTE_LIMIT = 600;
@@ -115,7 +116,7 @@ export function AnswerQuoteBar() {
  * 2026-11-29 收紧：以前四样一层层竖着叠，小窗里输入区能占掉半个窗口。
  */
 export function ComposerBars() {
-    return (_jsxs("div", { className: "ask-composer-bars", children: [_jsx(AskQuestions, {}), _jsx(AnswerQuoteBar, {}), _jsx(PendingContextBar, {}), _jsx(ContextOfferBar, {}), _jsx(PendingStarters, {})] }));
+    return (_jsxs("div", { className: "ask-composer-bars", children: [_jsx(AskQuestions, {}), _jsx(QueueStrip, {}), _jsx(AnswerQuoteBar, {}), _jsx(PendingContextBar, {}), _jsx(ContextOfferBar, {}), _jsx(PendingStarters, {})] }));
 }
 /** 问题气泡里的字：开头的引用画成引用框。 */
 export function UserText({ text }) {

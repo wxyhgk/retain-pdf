@@ -12,6 +12,10 @@ export type LiveSent = {
     error: string;
     /** 后端收下了。 */
     accepted: boolean;
+    /** 问的时候前面还有没答完的：排到后面去。 */
+    behind: boolean;
+    /** 在后端的队列里见过它。 */
+    placed: boolean;
 };
 export type LiveTold = {
     kind: "turn";
@@ -62,6 +66,8 @@ export declare class LiveChat {
     private readonly options;
     private readonly session;
     private readonly wait;
+    /** 一问一问地发：先问的先到后端，排队的先后才对。 */
+    private line;
     readonly requests: LiveRequests;
     constructor(options: LiveChatOptions);
     get: () => LiveChatState;
@@ -84,11 +90,16 @@ export declare class LiveChat {
         attachments?: readonly unknown[];
     }): Promise<void>;
     cancel(): void;
+    /** 撤回排着的一问，返回还没问出去的那句（好放回输入框）；已经问出去了是 null。 */
+    withdraw(clientId: string): Promise<string | null>;
+    /** 停住的队列接着发。 */
+    resumeQueue(): void;
     dispose(): void;
     private stopped;
     private find;
     private patch;
     private deliver;
+    private post;
     /** 这几问在没看着的时候就答完了：去库里读。 */
     private missed;
     private adopted;

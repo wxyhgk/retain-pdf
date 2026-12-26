@@ -12,6 +12,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // （--ask-composer-edge / -bg / -glow、--ask-send-bg / -fg / -hover，没定时照原样），思考强度靠它染色；加 readOnly：不画输入框和操作条。
 // 2026-11-29 正在回答时输入框提示改成「先打下一句，答完再发」（本来就能打，只是没人知道）。
 // 2026-11-29 输入框底下那一排永远一行：左边那组（附件、ComposerExtra）min-w-0 flex-1 可以缩，里面的按钮自己截字，不再折到第二行。
+// 2026-12-26 正在答时能接着发（队列）：写了字就多一颗发送；思考、工具、中途那句套进 ProcessGroup（../../window/process-group.tsx），正文写起来收成一行。
 // 2026-12-26 没答成的那一条底下加「再问一次」；会话不能切换版本时（后端托管）不画「n / m」。
 import { ComposerAddAttachment, ComposerAttachments, UserMessageAttachments, } from "./attachment.aui.js";
 import { File, getFileHref } from "./file.js";
@@ -29,6 +30,7 @@ import { ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, BranchPickerPrimitiv
 import { ArrowDownIcon, ArrowUpIcon, DoneIcon as CheckIcon, PrevIcon as ChevronLeftIcon, NextIcon as ChevronRightIcon, CopyIcon, DownloadIcon, MoreIcon as MoreHorizontalIcon, EditIcon as PencilIcon, RetryIcon as RefreshCwIcon, WarnIcon as TriangleAlertIcon, LoadingIcon as Loader2Icon, StopIcon as SquareIcon, PlayIcon, } from "@retainpdf/icons";
 import { AudioLinesIcon, MicIcon, PhoneIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useRef, useState, } from "react";
+import { ProcessGroup, useProcessGroupBy } from "../../window/process-group.js";
 const DefaultToolGroup = ({ group, children, }) => {
     const [open, setOpen] = useState(false);
     return (_jsxs(ToolGroupRoot, { variant: "ghost", open: open || group.counts.requiresAction > 0, onOpenChange: setOpen, children: [_jsx(ToolGroupTrigger, { count: group.indices.length, active: group.status.type === "running" }), _jsx(ToolGroupContent, { children: children })] }));
@@ -173,7 +175,8 @@ const ThreadSuggestionItem = () => {
 const Composer = ({ autoFocus }) => {
     const beforeSend = useBeforeSend();
     const running = useAuiState((s) => s.thread.isRunning);
-    return (_jsx(ComposerPrimitive.Root, { className: "aui-composer-root relative flex w-full flex-col", onSubmit: beforeSend, children: _jsx(ComposerPrimitive.AttachmentDropzone, { asChild: true, children: _jsxs("div", { "data-slot": "aui_composer-shell", className: "border-[color:var(--ask-composer-edge,color-mix(in_oklab,var(--color-foreground)_10%,transparent))] focus-within:border-[color:var(--ask-composer-edge,color-mix(in_oklab,var(--color-foreground)_25%,transparent))] data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-[var(--ask-composer-bg,var(--composer-bg))] p-(--composer-padding) [box-shadow:var(--ask-composer-glow,none)] [transition:border-color_240ms_ease,box-shadow_240ms_ease] motion-reduce:[transition:none] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]", children: [_jsx(ComposerAttachments, {}), _jsx(ComposerPrimitive.Input, { placeholder: running ? "先打下一句，答完再发" : "问点什么…", className: "aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-0 w-full resize-none bg-transparent px-2.5 py-1 text-[length:var(--ui-text-md,13px)] leading-[1.6] outline-none", rows: 1, autoFocus: autoFocus, enterKeyHint: "send", "aria-label": "\u8F93\u5165\u95EE\u9898", title: "Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C" }), _jsx(ComposerAction, {})] }) }) }));
+    const queues = useAuiState((s) => s.thread.capabilities.queue);
+    return (_jsx(ComposerPrimitive.Root, { className: "aui-composer-root relative flex w-full flex-col", onSubmit: beforeSend, children: _jsx(ComposerPrimitive.AttachmentDropzone, { asChild: true, children: _jsxs("div", { "data-slot": "aui_composer-shell", className: "border-[color:var(--ask-composer-edge,color-mix(in_oklab,var(--color-foreground)_10%,transparent))] focus-within:border-[color:var(--ask-composer-edge,color-mix(in_oklab,var(--color-foreground)_25%,transparent))] data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-[var(--ask-composer-bg,var(--composer-bg))] p-(--composer-padding) [box-shadow:var(--ask-composer-glow,none)] [transition:border-color_240ms_ease,box-shadow_240ms_ease] motion-reduce:[transition:none] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]", children: [_jsx(ComposerAttachments, {}), _jsx(ComposerPrimitive.Input, { placeholder: !running ? "问点什么…" : queues ? "接着问，答完就答这一问" : "先打下一句，答完再发", className: "aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-0 w-full resize-none bg-transparent px-2.5 py-1 text-[length:var(--ui-text-md,13px)] leading-[1.6] outline-none", rows: 1, autoFocus: autoFocus, enterKeyHint: "send", "aria-label": "\u8F93\u5165\u95EE\u9898", title: "Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C" }), _jsx(ComposerAction, {})] }) }) }));
 };
 const ComposerAction = () => {
     const { ComposerExtra } = useContext(ThreadComponentsContext);
@@ -182,6 +185,7 @@ const ComposerAction = () => {
     const isSending = useAuiState((s) => s.composer.submission !== undefined &&
         !(s.thread.isRunning && s.thread.capabilities.cancel));
     return (_jsxs("div", { className: "aui-composer-action-wrapper relative flex flex-nowrap items-center justify-between gap-1", children: [ComposerExtra ? (_jsxs("div", { className: "aui-composer-action-start flex min-w-0 flex-1 items-center gap-1.5", children: [_jsx(ComposerAddAttachment, {}), _jsx(ComposerExtra, {})] })) : (_jsx(ComposerAddAttachment, {})), _jsxs("div", { className: "flex items-center gap-1.5", children: [_jsxs(AuiIf, { condition: (s) => s.thread.capabilities.dictation, children: [_jsx(AuiIf, { condition: (s) => s.composer.dictation == null, children: _jsx(ComposerPrimitive.Dictate, { asChild: true, children: _jsx(TooltipIconButton, { tooltip: "\u8BED\u97F3\u8F93\u5165", side: "bottom", type: "button", variant: "ghost", size: "icon", className: "aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full", "aria-label": "\u5F00\u59CB\u8BED\u97F3\u8F93\u5165", children: _jsx(MicIcon, { className: "aui-composer-dictate-icon size-4" }) }) }) }), _jsx(AuiIf, { condition: (s) => s.composer.dictation != null, children: _jsx(ComposerPrimitive.StopDictation, { asChild: true, children: _jsx(TooltipIconButton, { tooltip: "\u505C\u6B62\u542C\u5199", side: "bottom", type: "button", variant: "ghost", size: "icon", className: "aui-composer-stop-dictation text-destructive size-7 rounded-full", "aria-label": "\u505C\u6B62\u8BED\u97F3\u8F93\u5165", children: _jsx(SquareIcon, { className: "aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current" }) }) }) })] }), _jsx(AuiIf, { condition: (s) => (!s.composer.canCancel ||
+                            (s.thread.capabilities.queue && !s.composer.isEmpty) ||
                             (s.thread.voice !== undefined &&
                                 s.composer.submission === undefined)) &&
                             !shouldShowComposerResume(s), children: _jsx(ComposerPrimitive.Send, { asChild: true, onClick: beforeSend, children: _jsx(TooltipIconButton, { tooltip: "\u53D1\u9001", side: "bottom", type: "button", variant: "default", size: "icon", className: "aui-composer-send size-7 rounded-full enabled:bg-[var(--ask-send-bg,var(--color-primary))] enabled:text-[color:var(--ask-send-fg,var(--color-primary-foreground))] enabled:hover:bg-[var(--ask-send-hover,color-mix(in_oklab,var(--color-primary)_90%,transparent))]", "aria-label": "\u53D1\u9001", children: _jsx(ArrowUpIcon, { className: "aui-composer-send-icon size-4" }) }) }) }), _jsx(AuiIf, { condition: shouldShowComposerResume, children: _jsx(ComposerPrimitive.Resume, { asChild: true, children: _jsx(TooltipIconButton, { tooltip: "\u63A5\u7740\u751F\u6210", side: "bottom", type: "button", variant: "default", size: "icon", className: "aui-composer-resume size-7 rounded-full", "aria-label": "\u63A5\u7740\u751F\u6210", children: _jsx(PlayIcon, { className: "aui-composer-resume-icon size-4" }) }) }) }), _jsx(AuiIf, { condition: (s) => s.composer.canCancel &&
@@ -193,12 +197,14 @@ const MessageError = () => {
 };
 const AssistantMessage = () => {
     const { Indicator, ToolFallback: ToolFallbackComponent = ToolFallback, ToolGroup, ReasoningGroup, TaskGroup: TaskGroupComponent, MessageFooter, MessageAfter, readOnly, } = useContext(ThreadComponentsContext);
-    const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
+    const groupBy = useProcessGroupBy(TaskGroupComponent ? taskAwareGroupBy : messageGroupBy);
     const ACTION_BAR_PT = "pt-1.5";
     // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
     const ACTION_BAR_HEIGHT = `min-h-7.5 ${ACTION_BAR_PT}`;
     return (_jsxs(MessagePrimitive.Root, { "data-slot": "aui_assistant-message-root", "data-role": "assistant", className: "fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]", children: [_jsxs("div", { "data-slot": "aui_assistant-message-content", className: "text-foreground px-2 leading-relaxed wrap-break-word", children: [_jsx(MessagePrimitive.GroupedParts, { groupBy: groupBy, children: ({ part, children }) => {
                             switch (part.type) {
+                                case "group-process":
+                                    return _jsx(ProcessGroup, { indices: part.indices, children: children });
                                 case "group-chainOfThought":
                                     return _jsx("div", { "data-slot": "aui_chain-of-thought", children: children });
                                 case "group-task":

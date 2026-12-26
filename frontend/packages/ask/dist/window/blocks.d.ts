@@ -6,9 +6,7 @@ import { type DataMessagePartProps, type ToolCallMessagePartProps } from "@assis
 import { type Icon as IconType } from "@retainpdf/icons";
 import { type AskSubagent } from "../acp/parts.js";
 import type { AskContext } from "../contract.js";
-import type { AskRequests } from "../acp/permissions.js";
 import type { ThreadGroupPart } from "../ui/elements/thread.aui.js";
-export declare const PermissionContext: import("react").Context<AskRequests>;
 /** ACP 工具的 kind → 图标。自带 agent 的「看第 N 页的图」也是 fetch，看标题里有没有「页」。 */
 export declare function toolIcon(kind: string, title: string): IconType;
 /**
@@ -29,6 +27,7 @@ export declare function PlanBlock({ data }: DataMessagePartProps<{
 }>): ReactElement;
 /** 子 agent（ACP subagent_update）：assistant-ui 官方的 AgentStatus（小胶囊：进行中 / 等着 / 完成 / 失败）。 */
 export declare function SubagentBlock({ data }: DataMessagePartProps<AskSubagent>): ReactElement;
+export { PermissionContext } from "./permission-context.js";
 export { ASK_SLOW_HINT_MS, AskPhaseContext, Waiting } from "./waiting.js";
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, AskImageAttachmentAdapter } from "./image-attachments.js";
 /** 回答底下的用量（Thread 的 MessageFooter 插槽，和复制、重新回答在同一排）：只一个图标，点开看模型、token、缓存、速度、用时。Extra 跟在后面（深挖……）。 */

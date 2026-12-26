@@ -1,5 +1,6 @@
 import { turnMemoryIds } from "../acp/parts.js";
 import { blockParts, countText, emptyTally, millis } from "./parts.js";
+import { isQueued, markPlaced } from "./queue.js";
 import { LiveRequests } from "./requests.js";
 import { LiveSession } from "./session.js";
 /** 停了还没停下来：后端保证 10 秒内一定结束，多等一点。 */
@@ -10,10 +11,10 @@ const NO_REQUESTS = [];
 const reasonOf = (error) => (error instanceof Error ? error.message : String(error));
 const newClientId = () => `ask-${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`}`;
 const turnAnswering = (entry) => entry.kind === "turn" && entry.turn.status === "streaming" && !entry.lost;
-export const isAnswering = (entry) => turnAnswering(entry) || (entry.kind === "sent" && entry.state === "sending");
+export const isAnswering = (entry) => turnAnswering(entry) || (entry.kind === "sent" && entry.state === "sending" && !entry.behind);
 /** 问的那条在窗口里的编号：后端收下以后是库里的编号。 */
 export const questionIdOf = (entry) => (entry.kind === "turn" ? entry.turn.user_message_id : entry.prompt.clientId);
-/** 这一轮放回它的位置：看着的那轮换新的，自己刚发的那句换成它，都不是就接在最后。 */
+/** 这一轮放回它的位置：看着的那轮换新的；刚开始的（自己发的那句换成它）接在最后，还排着的几问前面。 */
 function placeTurn(entries, turn, count) {
     const at = entries.findIndex((entry) => (entry.kind === "turn" ? entry.turn.prompt_id === turn.prompt_id : entry.prompt.clientId === turn.client_message_id));
     const before = entries[at];
@@ -24,7 +25,10 @@ function placeTurn(entries, turn, count) {
         tally: count(before?.kind === "turn" ? before.tally : emptyTally(false)),
         lost: false,
     };
-    return at < 0 ? [...entries, next] : entries.map((entry, index) => (index === at ? next : entry));
+    if (before?.kind === "turn")
+        return entries.map((entry, index) => (index === at ? next : entry));
+    const rest = entries.filter((entry) => entry !== before);
+    return [...rest.filter((entry) => !isQueued(entry)), next, ...rest.filter(isQueued)];
 }
 function countEvent(tally, event) {
     if (event.type === "block_delta")
@@ -44,6 +48,8 @@ export class LiveChat {
     options;
     session;
     wait;
+    /** 一问一问地发：先问的先到后端，排队的先后才对。 */
+    line = Promise.resolve();
     requests;
     constructor(options) {
         this.options = options;
@@ -84,7 +90,7 @@ export class LiveChat {
         const context = input.context !== undefined ? input.context : this.options.getContext();
         const clientId = newClientId();
         const prompt = { clientId, text: input.text, images: input.images, context, ...(input.editedFrom ? { editedFrom: input.editedFrom } : {}) };
-        this.change({ entries: [...this.state.entries, { kind: "sent", prompt, attachments: input.attachments ?? [], state: "sending", error: "", accepted: false }], problem: "" });
+        this.change({ entries: [...this.state.entries, { kind: "sent", prompt, attachments: input.attachments ?? [], state: "sending", error: "", accepted: false, behind: this.answering, placed: false }], problem: "" });
         if (context && input.context === undefined)
             this.options.onAsked(context);
         return this.deliver(clientId);
@@ -100,7 +106,7 @@ export class LiveChat {
                 return;
             // 没发成的：后端没有这一问，不用作废。照原样再发用原来那个幂等号（上次可能其实收到了）。
             const same = question.text === entry.prompt.text && !question.images;
-            const next = { ...entry, prompt: { ...entry.prompt, text: question.text, images, clientId: same ? entry.prompt.clientId : newClientId() }, attachments, state: "sending", error: "" };
+            const next = { ...entry, prompt: { ...entry.prompt, text: question.text, images, clientId: same ? entry.prompt.clientId : newClientId() }, attachments, state: "sending", error: "", behind: this.answering };
             this.change({ entries: this.state.entries.map((one) => (one === entry ? next : one)), problem: "" });
             return this.deliver(next.prompt.clientId);
         }
@@ -113,7 +119,9 @@ export class LiveChat {
             // 这个窗口问的还记着当时的出处（带着写在页边哪一处）；别的照宿主从库里读的。
             const context = before ? before.prompt.context : asked || null;
             const from = this.state.entries.findIndex((one) => questionIdOf(one) === questionId);
-            this.change({ entries: from >= 0 ? this.state.entries.slice(0, from) : [] });
+            const kept = from >= 0 ? this.state.entries.slice(0, from) : [];
+            // 后面的几轮作废了；还排着的不算在内。
+            this.change({ entries: [...kept.filter((one) => !isQueued(one)), ...this.state.entries.filter(isQueued)] });
             await this.send({ text: question.text, images, attachments, context, editedFrom: questionId });
         }
         catch (error) {
@@ -128,6 +136,32 @@ export class LiveChat {
             this.stopping = asking.prompt.clientId;
         else if (this.session.id)
             void this.options.port.cancel(this.session.id).catch((error) => this.change({ problem: `没停下来：${reasonOf(error)}` }));
+    }
+    /** 撤回排着的一问，返回还没问出去的那句（好放回输入框）；已经问出去了是 null。 */
+    async withdraw(clientId) {
+        const sent = this.find(clientId);
+        const queued = this.state.snapshot?.queue.find(({ client_message_id: id }) => id === clientId);
+        if (queued && this.session.id) {
+            try {
+                await this.options.port.withdraw(this.session.id, queued.prompt_id);
+            }
+            catch (error) {
+                const { status, reason } = error;
+                // 刚好轮到它了：对话里会画出来，不用说。
+                if (status !== 404 && reason !== "ask_prompt_already_sent")
+                    this.change({ problem: `没撤回来：${reasonOf(error)}` });
+                return null;
+            }
+        }
+        else if (sent?.state !== "failed")
+            return null;
+        this.change({ entries: this.state.entries.filter((entry) => entry.kind === "turn" || entry.prompt.clientId !== clientId) });
+        return queued?.text ?? sent?.prompt.text ?? null;
+    }
+    /** 停住的队列接着发。 */
+    resumeQueue() {
+        if (this.session.id)
+            void this.options.port.resume(this.session.id).catch((error) => this.change({ problem: `没能接着发：${reasonOf(error)}` }));
     }
     dispose() {
         this.disposed = true;
@@ -151,7 +185,11 @@ export class LiveChat {
         if (sent)
             this.change({ entries: this.state.entries.map((entry) => (entry === sent ? { ...sent, ...patch } : entry)) });
     }
-    async deliver(clientId) {
+    deliver(clientId) {
+        this.line = this.line.then(() => this.post(clientId));
+        return this.line;
+    }
+    async post(clientId) {
         const { port } = this.options;
         try {
             for (let tries = 0;; tries += 1) {
@@ -201,7 +239,8 @@ export class LiveChat {
             .filter((entry) => entry.kind === "turn" || !entry.accepted || here(entry.prompt.clientId))
             .map((entry) => (turnAnswering(entry) && entry !== known ? { ...entry, lost: true } : entry));
         const cut = kept.length < this.state.entries.length || kept.some((entry, index) => entry !== this.state.entries[index]);
-        this.change({ entries: turn ? placeTurn(kept, turn, (tally) => ({ ...tally, partial: true })) : kept });
+        const placed = markPlaced(kept, queue);
+        this.change({ entries: turn ? placeTurn(placed, turn, (tally) => ({ ...tally, partial: true })) : placed });
         if (turn && known?.turn.status === "streaming" && turn.status !== "streaming")
             this.settled(turn);
         else if (cut || (turn && !known))
@@ -211,6 +250,8 @@ export class LiveChat {
         const cut = this.state.entries.some((entry) => turnAnswering(entry) || (entry.kind === "sent" && entry.accepted));
         this.change({
             entries: this.state.entries
+                // 排着的只在后端内存里：会话没了就没问出去，留着，再发用同一个幂等号。
+                .map((entry) => (entry.kind === "sent" && entry.state === "queued" ? { ...entry, state: "failed", accepted: false, placed: false, error: "后端断过，排着的这一问没问出去" } : entry))
                 .filter((entry) => entry.kind === "turn" || !entry.accepted)
                 .map((entry) => (turnAnswering(entry) ? { ...entry, lost: true } : entry)),
         });
@@ -220,6 +261,8 @@ export class LiveChat {
     received(event, snapshot) {
         const { turn } = snapshot;
         const moved = turn && turn !== this.state.snapshot?.turn;
+        if (event.type === "queue_changed")
+            return this.change({ entries: markPlaced(this.state.entries, event.queue) });
         this.change(moved ? { entries: placeTurn(this.state.entries, turn, (tally) => countEvent(tally, event)) } : {}, event.type === "block_delta");
         if (event.type === "turn_started") {
             const { client_message_id: clientId } = event.turn;

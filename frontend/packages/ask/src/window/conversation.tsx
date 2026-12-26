@@ -168,9 +168,11 @@ export function MessageAfter(): ReactElement | null {
   const thinkingNotice = useAuiState((state) => (state.message.metadata?.custom as { turn?: { usage?: { thinking?: { notice?: string } } } } | undefined)?.turn?.usage?.thinking?.notice || "");
   // 后端说的一句（以前选的设置没恢复、原来的会话没了已新开一个……）。
   const notices = useAuiState((state) => (state.message.metadata?.custom as { notices?: readonly string[] } | undefined)?.notices);
-  if (!memories.length && !compacted && !thinkingNotice && !notices?.length) return null;
+  const stopped = useAuiState((state) => (state.message.metadata?.custom as { stopped?: string } | undefined)?.stopped || "");
+  if (!memories.length && !compacted && !thinkingNotice && !notices?.length && !stopped) return null;
   return (
     <div className="ask-after">
+      {stopped ? <p className="ask-stopped" role="note">{stopped}</p> : null}
       {thinkingNotice ? <p className="ask-thinking-notice" role="note">{thinkingNotice}</p> : null}
       {notices?.map((notice) => <p key={notice} className="ask-thinking-notice" role="note">{notice}</p>)}
       {memories.map((memory) => <MemoryNotice key={memory.id} memory={memory} />)}

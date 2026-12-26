@@ -2,7 +2,7 @@
 // - assistant-ui 的对话 → 存到后端的问答（问题 / 回答 + 思考 + 用量），每答完一轮整段写一次；
 // - 存着的问答 → 重新打开时交给 assistant-ui 的 initialMessages（回答底下照样有用量那一行，没有速度）；
 // - agent 那边是新会话（ACP 的 session/load 后端还没开）：第一问前面带上之前几轮的文字。
-import { answerStatus, blockParts, failureText } from "../live/parts.js";
+import { answerStatus, blockParts, failureText, stoppedText } from "../live/parts.js";
 import { emptyTurn } from "./parts.js";
 const HISTORY_MESSAGES = 12;
 const HISTORY_CHARS = 8000;
@@ -71,6 +71,7 @@ export function toInitialMessages(messages) {
         // 没写完的（停掉、出错、后端停了）：已有的字照画，标上没答完。
         const status = message.status && message.status !== "streaming" ? message.status : "complete";
         const failure = failureText(status, message.error);
+        const stopped = stoppedText(status, Boolean(message.text.trim()));
         return {
             ...id,
             role: "assistant",
@@ -79,7 +80,7 @@ export function toInitialMessages(messages) {
                 { type: "text", text: message.text },
             ],
             status: answerStatus(status, null, message.error),
-            metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}) } },
+            metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}), ...(stopped ? { stopped } : {}) } },
         };
     });
 }

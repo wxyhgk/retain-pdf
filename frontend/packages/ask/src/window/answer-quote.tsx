@@ -8,6 +8,7 @@ import { Button } from "@retainpdf/ui";
 
 import { PendingStarters } from "./blocks.js";
 import { ContextOfferBar, PendingContextBar } from "./conversation.js";
+import { QueueStrip } from "./queue-strip.js";
 import { AskQuestions } from "./ask-question.js";
 
 /** 引用最多带多少字（超出截断加「…」）。 */
@@ -132,6 +133,7 @@ export function ComposerBars(): ReactElement {
   return (
     <div className="ask-composer-bars">
       <AskQuestions />
+      <QueueStrip />
       <AnswerQuoteBar />
       <PendingContextBar />
       <ContextOfferBar />

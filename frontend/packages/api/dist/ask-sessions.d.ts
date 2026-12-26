@@ -8,6 +8,8 @@ export declare function openAskSession(apiPrefix: Prefix, body: OpenAskSessionIn
 export declare function getAskSession(apiPrefix: Prefix, sessionId: string, options?: RequestOptions): Promise<AskSessionSnapshot>;
 export declare function promptAskSession(apiPrefix: Prefix, sessionId: string, body: AskPromptInput, options?: RequestOptions): Promise<PromptAccepted>;
 export declare function cancelAskSession(apiPrefix: Prefix, sessionId: string, options?: RequestOptions): Promise<AskSessionCancelView>;
+/** 撤回还在排队的一问；已经发出去的是 409 ask_prompt_already_sent。 */
+export declare function withdrawAskPrompt(apiPrefix: Prefix, sessionId: string, promptId: string, options?: RequestOptions): Promise<AskSessionSnapshot>;
 /** 停住的队列接着发；agent 连着退出以后再试。fresh：下一问新开会话。 */
 export declare function resumeAskSession(apiPrefix: Prefix, sessionId: string, body?: ResumeAskSessionInput, options?: RequestOptions): Promise<AskSessionSnapshot>;
 export declare function answerAskRequest(apiPrefix: Prefix, sessionId: string, requestId: string, body: AnswerAskRequestInput, options?: RequestOptions): Promise<AskRequestResolution>;

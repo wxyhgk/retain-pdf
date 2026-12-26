@@ -160,12 +160,36 @@ test("真接在一起：问了就画、答完不重开窗口；没答成的就�
     backend.say("写到一半");
     await until(() => /写到一半/.test(text()), "在答");
 
+    // 正在答时接着问：列在输入框上面，不插进对话；撤回放回输入框；再发，答完自动答它。
+    const listed = () => [...host.querySelectorAll(".ask-queue-text")].map((node) => node.textContent);
+    const thread = () => [...host.querySelectorAll('[data-role="user"]')].map((node) => node.textContent);
+    await say("排在后面的");
+    await until(() => backend.session.queue.length === 1 && host.querySelector(".ask-queue-drop"), "排上了");
+    assert.deepEqual([listed(), thread().filter((said) => said.includes("排在后面的"))], [["排在后面的"], []]);
+    host.querySelector(".ask-queue-drop").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    await until(() => !listed().length, "撤回了");
+    assert.equal(host.querySelector("textarea").value, "排在后面的");
+    await say("");
+    await say("排在后面的");
+    await until(() => listed().length === 1, "又排上");
+
     ask.close();
     await until(() => !host.querySelector("textarea"), "关了");
     backend.say("，写完了");
     backend.finish();
     await ask.openMain();
     await until(() => /写到一半，写完了/.test(text()), "回来看得到");
+    await until(() => backend.session.turn.text === "排在后面的" && host.querySelectorAll('[data-role="user"]').length === 3, "轮到排着的那一问");
+    assert.deepEqual(listed(), []);
+    backend.say("想", "thought");
+    backend.tool({ tool_call_id: "t1", title: "读第 3 页", status: "completed" });
+    await until(() => host.querySelector(".ask-process"), "过程画出来");
+    assert.equal(host.querySelector(".ask-process-line"), null, "还没写正文，摊开着");
+    backend.say("排着的也答了。");
+    backend.finish();
+    await until(() => host.querySelector(".ask-process-line"), "收成一行");
+    assert.match(host.querySelector(".ask-process-line").textContent, /^想了一下，翻书 1 次$/);
+    assert.equal(host.querySelector(".ask-process-body").dataset.open, "0");
     assert.doesNotMatch(text(), /改过/);
     assert.equal(mounted, 2);
     assert.equal(backend.names().filter((name) => name === "cancel").length, 0, "关窗口不停它");

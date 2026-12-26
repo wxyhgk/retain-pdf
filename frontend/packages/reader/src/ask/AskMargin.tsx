@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { Button } from "@retainpdf/ui";
 
-import { failureText } from "@retainpdf/ask";
+import { failureText, stoppedText } from "@retainpdf/ask";
 import type { AskConversationMessageRecord } from "@retainpdf/api/ai";
 import type { ReaderAskAnchor, ReaderAskPort } from "../contracts/ask.js";
 import type { ReaderMarginEntry } from "../extensions/types.js";
@@ -22,7 +22,7 @@ const whole = (text: string): MarkAnswer => ({ text, quiet: text ? "" : "这一�
 function readAnswer({ text, status, error }: Pick<AskConversationMessageRecord, "text" | "status" | "error">): MarkAnswer {
   if (status === "streaming") return { text, quiet: "还在答，「展开到右边」能看着它写", settled: false };
   if (status === "failed" || status === "interrupted") return { text, quiet: failureText(status, error), settled: true };
-  if (status === "cancelled") return { text, quiet: text ? "停掉了，只答到这儿" : "停掉了，没有回答", settled: true };
+  if (status === "cancelled") return { text, quiet: stoppedText(status, Boolean(text)), settled: true };
   return whole(text);
 }
 
