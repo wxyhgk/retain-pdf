@@ -8,7 +8,7 @@ export type OpenNote = {
 };
 /** 按页、页内高低排；同一处按建的先后。 */
 export declare function sortNotes(notes: readonly ReaderNote[]): ReaderNote[];
-/** 列表、悬停里用的标题：正文第一行有字的（去掉 Markdown 的井号、星号这些），太长截短。 */
+/** 列表、悬停里用的标题：正文第一行有字的，太长截短。 */
 export declare function noteTitle(body: string, max?: number): string;
 export declare function useReaderNotes({ port, documentId, resetKey }: {
     port: ReaderNotesPort | null;
