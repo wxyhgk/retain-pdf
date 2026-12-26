@@ -79,6 +79,7 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   没装检查器的依赖时真起检查器的几条会跳过。`contracts/openui/` 的两个文件是前端生成的，后端不改。
 - 改了重排 agent 包 `backend/layout-agent/`：跑 `python -m pytest backend/layout-agent/tests`（要本机有 typst，没有会跳过；模型是假的，不花钱。
   核心只用标准库、工具就五样都钉着）。它用提问 agent 的模型请求层 `backend/ask-agent/retainpdf_ask_agent_engine/stream.py`，改那个文件两边的测试都跑。
+  渲染 worker 的手机版用这个包，再跑 `backend/pipeline/devtools/tests/pipeline`（假模型真起 worker）。
 - 改了目录 agent 包 `backend/toc-agent/`：跑 `python -m pytest backend/toc-agent/tests`（核心只许用标准库、提示词和版本号钉着），
   再跑翻译测试（定译接进翻译 `test_fixed_translations.py`、开关 `test_translation_toc_entries.py` 在那里）。
 - 跑不了的检查，在回复和合并说明里写明没跑、为什么。
