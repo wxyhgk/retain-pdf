@@ -234,6 +234,7 @@ export function leafUniforms() {
     side: { value: 0 }, // lying on the right (0, its front up) or on the left (1, its back up)
     chart: { value: 2 }, // in the air: where its light is kept (airleaf.js)
     leafTint: { value: new THREE.Color(1, 1, 1) }, // endpapers are another stock
+    fade: { value: 1 }, // RetainPDF: one page at a time, a leaf goes out past the spine (one-page.ts)
     hairSide: { value: 0 }, // a skin: is the side the hair grew on its front (1) or its back (0)
   };
 }
@@ -297,6 +298,7 @@ uniform sampler2D paperSkin;
 uniform vec4 skinK;
 uniform vec3 skinMean;
 uniform float hairSide;
+uniform float fade;
 uniform vec2 paperSeed;
 uniform vec3 laid2;
 uniform vec3 paperTint;
@@ -760,7 +762,7 @@ void main() {
     vec3 m = normalize(n0 + 1.6 * (n - n0)); // (it lies on the fibres, and so do its glints)
     c += gold * open * folioRoomEnv(toWorld * reflect(-w, m), 0.36 - 0.12 * fibres.b) * vec3(1.0, 0.70, 0.29) * 0.85;
   }
-  gl_FragColor = vec4(folioOut(c), 1.0);
+  gl_FragColor = vec4(folioOut(c), fade);
 }`,
     side: THREE.DoubleSide,
     // (a leaf just lifted is all but touching the page under it: it's the one you see)
@@ -784,6 +786,7 @@ export function makeEdgeMaterial({ map, color = '#dcd9d0' }) {
 uniform sampler2D map;
 uniform vec3 color;
 uniform float dusk;
+uniform float fade; // RetainPDF: as a page's
 uniform float gilt;
 uniform vec4 years; // toning, foxing, wear, how many leaves
 uniform float bookSeed;
@@ -836,9 +839,9 @@ void main() {
     float bare = smoothstep(0.35, 1.0, years.z * (0.35 + folioNoise(vec2(vEdge.x * 0.9, v * 0.11))) * (0.5 + folioNoise(vec2(vEdge.x * 7.0, v * 0.9))));
     c = mix(c, m * mix(vec3(1.0), past, 0.6), gilt * (1.0 - 0.8 * bare));
   }
-  gl_FragColor = vec4(folioOut(c), 1.0);
+  gl_FragColor = vec4(folioOut(c), fade);
 }`,
-      { ...roomUniforms, map: { value: map }, color: { value: new THREE.Color(color) }, gilt: { value: 0 }, years: { value: new THREE.Vector4() }, bookSeed: { value: 0 }, pageSize: { value: new THREE.Vector2(15, 22.6) } },
+      { ...roomUniforms, fade: { value: 1 }, map: { value: map }, color: { value: new THREE.Color(color) }, gilt: { value: 0 }, years: { value: new THREE.Vector4() }, bookSeed: { value: 0 }, pageSize: { value: new THREE.Vector2(15, 22.6) } },
       'attribute vec4 aEdge;\nvarying vec4 vEdge;',
       'vEdge = aEdge;',
     ),

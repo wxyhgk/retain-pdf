@@ -440,7 +440,7 @@ export class Gestures {
     const n = this.flights.length;
     this.lastTap = { t: now, x, y, turned: null, bars: false };
     let dir = 0;
-    if (type === 'mouse' && !this.zoomed && !this.solo) {
+    if (type === 'mouse' && !this.zoomed && !this.solo && !this.single) {
       // click a page, or beside the book: on the right → forward, on the left → back
       const hit = this.hitPage(x, y);
       const bp = !hit && this.bookPoint(x, y);

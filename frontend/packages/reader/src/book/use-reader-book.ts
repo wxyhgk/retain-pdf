@@ -14,6 +14,8 @@ import { useBookHistory } from "./use-book-history.js";
 const SYNC_DOWN_MS = 350;
 /** 底下的页码停这么久才算真的换了页（平滑滚动一路会报中间的页）。 */
 const SYNC_UP_MS = 300;
+/** 放大停下这么久才记。 */
+const KEEP_ZOOM_MS = 400;
 /** 刚让底下滚过，这段时间里它报的页码不算（最后一页滚不到顶，报的会是前一页）。 */
 const SETTLE_MS = 1200;
 
@@ -38,6 +40,8 @@ type ReaderBookOptions = {
   persistenceKey: string;
   /** 只在原文、译文里能用（对照是两栏）。 */
   available: boolean;
+  /** 一次只看一页（底栏「双页」关着，one-page.ts）；开着是摊开两页。 */
+  single: boolean;
   pane: "source" | "translated";
   documents: { source: RegionPdfDocument | null; translated: RegionPdfDocument | null };
   /** 译文栏是用 HTML 画的时候没有现成的译文 PDF，开了书再读。 */
@@ -47,7 +51,7 @@ type ReaderBookOptions = {
   handle: { current: ReaderBookHandle | null };
 };
 
-export function useReaderBook({ documentId, jobTitle, persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions) {
+export function useReaderBook({ documentId, jobTitle, persistenceKey, available, single, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions) {
   const [wanted, setWanted] = useState(() => loadReaderViewState(persistenceKey)?.book === true);
   useEffect(() => setWanted(loadReaderViewState(persistenceKey)?.book === true), [persistenceKey]);
   const on = wanted && available;
@@ -67,6 +71,17 @@ export function useReaderBook({ documentId, jobTitle, persistenceKey, available,
   /** 眼前右边那一页（一次看一页时就是 page）。 */
   const [pageTo, setPageTo] = useState(currentPage);
   const [zoom, setZoom] = useState(1);
+  /** 单页放多大按书记住；摊开两页、合着时的不记。 */
+  const keptZoom = useRef(1);
+  useMemo(() => { keptZoom.current = loadReaderViewState(persistenceKey)?.bookZoom ?? 1; }, [persistenceKey]);
+  const zoomTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onZoom = useCallback((next: number) => {
+    setZoom(next);
+    if (!live.current.single || live.current.shut) return;
+    keptZoom.current = Math.max(1, next);
+    clearTimeout(zoomTimer.current);
+    zoomTimer.current = setTimeout(() => saveReaderViewState(persistenceKey, { bookZoom: Math.round(keptZoom.current * 100) / 100 }), KEEP_ZOOM_MS);
+  }, [persistenceKey]);
   /** 笔就摆在书桌上（desk.ts）：底栏不用再摆一排。 */
   const [desk, setDesk] = useState(false);
   /** 台灯开着。 */
@@ -78,7 +93,13 @@ export function useReaderBook({ documentId, jobTitle, persistenceKey, available,
   const [sheet, setSheet] = useState(false);
   useEffect(() => setSheet(false), [on, pane, persistenceKey]);
   /** 书合着（关掉「书本」、换一本，都从翻开的开始）。 */
-  const [shut, setShut] = useState(false);
+  const [shut, setShutState] = useState(false);
+  const live = useRef({ single, shut: false });
+  live.current.single = single;
+  const setShut = useCallback((next: boolean) => {
+    live.current.shut = next;
+    setShutState(next);
+  }, []);
   const toggleShut = useCallback(() => handle.current?.toggleShut(), [handle]);
   const toggleLamp = useCallback(() => handle.current?.toggleLamp(), [handle]);
   const setLight = useCallback((next: Partial<BookLight>) => handle.current?.setLight(next), [handle]);
@@ -116,13 +137,14 @@ export function useReaderBook({ documentId, jobTitle, persistenceKey, available,
     setPage(next);
     setPageTo(to);
     // 没翻动（刚摊开时也会报一次）：不用叫底下跟。不然书比「回到上次读到的地方」先画好时，会把底下拽回第一页。
-    const same = spreadRowOf(next, "cover") === spreadRowOf(shown.current, "cover");
+    const row = (at: number) => spreadRowOf(at, live.current.single ? "off" : "cover");
+    const same = row(next) === row(shown.current);
     shown.current = next;
     if (same) return;
     clearTimeout(downTimer.current);
     downTimer.current = setTimeout(() => {
       downTimer.current = undefined;
-      if (spreadRowOf(next, "cover") === spreadRowOf(below.current.page, "cover")) return;
+      if (row(next) === row(below.current.page)) return;
       below.current.syncedAt = performance.now();
       below.current.goToPage(next);
     }, SYNC_DOWN_MS);
@@ -153,8 +175,8 @@ export function useReaderBook({ documentId, jobTitle, persistenceKey, available,
   }, [on, own, pane, loadTranslatedPdf]);
 
   return useMemo(
-    () => ({ on, title, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, shut, onShut: setShut, toggleShut, scope: persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom: setZoom, onDesk: setDesk, lamp, window, setLight, onLight }),
-    [on, title, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, shut, toggleShut, persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, lamp, window, setLight, onLight],
+    () => ({ on, single, keptZoom, title, pane, pdf: own ?? loaded, page, pageTo: Math.max(page, pageTo), zoom, desk, lit, sheet, setSheet, shut, onShut: setShut, toggleShut, scope: persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, onZoom, onDesk: setDesk, lamp, window, setLight, onLight }),
+    [on, single, setShut, onZoom, title, pane, own, loaded, page, pageTo, zoom, desk, lit, sheet, shut, toggleShut, persistenceKey, paper, setPaper, history, handle, setOn, toggle, toggleLamp, onPage, lamp, window, setLight, onLight],
   );
 }
 

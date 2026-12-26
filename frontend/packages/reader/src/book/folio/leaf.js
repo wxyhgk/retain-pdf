@@ -35,6 +35,7 @@ export class Leaf extends LeafMesh {
   become(k) {
     this.k = k;
     this.key = '';
+    this.u.fade.value = 1; // RetainPDF
     this.u.paperSeed.value.set((k * 0.6180339) % 1, (k * 0.4142136 + 0.37) % 1);
     this.u.laid2.value.set(off(k, 1), off(k, 2), off(k, 3));
     this.u.hairSide.value = k % 2; // (hair faces hair, flesh faces flesh)

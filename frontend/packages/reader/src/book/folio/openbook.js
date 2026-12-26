@@ -164,6 +164,7 @@ export class OpenBook {
     this.shade = new LeafShade();
     this.job = null;
     this.open = 1;
+    this.single = false; // RetainPDF: one page at a time: the left half isn't there (one-page.ts)
     this.hurt = { wear: 0, seed: 0 }; // its boards' corners, knocked about
     this.build();
     this.setRig(daylight(), GLOW);
@@ -264,6 +265,9 @@ export class OpenBook {
 
   lay() {
     const { open } = this;
+    // (its cover comes round from behind once the book is half shut)
+    const half = this.single && open > 0.5;
+    this.boards.geometry.setDrawRange(0, half ? this.boards.geometry.index.count / 2 : Infinity);
     this.layEdges();
     this.layBoards();
     this.layBands();
@@ -272,6 +276,7 @@ export class OpenBook {
     this.rest.read(this.shape);
     if (open >= 1) {
       this.tops = [this.shape.makeTop(0), this.shape.makeTop(1)];
+      if (this.single) Object.assign(this.tops[1], { x1: 0.02, xb: 0.03 }); // (nothing lies there to stand in the light)
       // shadows of leaves in the air are kept as they fall on this level (the higher stack's, so they're sharp there)
       this.level = Math.max(this.tops[0].h, this.tops[1].h);
     }
@@ -322,7 +327,7 @@ export class OpenBook {
     if (open < 1) this.set(hL, hR, 1);
     const { Wp, Hp, ov, bt, jb } = this.d;
     const b = this.shape.foot;
-    this.bulk = new Bulk(this.shape, [0, 1].map((s) => ({ x0: b[s] + jb, x1: b[s] + Wp + ov })), Hp / 2 + ov, bt, this.tops);
+    this.bulk = new Bulk(this.shape, [0, 1].map((s) => ({ x0: b[s] + jb, x1: b[s] + (s && this.single ? jb : Wp + ov) })), Hp / 2 + ov, bt, this.tops);
     this.field.setShape(this.shape);
     for (const p of this.pieces) p.sample();
     this.job = this.steps();
@@ -416,8 +421,9 @@ export class OpenBook {
     const { Hp, Wp, tp, leaves } = this.d;
     const S = this.shape.side;
     let q = 0;
+    let gone = false; // RetainPDF: the left side, one page at a time
     const put = (x, y, z, nx, ny, nz, a, b, c, d) => {
-      P[q * 3] = x;
+      P[q * 3] = gone ? 0 : x;
       P[q * 3 + 1] = y;
       P[q * 3 + 2] = z;
       N[q * 3] = nx;
@@ -433,6 +439,7 @@ export class OpenBook {
     const leafAt = (sd, l, n) => (sd ? (l / NLAY) * n : leaves - (l / NLAY) * n);
     for (const e of [1, -1])
       for (let sd = 0; sd < 2; sd++) {
+        gone = this.single && sd === 1;
         const n = (S[sd].h / tp) * leaves;
         for (let l = 0; l <= NLAY; l++)
           for (let i = 0; i < NS; i++) {
@@ -445,6 +452,7 @@ export class OpenBook {
           }
       }
     for (let sd = 0; sd < 2; sd++) {
+      gone = this.single && sd === 1;
       const n = (S[sd].h / tp) * leaves;
       for (let l = 0; l <= NLAY; l++) {
         const o = l * NS + NARC;
@@ -590,6 +598,7 @@ export class OpenBook {
     const g = this.outside;
     g.visible = this.open < 1 && !!this.case;
     if (!g.visible) return;
+    this.frontBoard.visible = !this.single || this.open <= 0.5;
     const { jb, bt, Wc, tp } = this.d;
     const { shape } = this;
     this.backBoard.position.set(shape.foot[0] + jb + Wc / 2, 0, -bt / 2);
@@ -705,7 +714,7 @@ export class OpenBook {
     const Y = this.ty;
     if (this.open < 0.6) return;
     const wr = this.shape.foot[0] + Wp + ov;
-    const wl = this.shape.foot[1] + Wp + ov;
+    const wl = this.shape.foot[1] + (this.single ? this.d.jb + 0.07 : Wp + ov);
     for (let i = 0; i < X.length; i++)
       for (let j = 0; j < Y.length; j++) {
         // lines gather at the boards' edges, where the shadow is tight
