@@ -6,49 +6,53 @@ use crate::models::api::DocumentRecord;
 use crate::models::domain::{now_iso, UploadRecord};
 use crate::storage_paths::resolve_data_path;
 
-use super::rows::{default_title_from_filename, query_document, row_to_document, DOCUMENT_COLUMNS};
+use super::rows::{default_title_from_filename, not_study_sql, query_document, row_to_document, DOCUMENT_COLUMNS};
 use crate::db::Db;
 
 /// 「这本书该展示哪个成功任务」的统一规则(相关子查询,外层必须是文件表 `item_files`):
-/// 非 OCR 优先,同类取最近完成的。悬空修复、失败回退、启动回填共用这一条。
-pub(super) const BEST_SUCCEEDED_JOB_SQL: &str = r#"
+/// 非 OCR 优先,同类取最近完成的;学习版不算(`not_study_sql`,下面几条也一样)。悬空修复、失败回退、启动回填共用这一条。
+pub(super) const BEST_SUCCEEDED_JOB_SQL: &str = concat!(r#"
     SELECT j.job_id FROM jobs j
     WHERE j.document_id = item_files.file_id
       AND j.status = 'succeeded'
+      AND "#, not_study_sql!("j"), r#"
     ORDER BY CASE WHEN j.workflow = 'ocr' THEN 1 ELSE 0 END, j.finished_at DESC
     LIMIT 1
-"#;
+"#);
 
 /// 这本书除 ?2（刚没成功结束的任务）及其 OCR 子任务以外，还在排队或运行的任务：非 OCR 优先，
 /// 新提交的优先。书卡上应当先看到它的进度，而不是停在一个取消 / 失败的任务上。
-const IN_PROGRESS_JOB_SQL: &str = r#"
+const IN_PROGRESS_JOB_SQL: &str = concat!(r#"
     SELECT j.job_id FROM jobs j
     WHERE j.document_id = item_files.file_id
       AND j.job_id <> ?2
       AND j.job_id <> ?2 || '-ocr'
       AND j.status IN ('queued', 'running')
+      AND "#, not_study_sql!("j"), r#"
     ORDER BY CASE WHEN j.workflow = 'ocr' THEN 1 ELSE 0 END, j.created_at DESC, j.job_id DESC
     LIMIT 1
-"#;
+"#);
 
 /// 书里既没有在跑的也没有成功的任务时,书卡退到的最后一档:最近提交的任务(非 OCR 优先),
 /// 多半是失败 / 取消的 —— 与 `release_document_active_job`「没有可退回的就停在失败任务上」一致。
 /// 只给指针为空 / 悬空的卡用,不参与失败回退(那边「没有可换的就不动」)。
-const LATEST_JOB_SQL: &str = r#"
+const LATEST_JOB_SQL: &str = concat!(r#"
     SELECT j.job_id FROM jobs j
     WHERE j.document_id = item_files.file_id
+      AND "#, not_study_sql!("j"), r#"
     ORDER BY CASE WHEN j.workflow = 'ocr' THEN 1 ELSE 0 END, j.created_at DESC, j.job_id DESC
     LIMIT 1
-"#;
+"#);
 
-/// 「明显错」的书卡:指针为空 / 指向已不存在的任务 / 指向别的书(或没归属)的任务,以及指着纯 OCR
+/// 「明显错」的书卡:指针为空 / 指向已不存在的任务 / 指向别的书(或没归属)的任务、学习版任务,以及指着纯 OCR
 /// 成功任务而这本书已有翻译成功的任务(`active_job_after_success` 的「翻译优先」)。
 /// 指着在跑 / 失败 / 取消 / 成功的翻译任务的卡都不算错,不动 —— 那是运行时规则的产物。
-const WRONG_CARD_SQL: &str = r#"
+const WRONG_CARD_SQL: &str = concat!(r#"
     item_files.active_job_id IS NULL
     OR NOT EXISTS (
         SELECT 1 FROM jobs c
         WHERE c.job_id = item_files.active_job_id AND c.document_id = item_files.file_id
+          AND "#, not_study_sql!("c"), r#"
     )
     OR (
         EXISTS (
@@ -60,9 +64,10 @@ const WRONG_CARD_SQL: &str = r#"
             SELECT 1 FROM jobs n
             WHERE n.document_id = item_files.file_id
               AND n.status = 'succeeded' AND n.workflow <> 'ocr'
+              AND "#, not_study_sql!("n"), r#"
         )
     )
-"#;
+"#);
 
 /// 修「明显错」的书卡(`WRONG_CARD_SQL`),换成运行时同一套规则选出的任务:在跑的 →
 /// 最好的成功任务 → 最近的任务。书里没有任务时:指针为空的不动,指着不存在 / 别的书的任务的置 NULL
