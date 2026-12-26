@@ -8,6 +8,7 @@ import { Button, Input } from "@retainpdf/ui";
 import { hasActivePeriod, needsInvite, planLabel, subscriptionProblemText } from "../domain/subscription.js";
 import { FieldLabel } from "./FieldLabel.jsx";
 import { useCredentialsController } from "./useCredentialsController.js";
+import { SubscriptionPoster } from "./SubscriptionPoster.jsx";
 import { useSubscription } from "./use-subscription.js";
 
 function dateText(value: string | null): string {
@@ -61,6 +62,7 @@ export function SubscriptionPanel() {
           {busy ? "激活中…" : "激活"}
         </Button>
         {problem ? <p className="credential-subscription-problem" role="alert">{problem}</p> : null}
+        <SubscriptionPoster />
       </form>
     );
   }
