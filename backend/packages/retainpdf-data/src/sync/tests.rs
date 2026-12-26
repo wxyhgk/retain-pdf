@@ -1114,7 +1114,7 @@ fn compaction_keeps_the_latest_records_and_late_or_new_devices_catch_up_from_the
     let (base, folder, devices) = setup(&["b"]);
     let b = &devices[0];
     let lagging = &Device::watchful(&base, "lagging", &folder);
-    // 格式 2 的文件夹:新程序一连上就升到 4(任务行换了列),文件夹编号不变,之后照常整理。
+    // 格式 2 的文件夹:新程序一连上就升到最新,文件夹编号不变,之后照常整理。
     fs::write(folder.join("format.json"), br#"{"format":"retain-pdf-sync","version":2,"folder_id":"00000000000000aa"}"#).unwrap();
     let a = Device::tidy(&base, "a", &folder);
     a.add_book(DOC, JOB, UPLOAD, "succeeded");
@@ -1567,7 +1567,7 @@ fn a_phone_layout_arrives_without_its_work_folder() {
     fs::remove_dir_all(base).unwrap();
 }
 
-/// 旧版本的设备不认识 `render.phone`（请求里多了不认识的设置，整条任务读不出来）：照常收下、存着、不改，
+/// 请求里有本机不认识的设置，整条任务读不出来（以后又加了设置、忘了升同步格式时的兜底）：照常收下、存着、不改，
 /// 任务列表里跳过它，同一本书别的任务不受影响；书在旧设备上改过，手机版在别处也不会变样。
 #[test]
 fn a_device_that_cannot_read_a_phone_layout_keeps_it_untouched_and_skips_it() {
@@ -1591,5 +1591,44 @@ fn a_device_that_cannot_read_a_phone_layout_keeps_it_untouched_and_skips_it() {
     new.sync();
     assert_eq!(new.text("SELECT title FROM library_documents WHERE document_id = ?1", PHONE_DOC).as_deref(), Some("Renamed"));
     assert_eq!(new.text("SELECT request_json FROM jobs WHERE job_id = ?1", PHONE_JOB).as_deref(), Some(sent.as_str()));
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 手机版、学习版的任务旧版本读不了：新版本一连上格式 7 的文件夹就升到 8，这时还没有发出任何任务；以前放进去的照常读。
+#[test]
+fn a_format_7_folder_is_raised_before_anything_is_sent() {
+    let (base, folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    a.add_book(DOC, JOB, UPLOAD, "succeeded");
+    a.sync();
+    let id = format_version(&folder).1;
+    let format_7 = format!(r#"{{"format":"retain-pdf-sync","version":7,"folder_id":"{id}"}}"#);
+    fs::write(folder.join("format.json"), format_7).unwrap();
+
+    let got = b.sync();
+    assert_eq!(got.pending, 0, "{got:?}");
+    assert_eq!(b.text("SELECT status FROM jobs WHERE job_id = ?1", JOB).as_deref(), Some("succeeded"), "格式 7 时发的任务照常收下");
+    assert_eq!(format_version(&folder), (8, id), "文件夹编号不变，不用重新发");
+    assert_eq!((a.sync().exported, b.sync().exported), (0, 0));
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 同步文件夹比本机的版本新（旧版本设备碰到升过的文件夹就是这样）：停下来提示更新，不读也不写。
+#[test]
+fn a_device_older_than_the_folder_stops_and_touches_nothing() {
+    let (base, folder, devices) = setup(&["new", "old"]);
+    let (new, old) = (&devices[0], &devices[1]);
+    new.add_book(DOC, JOB, UPLOAD, "succeeded");
+    new.sync();
+    let newer = format!(r#"{{"format":"retain-pdf-sync","version":{},"folder_id":"{}"}}"#, SYNC_FORMAT_VERSION + 1, format_version(&folder).1);
+    fs::write(folder.join("format.json"), &newer).unwrap();
+
+    old.add_book(PHONE_DOC, PHONE_JOB, PHONE_UPLOAD, "succeeded");
+    let error = old.engine.run_cycle().unwrap_err().to_string();
+    assert!(error.contains("请先更新 RetainPDF"), "{error}");
+    assert_eq!(old.text("SELECT status FROM jobs WHERE job_id = ?1", JOB), None, "没有收");
+    assert_eq!(fs::read_dir(folder.join("devices")).unwrap().count(), 1, "没有发");
+    assert_eq!(fs::read_to_string(folder.join("format.json")).unwrap(), newer);
+    assert_eq!(old.text("SELECT status FROM jobs WHERE job_id = ?1", PHONE_JOB).as_deref(), Some("succeeded"), "本机自己的书不受影响");
     fs::remove_dir_all(base).unwrap();
 }
