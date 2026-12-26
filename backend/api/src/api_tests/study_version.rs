@@ -139,6 +139,76 @@ async fn a_study_version_is_its_own_version_and_changes_nothing_else() {
     assert!(list.to_string().contains("学习版 · 雅思起"), "{list}");
 }
 
+/// 失败过的版本：后来重做好了就是 succeeded；还有页没翻出来的照旧是 failed。
+#[tokio::test]
+async fn a_version_that_failed_once_and_was_made_again_is_succeeded() {
+    let mut state = state_with_real_pipeline("study-version-retried");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1"]);
+    seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
+    let base = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    state.db.add_job_to_translation_version(&base, "job-book").unwrap();
+    let app = build_app(state.clone());
+    let study_uri = format!("/api/v1/documents/{document_id}/study-version");
+    let versions_uri = format!("/api/v1/documents/{document_id}/translation-versions");
+    let fail = |job_id: &str, created_at: &str| {
+        let mut job = state.db.get_job(job_id).unwrap();
+        job.status = JobStatusKind::Failed;
+        job.created_at = created_at.to_string();
+        job.sync_runtime_state();
+        state.db.save_job(&job).unwrap();
+    };
+    let row = |list: &Value| {
+        let row = list["versions"].as_array().unwrap().iter().find(|v| v["origin"] == "study").unwrap().clone();
+        (row["status"].as_str().unwrap().to_string(), row["name"].as_str().unwrap().to_string())
+    };
+
+    // 第一次没生成成
+    let first = ok(&app, "POST", &study_uri, json!({"study": {"level": "cet4"}})).await["job_ids"][0].as_str().unwrap().to_string();
+    assert_eq!(row(&ok(&app, "GET", &versions_uri, json!({})).await).0, "running");
+    fail(&first, "2026-11-02T00:00:00Z");
+    assert_eq!(row(&ok(&app, "GET", &versions_uri, json!({})).await), ("failed".to_string(), "学习版 · 四级起".to_string()));
+
+    // 第二次成了
+    let second = ok(&app, "POST", &study_uri, json!({"study": {"level": "cet6"}})).await["job_ids"][0].as_str().unwrap().to_string();
+    finish(&state, &second);
+    let mut job = state.db.get_job(&second).unwrap();
+    job.created_at = "2026-11-03T00:00:00Z".to_string();
+    state.db.save_job(&job).unwrap();
+    assert_eq!(row(&ok(&app, "GET", &versions_uri, json!({})).await), ("succeeded".to_string(), "学习版 · 六级起".to_string()));
+
+    // 再换难度没换成：第二次的还在、照样能读，名字也还是它的
+    let third = ok(&app, "POST", &study_uri, json!({"study": {"level": "ielts"}})).await["job_ids"][0].as_str().unwrap().to_string();
+    fail(&third, "2026-11-04T00:00:00Z");
+    assert_eq!(row(&ok(&app, "GET", &versions_uri, json!({})).await), ("succeeded".to_string(), "学习版 · 六级起".to_string()));
+}
+
+/// 一个版本分几个任务翻：有一个失败、它那几页还没有译文，版本就是 failed；别的任务翻好了不能盖过去。
+#[tokio::test]
+async fn a_version_missing_the_failed_pages_stays_failed() {
+    let state = state_with_real_pipeline("version-missing-pages");
+    let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
+    let version = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    for (job_id, created_at, page) in
+        [("job-1", "2026-11-01T00:00:00", 1), ("job-2", "2026-11-02T00:00:00", 2), ("job-2-again", "2026-11-03T00:00:00", 2)]
+    {
+        seed_range_job(&state, &document_id, job_id, created_at, &[page], &["译文"]);
+    }
+    let mut failed = state.db.get_job("job-2").unwrap();
+    failed.status = JobStatusKind::Failed;
+    failed.request_payload.ocr.page_ranges = "2".to_string();
+    failed.sync_runtime_state();
+    state.db.save_job(&failed).unwrap();
+    for job_id in ["job-1", "job-2"] {
+        state.db.add_job_to_translation_version(&version, job_id).unwrap();
+    }
+    let app = build_app(state.clone());
+    let uri = format!("/api/v1/documents/{document_id}/translation-versions");
+    assert_eq!(ok(&app, "GET", &uri, json!({})).await["versions"][0]["status"], "failed");
+    state.db.add_job_to_translation_version(&version, "job-2-again").unwrap();
+    assert_eq!(ok(&app, "GET", &uri, json!({})).await["versions"][0]["status"], "succeeded");
+}
+
 /// 从别的设备同步来的书：译文在，没有译文版本（版本不同步）。
 #[tokio::test]
 async fn a_translation_without_a_version_gets_one_first() {

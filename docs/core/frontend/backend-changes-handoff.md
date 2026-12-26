@@ -12,6 +12,13 @@
 
 ---
 
+## 译文版本失败过、后来重做好了，状态是成功（fix/version-status-after-retry）
+
+2026-12-26，字段没变，**前端不用改**。`GET /documents/:document_id/translation-versions` 每个版本的 `status`：以前只要有一个任务失败过就一直是
+`failed`，重做成功了也不变；现在失败的那些页后来都有能读的译文了就是 `succeeded`，还缺页的照旧 `failed`。书重新打开时学习版认得出来，
+「对比版本」里也列得出重试成功的版本。学习版换难度没生成成时，状态还是 `succeeded`、名字还是上一次的（读到的就是上一次的）；
+这一次成没成看这次返回的 `job_ids`。
+
 ## 笔记和高亮标成「重点」（feat/note-highlight-important）
 
 2026-12-26，只增不改，不接也不受影响。字段名就用前端提的 `important`。说明见 [阅读页笔记](../../api/13-书库/06-阅读页笔记.md)、
