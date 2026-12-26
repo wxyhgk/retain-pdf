@@ -2,6 +2,7 @@
 // 别的不改，方便对着上游更新；我们的改动写在外面（../window/）。
 // 2026-12-25 图标换成自己的 @retainpdf/icons：只改引入那几行（用 as 换名），调用处照上游。
 // RetainPDF 的改动（提示文字换中文；用时写成「思考 · 0.8s」，不到 1 秒也写（原来取整成 0 就不显示））。
+// 2026-12-26 不到半秒的不写：Codex 想完才把思考一次送来，前后差几十毫秒，写成「0.0s」没有意义。
 // 2026-11-27（提问窗样式拆开）：以前 ask.css 从外面用 .aui-* 改「思考」那一行的字号和图标大小（14px），改成直接写在这里的 className。
 
 import {
@@ -185,7 +186,7 @@ function ReasoningTrigger({
   duration?: number | undefined;
   label?: ReactNode;
 }) {
-  const durationText = duration === undefined ? "" : ` · ${duration < 10 ? duration.toFixed(1) : Math.round(duration)}s`;
+  const durationText = duration === undefined || duration < 0.5 ? "" : ` · ${duration < 10 ? duration.toFixed(1) : Math.round(duration)}s`;
 
   return (
     <CollapsibleTrigger
