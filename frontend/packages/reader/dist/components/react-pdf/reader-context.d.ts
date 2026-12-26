@@ -58,6 +58,8 @@ export type ReaderContextValue = {
     blockEdit?: ReaderBlockEdit;
     /** 编辑框里要不要带一行原文：只看译文时要，对照时左边就是原文。 */
     editShowsSource?: boolean;
+    /** 原文 PDF 现下一份（只看译文时把一段换成原文，pdf/SourceBlocks.tsx）；没有原文不给。 */
+    loadSourcePdf?: () => Promise<RegionPdfDocument | null>;
     /** 左栏搜索的词（防抖后）：书页文字层把命中标出来（PdfPageSlot）。空串不标。 */
     findTerm?: string;
     /** 有扩展占着书页上的指针（画笔模式，贡献表的 takesPointer）：书页不出悬停框、双击不放大。 */

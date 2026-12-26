@@ -4,6 +4,8 @@ import type { ReaderAskAnchor, ReaderNote } from "../contracts/ask.js";
 import type { ReaderHighlight } from "../contracts/highlights.js";
 import type { ReaderExtension } from "../extensions/types.js";
 import { type ReaderHighlights } from "../hooks/use-reader-highlights.js";
+import type { ReaderCopy } from "../shared/state/reader-copies.js";
+import type { RulerFilter } from "../shared/content/reader-ruler.js";
 import { type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import { type AnnotationSaver } from "./use-annotation-saver.js";
 import { type RemovedAnnotations } from "./use-annotation-undo.js";
@@ -20,6 +22,11 @@ export type AnnotationBridge = {
     openCitation?: ((ref: string) => void) | null;
     quiz?: (anchor: ReaderAskAnchor) => (() => void) | null;
 };
+/** 笔记单子里正在找什么；找着时尺子上只剩找到的那几处。关面板、换书就清掉。 */
+export type NotesFind = {
+    query: string;
+    filter: RulerFilter;
+};
 export type ReaderAnnotationsState = {
     /** 能不能划高亮、能不能写字（宿主给没给端口、这本书在不在书库）。 */
     canHighlight: boolean;
@@ -30,6 +37,10 @@ export type ReaderAnnotationsState = {
     annotations: readonly ReaderAnnotation[];
     focus: AnnotationFocus | null;
     point: (key: string, from: AnnotationFocus["from"]) => void;
+    find: NotesFind;
+    setFind: Dispatch<SetStateAction<NotesFind>>;
+    /** 最近从这本书上复制的几段（只在本机）。 */
+    copies: readonly ReaderCopy[];
     /** 面板里正在写的那一条。 */
     editing: string | null;
     setEditing: Dispatch<SetStateAction<string | null>>;

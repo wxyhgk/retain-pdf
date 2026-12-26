@@ -12,7 +12,7 @@ export type ReaderHighlights = {
     setImportant: (highlightId: string, important: boolean) => Promise<boolean>;
     /** 删一条；没删成是 false。 */
     remove: (highlightId: string) => Promise<boolean>;
-    /** 打开时那一次列没列出来（批注面板写「读不出来 · 重试」用）。 */
+    /** 打开时那一次列没列出来（笔记面板写「读不出来 · 重试」用）。 */
     load: ReaderLoadState;
     reload: () => void;
     /** 上一次没成的原因（几秒后自己清掉）。 */
