@@ -40,9 +40,13 @@ pub(super) fn prepare_render_job_from_artifacts(
     let job_paths = build_job_paths(&deps.output_root, &job.job_id)?;
     attach_job_paths(&mut job, &job_paths);
     let is_study = job.study_options().is_some();
+    let is_phone = job.is_phone_layout();
     let artifacts = job.artifacts.get_or_insert_with(JobArtifacts::default);
-    artifacts.copy_translation_inputs_from(source_artifacts);
-    artifacts.translations_dir = translation_outputs.translations_dir.map(str::to_string);
+    // 手机版只读来源任务的译文，不登记成自己的：它不是译文版本，对照阅读、合并、重新排版都不该把它当译文用。
+    if !is_phone {
+        artifacts.copy_translation_inputs_from(source_artifacts);
+        artifacts.translations_dir = translation_outputs.translations_dir.map(str::to_string);
+    }
     // 学习版第一次渲染：译文放自己的目录。它自己重新排版（来源就是它）、或从另一个学习版重新排版，译文已经换好了，照普通渲染走。
     let study_source_dir = (is_study && source_job.study_options().is_none())
         .then(|| render_inputs.translations_dir.clone());

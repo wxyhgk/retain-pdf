@@ -4,6 +4,7 @@ use rusqlite::params;
 use crate::storage_paths::resolve_data_path;
 
 use super::crud::repair_wrong_document_cards;
+use super::rows::not_phone_layout_sql;
 use super::search::fts_normalized_document;
 use super::sha256_hex;
 use crate::db::Db;
@@ -71,7 +72,7 @@ pub(super) fn fts_backfill_targets(db: &Db) -> Result<Vec<String>> {
     // (document_id, 比索引新的成功任务 —— 没有索引行的书为 NULL)
     let rows: Vec<(String, Option<String>)> = {
         let mut stmt = conn.prepare(
-            r#"
+            concat!(r#"
             WITH indexed AS (
                 SELECT f.document_id, COALESCE(MAX(j.created_at), '') AS newest
                 FROM (SELECT DISTINCT document_id, job_id FROM blocks_fts) f
@@ -84,6 +85,7 @@ pub(super) fn fts_backfill_targets(db: &Db) -> Result<Vec<String>> {
               AND EXISTS (
                   SELECT 1 FROM jobs s
                   WHERE s.document_id = d.document_id AND s.status = 'succeeded'
+                    AND "#, not_phone_layout_sql!("s"), r#"
               )
             UNION ALL
             SELECT d.document_id, j.job_id FROM library_documents d
@@ -92,8 +94,9 @@ pub(super) fn fts_backfill_targets(db: &Db) -> Result<Vec<String>> {
             WHERE d.active_job_id IS NOT NULL
               AND j.status = 'succeeded'
               AND j.workflow <> 'ocr'
+              AND "#, not_phone_layout_sql!("j"), r#"
               AND j.created_at > i.newest
-            "#,
+            "#),
         )?;
         let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect::<std::result::Result<Vec<_>, _>>()?

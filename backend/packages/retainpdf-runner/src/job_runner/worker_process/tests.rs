@@ -424,3 +424,30 @@ fn render_job_tolerates_unresolvable_translation_reference() {
     let mut command = Command::new("true");
     assert!(apply_job_credentials(&mut command, &root, &book_job).is_err());
 }
+
+/// 手机版只拿到自己那一个 key：审校、OCR 的不给，后端自己环境里的先去掉；取不到就停，不像普通渲染那样照常起。
+#[test]
+fn a_phone_layout_only_gets_its_own_key_and_fails_without_it() {
+    let root = credential_test_root("phone");
+    write_credential_vault(&root, "cred_mine", "translation_api_key", "openai_compatible", "sk-mine");
+    let mut input = CreateJobInput { workflow: WorkflowKind::Render, ..Default::default() };
+    input.render.phone = Some(retainpdf_core::models::request::PhoneInput { document_pages: vec![2], job_pages: vec![2] });
+    input.translation.credential_ref = "cred_mine".into();
+    input.translation.reviewer_api_key = "sk-reviewer".into();
+    input.ocr.provider = "paddle".into();
+    input.ocr.paddle_token = "ocr-token".into();
+    let job = JobSnapshot::new("phone".into(), input, vec!["true".into()]).into_runtime();
+
+    let mut command = Command::new("true");
+    assert_eq!(apply_job_credentials(&mut command, &root, &job).unwrap(), vec!["sk-mine".to_string()]);
+    let set: Vec<_> = command.as_std().get_envs().filter(|(_, value)| value.is_some()).map(|(name, _)| name.to_owned()).collect();
+    assert_eq!(set, vec![std::ffi::OsString::from("RETAIN_TRANSLATION_API_KEY")]);
+    let removed = |name: &str| command.as_std().get_envs().any(|(key, value)| key == name && value.is_none());
+    assert!(removed("OPENAI_API_KEY") && removed("RUST_API_KEYS") && removed("RETAIN_REVIEWER_API_KEY"));
+
+    let mut gone = job;
+    gone.request_payload.translation.credential_ref = "cred_deleted".into();
+    let error = apply_job_credentials(&mut Command::new("true"), &root, &gone).unwrap_err();
+    assert!(format!("{error:#}").contains("connection_unavailable"), "{error:#}");
+    std::fs::remove_dir_all(root).unwrap();
+}

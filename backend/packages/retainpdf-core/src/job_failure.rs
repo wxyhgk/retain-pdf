@@ -44,7 +44,7 @@ fn contains_http_status(haystack: &str, status: &str) -> bool {
 
 pub fn classify_job_failure(job: &JobSnapshot) -> Option<JobFailureInfo> {
     classify_job_failure_inner(job)
-        .map(with_recovery)
+        .map(|failure| if job.is_phone_layout() { with_phone_layout_recovery(failure) } else { with_recovery(failure) })
         .map(|failure| with_ocr_upstream(failure, job))
 }
 
@@ -86,6 +86,31 @@ fn with_recovery(mut failure: JobFailureInfo) -> JobFailureInfo {
         crate::job_failure_catalogue::recovery_for_stage(&failure.category, failed_stage);
     failure.resume_from = recovery.resume_from.map(|stage| stage.as_str().to_string());
     failure.recovery_hint = Some(recovery.hint.to_string());
+    failure
+}
+
+/// 手机版（`render.phone`）的恢复信息：续跑、重试对它都不行，只能从书里再做一次。
+/// 建议（`suggestion`）里有用的部分（怎么修代理、怎么换模型）留着，只把叫人续跑、重试的说法换掉。
+fn with_phone_layout_recovery(mut failure: JobFailureInfo) -> JobFailureInfo {
+    let recovery = crate::job_failure_catalogue::recovery_for_phone_layout(&failure.category);
+    failure.resume_from = None;
+    failure.recovery_hint = Some(recovery.hint.to_string());
+    if let Some(suggestion) = failure.suggestion.as_mut() {
+        const REPLACEMENTS: &[(&str, &str)] = &[
+            ("从翻译阶段续跑", "再从书里做一次"),
+            ("可从断点恢复或重试", "可以从书里再做一次（会重新花钱）"),
+            ("如果已有中间产物，可尝试从断点恢复", "做了一半的接不上，要再做就从书里做一次（会重新花钱）"),
+            ("可以直接重试", "可以从书里再做一次（会重新花钱）"),
+            ("可直接重试", "可以从书里再做一次（会重新花钱）"),
+        ];
+        for (from, to) in REPLACEMENTS {
+            *suggestion = suggestion.replace(from, to);
+        }
+        // 以后新加的说法漏在上面这张表外：整句换掉，不留一句做不到的建议。
+        if ["续跑", "断点", "重跑"].iter().any(|word| suggestion.contains(word)) {
+            *suggestion = recovery.hint.to_string();
+        }
+    }
     failure
 }
 

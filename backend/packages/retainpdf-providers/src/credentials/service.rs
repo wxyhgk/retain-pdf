@@ -22,8 +22,8 @@ use retainpdf_data::credentials::{
 
 const VAULT_LOCK_NAME: &str = ".credentials.lock";
 const MANAGED_BY_LEGACY_JOB_IMPORT: &str = "legacy_job_import";
-/// 订阅开单拿到的单凭证（2026-12-04）：结算后由订阅模块删掉，见 `subscription/orders.rs`。
-pub(crate) const MANAGED_BY_SUBSCRIPTION_ORDER: &str = "subscription_order";
+/// 订阅开单拿到的单凭证（2026-12-04）：结算后由订阅模块删掉，见 `subscription/orders.rs`。写法和读凭据库的一方共用一份。
+pub(crate) use retainpdf_data::credentials::MANAGED_BY_SUBSCRIPTION_ORDER;
 static VAULT_ACCESS_LOCK: Lazy<RwLock<()>> = Lazy::new(|| RwLock::new(()));
 
 struct VaultFileLock {

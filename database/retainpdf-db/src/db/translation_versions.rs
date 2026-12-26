@@ -114,7 +114,8 @@ impl Db {
     }
 
     /// 自动模式（逐页取最新）不用的任务：隐藏版本里的，和学习版（英语学习，译文里混着英文，用户选了才读）。
-    /// 学习版按任务自己的设置认：同步到另一台设备的任务可能还没有版本。
+    /// 手机版也不用：它重新分了页，和原书的页对不上，不是译文。
+    /// 学习版、手机版按任务自己的设置认：同步到另一台设备的任务可能还没有版本。
     pub fn translation_version_jobs_not_in_auto(&self, document_id: &str) -> Result<Vec<String>> {
         let conn = self.connect()?;
         let mut statement = conn.prepare(
@@ -124,7 +125,8 @@ impl Db {
              UNION
              SELECT job_id FROM jobs
              WHERE document_id = ?1 AND workflow = 'render'
-               AND CASE WHEN json_valid(request_json) THEN json_type(request_json, '$.render.study') = 'object' END",
+               AND CASE WHEN json_valid(request_json) THEN json_type(request_json, '$.render.study') = 'object'
+                        OR json_type(request_json, '$.render.phone') = 'object' END",
         )?;
         let jobs = statement.query_map(params![document_id], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
         Ok(jobs)

@@ -900,6 +900,89 @@ fn startup_init_repairs_only_clearly_wrong_cards_by_the_runtime_rule() {
     assert_eq!(card(&failed_card).as_deref(), Some("c-failed"));
 }
 
+/// 把一个已经插进去的任务改成从 `source` 做的手机版（`render.phone`）。
+fn turn_into_phone_layout(db: &Db, job_id: &str, source: &str) {
+    let request = serde_json::json!({
+        "workflow": "render",
+        "source": {"artifact_job_id": source},
+        "render": {"phone": {"document_pages": [1], "job_pages": [1]}},
+    });
+    let changed = db
+        .connect()
+        .unwrap()
+        .execute(
+            "UPDATE jobs SET workflow = 'render', request_json = ?2 WHERE job_id = ?1",
+            params![job_id, request.to_string()],
+        )
+        .unwrap();
+    assert_eq!(changed, 1);
+}
+
+/// 手机版不是译文：不管在跑、做成还是失败，书卡、「有译文」、变了没有的戳记、全文索引回填都当它不存在。
+#[test]
+fn phone_layout_jobs_never_become_the_book_card_or_count_as_a_translation() {
+    let fs = TestDbFs::new("phone-layout-card");
+    let db = fs.db();
+    db.init().expect("init");
+    let card = |document_id: &str| db.get_document(document_id).unwrap().active_job_id;
+
+    let document_id = seed_document(&db, "up-phone", b"book with phone layouts");
+    insert_succeeded_job(&db, &document_id, "book", WorkflowKind::Book, "2026-10-01T00:00:00Z");
+    let before = stamp_of(&db, &document_id);
+    for (job_id, status, time) in [("p-done", "succeeded", "2026-10-02T00:00:00Z"), ("p-run", "running", "2026-10-03T00:00:00Z")] {
+        insert_job_with_status(&db, &document_id, job_id, "render", status, time);
+        turn_into_phone_layout(&db, job_id, "book");
+    }
+    assert_eq!(stamp_of(&db, &document_id), before, "手机版不提供正文，不用重建索引和书文件夹");
+
+    // 指针悬空、为空、误指着手机版：都修回译文任务。
+    for wrong in [Some("gone"), Some("p-done"), None] {
+        db.connect()
+            .unwrap()
+            .execute("UPDATE item_files SET active_job_id = ?1 WHERE file_id = ?2", params![wrong, document_id])
+            .unwrap();
+        db.reconcile_document_active_job(&document_id).unwrap();
+        assert_eq!(card(&document_id).as_deref(), Some("book"), "{wrong:?}");
+    }
+    // 别的任务失败，退回的也是译文任务，不是还在跑的手机版。
+    insert_job_with_status(&db, &document_id, "redo", "render", "failed", "2026-10-04T00:00:00Z");
+    db.set_document_active_job(&document_id, "redo", None).unwrap();
+    assert!(db.release_document_active_job(&document_id, "redo").unwrap());
+    assert_eq!(card(&document_id).as_deref(), Some("book"));
+
+    // 自动选译文时不用它们；普通的渲染任务照用。
+    let mut skipped = db.translation_version_jobs_not_in_auto(&document_id).unwrap();
+    skipped.sort();
+    assert_eq!(skipped, ["p-done", "p-run"]);
+
+    // 译文任务删了、只剩手机版的书：没有译文，也没有可放上书卡的任务。
+    let only_phone = seed_document(&db, "up-only-phone", b"only a phone layout left");
+    insert_succeeded_job(&db, &only_phone, "left", WorkflowKind::Render, "2026-10-01T00:00:00Z");
+    turn_into_phone_layout(&db, "left", "deleted-job");
+    db.reconcile_document_active_job(&only_phone).unwrap();
+    assert_eq!(card(&only_phone), None);
+    assert!(!db.get_document(&only_phone).unwrap().has_translation);
+    assert!(db.get_document(&document_id).unwrap().has_translation);
+    assert!(!backfill::fts_backfill_targets(&db).unwrap().contains(&only_phone));
+}
+
+/// 做完的手机版不再用来源任务的东西，来源任务能删；还没做完的照旧拦着。
+#[test]
+fn only_an_unfinished_phone_layout_depends_on_its_source() {
+    let fs = TestDbFs::new("phone-layout-depends");
+    let db = fs.db();
+    db.init().expect("init");
+    let document_id = seed_document(&db, "up-depends", b"depends");
+    insert_succeeded_job(&db, &document_id, "source", WorkflowKind::Book, "2026-10-01T00:00:00Z");
+    for (job_id, status) in [("p-queued", "queued"), ("p-running", "running"), ("p-done", "succeeded"), ("p-failed", "failed")] {
+        insert_job_with_status(&db, &document_id, job_id, "render", status, "2026-10-02T00:00:00Z");
+        turn_into_phone_layout(&db, job_id, "source");
+    }
+    let dependents: Vec<String> =
+        db.jobs_depending_on(&["source".to_string()]).unwrap().into_iter().map(|(job_id, _)| job_id).collect();
+    assert_eq!(dependents, ["p-queued", "p-running"]);
+}
+
 /// 没有成功任务的书不进全文索引回填：保留失败卡后，不能让它每次启动都被判成「没有索引」重建一遍。
 #[test]
 fn fts_backfill_skips_books_without_any_success() {

@@ -5,12 +5,12 @@ use retainpdf_data::credentials::{resolve_credential, CredentialResolveError};
 use std::path::Path;
 
 use retainpdf_core::models::domain::{
-    OcrProviderKind, UploadRecord, WorkflowKind, RENDER_ENGINES, SOURCE_CLEANUP_STRATEGIES, STUDY_LEVELS, TRANSLATION_CONTEXT_MODES,
+    OcrProviderKind, UploadRecord, WorkflowKind, PHONE_LAYOUT_MAX_PAGES, RENDER_ENGINES, SOURCE_CLEANUP_STRATEGIES, STUDY_LEVELS, TRANSLATION_CONTEXT_MODES,
     TRANSLATION_GLOSSARY_MODES, TRANSLATION_MATH_MODES, TRANSLATION_MEMORY_MODES,
     TRANSLATION_PREPARATION_MODES, TRANSLATION_REFINE_MODES, TRANSLATION_API_PROTOCOLS,
     TRANSLATION_THINKING_LEVELS, TRANSLATION_ENGINES, TRANSLATION_TABLE_MODES, TRANSLATION_TOC_MODES,
 };
-use retainpdf_core::models::request::{CreateJobInput, OcrInput};
+use retainpdf_core::models::request::{CreateJobInput, OcrInput, PhoneInput};
 use retainpdf_data::ocr_provider::{
     is_configured_command_provider, parse_provider_kind, provider_display_name, provider_token,
     provider_token_field_name, require_supported_provider, server_owned_ocr_options,
@@ -292,6 +292,32 @@ pub fn validate_translation_modes(input: &CreateJobInput) -> Result<(), AppError
     Ok(())
 }
 
+/// 手机版的两份页码：都从 1 开始、不重复、一一对应，最多 [`PHONE_LAYOUT_MAX_PAGES`] 页。
+fn validate_phone_pages(input: &CreateJobInput, phone: &PhoneInput) -> Result<(), AppError> {
+    if input.workflow != WorkflowKind::Render {
+        return Err(AppError::bad_request("render.phone only applies to workflow=render"));
+    }
+    if input.render.study.is_some() {
+        return Err(AppError::bad_request("render.phone and render.study cannot be used together"));
+    }
+    if phone.document_pages.is_empty() || phone.document_pages.len() != phone.job_pages.len() {
+        return Err(AppError::bad_request("render.phone needs the same, non-zero number of document_pages and job_pages"));
+    }
+    if phone.document_pages.len() > PHONE_LAYOUT_MAX_PAGES {
+        return Err(AppError::bad_request(format!(
+            "a phone layout takes at most {PHONE_LAYOUT_MAX_PAGES} pages, got {}",
+            phone.document_pages.len()
+        )));
+    }
+    for (field, pages) in [("document_pages", &phone.document_pages), ("job_pages", &phone.job_pages)] {
+        let mut seen = std::collections::BTreeSet::new();
+        if !pages.iter().all(|page| *page >= 1 && seen.insert(*page)) {
+            return Err(AppError::bad_request(format!("render.phone.{field} must be distinct page numbers starting at 1")));
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_render_options(input: &CreateJobInput) -> Result<(), AppError> {
     validate_optional_output_filename(
         "render.translated_pdf_name",
@@ -321,6 +347,9 @@ pub fn validate_render_options(input: &CreateJobInput) -> Result<(), AppError> {
         if !study.general && !study.terms {
             return Err(AppError::bad_request("render.study needs general or terms (or both)"));
         }
+    }
+    if let Some(phone) = &input.render.phone {
+        validate_phone_pages(input, phone)?;
     }
     if input.render.compile_workers < 0 {
         return Err(AppError::bad_request(

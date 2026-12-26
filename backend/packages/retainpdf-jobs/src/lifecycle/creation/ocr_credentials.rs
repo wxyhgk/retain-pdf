@@ -179,11 +179,12 @@ fn job_runs_ocr(job: &JobSnapshot) -> bool {
     }
 }
 
+/// 要用翻译的密钥：翻译，和要调模型的手机版（`render.phone`）。一般的重新渲染不调模型。
 fn job_runs_translation(job: &JobSnapshot) -> bool {
     matches!(
         job.request_payload.workflow,
         WorkflowKind::Book | WorkflowKind::Translate
-    )
+    ) || job.is_phone_layout()
 }
 
 fn clear_translation_secret_sources(job: &mut JobSnapshot) {

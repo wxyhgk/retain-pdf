@@ -319,7 +319,8 @@ pub(super) fn fts_normalized_document(
     use crate::models::domain::JobStatusKind;
     use crate::storage_paths::resolve_normalized_document;
 
-    if job.status != JobStatusKind::Succeeded {
+    // 手机版没有自己的译文和 OCR 文档（用的是来源任务的），不登记进索引。
+    if job.status != JobStatusKind::Succeeded || job.is_phone_layout() {
         return None;
     }
     resolve_normalized_document(job, data_root).filter(|path| path.is_file())

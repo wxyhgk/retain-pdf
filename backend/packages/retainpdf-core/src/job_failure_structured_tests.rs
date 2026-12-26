@@ -170,3 +170,65 @@ fn upstream_serializes_three_keys_or_nothing() {
     let value = serde_json::to_value(classify_job_failure(&plain).expect("failure")).unwrap();
     assert!(value.get("upstream").is_none(), "{value}");
 }
+
+/// 手机版（`render.phone`）走渲染任务，但不能续跑、不能重试：恢复提示和建议都改成从书里再做一次。
+/// 同一份失败放在普通渲染任务上，说法一个字不变。
+#[test]
+fn phone_layout_failures_tell_people_to_start_again_from_the_book() {
+    let cases = [
+        ("upstream_model_unavailable", "检查模型名是否写对（或去服务商控制台开通该模型）、核对接口地址后，从翻译阶段续跑。"),
+        ("upstream_region_unsupported", "换 API Key 没用：请换网络（出口地区）或换一个翻译服务商后，从翻译阶段续跑。"),
+        ("render_failed", "检查渲染输入、字体和 Typst 编译日志，修正渲染问题后重试。"),
+        ("connection_reset", "连接被中途断开，多半是网络不稳，可以直接重试；反复出现请换个网络或检查代理。"),
+        ("auth_failed", "以后新加的一句：翻译做完了，只重跑渲染。"),
+    ];
+    for (code, suggestion) in cases {
+        let payload = json!({
+            "failed_stage": "render", "failure_code": code, "error_type": code, "failure_category": "render",
+            "summary": "没做成", "retryable": false, "suggestion": suggestion,
+        });
+        let mut job = JobSnapshot::new("job".to_string(), CreateJobInput::default(), vec![]);
+        job.workflow = crate::models::WorkflowKind::Render;
+        job.status = JobStatusKind::Failed;
+        job.error = Some(format!("{STRUCTURED_FAILURE_LABEL}: {payload}\n"));
+
+        let plain = classify_job_failure(&job).expect("plain render failure");
+        assert_eq!(plain.suggestion.as_deref(), Some(suggestion));
+        let expected = crate::job_failure_catalogue::recovery_for_stage(code, "render");
+        assert_eq!(plain.recovery_hint.as_deref(), Some(expected.hint));
+
+        job.request_payload.render.phone = Some(crate::models::PhoneInput { document_pages: vec![3], job_pages: vec![1] });
+        let phone = classify_job_failure(&job).expect("phone failure");
+        assert_eq!(phone.category, plain.category);
+        assert_eq!(phone.resume_from, None, "{code}");
+        for text in [phone.recovery_hint.as_deref().unwrap(), phone.suggestion.as_deref().unwrap()] {
+            for wrong in ["续跑", "重跑", "断点", "直接重试"] {
+                assert!(!text.contains(wrong), "{code}：{text}");
+            }
+        }
+        assert!(phone.recovery_hint.unwrap().contains("从书里"), "{code}");
+    }
+}
+
+/// 没有结构化失败、走 Rust 兜底分类的（超时、说不清的崩溃）也一样。
+#[test]
+fn phone_layout_fallback_failures_do_not_suggest_resuming_either() {
+    let mut timed_out = JobSnapshot::new("job".to_string(), CreateJobInput::default(), vec![]);
+    timed_out.workflow = crate::models::WorkflowKind::Render;
+    timed_out.request_payload.render.phone = Some(crate::models::PhoneInput { document_pages: vec![3], job_pages: vec![1] });
+    timed_out.status = JobStatusKind::Failed;
+    let mut crashed = timed_out.clone();
+    timed_out.result = Some(serde_json::from_value(json!({
+        "success": false, "return_code": -1, "duration_seconds": 1.0, "command": [], "cwd": "", "stdout": "", "stderr": ""
+    })).expect("process result"));
+    crashed.error = Some("something odd".to_string());
+    for (job, category) in [(timed_out, "process_timeout"), (crashed, "unknown")] {
+        let failure = classify_job_failure(&job).expect("failure");
+        assert_eq!(failure.category, category);
+        assert_eq!(failure.resume_from, None);
+        let suggestion = failure.suggestion.expect("suggestion");
+        for text in [suggestion.as_str(), failure.recovery_hint.as_deref().unwrap()] {
+            assert!(!["续跑", "断点", "直接重试"].iter().any(|word| text.contains(word)), "{category}：{text}");
+        }
+    }
+}

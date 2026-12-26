@@ -306,6 +306,10 @@ pub(crate) fn write_render_stage_spec(
             "terms": study.terms,
         });
     }
+    // 手机版：有它渲染 worker 就不做普通渲染，把这几页交给重排 agent（`runtime/pipeline/phone_layout.py`）。
+    if let Some(phone) = &request.render.phone {
+        payload["params"]["phone"] = json!(phone);
+    }
     let content = serde_json::to_string_pretty(&payload)?;
     fs::write(&spec_path, content)
         .with_context(|| format!("write render stage spec: {}", spec_path.display()))?;

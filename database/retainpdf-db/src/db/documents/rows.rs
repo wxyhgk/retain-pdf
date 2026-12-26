@@ -3,10 +3,28 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::models::api::{BlockSearchHit, DocumentRecord};
 
+/// SQL 条件：`$job`（`jobs` 表在查询里的名字）不是手机版（`render.phone`，2026-12-26）。
+///
+/// 手机版是渲染任务，但重新分了页、不是译文：不上书卡、不算「有译文」、不进自动选译文和全文索引。
+/// 和 `JobRecord::is_phone_layout` 同一条规则。先看 `workflow`，别的任务不用解析请求。
+macro_rules! not_phone_layout_sql {
+    ($job:literal) => {
+        concat!(
+            "(", $job, ".workflow <> 'render' OR COALESCE(CASE WHEN json_valid(", $job, ".request_json) THEN json_type(",
+            $job, ".request_json, '$.render.phone') END, '') <> 'object')"
+        )
+    };
+}
+pub(in crate::db) use not_phone_layout_sql;
+
 /// 一本书从视图 `library_documents` 读（v36：文件 + 所属条目的书目信息，见迁移 `v36_library_items.sql`）。
 /// 最后一列 `has_translation`：有没有成功的非 OCR 任务（走 idx_jobs_document_updated，每行一次
 /// 索引探测）。规则和 `BEST_SUCCEEDED_JOB_SQL` 的「非 OCR 优先」同源，见 DocumentRecord 字段注释。
-pub(in crate::db) const DOCUMENT_COLUMNS: &str = "d.document_id, d.title, d.title_source, d.title_locked, d.authors_json, d.year, d.doi, d.source_filename, d.page_count, d.bytes, d.active_job_id, d.reading_status, d.added_at, d.last_opened_at, d.updated_at, EXISTS (SELECT 1 FROM jobs j WHERE j.document_id = d.document_id AND j.status = 'succeeded' AND COALESCE(j.workflow, '') <> 'ocr'), d.tags_json";
+pub(in crate::db) const DOCUMENT_COLUMNS: &str = concat!(
+    "d.document_id, d.title, d.title_source, d.title_locked, d.authors_json, d.year, d.doi, d.source_filename, d.page_count, d.bytes, d.active_job_id, d.reading_status, d.added_at, d.last_opened_at, d.updated_at, EXISTS (SELECT 1 FROM jobs j WHERE j.document_id = d.document_id AND j.status = 'succeeded' AND COALESCE(j.workflow, '') <> 'ocr' AND ",
+    not_phone_layout_sql!("j"),
+    "), d.tags_json",
+);
 
 /// sha2 0.11 的输出类型不再实现 LowerHex,统一走手动十六进制编码。
 pub fn sha256_hex(bytes: &[u8]) -> String {

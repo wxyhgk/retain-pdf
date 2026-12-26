@@ -18,11 +18,15 @@ fn validate_render_engine_override(engine: &str) -> Result<(), AppError> {
 }
 
 /// 学习版只经 `POST /documents/:document_id/study-version` 建：重试里加上它，译文没换词却被当成学习版。
-fn reject_study_override(patch: &Value) -> Result<(), AppError> {
+/// 手机版也只从书里建：重试里加上它就是一次没经过检查的模型调用。
+fn reject_book_entry_overrides(patch: &Value) -> Result<(), AppError> {
     if patch.get("study").is_some() {
         return Err(AppError::bad_request(
             "render.study cannot be changed by a retry; use POST /api/v1/documents/:document_id/study-version",
         ));
+    }
+    if patch.get("phone").is_some() {
+        return Err(AppError::bad_request("render.phone cannot be set by a retry; phone layouts are made from the book"));
     }
     Ok(())
 }
@@ -62,7 +66,7 @@ pub(super) fn apply_retry_overrides(
             Ok(())
         },
         |patch| {
-            reject_study_override(&patch)?;
+            reject_book_entry_overrides(&patch)?;
             let patched = merge_json(to_json_value(&input.render)?, patch)?;
             input.render = serde_json::from_value(patched)
                 .map_err(|err| AppError::bad_request(format!("invalid render overrides: {err}")))?;
@@ -115,7 +119,7 @@ pub(super) fn apply_retry_overrides_to_resolved_spec(
             Ok(())
         },
         |patch| {
-            reject_study_override(&patch)?;
+            reject_book_entry_overrides(&patch)?;
             let patched = merge_json(to_json_value(&spec.render)?, patch)?;
             spec.render = serde_json::from_value(patched)
                 .map_err(|err| AppError::bad_request(format!("invalid render overrides: {err}")))?;

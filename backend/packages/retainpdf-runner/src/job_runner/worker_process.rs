@@ -165,6 +165,7 @@ use crate::ocr_provider::{
     provider_token_env_name, require_supported_provider,
 };
 
+use super::phone_layout;
 use super::runtime_credentials::resolve_ocr_provider_token;
 
 pub(super) fn spawn_worker_process(
@@ -245,21 +246,23 @@ fn apply_job_credentials(
     job: &JobRuntimeState,
 ) -> Result<Vec<String>> {
     let mut runtime_secrets = Vec::new();
+    if job.is_phone_layout() {
+        // 手机版只带自己那一个 key，取不到就停；审校、OCR 的不给，后端自己环境里的也不让它继承到。
+        let api_key = phone_layout::resolve_api_key(data_root, job)
+            .map_err(|reason| anyhow::anyhow!("{}: {}", reason.code(), phone_layout::refusal_detail(reason)))?;
+        for name in MODEL_API_KEY_ENV_NAMES {
+            command.env_remove(name);
+        }
+        command.env("RETAIN_TRANSLATION_API_KEY", &api_key);
+        return Ok(vec![api_key]);
+    }
     if job
         .request_payload
         .translation
         .execution_connection
         .is_some()
     {
-        for name in [
-            "RETAIN_TRANSLATION_API_KEY",
-            "DEEPSEEK_API_KEY",
-            "OPENAI_API_KEY",
-            "DASHSCOPE_API_KEY",
-            "QWEN_API_KEY",
-            "RUST_API_KEYS",
-            REVIEWER_API_KEY_ENV_NAME,
-        ] {
+        for name in MODEL_API_KEY_ENV_NAMES {
             command.env_remove(name);
         }
     } else {
@@ -310,6 +313,17 @@ fn apply_job_credentials(
 }
 
 const REVIEWER_API_KEY_ENV_NAME: &str = "RETAIN_REVIEWER_API_KEY";
+
+/// 后端自己的环境里可能有的模型密钥（和后端的访问密钥）：不该拿到的 worker 起之前去掉。
+const MODEL_API_KEY_ENV_NAMES: [&str; 7] = [
+    "RETAIN_TRANSLATION_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "OPENAI_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "QWEN_API_KEY",
+    "RUST_API_KEYS",
+    REVIEWER_API_KEY_ENV_NAME,
+];
 
 fn tolerate_for_render(
     lenient: bool,

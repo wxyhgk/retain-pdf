@@ -3,7 +3,7 @@ use self::stage_specs::TRANSLATION_API_KEY_ENV_NAME;
 use super::*;
 use crate::config::AppConfig;
 use crate::models::domain::{OcrProviderKind, WorkflowKind};
-use crate::models::request::{CreateJobInput, GlossaryEntryInput};
+use crate::models::request::{CreateJobInput, GlossaryEntryInput, PhoneInput};
 use crate::ocr_provider::provider_token_env_name;
 use crate::storage_paths::JobPaths;
 use std::collections::HashSet;
@@ -354,6 +354,24 @@ fn render_spec_carries_the_study_options_only_when_a_study_version_is_made() {
         })
     );
     assert!(spec(None)["params"].get("study").is_none());
+}
+
+/// 手机版：spec 里只多 `params.phone` 两份页码，密钥照旧只写环境变量名；其余和普通渲染一模一样。
+#[test]
+fn render_spec_carries_the_phone_pages_and_never_the_key() {
+    let mut request = build_request(WorkflowKind::Render);
+    request.translation.api_key = "sk-phone-secret".to_string();
+    let plain = render_spec_with_refine(&request, super::RenderRefine::Off);
+    assert!(plain["params"].get("phone").is_none(), "普通渲染不写 params.phone");
+
+    request.render.phone = Some(PhoneInput { document_pages: vec![8, 9], job_pages: vec![3, 4] });
+    let mut phone = render_spec_with_refine(&request, super::RenderRefine::Off);
+    assert_eq!(phone["params"]["credential_ref"], "env:RETAIN_TRANSLATION_API_KEY");
+    assert!(!phone.to_string().contains("sk-phone-secret"));
+    let pages = phone["params"].as_object_mut().unwrap().remove("phone").expect("params.phone");
+    assert_eq!(pages, serde_json::json!({"document_pages": [8, 9], "job_pages": [3, 4]}));
+    assert_eq!(phone["params"], plain["params"]);
+    assert_eq!(phone["inputs"], plain["inputs"]);
 }
 
 #[test]
