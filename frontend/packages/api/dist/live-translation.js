@@ -1,5 +1,6 @@
 import { apiFetch } from "./internal/runtime.js";
 import { API_PREFIX, buildApiHeaders, buildApiUrl, } from "./internal/runtime.js";
+import { readSse } from "./internal/sse.js";
 import * as generated from "./generated/reader-data.js";
 export class LiveTranslationApiError extends Error {
     status;
@@ -63,29 +64,6 @@ export function fetchLiveTranslationPage(jobId, pageIdx, options = {}) {
     }
     return generated.getLivePage(options.apiPrefix || API_PREFIX, { job_id: requiredJobId(jobId), page: `${pageIdx}` }, requestOptions(options));
 }
-function parseSseFrame(rawFrame) {
-    let id = "";
-    let event = "message";
-    const data = [];
-    for (const rawLine of rawFrame.split(/\r?\n/)) {
-        if (!rawLine || rawLine.startsWith(":"))
-            continue;
-        const separator = rawLine.indexOf(":");
-        const field = separator < 0 ? rawLine : rawLine.slice(0, separator);
-        let value = separator < 0 ? "" : rawLine.slice(separator + 1);
-        if (value.startsWith(" "))
-            value = value.slice(1);
-        if (field === "id")
-            id = value;
-        else if (field === "event")
-            event = value || "message";
-        else if (field === "data")
-            data.push(value);
-    }
-    if (!data.length)
-        return null;
-    return { id, event, data: data.join("\n") };
-}
 function normalizeCommitEvent(frame) {
     if (frame.event !== "translation_units_committed")
         return null;
@@ -138,58 +116,9 @@ export async function streamLiveTranslationEvents(jobId, options) {
     if (!response.body) {
         throw new LiveTranslationApiError("Live translation event stream has no body", response.status);
     }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    const flushFrames = async (final = false) => {
-        buffer += final ? decoder.decode() : "";
-        while (true) {
-            const match = /\r?\n\r?\n/.exec(buffer);
-            if (!match)
-                break;
-            const rawFrame = buffer.slice(0, match.index);
-            buffer = buffer.slice(match.index + match[0].length);
-            const frame = parseSseFrame(rawFrame);
-            if (!frame)
-                continue;
-            const event = normalizeCommitEvent(frame);
-            if (event)
-                await options.onEvent(event);
-        }
-        if (final && buffer.trim()) {
-            const frame = parseSseFrame(buffer);
-            buffer = "";
-            if (frame) {
-                const event = normalizeCommitEvent(frame);
-                if (event)
-                    await options.onEvent(event);
-            }
-        }
-    };
-    let failed = false;
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done)
-                break;
-            buffer += decoder.decode(value, { stream: true });
-            await flushFrames();
-        }
-        await flushFrames(true);
-    }
-    catch (error) {
-        failed = true;
-        throw error;
-    }
-    finally {
-        // 异常退出（onEvent 抛错、帧解析失败）不经过 abort signal，fetch 不会被中止：
-        // 只 releaseLock 的话 HTTP 响应体仍然开着，而调用方紧接着就退避重连。
-        // 后端的事件循环空结果时 sleep 750ms 继续查库、永不自行结束，于是每条孤儿
-        // 连接都常驻一个 tokio task + 每 750ms 一次 DB 查询；HTTP/1.1 下浏览器每源
-        // 约 6 条连接，几轮之后阅读器其它请求会被排队饿死。
-        if (failed) {
-            await reader.cancel().catch(() => { });
-        }
-        reader.releaseLock();
-    }
+    await readSse(response.body, async (frame) => {
+        const event = normalizeCommitEvent(frame);
+        if (event)
+            await options.onEvent(event);
+    });
 }

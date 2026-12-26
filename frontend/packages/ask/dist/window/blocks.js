@@ -3,7 +3,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  * 「在想…」、回答底下的用量（图标）、空白时的几个常问。图标多、字少，细节放悬停提示。
  */
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
-import { SimpleImageAttachmentAdapter, useAuiState } from "@assistant-ui/react";
+import { useAuiState } from "@assistant-ui/react";
 import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, SumIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
@@ -124,19 +124,7 @@ export function SubagentBlock({ data }) {
     return (_jsx("div", { className: "ask-subagent", children: _jsx(AgentStatus, { state: state, trailing: null, label: data.description ? `${data.title} · ${data.description}` : data.title }) }));
 }
 export { ASK_SLOW_HINT_MS, AskPhaseContext, Waiting } from "./waiting.js";
-/** 自带 agent 只认 png / jpeg / webp / gif，单张最好 4MB 以内（Anthropic 单张约 5MB 上限，一条 WebSocket 消息最大 32MB；后端 11-26 说的）。 */
-export const ASK_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
-export const ASK_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-export class AskImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
-    accept = ASK_IMAGE_TYPES;
-    async add(state) {
-        if (!ASK_IMAGE_TYPES.split(",").includes(state.file.type))
-            throw new Error("只能贴 PNG、JPEG、WebP、GIF 图片");
-        if (state.file.size > ASK_IMAGE_MAX_BYTES)
-            throw new Error("图片太大（超过 4MB），先压一下再贴");
-        return super.add(state);
-    }
-}
+export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, AskImageAttachmentAdapter } from "./image-attachments.js";
 const FOOTER_ICONS = {
     model: ModelIcon,
     input: ArrowUpIcon,

@@ -70,7 +70,7 @@ export declare function useReaderAsk({ port, notes, documentId, jobId, versionId
         closeDock: () => void;
         collapse: () => void;
         onAsked: (context: import("@retainpdf/ask").AskContext) => void;
-        onStored: (records: readonly import("@retainpdf/contracts/ask-conversations").AskConversationMessageRecord[], turn: import("@retainpdf/ask").AskTurnRecord | undefined) => ReaderAskAnchor["point"];
+        onStored: (records: readonly import("@retainpdf/contracts/ask-conversations").AskConversationMessageRecord[], turn: Pick<import("@retainpdf/ask").AskTurnRecord, "context"> | undefined) => ReaderAskAnchor["point"];
     };
     menuItems: (context: ReaderMenuContext) => ReaderMenuItem[];
     panel: ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;

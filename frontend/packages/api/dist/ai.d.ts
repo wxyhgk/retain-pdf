@@ -19,3 +19,4 @@ export declare function getAskThread(apiPrefix: string | undefined, documentId: 
 export declare function updateAskThread(apiPrefix: string | undefined, documentId: string, threadId: string, body: PatchAskThreadInput, options?: RequestOptions): Promise<AskThreadView>;
 export declare function deleteAskThread(apiPrefix: string | undefined, documentId: string, threadId: string, options?: RequestOptions): Promise<AskThreadDeleteResultView>;
 export * from "./ai-conversations.js";
+export * from "./ask-sessions.js";

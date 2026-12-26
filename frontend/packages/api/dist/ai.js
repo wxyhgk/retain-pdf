@@ -34,3 +34,4 @@ export function deleteAskThread(apiPrefix, documentId, threadId, options) {
     return threads.deleteAskThread(apiPrefix, { document_id: documentId, thread_id: threadId }, options);
 }
 export * from "./ai-conversations.js";
+export * from "./ask-sessions.js";

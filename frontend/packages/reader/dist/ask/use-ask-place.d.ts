@@ -53,7 +53,7 @@ export declare function useAskPlace({ ask, view, open, setOpen, resetKey, active
     closeDock: () => void;
     collapse: () => void;
     onAsked: (context: AskContext) => void;
-    onStored: (records: readonly AskConversationMessageRecord[], turn: AskTurnRecord | undefined) => ReaderAskAnchor["point"];
+    onStored: (records: readonly AskConversationMessageRecord[], turn: Pick<AskTurnRecord, "context"> | undefined) => ReaderAskAnchor["point"];
 };
 export type AskPlace = ReturnType<typeof useAskPlace>;
 export {};
