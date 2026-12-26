@@ -362,6 +362,13 @@
 .reader-layout-page .reader-xref:hover .reader-layout-mark-hit {
   fill: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+/* 文献号，和 PDF 文字层的 mark.reader-ref 一个样子：平时什么都不画。 */
+.reader-layout-page .reader-ref .reader-layout-mark-line {
+  stroke: transparent;
+}
+.reader-layout-page .reader-ref:hover .reader-layout-mark-hit {
+  fill: color-mix(in srgb, var(--ink) 9%, transparent);
+}
 /* 学习版里的英文词，和 PDF 文字层的 mark.reader-study-word 一个样子：比引用淡。 */
 .reader-layout-page .reader-study-word .reader-layout-mark-line {
   stroke: color-mix(in srgb, var(--ink) 45%, transparent);

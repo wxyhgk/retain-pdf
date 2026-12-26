@@ -157,6 +157,23 @@
   font-size: var(--ui-text-xs, 11px);
 }
 
+/* 自己记过的里头也有：点了打开笔记单子。 */
+.reader-finder-notes {
+  height: 24px;
+  margin: 2px 0 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 500;
+}
+
+.reader-finder-notes:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
 .reader-finder-list {
   flex: 1;
   min-height: 0;
@@ -303,22 +320,3 @@
 }
 
 /* 顶栏放大镜后面待改几处：灰的小数字，不画角标。 */
-/* 待改几处：右上角的小角标（2026-12-25；以前写在放大镜右边，像是搜到了几条）。 */
-.reader-finder-toggle-count {
-  position: absolute;
-  top: calc(50% - 15px);
-  left: calc(50% + 3px);
-  min-width: 13px;
-  padding: 0 2px;
-  border-radius: var(--ui-radius-pill, 999px);
-  background: color-mix(in srgb, var(--ink) 72%, var(--paper));
-  box-shadow: 0 0 0 1.5px var(--paper);
-  color: var(--paper);
-  font-size: var(--ui-text-2xs, 10px);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  line-height: 13px;
-  text-align: center;
-  box-sizing: border-box;
-  pointer-events: none;
-}

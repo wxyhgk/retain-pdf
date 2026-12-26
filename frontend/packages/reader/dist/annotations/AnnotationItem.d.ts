@@ -7,6 +7,8 @@ export type AnnotationItemProps = {
     entry: ReaderAnnotation;
     /** 在哪一栏记的；这一页全一样时写在页码后面，这里是空的。 */
     where: string;
+    /** 页边写的号码；只涂了黄的没有。 */
+    number: number | undefined;
     active: boolean;
     editing: boolean;
     canWrite: boolean;
@@ -19,5 +21,5 @@ export type AnnotationItemProps = {
     onJump: (entry: ReaderAnnotation) => void;
     bridge: ReaderAnnotationsState["bridge"];
 };
-export declare const AnnotationItem: import("react").MemoExoticComponent<({ entry, where, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps) => ReactElement>;
+export declare const AnnotationItem: import("react").MemoExoticComponent<({ entry, where, number, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps) => ReactElement>;
 //# sourceMappingURL=AnnotationItem.d.ts.map

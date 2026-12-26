@@ -1,4 +1,4 @@
-// 最近从书上复制的几段（2026-12-26，右边尺子的「找笔记」里列着）：只存在本机，按书分开，最多留 30 段。
+// 最近从书上复制的几段（2026-12-26，笔记面板的「复制过」里列着）：只存在本机，按书分开，最多留 30 段。
 // 复制的地方有好几处（⌘C、浮条、右键、一整块的「复制」），它们只管说一声 announceReaderCopy，记下来由尺子做（use-copies.ts）。
 
 export type ReaderCopy = { text: string; page: number; pane: "source" | "translated"; at: string };

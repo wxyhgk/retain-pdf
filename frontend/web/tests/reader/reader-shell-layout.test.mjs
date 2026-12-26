@@ -161,7 +161,7 @@ test("书页区里的两条提示：按书页区居中（left: 50% + translateX(
 test("收口回黑白纸墨（2026-11-28）：左栏一进来收着、待改个数不用黄色；顶栏按钮一套平的 32px；底栏只留书签", () => {
   // 左栏：打开阅读页总是收着（上次钉住、开着也一样），点开关或 ⌘F 才展开。
   assert.match(read("src/app/use-reader-finder.ts"), /useState<ReaderFinderTab \| null>\(null\)/);
-  for (const selector of [".reader-finder-toggle-count", ".reader-finder-tab-count"]) {
+  for (const selector of [".reader-finder-tab-count"]) {
     assert.doesNotMatch(`${declaration(["finder.css"], selector, "background")} ${declaration(["finder.css"], selector, "color")}`, /--warn/, `${selector} 还是黄色`);
   }
   // 顶栏：返回、左栏开关、面板按钮、提问都是 32px 高、同一种圆角、透明底；没有描边、阴影、毛玻璃。
@@ -223,12 +223,12 @@ test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（b
   assert.doesNotMatch(css("toc.css"), /reader-react-scroll-shell/, "目录不再切书页左边");
 });
 
-test("书页区右上角的胶囊（2026-12-26，以前是右缘一条竖着的图标）：提问在外面，面板和下载在「⋯」里往下弹；收着也留在 DOM 里", () => {
+test("书页区右上角的胶囊（2026-12-26，以前是右缘一条竖着的图标）：提问、笔记在外面，别的面板、待改的译文和下载在「⋯」里往下弹；收着也留在 DOM 里", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
   const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf("<ReaderCompareGrid"));
-  assert.match(stage, /<ReaderCornerMenu active=\{assistantPanel\} margins=\{visiblePdfMode !== "compare" && !book\.on\} \/>/, "在书页区里");
+  assert.match(stage, /<ReaderCornerMenu active=\{assistantPanel\} margins=\{visiblePdfMode !== "compare" && !book\.on\} issues=\{\{ count: issueNav\.issues\.length,/, "在书页区里");
   const menu = read("src/components/react-pdf/ReaderCornerMenu.tsx");
-  assert.match(menu, /<ReaderBarTools place="side" active=\{active\} \/>\s*<\/ReaderBarPart\.Provider>\s*<span className="reader-corner-sep" aria-hidden \/>\s*<ReaderDownloadActions \/>/);
+  assert.match(menu, /<ReaderBarTools place="side" active=\{active\} \/>\s*<\/ReaderBarPart\.Provider>\s*\{issues\?\.count \? \([\s\S]*?译文待改 \$\{issues\.count\} 处[\s\S]*?\) : null\}\s*<span className="reader-corner-sep" aria-hidden \/>\s*<ReaderDownloadActions \/>/);
   assert.match(menu, /hidden=\{!open\}/);
   assert.equal(declaration(["corner-menu.css"], ".reader-corner-menu", "top"), "var(--reader-bar-edge, 12px)");
   assert.equal(declaration(["corner-menu.css"], ".reader-corner-menu", "right"), "var(--reader-bar-edge, 12px)");

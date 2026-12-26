@@ -76,7 +76,7 @@ export function useBookNotes(options: BookNotesOptions) {
     step();
   }, [up]);
   useEffect(() => () => { for (const frame of flips.current.values()) cancelAnimationFrame(frame); }, []);
-  // 批注面板里点了它、要改它：放下来给人看。
+  // 笔记面板里点了它、要改它：放下来给人看。
   const wanted = options.notes?.pointed;
   useEffect(() => { if (wanted) flip(wanted.id, 0); }, [wanted, flip]);
 
@@ -114,7 +114,7 @@ export function useBookNotes(options: BookNotesOptions) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [reading, sheet]);
 
-  /** 第 page 页上贴着的；正写着的那张由输入框代替，不算。pointed：批注面板里刚点的那条要不要框着。 */
+  /** 第 page 页上贴着的；正写着的那张由输入框代替，不算。pointed：笔记面板里刚点的那条要不要框着。 */
   const on = useCallback((page: number, pointed: (serial: number) => boolean = () => false): PlacedNote[] => {
     const { notes, stage } = live.current;
     const aspect = stage.current?.aspectOf(page);

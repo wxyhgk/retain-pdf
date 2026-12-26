@@ -237,9 +237,6 @@
     "../packages/reader/styles/dialog-shell.css": {
       "boxShadow": 1
     },
-    "../packages/reader/styles/finder.css": {
-      "boxShadow": 1
-    },
     "../packages/reader/styles/hud.css": {
       "boxShadow": 1
     },

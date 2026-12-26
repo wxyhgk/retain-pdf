@@ -10,7 +10,7 @@ import {
   FileImage, FileJson, FileStack, FileText, FileType, FileUp, Flag, FlagTriangleRight, Folder, FolderPlus, Gauge, GitBranch,
   GitCompareArrows, GraduationCap, Hand, HardDrive, HardDriveUpload, Hash, Highlighter, History, Hourglass,
   Image, Inbox, Info, KeyRound, LampDesk, Languages, Layers, LayoutGrid, LayoutTemplate, LibraryBig, Link2,
-  List, ListChecks, ListFilter, ListTree, LoaderCircle, Lock, MapPin, Maximize2, MessageCircle,
+  List, ListChecks, ListTree, LoaderCircle, Lock, MapPin, Maximize2, MessageCircle,
   MessageCircleQuestion, MessagesSquare, Minimize2, Minus, MoreHorizontal, MousePointer2, MoveUpRight,
   NotebookPen, PackageOpen, Palette, Pause, Pencil, PenLine, Pi, Pickaxe,
   PieChart, Pin, PinOff, Play, PlugZap, Plus, Presentation, Quote, Radio, RectangleHorizontal, Recycle, Redo2,
@@ -103,7 +103,6 @@ export const DeleteIcon = /* @__PURE__ */ thin(Trash2);
 export const DoneIcon = /* @__PURE__ */ thin(Check);
 export const CloseIcon = /* @__PURE__ */ thin(X);
 export const MoreIcon = /* @__PURE__ */ thin(MoreHorizontal);
-export const FilterIcon = /* @__PURE__ */ thin(ListFilter);
 export const HistoryIcon = /* @__PURE__ */ thin(History);
 export const RetryIcon = /* @__PURE__ */ thin(RefreshCw);
 export const QuoteIcon = /* @__PURE__ */ thin(Quote);

@@ -2,7 +2,7 @@
 // - 右键菜单里的「考考我」：考选着的那几块，没选字考右键点到的那一块；提问的常问里也有（考问的那一块，经 bridge 借过去）；
 //   同一块出过题就先看出过的，不重复花钱；
 // - 书页旁边的题卡（quiz/QuizCard）、出处标黄、做过的题写在页边（quiz/QuizMargin）；
-// - 批注面板最上面的复习（quiz/QuizReview，画进批注面板留的那块地方），不另开入口。
+// - 笔记面板最上面的复习（quiz/QuizReview，画进笔记面板留的那块地方），不另开入口。
 // 打开书时只读一次题库；题卡、复习、出题、排期（ts-fsrs）都是用到才加载。
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";

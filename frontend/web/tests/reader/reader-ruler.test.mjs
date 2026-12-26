@@ -1,12 +1,13 @@
-/** 全书的尺子（2026-12-26）：右边一条固定长度的尺子就是整本书；停在哪出那几页的笔记；找笔记时尺子上只剩找到的；最近复制只存本机。 */
+/** 全书的尺子（2026-12-26）：右边一条固定长度的尺子就是整本书；停在哪出那几页的笔记；单子里找着东西时尺子上只剩找到的；记过的只有一份单子，页边、尺子、单子说的数一样。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 
 import { buildAnnotations, noteAnchorOfHighlight } from "../../../packages/reader/src/shared/content/reader-annotations.ts";
-import { findRulerEntries, groupByChapter, nextRecordedPage, rulerEntries, rulerNames, rulerSpot, rulerTicks, sectionAt, SPOT_MOST, spotEntries } from "../../../packages/reader/src/shared/content/reader-ruler.ts";
+import { findRulerEntries, groupByChapter, nextRecordedPage, rulerEntries, rulerNames, rulerSpot, rulerTicks, noteDate, sectionAt, SPOT_MOST, spotEntries } from "../../../packages/reader/src/shared/content/reader-ruler.ts";
 import { marginSpace, namesRoom } from "../../../packages/reader/src/margin/margin-place.ts";
+import { marginNumbers } from "../../../packages/reader/src/margin/margin-order.ts";
 import { addReaderCopy, announceReaderCopy, COPIES_MOST, readReaderCopies } from "../../../packages/reader/src/shared/state/reader-copies.ts";
 import { installReaderDom } from "../helpers/dom.mjs";
 
@@ -20,7 +21,7 @@ const chapters = [
 
 test("写了字的高亮算批注，标题是写的字；问过的一起按书页排", () => {
   const a = highlight("a", 3, "离子");
-  const list = entriesOf({ highlights: [a, highlight("b", 1, "背景")], notes: [note("n", noteAnchorOfHighlight(a), "这里不对")], asked: [{ key: "ask:1", page: 2, pane: "source", y: 0, title: "为什么？" }] });
+  const list = entriesOf({ highlights: [a, highlight("b", 1, "背景")], notes: [note("n", noteAnchorOfHighlight(a), "这里不对")], asked: [{ key: "ask:1", kind: "ask", page: 2, pane: "source", y: 0, title: "为什么？" }] });
   assert.deepEqual(list.map(({ key, kind, title }) => [key, kind, title]), [["highlight:b", "highlight", "背景"], ["ask:1", "ask", "为什么？"], ["highlight:a", "note", "这里不对"]]);
 });
 
@@ -52,7 +53,7 @@ test("卡片最多几条：自己写的先留，留下的照旧按书页排，�
 
 test("找笔记：几个词都要有，写了字的连书上那段一起搜；按章分组", () => {
   const a = highlight("a", 12, "Ionic Conductivity");
-  const list = entriesOf({ highlights: [a, highlight("b", 2, "ionic radius")], notes: [note("n", noteAnchorOfHighlight(a), "和第 3 节矛盾")], asked: [{ key: "ask:1", page: 13, pane: "source", y: 0, title: "Ionic 是什么" }] });
+  const list = entriesOf({ highlights: [a, highlight("b", 2, "ionic radius")], notes: [note("n", noteAnchorOfHighlight(a), "和第 3 节矛盾")], asked: [{ key: "ask:1", kind: "ask", page: 13, pane: "source", y: 0, title: "Ionic 是什么" }] });
   assert.deepEqual(findRulerEntries(list, "all", "ionic 矛盾").map(({ key }) => key), ["highlight:a"]);
   assert.deepEqual(findRulerEntries(list, "ask", "").map(({ key }) => key), ["ask:1"]);
   assert.deepEqual(groupByChapter(findRulerEntries(list, "all", "ionic"), chapters).map(({ title, entries }) => [title, entries.length]), [["引言", 1], ["方法", 2]]);
@@ -86,6 +87,20 @@ test("名字写在页边放得下的地方：旁注先占，让得出来才让�
     assert.equal(margin.room, marginSpace(blank).room, `${blank}：为了写名字把旁注挤没了`);
     if (names) assert.ok(margin.width + names + 44 <= blank, `${blank}：名字和旁注叠在一起`);
   }
+});
+
+test("单子里的日期：今天、昨天、几月几日，去年以前的带年份；认不出的不写", () => {
+  const now = new Date(2026, 11, 26, 9);
+  const at = (...parts) => noteDate(new Date(...parts).toISOString(), now);
+  assert.deepEqual([at(2026, 11, 26, 0, 5), at(2026, 11, 25, 23, 50), at(2026, 11, 24), at(2025, 10, 3)], ["今天", "昨天", "12 月 24 日", "2025 年 11 月 3 日"]);
+  assert.deepEqual([noteDate("", now), noteDate("坏的", now)], ["", ""]);
+});
+
+test("号码按页、按高低编；对照时两栏各编各的；临时写出来的文献不占号", () => {
+  const entry = (key, page, pane, y, kind = "note") => ({ key, page, pane, y, kind });
+  const all = [entry("b", 1, "source", 0.5), entry("a", 1, "translated", 0.1), entry("ref", 1, "source", 0.2, "ref"), entry("c", 2, "source", 0)];
+  assert.deepEqual([...marginNumbers(all, true)].sort(), [["a", 1], ["b", 2], ["c", 1]]);
+  assert.deepEqual([...marginNumbers(all, false)].sort(), [["a", 1], ["b", 1], ["c", 1]]);
 });
 
 test("最近复制：同一段再复制挪到最前，超过上限丢最早的，坏数据当没有", () => {
@@ -123,23 +138,37 @@ async function withRuler(run) {
   try {
     setReaderAdapters({ sessionData: { highlights, ask: { notes } } });
     const { ReaderExtensionsProvider, createContributionStore } = await import("../../../packages/reader/src/extensions/registry.tsx");
-    const { ReaderAnnotationsProvider } = await import("../../../packages/reader/src/annotations/annotations-state.tsx");
+    const { ReaderAnnotationsRoot } = await import("../../../packages/reader/src/annotations/annotations-state.tsx");
     const { ReaderProvider } = await import("../../../packages/reader/src/components/react-pdf/reader-context.tsx");
-    const { ReaderRuler } = await import("../../../packages/reader/src/ruler/ReaderRuler.tsx");
-    const api = {
-      documentId: "doc", resetKey: "书", bookmarks: [], shellEl: host.querySelector("#shell"), activePanel: null, openPanel() {}, visibleMode: "translated",
+    const { readerRulerExtension } = await import("../../../packages/reader/src/extensions/builtin/ruler.tsx");
+    const { readerAnnotationsExtension } = await import("../../../packages/reader/src/extensions/builtin/annotations.tsx");
+    await import("../../../packages/reader/src/annotations/AnnotationsPanel.tsx");
+    const store = createContributionStore();
+    const side = (key, kind, page, over = {}) => ({ key, kind, page, pane: "translated", y: 0.5, title: `${key}的字`, label: key, open: false, toggle() {}, body: () => null, ...over });
+    // 别的扩展给的：问过一处、做过一处；刚起头的、临时写出来的文献不算。
+    store.set("别的", "别的", { margin: [side("ask:1", "ask", 40), side("quiz:1", "quiz", 60), side("ask:live", "ask", 40, { fresh: true, y: 0.1 }), side("ref", "ref", 40)] });
+    let back = { page: 70, fraction: 0.5, at: 0, source: "跳走前" };
+    let panel = null;
+    const extensions = [readerRulerExtension, readerAnnotationsExtension];
+    const draw = () => root.render(h(ReaderExtensionsProvider, { store, api: {
+      documentId: "doc", resetKey: "书", title: "", versionId: null, bookmarks: [], regions: [], shellEl: host.querySelector("#shell"), panelHost: null, activePanel: panel, visibleMode: "translated", currentPage: () => 10,
+      openPanel: (id) => { panel = id; draw(); }, closePanel: () => { panel = null; draw(); },
+      trail: { back, goBack: () => { jumps.push("回去"); back = null; draw(); } },
       setWorkspace: (mode) => jumps.push(mode), goToPage: (...args) => jumps.push(args),
+    } }, h(ReaderProvider, { value: { regions: [] }, hud: { currentPage: 10, numPages: 100 } }, h(ReaderAnnotationsRoot, { extensions }))));
+    const wait = (ms) => act(async () => { await new Promise((done) => setTimeout(done, ms)); });
+    await act(async () => draw());
+    await wait(10);
+    const pointer = async (type, target, y, pointerType = "mouse") => {
+      await act(async () => {
+        const event = new window.MouseEvent(type, { bubbles: true, clientY: y, buttons: 0 });
+        Object.defineProperty(event, "pointerType", { value: pointerType });
+        target.dispatchEvent(event);
+      });
+      await wait(100);
     };
-    await act(async () => root.render(h(ReaderExtensionsProvider, { api, store: createContributionStore() },
-      h(ReaderProvider, { value: { regions: [] }, hud: { currentPage: 10, numPages: 100 } }, h(ReaderAnnotationsProvider, null, h(ReaderRuler))))));
-    await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
-    const pointer = (type, target, y, pointerType = "mouse") => act(async () => {
-      const event = new window.MouseEvent(type, { bubbles: true, clientY: y, buttons: 0 });
-      Object.defineProperty(event, "pointerType", { value: pointerType });
-      target.dispatchEvent(event);
-      await new Promise((done) => setTimeout(done, 100));
-    });
-    await run({ host, track: host.querySelector(".reader-ruler-track"), pointer, jumps, wait: (ms) => act(async () => { await new Promise((done) => setTimeout(done, ms)); }) });
+    const contributed = () => store.getSnapshot().map(({ contribution }) => contribution);
+    await run({ host, track: host.querySelector(".reader-ruler-track"), pointer, jumps, wait, contributed, open: async (id) => { await act(async () => { panel = id; draw(); }); await wait(20); } });
   } finally {
     await act(async () => root.unmount());
     setReaderAdapters(before);
@@ -147,36 +176,58 @@ async function withRuler(run) {
   }
 }
 
-test("真挂上：鼠标停住出那几页的，点一条切到那一栏跳过去；移开收起；找笔记时尺子只剩找到的；复制的记下来", async () => {
+test("真挂上：鼠标停住出那几页的，点一条切到那一栏跳过去；移开收起；跳走前的地方有个空心记号，点了回去", async () => {
   await withRuler(async ({ host, track, pointer, jumps, wait }) => {
     assert.ok(track, "尺子画进书页区");
-    const all = track.querySelectorAll(".reader-ruler-tick").length;
-    assert.equal(all, 3);
+    assert.equal(track.querySelectorAll(".reader-ruler-tick").length, 4);
     await pointer("pointermove", track, 40 * 7 - 3);
     const card = host.querySelector(".reader-ruler-card");
     assert.match(card.textContent, /每个电子只感受到平均作用/);
     assert.match(card.textContent, /符号不一样/);
-    assert.doesNotMatch(card.textContent, /相关能量/);
+    assert.match(card.textContent, /ask:1的字/);
+    assert.doesNotMatch(card.textContent, /相关能量|live/);
     await act(async () => card.querySelector(".reader-ruler-entry").click());
     assert.deepEqual(jumps, ["source", [40, "source", "批注"]]);
     await pointer("pointerout", host.querySelector(".reader-ruler"), 0);
     await wait(260);
     assert.equal(host.querySelector(".reader-ruler-card"), null, "移开没收起");
-
     await pointer("pointermove", track, 40 * 7 - 3);
-    await act(async () => host.querySelector(".reader-ruler-find").click());
-    const word = (label) => [...host.querySelectorAll(".reader-ruler-filter")].find((button) => button.textContent === label);
-    assert.equal(host.querySelectorAll(".reader-ruler-row").length, 3);
-    assert.equal(track.querySelectorAll(".reader-ruler-tick").length, all, "还没找，照旧整本");
-    await act(async () => word("重点").click());
-    assert.deepEqual([...track.querySelectorAll(".reader-ruler-tick")].map((tick) => tick.dataset.important), ["true"]);
-    await act(async () => word("批注").click());
-    assert.equal(track.querySelectorAll(".reader-ruler-tick").length, 1);
-    await act(async () => announceReaderCopy({ text: "复制的一段", page: 7, pane: "source" }));
-    await act(async () => word("最近复制").click());
-    assert.match(host.querySelector(".reader-ruler-list").textContent, /复制的一段/);
-    assert.equal(track.querySelectorAll(".reader-ruler-tick").length, all, "复制的不上尺子");
     await act(async () => document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     assert.equal(host.querySelector(".reader-ruler-card"), null, "Esc 没收起");
+    const mark = host.querySelector(".reader-ruler-back");
+    assert.equal(mark.getAttribute("aria-label"), "回到第 70 页");
+    await act(async () => mark.click());
+    assert.equal(jumps.at(-1), "回去");
+    assert.equal(host.querySelector(".reader-ruler-back"), null);
+  });
+});
+
+test("记过的只有一份单子：页边写着的 ＋ 只涂黄的 ＝ 单子 ＝ 尺子 ＝ ⌘F 说的；单子里找着东西时尺子只剩找到的", async () => {
+  await withRuler(async ({ host, track, contributed, open }) => {
+    await open("annotations");
+    const rows = () => host.querySelectorAll(".reader-annotation").length;
+    const listed = contributed().find(({ noteList }) => noteList).noteList;
+    const margin = contributed().flatMap((one) => one.margin ?? []).filter(({ kind, fresh }) => kind !== "ref" && !fresh).length;
+    assert.equal(margin, 3, "写过的、问过的、做过的题各一条在页边");
+    assert.equal(rows(), margin + 2, "加上只涂黄的两条");
+    assert.equal(track.getAttribute("aria-label"), `全书的尺子，记过 ${rows()} 处`);
+    assert.equal(listed.count(""), rows());
+    assert.deepEqual([...host.querySelectorAll(".reader-annotation-number")].map((one) => one.textContent), ["2", "1", "1"], "号码和页边一样：第 40 页的 1 号是正在问的那句");
+
+    const ticks = () => track.querySelectorAll(".reader-ruler-tick").length;
+    const word = (label) => act(async () => [...host.querySelectorAll(".reader-annotation-filter")].find((button) => button.textContent === label).click());
+    const all = ticks();
+    await word("重点");
+    assert.deepEqual([...track.querySelectorAll(".reader-ruler-tick")].map((tick) => tick.dataset.important), ["true"]);
+    await word("做题");
+    assert.deepEqual([rows(), ticks()], [1, 1]);
+    await act(async () => announceReaderCopy({ text: "复制的一段", page: 7, pane: "source" }));
+    await word("复制过");
+    assert.match(host.querySelector(".reader-annotation-copies").textContent, /复制的一段/);
+    assert.equal(ticks(), all, "复制的不上尺子");
+    await act(async () => listed.search("符号"));
+    assert.deepEqual([rows(), ticks(), listed.count("符号")], [1, 1, 1]);
+    await open(null);
+    assert.equal(ticks(), all, "关了单子尺子回到整本");
   });
 });

@@ -1,7 +1,7 @@
 // 选中高亮作为内置扩展（2026-12-03 用户：「增加选中高亮」，定了存数据库、只要黄色；方案 docs/ops/planning/reader-redesign/20261203-选中高亮.md）。
 // 登记：右键菜单「高亮这段」（选字浮条上写「高亮」，荧光笔图标）、每页一层黄色（按页宽高的比例画，不接鼠标、不挡选字）。
 // 点在已有的高亮上（没在拖选）：那里浮一条「批注 · 重点 · 复制 · 删除」；右键点在上面也能标重点（2026-12-26）。宿主没给高亮端口、没有书编号就什么都不登记。
-// 2026-12-24 加「批注」：划上黄色、打开批注面板接着写；这本书的高亮列在那里（annotations/）。
+// 2026-12-24 加「批注」：划上黄色、打开笔记面板接着写；这本书的高亮列在那里（annotations/）。
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { AnnotateIcon, CopyIcon, DeleteIcon, HighlightIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
@@ -107,7 +107,7 @@ export function highlightMenuItems(
 
 function HighlightLayer({ highlights, width, height, focus, shown }: { highlights: readonly ReaderHighlight[]; width: number; height: number; focus: AnnotationFocus | null; shown: { current: number } }): ReactElement | null {
   const host = useRef<HTMLDivElement | null>(null);
-  // 在批注面板里点了这一条：滚到屏幕中间、亮一下（翻页只到页顶，那几行可能不在眼前）。
+  // 在笔记面板里点了这一条：滚到屏幕中间、亮一下（翻页只到页顶，那几行可能不在眼前）。
   // 指过一次就算（shown 几页共用）：翻走再翻回来，这一层重新画出来，不能又把书页拉回去。
   const here = useRef(0);
   const fresh = focus !== null && (shown.current !== focus.serial || here.current === focus.serial);

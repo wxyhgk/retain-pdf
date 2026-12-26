@@ -6,7 +6,8 @@ export type AskMark = {
     anchor: ReaderAskAnchor;
     threadId?: string;
     messageId?: string;
-    title?: string;
+    title?: string; /** 什么时候问的（ISO）。 */
+    at?: string;
     stored?: {
         conversationId: string;
         seq: number;

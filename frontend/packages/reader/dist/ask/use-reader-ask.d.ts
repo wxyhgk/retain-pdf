@@ -14,7 +14,7 @@ import type { JumpSource } from "../shared/types/reader-jump.js";
 export { offerLabel, sameSpot } from "./ask-context.js";
 export declare function useReaderAsk({ port, notes, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, marginView, margin, bridge, }: {
     port: ReaderAskPort | null;
-    /** 这本书的笔记（annotations/annotations-state 里开的那一份，批注面板也用它）。 */
+    /** 这本书的笔记（annotations/annotations-state 里开的那一份，笔记面板也用它）。 */
     notes: ReaderNotesState;
     documentId: string;
     jobId: string;

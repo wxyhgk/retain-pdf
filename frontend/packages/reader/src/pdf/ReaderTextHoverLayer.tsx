@@ -99,16 +99,18 @@ export function readerShowsItemIds(search: string = typeof window === "undefined
 /** 白边里的那几个小字（停在上面、按上去不算离开这一段）。 */
 export const READER_TEXT_HOVER_WORDS_CLASS = "reader-text-hover-words";
 
-export type HoverWord = "id" | "edit" | "copy" | "zoom";
+export type HoverWord = "id" | "source" | "edit" | "copy" | "zoom";
 
 /**
- * 停在一段上写哪几个词。鼠标：译文的正文、公式「改」，图、公式、表格「放大」；复制、放大一段字在右键菜单里
- * （block-menu-items.ts）。手指没有右键：三样都写。
+ * 停在一段上写哪几个词。鼠标：只看译文时「原文」（就地换成原文，SourceBlocks.tsx），译文的正文、公式「改」，
+ * 图、公式、表格「放大」；复制、放大一段字在右键菜单里（block-menu-items.ts）。手指没有右键：都写。
  */
-export function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, canEdit, canZoom, showId = false }: {
+export function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, canSource = false, canEdit, canZoom, showId = false }: {
   pane: "source" | "translated";
   /** 手指点出来的。 */
   touch: boolean;
+  /** 能就地换成原文。 */
+  canSource?: boolean;
   canEdit: boolean;
   canZoom: boolean;
   showId?: boolean;
@@ -117,6 +119,7 @@ export function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, 
   const { region } = target.highlight;
   const kind = readerRegionKindForRegion(region);
   const words: HoverWord[] = showId ? ["id"] : [];
+  if (canSource) words.push("source");
   if (canEdit && pane === "translated" && canEditReaderKind(kind)) words.push("edit");
   if (touch && readerRegionCopyText(region, pane)) words.push("copy");
   if (canZoom && (touch || kind !== "text")) words.push("zoom");
@@ -128,7 +131,7 @@ export function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, 
  * 只是路过什么都不出（出来的早晚在 CSS 里，react-pdf.css）。对照时左右两栏的同一段各有一条细线，看得出哪段对哪段
  * （悬停的 itemId 由 ReaderCompareGrid 共享）。双击 / 三击留给浏览器选词选段。
  */
-export function ReaderTextHoverLayer({ target, pane = "source", words, rect, place, touch = false, revisedCount = 0, onEdit, onZoom }: {
+export function ReaderTextHoverLayer({ target, pane = "source", words, rect, place, touch = false, revisedCount = 0, sourceShown = false, onSource, onEdit, onZoom }: {
   target: ReaderTextHoverTarget | null;
   pane?: "source" | "translated";
   words: readonly HoverWord[];
@@ -138,6 +141,9 @@ export function ReaderTextHoverLayer({ target, pane = "source", words, rect, pla
   touch?: boolean;
   /** 这一块改过几次（精修、手改、助手改），写在「改」的提示里。 */
   revisedCount?: number;
+  /** 这一段正换成原文看着。 */
+  sourceShown?: boolean;
+  onSource?: (itemId: string) => void;
   onEdit?: (itemId: string) => void;
   onZoom?: (itemId: string) => void;
 }) {
@@ -161,6 +167,7 @@ export function ReaderTextHoverLayer({ target, pane = "source", words, rect, pla
   };
   const say: Record<HoverWord, { text: string; label: string; act: () => void }> = {
     id: { text: itemId, label: `复制翻译编号 ${itemId}`, act: () => { void copy("id", itemId); } },
+    source: { text: sourceShown ? "译文" : "原文", label: sourceShown ? "换回译文" : "这一段换成原文看", act: () => onSource?.(itemId) },
     edit: { text: "改", label: revisedCount > 0 ? `改这段译文（E；改过 ${revisedCount} 次）` : "改这段译文（E）", act: () => onEdit?.(itemId) },
     copy: { text: "复制", label: kind === "formula" ? "复制 LaTeX" : pane === "translated" ? "复制这段译文" : "复制这段原文", act: () => { void copy("copy", readerRegionCopyText(region, pane)); } },
     zoom: { text: "放大", label: kind === "figure" ? "放大看（也可以双击图片）" : "放大看这一块", act: () => onZoom?.(itemId) },

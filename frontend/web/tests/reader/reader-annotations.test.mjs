@@ -1,15 +1,15 @@
-/** 批注面板（2026-12-24）：高亮、笔记、收藏合成一张单子；给高亮写批注存成同一处的笔记；删了能撤销；读不出来说原因。 */
+/** 笔记面板（2026-12-24）：高亮、笔记、收藏合成一张单子；给高亮写批注存成同一处的笔记；删了能撤销；读不出来说原因。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
 import {
-  annotationsMarkdown,
   buildAnnotations,
   filterAnnotations,
   groupByPage,
   noteAnchorOfHighlight,
 } from "../../../packages/reader/src/shared/content/reader-annotations.ts";
+import { notesMarkdown, rulerEntries } from "../../../packages/reader/src/shared/content/reader-ruler.ts";
 import { forgetAnnotationDraftsInMemory } from "../../../packages/reader/src/annotations/annotation-drafts.ts";
 import { readerPanelWidth } from "../../../packages/reader/src/components/react-pdf/reader-dock-tabs.ts";
 import { mockReaderHighlights } from "../../src/platform/mock/reader-highlights.ts";
@@ -42,22 +42,22 @@ test("不该认成批注的：AI 回答存下来的、另一栏的、另一版�
   assert.deepEqual(keysOf([note("n", anchor, "一"), note("m", anchor, "二")]), ["highlight:a", "note:m"]);
 });
 
-test("筛和搜：只看写了字的；书上的字和自己写的都搜，几个词都要有", () => {
+test("搜：书上的字和自己写的都搜，几个词都要有", () => {
   const a = highlight("a", 1, 0.1, "Ionic Conductivity");
   const list = buildAnnotations({ highlights: [a, highlight("b", 1, 0.2, "ionic radius")], notes: [note("n", noteAnchorOfHighlight(a), "和第 3 节矛盾")] });
-  assert.deepEqual(filterAnnotations(list, "written").map((entry) => entry.key), ["highlight:a"]);
-  assert.equal(filterAnnotations(list, "all", "ionic").length, 2);
-  assert.deepEqual(filterAnnotations(list, "all", "ionic 矛盾").map((entry) => entry.key), ["highlight:a"]);
+  assert.equal(filterAnnotations(list, "ionic").length, 2);
+  assert.deepEqual(filterAnnotations(list, "ionic 矛盾").map((entry) => entry.key), ["highlight:a"]);
 });
 
 test("导出 Markdown：书名、按页分、书上的字是引用、译文标出来、回答里的出处记号去掉；空的是空串", () => {
   const a = highlight("a", 2, 0.5, "离子", { pane: "translated" });
   const list = buildAnnotations({ highlights: [a], notes: [note("n", noteAnchorOfHighlight(a), "见 [[p2-b1#3]]。"), note("m", { page: 5 }, "略读")] });
-  assert.equal(annotationsMarkdown(list, "电解质"), "# 电解质\n\n## 第 2 页\n\n> 离子（译文）\n\n见。\n\n## 第 5 页\n\n略读\n");
-  assert.equal(annotationsMarkdown([]), "");
+  const asked = [{ key: "ask:1", kind: "ask", page: 5, pane: "source", y: 0.9, title: "为什么？" }, { key: "quiz:1", kind: "quiz", page: 6, pane: "source", y: 0, title: "哪一个对" }];
+  assert.equal(notesMarkdown(rulerEntries(list, asked, (body) => body), "电解质"), "# 电解质\n\n## 第 2 页\n\n> 离子（译文）\n\n见。\n\n## 第 5 页\n\n略读\n\n问过：为什么？\n\n## 第 6 页\n\n做过的题：哪一个对\n");
+  assert.equal(notesMarkdown([]), "");
 });
 
-test("批注面板自己定宽度，不占半个屏幕；Markdown 照旧用分栏线拖的", () => {
+test("笔记面板自己定宽度，不占半个屏幕；Markdown 照旧用分栏线拖的", () => {
   assert.equal(readerPanelWidth("annotations"), 340);
   assert.equal(readerPanelWidth("markdown"), 0);
 });
@@ -87,7 +87,7 @@ async function withPanel(run, { highlights = mockReaderHighlights, notes = mockR
     let opened = 0;
     let closed = 0;
     const api = {
-      documentId, resetKey: `document:${documentId}`, title: "", versionId: null, visibleMode: "source",
+      documentId, resetKey: `document:${documentId}`, title: "", versionId: null, bookmarks: [], visibleMode: "source",
       currentPage: () => 4, goToPage: (...args) => jumps.push(args), setWorkspace: (mode) => jumps.push([mode]), openPanel() { opened += 1; },
     };
     function Body({ open }) {

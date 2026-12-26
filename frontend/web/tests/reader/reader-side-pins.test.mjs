@@ -12,7 +12,7 @@ import { marginLayer } from "../../../packages/reader/src/margin/MarginNotes.tsx
 import { marginSpace } from "../../../packages/reader/src/margin/margin-place.ts";
 import { notesFit, notesPad, NOTES_COLUMN_PX, TOC_COLUMN_PX } from "../../../packages/reader/src/pdf/notes-column.ts";
 import { pageWidthFromShell } from "../../../packages/reader/src/pdf/reader-zoom.ts";
-import { RulerSpotCard } from "../../../packages/reader/src/ruler/RulerSpotCard.tsx";
+import { AnnotationToolbar } from "../../../packages/reader/src/annotations/AnnotationToolbar.tsx";
 import { tocColumn } from "../../../packages/reader/src/shared/content/reader-toc.ts";
 import { installReaderDom } from "../helpers/dom.mjs";
 
@@ -66,11 +66,11 @@ test("对照时钉住：两栏的旁注都写在译文那一栏外面；没钉�
   assert.deepEqual(drawn(false, "source").entries.map(({ key }) => key), ["甲"]);
 });
 
-test("尺子的卡片上有图钉：钉上、取消；放不下时不给", () => {
-  const card = (props) => renderToStaticMarkup(h(RulerSpotCard, { entries: [], spot: { from: 1, to: 1 }, at: 0, chapters: [], onOpen() {}, onFind() {}, ...props }));
-  assert.match(card({ onPin() {} }), /aria-label="固定在右边"/);
-  assert.match(card({ onPin() {}, pinned: true }), /aria-label="取消固定"/);
-  assert.doesNotMatch(card({}), /固定/);
+test("笔记面板上有图钉：钉上、取消；放不下时不给", () => {
+  const bar = (props) => renderToStaticMarkup(h(AnnotationToolbar, { total: 1, empty: false, filters: ["all"], query: "", filter: "all", onQuery() {}, onFilter() {}, onCopy() {}, onDownload() {}, copied: false, ...props }));
+  assert.match(bar({ onPin() {} }), /aria-label="固定在右边"/);
+  assert.match(bar({ onPin() {}, pinned: true }), /aria-label="取消固定"/);
+  assert.doesNotMatch(bar({}), /固定/);
 });
 
 test("钉没钉记在本机，下次打开还在；窄屏上目录浮着钉住只管这一次", async () => {

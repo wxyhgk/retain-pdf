@@ -17,6 +17,8 @@ export type ReaderDockTab = {
     Icon: IconType;
     /** 没有任务时禁用并说明原因。 */
     needsJob: boolean;
+    /** 在书页区右上角外面，不收进「⋯」。 */
+    outside: boolean;
 };
 /** 2026-11-27 起面板由扩展在定义里带（ReaderExtension.panels），按扩展顺序；以前是 reader-base-panels.ts 一张表。 */
 export declare function readerDockTabs(extensions?: readonly ReaderExtension[]): readonly ReaderDockTab[];

@@ -169,6 +169,32 @@ test("搜索框：回车跳下一处、Shift+回车上一处，写「第 i / n �
   dom.window.close();
 });
 
+test("⌘F 顺便说自己记过的里头有几处，点了带着这个词打开笔记；一处没有就不写", async () => {
+  const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div></body></html>" });
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { act } = React;
+  const { ReaderFinder } = await import("../../../packages/reader/src/components/react-pdf/ReaderFinder.tsx");
+  const { ReaderProvider } = await import("../../../packages/reader/src/components/react-pdf/reader-context.tsx");
+  const opened = [];
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const draw = (term) => act(async () => root.render(React.createElement(ReaderProvider, { value: { regions: [region("p001-b0001", 1, "barrier", "势垒")] }, hud: { currentPage: 1 } },
+    React.createElement(ReaderFinder, {
+      tab: "search", onTab: () => {}, onClose: () => {}, onJump: () => {}, query: term, onQuery: () => {}, term,
+      notes: { count: (word) => (word === "势垒" ? 2 : 0), open: (word) => opened.push(word) },
+    }))));
+  const line = () => dom.window.document.querySelector(".reader-finder-notes");
+  await draw("势垒");
+  await waitFor(line, "笔记里有几处");
+  assert.equal(line().textContent, "笔记里有 2 处");
+  await act(async () => { line().click(); });
+  assert.deepEqual(opened, ["势垒"]);
+  await draw("barrier");
+  assert.equal(line(), null);
+  root.unmount();
+  dom.window.close();
+});
+
 test("窄屏左栏浮在书页上：点卡外、按 Esc 收起；点卡里、点顶栏开关按钮不收", async () => {
   const dom = makeDom("", { html: "<!doctype html><html><body><div id='root'></div><div class='reader-finder-toggles'><button id='toggle'>目录</button></div><div id='page'></div></body></html>" });
   const React = await import("react");

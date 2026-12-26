@@ -361,6 +361,26 @@
   pointer-events: none;
 }
 
+/* 点了「原文」的那几段：原文页上的同一块盖在译文上（src/pdf/SourceBlocks.tsx）。画好才换，底下的中文选不到。 */
+.reader-source-blocks {
+  position: absolute;
+  z-index: 6;
+  inset: 0 auto auto 0;
+}
+
+.reader-source-block {
+  position: absolute;
+  user-select: none;
+}
+
+.reader-source-block .reader-region-canvas {
+  box-shadow: none;
+}
+
+.reader-source-block .reader-region-canvas[data-status="loading"] {
+  visibility: hidden;
+}
+
 /* 改过的块（精修、手改、助手改）：译文栏块左边一条细竖线，不挡字、不接事件；悬停时「改」的提示里写「改过 N 次」。 */
 .reader-revised-markers {
   position: absolute;
@@ -596,6 +616,16 @@
 }
 .reader-react-pdf-page .textLayer mark.reader-xref:hover {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+/* 文献号「[12]」（shared/content/reader-refs.ts）：满页都是，平时什么都不画，鼠标到了才垫一块底。 */
+.reader-react-pdf-page .textLayer mark.reader-ref {
+  padding: 0;
+  background: transparent;
+  color: transparent;
+  cursor: var(--cursor-pointer, pointer);
+}
+.reader-react-pdf-page .textLayer mark.reader-ref:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 /* 学习版里换进来的英文词（study/study-words.ts）：一条淡淡的墨色点线，点了看意思。 */
 .reader-react-pdf-page .textLayer mark.reader-study-word {

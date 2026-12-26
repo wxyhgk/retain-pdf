@@ -2,8 +2,6 @@ import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import type { ReaderHighlight } from "../../contracts/highlights.js";
 import type { ReaderFavorite } from "../state/reader-favorites.js";
 export type ReaderAnnotationKind = "highlight" | "note" | "favorite";
-/** 「写了字的」：写过批注的高亮和笔记（只划了没写的多了，写过字的会被淹没）。 */
-export type ReaderAnnotationFilter = "all" | "written";
 export type ReaderAnnotation = {
     /** 列表里认它的键：种类加库里的编号。 */
     key: string;
@@ -32,14 +30,16 @@ export declare function buildAnnotations({ highlights, notes, favorites }: {
     notes: readonly ReaderNote[];
     favorites?: readonly ReaderFavorite[];
 }): ReaderAnnotation[];
-/** 筛、搜字（书上的字和自己写的都搜，不分大小写；空格隔开的几个词都要有）。 */
-export declare function filterAnnotations(annotations: readonly ReaderAnnotation[], filter: ReaderAnnotationFilter, query?: string): ReaderAnnotation[];
-export declare function groupByPage(annotations: readonly ReaderAnnotation[]): {
+/** 什么时候记的（ISO）。 */
+export declare const annotatedAt: ({ highlight, note, favorite }: ReaderAnnotation) => string;
+/** 搜字（书上的字和自己写的都搜，不分大小写；空格隔开的几个词都要有）。 */
+export declare function filterAnnotations(annotations: readonly ReaderAnnotation[], query?: string): ReaderAnnotation[];
+export declare function groupByPage<Entry extends {
     page: number;
-    items: ReaderAnnotation[];
+}>(entries: readonly Entry[]): {
+    page: number;
+    items: Entry[];
 }[];
 /** 一条的 Markdown：书上的字是引用，自己写的跟在下面。 */
 export declare function annotationText(entry: ReaderAnnotation): string;
-/** 导出、复制全部用的 Markdown：一页一个小标题。 */
-export declare function annotationsMarkdown(annotations: readonly ReaderAnnotation[], title?: string): string;
 //# sourceMappingURL=reader-annotations.d.ts.map

@@ -6,7 +6,7 @@ import { Button } from "@retainpdf/ui";
 export function NotesHead({ onUnpin }: { onUnpin: () => void }): ReactElement {
   return (
     <div className="reader-notes-head">
-      <span>旁注</span>
+      <span>笔记</span>
       <Button className="reader-side-pin" aria-label="取消固定" title="取消固定" aria-pressed onClick={onUnpin}>
         <PinnedIcon {...ITEM_ICON} aria-hidden />
       </Button>

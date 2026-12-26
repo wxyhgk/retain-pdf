@@ -16,6 +16,8 @@ export declare function namesRoom(blank: number, written: boolean): number;
 export declare function marginSpace(blank: number, side?: "left" | "right", names?: boolean): MarginSpace;
 /** 量这一页外面空着多宽。双页时左边那页写在左边，右边那页写在右边，和书一样都在外侧。 */
 export declare function measureMargin(slot: Element | null | undefined, names?: boolean): MarginSpace;
+/** 眼前的书页旁边已经写着字的那几条（宽到写得开的才算）：尺子的卡片里不再写一遍。 */
+export declare function writtenInView(shell: HTMLElement): ReadonlySet<string>;
 export type MarginBox = {
     key: string; /** 想放的高度（像素）。 */
     at: number;

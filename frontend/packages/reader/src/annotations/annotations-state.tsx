@@ -1,4 +1,4 @@
-// 批注的状态（2026-12-24）：高亮、笔记、收藏各有一份，几个扩展都要用（书页上的黄色和浮条、提问的「存成笔记」、批注面板），
+// 批注的状态（2026-12-24）：高亮、笔记、收藏各有一份，几个扩展都要用（书页上的黄色和浮条、提问的「存成笔记」、笔记面板），
 // 所以只在这里开一次，经 context 给它们；各开各的会得到几份不同步的。
 //
 // 放在扩展的外面、阅读页接口（useReaderApi）的里面，见 ReaderAnnotationsRoot。
@@ -14,8 +14,11 @@ import { inPlace, measureMargin } from "../margin/margin-place.js";
 import { pageSelector } from "../pdf/reader-dom-contract.js";
 import { useReaderFavorites } from "../hooks/use-reader-favorites.js";
 import { useReaderHighlights, type ReaderHighlights } from "../hooks/use-reader-highlights.js";
+import type { ReaderCopy } from "../shared/state/reader-copies.js";
+import type { RulerFilter } from "../shared/content/reader-ruler.js";
 import { annotatesHighlight, buildAnnotations, noteAnchorOfHighlight, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import { useAnnotationSaver, type AnnotationSaver } from "./use-annotation-saver.js";
+import { useReaderCopies } from "./use-copies.js";
 import { useAnnotationUndo, type RemovedAnnotations } from "./use-annotation-undo.js";
 
 export const ANNOTATIONS_PANEL_ID = "annotations";
@@ -24,6 +27,10 @@ export type AnnotationFocus = { key: string; from: "list" | "page"; serial: numb
 
 /** 几个扩展互相借的：回到对话、看出处是提问那边给的（没有端口就没有），quiz 是考考我给的——对着这一处能出题就返回开始的函数。 */
 export type AnnotationBridge = { backToConversation?: (note: ReaderNote) => void; openCitation?: ((ref: string) => void) | null; quiz?: (anchor: ReaderAskAnchor) => (() => void) | null };
+
+/** 笔记单子里正在找什么；找着时尺子上只剩找到的那几处。关面板、换书就清掉。 */
+export type NotesFind = { query: string; filter: RulerFilter };
+const FIND_ALL: NotesFind = { query: "", filter: "all" };
 
 export type ReaderAnnotationsState = {
   /** 能不能划高亮、能不能写字（宿主给没给端口、这本书在不在书库）。 */
@@ -35,6 +42,10 @@ export type ReaderAnnotationsState = {
   annotations: readonly ReaderAnnotation[];
   focus: AnnotationFocus | null;
   point: (key: string, from: AnnotationFocus["from"]) => void;
+  find: NotesFind;
+  setFind: Dispatch<SetStateAction<NotesFind>>;
+  /** 最近从这本书上复制的几段（只在本机）。 */
+  copies: readonly ReaderCopy[];
   /** 面板里正在写的那一条。 */
   editing: string | null;
   setEditing: Dispatch<SetStateAction<string | null>>;
@@ -86,6 +97,10 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
     [highlights.highlights, stored.notes, favorites],
   );
 
+  const copies = useReaderCopies(resetKey);
+  const [find, setFind] = useState(FIND_ALL);
+  const listOpen = activePanel === ANNOTATIONS_PANEL_ID;
+  useEffect(() => { if (!listOpen) setFind(FIND_ALL); }, [listOpen, resetKey]);
   const serial = useRef(0);
   const bridge = useRef<AnnotationBridge>({});
   const [focus, setFocus] = useState<AnnotationFocus | null>(null);
@@ -131,10 +146,10 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
     setEditing(key);
     // 「书本」盖着平铺的书页时页边看不见，写在面板里。
     const flat = shellEl?.closest(".reader-stage")?.querySelector(":scope > .reader-book") ? null : shellEl;
-    if (activePanel !== ANNOTATIONS_PANEL_ID && flat && inPlace(measureMargin(flat.querySelector(pageSelector(highlight.page, highlight.pane))).room)) return;
+    if (!listOpen && flat && inPlace(measureMargin(flat.querySelector(pageSelector(highlight.page, highlight.pane))).room)) return;
     point(key, "page");
     openPanel(ANNOTATIONS_PANEL_ID);
-  }, [openPanel, point, activePanel, shellEl, closeNote]);
+  }, [openPanel, point, listOpen, shellEl, closeNote]);
 
   const canWrite = Boolean(ports.notes && documentId);
   const { create, updateBody, setImportant: markNote, remove: dropNote } = stored;
@@ -209,8 +224,8 @@ export function ReaderAnnotationsProvider({ children }: { children: ReactNode })
 
   const canHighlight = Boolean(ports.highlights && documentId);
   const value = useMemo<ReaderAnnotationsState>(
-    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, setEditing, annotate, saver, setImportant, remove, removed, undo, offerUndo, top, margin, problem, bridge }),
-    [canHighlight, canWrite, highlights, notes, annotations, focus, point, editing, annotate, saver, setImportant, remove, removed, undo, offerUndo, top, margin, problem],
+    () => ({ canHighlight, canWrite, highlights, notes, annotations, focus, point, find, setFind, copies, editing, setEditing, annotate, saver, setImportant, remove, removed, undo, offerUndo, top, margin, problem, bridge }),
+    [canHighlight, canWrite, highlights, notes, annotations, focus, point, find, copies, editing, annotate, saver, setImportant, remove, removed, undo, offerUndo, top, margin, problem],
   );
   return <AnnotationsContext.Provider value={value}>{children}</AnnotationsContext.Provider>;
 }

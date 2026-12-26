@@ -8,6 +8,7 @@ import { readerHtmlPageExtension } from "./builtin/html-page.js";
 import { readerInkExtension } from "./builtin/ink.js";
 import { readerMarkdownExtension } from "./builtin/markdown.js";
 import { readerQuizExtension } from "./builtin/quiz.js";
+import { readerRefsExtension } from "./builtin/refs.js";
 import { readerRulerExtension } from "./builtin/ruler.js";
 import { readerStudyExtension } from "./builtin/study.js";
 import { readerWhiteboardExtension } from "./builtin/whiteboard.js";
@@ -15,4 +16,4 @@ import { readerXrefsExtension } from "./builtin/xrefs.js";
 import { readerTranslationTraceExtension } from "../trace/TranslationTraceExtension.js";
 import type { ReaderExtension } from "./types.js";
 
-export const BUILTIN_READER_EXTENSIONS: readonly ReaderExtension[] = [readerInkExtension, readerMarkdownExtension, readerAnnotationsExtension, readerCompareExtension, readerXrefsExtension, readerStudyExtension, readerHighlightsExtension, readerAskExtension, readerQuizExtension, readerWhiteboardExtension, readerTranslationTraceExtension, readerHtmlPageExtension, readerRulerExtension];
+export const BUILTIN_READER_EXTENSIONS: readonly ReaderExtension[] = [readerInkExtension, readerMarkdownExtension, readerAnnotationsExtension, readerCompareExtension, readerXrefsExtension, readerRefsExtension, readerStudyExtension, readerHighlightsExtension, readerAskExtension, readerQuizExtension, readerWhiteboardExtension, readerTranslationTraceExtension, readerHtmlPageExtension, readerRulerExtension];

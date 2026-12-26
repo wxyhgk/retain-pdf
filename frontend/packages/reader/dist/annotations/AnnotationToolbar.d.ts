@@ -1,17 +1,21 @@
 import type { ReactElement } from "react";
-import type { ReaderAnnotationFilter } from "../shared/content/reader-annotations.js";
-/** 超过这么多条才出搜索和筛选。 */
-export declare const SEARCH_FROM = 10;
-export declare function AnnotationToolbar({ total, titled, query, onQuery, filter, onFilter, copied, onCopy, onDownload }: {
+import type { RulerFilter } from "../shared/content/reader-ruler.js";
+export declare const FILTER_NAMES: Record<RulerFilter, string>;
+export declare function AnnotationToolbar({ total, empty, filters, query, onQuery, filter, onFilter, copied, onCopy, onDownload, pinned, onPin }: {
     total: number;
-    /** 上面还有复习：这一行写明「批注」。 */
-    titled?: boolean;
+    /** 眼前一条都没有：没东西可复制、下载。 */
+    empty: boolean;
+    /** 有哪几种可挑；只有一种就不列。 */
+    filters: readonly RulerFilter[];
     query: string;
     onQuery: (query: string) => void;
-    filter: ReaderAnnotationFilter;
-    onFilter: (filter: ReaderAnnotationFilter) => void;
+    filter: RulerFilter;
+    onFilter: (filter: RulerFilter) => void;
     copied: boolean;
     onCopy: () => void;
     onDownload: () => void;
+    /** 笔记固定在书页右边没有；onPin 固定上或取消，窗口放不下时不给。 */
+    pinned?: boolean;
+    onPin?: () => void;
 }): ReactElement;
 //# sourceMappingURL=AnnotationToolbar.d.ts.map

@@ -1,4 +1,4 @@
-// 复习：批注面板最上面那一块。今天该看的、以后的（写几天后）、正读这一节的习题。没有题、也没有习题时什么都不画。
+// 复习：笔记面板最上面那一块。今天该看的、以后的（写几天后）、正读这一节的习题。没有题、也没有习题时什么都不画。
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { exerciseQuestion, exercisesNear, findExercises, type Question } from "@retainpdf/quiz";
 import { dueLabel, reviewPlan, type ReviewItem } from "@retainpdf/quiz/schedule";
