@@ -52,6 +52,17 @@ export function measureMargin(slot: Element | null | undefined, names = false): 
   return left ? marginSpace(page.left - area.left, "left") : marginSpace(area.right - page.right, "right", names);
 }
 
+/** 眼前的书页旁边已经写着字的那几条（宽到写得开的才算）：尺子的卡片里不再写一遍。 */
+export function writtenInView(shell: HTMLElement): ReadonlySet<string> {
+  const view = shell.getBoundingClientRect();
+  const keys = new Set<string>();
+  for (const item of shell.querySelectorAll<HTMLElement>('.reader-margin[data-room="wide"] [data-margin-key]')) {
+    const { top, bottom } = item.getBoundingClientRect();
+    if (bottom > view.top && top < view.bottom) keys.add(item.dataset.marginKey!);
+  }
+  return keys;
+}
+
 export type MarginBox = { key: string; /** 想放的高度（像素）。 */ at: number; height: number };
 
 /** 从上往下错开，不叠在一起；开着的那条不动，挤到它的让开：上面的往上、下面的往下。返回每条的 top。 */

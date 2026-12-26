@@ -76,7 +76,7 @@ export function useReaderNotes({ port, documentId, resetKey }: { port: ReaderNot
     return note;
   }, [port, documentId]);
 
-  /** 改正文，不动开着哪张卡片（批注面板里就地改）。 */
+  /** 改正文，不动开着哪张卡片（笔记面板里就地改）。 */
   const updateBody = useCallback(async (noteId: string, body: string) => {
     if (!port) return null;
     setError("");

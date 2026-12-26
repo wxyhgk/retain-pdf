@@ -7,6 +7,7 @@ members = [
     "retainpdf-ask-agent",
     "retainpdf-backend-workspace",
     "retainpdf-base",
+    "retainpdf-layout-agent",
     "retainpdf-math",
     "retainpdf-pipeline",
     "retainpdf-table-agent",
@@ -490,6 +491,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "retainpdf-ask-agent" },
     { name = "retainpdf-base" },
+    { name = "retainpdf-layout-agent", extra = ["engine"] },
     { name = "retainpdf-math" },
     { name = "retainpdf-pipeline", extra = ["reader-fonts", "scan-ocr"] },
     { name = "retainpdf-table-agent" },
@@ -503,6 +505,7 @@ dependencies = [
 test = [
     { name = "retainpdf-ask-agent", extra = ["test"] },
     { name = "retainpdf-base", extra = ["test"] },
+    { name = "retainpdf-layout-agent", extra = ["test"] },
     { name = "retainpdf-math", extra = ["test"] },
     { name = "retainpdf-pipeline", extra = ["test"] },
     { name = "retainpdf-table-agent", extra = ["test"] },
@@ -518,6 +521,8 @@ requires-dist = [
     { name = "retainpdf-ask-agent", extras = ["test"], marker = "extra == 'test'", editable = "ask-agent" },
     { name = "retainpdf-base", editable = "base" },
     { name = "retainpdf-base", extras = ["test"], marker = "extra == 'test'", editable = "base" },
+    { name = "retainpdf-layout-agent", extras = ["engine"], editable = "layout-agent" },
+    { name = "retainpdf-layout-agent", extras = ["test"], marker = "extra == 'test'", editable = "layout-agent" },
     { name = "retainpdf-math", editable = "math" },
     { name = "retainpdf-math", extras = ["test"], marker = "extra == 'test'", editable = "math" },
     { name = "retainpdf-pipeline", extras = ["scan-ocr", "reader-fonts"], editable = "pipeline" },
@@ -548,6 +553,28 @@ test = [
 [package.metadata]
 requires-dist = [{ name = "pytest", marker = "extra == 'test'", specifier = "==9.0.3" }]
 provides-extras = ["test"]
+
+[[package]]
+name = "retainpdf-layout-agent"
+version = "4.2.6"
+source = { editable = "layout-agent" }
+
+[package.optional-dependencies]
+engine = [
+    { name = "pymupdf" },
+    { name = "retainpdf-ask-agent", extra = ["engine"] },
+]
+test = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pymupdf", marker = "extra == 'engine'", specifier = "==1.26.5" },
+    { name = "pytest", marker = "extra == 'test'", specifier = "==9.0.3" },
+    { name = "retainpdf-ask-agent", extras = ["engine"], marker = "extra == 'engine'", editable = "ask-agent" },
+]
+provides-extras = ["engine", "test"]
 
 [[package]]
 name = "retainpdf-math"

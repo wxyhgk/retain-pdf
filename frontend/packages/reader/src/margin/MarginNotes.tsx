@@ -6,8 +6,9 @@ import { flushSync } from "react-dom";
 import { Button } from "@retainpdf/ui";
 
 import type { ReaderContributions, ReaderPageLayer } from "../extensions/registry.js";
-import type { ReaderMarginEntry, ReaderPageLayerProps } from "../extensions/types.js";
+import type { ReaderMarginEntry } from "../extensions/types.js";
 import { READER_PDF_PANE_CLASS } from "../pdf/reader-dom-contract.js";
+import { isKept, marginEntries, marginOnPage } from "./margin-order.js";
 import { inPlace, keepOnPage, marginSpace, measureMargin, placeAroundSplit, placeMargin, wirePath, type MarginSpace } from "./margin-place.js";
 import { PageSplit, SPLIT_MS, type SplitGap } from "./PageSplit.js";
 
@@ -75,11 +76,6 @@ function useHeadHeights(host: RefObject<HTMLElement | null>, on: boolean): Reado
   return heights;
 }
 
-/** 这一页的旁注，按高低排；对照时只写在它自己那一栏旁边，只看一栏时两栏的都写。 */
-export function marginOnPage(entries: readonly ReaderMarginEntry[], page: number, pane: ReaderPageLayerProps["pane"], single: boolean): ReaderMarginEntry[] {
-  return entries.filter((entry) => entry.page === page && (single || entry.pane === pane)).sort((a, b) => a.y - b.y);
-}
-
 /** 合上时缝还要收一会儿：这一会儿照旧画着刚才那条。换开另一条不等。 */
 function useLingering(open: ReaderMarginEntry | null): ReaderMarginEntry | null {
   const last = useRef<ReaderMarginEntry | null>(null);
@@ -121,15 +117,18 @@ function useLineTap(host: RefObject<HTMLElement | null>, on: boolean, entries: r
   }, [host, on]);
 }
 
-export function MarginNotes({ entries, height, width, names = false }: {
+export function MarginNotes({ entries, height, width, names = false, onListed }: {
   entries: readonly ReaderMarginEntry[];
   width: number;
   height: number;
   /** 右边尺子旁边写着重点的名字：让出一条。 */
   names?: boolean;
+  /** 笔记单子开着：字都在单子里，页边只留号码，点号码在单子里指给你看。 */
+  onListed?: (key: string) => void;
 }): ReactElement {
   const host = useRef<HTMLDivElement | null>(null);
   const { room, side, width: wide } = useMarginSpace(host, width, names);
+  const numbers = new Map(entries.filter(isKept).map(({ key }, index) => [key, index + 1]));
   const open = entries.find((entry) => entry.open) ?? null;
   const spread = room === "wide" ? open?.key ?? null : null;
   const [body, tall] = useHeight(spread);
@@ -163,27 +162,29 @@ export function MarginNotes({ entries, height, width, names = false }: {
     >
       {room === "wide" ? (
         <svg className="reader-margin-wires" aria-hidden>
-          {entries.map(({ key, y }, index) => (
-            <path key={key} data-open={key === spread ? "true" : undefined} data-over={key === over ? "true" : undefined} d={wirePath(y * height + ROW / 2 - ABOVE, (tops.get(key) ?? 0) + ROW / 2, { ...WIRE, end: WIRE.end - (index > 8 ? 7 : 0) })} />
+          {entries.map(({ key, y }) => (
+            <path key={key} data-open={key === spread ? "true" : undefined} data-over={key === over ? "true" : undefined} d={wirePath(y * height + ROW / 2 - ABOVE, (tops.get(key) ?? 0) + ROW / 2, { ...WIRE, end: WIRE.end - ((numbers.get(key) ?? 0) > 9 ? 7 : 0) })} />
           ))}
         </svg>
       ) : null}
-      {entries.map((entry, index) => {
+      {entries.map((entry) => {
         const { key, kind, title, meta, label, away, toggle } = entry;
-        const expanded = entry.open && (inPlace(room) || !away);
+        // 单子里有的不在这里再写一遍，只留号码；刚起头的、正在问的、临时写出来的文献照旧写在页边。
+        const listed = Boolean(onListed) && room !== "split" && isKept(entry) && !entry.fresh && !entry.stays;
+        const expanded = entry.open && !listed && (inPlace(room) || !away);
         return (
           <div key={key} className="reader-margin-item" data-margin-key={key} data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }} onPointerEnter={() => setOver(key)} onPointerLeave={() => setOver(null)}>
-            <Button
+            {isKept(entry) ? <Button
               className="reader-margin-head"
               aria-expanded={expanded}
               aria-label={label}
               title={room === "wide" ? undefined : label}
               onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => (!inPlace(room) && away ? away() : toggle(!expanded))}
+              onClick={() => (listed ? onListed!(key) : !inPlace(room) && away ? away() : toggle(!expanded))}
             >
-              <span className="reader-margin-number">{index + 1}</span>
-              {room === "wide" && !expanded ? <span className="reader-margin-line">{title}{meta ? <span className="reader-margin-meta">{meta}</span> : null}</span> : null}
-            </Button>
+              <span className="reader-margin-number">{numbers.get(key)}</span>
+              {room === "wide" && !expanded && !listed ? <span className="reader-margin-line">{title}{meta ? <span className="reader-margin-meta">{meta}</span> : null}</span> : null}
+            </Button> : null}
             {expanded && !split ? (
               <div
                 ref={room === "wide" ? body : undefined}
@@ -222,15 +223,16 @@ export function MarginNotes({ entries, height, width, names = false }: {
 
 /** 几个扩展给的旁注合成一层；谁都没给就没有这一层。pinned：钉在右边，对照时两栏的都写在译文那一栏外面。 */
 export function marginLayer(contributions: ReaderContributions, single: boolean, pinned = false): ReaderPageLayer[] {
-  const all = contributions.flatMap(({ contribution }) => contribution.margin ?? []);
+  const all = marginEntries(contributions);
   if (!all.length) return [];
+  const onListed = contributions.find(({ contribution }) => contribution.noteList?.open)?.contribution.noteList?.point;
   const names = !pinned && contributions.some(({ contribution }) => contribution.rulerNames);
   return [{
     id: "margin",
     render: ({ page, pane, width, height }) => {
       if (pinned && !single && pane === "source") return null;
       const here = marginOnPage(all, page, pane, single || pinned);
-      return here.length ? <MarginNotes entries={here} width={width} height={height} names={names} /> : null;
+      return here.length ? <MarginNotes entries={here} width={width} height={height} names={names} onListed={onListed} /> : null;
     },
   }];
 }

@@ -36,6 +36,8 @@ export declare function plainSnippet(markdown: string, limit?: number): string;
  * seq 正好是压缩点的那条后面画分隔线。
  */
 export declare function recordsToMessages(records: readonly AskConversationMessageRecord[], compactions?: readonly Pick<AskCompactionPointView, "covers_to_seq">[], currentDocumentId?: string): AskMessage[];
+/** 又读回来一页，并进手上的：同一条用新读的；这一页范围里没读回来的（删了）去掉；和手上的接不上就只留新读的。 */
+export declare function mergeRecords(current: readonly AskConversationMessageRecord[], page: readonly AskConversationMessageRecord[]): AskConversationMessageRecord[];
 /** 答完的一轮 → 追加消息的请求。clientId 是这一轮的幂等号前缀（网络重试不会追加两次）；editedFrom 是改的那条问（库里的编号）。 */
 export declare function turnToAppend(turn: AskTurnRecord, documentId: string, clientId: string, editedFrom?: string | null): AskConversationMessageInput[];
 /**

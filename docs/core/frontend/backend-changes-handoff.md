@@ -136,6 +136,10 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 - 契约里没写 `client_name`（单加会让 `generate-client.mjs --check` 红）：前端接时起名，和生成的请求函数同一次合并进来。登记表里的 `by(none)` 也一起改成 `by(web)`。
 - 演示模式的假 agent 照旧在前端，要么也按快照加事件写一份，要么留着旧端口。
 
+**2026-12-26 前端接上了**（`feat/ask-live-window`，[方案](../../ops/planning/reader-ask/20261226-提问窗接后端托管的会话.md)）：契约里起了 10 个 `client_name`。
+网页用着的 8 个：打开、快照、事件流、提问、停止、`resume`、答请求、改设置——登记表里这 8 个该改成 `by(web)`（后端改）；列会话、撤回排队、关会话还没用（排队下一批用）。
+「考考我」、白板和演示模式照旧走 WebSocket 桥，`packages/ask/src/acp/` 先不删。
+
 ---
 ## 数据库坏了也能恢复备份（fix/restore-corrupt-db）
 

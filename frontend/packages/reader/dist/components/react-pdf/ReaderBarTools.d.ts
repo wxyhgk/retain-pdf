@@ -2,10 +2,11 @@ import { type ReactElement } from "react";
 import type { ReaderExtension } from "../../extensions/types.js";
 import type { ReaderAssistantPanel } from "./reader-assistant-types.js";
 export type ReaderBarPlace = "side" | "bottom" | "compare";
-/** 工具分两处画：留在栏上的（"bar"：底栏的画笔、右上角的提问），别的进「更多」（"more"，一行一个、写名字）。
+/** 工具分两处画：留在栏上的（"bar"：底栏的画笔、右上角的提问和笔记），别的进「更多」（"more"，一行一个、写名字）。
+ * "list"：全在一张单子里（右上角收成小把手时）。
  * 底栏放不下时（ReaderZoomHud）、右上角（ReaderCornerMenu）用。null：都在栏上。 */
 export declare const ReaderBarPart: import("react").Context<{
-    part: "bar" | "more";
+    part: "bar" | "more" | "list";
     close?: () => void;
 }>;
 export declare function ReaderBarTools({ place, active, extensions: registered, without, only, off, }: {

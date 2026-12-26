@@ -76,6 +76,14 @@ test("思考用时存进问答记录，重新打开放回思考那一段（标�
   assert.deepEqual(assistant.content[0].timing, { startedAt: 0, completedAt: 800 });
 });
 
+test("思考用时：不到半秒的不写（Codex 想完才一次送来，前后只差几十毫秒），再长的照写", async () => {
+  const { createElement: h } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ReasoningRoot, ReasoningTrigger } = await import("../../../packages/ask/src/ui/elements/reasoning.tsx");
+  const label = (duration) => new JSDOM(renderToStaticMarkup(h(ReasoningRoot, null, h(ReasoningTrigger, { duration })))).window.document.querySelector('[data-slot="reasoning-trigger-label"]').textContent;
+  assert.deepEqual([undefined, 0.033, 0.8, 12.4].map(label), ["思考", "思考", "思考 · 0.8s", "思考 · 12s"]);
+});
+
 test("名字短写：「RetainPDF 自带模型」→「自带模型」，别的不动", () => {
   assert.equal(shortAgentName("RetainPDF 自带模型"), "自带模型");
   assert.equal(shortAgentName("Claude Code"), "Claude Code");

@@ -1,9 +1,7 @@
 // 从 frontend/web 迁入的 React-pdf 视图真值，现为 @retainpdf/reader 主入口。
 // 2026-11-27 拆开：这里只把各块接起来（谁和谁共享什么状态、context、渲染顺序）；各块的状态和 effect 在 ./app/ 下，
 // 可见台面的纯函数在 app/pane-composition.ts（这里照旧导出，老的引用不用改）。
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
-import { loadLayoutBackground } from "./pdf/layout-background.js";
-import type { RegionPdfDocument } from "./pdf/RegionCanvas.js";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useReaderReactController } from "./hooks/use-reader-react-controller.js";
 import { useReaderKeyboard } from "./hooks/use-reader-keyboard.js";
 import {
@@ -41,7 +39,7 @@ import { ReaderFinderArea } from "./app/ReaderFinderArea.js";
 import { ReaderOverlays } from "./app/ReaderOverlays.js";
 import { useLiveTranslationControls, useLiveTranslationOverlay } from "./app/use-live-translation-overlay.js";
 import { BUILTIN_READER_EXTENSIONS } from "./extensions/builtin.js";
-import { ReaderAnnotationsRoot } from "./annotations/annotations-state.js";
+import { ANNOTATIONS_PANEL_ID, ReaderAnnotationsRoot } from "./annotations/annotations-state.js";
 import { collectMenuItems, ReaderExtensionsProvider } from "./extensions/registry.js";
 import type { ReaderMenuItem } from "./extensions/types.js";
 import { useReaderContributionTable, useReaderExtensionHost, useRightDockSlot } from "./app/use-reader-extension-host.js";
@@ -59,6 +57,7 @@ import { ReaderBookView } from "./book/ReaderBookView.js";
 import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
 import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
 import { useSidePins } from "./hooks/use-side-pins.js";
+import { marginWritten } from "./margin/margin-order.js";
 import { NotesHead } from "./margin/NotesHead.js";
 import { usePageFrame } from "./app/use-page-frame.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
@@ -77,7 +76,9 @@ const BOOK_OFF = { crop: "截图：书本里还不能用" };
 
 export function ReaderAppReactPdf() {
   const pins = useSidePins();
-  const c = useReaderReactController(pins.notes);
+  // 笔记单子开着时，钉在书页旁边的笔记先让开（字都在单子里），收起来就回去。
+  const [listOpen, setListOpen] = useState(false);
+  const c = useReaderReactController(pins.notes && !listOpen);
   const { boot, panes, session } = c;
   // 足迹（2026-11-30）：用户点的跳转跳之前记下读到的地方，Alt+← 回去、左栏「去过」；按住能跳的地方看一眼，松手回来（app/use-hold-peek）。
   const journal = useJumpJournal({ shellEl: c.shell.shellEl, pane: c.panes.primaryPane, resetKey: c.viewStateKey });
@@ -103,6 +104,8 @@ export function ReaderAppReactPdf() {
   const assistantPanel = assistant.panel;
   const setAssistantPanel = assistant.setPanel;
 
+  useLayoutEffect(() => setListOpen(assistantPanel === ANNOTATIONS_PANEL_ID), [assistantPanel]);
+
   const assistantOpen = assistantPanel !== null;
   // 扩展登记的表（extensions/）。右边停着东西（面板，或扩展贴右边的浮层）时，中间工作区的横排里多一栏，书页区（.reader-stage）自然变窄；
   // 右边只停一个，后来的留下（useRightDockSlot）。剩下的书页区放不下两栏时对照收成单栏原文。
@@ -120,7 +123,7 @@ export function ReaderAppReactPdf() {
   // 2026-12-26 起记在本机，下次打开还在（hooks/use-side-pins）。
   const { pinned: tocPinned, set: setTocPinned } = pins.tocAt(finderState.pinned);
   const tocDocked = tocPinned && finderState.pinned;
-  // 旁注钉在右边（右缘尺子卡片上的图钉）：不另占一栏，书页区里给它留一条，写在书页外面，和书页一起滚。
+  // 笔记钉在右边（笔记面板上的图钉）：不另占一栏，书页区里给它留一条，写在书页外面，和书页一起滚。
   const { notesRoom } = c.shell;
   const closeAssistant = useCallback(() => {
     setAssistantPanel(null);
@@ -168,13 +171,13 @@ export function ReaderAppReactPdf() {
   // 书页外壳 Context 里的跳到某一块（改译文时 Alt+↑/↓ 挪到上一段、下一段）：不是用户点的跳转，不记足迹。
   const jumpToBlock = useCallback((itemId: string) => c.jumpToAnchor({ block_id: itemId }), [c.jumpToAnchor]);
   const issueJump = useCallback((itemId: string) => jumpToBlockFrom(itemId, undefined, "待改"), [jumpToBlockFrom]);
-  // 待处理（没翻成、内容问题、版面放不下）：顶栏左栏开关的角标和左栏「待处理」页签用同一份；N / Shift+N 在里面监听。
+  // 待处理（没翻成、内容问题、版面放不下）：右上角「⋯」里的「译文待改」和左栏「待改」页签用同一份；N / Shift+N 在里面监听。
   const issueNav = useReaderIssueNav(c.sourceOnly ? "" : session.jobId, c.currentPage, issueJump);
   // 右边停靠栏里放面板的元素（扩展从 api.panelHost 拿，用 createPortal 画进去）。
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const jumpToBlockIn = jumpToBlockFrom;
   // PDF 自带的书签、各栏读好的 PDF 和放大查看（app/use-reader-pdf-assets）。
-  const { bookmarks, onPdfOutline, onPdfDocument, zoomItem, setZoomItem, zoomBlock, closeZoom, zoomDocuments } = useReaderPdfAssets(c);
+  const { bookmarks, onPdfOutline, onPdfDocument, zoomItem, setZoomItem, zoomBlock, closeZoom, zoomDocuments, loadTranslatedPdf, loadSourcePdf } = useReaderPdfAssets(c);
   // 改译文（app/use-reader-block-editing）。
   const { blockEdit, editBlock, revisedBlocks } = useReaderBlockEditing(c, visiblePdfMode, regionHover);
   // 右键书页的菜单：开在哪、第几页（菜单项和下面那几块是扩展登记的）。
@@ -185,21 +188,6 @@ export function ReaderAppReactPdf() {
   // 译文栏用 HTML 画（原文 PDF + 排版引擎的版面，hooks/reader-session/translated-layout.ts）；用户可以在 HTML 页菜单里退回译文 PDF。
   const [translatedUsePdf, setTranslatedUsePdf] = useState(false);
   const translatedLayout = translatedUsePdf ? null : session.translatedLayout;
-  // 译文 PDF 现下一份（截图带进提问要译文的图时；HTML 画的译文栏没下载它）：同一个地址只下一次。
-  const translatedPdfUrl = c.sessionFiles.translatedUrl;
-  const translatedPdfLoad = useRef<{ url: string; promise: Promise<RegionPdfDocument | null> } | null>(null);
-  const loadTranslatedPdf = useCallback(() => {
-    if (!translatedPdfUrl) return Promise.resolve(null);
-    if (translatedPdfLoad.current?.url !== translatedPdfUrl) {
-      const promise = loadLayoutBackground(translatedPdfUrl).catch((error) => {
-        console.warn("[reader] 译文 PDF 没读到：", error);
-        translatedPdfLoad.current = null;
-        return null;
-      });
-      translatedPdfLoad.current = { url: translatedPdfUrl, promise };
-    }
-    return translatedPdfLoad.current.promise;
-  }, [translatedPdfUrl]);
   // 「书本」：盖在书页区上的一本书（book/）；「双页」（S）关着一次看一页，开着摊开两页。
   const book = useReaderBook({
     documentId: session.documentId,
@@ -250,7 +238,8 @@ export function ReaderAppReactPdf() {
     translatedPane,
     panelHost,
     goToPage: goToPageFrom,
-    setNotesPinned: pins.setNotes,
+    notesPin: { kept: pins.notes, set: pins.setNotes, hidden: listOpen ? panelWidth : 0 },
+    journal,
   });
   const pointerTaken = Boolean(pointerTakenId);
   // 右键那一下各扩展给的菜单项（右键时算好，菜单开着时不再变）。
@@ -287,6 +276,7 @@ export function ReaderAppReactPdf() {
     editBlock: blockEdit.available ? editBlock : undefined,
     blockEdit,
     editShowsSource: visiblePdfMode !== "compare",
+    loadSourcePdf: c.sessionFiles.sourceUrl ? loadSourcePdf : undefined,
     findTerm: finder === "search" ? findTerm : "",
     compareVersion,
     translatedLayout,
@@ -321,6 +311,7 @@ export function ReaderAppReactPdf() {
     blockEdit,
     editBlock,
     visiblePdfMode,
+    loadSourcePdf,
     finder,
     findTerm,
     compareVersion,
@@ -356,7 +347,7 @@ export function ReaderAppReactPdf() {
   // 书页排多大、放哪儿：默认的字大一些，页边写着东西就往左靠，钉在两边的不让书页跟着变小（app/use-page-frame）。
   const frame = usePageFrame(c, {
     comparing: visiblePdfMode === "compare", tocDocked, sideDocked, panelWidth,
-    written: contributions.some(({ contribution }) => Boolean(contribution.margin?.length)),
+    written: !listOpen && marginWritten(contributions),
   });
 
   // 换到学习版、换回来：停在现在读的页。
@@ -400,7 +391,7 @@ export function ReaderAppReactPdf() {
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
             <div className="reader-stage" style={frame.style}>
               {/* 顶栏悬浮在书页区上（2026-11-28 用户：「顶部栏改成悬浮状态而不是占一栏」）：左上返回一颗、正中页签一颗。
-                  目录在书页区左缘，提问、批注、Markdown、下载在右上角，全书的尺子在右缘（扩展 ruler 画进来），搜索、书签在底栏左边。 */}
+                  目录在书页区左缘，提问、笔记、Markdown、下载在右上角，全书的尺子在右缘（扩展 ruler 画进来），搜索、书签在底栏左边。 */}
               <ReaderWorkspaceTabs
                 mode={visiblePdfMode}
                 documentReady={Boolean(session.jobId)}
@@ -427,8 +418,8 @@ export function ReaderAppReactPdf() {
               {/* 目录：书页区左缘一排短横线，鼠标移上去出目录卡；固定成一栏时画在上面工作区最左边。 */}
               {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
               {frame.notesHead && !book.on ? <NotesHead onUnpin={() => pins.setNotes(false)} /> : null}
-              {/* 右上角：提问，「⋯」里是批注、Markdown、白板、下载（2026-12-26；以前是右缘一条竖着的图标）。 */}
-              <ReaderCornerMenu active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
+              {/* 右上角：提问、笔记，「⋯」里是 Markdown、白板、待改的译文、下载（2026-12-26；以前是右缘一条竖着的图标）。 */}
+              <ReaderCornerMenu active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} issues={{ count: issueNav.issues.length, open: () => finderState.setFinder("issues") }} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
               <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
               <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}
@@ -440,7 +431,7 @@ export function ReaderAppReactPdf() {
                 mode={visiblePdfMode}
                 modeControls={null}
                 bookmarkScope={c.viewStateKey}
-                startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} issueCount={issueNav.issues.length} />}
+                startSlot={<ReaderFinderToggles open={finder} onToggle={finderState.toggleSidebar} />}
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
                 askSlot={<ReaderBarTools place="side" only={BAR_ASK} />}
                 toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}

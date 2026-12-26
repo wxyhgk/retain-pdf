@@ -1,5 +1,5 @@
 // 自己写的，写在页边（margin/）：高亮上的批注、右键记的一笔、从回答存的，点字就地改，点到别处就存。
-// 怎么存、没存成留着，和批注面板是同一套（use-annotation-saver），两边不会同时开着编辑框。
+// 怎么存、没存成留着，和笔记面板是同一套（use-annotation-saver），两边不会同时开着编辑框。
 import { useMemo, useRef, useState, type ReactElement } from "react";
 import { Button, Textarea } from "@retainpdf/ui";
 
@@ -146,7 +146,7 @@ export function useAnnotationMargin(): readonly ReaderMarginEntry[] {
     if (draft) {
       list.push({
         key: `note:${DRAFT_NOTE_ID}`, kind: "note", page: draft.page, pane: draft.pane, y: draft.point?.y ?? 0.04,
-        title: "正在记", label: "正在记的这一笔",
+        title: "正在记", label: "正在记的这一笔", fresh: true,
         open: open?.id === DRAFT_NOTE_ID,
         toggle: (next) => { if (!next) close(); },
         body: (floating) => (floating ? <NoteCard note={null} anchor={draft} editing notes={notes} /> : <MarginDraft notes={notes} />),

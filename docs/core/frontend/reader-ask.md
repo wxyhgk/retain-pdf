@@ -193,3 +193,17 @@ RetainPDF 的自带类 agent 由网页端口合成「模型」一项（设置里
 对话还是一本书一条、窗口还是一个 `AskWindow`，只是多了一种画法：阅读页给 `margin`（画进旁注那一列的哪个元素），它就只画从这一处问起的几句
 （`packages/ask/src/window/margin-thread.tsx`）；去掉 `margin` 就画回右边那一栏。会话、runtime 一直挂着，换地方、收起来，正在写的回答都不断。
 浮动窗口、`dockTaken`、`dockInsets`、react-rnd 去掉了；右边只停一个由 `useAskPlace` 看 `activePanel` 自己让开。
+
+## 2026-12-26 接后端托管的会话
+
+阅读页的提问换到 `/api/v1/ai/ask-sessions`（[接口](../../api/16-AI/04-后端托管的问答会话.md)、[方案](../../ops/planning/reader-ask/20261226-提问窗接后端托管的会话.md)）：
+关页、刷新、断网 agent 照样答，问和答由后端存。
+
+| 文件 | 做什么 |
+|---|---|
+| `packages/api/src/ask-sessions.ts` | 请求函数和事件流（`internal/sse.ts`，和边翻边看共用） |
+| `web/src/features/reader/domain/ask-live-port.ts` | 接口 → 提问窗的 `AskLivePort`；一问的请求体、错误码换成人话 |
+| `packages/ask/src/live/` | 会话、几轮、断了接回来，和库里的消息拼成对话 |
+| `packages/reader/src/ask/use-ask-conversation.ts` | 不再追加；答完（`onSettled`）、别处问过（`onStale`）重读最近一页并进来 |
+
+「考考我」、白板（`ask-once.ts`）和演示模式照旧自己连 ACP。

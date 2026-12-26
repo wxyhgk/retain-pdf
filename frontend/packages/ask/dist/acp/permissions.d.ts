@@ -10,7 +10,14 @@ export type PendingPermission = {
     request: RequestPermissionRequest;
     resolve: (response: RequestPermissionResponse) => void;
 };
-export declare class PermissionStore {
+/** 画卡片的那几处只用这几样：哪张工具卡片等许可、哪几个问题等回答。后端托管的会话另有一份（../live/requests.ts）。 */
+export type AskRequests = {
+    get: (toolCallId: string) => PendingPermission | undefined;
+    pendingQuestions: () => PendingQuestion[];
+    subscribe: (listener: () => void) => () => void;
+    snapshot: () => number;
+};
+export declare class PermissionStore implements AskRequests {
     private pending;
     private questions;
     private questionSeq;

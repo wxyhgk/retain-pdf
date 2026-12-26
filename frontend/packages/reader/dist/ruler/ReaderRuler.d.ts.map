@@ -1,1 +1,1 @@
-{"version":3,"file":"ReaderRuler.d.ts","sourceRoot":"","sources":["../../src/ruler/ReaderRuler.tsx"],"names":[],"mappings":"AAKA,OAAO,EAAiI,KAAK,YAAY,EAAE,MAAM,OAAO,CAAC;AAyCzK,wBAAgB,WAAW,IAAI,YAAY,GAAG,IAAI,CAKjD"}
+{"version":3,"file":"ReaderRuler.d.ts","sourceRoot":"","sources":["../../src/ruler/ReaderRuler.tsx"],"names":[],"mappings":"AAMA,OAAO,EAAiI,KAAK,YAAY,EAAE,MAAM,OAAO,CAAC;AA2CzK,wBAAgB,WAAW,IAAI,YAAY,GAAG,IAAI,CAKjD"}

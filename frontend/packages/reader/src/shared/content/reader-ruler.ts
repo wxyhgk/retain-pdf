@@ -1,11 +1,11 @@
 // 右边那把「全书的尺子」的纯函数（2026-12-26，docs/ops/planning/reader-redesign/20261226-全书的尺子.md）：
-// 尺子从上到下就是整本书，长度固定；哪几页记得多，那里的灰线就长。这里算灰线、鼠标停的那一段是哪几页、找笔记时按章分组。
-import type { ReaderAnnotation } from "./reader-annotations.js";
-import { filterAnnotations } from "./reader-annotations.js";
+// 尺子从上到下就是整本书，长度固定；哪几页记得多，那里的灰线就长。这里算灰线、鼠标停的那一段是哪几页。
+// 记过的只有一份单子（RulerEntry，2026-12-26）：尺子、卡片、笔记面板、⌘F 里说的「N 处」都是它，数对得上。
+import { annotatedAt, annotationText, filterAnnotations, groupByPage, type ReaderAnnotation } from "./reader-annotations.js";
 import { tocCurrent, type ReaderTocChapter } from "./reader-toc.js";
 
-export type RulerKind = "note" | "highlight" | "ask";
-/** 尺子上的一条：写过的、划过的、问过的。 */
+export type RulerKind = "note" | "highlight" | "ask" | "quiz";
+/** 记过的一条：写过的、划过的、问过的、做过的题。 */
 export type RulerEntry = {
   key: string;
   kind: RulerKind;
@@ -16,20 +16,23 @@ export type RulerEntry = {
   title: string;
   /** 标成了重点：尺子上画黄线，旁边一直写着名字。 */
   important: boolean;
-  /** 批注面板里的同一条；问过的没有。 */
+  /** 什么时候记的（ISO）；不知道是空的。 */
+  at: string;
+  /** 划过的、写过的那一条；问过的、做过的题没有。 */
   annotation: ReaderAnnotation | null;
 };
-export type RulerFilter = "all" | "important" | "note" | "highlight" | "ask" | "copied";
+/** 只看哪一种；copied 是最近从书上复制的，不算记过的，不上尺子。 */
+export type RulerFilter = "all" | "important" | RulerKind | "copied";
 
-/** 问过的一处（页边旁注里 kind 是 ask 的那些）。 */
-export type RulerAsked = { key: string; page: number; pane: "source" | "translated"; y: number; title: string };
+/** 问过的一处、做过题的一处（页边旁注里的那些）。 */
+export type RulerAsked = { key: string; kind: "ask" | "quiz"; page: number; pane: "source" | "translated"; y: number; title: string; at?: string };
 
 export function rulerEntries(annotations: readonly ReaderAnnotation[], asked: readonly RulerAsked[], titleOf: (body: string) => string): RulerEntry[] {
   const kept = annotations.map((entry): RulerEntry => ({
     key: entry.key, kind: entry.body ? "note" : "highlight", page: entry.page, pane: entry.pane, y: entry.y,
-    title: entry.body ? titleOf(entry.body) : entry.quote, important: entry.important, annotation: entry,
+    title: entry.body ? titleOf(entry.body) : entry.quote, important: entry.important, at: annotatedAt(entry), annotation: entry,
   }));
-  const questions = asked.map(({ key, page, pane, y, title }): RulerEntry => ({ key, kind: "ask", page, pane, y, title, important: false, annotation: null }));
+  const questions = asked.map(({ key, kind, page, pane, y, title, at = "" }): RulerEntry => ({ key, kind, page, pane, y, title, important: false, at, annotation: null }));
   return [...kept, ...questions].sort((a, b) => a.page - b.page || a.y - b.y);
 }
 
@@ -93,9 +96,9 @@ export function rulerSpot(ratio: number, pageCount: number, height: number): Rul
 
 /** 停住出的卡片最多列几条。 */
 export const SPOT_MOST = 5;
-const RANK: Record<RulerKind, number> = { note: 0, ask: 1, highlight: 2 };
+const RANK: Record<RulerKind, number> = { note: 0, ask: 1, quiz: 2, highlight: 3 };
 
-/** 这几页的笔记：多了先留重点，再是自己写的，再是问过的、划过的；留下的照旧按书页排。more 是没列出来的几条。 */
+/** 这几页的笔记：多了先留重点，再是自己写的，再是问过的、做过的题、划过的；留下的照旧按书页排。more 是没列出来的几条。 */
 export function spotEntries(entries: readonly RulerEntry[], { from, to }: RulerSpot): { shown: RulerEntry[]; more: number } {
   const here = entries.filter(({ page }) => page >= from && page <= to);
   const kept = new Set(here.map((entry, index) => ({ entry, index })).sort((a, b) => Number(b.entry.important) - Number(a.entry.important) || RANK[a.entry.kind] - RANK[b.entry.kind] || a.index - b.index).slice(0, SPOT_MOST).map(({ entry }) => entry));
@@ -109,10 +112,10 @@ export function nextRecordedPage(entries: readonly RulerEntry[], page: number, d
   return dir > 0 ? Math.min(...pages) : Math.max(...pages);
 }
 
-/** 找笔记：几个词都要有，不分大小写；书上的字和自己写的都搜。 */
+/** 在单子里找：几个词都要有，不分大小写；书上的字和自己写的都搜。 */
 export function findRulerEntries(entries: readonly RulerEntry[], filter: RulerFilter, query: string): RulerEntry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matched = new Set(filterAnnotations(entries.flatMap(({ annotation }) => annotation ?? []), "all", query));
+  const matched = new Set(filterAnnotations(entries.flatMap(({ annotation }) => annotation ?? []), query));
   return entries.filter(({ kind, title, important, annotation }) => {
     if (filter === "important" ? !important : filter !== "all" && filter !== kind) return false;
     return annotation ? matched.has(annotation) : words.every((word) => title.toLowerCase().includes(word));
@@ -145,4 +148,26 @@ export function groupByChapter(entries: readonly RulerEntry[], chapters: readonl
     else groups.push({ id, title: chapters.find((chapter) => chapter.id === id)?.title ?? "", entries: [entry] });
   }
   return groups;
+}
+
+const SAID = { ask: "问过", quiz: "做过的题" } as const;
+
+/** 导出、复制全部用的 Markdown：一页一个小标题；问过的、做过的题写问的那句、题干。 */
+export function notesMarkdown(entries: readonly RulerEntry[], title = ""): string {
+  const parts = title.trim() ? [`# ${title.trim()}`] : [];
+  for (const { page, items } of groupByPage(entries)) {
+    parts.push(`## 第 ${page} 页`);
+    for (const { kind, title: said, annotation } of items) parts.push(annotation ? annotationText(annotation) : `${SAID[kind as keyof typeof SAID]}：${said}`);
+  }
+  return parts.length ? `${parts.join("\n\n")}\n` : "";
+}
+
+/** 单子里写的日期：今天、昨天、几月几日，去年以前的带年份。 */
+export function noteDate(at: string, now = new Date()): string {
+  const time = new Date(at);
+  if (!at || Number.isNaN(time.getTime())) return "";
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const ago = Math.round((day(now) - day(time)) / 86_400_000);
+  if (ago === 0 || ago === 1) return ago ? "昨天" : "今天";
+  return `${time.getFullYear() === now.getFullYear() ? "" : `${time.getFullYear()} 年 `}${time.getMonth() + 1} 月 ${time.getDate()} 日`;
 }

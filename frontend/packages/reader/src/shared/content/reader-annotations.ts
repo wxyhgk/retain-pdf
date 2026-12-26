@@ -1,4 +1,4 @@
-// 批注面板的纯函数（2026-12-24）：高亮（存库）、笔记（存库）、收藏（本机）三份合成一张按书页排的单子，筛、搜、导出都在这张单子上做。
+// 笔记面板的纯函数（2026-12-24）：高亮（存库）、笔记（存库）、收藏（本机）三份合成一张按书页排的单子，搜字也在这上面做；问过的、做过的题并进来见 reader-ruler.ts。
 //
 // 高亮的批注文字存在哪：后端的高亮没有备注字段，写的批注是一条普通笔记，位置照抄高亮，选中的字和高亮一字不差。
 // 所以「哪条笔记是哪条高亮的批注」靠同一页、同一栏、同一段字认出来（annotatesHighlight）；从 AI 回答存下来的笔记不算批注，自己排一条。
@@ -7,8 +7,6 @@ import type { ReaderHighlight } from "../../contracts/highlights.js";
 import type { ReaderFavorite } from "../state/reader-favorites.js";
 
 export type ReaderAnnotationKind = "highlight" | "note" | "favorite";
-/** 「写了字的」：写过批注的高亮和笔记（只划了没写的多了，写过字的会被淹没）。 */
-export type ReaderAnnotationFilter = "all" | "written";
 
 export type ReaderAnnotation = {
   /** 列表里认它的键：种类加库里的编号。 */
@@ -80,23 +78,24 @@ export function buildAnnotations({ highlights, notes, favorites = [] }: {
       quote: compact(favorite.text), body: "", important: false, highlight: null, note: null, favorite,
     });
   }
-  const at = (entry: ReaderAnnotation) => entry.highlight?.createdAt || entry.note?.createdAt || entry.favorite?.createdAt || "";
-  return out.sort((a, b) => a.page - b.page || a.y - b.y || at(a).localeCompare(at(b)));
+  return out.sort((a, b) => a.page - b.page || a.y - b.y || annotatedAt(a).localeCompare(annotatedAt(b)));
 }
 
-/** 筛、搜字（书上的字和自己写的都搜，不分大小写；空格隔开的几个词都要有）。 */
-export function filterAnnotations(annotations: readonly ReaderAnnotation[], filter: ReaderAnnotationFilter, query = ""): ReaderAnnotation[] {
+/** 什么时候记的（ISO）。 */
+export const annotatedAt = ({ highlight, note, favorite }: ReaderAnnotation): string => highlight?.createdAt || note?.createdAt || favorite?.createdAt || "";
+
+/** 搜字（书上的字和自己写的都搜，不分大小写；空格隔开的几个词都要有）。 */
+export function filterAnnotations(annotations: readonly ReaderAnnotation[], query = ""): ReaderAnnotation[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return annotations.filter((entry) => {
-    if (filter === "written" && !entry.body) return false;
     const text = `${entry.quote}\n${entry.body}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }
 
-export function groupByPage(annotations: readonly ReaderAnnotation[]): { page: number; items: ReaderAnnotation[] }[] {
-  const groups: { page: number; items: ReaderAnnotation[] }[] = [];
-  for (const entry of annotations) {
+export function groupByPage<Entry extends { page: number }>(entries: readonly Entry[]): { page: number; items: Entry[] }[] {
+  const groups: { page: number; items: Entry[] }[] = [];
+  for (const entry of entries) {
     const last = groups[groups.length - 1];
     if (last?.page === entry.page) last.items.push(entry);
     else groups.push({ page: entry.page, items: [entry] });
@@ -109,14 +108,4 @@ export function annotationText(entry: ReaderAnnotation): string {
   // 回答里带来的出处记号 [[段号#句号]] 出了阅读页没有用，去掉。
   const body = entry.body.replace(/\s?\[\[[A-Za-z0-9][\w.:-]*(?:#\d+(?:-\d+)?)?\]\]/g, "").trim();
   return [entry.quote ? `> ${entry.quote}${entry.pane === "translated" ? "（译文）" : ""}` : "", body].filter(Boolean).join("\n\n");
-}
-
-/** 导出、复制全部用的 Markdown：一页一个小标题。 */
-export function annotationsMarkdown(annotations: readonly ReaderAnnotation[], title = ""): string {
-  const parts = title.trim() ? [`# ${title.trim()}`] : [];
-  for (const { page, items } of groupByPage(annotations)) {
-    parts.push(`## 第 ${page} 页`);
-    for (const entry of items) parts.push(annotationText(entry));
-  }
-  return parts.length ? `${parts.join("\n\n")}\n` : "";
 }

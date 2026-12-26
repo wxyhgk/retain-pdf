@@ -69,7 +69,6 @@ export declare const DeleteIcon: import("./thin.js").Icon;
 export declare const DoneIcon: import("./thin.js").Icon;
 export declare const CloseIcon: import("./thin.js").Icon;
 export declare const MoreIcon: import("./thin.js").Icon;
-export declare const FilterIcon: import("./thin.js").Icon;
 export declare const HistoryIcon: import("./thin.js").Icon;
 export declare const RetryIcon: import("./thin.js").Icon;
 export declare const QuoteIcon: import("./thin.js").Icon;

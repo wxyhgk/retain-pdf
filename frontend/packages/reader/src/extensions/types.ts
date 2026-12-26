@@ -11,7 +11,7 @@ import type { ReaderVersionOption } from "../contracts/session.js";
 import type { ReaderPaneId } from "../pdf/reader-dom-contract.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import type { ReaderTextMarks } from "../shared/content/reader-text-marks.js";
-import type { JumpSource } from "../shared/types/reader-jump.js";
+import type { JumpPlace, JumpSource } from "../shared/types/reader-jump.js";
 import type { ReaderNote } from "../contracts/ask.js";
 import type { ReaderNotesState } from "../ask/notes/use-reader-notes.js";
 import type { ReaderHighlight, ReaderHighlightRect } from "../contracts/highlights.js";
@@ -60,8 +60,10 @@ export type ReaderApi = {
   closePanel: () => void;
   /** 打开一个面板（扩展定义里 panels 的 id）：右边原来停着的让位。 */
   openPanel: (panel: ReaderAssistantPanel) => void;
+  /** 跳走之前读到的地方（没跳过是 null），和回去：尺子上画一个空心的记号（app/use-jump-journal）。 */
+  trail?: { back: JumpPlace | null; goBack: () => void };
   /** 旁注钉在右边：这会儿钉着没有、窗口放不放得下、钉上或取消。 */
-  notesPin?: { on: boolean; fits: boolean; set: (on: boolean) => void };
+  notesPin?: { on: boolean; /** 记着要钉（笔记单子开着时先让开，on 是 false）。 */ kept: boolean; fits: boolean; set: (on: boolean) => void };
   /** 现在看的是原文 / 对照 / 译文。 */
   visibleMode: "source" | "compare" | "translated";
   /** 切原文 / 对照 / 译文（保持读到的页）。 */
@@ -113,8 +115,8 @@ export type ReaderPageLayerProps = {
  */
 export type ReaderMarginEntry = {
   key: string;
-  /** 字体跟着它变：AI 说的宋体、自己写的黑体、题加粗。 */
-  kind: "note" | "ask" | "quiz";
+  /** 字体跟着它变：AI 说的宋体、自己写的黑体、题加粗。ref 是点了「[12]」临时写出来的那条文献：不编号，不算记过的。 */
+  kind: "note" | "ask" | "quiz" | "ref";
   page: number;
   pane: "source" | "translated";
   /** 对着这一页多高的地方（0–1）。 */
@@ -131,8 +133,12 @@ export type ReaderMarginEntry = {
   toggle: (open: boolean) => void;
   /** 展开以后的样子；floating 时（页边写不下）要自己是一张浮卡。 */
   body: (floating: boolean) => ReactNode;
-  /** 刚起头、还没写成的：右边的尺子先不记。 */
+  /** 什么时候问的、做的（ISO）；笔记的日期在笔记自己身上。 */
+  at?: string;
+  /** 刚起头、还没写成的：单子和尺子先不记。 */
   fresh?: boolean;
+  /** 只写在页边（正在问的）：笔记单子开着也在页边展开，单子里只有它的名字。 */
+  stays?: boolean;
   /** 页边写不下时，点号码改做这个（打开提问那一栏、题卡），不展开。 */
   away?: () => void;
 };
@@ -168,7 +174,7 @@ export type ReaderComparedDocument = {
 
 /** 「书本」里画在纸上的一样东西（书页是贴图，pageLayer 的元素放不进去）；坐标、线宽都是这一页宽高的比例。 */
 export type ReaderBookPaint =
-  | { kind: "highlight"; id: string; rects: readonly ReaderHighlightRect[]; /** 批注面板里点了这一条（第几次点）：框一下。 */ pointed?: number }
+  | { kind: "highlight"; id: string; rects: readonly ReaderHighlightRect[]; /** 笔记面板里点了这一条（第几次点）：框一下。 */ pointed?: number }
   | ({ kind: "stroke" } & Pick<InkStroke, "id" | "tool" | "color" | "width" | "points">);
 
 /** 「书本」里的荧光笔：顺着字划就是一条高亮。 */
@@ -188,7 +194,7 @@ export type ReaderBookMarker = {
 export type ReaderBookNotes = {
   state: ReaderNotesState;
   versionId: string | null;
-  /** 批注面板里点了哪一条（第几次点）：框一下。 */
+  /** 笔记面板里点了哪一条（第几次点）：框一下。 */
   pointed: { id: string; serial: number } | null;
   onBack: (note: ReaderNote) => void;
   onCite: (ref: string) => void;
@@ -215,6 +221,8 @@ export type ReaderContribution = {
   pageLayer?: (props: ReaderPageLayerProps) => ReactNode;
   /** 写在页边的旁注。 */
   margin?: readonly ReaderMarginEntry[];
+  /** 笔记单子（右边那一栏）：开没开着；页边、搜索结果从这里把它打开或者指到某一条。 */
+  noteList?: { open: boolean; point: (key: string) => void; /** 有几条对得上这个词。 */ count: (query: string) => number; /** 打开单子，搜这个词。 */ search: (query: string) => void };
   /** 右边尺子旁边写着重点的名字：页边够宽时旁注让出一条（margin/margin-place 的 NAMES_EDGE）。 */
   rulerNames?: boolean;
   /** 「书本」开着时画在纸上的、拿在手里的。 */
@@ -250,6 +258,8 @@ export type ReaderPanelTab = {
   Icon: IconType;
   /** 没有任务（纯本地 PDF）时禁用并说明原因。 */
   needsJob: boolean;
+  /** 按钮放在书页区右上角外面，不收进「⋯」。 */
+  outside?: boolean;
   /** 停靠栏固定这么宽（px），不给分栏线拖；不给就是分栏线拖出来的宽度（几个面板共用）。 */
   width?: number;
 };

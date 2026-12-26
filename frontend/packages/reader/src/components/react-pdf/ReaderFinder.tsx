@@ -19,26 +19,21 @@ const TAB_TITLES: Record<ReaderFinderTab, string> = { search: "搜索", bookmark
 
 const NO_REGIONS: never[] = [];
 
-/** 顶栏左段的「搜索」（放大镜 + 待改几处的灰数字；2026-11-28 起两条栏只用图标，「搜索」两个字去掉）：开 / 收左栏，开的是上次那一页签。
+/** 底栏左边的「搜索」（只有放大镜；待改几处 2026-12-26 挪进右上角的「⋯」，写在这里像是搜到了几处）：开 / 收左栏，开的是上次那一页签。
  *  children 跟在后面（以前放「对比版本」，2026-11-20 挪进右下角的悬浮小球）。 */
 export function ReaderFinderToggles({
   open,
   onToggle,
-  issueCount = 0,
   children,
 }: {
   open: ReaderFinderTab | null;
   onToggle: () => void;
-  /** 待改几处（0 不写）。 */
-  issueCount?: number;
   children?: ReactNode;
 }): ReactElement {
-  const title = `在全文搜索，书签${issueCount ? `、待改 ${issueCount} 处` : ""}（⌘F）`;
   return (
     <div className="reader-finder-toggles">
-      <Button className="reader-finder-toggle" aria-label="左栏：搜索、书签、待改" aria-pressed={Boolean(open)} title={title} onClick={onToggle}>
+      <Button className="reader-finder-toggle" aria-label="左栏：搜索、书签、待改" aria-pressed={Boolean(open)} title="在全文搜索，书签（⌘F）" onClick={onToggle}>
         <SearchIcon {...BAR_ICON} aria-hidden />
-        {issueCount ? <span className="reader-finder-toggle-count" aria-label={`待改 ${issueCount} 处`}>{issueCount}</span> : null}
       </Button>
       {children}
     </div>
@@ -76,6 +71,7 @@ export function ReaderFinder({
   visitedPane,
   issuesPane,
   issueCount = 0,
+  notes,
 }: {
   tab: ReaderFinderTab;
   onTab: (tab: ReaderFinderTab) => void;
@@ -97,9 +93,12 @@ export function ReaderFinder({
   /** 「待处理」页签的内容（ReaderIssueList）；没有待处理时不给，就没有这个页签。 */
   issuesPane?: ReactNode;
   issueCount?: number;
+  /** 自己记过的里头也有这个词：几处，点了打开笔记单子。 */
+  notes?: { count: (term: string) => number; open: (term: string) => void };
 }): ReactElement {
   const regions = useReaderContext()?.regions ?? NO_REGIONS;
   const hits = useMemo(() => searchReaderRegions(regions, term), [regions, term]);
+  const inNotes = term && notes ? notes.count(term) : 0;
   // 回车走到的那一处；换了词从头来。
   const [active, setActive] = useState(-1);
   useEffect(() => setActive(-1), [term]);
@@ -194,6 +193,7 @@ export function ReaderFinder({
                   : `${active >= 0 ? `第 ${active + 1} / ` : ""}${hits.length >= 200 ? "200+ 处，只列前 200 处" : `${hits.length} 处`}${active < 0 ? "，回车跳到第一处" : ""}`}
               </p>
             ) : null}
+            {inNotes ? <Button className="reader-finder-notes" onClick={() => notes?.open(term)}>笔记里有 {inNotes} 处</Button> : null}
           </div>
           <ol ref={list} className="reader-finder-list">
             {hits.map((hit, index) => (

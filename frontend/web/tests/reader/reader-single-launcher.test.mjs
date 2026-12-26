@@ -94,9 +94,9 @@ test("**只有一个**启动器：顶栏右段的面板按钮（2026-11-28 三�
   assert.doesNotMatch(all, /\.reader-toolball\b|\.reader-hud-tools\b/, "悬浮小球、底栏浮条工具又回来了：两个启动器");
   assert.doesNotMatch(all, /\.reader-assistant-rail\b/, "右侧竖条又回来了");
   const tools = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderBarTools.tsx", import.meta.url), "utf8");
-  assert.match(tools, /place === "side" && !only && part !== "bar" \? readerDockTabs\(\[extension\]\) : \[\]/, "面板按钮只在右上角那一组");
+  assert.match(tools, /place === "side" && !only \? readerDockTabs\(\[extension\]\)\.filter\(/, "面板按钮只在右上角那一组");
   assert.match(tools, /<ReaderPanelToggles\b/, "面板按钮不在工具里");
-  // 2026-12-26 起面板按钮在书页区右上角的「⋯」里（ReaderCornerMenu；11-28 起是右缘一条竖着的图标）。
+  // 2026-12-26 起面板按钮在书页区右上角（笔记在外面，别的在「⋯」里，ReaderCornerMenu；11-28 起是右缘一条竖着的图标）。
   const rail = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderCornerMenu.tsx", import.meta.url), "utf8");
   assert.match(rail, /<ReaderBarTools place="side" active=\{active\} \/>/, "右上角没挂面板那一组");
   assert.match(APP, /<ReaderCornerMenu active=\{assistantPanel\}/, "阅读页没挂右上角的胶囊");

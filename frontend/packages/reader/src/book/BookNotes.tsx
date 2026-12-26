@@ -125,7 +125,7 @@ function Writing({ stage, anchor, onFrame, note, notes, history, shown }: Place 
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
 
-  // 翻到别的页了：先存上。刚从批注面板跳过来的，等翻到了再算。
+  // 翻到别的页了：先存上。刚从笔记面板跳过来的，等翻到了再算。
   const seen = useRef(false);
   useEffect(() => {
     if (shown) seen.current = true;

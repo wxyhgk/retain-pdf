@@ -18,6 +18,8 @@ import { marginLayer } from "../margin/MarginNotes.js";
 import { useRibbonLayer } from "../margin/PageRibbon.js";
 import type { ReaderReactController } from "../hooks/use-reader-react-controller.js";
 import type { ReaderTranslationVersions } from "../hooks/use-reader-version-compare.js";
+import type { JumpJournal } from "./use-jump-journal.js";
+import { notesFit } from "../pdf/notes-column.js";
 import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionHoverStore } from "../shared/state/region-hover-store.js";
 
@@ -62,7 +64,8 @@ export function useReaderExtensionHost(
     translatedPane,
     panelHost = null,
     goToPage,
-    setNotesPinned,
+    notesPin: { kept: notesKept, set: setNotesPinned, hidden: notesHidden },
+    journal,
   }: {
     translationVersions: ReaderTranslationVersions;
     bookmarks: readonly PdfOutlineNode[];
@@ -79,14 +82,19 @@ export function useReaderExtensionHost(
     panelHost?: HTMLElement | null;
     /** 记足迹的跳页（app/use-jump-journal）；不给就是不记的 c.goToPage。 */
     goToPage?: ReaderApi["goToPage"];
-    /** 旁注钉在右边、取消（hooks/use-side-pins）。 */
-    setNotesPinned: (on: boolean) => void;
+    /** 笔记钉在右边、取消（hooks/use-side-pins）；hidden 是笔记单子开着、先让开，这时按收起单子以后的宽度算放不放得下。 */
+    notesPin: { kept: boolean; set: (on: boolean) => void; hidden: number };
+    /** 足迹：扩展只看得到能回到哪、怎么回去。 */
+    journal?: Pick<JumpJournal, "history" | "step">;
   },
 ) {
   const { session, panes } = c;
   const pageNow = useRef(c.currentPage);
   pageNow.current = c.currentPage;
   const currentPage = useCallback(() => pageNow.current, []);
+  const back = journal?.history.back.at(-1) ?? null;
+  const step = journal?.step;
+  const trail = useMemo(() => ({ back, goBack: () => { step?.("back"); } }), [back, step]);
   const readerApi = useMemo<ReaderApi>(() => ({
     documentId: session.documentId || "",
     jobId: session.jobId,
@@ -106,7 +114,8 @@ export function useReaderExtensionHost(
     closePanel: closeAssistant,
     openPanel: openAssistant,
     panelHost,
-    notesPin: { on: c.shell.notesRoom > 0, fits: c.shell.notesFit, set: setNotesPinned },
+    notesPin: { on: c.shell.notesRoom > 0, kept: notesKept, fits: notesFit(c.shell.shellWidth + c.shell.notesRoom + notesHidden), set: setNotesPinned },
+    trail,
     visibleMode: visiblePdfMode,
     setWorkspace: changeWorkspace,
     jumpToBlock: jumpToBlockIn,
@@ -119,7 +128,7 @@ export function useReaderExtensionHost(
   }), [
     session.documentId, session.jobId, session.title, translationVersions, session.regions, session.readerMetadata, bookmarks, panes.hudNumPages,
     c.viewStateKey, regionHover, c.goToPage, goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, openAssistant, visiblePdfMode, changeWorkspace,
-    jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane, c.shell.notesRoom, c.shell.notesFit, setNotesPinned,
+    jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane, c.shell.shellWidth, c.shell.notesRoom, notesKept, notesHidden, setNotesPinned, trail,
   ]);
   const { contributionStore, contributions, reserveRight } = table;
   // 几个扩展的旁注合成一列画在页边，一起编号。

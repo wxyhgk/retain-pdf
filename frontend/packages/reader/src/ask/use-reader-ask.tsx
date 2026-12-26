@@ -63,7 +63,7 @@ export function useReaderAsk({
   bridge,
 }: {
   port: ReaderAskPort | null;
-  /** 这本书的笔记（annotations/annotations-state 里开的那一份，批注面板也用它）。 */
+  /** 这本书的笔记（annotations/annotations-state 里开的那一份，笔记面板也用它）。 */
   notes: ReaderNotesState;
   documentId: string;
   jobId: string;
@@ -103,9 +103,9 @@ export function useReaderAsk({
   }, [regions, metadata]);
   const marks = useAskMarks({ port, documentId, resetKey, pointOf });
   const stored = useRef<ReturnType<typeof useAskPlace>["onStored"] | null>(null);
-  const ask = useAskConversation({ port, book, onAppended: (records, turn) => {
+  const ask = useAskConversation({ port, book, onSuperseded: marks.removeMessages, onAppended: (records, turn) => {
     const [question, answer] = records;
-    if (question && answer) rememberAnswer(documentId, question.message_id, answer.text);
+    if (question && answer) rememberAnswer(documentId, question.message_id, answer);
     marks.addRecords(records, stored.current?.(records, turn));
   } });
   const place = useAskPlace({ ask, view: marginView, open: margin.open, setOpen: margin.setOpen, resetKey, activePanel });

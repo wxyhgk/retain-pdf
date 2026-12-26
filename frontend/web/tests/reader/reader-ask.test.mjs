@@ -211,7 +211,7 @@ test("归档（11-27；12-04 点了直接开）：「以前的对话」列这本
   assert.match(panel, /readOnly=\{archived\}/, "归档了的只能看");
   const hook = readFileSync(new URL("../../../packages/reader/src/ask/use-ask-conversation.ts", import.meta.url), "utf8");
   assert.match(hook, /await load\(record, viewRef\.current\.main\);/, "看归档的时，面包屑的「主对话」还是现在这条");
-  assert.match(hook, /if \(!conversations \|\| \(shown\?\.kind === "main" && shown\.status !== "archived"\)\) return;/, "看着归档的时候再问：回到现在的主对话");
+  assert.match(hook, /if \(!conversations \|\| \(shown\?\.kind === "main" && shown\.status !== "archived"\)\) \{/, "看着归档的时候再问：回到现在的主对话");
   const host = readFileSync(new URL("../../src/features/reader/domain/ask-conversations-port.ts", import.meta.url), "utf8");
   assert.match(host, /listAskConversations\(API_PREFIX, \{ kind: "main", status: "archived"/);
 });

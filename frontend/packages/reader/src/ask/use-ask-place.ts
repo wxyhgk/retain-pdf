@@ -148,7 +148,7 @@ export function useAskPlace({ ask, view, open, setOpen, resetKey, activePanel }:
     setLive((current) => (current && context.key === keyOf(current.serial) ? { ...current, asked: true, unsaved: true } : current));
   }, []);
   /** 一轮存好了；返回它问的是哪一行（不是页边问的是 null）。 */
-  const onStored = useCallback((records: readonly AskConversationMessageRecord[], turn: AskTurnRecord | undefined): ReaderAskAnchor["point"] => {
+  const onStored = useCallback((records: readonly AskConversationMessageRecord[], turn: Pick<AskTurnRecord, "context"> | undefined): ReaderAskAnchor["point"] => {
     const key = turn?.context?.key;
     if (!key) return null;
     setLive((current) => (current && keyOf(current.serial) === key

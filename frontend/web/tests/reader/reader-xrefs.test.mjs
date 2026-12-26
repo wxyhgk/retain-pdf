@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { buildXrefIndex, findXrefs, normalizeXrefLabel, renderXrefText, xrefTitle } from "../../../packages/reader/src/shared/content/reader-xrefs.ts";
-import { pushXrefHistory, stepXrefHistory } from "../../../packages/reader/src/hooks/use-reader-xrefs.ts";
 import { placeXrefPreview } from "../../../packages/reader/src/components/react-pdf/ReaderXrefPreview.tsx";
 
 const region = (itemId, regionType, text, page = 5, extra = {}) => ({
@@ -76,22 +75,6 @@ test("文字层 HTML：引用包 <mark class=reader-xref>（不用 span，文字
   assert.equal(xrefTitle(index.get("table:2.1")), "表 2.1");
 });
 
-test("前进后退：跳之前压进后退栈、清空前进；后退时当前位置进前进栈；空的走不了", () => {
-  const a = { page: 3, fraction: 0.4 };
-  const b = { page: 40, fraction: 0 };
-  let history = pushXrefHistory({ back: [], forward: [{ page: 99, fraction: 0 }] }, a);
-  assert.deepEqual(history, { back: [a], forward: [] });
-  const back = stepXrefHistory(history, b, "back");
-  assert.deepEqual(back.to, a);
-  assert.deepEqual(back.history, { back: [], forward: [b] });
-  const forward = stepXrefHistory(back.history, a, "forward");
-  assert.deepEqual(forward.to, b);
-  assert.equal(stepXrefHistory(forward.history, b, "forward"), null);
-  history = { back: [], forward: [] };
-  for (let page = 1; page <= 60; page += 1) history = pushXrefHistory(history, { page, fraction: 0 });
-  assert.equal(history.back.length, 50, "最多记 50 步");
-});
-
 test("预览放哪：下面放得下放下面，否则放上面；左右不出屏", () => {
   const viewport = { width: 1000, height: 800 };
   assert.deepEqual(placeXrefPreview({ left: 100, top: 100, right: 160, bottom: 120 }, { width: 300, height: 200 }, viewport), { left: 100, top: 128 });
@@ -104,8 +87,8 @@ test("接线：引用是扩展，经贡献表的 textMarks 进书页文字层；
   const extension = readFileSync(new URL("../../../packages/reader/src/extensions/builtin/xrefs.tsx", import.meta.url), "utf8");
   assert.match(extension, /textMarks: index\.size \? \(text\) => xrefTextMarks\(text, index\) : undefined,/);
   const hook = readFileSync(new URL("../../../packages/reader/src/hooks/use-reader-xrefs.ts", import.meta.url), "utf8");
-  // Alt+← / Alt+→ 2026-11-30 起归足迹（所有跳转都认），引用这边不再接按键。
-  assert.doesNotMatch(hook, /keydown/);
+  // Alt+← / Alt+→ 2026-11-30 起归足迹（所有跳转都认）；引用这边不接按键，2026-12-26 起也不另记一份前进后退。
+  assert.doesNotMatch(hook, /keydown|history/);
   const journal = readFileSync(new URL("../../../packages/reader/src/app/use-jump-journal.ts", import.meta.url), "utf8");
   assert.match(journal, /if \(step\(event\.key === "ArrowLeft" \? "back" : "forward"\)\) event\.preventDefault\(\);/);
   assert.match(hook, /getSelection\?\.\(\) \|\| ""\}`\.trim\(\)\) return;/);

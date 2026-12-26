@@ -238,7 +238,7 @@ jobs:
       - name: Check installed command contracts
         run: |
           uv run --project "$RETAIN_PDF_SERVICES_ROOT" retainpdf-pipeline --help
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -c "import retainpdf_base, retainpdf_math, retainpdf_pipeline, retainpdf_translation, retainpdf_translation_agent, retainpdf_translation_classic, retainpdf_table_agent, retainpdf_table_agent_engine, retainpdf_toc_agent, retainpdf_toc_agent_engine, retainpdf_ask_agent, retainpdf_ask_agent_engine"
+          uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -c "import retainpdf_base, retainpdf_math, retainpdf_pipeline, retainpdf_translation, retainpdf_translation_agent, retainpdf_translation_classic, retainpdf_table_agent, retainpdf_table_agent_engine, retainpdf_toc_agent, retainpdf_toc_agent_engine, retainpdf_ask_agent, retainpdf_ask_agent_engine, retainpdf_layout_agent, retainpdf_layout_agent_engine"
 
       - name: Base package tests
         run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/base/tests" -q
@@ -302,6 +302,10 @@ jobs:
 
       - name: Setup Typst for offline formula tests
         uses: ./.github/actions/setup-test-typst
+
+      # 重排 agent 的测试真编译（模型是假的），排在装 Typst 之后；CI 上找不到 typst 会失败，不会悄悄跳过。
+      - name: Layout agent package tests
+        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/layout-agent/tests" -q
 
       # Translation tests and architecture gates already ran in the complete
       # devtools suite above. Run only the unique benchmark suites here.

@@ -3,7 +3,7 @@
  * 不能下的那一路不藏、就地说原因：原因写在名字底下一行（title 要悬停才看得到，disabled 的按钮还弹不出来）。
  * 三行一直在 DOM 里（菜单收着时只是不显示）：id 不变，下载到一半收起菜单，「正在下」的样子也不丢。
  */
-import { BAR_ICON, CompareIcon, SourceIcon, TranslatedIcon, type Icon as IconType } from "@retainpdf/icons";
+import { BAR_ICON, DownloadIcon } from "@retainpdf/icons";
 import type { ReactElement } from "react";
 
 import {
@@ -17,12 +17,6 @@ import {
   type ReaderDownloadAction,
 } from "./use-reader-downloads.js";
 import type { ReaderDownloadContext } from "../../hooks/use-reader-session.js";
-
-const ICONS: Record<ReaderDownloadAction, IconType> = {
-  source: SourceIcon,
-  sideBySide: CompareIcon,
-  translated: TranslatedIcon,
-};
 
 const SHORT: Record<ReaderDownloadAction, string> = {
   source: "原文",
@@ -48,7 +42,6 @@ export function ReaderDownloadActions(props: ReaderDownloadActionsProps): ReactE
           const busy = busyActions.has(action);
           const enabled = Boolean(url) && !busy;
           const reason = enabled ? "" : readerDownloadDisabledReason(action, urls);
-          const Icon = ICONS[action];
           return (
             <button
               key={action}
@@ -61,9 +54,9 @@ export function ReaderDownloadActions(props: ReaderDownloadActionsProps): ReactE
                 void handleDownload(action);
               }}
             >
-              <Icon {...BAR_ICON} aria-hidden />
+              <DownloadIcon {...BAR_ICON} aria-hidden />
               <span className="reader-download-action-text">
-                <span className="reader-download-action-label">{SHORT[action]} PDF</span>
+                <span className="reader-download-action-label">下载{SHORT[action]} PDF</span>
                 {reason ? <span className="reader-download-action-reason">{reason}</span> : null}
               </span>
             </button>

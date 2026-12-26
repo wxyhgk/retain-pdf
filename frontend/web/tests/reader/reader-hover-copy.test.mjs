@@ -13,6 +13,7 @@ import {
   ReaderTextHoverLayer,
   readerShowsItemIds,
 } from "../../../../frontend/packages/reader/src/pdf/ReaderTextHoverLayer.tsx";
+import { sourceBlockRect } from "../../../../frontend/packages/reader/src/pdf/SourceBlocks.tsx";
 import { inWordsLane, placeHoverWords } from "../../../../frontend/packages/reader/src/pdf/hover-words-placement.ts";
 import { normalizeReaderRegions, readerRegionCopyText } from "../../../../frontend/packages/reader/src/shared/data/reader-regions.ts";
 import { shouldEnableLiveTranslation } from "../../../../frontend/packages/reader/src/hooks/use-reader-react-controller.ts";
@@ -73,6 +74,22 @@ test("停在一段上没有框、没有圆钮：只写几个字，停住约半�
   assert.match(css, /\.reader-text-hover-line\s*\{[^}]*display: none/);
   assert.match(css, /\.reader-mode-compare \.reader-text-hover-line\s*\{\s*display: block/);
   assert.match(css, /\.reader-text-hover-layer\s*\{[^}]*z-index:\s*7/);
+});
+
+test("只看译文时多一个「原文」：盖住这一段的译文、写成「译文」再换回来；图和公式、原文在别的页的不换", () => {
+  assert.deepEqual(hoverWords(target("translated"), { pane: "translated", touch: false, canSource: true, canEdit: true, canZoom: true }), ["source", "edit"]);
+  const words = (sourceShown) => renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: target("translated"), pane: "translated", words: ["source"], place: PLACE, sourceShown }));
+  assert.match(words(false), /aria-label="这一段换成原文看"[^>]*>原文</);
+  assert.match(words(true), /aria-label="换回译文"[^>]*>译文</);
+  const pages = [{ page: 1, width: 200, height: 200 }];
+  const metadata = { source: { pages }, translated: { pages } };
+  const page = { number: 1, width: 200, height: 200 };
+  const on = target("translated");
+  const rect = sourceBlockRect(on, metadata, page);
+  assert.ok(rect.left < on.rect.left && rect.top < on.rect.top && rect.width > on.rect.width && rect.height > on.rect.height, "译文盖严");
+  const other = (patch) => ({ ...on, highlight: { ...on.highlight, region: { ...on.highlight.region, ...patch } } });
+  assert.equal(sourceBlockRect(other({ regionType: "image" }), metadata, page), null);
+  assert.equal(sourceBlockRect(other({ source: { ...on.highlight.region.source, page: 2 } }), metadata, page), null);
 });
 
 test("复制：剪贴板可用就写进去；空文本不假装成功", async () => {

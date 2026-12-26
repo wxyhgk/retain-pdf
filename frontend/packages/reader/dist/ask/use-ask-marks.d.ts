@@ -6,7 +6,8 @@ export type AskMark = {
     anchor: ReaderAskAnchor;
     threadId?: string;
     messageId?: string;
-    title?: string;
+    title?: string; /** 什么时候问的（ISO）。 */
+    at?: string;
     stored?: {
         conversationId: string;
         seq: number;
@@ -27,5 +28,6 @@ export declare function useAskMarks({ port, documentId, resetKey, pointOf }: {
     marks: AskMark[];
     addRecords: (records: readonly AskConversationMessageRecord[], point?: ReaderAskAnchor["point"]) => void;
     removeMark: (key: number) => void;
+    removeMessages: (ids: readonly string[]) => void;
 };
 //# sourceMappingURL=use-ask-marks.d.ts.map

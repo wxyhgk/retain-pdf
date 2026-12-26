@@ -6,6 +6,7 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
   "retainpdf-ask-agent",
   "retainpdf-base",
+  "retainpdf-layout-agent[engine]",
   "retainpdf-math",
   # scan-ocr：扫描件的公式编号截图识别（rapidocr + onnxruntime），Docker、CI、开发环境都装
   # reader-fonts：阅读页 HTML 页的字体按书切子集转 woff2（fonttools + brotli），同上
@@ -21,6 +22,7 @@ dependencies = [
 test = [
   "retainpdf-ask-agent[test]",
   "retainpdf-base[test]",
+  "retainpdf-layout-agent[test]",
   "retainpdf-math[test]",
   "retainpdf-pipeline[test]",
   "retainpdf-table-agent[test]",
@@ -33,6 +35,7 @@ test = [
 [tool.uv.sources]
 retainpdf-ask-agent = { workspace = true }
 retainpdf-base = { workspace = true }
+retainpdf-layout-agent = { workspace = true }
 retainpdf-math = { workspace = true }
 retainpdf-pipeline = { workspace = true }
 retainpdf-table-agent = { workspace = true }
@@ -45,6 +48,7 @@ retainpdf-translation-classic = { workspace = true }
 members = [
   "ask-agent",
   "base",
+  "layout-agent",
   "math",
   "pipeline",
   "table-agent",

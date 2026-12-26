@@ -19,15 +19,17 @@ export declare function copyReaderText(text: string): Promise<boolean>;
 export declare function readerShowsItemIds(search?: string): boolean;
 /** 白边里的那几个小字（停在上面、按上去不算离开这一段）。 */
 export declare const READER_TEXT_HOVER_WORDS_CLASS = "reader-text-hover-words";
-export type HoverWord = "id" | "edit" | "copy" | "zoom";
+export type HoverWord = "id" | "source" | "edit" | "copy" | "zoom";
 /**
- * 停在一段上写哪几个词。鼠标：译文的正文、公式「改」，图、公式、表格「放大」；复制、放大一段字在右键菜单里
- * （block-menu-items.ts）。手指没有右键：三样都写。
+ * 停在一段上写哪几个词。鼠标：只看译文时「原文」（就地换成原文，SourceBlocks.tsx），译文的正文、公式「改」，
+ * 图、公式、表格「放大」；复制、放大一段字在右键菜单里（block-menu-items.ts）。手指没有右键：都写。
  */
-export declare function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, canEdit, canZoom, showId }: {
+export declare function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, canSource, canEdit, canZoom, showId }: {
     pane: "source" | "translated";
     /** 手指点出来的。 */
     touch: boolean;
+    /** 能就地换成原文。 */
+    canSource?: boolean;
     canEdit: boolean;
     canZoom: boolean;
     showId?: boolean;
@@ -37,7 +39,7 @@ export declare function hoverWords(target: ReaderTextHoverTarget | null, { pane,
  * 只是路过什么都不出（出来的早晚在 CSS 里，react-pdf.css）。对照时左右两栏的同一段各有一条细线，看得出哪段对哪段
  * （悬停的 itemId 由 ReaderCompareGrid 共享）。双击 / 三击留给浏览器选词选段。
  */
-export declare function ReaderTextHoverLayer({ target, pane, words, rect, place, touch, revisedCount, onEdit, onZoom }: {
+export declare function ReaderTextHoverLayer({ target, pane, words, rect, place, touch, revisedCount, sourceShown, onSource, onEdit, onZoom }: {
     target: ReaderTextHoverTarget | null;
     pane?: "source" | "translated";
     words: readonly HoverWord[];
@@ -47,6 +49,9 @@ export declare function ReaderTextHoverLayer({ target, pane, words, rect, place,
     touch?: boolean;
     /** 这一块改过几次（精修、手改、助手改），写在「改」的提示里。 */
     revisedCount?: number;
+    /** 这一段正换成原文看着。 */
+    sourceShown?: boolean;
+    onSource?: (itemId: string) => void;
     onEdit?: (itemId: string) => void;
     onZoom?: (itemId: string) => void;
 }): import("react").JSX.Element;

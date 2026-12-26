@@ -166,10 +166,13 @@ export function MessageAfter(): ReactElement | null {
   const compacted = useAuiState((state) => Boolean((state.message.metadata?.custom as StoredCustom | undefined)?.stored?.marks?.compactedBefore));
   // 选了思考、模型却没真的思考（自带 agent 给的一句话，照原样显示；后端 2026-11-27）。
   const thinkingNotice = useAuiState((state) => (state.message.metadata?.custom as { turn?: { usage?: { thinking?: { notice?: string } } } } | undefined)?.turn?.usage?.thinking?.notice || "");
-  if (!memories.length && !compacted && !thinkingNotice) return null;
+  // 后端说的一句（以前选的设置没恢复、原来的会话没了已新开一个……）。
+  const notices = useAuiState((state) => (state.message.metadata?.custom as { notices?: readonly string[] } | undefined)?.notices);
+  if (!memories.length && !compacted && !thinkingNotice && !notices?.length) return null;
   return (
     <div className="ask-after">
       {thinkingNotice ? <p className="ask-thinking-notice" role="note">{thinkingNotice}</p> : null}
+      {notices?.map((notice) => <p key={notice} className="ask-thinking-notice" role="note">{notice}</p>)}
       {memories.map((memory) => <MemoryNotice key={memory.id} memory={memory} />)}
       {compacted ? (
         <div className="ask-compacted" role="separator" title="到这里为止的对话已经压缩成摘要，AI 之后看摘要；原文还在上面">

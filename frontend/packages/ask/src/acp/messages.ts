@@ -4,7 +4,8 @@
 // - agent 那边是新会话（ACP 的 session/load 后端还没开）：第一问前面带上之前几轮的文字。
 
 import type { AskMessage } from "../contract.js";
-import { emptyTurn, type AskTurn, type AskUsage } from "./parts.js";
+import { answerStatus, blockParts, failureText } from "../live/parts.js";
+import { emptyTurn, type AskPart, type AskTurn, type AskUsage } from "./parts.js";
 
 type PartLike = { type: string; text?: string; timing?: { startedAt?: number; completedAt?: number } };
 type MessageLike = { role: string; content: readonly PartLike[]; metadata?: { custom?: Record<string, unknown> } };
@@ -71,16 +72,27 @@ export function toInitialMessages(messages: readonly AskMessage[]) {
     // 思考用时放回思考那一段的起止（标题照样写「思考 · 1.2s」）。
     const thoughtTiming = typeof usage.thoughtMs === "number" ? { timing: { startedAt: 0, completedAt: usage.thoughtMs } } : {};
     const turn: AskTurn = { ...emptyTurn(0), usage, firstTokenAt: usage.firstTokenMs ?? null };
+    // 没写完的（停掉、出错、后端停了）：已有的字照画，标上没答完。
+    const status = message.status && message.status !== "streaming" ? message.status : "complete";
+    const failure = failureText(status, message.error);
     return {
       ...id,
       role: "assistant" as const,
-      content: [
+      content: message.blocks?.length ? toAssistantParts(blockParts(message.blocks)) : [
         ...(message.thought ? [{ type: "reasoning" as const, text: message.thought, ...thoughtTiming }] : []),
         { type: "text" as const, text: message.text },
       ],
-      status: { type: "complete" as const, reason: "stop" as const },
-      metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks } } },
+      status: answerStatus(status, null, message.error),
+      metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}) } },
     };
+  });
+}
+
+/** 一轮回答 → assistant-ui 的 content parts。 */
+export function toAssistantParts(parts: readonly AskPart[]) {
+  return parts.map((part) => {
+    if (part.type === "tool-call") return { ...part, args: part.args as never };
+    return part;
   });
 }
 

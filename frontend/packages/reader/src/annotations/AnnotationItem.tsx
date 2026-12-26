@@ -1,13 +1,14 @@
-// 批注面板里的一条（2026-12-24）：书上的字（点了跳过去）、自己写的（点了就地改）、鼠标移上去才出的几个动作。
+// 笔记面板里的一条（2026-12-24）：书上的字（点了跳过去）、自己写的（点了就地改）、鼠标移上去才出的几个动作。
 import { memo, useEffect, useRef, useState, type ReactElement } from "react";
 import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import { NoteBody } from "../ask/notes/NoteCard.js";
 import { copyText } from "./copy-text.js";
-import { annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
+import { annotatedAt, annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";
 import { AnnotationEditor } from "./AnnotationEditor.js";
+import { NoteDate } from "./AskedItem.js";
 
 /** 滚到眼前才排 Markdown 和公式（几百条一起排会卡）；没排之前是原文。 */
 function LazyNoteBody({ body, onCite }: { body: string; onCite?: (ref: string) => void }): ReactElement {
@@ -33,6 +34,8 @@ export type AnnotationItemProps = {
   entry: ReaderAnnotation;
   /** 在哪一栏记的；这一页全一样时写在页码后面，这里是空的。 */
   where: string;
+  /** 页边写的号码；只涂了黄的没有。 */
+  number: number | undefined;
   active: boolean;
   editing: boolean;
   canWrite: boolean;
@@ -46,7 +49,7 @@ export type AnnotationItemProps = {
   bridge: ReaderAnnotationsState["bridge"];
 };
 
-export const AnnotationItem = memo(function AnnotationItem({ entry, where, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
+export const AnnotationItem = memo(function AnnotationItem({ entry, where, number, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -61,6 +64,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, activ
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   return (
     <li className="reader-annotation" data-kind={entry.kind} data-annotation={entry.key} data-active={active ? "true" : undefined}>
+      {number ? <span className="reader-annotation-number" aria-hidden>{number}</span> : null}
       {entry.quote ? (
         <Button className="reader-annotation-quote" data-reader-peek="" title="跳到书页上这一处" onClick={() => onJump(entry)}>
           <span>{entry.quote}</span>
@@ -84,6 +88,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, activ
         <div className="reader-annotation-foot">
           {entry.important ? <span className="reader-annotation-important"><ImportantOnIcon {...SMALL_ICON} aria-hidden />重点</span> : null}
           {where ? <span className="reader-annotation-pane">{where}</span> : null}
+          <NoteDate at={annotatedAt(entry)} />
           <span className="reader-annotation-actions">
             {source ? (
               <Button className="reader-note-icon" aria-label="回到对话" title="回到对话：滚到存这条笔记的那一问" onClick={() => bridge.current.backToConversation?.(source)}><AskIcon {...ITEM_ICON} aria-hidden /></Button>

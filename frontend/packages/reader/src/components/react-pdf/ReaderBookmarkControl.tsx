@@ -1,5 +1,5 @@
 // 底栏左边：「书签」（给当前页加 / 取消书签，按书存在本机，见 reader-bookmarks.ts；书签列表在左栏「书签」页签）。
-// 2026-11-28 两条栏只用图标（@retainpdf/icons，名字在悬停里）。旁边的「收藏」2026-12-24 并进批注面板（annotations/）。
+// 2026-11-28 两条栏只用图标（@retainpdf/icons，名字在悬停里）。旁边的「收藏」2026-12-24 并进笔记面板（annotations/）。
 
 import { BAR_ICON, BookmarkIcon, BookmarkedIcon } from "@retainpdf/icons";
 

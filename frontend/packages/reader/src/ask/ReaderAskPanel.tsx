@@ -171,7 +171,8 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
       onShowContext={showContext}
       initialMessages={ask.view.initial}
       earlier={ask.view.hasMore ? { loading: ask.loading, load: () => void ask.loadEarlier() } : null}
-      onTurn={ask.persistent ? ask.onTurn : undefined}
+      onTurn={ask.persistent && !ask.live ? ask.onTurn : undefined}
+      {...(ask.live ?? {})}
       onFork={main && ask.persistent ? (message) => void ask.fork(message) : undefined}
       onOpenSide={ask.persistent ? (sideId) => void ask.openSide(sideId) : undefined}
       onForgetMemory={ask.forgetMemory}
