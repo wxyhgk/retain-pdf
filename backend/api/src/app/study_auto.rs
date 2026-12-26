@@ -4,7 +4,8 @@
 //! 后端也可能正好关着，下次起来照样补上。只看最近几天做完的，升级上来的老书不会一下子全做一遍（阅读页上点一下就能生成）。
 //! 一次只做一本，而且要没有别的任务在排队：不和用户自己的任务抢位置。
 //!
-//! 设 `RUST_API_AUTO_STUDY_VERSION=0` 关掉。
+//! 用户能在设置里关（`PATCH /study-settings`，默认开）：每一步都重新看，改了马上生效；关着时做完的，再打开也不补。
+//! 设 `RUST_API_AUTO_STUDY_VERSION=0` 整个循环都不开，设置里开着也不做。
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -25,10 +26,15 @@ pub(crate) type Settled = HashSet<(String, String)>;
 
 /// 走一步：该做、能做就建一本的任务并返回。
 pub(crate) fn run_once(state: &AppState, settled: &mut Settled) -> anyhow::Result<Option<StudyVersionCreatedView>> {
+    let settings = state.db.study_settings()?;
+    if !settings.auto_generate {
+        return Ok(None);
+    }
     if state.db.count_jobs_with_status(&JobStatusKind::Queued)? > 0 {
         return Ok(None);
     }
     let since = (chrono::Utc::now() - chrono::Duration::days(LOOK_BACK_DAYS)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let since = settings.auto_since.map_or(since.clone(), |on| on.max(since));
     let deps = build_library_route_deps(state);
     for done in state.db.translations_without_study_version(&since)? {
         let key = (done.job_id.clone(), done.finished_at);

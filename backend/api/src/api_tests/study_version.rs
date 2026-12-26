@@ -6,11 +6,13 @@ use axum::http::{Request, StatusCode};
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use super::job_view_contract::assert_contract_view;
+use super::job_view_contract::{assert_contract_view, assert_exact_object_keys, contract};
 use super::jobs_common::read_json;
 use super::jobs_retry::common::hold_job_drivers;
+use super::library_documents_contract::assert_request_fields_match;
 use super::merged_reading::{seed_document, seed_range_job, state_with_real_pipeline};
 use crate::app::build_app;
+use crate::models::api::PatchStudySettingsInput;
 use crate::models::domain::JobStatusKind;
 
 async fn call(app: &axum::Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
@@ -381,4 +383,40 @@ async fn an_automatic_study_version_is_only_made_when_wanted() {
     // 有别的任务在排队（刚建的这个就是）：不抢
     finished_at(&state, "job-new", -10);
     assert!(step(&state).is_none());
+}
+
+#[tokio::test]
+async fn the_user_can_turn_the_automatic_study_version_off_and_on() {
+    let mut state = state_with_real_pipeline("study-auto-switch");
+    hold_job_drivers(&mut state);
+    let contract = contract("library-documents.v1.schema.json");
+    assert_request_fields_match::<PatchStudySettingsInput>(&contract, "PatchStudySettingsInput");
+    let document_id = seed_document(&state, &["SRC 1"]);
+    let version = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    translated(&state, &document_id, &version, "job-book", "2026-11-01T00:00:00Z", &[1]);
+    let app = build_app(state.clone());
+    let uri = "/api/v1/study-settings";
+
+    let fresh = ok(&app, "GET", uri, Value::Null).await;
+    assert_eq!(fresh, json!({"auto_generate": true, "updated_at": null}));
+    for wrong in [json!({"auto_generate": "no"}), json!({"auto": false})] {
+        assert_eq!(call(&app, "PATCH", uri, wrong).await.0, StatusCode::BAD_REQUEST);
+    }
+
+    // 关掉：马上不做了；手动生成照旧能用
+    let off = ok(&app, "PATCH", uri, json!({"auto_generate": false})).await;
+    assert_exact_object_keys(&off, &contract, "StudySettingsRecord", "settings");
+    assert_eq!((&off["auto_generate"], off["updated_at"].is_string()), (&json!(false), true));
+    assert_eq!(ok(&app, "PATCH", uri, json!({})).await, off);
+    assert!(step(&state).is_none());
+    let made = ok(&app, "POST", &format!("/api/v1/documents/{document_id}/study-version"), json!({})).await;
+    finish(&state, made["job_ids"][0].as_str().unwrap());
+
+    // 关着时做完的，再打开也不补；打开以后做完的才做
+    finished_at(&state, "job-book", 30);
+    ok(&app, "PATCH", uri, json!({"auto_generate": true})).await;
+    assert_eq!(ok(&app, "GET", uri, Value::Null).await["auto_generate"], true);
+    assert!(step(&state).is_none());
+    finished_at(&state, "job-book", -5);
+    assert!(step(&state).is_some());
 }

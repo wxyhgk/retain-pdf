@@ -30,6 +30,7 @@ mod phone_layout;
 mod reading;
 mod search;
 mod study;
+mod study_settings;
 mod study_words;
 mod tags;
 mod translate;
@@ -38,12 +39,13 @@ mod versions;
 mod views;
 
 // 门面：领域外只能用这里导出的东西，子模块都是私有的（见 BOUNDARIES.md「Domain Facades」）。
+pub use study_settings::{get_study_settings_view, patch_study_settings_view, PatchStudySettingsInput};
 pub use study_words::{
     list_study_word_clicks_view, list_study_words_view, record_study_words_view, ListStudyWordClicksQuery, ListStudyWordsQuery,
     RecordStudyWordsInput, StudyWordClickListView, StudyWordListView, MAX_STUDY_CLICKS, MAX_STUDY_SEEN,
 };
 /// 学习版的词的记录就是接口收、返回的形状。
-pub use retainpdf_data::db::{StudyWordClick, StudyWordSighting, StudyWordsRecorded};
+pub use retainpdf_data::db::{StudySettingsRecord, StudyWordClick, StudyWordSighting, StudyWordsRecorded};
 pub use phone_layout::{create_phone_layout, list_phone_layouts, CreatePhoneLayoutInput, PhoneLayoutCreatedView, PhoneLayoutListView, PhoneLayoutView};
 pub use study::{create_study_version, follow_with_study_version, CreateStudyVersionInput, StudyFollowUp, StudyVersionCreatedView};
 pub use api::{

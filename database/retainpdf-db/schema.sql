@@ -1,7 +1,7 @@
 -- 现在每张表的完整样子：新建空库跑完 schema/base.sql、LEGACY_COLUMNS 和全部编号迁移以后的结果。
 -- 测试生成，不要手改：UPDATE_SCHEMA=1 cargo test -p retainpdf-db schema_snapshot
 -- 主键写成 PRIMARY KEY#n（复合主键里的第几列）；FTS5 自己的影子表不单列。
--- user_version 56
+-- user_version 57
 
 TABLE agent_submissions
   job_id TEXT PRIMARY KEY#1
@@ -846,6 +846,12 @@ TABLE sessions
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON UPDATE NO ACTION ON DELETE CASCADE
   INDEX sessions_by_user: CREATE INDEX sessions_by_user ON sessions(user_id)
   PRIMARY KEY (token_hash)
+
+TABLE study_settings
+  id INTEGER PRIMARY KEY#1
+  auto_generate INTEGER NOT NULL DEFAULT 1
+  auto_since TEXT
+  updated_at TEXT NOT NULL
 
 TABLE study_word_clicks
   click_id TEXT PRIMARY KEY#1

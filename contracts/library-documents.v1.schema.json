@@ -330,6 +330,26 @@
         "404": "NOT_FOUND：书不存在"
       },
       "note": "这本书做过的手机版，新的在前，在做的、没做成的也列。还没有 client_name：前端接的时候加。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/study-settings",
+      "transport": "json",
+      "output": "StudySettingsRecord",
+      "rust_view": "StudySettingsRecord",
+      "note": "学习版的设置（2026-12-26）。存在这台后端的库里，不进多设备同步。多用户模式下关闭。还没有 client_name：前端接的时候加。"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/study-settings",
+      "transport": "json",
+      "input": "PatchStudySettingsInput",
+      "output": "StudySettingsRecord",
+      "rust_view": "StudySettingsRecord",
+      "errors": {
+        "400": "BAD_REQUEST：值不是布尔，或有不认识的字段"
+      },
+      "note": "给了的才改，返回改完的设置，马上生效。只管翻完要不要自动生成：已有的学习版不动，POST …/study-version 照旧能用；关着时做完的译文，再打开也不自动补。还没有 client_name：前端接的时候加。"
     }
   ],
   "definitions": {
@@ -773,6 +793,38 @@
             "type": "string"
           },
           "description": "这次建的渲染任务，都成功就生成完了（几次分段翻译拼成的书会有几个）。"
+        }
+      }
+    },
+    "StudySettingsRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "auto_generate",
+        "updated_at"
+      ],
+      "description": "study_settings.rs :: StudySettingsRecord。",
+      "properties": {
+        "auto_generate": {
+          "type": "boolean",
+          "description": "翻完自动生成学习版，默认开。"
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "最后一次改的时间；没改过 null。"
+        }
+      }
+    },
+    "PatchStudySettingsInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "study_settings.rs :: PatchStudySettingsInput（deny_unknown_fields）。什么都不给回现在的。",
+      "properties": {
+        "auto_generate": {
+          "type": "boolean"
         }
       }
     },
