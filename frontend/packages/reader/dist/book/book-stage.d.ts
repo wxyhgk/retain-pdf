@@ -20,6 +20,9 @@ export type BookStageOptions = {
     bookId: string;
     /** 书名，烫在封面上；没有就只有花饰。 */
     title: string;
+    /** 一次只看一页（one-page.ts）；zoom 是上次看单页时放多大。 */
+    single?: boolean;
+    zoom?: number;
     /** 不要动画（系统「减弱动态效果」）。 */
     still?: boolean;
     /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
@@ -36,6 +39,12 @@ export type BookStageOptions = {
 export declare class BookStage {
     [key: string]: any;
     constructor(options: BookStageOptions);
+    /** 单页、双页换来换去：停在眼前这一页，书不重开。zoom：单页上次放多大。 */
+    setSingle(single: boolean, zoom?: number): void;
+    /** 一打开就放这么大（单页记着的），从页顶看起。 */
+    zoomIn(zoom?: number): void;
+    /** 书在它的位置上：摊开着按书缝摆，合着的挪到正中。 */
+    placeBook(): void;
     invalidate(): void;
     wake(): void;
     frame: (ms: number) => void;
@@ -77,6 +86,8 @@ export declare class BookStage {
     turn(dir: 1 | -1): void;
     /** 合上：封面盖过来，书挪到正中。手里正翻着的先落下。 */
     shut(): void;
+    /** 正翻着的都落下，手里的放开。 */
+    private settle;
     unshut(): void;
     /** 去这一页；书合着就在那儿翻开。 */
     openAt(page: number): void;
@@ -92,7 +103,7 @@ export declare class BookStage {
     setRest(): any;
     /** 夹着书签的页。 */
     setFlags(pages: readonly number[]): void;
-    /** 一次看一页时页顶贴着顶栏，要给书签让出地方；摊开两页时顶栏两边本来就空着。 */
+    /** 一次看一页时页顶正对着顶栏，要给书签让出地方；摊开两页时顶栏两边本来就空着。 */
     get wantsFlagRoom(): boolean;
     /** 指着书侧面的书页：记下是哪一张，返回指着没有。at 是 null 就是不指了。 */
     pointEdge(at: [number, number] | null, least?: number, slack?: number): boolean;

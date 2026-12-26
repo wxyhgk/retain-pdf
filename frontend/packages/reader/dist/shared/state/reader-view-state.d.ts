@@ -19,11 +19,13 @@ export type ReaderViewState = {
     book?: boolean;
     /** 「书本」用哪种纸；没有是米白。 */
     bookPaper?: ReaderBookPaper;
+    /** 「书本」一次看一页时放多大（1 是整页刚好放下）；没有是 1。 */
+    bookZoom?: number;
     splitLayout?: StoredReaderSplitLayout | null;
     assistantPanel?: ReaderAssistantPanel | null;
     updatedAt: number;
 };
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "bookPaper" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "bookPaper" | "bookZoom" | "splitLayout" | "assistantPanel">>;
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 export declare function readerViewStateScope({ documentId, jobId, }: {
     documentId?: unknown;
