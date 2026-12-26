@@ -131,6 +131,21 @@ const CATALOGUE: &[(&str, FailureRecovery)] = &[
                但要先装好 typst（或设置 TYPST_BIN）再重试，否则会再失败一次。",
     }),
 
+    // —— 手机版（2026-12-26，render.phone）：调模型排的，重做一次就重新花钱，没有可以接着跑的阶段 ——
+    // Python 产生（runtime/pipeline/phone_layout.py）。
+    ("phone_layout_model_no_vision", FailureRecovery {
+        resume_from: None,
+        hint: "这个模型看不了图，做不了手机版。换一个能看图的模型，再从书里做一次。",
+    }),
+    ("phone_layout_no_result", FailureRecovery {
+        resume_from: None,
+        hint: "模型没有排出能打开的手机版。少选几页或换一个强一点的模型，再从书里做一次，会重新花钱。",
+    }),
+    ("phone_layout_interrupted", FailureRecovery {
+        resume_from: None,
+        hint: "手机版上次做到一半断了，可能已经花了钱。再从书里做一次会重新花钱。",
+    }),
+
     // —— 进程/内部错误：多为瞬时，整个重跑最稳 ——
     ("worker_process_missing", FailureRecovery {
         resume_from: None,

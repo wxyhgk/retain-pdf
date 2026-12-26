@@ -52,7 +52,7 @@ class Limits:
 @dataclass
 class RunResult:
     """``status``：``done`` 模型说完了；``limit`` 到了上限；``error`` 模型请求失败；``refused`` 模型拒绝；``cancelled`` 用户停的。
-    ``version`` 是交出来的那一版（一版都没编译过是 None）。"""
+    ``version`` 是交出来的那一版（一版都没编译过是 None）；``error`` 是模型请求失败时原来的异常，文字没抹过密钥。"""
 
     status: str
     note: str
@@ -63,6 +63,7 @@ class RunResult:
     usage: dict[str, int] = field(default_factory=dict)
     missing: list[Missing] = field(default_factory=list)
     seconds: float = 0.0
+    error: Exception | None = None
 
     @property
     def pdf(self) -> Path | None:
@@ -70,10 +71,11 @@ class RunResult:
 
 
 class _Stop(Exception):
-    def __init__(self, status: str, note: str) -> None:
+    def __init__(self, status: str, note: str, error: Exception | None = None) -> None:
         super().__init__(note)
         self.status = status
         self.note = note
+        self.error = error
 
 
 class LayoutAgent:
@@ -99,16 +101,19 @@ class LayoutAgent:
         timer.daemon = True
         timer.start()
         message = ""
+        error: Exception | None = None
         try:
             message = self._loop(task or load_prompt("default_task.txt"))
             status, note = "done", ""
         except _Stop as stop:
-            status, note = stop.status, stop.note
+            status, note, error = stop.status, stop.note, stop.error
         except KeyboardInterrupt:
             status, note = "cancelled", "用户停的"
         finally:
             timer.cancel()
-        return self._finish(status, note, message)
+        result = self._finish(status, note, message)
+        result.error = error
+        return result
 
     # ---- 循环 ----
 
@@ -157,12 +162,12 @@ class LayoutAgent:
                 problem = self.log.redact(str(error))  # 服务商的报错里可能带着密钥
                 self.log.event("model_error", request=self.requests, error=problem, retry_in=wait)
                 if wait is None:
-                    raise _Stop("error", f"模型请求失败，重试 {len(RETRY_SECONDS)} 次都不行：{problem}") from error
+                    raise _Stop("error", f"模型请求失败，重试 {len(RETRY_SECONDS)} 次都不行：{problem}", error) from error
                 self._sleep(wait)
             except Exception as error:  # noqa: BLE001 - 别的模型错误（Key 不对、上下文太长……）重发没用，交出已有的
                 problem = self.log.redact(f"{type(error).__name__}: {error}")
                 self.log.event("model_error", request=self.requests, error=problem)
-                raise _Stop("error", f"模型请求失败：{problem}") from error
+                raise _Stop("error", f"模型请求失败：{problem}", error) from error
         events = merged(events)
         self.log.model_turn(events)
         usage = {key: value for kind, item in events if kind == "usage" for key, value in item.items() if isinstance(value, int)}

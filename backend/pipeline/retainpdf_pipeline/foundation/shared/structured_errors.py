@@ -362,6 +362,9 @@ def _suggestion_for(*, failure_code: str, failure_category: str, provider: str) 
         "local_permission_denied": "检查杀毒或安全软件是否拦截了 RetainPDF（可加入白名单）、文件是否被其他程序占用、安装目录和数据目录是否可写；Windows 上可以试试以管理员身份运行。",
         "ocr_file_rejected": "OCR 服务商拒收了这份文件，原样重试没用：换一个文件，或把 PDF 压缩、拆分后再上传。",
         "ocr_provider_failed": "OCR 服务商这次没处理成功，稍后重试；反复出现可以换用其他 OCR。",
+        "phone_layout_model_no_vision": "手机版要对着原书的页图排，换一个能看图的模型，再从书里做一次。",
+        "phone_layout_no_result": "少选几页，或换一个强一点的模型，再从书里做一次；这次用掉的不退，再做会重新花钱。",
+        "phone_layout_interrupted": "上次做到一半断了，可能已经花了钱。要的话从书里再做一次，会重新花钱。",
     }
     if failure_code in suggestions:
         return suggestions[failure_code]
@@ -605,7 +608,10 @@ def classify_exception(exc: BaseException, *, default_stage: str, provider: str 
     message = str(exc).strip()
     detail = message or exc_type
     lowered = f"{exc_type}\n{detail}\n{raw_traceback}".lower()
-    stage = infer_failure_stage(default_stage=default_stage, trace_text=raw_traceback, detail=detail)
+    # 异常自己写明在哪个阶段的照它（手机版的报错里可能有模型名 deepseek，按文字猜会猜成翻译）
+    stage = _failure_override(_exception_chain(exc), "failure_stage") or infer_failure_stage(
+        default_stage=default_stage, trace_text=raw_traceback, detail=detail
+    )
     upstream_host = _extract_upstream_host(f"{detail}\n{raw_traceback}")
     http_status_code = _http_status_code(exc, f"{detail}\n{raw_traceback}")
     provider_code = _extract_provider_code(f"{detail}\n{raw_traceback}")
@@ -624,9 +630,20 @@ def classify_exception(exc: BaseException, *, default_stage: str, provider: str 
     def network_text(tokens: tuple[str, ...]) -> bool:
         return not local_denied and any(token in lowered for token in tokens)
 
+    # 手机版自己写明的几种（runtime/pipeline/phone_layout.py）最先：说明里会带模型写的东西和 Typst 的报错，不能按文字猜。
+    if declared == "phone_layout_model_no_vision":
+        error_type = "phone_layout_model_no_vision"
+        summary = "这个模型看不了图，做不了手机版"
+        retryable = False
+    elif declared == "phone_layout_no_result":
+        error_type = "phone_layout_no_result"
+        summary = "模型没有排出能打开的手机版"
+    elif declared == "phone_layout_interrupted":
+        error_type = "phone_layout_interrupted"
+        summary = "手机版上次做到一半断了"
     # 本机环境类排在最前：它们的证据是异常类型本身，比后面按文字、状态码猜的分支可靠；
     # 也免得 import 期崩溃因为 traceback 里有 typst 字样被认成渲染失败（#135）。
-    if _is_out_of_memory(exc_chain, lowered):
+    elif _is_out_of_memory(exc_chain, lowered):
         error_type = "out_of_memory"
         summary = "内存不足，处理中断"
         retryable = False

@@ -46,7 +46,8 @@ Python 的目录 agent 包 `retainpdf-toc-agent`（`backend/toc-agent`，2026-11
 底座 `workflow/fixed_translations.py` 在建计划时和领域识别同时跑它。
 Python 的重排 agent 包 `retainpdf-layout-agent`（`backend/layout-agent`，2026-12-26 新建）：给模型一个工作目录和五样通用工具（读、写、改、列文件，
 `render`），由它写 Typst 把译好的几页重新排版。核心 `retainpdf_layout_agent` 只用标准库，接线 `retainpdf_layout_agent_engine` 从任务目录
-准备材料、用 PyMuPDF 看页图、用 `retainpdf_ask_agent_engine` 请求模型。目前只有本地命令，没接进流水线，运行时镜像不装；它不 import 流水线。
+准备材料、用 PyMuPDF 看页图、用 `retainpdf_ask_agent_engine` 请求模型。渲染 worker 的手机版
+（`retainpdf_pipeline/runtime/pipeline/phone_layout.py`）用它，运行时镜像也装；它不 import 流水线。
 Rust 的底座包 `retainpdf-api-base` 和 Python 的底座包 `retainpdf-base`（`backend/base`，翻译拆包时新建）是两个东西。`retainpdf-api-base`（2026-10-16 新建）是 API 各领域包共用的底座：
 错误类型 `AppError` 和按编号读出任务 `job_loading`，在 `services` 下面一层。
 

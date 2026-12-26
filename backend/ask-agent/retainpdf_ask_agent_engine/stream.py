@@ -27,7 +27,8 @@
   带回时不带条目的 ``id``、不带推理条目（``store: false`` 时服务商那边查不到）。
 
 重排 agent（``backend/layout-agent``，2026-12-26）也用这一层，为它加了三样，提问用不到、行为不变：工具来回之后可以再接用户消息；
-``make_stream_fn(max_output_tokens=…)`` 改一次回答的长度上限；HTTP 出错的异常带 ``status_code``（调用方据此决定要不要重试）。
+``make_stream_fn(max_output_tokens=…)`` 改一次回答的长度上限；HTTP 出错的异常带 ``status_code`` 和 ``response``
+（调用方据此决定要不要重试、是不是额度用完）。
 """
 from __future__ import annotations
 
@@ -71,6 +72,7 @@ def _http_error(response: requests.Response) -> RuntimeError:
         detail = response.text
     error = RuntimeError(f"模型服务返回 HTTP {response.status_code}：{str(detail)[:ERROR_BODY_CHARS]}")
     error.status_code = response.status_code  # type: ignore[attr-defined]
+    error.response = response  # type: ignore[attr-defined]
     return error
 
 

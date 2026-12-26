@@ -31,6 +31,8 @@ dependencies = [
   "retainpdf-table-agent[engine]",
   # 目录 agent（2026-11-25）：和普通翻译同步跑，给目录条目和对上的正文标题定译（translate/toc_stage.py），接线在 engine extra
   "retainpdf-toc-agent[engine]",
+  # 重排 agent（2026-12-26）：渲染 worker 的手机版（runtime/pipeline/phone_layout.py）用它，接线在 engine extra
+  "retainpdf-layout-agent[engine]",
   "urllib3==2.5.0",
 ]
 
@@ -67,6 +69,7 @@ retainpdf-translation-classic = { workspace = true }
 retainpdf-translation-agent = { workspace = true }
 retainpdf-table-agent = { workspace = true }
 retainpdf-toc-agent = { workspace = true }
+retainpdf-layout-agent = { workspace = true }
 
 [tool.setuptools.packages.find]
 where = ["."]

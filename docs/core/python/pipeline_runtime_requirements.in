@@ -6,6 +6,8 @@ pikepdf
 rapidocr
 requests
 retainpdf_base
+retainpdf_layout_agent
+retainpdf_layout_agent_engine
 retainpdf_math
 retainpdf_table_agent
 retainpdf_table_agent_engine
