@@ -106,7 +106,8 @@ test("pi-acp + wrapper + pi + extension: locked down and reads the book", { skip
       compat: { supportsDeveloperRole: false } }] } } }));
   writeFileSync(join(agentDir, "settings.json"), JSON.stringify({
     defaultProvider: "retainpdf", defaultModel: "fake-model", defaultThinkingLevel: "off", enabledModels: ["retainpdf/fake-model"],
-    defaultTools: ["read_pages", "search_book", "view_page", "openui_spec", "openui_check", "remember", "search_memories"], defaultProjectTrust: "never", sessionDir: sessions,
+    defaultTools: ["read_pages", "search_book", "view_page", "openui_spec", "openui_check", "remember", "search_memories",
+      "control_list", "control_read", "control_invoke", "control_write"], defaultProjectTrust: "never", sessionDir: sessions,
     cacheWarming: "off", enableInstallTelemetry: false, enableSkillCommands: false, quietStartup: true }));
   // 桥从说明文件取 L0 写进私有配置目录（acp/openui.rs）
   writeFileSync(join(agentDir, "openui-intro.md"), OPENUI_INTRO);
