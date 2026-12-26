@@ -38,6 +38,8 @@ export type ReaderTranslationVersions = {
     currentVersionId: string | null;
     /** 生成过的学习版；没有是 null。 */
     study: ReaderStudyVersion | null;
+    /** 列表读回来了（没读回来时不知道有没有学习版）。 */
+    loaded: boolean;
 };
 /** 这本书的几份译文和正在读哪一份：阅读页自己的（提问要记读的是哪份、对比版本要列出来），2026-11-27 从对比版本里拆出。 */
 export declare function useReaderTranslationVersions({ documentId, jobId }: {
