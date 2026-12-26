@@ -14,31 +14,30 @@ use retainpdf_core::models::domain::{JobSnapshot, UploadRecord};
 /// `document_id`（= 上传内容的 sha256）→ 文档当前标题。
 pub type DocumentTitles = HashMap<String, String>;
 
-pub(crate) fn document_title(upload: Option<&UploadRecord>, titles: &DocumentTitles) -> Option<String> {
-    let hash = upload?.content_hash.trim();
-    (!hash.is_empty()).then(|| titles.get(hash).cloned()).flatten()
+/// 书的编号：先看上传记录，没有上传记录的任务（复用别的任务产物建出来的重渲染、续跑、学习版、手机版）
+/// 再查任务表里补写的 document_id。任务视图、书库视图、下载文件名共用这一份。
+pub fn book_document_id(db: &Db, job: &JobSnapshot, upload: Option<&UploadRecord>) -> Option<String> {
+    upload
+        .map(|upload| upload.content_hash.trim().to_string())
+        .filter(|id| !id.is_empty())
+        .or_else(|| db.document_id_for_job(&job.job_id).ok().flatten())
 }
 
-/// 给一批上传记录查它们所属文档的标题。查询失败就当没有 —— 退回文件名，不影响列表。
-pub fn document_titles_for<'a>(
-    db: &Db,
-    uploads: impl IntoIterator<Item = &'a UploadRecord>,
-) -> DocumentTitles {
-    let ids: Vec<String> = uploads
-        .into_iter()
-        .map(|upload| upload.content_hash.trim().to_string())
-        .filter(|hash| !hash.is_empty())
-        .collect();
+/// 查一批书（[`book_document_id`]）的标题。查询失败就当没有 —— 退回文件名，不影响列表。
+pub fn document_titles_for(db: &Db, document_ids: impl IntoIterator<Item = Option<String>>) -> DocumentTitles {
+    let ids: Vec<String> = document_ids.into_iter().flatten().collect();
     db.document_titles(&ids).unwrap_or_default()
 }
 
 /// 书名：所属文档的标题优先，其次上传文件名（或来源 URL 的文件名），最后 job_id。
 pub fn display_title(
+    document_id: Option<&str>,
     upload: Option<&UploadRecord>,
     job: &JobSnapshot,
     titles: &DocumentTitles,
 ) -> String {
-    document_title(upload, titles)
+    document_id
+        .and_then(|id| titles.get(id).cloned())
         .or_else(|| source_file_name(upload, job))
         .unwrap_or_else(|| job.job_id.clone())
 }
@@ -49,8 +48,9 @@ pub fn job_display_title(db: &Db, job: &JobSnapshot) -> String {
     let ids: Vec<&str> = upload_id.into_iter().collect();
     let uploads = db.get_uploads(&ids).unwrap_or_default();
     let upload = upload_id.and_then(|id| uploads.get(id));
-    let titles = document_titles_for(db, upload);
-    display_title(upload, job, &titles)
+    let document_id = book_document_id(db, job, upload);
+    let titles = document_titles_for(db, [document_id.clone()]);
+    display_title(document_id.as_deref(), upload, job, &titles)
 }
 
 /// 任务挂的上传编号，空白当没有。

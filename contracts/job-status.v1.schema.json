@@ -525,6 +525,33 @@
         }
       }
     },
+    "PhoneInput": {
+      "type": "object",
+      "description": "models/input/render.rs :: PhoneInput。手机版选了哪几页（2026-12-26）：两份页码一一对应、从 1 开始、不重复，最多 6 页。只有后端自己写，客户端别带。",
+      "required": [
+        "document_pages",
+        "job_pages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "document_pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "书的第几页。"
+        },
+        "job_pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "来源任务里的第几页；只翻了一部分页的书，和书的页码对不上。"
+        }
+      }
+    },
     "RenderInput": {
       "type": "object",
       "required": [
@@ -594,6 +621,14 @@
             }
           ],
           "description": "学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。"
+        },
+        "phone": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/PhoneInput"
+            }
+          ],
+          "description": "手机版选的页，只在 workflow=render 的任务里出现。只能经 POST /documents/:document_id/phone-layouts 建：POST /jobs、书的翻译入口、重试的 overrides 带了它一律 400。"
         }
       }
     },
@@ -2480,6 +2515,10 @@
         "study": {
           "type": "boolean",
           "description": "做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现"
+        },
+        "phone_layout": {
+          "type": "boolean",
+          "description": "手机版任务（请求里有 render.phone，2026-12-26）：成品不是译文，完成提示别说翻译好了，也不算这本书最近一次翻译；不是的话整个键不出现"
         },
         "parent_job_id": {
           "type": "string",

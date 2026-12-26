@@ -1,6 +1,8 @@
 //! 手机版（2026-12-26）：从一个翻好的任务里挑几页，建一个渲染任务交给重排 agent，排成手机上看的单栏 PDF。
 //! **会调模型，花用户自己 key 的钱。** 做一次花一次：不能续跑、重试、原地重排，要再做就再建一个。
 
+use serde::Deserialize;
+
 use retainpdf_api_base::error::AppError;
 use retainpdf_api_base::job_loading::load_job_or_404;
 use retainpdf_core::models::domain::{JobSnapshot, JobStatusKind, TranslationConnection, WorkflowKind};
@@ -11,19 +13,23 @@ use crate::facade::JobsFacade;
 use crate::lifecycle::creation::{connection_unavailable, submit_job, subscription_not_supported, NewJob};
 use crate::views::JobSubmissionView;
 
-/// 用哪个存好的连接，字段和翻译请求（`translation`）的同名。只有凭据编号，没有密钥。
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 用哪个存好的连接，字段和翻译请求（`translation`）的同名。只有凭据编号，不收密钥。也是接口请求里的 `connection`。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PhoneLayoutConnection {
     pub credential_ref: String,
     pub model: String,
     pub base_url: String,
+    /// 不给按翻译任务的默认值。
+    #[serde(default)]
     pub api_protocol: String,
+    #[serde(default)]
     pub thinking: String,
 }
 
 impl JobsFacade<'_> {
-    /// `source_job_id` 是书里翻好这几页的那个任务。`connection` 不给就用它翻译时的连接：走订阅的 409
-    /// `subscription_not_supported`，没有存好的 key 的 409 `connection_unavailable`，都要用户另选一个。
+    /// `source_job_id` 是书里翻好这几页的那个任务。`connection` 不给就用它翻译时的连接。走订阅的 409
+    /// `subscription_not_supported`，存好的 key 不在了的 409 `connection_unavailable`，都要用户另选一个。
     pub fn create_phone_layout_submission(
         &self,
         base_url: &str,
@@ -34,7 +40,8 @@ impl JobsFacade<'_> {
     ) -> Result<JobSubmissionView, AppError> {
         let source_job = load_job_or_404(self.command.db, source_job_id)?;
         let connection = match connection {
-            Some(connection) => connection.clone(),
+            Some(connection) if self.has_credential(&connection.credential_ref) => connection.clone(),
+            Some(_) => return Err(connection_unavailable("the chosen connection's saved API key does not exist; choose another credential_ref")),
             None => self.translated_with(&source_job)?,
         };
         let mut request = CreateJobInput { workflow: WorkflowKind::Render, ..Default::default() };
@@ -51,8 +58,12 @@ impl JobsFacade<'_> {
         if !connection.thinking.trim().is_empty() {
             translation.thinking = connection.thinking;
         }
-        let job = submit_job(&self.command.submit, NewJob::new(request).for_document(document_id).phone_layout())?;
+        let job = submit_job(&self.command.submit, NewJob::new(request).phone_layout_of(document_id))?;
         Ok(self.build_submission_view(base_url, &job, JobStatusKind::Queued, WorkflowKind::Render))
+    }
+
+    fn has_credential(&self, credential_ref: &str) -> bool {
+        resolve_credential(self.command.control.data_root, credential_ref, "translation_api_key").is_ok()
     }
 
     /// 这几页翻译时用的连接。来源是重新排版的任务时（它不留密钥），往上找到翻译它的那个。
@@ -70,7 +81,7 @@ impl JobsFacade<'_> {
         match job.translation_connection() {
             Some(TranslationConnection::Subscription) => Err(subscription_not_supported()),
             Some(TranslationConnection::OwnKey { credential_ref, model, base_url, api_protocol, thinking, .. })
-                if resolve_credential(self.command.control.data_root, credential_ref, "translation_api_key").is_ok() =>
+                if self.has_credential(credential_ref) =>
             {
                 Ok(PhoneLayoutConnection {
                     credential_ref: credential_ref.to_string(),

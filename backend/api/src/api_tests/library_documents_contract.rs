@@ -21,7 +21,7 @@ use crate::models::api::{
     CreateDocumentMetadataSuggestionInput, DeleteDocumentQuery, FtsBlockRow,
     ListDocumentMetadataSuggestionsQuery, ListDocumentsQuery, PatchCollectionInput,
     ListDocumentJobsQuery, PatchDocumentInput, SearchQuery, CreateTagInput, PatchTagInput, SetDocumentTagsInput,
-    CreateStudyVersionInput, DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput, TranslationVersionsQuery,
+    CreatePhoneLayoutInput, CreateStudyVersionInput, DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput, TranslationVersionsQuery,
 };
 use crate::models::CreateJobInput;
 
@@ -393,7 +393,7 @@ async fn document_jobs_translate_and_ocr_views_match_published_schema() {
     for (index, item) in items.iter().enumerate() {
         let path = format!("jobs.items[{index}]");
         assert_definition(item, &contract, "JobListItemView", &path);
-        assert_object_keys_allowing_absent(item, &contract, "JobListItemView", &path, &["failure", "hold", "study", "parent_job_id"]);
+        assert_object_keys_allowing_absent(item, &contract, "JobListItemView", &path, &["failure", "hold", "study", "phone_layout", "parent_job_id"]);
         assert_exact_object_keys(&item["stages"], &contract, "JobStagesView", &format!("{path}.stages"));
     }
 }
@@ -510,6 +510,7 @@ fn request_bodies_and_queries_accept_exactly_the_contract_fields() {
     assert_request_fields_match::<SetCurrentTranslationVersionInput>(&contract, "SetCurrentTranslationVersionInput");
     assert_request_fields_match::<PatchTranslationVersionInput>(&contract, "PatchTranslationVersionInput");
     assert_request_fields_match::<CreateStudyVersionInput>(&contract, "CreateStudyVersionInput");
+    assert_request_fields_match::<CreatePhoneLayoutInput>(&contract, "CreatePhoneLayoutInput");
     // 翻译、OCR 的请求体是 POST /jobs 的 CreateJobInput：顶层字段在这里对上，五个段从 create-job.v1 原样抄来，
     // 由 contracts/tests/library-documents-shared-definitions.test.mjs 锁成一致，段和 Rust 的对照在
     // retainpdf-core 的 models/input/request.rs contract_tests。

@@ -195,6 +195,9 @@ test("tag endpoints carry their client names", () => {
   assert.deepEqual(documents.endpoints.slice(28).map(({ method, path, client_name, transport, output }) => [method, path, client_name, transport, output]), [
     ["GET", "/api/v1/documents/:document_id/files/:name", undefined, "binary", undefined],
     ["POST", "/api/v1/documents/:document_id/study-version", "createStudyVersion", "json", "StudyVersionCreatedView"],
+    // 手机版（2026-12-26）；前端接时加 client_name
+    ["POST", "/api/v1/documents/:document_id/phone-layouts", undefined, "json", "PhoneLayoutCreatedView"],
+    ["GET", "/api/v1/documents/:document_id/phone-layouts", undefined, "json", "PhoneLayoutListView"],
   ]);
   assert.deepEqual(read("study-words.v1.schema.json").endpoints.filter((endpoint) => endpoint.client_name).map(({ method, path, client_name }) => [method, path, client_name]), [
     ["POST", "/api/v1/documents/:document_id/study-words/events", "recordStudyWords"],

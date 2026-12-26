@@ -21,6 +21,7 @@ use retainpdf_files::{job_upload_id, list_registry_for_job};
 use retainpdf_core::storage_paths::{resolve_job_root, resolve_markdown_path, resolve_output_pdf, resolve_source_pdf};
 
 use crate::files::downloads::files::JobFile;
+use crate::files::phone_layout_report;
 use crate::presentation::book_document_id;
 use crate::summary_loaders::SummaryCache;
 use retainpdf_core::storage_paths::{
@@ -175,20 +176,22 @@ pub fn job_files_view(
     let translated = exists(resolve_output_pdf(job, data_root));
     let markdown = exists(resolve_markdown_path(job, data_root));
     let job_root = resolve_job_root(job, data_root);
+    // 手机版重新分了页：没有对照版、Word、整包（`files.rs` 的 `locate` 回 404）。
+    let is_phone = job.is_phone_layout();
 
     let output = vec![
         entry("output", "translated.pdf", Some(ARTIFACT_KEY_TRANSLATED_PDF), "application/pdf", translated.is_some(), false,
             translated.as_deref().and_then(file_size)),
         entry("output", "side-by-side.pdf", None, "application/pdf",
-            source.is_some() && translated.is_some(), true, None),
+            source.is_some() && translated.is_some() && !is_phone, true, None),
         entry("output", "translated.docx", None,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            source.is_some() && job_root.is_some(), true, None),
+            source.is_some() && job_root.is_some() && !is_phone, true, None),
         entry("output", "ocr.md", Some(ARTIFACT_KEY_MARKDOWN_RAW), "text/markdown; charset=utf-8", markdown.is_some(), false,
             markdown.as_deref().and_then(file_size)),
         entry("output", "ocr.zip", Some(ARTIFACT_KEY_MARKDOWN_BUNDLE_ZIP), "application/zip", markdown.is_some(), true, None),
         entry("output", "all.zip", None, "application/zip",
-            matches!(job.status, JobStatusKind::Succeeded), true, None),
+            matches!(job.status, JobStatusKind::Succeeded) && !is_phone, true, None),
     ];
 
     let upload = job_upload_id(job).and_then(|id| db.get_upload(id).ok());
@@ -213,7 +216,10 @@ pub fn job_files_view(
     };
     let pages = JobPagesView {
         url_template: to_absolute_url(base_url, &format!("{files_path}/pages/{{page}}.jpg")),
-        page_count: SummaryCache::default().book_page_count(upload.as_ref(), job, data_root),
+        page_count: match phone_layout_report(job, data_root) {
+            Some(report) => report.page_count,
+            None => SummaryCache::default().book_page_count(upload.as_ref(), job, data_root),
+        },
     };
 
     let internal = if include_internal {

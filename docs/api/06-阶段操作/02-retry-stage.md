@@ -96,6 +96,7 @@ POST /api/v1/jobs/{job_id}/actions/retry-stage
   `ambiguous_ocr_dispatch`（OCR 派发结果不确定，OCR 重试带 `accept_duplicate_risk` 或先 `resolve-ocr-ambiguity`）、
   `glossary_missing` / `glossary_disabled`（出新任务时源任务的术语表已删 / 停用）、
   `request_journal_corrupt`（翻译请求日志损坏）、`model_executor_unsupported`（绑定了 Rust 模型执行器）、
+  `phone_layout_unsupported`（手机版任务不能再跑，要从书里重新做；2026-12-26 起）、
   `derived_job_active`（出新任务时：这个任务已经续跑 / 重试出一个还在排队或在跑的新任务，`error.details.active_job_id` 是它，
   等它结束或先取消；2026-11-24 起）。
   完整表格见 [错误约定](../00-约定/02-认证与错误.md#任务操作的-409-原因)。以前这些情况里「任务在跑」「产物不在」返回 400，现在统一 409。

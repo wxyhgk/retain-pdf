@@ -107,6 +107,28 @@ pub fn persist_derived_job_as_new_run_with_resources(
     }
 }
 
+/// 同 [`persist_job_as_new_run_with_resources`]，但这是书的一个手机版：归到这本书下；这本书已经有一个在做就不写
+/// （见 `Db::save_phone_layout_as_new_run`），返回 `Ok(Err(那个任务的编号))`，不派生事件。
+pub fn persist_phone_layout_as_new_run_with_resources(
+    db: &Db,
+    data_root: &Path,
+    output_root: &Path,
+    job: &JobSnapshot,
+    document_id: &str,
+) -> Result<std::result::Result<JobSnapshot, String>> {
+    let previous = db.get_job(&job.job_id).ok();
+    let mut current = job.clone();
+    current.sync_runtime_state();
+    match db.save_phone_layout_as_new_run(&current, document_id)? {
+        Ok(generation) => {
+            current.run_generation = generation;
+            emit_job_events_best_effort(db, data_root, output_root, previous.as_ref(), &current);
+            Ok(Ok(current))
+        }
+        Err(active_job_id) => Ok(Err(active_job_id)),
+    }
+}
+
 /// 同 [`persist_job_as_new_run_with_resources`]，但只在库里还是读到时的状态和代次时才写
 /// （见 `Db::cas_save_job_as_new_run`）。写进去了返回带新代次的快照，没写进去原样返回库的回答，
 /// 不派生事件。

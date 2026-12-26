@@ -15,7 +15,7 @@ use retainpdf_core::models::domain::{JobSnapshot, JobStatusKind};
 use retainpdf_files::{
     artifact_is_direct_downloadable, build_bundle_for_job, build_markdown_bundle_for_job,
     ensure_book_image, ensure_layout_docx, ensure_page_preview, ensure_side_by_side_pdf, ensure_watermarked_pdf,
-    job_download_file_name, job_page_preview_file_name, job_upload_id, resolve_registry_artifact,
+    job_download_file_name, job_page_preview_file_name, phone_layout_download_file_name, job_upload_id, resolve_registry_artifact,
     BookImageKind, DownloadKind,
     LayoutDocxOptions, JOB_INTERNAL_FILES,
 };
@@ -28,6 +28,7 @@ use retainpdf_core::storage_paths::{
 use crate::files::downloads::artifact_deps::derived_artifact_deps;
 use crate::files::downloads::paths::{job_artifacts_dir, safe_markdown_image_path};
 use crate::files::downloads::pdf::linearized_pdf_or_original;
+use crate::files::phone_layout_report;
 use crate::summary_loaders::SummaryCache;
 use crate::files::downloads::{DownloadJobsDeps, FileDownload};
 
@@ -233,6 +234,18 @@ fn internal_file_name(key: &str) -> String {
 
 fn locate(deps: &DownloadJobsDeps<'_>, job: &JobSnapshot, file: &JobFile) -> Result<Located, AppError> {
     let data_root = deps.data_root;
+    if job.is_phone_layout() {
+        // 手机版重新分了页，和原文对不上，也没有自己的译文：这几样不会有，不说「还没产出」。
+        let name = match file {
+            JobFile::SideBySidePdf { .. } => Some("side-by-side.pdf"),
+            JobFile::TranslatedDocx(_) => Some("translated.docx"),
+            JobFile::All => Some("all.zip"),
+            _ => None,
+        };
+        if let Some(name) = name {
+            return Err(AppError::not_found(format!("a phone layout has no output/{name}; it is a single PDF, output/translated.pdf")));
+        }
+    }
     match file {
         JobFile::SourcePdf => {
             let path = require_file(resolve_source_pdf(job, data_root), SOURCE_PDF)?;
@@ -248,8 +261,11 @@ fn locate(deps: &DownloadJobsDeps<'_>, job: &JobSnapshot, file: &JobFile) -> Res
                 (path, "output")
             };
             let path = linearized_pdf_or_original(deps, job, &path, label)?;
-            Ok(Located::new(path, "application/pdf")
-                .named(user_file_name(deps, job, DownloadKind::Translated)))
+            let name = match job.phone_options() {
+                Some(phone) => Some(phone_layout_download_file_name(deps.db, job, &phone.document_pages)),
+                None => user_file_name(deps, job, DownloadKind::Translated),
+            };
+            Ok(Located::new(path, "application/pdf").named(name))
         }
         JobFile::SideBySidePdf { watermark } => {
             let source_pdf = require_file(resolve_source_pdf(job, data_root), SOURCE_PDF)?;
@@ -359,7 +375,10 @@ fn locate(deps: &DownloadJobsDeps<'_>, job: &JobSnapshot, file: &JobFile) -> Res
             // 页码超出页数：不用起渲染进程，直接 404（和 `pages/0.jpg` 一样的报错）。
             // 页数用 `/files` 清单里 `pages.page_count` 同一份规则；查不到页数就交给渲染脚本判断。
             let upload = job_upload_id(job).and_then(|id| deps.db.get_upload(id).ok());
-            let page_count = SummaryCache::default().book_page_count(upload.as_ref(), job, data_root);
+            let page_count = match phone_layout_report(job, data_root) {
+                Some(report) => report.page_count,
+                None => SummaryCache::default().book_page_count(upload.as_ref(), job, data_root),
+            };
             if page_count.is_some_and(|count| count > 0 && i64::from(spec.page) > count) {
                 return Err(AppError::not_found(format!("no such file: pages/{}.jpg", spec.page)));
             }

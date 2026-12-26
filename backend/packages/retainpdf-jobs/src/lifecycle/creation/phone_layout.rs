@@ -2,9 +2,10 @@
 //!
 //! 手机版走渲染任务，但会调模型、花用户自己 key 的钱：
 //!
-//! - 只有书库的入口能建（[`super::NewJob::phone_layout`]）；`POST /jobs`、重试、续跑带着 `render.phone` 一律 400。
+//! - 只有书库的入口能建（[`super::NewJob::phone_layout_of`]）；`POST /jobs`、重试、续跑带着 `render.phone` 一律 400。
 //! - **订阅额度第一版不能用**（2026-12-26 用户定）：走订阅的、凭证是订阅那一单的、地址是中转的都回 409
 //!   `subscription_not_supported`，不悄悄换成别的 key。发射时 runner 再查一遍。
+//! - 同一本书同时只许做一个（409 `phone_layout_running`），落库时在同一个事务里查，见 `Db::save_phone_layout_as_new_run`。
 //! - 密钥只收凭据库里的编号，不收明文；没有就 409，不拿开发默认值、别的 key 顶上。
 
 use std::path::Path;
@@ -15,6 +16,8 @@ use retainpdf_data::credentials::resolve_credential;
 
 pub const SUBSCRIPTION_NOT_SUPPORTED: &str = "subscription_not_supported";
 pub const CONNECTION_UNAVAILABLE: &str = "connection_unavailable";
+/// 这本书已经有一个手机版在做（排队、在跑）。
+pub const PHONE_LAYOUT_RUNNING: &str = "phone_layout_running";
 
 pub(crate) fn subscription_not_supported() -> AppError {
     AppError::conflict_because(

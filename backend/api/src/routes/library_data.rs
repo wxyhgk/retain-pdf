@@ -19,6 +19,7 @@ use crate::models::api::{
     PatchDocumentInput, SearchQuery, SearchResultView,
     DocumentReadingQuery, PatchTranslationVersionInput, SetCurrentTranslationVersionInput,
     TranslationVersionsQuery, TranslationVersionsView, CreateStudyVersionInput, StudyVersionCreatedView,
+    CreatePhoneLayoutInput, PhoneLayoutCreatedView, PhoneLayoutListView,
 };
 use crate::routes::common::{
     build_jobs_route_deps, build_library_route_deps, jobs_facade, ok_json, request_base_url,
@@ -29,7 +30,7 @@ use crate::services::library::{
     apply_document_metadata_suggestion_view, create_document_metadata_suggestion_view,
     delete_document_view, document_delete_job_ids_view, document_files, document_reading, export_book_folder,
     document_translation_coverage, document_translation_versions, patch_document_translation_version,
-    set_document_translation_version, create_study_version,
+    set_document_translation_version, create_study_version, create_phone_layout, list_phone_layouts,
     get_document, list_document_metadata_suggestions_view, list_documents, ocr_document_view,
     open_document_file, patch_document, search_blocks_view, translate_document_view, Disposition,
     DocumentFile, DocumentReadingView, TranslationCoverageView,
@@ -113,6 +114,33 @@ pub async fn create_document_study_version_route(
         Ok(ok_json(create_study_version(&deps.library, &jobs, &document_id, &payload, &base_url)?))
     })
     .await
+}
+
+/// POST /api/v1/documents/:id/phone-layouts —— 把选的几页排成手机上看的单栏 PDF。会调模型，花用户自己 key 的钱。
+pub async fn create_document_phone_layout_route(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ApiPath(document_id): ApiPath<String>,
+    ApiJson(payload): ApiJson<CreatePhoneLayoutInput>,
+) -> Result<Json<ApiResponse<PhoneLayoutCreatedView>>, AppError> {
+    run_state_blocking(&state, "phone layout", move |state| {
+        let deps = build_library_route_deps(state);
+        let jobs = build_jobs_route_deps(state).jobs;
+        let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+        Ok(ok_json(create_phone_layout(&deps.library, &jobs, &document_id, &payload, &base_url)?))
+    })
+    .await
+}
+
+/// GET /api/v1/documents/:id/phone-layouts —— 这本书做过的手机版，新的在前。
+pub async fn list_document_phone_layouts_route(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ApiPath(document_id): ApiPath<String>,
+) -> Result<Json<ApiResponse<PhoneLayoutListView>>, AppError> {
+    let deps = build_library_route_deps(&state);
+    let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+    Ok(ok_json(run_library_blocking(&state, move |library| list_phone_layouts(library, &document_id, &base_url)).await?))
 }
 
 /// PUT /api/v1/documents/:id/translation-version —— 切换当前版本；`version_id: null` 回到自动。

@@ -4,7 +4,6 @@ use crate::summary_loaders::SummaryCache;
 use retainpdf_core::models::api::to_absolute_url;
 use retainpdf_files::document_file_path;
 use crate::views::{BookSummaryView, JobFailureDiagnosticView, OcrJobSummaryView};
-use retainpdf_data::db::Db;
 use retainpdf_core::models::domain::{JobFailureInfo, JobSnapshot, UploadRecord};
 use retainpdf_files::source_file_name;
 use crate::{stored_path, StoredFile};
@@ -32,15 +31,6 @@ pub(super) fn build_book_summary(
         document_id: None,
     }
     .with_document_id(document_id)
-}
-
-/// 书的编号：先看上传记录，没有上传记录的任务（复用别的任务产物建出来的重渲染、续跑）
-/// 再查任务表里补写的 document_id。任务视图和书库视图共用这一份。
-pub fn book_document_id(db: &Db, job: &JobSnapshot, upload: Option<&UploadRecord>) -> Option<String> {
-    upload
-        .map(|upload| upload.content_hash.trim().to_string())
-        .filter(|id| !id.is_empty())
-        .or_else(|| db.document_id_for_job(&job.job_id).ok().flatten())
 }
 
 pub(super) fn cover_url(
@@ -167,7 +157,7 @@ mod tests {
             content_hash: String::new(),
         };
         let mut summaries = SummaryCache::default();
-        assert_eq!(display_title(Some(&upload), &job, &Default::default()), "upload.pdf");
+        assert_eq!(display_title(None, Some(&upload), &job, &Default::default()), "upload.pdf");
         // A stored zero is still metadata, not a signal to substitute artifacts.
         assert_eq!(
             summaries.book_page_count(Some(&upload), &job, &root),
@@ -183,10 +173,10 @@ mod tests {
             Some(9)
         );
         upload.filename = " ".into();
-        assert_eq!(display_title(Some(&upload), &job, &Default::default()), "source.pdf");
+        assert_eq!(display_title(None, Some(&upload), &job, &Default::default()), "source.pdf");
         assert_eq!(source_file_name(None, &job), Some("source.pdf".into()));
         job.request_payload.source.source_url.clear();
-        assert_eq!(display_title(None, &job, &Default::default()), "job-fallback");
+        assert_eq!(display_title(None, None, &job, &Default::default()), "job-fallback");
         std::fs::remove_dir_all(root).unwrap();
     }
 
