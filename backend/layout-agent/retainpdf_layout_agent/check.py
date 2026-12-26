@@ -35,7 +35,8 @@ class Missing:
 
 
 def _letters(text: str) -> str:
-    return "".join(char for char in unicodedata.normalize("NFKC", text).lower() if char.isalnum())
+    # 识别出来的 3x3 排成 3×3 是对的写法，当同一个字比
+    return "".join(char for char in unicodedata.normalize("NFKC", text).lower().replace("×", "x") if char.isalnum())
 
 
 def missing_blocks(blocks: list[Block], output_text: str) -> list[Missing]:

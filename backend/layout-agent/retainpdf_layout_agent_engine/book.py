@@ -57,6 +57,13 @@ def _page_file(number: int, translated: Path) -> Path:
     return translated / Path(name).name
 
 
+def _block_type(block: dict[str, Any]) -> str:
+    """归一化以后页边的字（arXiv 编号、下载水印）和作者、单位都叫 ``metadata``，按服务商原来的叫法把页边的分出来：它不算内容。"""
+    if "aside" in str((block.get("provenance") or {}).get("raw_label") or ""):
+        return "aside_text"
+    return block["type"] if block["type"] != "text" else (block.get("sub_type") or "text")
+
+
 def _page_blocks(number: int, document: dict[str, Any] | None, translated: Path, shown: int) -> list[dict[str, Any]]:
     """任务里第 ``number`` 页的块，按阅读顺序；块号用给人看的页码 ``shown``。归一化文档里的每一块都在，译文按块号补上；没有归一化文档就只有翻译过的那些。"""
     path = _page_file(number, translated)
@@ -66,7 +73,7 @@ def _page_blocks(number: int, document: dict[str, Any] | None, translated: Path,
         raise JobError(f"没有第 {number} 页的数据")
     if page is not None:
         raw = [{"index": int(block["order"]), "reading": block.get("reading_order", block["order"]), "bbox": block["bbox"],
-                "type": block["type"] if block["type"] != "text" else (block.get("sub_type") or "text"),
+                "type": _block_type(block),
                 "source": str(block.get("text") or ""), "block_id": block.get("block_id")} for block in page["blocks"]]
     else:
         raw = [{"index": index, "reading": item.get("reading_order", index), "bbox": item["bbox"],
