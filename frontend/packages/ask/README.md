@@ -37,6 +37,7 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
   onLayout={({ mode, width }) => …}  // 摆法变了（右边一栏 / 放大）：宿主据此给页面让出右边
   dockHost={element}                 // 宿主的停靠栏：画进去，是页面的一栏；不给就贴着窗口右边
   margin={{ host, serial, onExpand }}  // 写在页边（见下）；null 是照旧画成一栏
+  draftKey={conversationId}          // 写了没发的字按它记在本机，刷新后放回输入框；不给就不记
   onProgress={(progress) => …}       // 在答没在答、最后问的是哪句、写了一半的字（收起来以后宿主画那一条用）
   starters={[{ key, label, run }]}   // 宿主多给的常问（阅读页「考考我」）
   answerAction={action}             // AskAnswerAction：回答底下宿主加的一个动作（阅读页「改这段译文」）

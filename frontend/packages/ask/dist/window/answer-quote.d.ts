@@ -5,7 +5,7 @@
 import { type ReactElement, type RefObject } from "react";
 /** 引用最多带多少字（超出截断加「…」）。 */
 export declare const QUOTE_LIMIT = 600;
-/** 选区里的字：公式换回 TeX（KaTeX 画出来的字会重复），段落之间换行，空白收拢，超长截断。 */
+/** 选区里的字：公式换回 TeX（KaTeX 画出来的字会重复，切到一半的算整个），出处角标不带，段落之间换行，空白收拢，超长截断。 */
 export declare function rangeText(range: Range, doc?: Document): string;
 /** 选区两头都在这个窗口的某条回答里才算；不然 ""。 */
 export declare function answerSelectionText(root: Element | null, selection: Selection | null): string;

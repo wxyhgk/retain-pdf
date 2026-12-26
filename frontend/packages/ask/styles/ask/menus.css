@@ -114,6 +114,26 @@
   -webkit-line-clamp: 2;
 }
 
+/* 最上面找字的那一格：列表滚动时留在上面。 */
+.ask-index-find {
+  position: sticky;
+  z-index: 1;
+  top: -4px;
+  margin: -4px -4px 4px;
+  padding: 8px;
+  background: var(--paper);
+}
+
+.ask-index-find > .ui-input {
+  width: 100%;
+}
+
+.ask-index-hit {
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--warn) 30%, transparent);
+  color: inherit;
+}
+
 .ask-index-empty {
   margin: 0;
   padding: 8px;

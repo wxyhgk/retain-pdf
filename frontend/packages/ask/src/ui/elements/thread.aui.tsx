@@ -11,7 +11,9 @@
 // （--ask-composer-edge / -bg / -glow、--ask-send-bg / -fg / -hover，没定时照原样），思考强度靠它染色；加 readOnly：不画输入框和操作条。
 // 2026-11-29 正在回答时输入框提示改成「先打下一句，答完再发」（本来就能打，只是没人知道）。
 // 2026-11-29 输入框底下那一排永远一行：左边那组（附件、ComposerExtra）min-w-0 flex-1 可以缩，里面的按钮自己截字，不再折到第二行。
+import { useCopyAnswer, useSaveAnswer } from "../../window/copy-answer.js";
 // 2026-12-26 正在答时能接着发（队列）：写了字就多一颗发送；思考、工具、中途那句套进 ProcessGroup（../../window/process-group.tsx），正文写起来收成一行。
+// 2026-12-26 「复制」「导出成 Markdown」给收拾过的字（../../window/copy-answer.ts）：中途那句、出处记号不要，公式统一写成 $。
 // 2026-12-26 没答成的那一条底下加「再问一次」；会话不能切换版本时（后端托管）不画「n / m」。
 
 import {
@@ -872,22 +874,21 @@ const AssistantMessage: FC = () => {
 };
 
 const AssistantActionBar: FC = () => {
+  const { copied, empty, copy } = useCopyAnswer();
+  const saveAnswer = useSaveAnswer();
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
       className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200"
     >
-      <ActionBarPrimitive.Copy asChild>
-        <TooltipIconButton tooltip="复制">
-          <AuiIf condition={(s) => s.message.isCopied}>
-            <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-          </AuiIf>
-          <AuiIf condition={(s) => !s.message.isCopied}>
-            <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
-          </AuiIf>
-        </TooltipIconButton>
-      </ActionBarPrimitive.Copy>
+      <TooltipIconButton tooltip="复制" disabled={empty} onClick={copy}>
+        {copied ? (
+          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
+        ) : (
+          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
+        )}
+      </TooltipIconButton>
       <AuiIf condition={(s) => s.thread.capabilities.feedback}>
         <ActionBarPrimitive.FeedbackPositive asChild>
           <TooltipIconButton
@@ -926,7 +927,7 @@ const AssistantActionBar: FC = () => {
           sideOffset={6}
           className="aui-action-bar-more-content bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] overflow-hidden rounded-xl border p-1.5"
         >
-          <ActionBarPrimitive.ExportMarkdown asChild>
+          <ActionBarPrimitive.ExportMarkdown asChild onExport={saveAnswer}>
             <ActionBarMorePrimitive.Item className="aui-action-bar-more-item hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[length:var(--ui-text-sm,12px)] leading-[calc(1.25/0.875)] outline-none select-none">
               <DownloadIcon className="size-4" />
               导出成 Markdown

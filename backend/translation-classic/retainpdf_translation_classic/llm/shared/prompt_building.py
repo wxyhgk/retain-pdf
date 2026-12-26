@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from retainpdf_translation.core.context import TranslationItemContext
 from retainpdf_translation.core.context import build_item_context
+from retainpdf_translation.core.user_instructions import user_instructions_reminder
 from retainpdf_translation_classic.llm.shared.prompt_protocols import batch_json_user_prompt
 from retainpdf_translation_classic.llm.shared.prompt_protocols import direct_typst_batch_user_prompt as _direct_typst_batch_user_prompt
 from retainpdf_translation_classic.llm.shared.prompt_protocols import protocol_system_parts
@@ -18,10 +19,13 @@ def _item_math_mode(item: dict | TranslationItemContext) -> str:
     return _item_context(item).math_mode
 
 
-def _messages(system: tuple[str, str], user: str) -> list[dict[str, str]]:
+def _messages(system: tuple[str, str], user: str, target_language_name: str) -> list[dict[str, str]]:
     """（不变的规则, 文档指导）各一条 system 消息：Anthropic 协议按段发、第一段打缓存断点；OpenAI 协议发送前并成一条
     （``model_wire.merge_system_messages``）。"""
     stable, guidance = system
+    # 用户的要求只放在系统提示里会被请求末尾的「凝练、直接输出译文」盖过去，原文后面再贴一遍；没有要求时请求一字不变
+    if reminder := user_instructions_reminder(guidance, target_language_name):
+        user = f"{user}\n\n{reminder}"
     return [{"role": "system", "content": part} for part in (stable, guidance) if part] + [{"role": "user", "content": user}]
 
 
@@ -47,7 +51,7 @@ def build_messages(
         if direct_typst_mode
         else batch_json_user_prompt(item_contexts, target_language_name=target_language_name)
     )
-    return _messages(system_prompt, user_content)
+    return _messages(system_prompt, user_content, target_language_name)
 
 
 def build_single_item_fallback_messages(
@@ -75,4 +79,4 @@ def build_single_item_fallback_messages(
         target_language_name=target_language_name,
         structured_decision=structured_decision,
     )
-    return _messages(system_prompt, user_prompt)
+    return _messages(system_prompt, user_prompt, target_language_name)

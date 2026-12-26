@@ -12,9 +12,10 @@ import retainpdf_ask_agent
 CORE = Path(retainpdf_ask_agent.__file__).resolve().parent
 # 2026-11-25 读书：「会附上位置」改成「通常会附上」、自动取的前后文怎么用；另加有书时的工具那段（材料先看，答案明显在别处才调工具）
 # 2026-11-27 改译：建议的整段译文放进 ```译文 代码块（前端回答下的「改这段译文」取它填进编辑框）
+# 2026-12-26 动手翻：叫它翻几页时交翻译任务，不在回答里自己翻（真模型试出来的）
 PROMPT_SHA256 = {
     "ask_system.txt": "6739fdde94a2b7663c0299f1bce63cd101a6263c63d4a4e3227f8bd3890c6355",
-    "ask_tools.txt": "aad532925970b8cbac372c4ac52885614a3653d68f41d6d70e0fbe2af614515c",
+    "ask_tools.txt": "79ca99a06726d7dacb8df021b0119fafb25397591a7a07e2c2f8055e5c5ff9d7",
 }
 
 
