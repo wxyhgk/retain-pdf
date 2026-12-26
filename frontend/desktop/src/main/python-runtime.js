@@ -233,6 +233,8 @@ function probePythonRuntime(runtime, options = {}) {
       ...process.env,
       PYTHONUNBUFFERED: "1",
       PYTHONUTF8: "1",
+      // 别往程序包里写缓存：Mac 自动更新用 zip，解开后时间差了时区，Python 会当缓存过期重写，签名就坏了。
+      PYTHONDONTWRITEBYTECODE: "1",
     };
     const pythonImportPaths = bundledPythonImportPaths(runtime.bundledHome);
     if (pythonImportPaths.length > 0) {
@@ -360,5 +362,6 @@ function bundledPythonImportPaths(bundledHome) {
 
 module.exports = {
   createPythonRuntime,
+  probePythonRuntime,
   resolvePipelineCommand,
 };

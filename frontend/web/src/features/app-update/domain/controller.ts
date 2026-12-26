@@ -3,6 +3,7 @@ import {
   normalizeReleaseInfo,
   type GithubReleasePayload,
 } from "./github-release.js";
+import { desktopReleaseNotesText } from "./release-notes.js";
 import {
   createUpdateCachePort,
   defaultUpdateCachePort,
@@ -87,7 +88,7 @@ export function mountAppUpdateFeature({
     const info = {
       latestVersion: status.version || "",
       currentVersion: status.currentVersion || undefined,
-      body: status.notes || "",
+      body: desktopReleaseNotesText(status.notes),
     };
     switch (status.state) {
       case "checking":
