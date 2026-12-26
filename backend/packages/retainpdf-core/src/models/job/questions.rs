@@ -202,6 +202,11 @@ impl JobRecord {
         self.model_connection().is_some()
     }
 
+    /// 用户对译文的要求（语气、详略这类，`translation.custom_rules_text`）；没给是 `None`。
+    pub fn translation_instructions(&self) -> Option<&str> {
+        non_empty(&self.request_payload.translation.custom_rules_text)
+    }
+
     // --- 术语表 ---
 
     /// 建任务时选的术语表编号（去掉空白，没选是 `None`）。

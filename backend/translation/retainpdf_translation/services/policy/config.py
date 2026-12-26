@@ -7,6 +7,7 @@ from pathlib import Path
 
 from retainpdf_translation.core.ocr.json_extractor import extract_text_items
 from retainpdf_translation.core.ocr.json_extractor import get_pages
+from retainpdf_translation.core.user_instructions import user_instructions_text
 from retainpdf_translation.services.policy.rule_profiles import DEFAULT_RULE_PROFILE_NAME
 from retainpdf_translation.services.policy.rule_profiles import build_rule_profile_context
 
@@ -59,7 +60,7 @@ class TranslationPolicyConfig:
         if self.rule_profile_text.strip():
             parts.append(f"Rule profile ({self.rule_profile_name}):\n{self.rule_profile_text.strip()}")
         if self.custom_rules_text.strip():
-            parts.append(f"Custom rules:\n{self.custom_rules_text.strip()}")
+            parts.append(user_instructions_text(self.custom_rules_text))
         return "\n\n".join(parts).strip()
 
     @property
@@ -68,7 +69,7 @@ class TranslationPolicyConfig:
         if self.rule_profile_text.strip():
             parts.append(f"Rule profile ({self.rule_profile_name}):\n{self.rule_profile_text.strip()}")
         if self.custom_rules_text.strip():
-            parts.append(f"Custom rules:\n{self.custom_rules_text.strip()}")
+            parts.append(user_instructions_text(self.custom_rules_text))
         return "\n\n".join(parts).strip()
 
 

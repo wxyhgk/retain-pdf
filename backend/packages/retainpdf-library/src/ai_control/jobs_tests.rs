@@ -107,8 +107,24 @@ fn which_pages_a_running_job_is_on() {
 #[test]
 fn glossary_terms_are_checked() {
     let entries = glossary_entries(&json!({"glossary": [{"source": " band gap ", "target": "带隙"}]})).unwrap();
-    assert_eq!(entries, [json!({"source": "band gap", "target": "带隙", "note": ""})]);
+    let term = |source: &str, target: &str| json!({"source": source, "target": target, "note": "", "match_mode": "case_insensitive"});
+    assert_eq!(entries, [term("band gap", "带隙"), term("band gaps", "带隙")]);
     assert!(glossary_entries(&json!({"glossary": [{"source": "x"}]})).is_err());
     assert!(glossary_entries(&json!({"glossary": [{"source": "x", "target": "y", "zh": "z"}]})).is_err());
     assert!(glossary_entries(&json!({"glossary": "x=y"})).is_err());
+}
+
+/// 「annotator 保留英文」：译法就是原文的标成「保留」（换占位、原样放回），正文里的复数 annotators 也算。
+#[test]
+fn words_to_keep_in_english_are_locked_with_their_plural() {
+    let entries = |glossary: Value| glossary_entries(&json!({"glossary": glossary})).unwrap();
+    let kept = |word: &str| json!({"source": word, "target": word, "note": "", "level": "preserve", "match_mode": "case_insensitive"});
+    assert_eq!(entries(json!([{"source": "annotator", "target": "annotator"}])), [kept("annotator"), kept("annotators")]);
+    // 有大写的照原样比（IT 不能碰上 it），也不猜复数；已经是复数、不是英文的不加
+    assert_eq!(entries(json!([{"source": "IT", "target": "IT"}])), [json!({"source": "IT", "target": "IT", "note": "", "level": "preserve"})]);
+    assert_eq!(entries(json!([{"source": "logits", "target": "logits"}])), [kept("logits")]);
+    assert_eq!(entries(json!([{"source": "带隙", "target": "能隙"}])), [json!({"source": "带隙", "target": "能隙", "note": ""})]);
+    // 用户另给了复数的译法就用用户的
+    let both = entries(json!([{"source": "agent", "target": "智能体"}, {"source": "agents", "target": "多个智能体"}]));
+    assert_eq!(both.iter().map(|entry| entry["target"].as_str().unwrap()).collect::<Vec<_>>(), ["智能体", "多个智能体"]);
 }
