@@ -6,6 +6,8 @@
 //   下好后页面提示「重启即可更新」。用户不点也行：下次正常退出时自动装（autoInstallOnAppQuit）。
 // - 版本号是日期（2026.11.22，同一天再发是 2026.11.2201），electron-updater 按 semver 比大小。
 // - 「重启并更新」调 quitAndInstall：走正常退出（before-quit 先收尾后端子进程），再由安装程序替换。
+//   Mac 上它先关所有窗口、窗口关完才退出，而主窗口平时一关只是藏起来（desktop-windows.js），所以调之前
+//   要先说一声「在退出了」（onInstallStart）；没装成（出错）再收回来（onInstallFailed）。
 //
 // 不直接 require electron：依赖都从参数传进来，测试里换成假的。
 const UPDATE_STATUS_CHANNEL = "desktop:update-status";
@@ -28,6 +30,8 @@ function createAppUpdater({
   send = () => {},
   log = () => {},
   logError = () => {},
+  onInstallStart = () => {},
+  onInstallFailed = () => {},
   timers = { setTimeout, clearTimeout, setInterval, clearInterval },
   checkDelayMs = DEFAULT_CHECK_DELAY_MS,
   checkIntervalMs = DEFAULT_CHECK_INTERVAL_MS,
@@ -37,6 +41,7 @@ function createAppUpdater({
   let started = false;
   let delayTimer = null;
   let intervalTimer = null;
+  let installing = false;
   let current = {
     supported,
     state: "idle",
@@ -51,6 +56,12 @@ function createAppUpdater({
     current = { ...current, ...patch };
     send(UPDATE_STATUS_CHANNEL, current);
     return current;
+  }
+
+  function cancelInstall() {
+    if (!installing) return;
+    installing = false;
+    onInstallFailed();
   }
 
   function attach() {
@@ -90,6 +101,7 @@ function createAppUpdater({
     }));
     updater.on("error", (error) => {
       logError(`[updater] ${error?.stack || error}`);
+      cancelInstall();
       publish({ state: "error", error: `${error?.message || error || "更新失败"}` });
     });
     return updater;
@@ -122,8 +134,16 @@ function createAppUpdater({
       return { ok: false, status: current };
     }
     log(`[updater] quit and install ${current.version}`);
-    // isSilent=false：Windows 上显示安装进度；isForceRunAfter=true：装完重新打开。
-    updater.quitAndInstall(false, true);
+    installing = true;
+    onInstallStart();
+    try {
+      // isSilent=false：Windows 上显示安装进度；isForceRunAfter=true：装完重新打开。
+      updater.quitAndInstall(false, true);
+    } catch (error) {
+      logError(`[updater] install failed: ${error?.stack || error}`);
+      cancelInstall();
+      return { ok: false, status: publish({ state: "error", error: `${error?.message || error || "更新失败"}` }) };
+    }
     return { ok: true, status: current };
   }
 
