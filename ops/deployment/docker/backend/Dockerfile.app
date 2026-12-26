@@ -97,6 +97,8 @@ COPY backend/table-agent/pyproject.toml table-agent/pyproject.toml
 COPY backend/toc-agent/pyproject.toml toc-agent/pyproject.toml
 # 阅读页提问的自带 agent（retainpdf-ask-agent，2026-11-25）：工作区成员，ACP 桥用 python -m retainpdf_ask_agent 起
 COPY backend/ask-agent/pyproject.toml ask-agent/pyproject.toml
+# 重排 agent（retainpdf-layout-agent，2026-12-26）：工作区成员，uv export 要它的 pyproject；还没接进流水线，运行时镜像不装
+COPY backend/layout-agent/pyproject.toml layout-agent/pyproject.toml
 
 RUN uv export \
     --locked \
