@@ -40,6 +40,7 @@ RetainPDF 阅读页提问的自带 agent：在 stdio 上说 [ACP](https://agentc
   （`AskAgent(stream_fn, tools=…)`，`stream_fn(messages, cancel, **options)` 产出 `("thought" | "text", 文字)`、`("usage", dict)`、`("stop", 原因)`，给了工具时还有 `("tool_call", …)`、`("native", …)`）；工具循环也在核心里。
   入口 `__main__.py` 例外（它是接线的入口）。
 - `retainpdf_ask_agent_engine`：三种协议（OpenAI Chat、Responses、Anthropic Messages）的流式请求，请求体用翻译底座的 `model_wire`。
+  重排 agent（`backend/layout-agent`）也用这一层，改 `stream.py` 时两边的测试都跑。
 
 ## 测试
 

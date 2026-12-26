@@ -184,3 +184,49 @@ def test_bad_tool_arguments_are_passed_on_as_text(posts):
     fn = engine.make_stream_fn(model="m", base_url="https://api.example.com/v1", api_key="k", protocol="openai")
     events = list(fn(QUESTION, threading.Event(), tools=TOOLS, tool_choice="auto"))
     assert ("tool_call", {"id": "c", "name": "read_page", "arguments": "{page: 5"}) in events
+
+
+# 重排 agent（backend/layout-agent）用到的三样：工具来回之后接用户消息、一次回答的长度上限、HTTP 错误带状态码
+CONNECTIONS = {
+    "anthropic": {"model": "claude-haiku-5-5", "base_url": "", "protocol": "anthropic"},
+    "openai": {"model": "m", "base_url": "https://api.example.com/v1", "protocol": "openai"},
+    "openai_responses": {"model": "gpt-5.5-mini", "base_url": "https://api.openai.com/v1", "protocol": "openai_responses"},
+}
+
+
+@pytest.mark.parametrize("protocol", CONNECTIONS)
+def test_a_user_message_after_the_tool_turns_reaches_the_model(posts, protocol):
+    calls, replies = posts
+    replies.extend([FakeResponse([]), FakeResponse([])])
+    fn = engine.make_stream_fn(api_key="k", **CONNECTIONS[protocol])
+    follow_up = {"role": "user", "content": "还漏了一段"}
+    list(fn([*_tool_turns(None), {"role": "assistant", "content": "好了"}, follow_up], threading.Event(), tools=TOOLS, tool_choice="auto"))
+    turns = calls[0]["input" if protocol == "openai_responses" else "messages"]
+    assert [turn.get("role") for turn in turns[-2:]] == ["assistant", "user"]
+    assert "还漏了一段" in json.dumps(turns[-1], ensure_ascii=False)
+
+    # 直接跟在工具结果后面：Anthropic 要求交替，并进同一条用户消息
+    list(fn([*_tool_turns(None, images=False), follow_up], threading.Event(), tools=TOOLS, tool_choice="auto"))
+    turns = calls[1]["input" if protocol == "openai_responses" else "messages"]
+    assert "还漏了一段" in json.dumps(turns[-1], ensure_ascii=False)
+    if protocol == "anthropic":
+        assert [block["type"] for block in turns[-1]["content"]] == ["tool_result", "text"]
+        assert turns[-2]["role"] == "assistant"
+
+
+@pytest.mark.parametrize(("protocol", "field"), [("anthropic", "max_tokens"), ("openai", "max_tokens"), ("openai_responses", "max_output_tokens")])
+def test_the_answer_length_limit_is_sent_only_when_given(posts, protocol, field):
+    calls, replies = posts
+    replies.extend([FakeResponse([]), FakeResponse([])])
+    list(engine.make_stream_fn(api_key="k", max_output_tokens=30000, **CONNECTIONS[protocol])(QUESTION, threading.Event()))
+    list(engine.make_stream_fn(api_key="k", **CONNECTIONS[protocol])(QUESTION, threading.Event()))
+    assert calls[0][field] == 30000
+    assert calls[1].get(field) != 30000
+
+
+def test_http_errors_carry_the_status_code(posts):
+    _, replies = posts
+    replies.append(FakeResponse([], status=429))
+    with pytest.raises(RuntimeError) as caught:
+        list(engine.make_stream_fn(api_key="k", **CONNECTIONS["openai"])(QUESTION, threading.Event()))
+    assert caught.value.status_code == 429
