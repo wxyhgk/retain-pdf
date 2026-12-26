@@ -31,7 +31,7 @@ Typst 需要落在 `PATH` 上，或用 `TYPST_BIN` 指定可执行文件；两�
 ## 三、启动
 
 ```bash
-ops/development/dev.sh up            # 首次，或改过 Rust 之后（会 cargo build）
+ops/development/dev.sh up            # 首次，或改过 Rust 之后（先编译，成了才停旧的）
 ops/development/dev.sh up --fast     # 跳过构建，改前端时用
 ops/development/dev.sh status        # 端口与健康状况
 ops/development/dev.sh logs          # 跟日志
