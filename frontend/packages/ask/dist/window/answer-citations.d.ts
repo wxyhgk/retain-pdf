@@ -24,6 +24,8 @@ export declare const CITE_HREF_PREFIX = "#retainpdf-cite=";
 export declare function citeFromHref(href: string | undefined): string | null;
 /** 「第 2 句」「第 2–4 句」「整段」。 */
 export declare function citationLabel(citation: Pick<AskCitation, "sentences" | "sentenceCount">): string;
+/** 去掉出处记号（复制、找字时用），记号前面那个空格一起去掉。 */
+export declare function withoutCitations(text: string): string;
 type MdNode = {
     type: string;
     value?: string;

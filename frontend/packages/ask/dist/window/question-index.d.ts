@@ -15,6 +15,7 @@ type ThreadLike = {
     getState: () => {
         messages: readonly ThreadMessage[];
     };
+    subscribe: (listener: () => void) => () => void;
 };
 export type AskIndexEntry = {
     id: string;
@@ -24,7 +25,7 @@ export type AskIndexEntry = {
 };
 /** 一问一行：问题的第一行（太长截断），在哪儿问的（出处标签的页码那段）。只有图没有字的写「（图）」。 */
 export declare function questionIndex(messages: readonly ThreadMessage[], contexts?: ReadonlyMap<string, AskMessageContext | null>, limit?: number): AskIndexEntry[];
-export declare function AskQuestionIndex({ thread, root, contexts, earlier }: {
+type IndexProps = {
     thread: ThreadLike;
     root: RefObject<HTMLElement | null>;
     contexts: ReadonlyMap<string, AskMessageContext | null>;
@@ -32,5 +33,6 @@ export declare function AskQuestionIndex({ thread, root, contexts, earlier }: {
         loading: boolean;
         load: () => void;
     } | null;
-}): ReactElement;
+};
+export declare function AskQuestionIndex(props: IndexProps): ReactElement;
 export {};
