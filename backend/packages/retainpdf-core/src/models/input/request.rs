@@ -144,8 +144,13 @@ mod contract_tests {
         // 空的时候不写出来，同样要显式填上。
         input.translation.glossary_inline_entries = vec![glossary_entry_fixture()];
         input.render.study = Some(crate::models::StudyInput::default());
+        input.render.phone = Some(crate::models::PhoneInput::default());
         input
     }
+
+    /// 后端已经认、契约还没发布的字段：(段, 字段)。手机版要等接口做好（方案第三步）才进契约，现在客户端带了一律回 400。
+    /// 进了契约就从这里去掉，留着会让下面那条测试红。
+    const NOT_PUBLISHED_YET: &[(&str, &str)] = &[("RenderInput", "phone")];
 
     /// 双向：Rust 多一个字段、schema 多一个字段，两边都会红。
     #[test]
@@ -185,9 +190,15 @@ mod contract_tests {
                 serde_field_names(&model_connection_fixture(), "ModelConnection"),
             ),
         ] {
+            let published = schema_field_names(&schema, name);
+            let mut actual = actual;
+            for (_, field) in NOT_PUBLISHED_YET.iter().filter(|(section, _)| *section == name) {
+                assert!(actual.remove(*field), "{name}.{field} 登记成「还没发布」，但 Rust 里没有");
+                assert!(!published.contains(*field), "{name}.{field} 已经进了契约，从 NOT_PUBLISHED_YET 去掉");
+            }
             assert_eq!(
                 actual,
-                schema_field_names(&schema, name),
+                published,
                 "{name} 的 Rust 字段集合与 create-job.v1.schema.json 对不上 \
                  —— 左边是 Rust(serde)，右边是 schema。加字段要两边一起加。"
             );

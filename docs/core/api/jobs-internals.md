@@ -70,6 +70,10 @@
   （`failure_category=internal`、`failed_stage=startup_recovery`、`retryable=true`、`resume_from=null`），不再续跑。
   两次中断之间有进度就清零；手动重试、续跑是新的 attempt，从 0 开始。计数存在 `pipeline_attempts.auto_resume_count` /
   `auto_resume_progress`（迁移 v27）。
+- 手机版（渲染任务带 `render.phone`，2026-12-26）**一个任务只跑一次**，不自动续跑，也不计次数：它要调模型、花用户的钱，做到一半接不上。
+  启动对账、巡检、恢复备份后发现它在跑：成品登记过（`output-pdf` 单元在、文件也在）算成功，否则落 `failed` / `phone_layout_interrupted`。
+  还没开始的照常开始。起进程前还有一道检查（runner 的 `phone_layout.rs`）：库里有开始时间，或任务目录里有 `phone/`、
+  `artifacts/phone-layout.v1.json`、成品 PDF，就不起进程；走订阅、取不到密钥的也停在这里。重试、续跑、原地重排一律 409。
 
 ## 5. OCR 派发的歧义
 

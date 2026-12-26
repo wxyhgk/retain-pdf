@@ -100,8 +100,16 @@ pub(super) fn prepare_render_input(
         )
     })?;
     reject_paddle_cli_artifact(&source_job)?;
+    if source_job.is_phone_layout() {
+        return Err(AppError::bad_request("a phone layout has no translation of its own; use the job it was made from"));
+    }
     validate_render_options(input)?;
     validate_translation_modes(input)?;
+    if input.render.phone.is_some() {
+        // 要调模型：连接和翻译任务过同一套检查。
+        validate_translation_credential_reference(input, ctx.config.data_root)?;
+        validate_translation_credentials(input)?;
+    }
     let mut spec = ResolvedJobSpec::from_input(input.clone());
     spec.workflow = WorkflowKind::Render;
     Ok(PreparedRenderInput { spec })

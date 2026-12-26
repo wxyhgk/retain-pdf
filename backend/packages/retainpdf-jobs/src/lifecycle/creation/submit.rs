@@ -48,6 +48,7 @@ pub struct NewJob<'a> {
     version: VersionLink<'a>,
     derived_run_of: Option<&'a str>,
     continues: Option<&'a str>,
+    phone_layout: bool,
 }
 
 /// OCR 请求结果不确定之后的恢复任务：和"源任务那次 OCR 已处理"写在同一个事务里，
@@ -68,7 +69,14 @@ impl<'a> NewJob<'a> {
             version: VersionLink::Auto,
             derived_run_of: None,
             continues: None,
+            phone_layout: false,
         }
+    }
+
+    /// 书库建的手机版（`render.phone`）。不标的话请求里带着 `render.phone` 一律 400，见 [`super::phone_layout`]。
+    pub(crate) fn phone_layout(mut self) -> Self {
+        self.phone_layout = true;
+        self
     }
 
     /// 属于哪个译文版本；不调就按任务自己判断（`VersionLink::Auto`）。
@@ -150,6 +158,7 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
         version,
         derived_run_of,
         continues,
+        phone_layout,
     } = new;
     // 恢复备份期间不建：建出来的行会被换库盖掉，任务目录却留着。守卫拿到落库完（见 `Db::hold_off_restore`）。
     let _no_restore = deps.launcher.db.hold_off_restore().map_err(restore_in_progress)?;
@@ -175,8 +184,16 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
             return Err(derived_job_active(source_job_id, &active_job_id));
         }
     }
+    super::phone_layout::check_phone_layout_input(
+        &mut input,
+        deps.snapshot.config.data_root,
+        phone_layout,
+        deps.launcher.platform.is_some(),
+        retainpdf_providers::subscription_relay_url_from_env().as_deref(),
+    )?;
     let ocr_only = matches!(input.workflow, WorkflowKind::Ocr);
-    if !ocr_only && ocr_recovery.is_none() {
+    // 手机版的连接上面已经查过是齐的，不补开发默认值：补上的 key 用户没同意花。
+    if !ocr_only && ocr_recovery.is_none() && input.render.phone.is_none() {
         input = with_dev_translation_defaults(&input);
     }
     if let Some(source) = deps.launcher.platform {
@@ -266,6 +283,10 @@ pub fn relaunch_in_place(
         return Err(ActionBlockReason::JobActive.conflict(
             "job is already queued or running; cancel it before rerunning it in place",
         ));
+    }
+    // 手机版重跑一次就再花一次钱，做到一半的也接不上。各个入口先拦过一遍（`actions/stage_plan.rs`），这里兜底。
+    if job.is_phone_layout() {
+        return Err(crate::actions::stage_plan::phone_layout_blocked());
     }
     // 拒绝时什么都没动（见上），所以放在挪旧 PDF、落库之前。
     let _no_restore = deps.db.hold_off_restore().map_err(restore_in_progress)?;

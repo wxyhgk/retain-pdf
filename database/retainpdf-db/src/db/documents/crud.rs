@@ -6,15 +6,16 @@ use crate::models::api::DocumentRecord;
 use crate::models::domain::{now_iso, UploadRecord};
 use crate::storage_paths::resolve_data_path;
 
-use super::rows::{default_title_from_filename, not_study_sql, query_document, row_to_document, DOCUMENT_COLUMNS};
+use super::rows::{default_title_from_filename, not_phone_layout_sql, not_study_sql, query_document, row_to_document, DOCUMENT_COLUMNS};
 use crate::db::Db;
 
 /// 「这本书该展示哪个成功任务」的统一规则(相关子查询,外层必须是文件表 `item_files`):
-/// 非 OCR 优先,同类取最近完成的;学习版不算(`not_study_sql`,下面几条也一样)。悬空修复、失败回退、启动回填共用这一条。
+/// 非 OCR 优先,同类取最近完成的;手机版、学习版不算(`not_phone_layout_sql`、`not_study_sql`,下面几条也一样)。悬空修复、失败回退、启动回填共用这一条。
 pub(super) const BEST_SUCCEEDED_JOB_SQL: &str = concat!(r#"
     SELECT j.job_id FROM jobs j
     WHERE j.document_id = item_files.file_id
       AND j.status = 'succeeded'
+      AND "#, not_phone_layout_sql!("j"), r#"
       AND "#, not_study_sql!("j"), r#"
     ORDER BY CASE WHEN j.workflow = 'ocr' THEN 1 ELSE 0 END, j.finished_at DESC
     LIMIT 1
@@ -28,6 +29,7 @@ const IN_PROGRESS_JOB_SQL: &str = concat!(r#"
       AND j.job_id <> ?2
       AND j.job_id <> ?2 || '-ocr'
       AND j.status IN ('queued', 'running')
+      AND "#, not_phone_layout_sql!("j"), r#"
       AND "#, not_study_sql!("j"), r#"
     ORDER BY CASE WHEN j.workflow = 'ocr' THEN 1 ELSE 0 END, j.created_at DESC, j.job_id DESC
     LIMIT 1
@@ -39,12 +41,13 @@ const IN_PROGRESS_JOB_SQL: &str = concat!(r#"
 const LATEST_JOB_SQL: &str = concat!(r#"
     SELECT j.job_id FROM jobs j
     WHERE j.document_id = item_files.file_id
+      AND "#, not_phone_layout_sql!("j"), r#"
       AND "#, not_study_sql!("j"), r#"
     ORDER BY CASE WHEN j.workflow = 'ocr' THEN 1 ELSE 0 END, j.created_at DESC, j.job_id DESC
     LIMIT 1
 "#);
 
-/// 「明显错」的书卡:指针为空 / 指向已不存在的任务 / 指向别的书(或没归属)的任务、学习版任务,以及指着纯 OCR
+/// 「明显错」的书卡:指针为空 / 指向已不存在的任务 / 指向别的书(或没归属)的任务、手机版或学习版任务,以及指着纯 OCR
 /// 成功任务而这本书已有翻译成功的任务(`active_job_after_success` 的「翻译优先」)。
 /// 指着在跑 / 失败 / 取消 / 成功的翻译任务的卡都不算错,不动 —— 那是运行时规则的产物。
 const WRONG_CARD_SQL: &str = concat!(r#"
@@ -52,6 +55,7 @@ const WRONG_CARD_SQL: &str = concat!(r#"
     OR NOT EXISTS (
         SELECT 1 FROM jobs c
         WHERE c.job_id = item_files.active_job_id AND c.document_id = item_files.file_id
+          AND "#, not_phone_layout_sql!("c"), r#"
           AND "#, not_study_sql!("c"), r#"
     )
     OR (
@@ -64,6 +68,7 @@ const WRONG_CARD_SQL: &str = concat!(r#"
             SELECT 1 FROM jobs n
             WHERE n.document_id = item_files.file_id
               AND n.status = 'succeeded' AND n.workflow <> 'ocr'
+              AND "#, not_phone_layout_sql!("n"), r#"
               AND "#, not_study_sql!("n"), r#"
         )
     )
@@ -558,12 +563,17 @@ impl Db {
     ///
     /// 典型是「换字体重新排版」产生的 render 任务:它的译文目录就是源任务的 `translated/`。
     /// 源任务一删,这本书的合并阅读会因为找不到译文目录整个失败。引用自己的
-    /// (原地重新渲染)和本来就在删除范围内的不算。返回 `(依赖者, 被依赖的任务)`。
+    /// (原地重新渲染)和本来就在删除范围内的不算。手机版的成品在它自己的目录里,做完(或没做成)就不再用来源任务的
+    /// 东西,只有还在排队、在跑的才算。返回 `(依赖者, 被依赖的任务)`。
     pub fn jobs_depending_on(&self, job_ids: &[String]) -> Result<Vec<(String, String)>> {
         let conn = self.connect()?;
         let mut stmt = conn.prepare(
-            "SELECT job_id FROM jobs WHERE json_extract(request_json, '$.source.artifact_job_id') = ?1 \
-             AND job_id != ?1 ORDER BY job_id",
+            concat!(
+                "SELECT job_id FROM jobs WHERE json_extract(request_json, '$.source.artifact_job_id') = ?1 \
+                 AND job_id != ?1 AND (status IN ('queued', 'running') OR ",
+                not_phone_layout_sql!("jobs"),
+                ") ORDER BY job_id"
+            ),
         )?;
         let mut dependents = Vec::new();
         for target in job_ids {

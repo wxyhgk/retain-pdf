@@ -108,6 +108,10 @@ pub(crate) fn job_merge_source(
     data_root: &Path,
     producer_created_at: &str,
 ) -> Option<MergeSource> {
+    // 手机版（`render.phone`）是另排的单栏，不是哪一页的译文。只靠页数挡不住：选 1 页、成品也是 1 页时对得上。
+    if job.is_phone_layout() {
+        return None;
+    }
     let artifacts = job.artifacts.as_ref()?;
     // 原地重跑（重排 / 精修）还在排队：新 PDF 还没出来，上一份还在磁盘上，就用它。开始跑之后
     // 它可能被改写，不再参与（covered_pages 只认成功和排队）。
@@ -329,6 +333,18 @@ mod job_merge_source_tests {
             Some(root.0.join("jobs/ocr-job/ocr/normalized/document.v1.json"))
         );
         assert_eq!(source.inputs.markdown_images_dir, Some(root.0.join("jobs/ocr-job/md/images")));
+    }
+
+    /// 手机版选 1 页、成品正好 1 页，页号表也给全了：还是不参与，不会盖掉那一页的译文。
+    #[test]
+    fn a_one_page_phone_layout_never_replaces_the_page_it_was_made_from() {
+        let root = data_root();
+        let mut job = reuse_job(&root.0, vec![5]);
+        job.workflow = WorkflowKind::Render;
+        assert!(job_merge_source(&job, &root.0, "2026-10-01T00:00:00").is_some(), "对照：普通的重新排版参与");
+        job.request_payload.render.phone =
+            Some(retainpdf_core::models::request::PhoneInput { document_pages: vec![5], job_pages: vec![1] });
+        assert_eq!(job_merge_source(&job, &root.0, "2026-10-01T00:00:00"), None);
     }
 
     #[test]

@@ -145,6 +145,15 @@ const CATALOGUE: &[(&str, FailureRecovery)] = &[
         resume_from: None,
         hint: "手机版上次做到一半断了，可能已经花了钱。再从书里做一次会重新花钱。",
     }),
+    // 下面两种是 Rust 起进程前拦下的（runner 的 phone_layout.rs），没有调模型。
+    ("subscription_not_supported", FailureRecovery {
+        resume_from: None,
+        hint: "手机版还不能用 RetainPDF 订阅的额度，这次没有花钱。选一个自己的 API Key，再从书里做一次。",
+    }),
+    ("connection_unavailable", FailureRecovery {
+        resume_from: None,
+        hint: "做手机版要用的 API Key 取不到，可能已经删掉了，这次没有花钱。在设置里存好 Key 并选中，再从书里做一次。",
+    }),
 
     // —— 进程/内部错误：多为瞬时，整个重跑最稳 ——
     ("worker_process_missing", FailureRecovery {
@@ -301,6 +310,51 @@ const STAGE_OVERRIDES: &[(&str, &str, FailureRecovery)] = &[
     }),
 ];
 
+/// 手机版（`render.phone`）失败后的提示（2026-12-26）。
+///
+/// 它是渲染任务，但和一般渲染不一样：要调模型、花用户的钱，做到一半断了也接不上，重试和续跑都被拦住。
+/// 所以上面两张表里「从翻译 / 渲染续跑」「不会重复计费」「可以直接重试」的说法对它都不成立，一律改成从书里再做一次，
+/// `resume_from` 一律是 `None`。`phone_layout_*` 和 `subscription_not_supported`、`connection_unavailable` 本来就是给它写的，用主表里的。
+const PHONE_LAYOUT_HINTS: &[(&str, &str)] = &[
+    ("auth_failed", "API Key 无效或没有权限。在设置里换好 Key，再从书里做一次手机版，会重新花钱。"),
+    ("upstream_quota_exhausted", "上游账户余额不足或欠费。充值以后，再从书里做一次手机版，会重新花钱。"),
+    ("upstream_model_unavailable", "模型不可用：模型名写错、这个 API Key 没开通该模型，或接口地址写错。改好以后，再从书里做一次手机版，会重新花钱。"),
+    ("upstream_region_unsupported", "服务商不向当前网络出口所在的地区提供服务，换 API Key 没用。换网络（出口地区）或换一个服务商，再从书里做一次手机版，会重新花钱。"),
+    ("upstream_bad_request", "上游服务拒绝了请求（400），原样再做多半一样。检查模型配置，或换一个模型，再从书里做一次手机版，会重新花钱。"),
+    ("rate_limited", "上游服务限流。稍等一会儿，再从书里做一次手机版，会重新花钱。"),
+    ("upstream_rate_limited", "上游服务限流。稍等一会儿，再从书里做一次手机版，会重新花钱。"),
+    ("dns_resolution_failed", "查不到模型服务的域名，通常是网络问题。检查网络后，再从书里做一次手机版，会重新花钱。"),
+    ("tls_certificate_untrusted", "无法验证模型服务的 HTTPS 证书，原样再做会一样失败。按失败详情里的建议处理后，再从书里做一次手机版，会重新花钱。"),
+    ("tls_handshake_failed", "和模型服务建立加密连接失败，多半是网络不稳或代理干扰。再从书里做一次手机版会重新花钱。"),
+    ("proxy_failed", "代理连不上或拒绝转发。检查代理设置（不需要就关掉）后，再从书里做一次手机版，会重新花钱。"),
+    ("connection_refused", "模型服务的地址上没有服务在监听。核对接口地址和端口（本机模型服务请先启动），再从书里做一次手机版，会重新花钱。"),
+    ("network_unreachable", "这台机器连不上网络。网络恢复后，再从书里做一次手机版，会重新花钱。"),
+    ("connection_reset", "和模型服务的连接被中途断开，多半是网络不稳。再从书里做一次手机版会重新花钱。"),
+    ("upstream_timeout", "等模型服务的回答超时，可能已经花了钱。再从书里做一次手机版会重新花钱。"),
+    ("typst_runtime_failed", "typst 可执行文件缺失或无法启动。先装好 typst（或设置 TYPST_BIN），再从书里做一次手机版，否则会再失败一次；已经花掉的钱不退。"),
+    ("source_pdf_missing", "找不到这几页的原 PDF，做不了手机版。先把这几页重新翻译一遍，再从书里做。"),
+    ("source_pdf_open_failed", "这几页的原 PDF 打不开，可能已损坏，再做一次也一样。需要重新上传这本书。"),
+    ("out_of_memory", "内存不够用。先关掉其他占内存的程序，再从书里做一次手机版，可以少选几页，会重新花钱。"),
+    ("runtime_environment_broken", "安装包缺文件或依赖库加载失败，原样再做不会好转。升级到最新版或重新安装 RetainPDF（Docker 请拉取最新镜像），再从书里做一次手机版。"),
+    ("path_too_long", "文件路径超过了系统允许的长度（Windows 默认约 260 个字符）。在 Windows 里开启长路径支持，或把数据目录换到层级浅的地方，再从书里做一次手机版。"),
+    ("local_permission_denied", "本机拒绝了文件或网络访问。检查杀毒或安全软件是否拦截了 RetainPDF、数据目录是否可写，处理后再从书里做一次手机版，会重新花钱。"),
+];
+
+/// 没有专门说法的（渲染失败、进程崩溃、超时……）。
+const PHONE_LAYOUT_DEFAULT_HINT: &str = "手机版没做成，做了一半的接不上，可能已经花了钱。再从书里做一次会重新花钱。";
+
+/// 手机版任务的恢复方式，见 [`PHONE_LAYOUT_HINTS`]。
+pub fn recovery_for_phone_layout(category: &str) -> FailureRecovery {
+    if category.starts_with("phone_layout_") || matches!(category, "subscription_not_supported" | "connection_unavailable") {
+        return recovery_for(category);
+    }
+    let hint = PHONE_LAYOUT_HINTS
+        .iter()
+        .find(|(key, _)| *key == category)
+        .map_or(PHONE_LAYOUT_DEFAULT_HINT, |(_, hint)| *hint);
+    FailureRecovery { resume_from: None, hint }
+}
+
 fn unknown_recovery() -> FailureRecovery {
     FailureRecovery {
         resume_from: None,
@@ -446,6 +500,22 @@ mod tests {
         let recovery = recovery_for_stage("upstream_region_unsupported", "translation");
         assert_eq!(recovery.resume_from, Some(ResumeFrom::Translation));
         assert!(recovery.hint.contains("换 API Key 没用"));
+    }
+
+    /// 手机版不能续跑、不能重试，做一次花一次钱：哪一种失败都不能叫人从翻译或渲染接着跑，也不能说不会重复计费。
+    #[test]
+    fn phone_layout_recovery_never_suggests_resuming() {
+        for category in catalogued_failure_codes().chain(["something-nobody-registered-yet"]) {
+            let recovery = recovery_for_phone_layout(category);
+            assert_eq!(recovery.resume_from, None, "{category}");
+            for wrong in ["续跑", "重跑", "重试", "不会重复", "从头开始", "OCR"] {
+                assert!(!recovery.hint.contains(wrong), "{category} 的手机版提示里有「{wrong}」：{}", recovery.hint);
+            }
+            assert!(recovery.hint.contains("从书里") || recovery.hint.contains("重新上传"), "{category}：{}", recovery.hint);
+        }
+        for (category, _) in PHONE_LAYOUT_HINTS {
+            assert!(CATALOGUE.iter().any(|(key, _)| key == category), "手机版提示里的 {category} 没有在主表登记");
+        }
     }
 
     /// 目录里不能有重复键——重复的话 `find` 只会命中第一条，后面那条静默失效。

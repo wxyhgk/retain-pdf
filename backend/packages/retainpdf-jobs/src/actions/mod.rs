@@ -4,6 +4,7 @@ mod approve;
 pub(crate) mod cancel;
 mod cancel_submission;
 pub(crate) mod ocr_ambiguity;
+mod phone_layout;
 mod rerun;
 mod rerun_glossary;
 pub(crate) mod resume_plan;
@@ -17,3 +18,4 @@ mod streamed_ocr_artifacts;
 mod study;
 pub(crate) mod translation_request_recovery;
 
+pub use phone_layout::PhoneLayoutConnection;

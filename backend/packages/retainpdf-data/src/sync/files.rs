@@ -34,6 +34,8 @@ const JOB_EXCLUDED_PREFIXES: &[&str] = &[
     "artifacts/render_prepare/",
     "rendered/typst/",
     "rendered/docx/",
+    // 手机版的工作目录：页图、和模型的对话记录。做成了会删，没做成留着查问题，都只在做它的那台机器上。
+    "phone/",
 ];
 
 /// 排除目录里仍要带上的文件:阅读页的实时译文布局读它(排版后的文字块框与字号)。
@@ -78,7 +80,7 @@ fn excluded_in_document(relative: &str) -> bool {
         || name.ends_with(".part")
 }
 
-/// 收到的文件清单里只该留在本机的（旧版本设备还会把书的缓存一起发来）：不写进本机，本机同名的也不按
+/// 收到的文件清单里只该留在本机的（旧版本设备还会把书的缓存、手机版的工作目录一起发来）：不写进本机，本机同名的也不按
 /// 清单删——本机的合并目录少了文件、目录还在，阅读会把它当成完整的。
 pub(super) fn local_only_file(kind: &str, key: &str, path: &str) -> bool {
     match kind {
@@ -87,6 +89,10 @@ pub(super) fn local_only_file(kind: &str, key: &str, path: &str) -> bool {
             .and_then(|rest| rest.strip_prefix(key))
             .and_then(|rest| rest.strip_prefix('/'))
             .is_some_and(excluded_in_document),
+        "job" => path
+            .strip_prefix("jobs/")
+            .and_then(|rest| rest.strip_prefix(key))
+            .is_some_and(|rest| rest.starts_with("/phone/")),
         _ => false,
     }
 }

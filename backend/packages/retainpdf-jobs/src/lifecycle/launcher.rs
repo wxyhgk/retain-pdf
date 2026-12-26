@@ -178,6 +178,10 @@ pub(crate) fn link_new_job_to_document(db: &Db, job: &JobSnapshot, derived_from:
     let Some(document_id) = resolve_new_job_document(db, job, derived_from) else {
         return;
     };
+    // 手机版只归到这本书下：它重新分了页、不是译文，不上书卡，也不进任何译文版本。
+    if job.is_phone_layout() {
+        return;
+    }
     // 学习版不上书卡：书卡说的是这本书的翻译。
     if job.study_options().is_some() {
         if let Err(error) = link_translation_version(db, &document_id, job, derived_from, version) {

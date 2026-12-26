@@ -101,6 +101,10 @@ jobs:
         with:
           workspaces: ${{ steps.backend.outputs.source_root }} -> target
 
+      # 手机版那条接口测试（api_tests/phone_layout.rs）真起流水线，要机器上有 typst。
+      - name: Install Typst for tests that start the real pipeline
+        uses: ./.github/actions/setup-test-typst
+
       # 必须 --workspace：裸 cargo test 只跑主 crate，会漏掉
       # retainpdf-core/retainpdf-data/retainpdf-runner 三个子 crate 的测试
       # 通过 uv 启动 cargo，确保 Rust 集成测试派生的 python3 继承已安装

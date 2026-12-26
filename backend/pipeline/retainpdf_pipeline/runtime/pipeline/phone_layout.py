@@ -22,7 +22,6 @@ from retainpdf_base.contracts import PIPELINE_SUMMARY_FILE_NAME
 from retainpdf_base.contracts import STDOUT_LABEL_EVENTS_JSONL
 from retainpdf_base.contracts import STDOUT_LABEL_JOB_ROOT
 from retainpdf_base.contracts import STDOUT_LABEL_OUTPUT_PDF
-from retainpdf_base.contracts import STDOUT_LABEL_SOURCE_PDF
 from retainpdf_base.contracts import STDOUT_LABEL_SUMMARY
 from retainpdf_base.credentials import resolve_credential_ref
 from retainpdf_base.events import emit_artifact_published
@@ -48,6 +47,7 @@ from retainpdf_layout_agent_engine import JobError
 from retainpdf_layout_agent_engine import JobFiles
 from retainpdf_layout_agent_engine import run_layout
 from retainpdf_pipeline.foundation.config import fonts
+from retainpdf_pipeline.foundation.config.external_tools import ExternalToolNotFound
 from retainpdf_pipeline.foundation.config.external_tools import resolve_typst_bin
 from retainpdf_pipeline.foundation.shared.stage_specs import build_stage_invocation_metadata
 from retainpdf_pipeline.foundation.shared.stage_specs import RenderStageSpec
@@ -186,7 +186,11 @@ def _check_vision(meter: _Meter, connection: Connection) -> None:
 def _layout(spec: RenderStageSpec, connection: Connection, work_dir: Path) -> RunResult:
     phone = spec.params.phone
     assert phone is not None
-    typst = Typst(resolve_typst_bin(), tuple(dict.fromkeys([*fonts.BACKEND_FONTS_DIRS, *find_font_dirs()])))
+    try:
+        typst_bin = resolve_typst_bin()
+    except ExternalToolNotFound as error:  # 开头这几个字是 structured_errors.py 认 typst_runtime_failed 用的
+        raise PhoneLayoutError(f"typst runtime failed to start: {error}") from error
+    typst = Typst(typst_bin, tuple(dict.fromkeys([*fonts.BACKEND_FONTS_DIRS, *find_font_dirs()])))
     started = time.monotonic()
     meter = _Meter(connect(connection), connection)
     work_dir.mkdir()  # 在第一次请求之前建：留下「开始过」的记号
@@ -285,9 +289,8 @@ def run_phone_layout(spec: RenderStageSpec) -> None:
         emit_artifact_published(artifact_key="output_pdf", path=output_pdf, stage="saving", message="手机版 PDF 已发布")
         remove_work_dir(job_dirs.root)
         emit_stage_transition(stage="finished", message=LIMIT_NOTICE if limit_reached else "手机版做好了")
-        # 不打 translations dir：那是来源任务的，登记到这个任务名下会被当成一份新译文
+        # 不打 translations dir、source pdf：都是来源任务的，登记到这个任务名下会被当成一份新译文、一份对照原文
         print(format_stdout_kv(STDOUT_LABEL_JOB_ROOT, job_dirs.root))
-        print(format_stdout_kv(STDOUT_LABEL_SOURCE_PDF, spec.inputs.source_pdf))
         print(format_stdout_kv(STDOUT_LABEL_OUTPUT_PDF, output_pdf))
         print(format_stdout_kv(STDOUT_LABEL_SUMMARY, summary_path), flush=True)
 

@@ -67,11 +67,16 @@ pub fn is_valid_stored_secret(value: &str) -> bool {
     !value.is_empty() && value.len() <= MAX_SECRET_BYTES
 }
 
+/// 凭据库里 `managed_by` 的一种：订阅开单时存的凭证（`retainpdf-providers` 的 `subscription/orders.rs`）。
+pub const MANAGED_BY_SUBSCRIPTION_ORDER: &str = "subscription_order";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedCredential {
     pub kind: String,
     pub provider: String,
     pub secret: String,
+    /// 「RetainPDF 订阅」开单时存进来的凭证（只能用在那一单上），不是用户自己的 key。
+    pub subscription_order: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,6 +113,8 @@ struct StoredCredential {
     #[serde(default)]
     provider: String,
     secret: String,
+    #[serde(default)]
+    managed_by: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -137,6 +144,7 @@ pub fn resolve_credential(
         kind: stored.kind.clone(),
         provider: stored.provider.clone(),
         secret: stored.secret.clone(),
+        subscription_order: stored.managed_by.as_deref() == Some(MANAGED_BY_SUBSCRIPTION_ORDER),
     })
 }
 

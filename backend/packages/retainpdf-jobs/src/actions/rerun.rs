@@ -276,6 +276,7 @@ fn build_rerun_request(
     if request.workflow != WorkflowKind::Render {
         request.render.study = None;
     }
+    request.render.phone = None;
     // 老任务的请求里可能存着只能服务器定的 OCR 选项（2026-10-22 之前建任务不拦）：复制时去掉，
     // 重跑不因此 400，也不再带下去。
     strip_server_owned_ocr_options(&mut request.ocr);

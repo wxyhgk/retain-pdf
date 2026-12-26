@@ -39,5 +39,7 @@
   {"failure_code": "ocr_provider_failed", "producer": "both", "summary_zh": "<服务商> 解析这份文件失败 / 服务暂时出错 / 任务已过期（<业务码>）：<服务商原话>", "retryable": true, "issues": [47, 84], "note_zh": "OCR 服务商这次没处理成功：任务失败（PaddleOCR 11003、state=failed，MinerU state=failed）、11002 任务过期、提交重交后仍 HTTP 500，MinerU -10001、-60001、-60007、-60008、-60010、-60011、-60016、-60020～-60022。MinerU -60017（重试次数已达上限）也落这里，但不可重试。"},
   {"failure_code": "phone_layout_model_no_vision", "producer": "python", "summary_zh": "这个模型看不了图，做不了手机版", "retryable": false, "issues": [], "note_zh": "手机版（render.phone，2026-12-26）：开始前发两张写着数字的小图，模型都没念对，或者服务商拒收图片（不带图的同一请求能过）。还没开始排版。"},
   {"failure_code": "phone_layout_no_result", "producer": "python", "summary_zh": "模型没有排出能打开的手机版", "retryable": true, "issues": [], "note_zh": "手机版：到了上限或模型说完了，一版能编译的都没有；或者模型拒绝了。到上限但有能编译的版本算成功。"},
-  {"failure_code": "phone_layout_interrupted", "producer": "python", "summary_zh": "手机版上次做到一半断了", "retryable": true, "issues": [], "note_zh": "手机版：任务目录里已经有 phone/，说明上次开始过、没做完。不接着做，免得重复花钱。"}
+  {"failure_code": "phone_layout_interrupted", "producer": "both", "summary_zh": "手机版上次做到一半断了", "retryable": true, "issues": [], "note_zh": "手机版：任务开始过、没做完（任务目录里已经有 phone/，或后端重启时它还没交成品）。不接着做，免得重复花钱。"},
+  {"failure_code": "subscription_not_supported", "producer": "rust", "summary_zh": "手机版还不能用 RetainPDF 订阅的额度", "retryable": false, "issues": [], "note_zh": "手机版：起进程前拦下，没有调模型。建任务时也拦，同名的 409 原因码。"},
+  {"failure_code": "connection_unavailable", "producer": "rust", "summary_zh": "做手机版要用的 API Key 取不到", "retryable": false, "issues": [], "note_zh": "手机版：起进程前拦下，没有调模型，也不换用别的 Key。建任务时也拦，同名的 409 原因码。"}
 ]

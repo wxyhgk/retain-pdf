@@ -6,6 +6,8 @@ mod dev_defaults;
 mod job_builders;
 #[path = "creation/ocr_credentials.rs"]
 mod ocr_credentials;
+#[path = "creation/phone_layout.rs"]
+mod phone_layout;
 #[path = "creation/prepare.rs"]
 mod prepare;
 #[path = "creation/submit.rs"]
@@ -17,6 +19,7 @@ pub(crate) use agent_quota::{job_hold, job_holds};
 pub use dev_defaults::with_dev_translation_defaults;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use dev_defaults::{carry_dev_defaults_override, DevDefaultsGuard, DevTranslationDefaults};
+pub(crate) use phone_layout::{connection_unavailable, subscription_not_supported};
 pub(crate) use submit::approve_held_job;
 pub(crate) use subscription::{forget_source_order, price_to_continue};
 pub use submit::{reject_client_job_id, relaunch_in_place, submit_job, NewJob, RunFence, JOB_NOT_HELD};

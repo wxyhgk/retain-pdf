@@ -1518,3 +1518,78 @@ fn files_under_secrets_are_never_synced() {
     }
     fs::remove_dir_all(base).unwrap();
 }
+
+/// 把 `job` 改成从别的任务做的手机版（`render.phone`）；`extra` 混进设置里，扮演比本机新的写法。
+fn turn_into_phone_layout(device: &Device, job: &str, extra: serde_json::Value) {
+    let mut phone = serde_json::json!({"document_pages": [2], "job_pages": [2]});
+    phone.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    let input = crate::models::request::CreateJobInput::default();
+    let mut request = serde_json::to_value(crate::models::domain::ResolvedJobSpec::from_input(input)).unwrap();
+    request["workflow"] = "render".into();
+    request["source"]["artifact_job_id"] = JOB.into();
+    request["render"]["phone"] = phone;
+    device
+        .conn()
+        .execute("UPDATE jobs SET workflow = 'render', request_json = ?2 WHERE job_id = ?1", params![job, request.to_string()])
+        .unwrap();
+    device.write(&format!("jobs/{job}/phone/transcript.jsonl"), b"the whole conversation");
+    device.write(&format!("jobs/{job}/phone/pages/p002.png"), b"png");
+    device.write(&format!("jobs/{job}/artifacts/phone-layout.v1.json"), b"{}");
+}
+
+const PHONE_JOB: &str = "20261002000000-cccccc";
+const PHONE_UPLOAD: &str = "20261002000000-dddddd";
+const PHONE_DOC: &str = "d0c0000000000000000000000000000000000000000000000000000000000002";
+
+/// 手机版：任务、成品、结果摘要照常同步到别的设备；工作目录（页图、和模型的对话记录）只留在做它的那台。
+/// 没做成的也一样，留着查问题的工作目录不发出去。
+#[test]
+fn a_phone_layout_arrives_without_its_work_folder() {
+    let (base, folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    a.add_book(DOC, JOB, UPLOAD, "succeeded");
+    a.add_book(PHONE_DOC, PHONE_JOB, PHONE_UPLOAD, "failed");
+    turn_into_phone_layout(a, PHONE_JOB, serde_json::json!({}));
+    a.sync();
+    let got = b.sync();
+    assert_eq!((got.applied, got.pending), (6, 0), "{got:?}");
+
+    let job = b.db.get_job(PHONE_JOB).expect("the other device reads it");
+    assert_eq!(job.phone_options().map(|phone| phone.document_pages.clone()), Some(vec![2]));
+    for path in ["rendered/book-translated.pdf", "artifacts/phone-layout.v1.json"] {
+        assert!(b.root.join(format!("jobs/{PHONE_JOB}/{path}")).is_file(), "{path}");
+    }
+    assert!(!b.root.join(format!("jobs/{PHONE_JOB}/phone")).exists(), "工作目录不同步");
+    let transcript = sha256_file(&a.root.join(format!("jobs/{PHONE_JOB}/phone/transcript.jsonl"))).unwrap();
+    assert!(!pack_entries(&folder).contains(&transcript), "对话记录不能出现在同步文件夹里");
+    assert!(a.root.join(format!("jobs/{PHONE_JOB}/phone/transcript.jsonl")).is_file());
+    assert_eq!((a.sync().exported, b.sync().exported), (0, 0));
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 旧版本的设备不认识 `render.phone`（请求里多了不认识的设置，整条任务读不出来）：照常收下、存着、不改，
+/// 任务列表里跳过它，同一本书别的任务不受影响；书在旧设备上改过，手机版在别处也不会变样。
+#[test]
+fn a_device_that_cannot_read_a_phone_layout_keeps_it_untouched_and_skips_it() {
+    let (base, _folder, devices) = setup(&["new", "old"]);
+    let (new, old) = (&devices[0], &devices[1]);
+    new.add_book(DOC, JOB, UPLOAD, "succeeded");
+    new.add_book(PHONE_DOC, PHONE_JOB, PHONE_UPLOAD, "succeeded");
+    turn_into_phone_layout(new, PHONE_JOB, serde_json::json!({"from_a_later_version": true}));
+    let sent = new.text("SELECT request_json FROM jobs WHERE job_id = ?1", PHONE_JOB).unwrap();
+    new.sync();
+    assert_eq!(old.sync().applied, 6);
+
+    assert_eq!(old.text("SELECT request_json FROM jobs WHERE job_id = ?1", PHONE_JOB).as_deref(), Some(sent.as_str()));
+    let error = serde_json::from_str::<crate::models::domain::ResolvedJobSpec>(&sent).expect_err("设置里有不认识的字段");
+    assert!(error.to_string().contains("from_a_later_version"), "{error}");
+    assert!(old.db.get_job(PHONE_JOB).is_err(), "这一条在旧设备上打不开");
+    assert!(old.db.list_jobs_for_document(PHONE_DOC, 50, 0).unwrap().is_empty());
+
+    old.conn().execute("UPDATE item_references SET title = 'Renamed' WHERE item_id = ?1", params![PHONE_DOC]).unwrap();
+    old.sync();
+    new.sync();
+    assert_eq!(new.text("SELECT title FROM library_documents WHERE document_id = ?1", PHONE_DOC).as_deref(), Some("Renamed"));
+    assert_eq!(new.text("SELECT request_json FROM jobs WHERE job_id = ?1", PHONE_JOB).as_deref(), Some(sent.as_str()));
+    fs::remove_dir_all(base).unwrap();
+}

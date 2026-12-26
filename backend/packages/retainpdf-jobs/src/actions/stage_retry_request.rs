@@ -62,6 +62,8 @@ pub(super) fn build_retry_request(
         // 从学习版重新识别、重新翻译，出来的是普通译文
         request.render.study = None;
     }
+    // 手机版的源任务在 stage_plan 就拦下了；万一走到这里，也不把「再调一次模型」抄下去。
+    request.render.phone = None;
     // 老任务的请求里可能存着只能服务器定的 OCR 选项（2026-10-22 之前建任务不拦）：复制时去掉，
     // 重试不因此 400，也不再带下去。overrides 里再带就 400（stage_retry_overrides）。
     strip_server_owned_ocr_options(&mut request.ocr);

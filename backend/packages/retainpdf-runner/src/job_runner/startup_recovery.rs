@@ -11,6 +11,7 @@ use retainpdf_core::translation_request_journal::{
     parse_translation_request_journal, TranslationRequestJournalState,
 };
 
+use super::phone_layout;
 use super::lifecycle::maintain_document_for_terminal;
 use super::worker_identity::{classify_process_record, RecordedWorker};
 use super::worker_process::terminate_job_process_tree_blocking;
@@ -193,7 +194,10 @@ fn reconcile_one_running_job(
     } else {
         None
     };
-    let resumable = has_attempt && ambiguous_translation.is_none();
+    let loaded = db.get_job(&job_record.job_id);
+    // 手机版做到一半不续跑（会重新花钱），也不记自动续跑次数。
+    let is_phone = loaded.as_ref().is_ok_and(|job| job.is_phone_layout());
+    let resumable = has_attempt && ambiguous_translation.is_none() && !is_phone;
     // 自动续跑计数（启动恢复和运行期巡检都走这里）：超过上限就不再续跑。
     let resume_tally = if resumable {
         db.next_auto_resume_tally(&job_record.job_id)?
@@ -203,14 +207,16 @@ fn reconcile_one_running_job(
     let resume_limit_hit =
         resume_tally.is_some_and(|tally| tally.count > MAX_AUTO_RESUMES_WITHOUT_PROGRESS);
     let resumable = resumable && !resume_limit_hit;
-    match db.get_job(&job_record.job_id) {
+    match loaded {
         Ok(mut job) => {
             job.updated_at = timestamp.clone();
             job.pid = None;
-            let committed_render_output = restore_committed_render_output(
-                &mut job,
-                committed_render_output_path(db, &job_record.job_id)?,
-            );
+            let committed_render_output = if is_phone {
+                let committed = phone_layout::committed_output(db, &job_record.job_id)?;
+                phone_layout::settle_interrupted(&config.output_root, &mut job, committed, &detail)
+            } else {
+                restore_committed_render_output(&mut job, committed_render_output_path(db, &job_record.job_id)?)
+            };
             if committed_render_output {
                 job.append_log(&format!("WARN: {detail}"));
                 job.append_log(
@@ -223,6 +229,8 @@ fn reconcile_one_running_job(
                 job.error = None;
                 job.finished_at = Some(timestamp.clone());
                 job.replace_failure_info(None);
+            } else if is_phone {
+                // `settle_interrupted` 已经按失败收尾。
             } else if resumable {
                 job.append_log(&format!("WARN: {detail}"));
                 job.append_log(
@@ -338,7 +346,7 @@ fn reconcile_one_running_job(
             }
             if committed_render_output {
                 db.finish_latest_pipeline_attempt(&job_record.job_id, "succeeded")?;
-            } else if ambiguous_translation.is_some() || resume_limit_hit {
+            } else if ambiguous_translation.is_some() || resume_limit_hit || (is_phone && has_attempt) {
                 // 任务已落 Failed：attempt 必须收尾，否则它还会出现在自动续跑名单里。
                 db.finish_latest_pipeline_attempt(&job_record.job_id, "failed")?;
             } else if job.status == JobStatusKind::Queued {
@@ -563,7 +571,12 @@ fn committed_render_output_path(db: &Db, job_id: &str) -> Result<Option<String>>
     if stage.stage_key != "render" || stage.status != "completed" {
         return Ok(None);
     }
-    let units = db.list_pipeline_units(job_id, stage.attempt, "render")?;
+    render_output_unit_path(db, job_id, stage.attempt)
+}
+
+/// 这次尝试登记过的成品 PDF 路径。
+pub(super) fn render_output_unit_path(db: &Db, job_id: &str, attempt: u32) -> Result<Option<String>> {
+    let units = db.list_pipeline_units(job_id, attempt, "render")?;
     Ok(units.into_iter().rev().find_map(|unit| {
         (unit.unit_key == "output-pdf"
             && unit

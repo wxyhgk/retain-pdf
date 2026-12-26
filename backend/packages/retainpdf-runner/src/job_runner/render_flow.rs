@@ -6,7 +6,7 @@ use crate::models::domain::{
 };
 
 use super::render_flow_artifacts::prepare_render_job_from_artifacts;
-use super::{clear_job_failure, execute_process_job, sync_runtime_state, ProcessRuntimeDeps};
+use super::{clear_job_failure, phone_layout, execute_process_job, sync_runtime_state, ProcessRuntimeDeps};
 use crate::worker_command::refine_override::{clear_refine_override, load_refine_override};
 use crate::worker_command::{build_worker_stage_command, RenderRefine, WorkerStageCommand};
 
@@ -14,6 +14,13 @@ pub(super) async fn run_render_job_from_artifacts(
     deps: ProcessRuntimeDeps,
     job: JobRuntimeState,
 ) -> Result<JobRuntimeState> {
+    if job.is_phone_layout() {
+        if let Some(reason) = phone_layout::launch_refusal(&deps.persist.data_root, &deps.persist.output_root, &job) {
+            let mut refused = job.snapshot();
+            phone_layout::mark_failed(&mut refused, reason, phone_layout::refusal_detail(reason));
+            return Ok(refused.into_runtime());
+        }
+    }
     let (mut job, render_inputs) = prepare_render_job_from_artifacts(&deps.persist, job)?;
     let job_paths = crate::storage_paths::build_job_paths(&deps.persist.output_root, &job.job_id)?;
     // 安装包不带字体、Typst 时（桌面端打开了按需下载），渲染前等它们下好；没好就用后备字体照常排。
@@ -27,6 +34,8 @@ pub(super) async fn run_render_job_from_artifacts(
     // Render workflow 默认不精修；只有 `retry-stage stage=refine` 写下的一次性覆盖会让
     // 这次渲染先精修（trigger=manual）。覆盖不在任务快照里，见 refine_override 模块注释。
     let refine = match load_refine_override(&job_paths) {
+        // 手机版用不上精修，多出来的模型请求也不该有。
+        _ if job.is_phone_layout() => RenderRefine::Off,
         Ok(Some(value)) => RenderRefine::Manual(value),
         Ok(None) => RenderRefine::Off,
         Err(error) => {

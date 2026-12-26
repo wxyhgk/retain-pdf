@@ -53,6 +53,15 @@ impl JobResumePlan {
     }
 }
 
+/// 手机版（`render.phone`）不能重试、续跑、原地重排：按普通渲染重跑会得到一份整书译文，按手机版重跑会不声不响再花一次钱。
+/// 原因码先用 `artifacts_missing`（没有可以接着跑的东西）；专用的原因码要进契约，和手机版的接口一起加（方案第三步）。
+const PHONE_LAYOUT_BLOCKED_REASON: &str =
+    "a phone layout cannot be resumed, retried or rendered again in place; make a new one from the book (this calls the model and costs money again)";
+
+pub(crate) fn phone_layout_blocked() -> AppError {
+    ActionBlockReason::ArtifactsMissing.conflict(PHONE_LAYOUT_BLOCKED_REASON)
+}
+
 fn blocked_error(code: Option<ActionBlockReason>, message: &str) -> AppError {
     code.unwrap_or(ActionBlockReason::ArtifactsMissing).conflict(message)
 }
@@ -94,6 +103,14 @@ fn stage_plan_with(
         plan.disabled_reason =
             "job is queued or running; cancel it before retrying a stage".to_string();
         plan.disabled_code = Some(ActionBlockReason::JobActive);
+        return plan;
+    }
+
+    if job.is_phone_layout() {
+        plan.can_retry = false;
+        plan.disabled_reason = PHONE_LAYOUT_BLOCKED_REASON.to_string();
+        plan.disabled_code = Some(ActionBlockReason::ArtifactsMissing);
+        plan.will_reuse.clear();
         return plan;
     }
 
@@ -139,6 +156,17 @@ pub(crate) fn resume_plan(job: &JobSnapshot, data_root: &Path) -> JobResumePlan 
             reruns_stages: Vec::new(),
             reason: Some("job is queued or running; cancel it before resuming".to_string()),
             reason_code: Some(ActionBlockReason::JobActive),
+        };
+    }
+    if job.is_phone_layout() {
+        return JobResumePlan {
+            can_resume: false,
+            from_stage: None,
+            resume_workflow: None,
+            reuses_artifacts: Vec::new(),
+            reruns_stages: Vec::new(),
+            reason: Some(PHONE_LAYOUT_BLOCKED_REASON.to_string()),
+            reason_code: Some(ActionBlockReason::ArtifactsMissing),
         };
     }
     let availability = StageArtifactAvailability::from_job(job, data_root);

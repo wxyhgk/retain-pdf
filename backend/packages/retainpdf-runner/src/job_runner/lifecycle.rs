@@ -607,8 +607,8 @@ fn next_active_job(db: &Db, document_id: &str, finished_job_id: &str) -> Option<
         }
     }
     let finished = db.get_job(finished_job_id).ok()?;
-    if finished.study_options().is_some() {
-        // 学习版不上书卡，见 launcher 的 link_new_job_to_document
+    if finished.study_options().is_some() || finished.is_phone_layout() {
+        // 学习版、手机版不上书卡，见 launcher 的 link_new_job_to_document
         return None;
     }
     let current = db
@@ -620,7 +620,7 @@ fn next_active_job(db: &Db, document_id: &str, finished_job_id: &str) -> Option<
     let jobs = db.list_jobs_for_document(document_id, 500, 0).unwrap_or_default();
     let newest_translation = jobs
         .iter()
-        .filter(|job| job.status == JobStatusKind::Succeeded && job.workflow != WorkflowKind::Ocr && job.study_options().is_none())
+        .filter(|job| job.status == JobStatusKind::Succeeded && job.workflow != WorkflowKind::Ocr && job.study_options().is_none() && !job.is_phone_layout())
         .max_by(|a, b| (&a.created_at, &a.job_id).cmp(&(&b.created_at, &b.job_id)));
     active_job_after_success(
         current.as_ref().map(candidate),

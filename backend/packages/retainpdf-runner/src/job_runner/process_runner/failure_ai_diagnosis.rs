@@ -46,6 +46,10 @@ pub(super) async fn maybe_attach_ai_failure_diagnosis(
     config: &crate::config::FailureAiDiagnosisRuntimeConfig<'_>,
     job: &mut JobRuntimeState,
 ) {
+    // 手机版用的是用户自己的 key，只花在排版上；它的失败自己已经分好类，不再调一次模型去猜。
+    if job.is_phone_layout() {
+        return;
+    }
     let Some(failure_snapshot) = job.failure.clone() else {
         return;
     };

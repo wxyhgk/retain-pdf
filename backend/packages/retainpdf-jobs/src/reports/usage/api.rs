@@ -128,6 +128,8 @@ fn reference_runs(
     Ok(jobs
         .iter()
         .filter(|job| job.status == JobStatusKind::Succeeded)
+        // 手机版也调模型、有用量，但它没翻译：按「整本」算进来会把估价带偏
+        .filter(|job| !job.is_phone_layout())
         .filter(|job| owned.is_none_or(|owned| owned.contains(&job.job_id)))
         .filter(|job| seen.insert(job.job_id.clone()))
         .map(|job| RunCandidate { job_id: job.job_id.clone(), pages: translated_pages(job.ocr_page_ranges(), document_pages) })

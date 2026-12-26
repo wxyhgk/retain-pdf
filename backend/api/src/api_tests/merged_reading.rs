@@ -20,7 +20,7 @@ use crate::models::domain::{
 };
 use crate::test_support::python::project_venv_bin as venv_bin;
 
-fn make_pdf(path: &Path, texts: &[&str]) {
+pub(super) fn make_pdf(path: &Path, texts: &[&str]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let output = Command::new(venv_bin("python"))
         .arg("-c")
