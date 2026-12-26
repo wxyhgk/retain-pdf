@@ -84,7 +84,7 @@
 }
 
 .reader-annotation-list,
-.reader-annotation-list ul {
+.reader-annotation-list > li > ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -327,14 +327,24 @@
   padding-bottom: 6px;
 }
 
-.reader-annotation-editor .ui-textarea,
-.reader-annotation-composer .ui-textarea {
-  width: 100%;
-  min-height: 0;
-  resize: none;
-  field-sizing: content;
-  max-height: 40vh;
+/* 写字的地方：浅底、没有描边，光标在里面才出一根细边。字和看的时候一样大、在原处。 */
+:is(.reader-annotation-editor, .reader-annotation-composer) .note-editor {
+  max-height: 60vh;
+  padding: 4px 8px;
+  overflow-y: auto;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.6;
 }
+
+:is(.reader-annotation-editor, .reader-annotation-composer) .note-editor:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+/* 展开写的时候留三行的地方。 */
+.reader-annotation-composer[data-open] .note-editor { min-height: 68px; }
 
 /* 输入的地方和左栏的搜索框一个样子：浅底、没有描边，光标在里面才出一根细边。 */
 :is(.reader-annotations, .reader-quiz-card) .ui-input,
@@ -354,9 +364,7 @@
 
 /* 触屏上留着组件库的 16px（小于它 iOS 会自动放大页面）。 */
 @media (hover: hover) {
-  .reader-annotation-toolbar .ui-input[type],
-  .reader-annotation-editor .ui-textarea,
-  .reader-annotation-composer .ui-textarea { font-size: var(--ui-text-sm, 12px); }
+  .reader-annotation-toolbar .ui-input[type] { font-size: var(--ui-text-sm, 12px); }
 }
 
 .reader-annotation-composer {

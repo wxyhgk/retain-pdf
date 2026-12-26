@@ -1,0 +1,63 @@
+{
+  "name": "@retainpdf/notes",
+  "version": "0.1.0",
+  "private": false,
+  "description": "RetainPDF 笔记：边打边排版的 Markdown 编辑器和同一套写法的显示，核心搬自 RetainNote（说明见 README.md）",
+  "type": "module",
+  "sideEffects": [
+    "./styles/*.css"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles/notes.css": "./styles/notes.css"
+  },
+  "files": [
+    "dist",
+    "styles",
+    "THIRD_PARTY_LICENSES.txt"
+  ],
+  "scripts": {
+    "clean": "node ./scripts/clean-dist.mjs",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "tsc --watch -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@milkdown/core": "7.22.0",
+    "@milkdown/ctx": "7.22.0",
+    "@milkdown/exception": "7.22.0",
+    "@milkdown/prose": "7.22.0",
+    "@milkdown/transformer": "7.22.0",
+    "@milkdown/utils": "7.22.0",
+    "@retainpdf/ui": "0.1.0",
+    "katex": "^0.19.1",
+    "mdast-util-gfm-table": "^2.0.0",
+    "mdast-util-to-markdown": "^2.1.2",
+    "micromark-util-character": "2.1.1",
+    "prosemirror-safari-ime-span": "1.0.2",
+    "remark-cjk-friendly": "2.3.4",
+    "remark-gfm": "^4.0.1",
+    "remark-inline-links": "7.0.0",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0",
+    "unist-util-visit-parents": "^6.0.2"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^7.0.2"
+  }
+}

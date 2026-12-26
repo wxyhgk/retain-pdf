@@ -1,40 +1,14 @@
 /** 一条笔记的浮卡（2026-11-29）：Markdown 和公式照样画，能改、删、回到对话；右键「在这里记一笔」那张还没存的也是它，开着改。
  * 「书本」上的便签、页边写不下时点号码弹出来的都是这张；页边写得下就直接写在页边（annotations/AnnotationMargin）。 */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { Button, Textarea } from "@retainpdf/ui";
+import { useEffect, useState, type ReactElement } from "react";
+import { Button } from "@retainpdf/ui";
 import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON, StickyIcon } from "@retainpdf/icons";
 
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
-import { useMarkdownBody } from "../../shared/react/use-markdown-body.js";
+import { NoteBody, NoteInput } from "./note-text.js";
 import { DRAFT_NOTE_ID, noteTitle, type ReaderNotesState } from "./use-reader-notes.js";
 
-const CITE_MARK = /\[\[([A-Za-z0-9][\w.:-]*(?:#\d+(?:-\d+)?)?)\]\]/g;
-
-/** 从回答存下来的出处 [[段号#句号]] 换成按先后编号的角标（行内代码里的不动），原文照存。 */
-export function citeMarks(body: string): string {
-  const numbers = new Map<string, number>();
-  return body.split(/(`[^`\n]*`)/).map((part) => (part.startsWith("`") ? part : part.replace(CITE_MARK, (_, ref: string) => {
-    if (!numbers.has(ref)) numbers.set(ref, numbers.size + 1);
-    return `<sup class="reader-note-cite" data-ref="${ref.replace(/"/g, "")}" title="出处：点了跳到书页那一处">${numbers.get(ref)}</sup>`;
-  }))).join("");
-}
-
-/** 正文：marked 加公式（和 Markdown 面板同一套），消毒后挂上去；出处角标点了交给 onCite。 */
-export function NoteBody({ body, onCite }: { body: string; onCite?: (ref: string) => void }): ReactElement {
-  const host = useRef<HTMLDivElement | null>(null);
-  useMarkdownBody(host, useMemo(() => citeMarks(body), [body]));
-  return (
-    <div
-      ref={host}
-      className="reader-note-body"
-      data-cites={onCite ? "true" : undefined}
-      onClick={(event) => {
-        const ref = (event.target as Element).closest?.("sup.reader-note-cite")?.getAttribute("data-ref");
-        if (ref && onCite) onCite(ref);
-      }}
-    />
-  );
-}
+export { NoteBody };
 
 export function NoteCard({ note, anchor, editing, notes, important, onBack, onCite }: {
   note: ReaderNote | null;
@@ -60,6 +34,7 @@ export function NoteCard({ note, anchor, editing, notes, important, onBack, onCi
       setBusy(false);
     }
   };
+  const save = () => { if (text.trim()) void run(() => notes.save(id, text.trim())); };
   return (
     <div
       className="reader-note-card reader-floating-surface"
@@ -79,20 +54,17 @@ export function NoteCard({ note, anchor, editing, notes, important, onBack, onCi
         <Button className="reader-note-icon" aria-label="收起" title="收起" onClick={notes.close}><CloseIcon {...ITEM_ICON} aria-hidden /></Button>
       </div>
       {editing ? (
-        <form className="reader-note-edit" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void run(() => notes.save(id, text.trim())); }}>
-          <Textarea
+        <form className="reader-note-edit" onSubmit={(event) => { event.preventDefault(); save(); }}>
+          <NoteInput
             autoFocus
             rows={5}
             value={text}
-            placeholder="记点什么（Markdown，公式写 $…$）"
-            aria-label="笔记正文"
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                if (text.trim()) void run(() => notes.save(id, text.trim()));
-              }
-            }}
+            placeholder="记点什么"
+            label="笔记正文"
+            onChange={setText}
+            onSubmit={save}
+            // 写了字按 Esc 是写完，不是扔掉；要扔掉点「取消」。
+            onEscape={() => { if (text.trim() && text !== (note?.body ?? "")) save(); else notes.close(); }}
           />
           <div className="reader-note-actions">
             <Button type="button" variant="ghost" size="sm" onClick={() => (note ? notes.setOpen({ id, editing: false }) : notes.close())}>取消</Button>

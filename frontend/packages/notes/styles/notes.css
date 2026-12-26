@@ -1,0 +1,4 @@
+/* @retainpdf/notes 的样式：宿主按 layer(pages) 引入这一份。颜色只用皮肤变量，字号跟着宿主放它的地方走。
+ * text.css 是字画出来的样子（写的时候、看的时候同一份），editor.css 是只有写的时候才有的。 */
+@import "./notes/text.css";
+@import "./notes/editor.css";

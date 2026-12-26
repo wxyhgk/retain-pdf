@@ -5,6 +5,7 @@
   top: -6px;
   right: 30px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: min(320px, 70vw);
   padding: 10px 12px;
@@ -65,40 +66,22 @@
   overflow-wrap: anywhere;
 }
 
-.reader-note-body > :first-child { margin-top: 0; }
-.reader-note-body > :last-child { margin-bottom: 0; }
-
-.reader-note-body h1,
-.reader-note-body h2,
-.reader-note-body h3,
-.reader-note-body h4 {
-  margin: 0.4em 0 0.3em;
-  font-size: var(--ui-text-md, 13px);
-  font-weight: 650;
-}
-
-.reader-note-body p {
-  margin: 0.35em 0;
-}
-
-/* 行内公式跟着字走，不单独占一行（MathJax 的容器默认是块）。 */
-.reader-note-body .reader-md-math-inline,
-.reader-note-body .reader-md-math-inline mjx-container {
-  display: inline-block;
-  margin: 0;
-  vertical-align: middle;
-}
-
-.reader-note-body .reader-md-math-display {
-  margin: 0.5em 0;
-  overflow-x: auto;
-  text-align: center;
-}
-
 .reader-note-edit {
   display: grid;
   gap: 8px;
 }
+
+.reader-note-edit .note-editor {
+  min-height: 96px;
+  max-height: 46vh;
+  padding: 6px 8px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: var(--ui-radius-sm, 6px);
+  line-height: 1.65;
+}
+
+.reader-note-edit .note-editor:focus-within { border-color: color-mix(in srgb, var(--ink) 34%, transparent); }
 
 .reader-note-actions {
   display: flex;
@@ -156,19 +139,4 @@
 @media (prefers-reduced-motion: reduce) {
   .reader-note-card,
   .reader-note-saved { animation: none; transition: none; }
-}
-
-/* 从回答存下来的出处角标（2026-11-30）：点了跳到书页那一处。 */
-.reader-note-body .reader-note-cite {
-  margin: 0 1px;
-  padding: 0 4px;
-  border-radius: var(--ui-radius-sm, 6px);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
-  font-size: var(--ui-text-xs, 11px);
-  font-variant-numeric: tabular-nums;
-}
-
-.reader-note-body[data-cites="true"] .reader-note-cite {
-  cursor: var(--cursor-pointer, pointer);
 }

@@ -223,6 +223,8 @@ if (watchMode) {
   for (const page of PAGE_BUNDLES) {
     await build(bundleOptions(page));
   }
-  // 白板里的 Excalidraw（MIT）要求带着许可声明走。
-  fs.copyFileSync(path.join(frontendRoot, "../packages/whiteboard/THIRD_PARTY_LICENSES.txt"), path.join(outdir, "THIRD_PARTY_LICENSES.txt"));
+  // 白板里的 Excalidraw、笔记里搬来的 RetainNote / Milkdown / ArcMD（都是 MIT）要求带着许可声明走。
+  fs.writeFileSync(path.join(outdir, "THIRD_PARTY_LICENSES.txt"), ["whiteboard", "notes"]
+    .map((name) => fs.readFileSync(path.join(frontendRoot, `../packages/${name}/THIRD_PARTY_LICENSES.txt`), "utf8").trimEnd())
+    .join("\n\n----------------------------------------\n\n") + "\n");
 }

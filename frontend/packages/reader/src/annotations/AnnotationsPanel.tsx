@@ -3,6 +3,7 @@
 // 这里只把几个小组件拼起来：工具行 AnnotationToolbar、列表 AnnotationList（一条 AnnotationItem，就地写 AnnotationEditor；问过的、题是 AskedItem）、复制过的 CopiesList、记一笔 AnnotationComposer。
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { Button } from "@retainpdf/ui";
+import { preloadNoteEditor } from "@retainpdf/notes";
 
 import { copyText } from "./copy-text.js";
 import { ReaderPanelShell } from "../components/react-pdf/ReaderPanelShell.js";
@@ -42,6 +43,8 @@ function BookAnnotations({ open, onClose }: PanelProps): ReactElement {
   const { title, versionId, visibleMode, currentPage, bookmarks, notesPin } = useReaderApi();
   const jump = useAnnotationJump();
   const { canWrite, highlights, notes, focus, point, find, setFind, copies, editing, setEditing, saver, setImportant, remove, bridge, top } = useReaderAnnotations();
+  // 面板开了多半要写：先把编辑器下好（阅读页打开时不下）。
+  useEffect(() => { if (open && canWrite) preloadNoteEditor(); }, [open, canWrite]);
   const { entries, margin, numbers } = useNoteList();
   const openNote = useOpenNote();
   const chapters = useReaderChapters(bookmarks);

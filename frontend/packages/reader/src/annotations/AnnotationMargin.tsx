@@ -1,14 +1,15 @@
 // 自己写的，写在页边（margin/）：高亮上的批注、右键记的一笔、从回答存的，点字就地改，点到别处就存。
 // 怎么存、没存成留着，和笔记面板是同一套（use-annotation-saver），两边不会同时开着编辑框。
-import { useMemo, useRef, useState, type ReactElement } from "react";
-import { Button, Textarea } from "@retainpdf/ui";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { Button } from "@retainpdf/ui";
+import { preloadNoteEditor } from "@retainpdf/notes";
 
-import { NoteBody, NoteCard } from "../ask/notes/NoteCard.js";
+import { NoteCard } from "../ask/notes/NoteCard.js";
+import { NOTE_CLICKABLE, NoteBody, NoteInput } from "../ask/notes/note-text.js";
 import { DRAFT_NOTE_ID, noteTitle, type ReaderNotesState } from "../ask/notes/use-reader-notes.js";
 import type { ReaderMarginEntry } from "../extensions/types.js";
 import { useReaderApi } from "../extensions/registry.js";
 import type { ReaderAnnotation } from "../shared/content/reader-annotations.js";
-import { isComposingKey } from "../shared/composing-key.js";
 import { AnnotationEditor } from "./AnnotationEditor.js";
 import { ANNOTATIONS_PANEL_ID, useReaderAnnotations, type ReaderAnnotationsState } from "./annotations-state.js";
 
@@ -23,8 +24,11 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
   const { saver, setEditing, setImportant, remove, bridge, canWrite } = state;
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   const quote = entry.quote ? <p className="reader-margin-quote">{entry.quote}</p> : null;
+  const clicked = useRef<{ x: number; y: number } | null>(null);
+  // 点开了一条，多半接着要改：先把编辑器下好。
+  useEffect(() => { if (canWrite) preloadNoteEditor(); }, [canWrite]);
   if (writing) {
-    return <>{quote}<AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={focused} onDone={onDone} /></>;
+    return <>{quote}<AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={focused} at={clicked.current} onDone={() => { clicked.current = null; onDone(); }} /></>;
   }
   return (
     <>
@@ -33,7 +37,8 @@ function MarginAnnotation({ entry, writing, focused, state, onDone }: {
         className="reader-margin-text"
         onClick={(event) => {
           // 点链接、点出处角标、拖选字都不算要改。
-          if (!canWrite || (event.target as Element).closest("a, sup.reader-note-cite") || globalThis.getSelection?.()?.isCollapsed === false) return;
+          if (!canWrite || (event.target as Element).closest(NOTE_CLICKABLE) || globalThis.getSelection?.()?.isCollapsed === false) return;
+          clicked.current = { x: event.clientX, y: event.clientY };
           setEditing(entry.key);
         }}
       >
@@ -66,23 +71,16 @@ function MarginDraft({ notes }: { notes: ReaderNotesState }): ReactElement {
   };
   return (
     <div className="reader-annotation-editor">
-      <Textarea
+      <NoteInput
         autoFocus
-        rows={3}
         value={text}
-        placeholder="写点什么（Markdown，公式写 $…$）"
-        aria-label="笔记"
-        onChange={(event) => setText(event.target.value)}
+        placeholder="写点什么"
+        label="笔记"
+        onChange={setText}
         // 切到别的窗口也会失焦：不算写完。
         onBlur={() => { if (document.hasFocus()) void finish(); }}
-        onKeyDown={(event) => {
-          if (isComposingKey(event.nativeEvent)) return;
-          if (event.key === "Escape" || (event.key === "Enter" && (event.metaKey || event.ctrlKey))) {
-            event.preventDefault();
-            event.stopPropagation();
-            void finish();
-          }
-        }}
+        onSubmit={() => void finish()}
+        onEscape={() => void finish()}
       />
       {notes.error ? <p className="reader-annotation-failure" role="alert">没存成：{notes.error}</p> : null}
     </div>

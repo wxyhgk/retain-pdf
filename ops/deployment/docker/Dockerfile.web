@@ -28,6 +28,7 @@ COPY frontend/packages/quiz/package.json ./frontend/packages/quiz/package.json
 COPY frontend/packages/ui/package.json ./frontend/packages/ui/package.json
 COPY frontend/packages/whiteboard/package.json ./frontend/packages/whiteboard/package.json
 COPY frontend/packages/ask/package.json ./frontend/packages/ask/package.json
+COPY frontend/packages/notes/package.json ./frontend/packages/notes/package.json
 RUN npm ci --ignore-scripts
 
 COPY frontend/packages/reader/ ./frontend/packages/reader/
@@ -36,6 +37,7 @@ COPY frontend/packages/quiz/ ./frontend/packages/quiz/
 COPY frontend/packages/ui/ ./frontend/packages/ui/
 COPY frontend/packages/whiteboard/ ./frontend/packages/whiteboard/
 COPY frontend/packages/ask/ ./frontend/packages/ask/
+COPY frontend/packages/notes/ ./frontend/packages/notes/
 COPY frontend/packages/api/ ./frontend/packages/api/
 COPY frontend/packages/domain/ ./frontend/packages/domain/
 COPY contracts/ ./contracts/

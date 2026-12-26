@@ -2,14 +2,9 @@
  * 「书本」上的便签、页边写不下时点号码弹出来的都是这张；页边写得下就直接写在页边（annotations/AnnotationMargin）。 */
 import { type ReactElement } from "react";
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
+import { NoteBody } from "./note-text.js";
 import { type ReaderNotesState } from "./use-reader-notes.js";
-/** 从回答存下来的出处 [[段号#句号]] 换成按先后编号的角标（行内代码里的不动），原文照存。 */
-export declare function citeMarks(body: string): string;
-/** 正文：marked 加公式（和 Markdown 面板同一套），消毒后挂上去；出处角标点了交给 onCite。 */
-export declare function NoteBody({ body, onCite }: {
-    body: string;
-    onCite?: (ref: string) => void;
-}): ReactElement;
+export { NoteBody };
 export declare function NoteCard({ note, anchor, editing, notes, important, onBack, onCite }: {
     note: ReaderNote | null;
     anchor: ReaderNoteAnchor;
