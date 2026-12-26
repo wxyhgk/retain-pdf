@@ -88,7 +88,7 @@
   opacity: 0;
 }
 
-/* 卡片顶上一行：「目录」和图钉（2026-11-28 用户要的：点了固定在左边）。 */
+/* 卡片顶上一行：「目录」和图钉（2026-11-28 用户要的：点了固定在左边）。图钉右边旁注、尺子卡片上也用。 */
 .reader-toc-head {
   display: flex;
   flex: none;
@@ -100,7 +100,7 @@
   font-weight: 600;
 }
 
-.reader-toc-pin {
+.reader-side-pin {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -115,17 +115,16 @@
   cursor: pointer;
 }
 
-.reader-toc-pin:hover {
+.reader-side-pin:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
 }
 
-.reader-toc-pin[aria-pressed="true"] {
+.reader-side-pin[aria-pressed="true"] {
   color: var(--ink);
 }
 
-/* 固定成一栏（屏够宽时）：中间工作区最左边实占，和左栏（finder.css 的 data-pinned）一个样子——
- * 全高、纸色底、右边一道线，没有圆角和投影；书页往右让。 */
+/* 固定成一栏（屏够宽时，ReaderTocColumn）：和书页区同一张底，没有框、没有卡片，字直接写在上面；书页往右让。 */
 .reader-toc-dock {
   position: relative;
   z-index: var(--z-hud, 36);
@@ -134,8 +133,108 @@
   flex-direction: column;
   width: var(--reader-sidebar-width, 248px);
   min-height: 0;
-  border-right: var(--reader-chrome-edge-width, var(--shape-edge-width, 1px)) solid var(--reader-chrome-edge-color, var(--shape-edge-color, color-mix(in srgb, var(--ink) 8%, transparent)));
-  background: var(--paper);
+  box-sizing: border-box;
+  padding-left: 24px;
+  background: var(--bg, var(--reader-page-bg));
+}
+
+.reader-toc-dock-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--reader-float-bar-room, 56px);
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.reader-toc-dock-list {
+  flex: 1;
+  min-height: 0;
+  margin-left: -12px;
+  padding: 8px 0 24px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.reader-toc-line {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 6px 6px 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: color-mix(in srgb, var(--ink) 56%, transparent);
+  font: inherit;
+  font-size: var(--ui-text-md, 13px);
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.reader-toc-line[data-section] {
+  padding: 4px 6px 4px 16px;
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.reader-toc-line:hover:not(:disabled),
+.reader-toc-line[data-open],
+.reader-toc-line[aria-current="location"] {
+  background: none;
+  color: var(--ink);
+}
+
+.reader-toc-line[data-open] {
+  font-weight: 600;
+}
+
+.reader-toc-line:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: -2px;
+}
+
+.reader-toc-line:disabled {
+  cursor: default;
+}
+
+/* 正读的那一条：前面一道黑杠。 */
+.reader-toc-line[aria-current="location"]::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -12px;
+  width: 2px;
+  background: var(--ink);
+  content: "";
+}
+
+.reader-toc-line-number {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-toc-line-title {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reader-toc-line-page {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .reader-toc-filter {

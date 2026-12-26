@@ -145,6 +145,40 @@
   padding-inline: 0;
 }
 
+/* 只看一栏时左缘没有那道细线（layout.css 的 .reader-panel + .reader-panel 是给两栏中间画的）：钉住的目录和书页连着。 */
+.reader-react-root.is-one-sheet .reader-react-grid:not(.reader-mode-compare) .reader-react-pdf-pane[data-reader-pane] {
+  border-left: 0;
+}
+
+/* 给旁注留地方（pdf/notes-column.ts 算出 --reader-notes-pad）：最右那一栏里面垫出一条给它，对照时书页还是平分剩下的。 */
+.reader-react-root.is-one-sheet .reader-react-grid:not(.reader-mode-compare) .reader-react-pdf-pane,
+.reader-react-root.is-one-sheet .reader-react-pdf-pane[data-reader-pane="translated"] {
+  box-sizing: border-box;
+  padding-inline-end: var(--reader-notes-pad, 0px);
+}
+.reader-react-root.is-one-sheet .reader-react-grid.reader-mode-compare {
+  grid-template-columns: calc((100% - var(--reader-notes-pad, 0px)) / 2) minmax(0, 1fr);
+}
+
+/* 钉住了左边或右边：底色和纸一样白，目录、书页、旁注连成一张纸，页和页之间一道很浅的线。
+ * 只在白底皮肤、白底书页上；别的皮肤、深色文档照旧是桌上放着书页，字写在桌上。 */
+:root:not([data-reader-doc="dark"]):is(:not([data-theme]), [data-theme="classic"]) .reader-react-root.is-one-sheet {
+  --bg: var(--reader-page);
+  --reader-sheet-gap: 24px;
+}
+:root:not([data-reader-doc="dark"]):is(:not([data-theme]), [data-theme="classic"]) .reader-react-root.is-one-sheet .reader-react-pdf-page {
+  box-shadow: none;
+}
+:root:not([data-reader-doc="dark"]):is(:not([data-theme]), [data-theme="classic"]) .reader-react-root.is-one-sheet .reader-react-pdf-page-slot::after {
+  position: absolute;
+  bottom: -12px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  content: "";
+}
+
 /* 模式切换：隐藏栏不卸载 */
 .reader-react-pdf-pane.is-hidden {
   display: none !important;

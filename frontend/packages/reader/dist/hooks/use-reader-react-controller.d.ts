@@ -39,6 +39,9 @@ export type ReaderReactController = {
         bindShell: (node: HTMLDivElement | null) => void;
         shellEl: HTMLElement | null;
         shellWidth: number;
+        /** 右边钉着旁注时让出多宽、放不放得下（use-reader-shell）。 */
+        notesRoom: number;
+        notesFit: boolean;
         shellRef: RefObject<HTMLDivElement | null>;
     };
     panes: ReaderPaneModel;
@@ -75,5 +78,6 @@ export declare function shouldEnableLiveTranslation(input: {
     jobStatus: string;
     workflow: string;
 }): boolean;
-export declare function useReaderReactController(): ReaderReactController;
+/** notesPinned：右边钉着旁注（use-side-pins）。 */
+export declare function useReaderReactController(notesPinned?: boolean): ReaderReactController;
 //# sourceMappingURL=use-reader-react-controller.d.ts.map

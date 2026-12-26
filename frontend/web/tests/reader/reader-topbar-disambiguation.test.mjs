@@ -42,7 +42,7 @@ test("顶栏浮在书页区顶上的左-中-右三段网格（2026-11-28 下午�
   assert.match(block, /grid-template-columns:\s*minmax\(0, 1fr\) auto minmax\(0, 1fr\);/, "顶栏不是左右同宽的三段");
   assert.match(block, /position:\s*absolute;/);
   assert.doesNotMatch(block, /position:\s*fixed/, "顶栏又盖到整个窗口上了");
-  const stage = APP.slice(APP.indexOf('<div className="reader-stage">'), APP.indexOf("<ReaderCompareGrid"));
+  const stage = APP.slice(APP.indexOf('<div className="reader-stage"'), APP.indexOf("<ReaderCompareGrid"));
   assert.match(stage, /<ReaderWorkspaceTabs/, "顶栏不在书页区里");
   assert.doesNotMatch(CHROME.replace(/\/\*[\s\S]*?\*\//g, ""), /--reader-tray-width/, "又回到给托盘留位");
   // 2026-11-28 用户：顶栏左边去掉「目录」「搜索」——目录固定用目录卡上的图钉，搜索挪到底栏左边。

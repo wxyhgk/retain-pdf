@@ -1,6 +1,7 @@
 // 阅读器外壳尺寸：合并 shellRef + shellEl state + ResizeObserver。
 // bindShell 同时写 ref（同步读）与 state（驱动重渲 / 挂观察器）。
 
+import { NOTES_COLUMN_PX, notesFit } from "../pdf/notes-column.js";
 import {
   useCallback,
   useEffect,
@@ -13,7 +14,12 @@ export type ReaderShellApi = {
   shellRef: RefObject<HTMLDivElement | null>;
   /** same node as shellRef.current; state for children that need re-render when mounted */
   shellEl: HTMLElement | null;
+  /** 书页能用的宽度：钉住的旁注那一条已经扣掉。 */
   shellWidth: number;
+  /** 旁注钉在右边、这会儿放得下：让出这么多；没有是 0。 */
+  notesRoom: number;
+  /** 放不放得下旁注那一条（图钉给不给点）。 */
+  notesFit: boolean;
   bindShell: (node: HTMLDivElement | null) => void;
 };
 
@@ -44,10 +50,11 @@ const WIDTH_CHANGE_THRESHOLD = 8;
  */
 const UNMEASURED_SHELL_WIDTH = 0;
 
-export function useReaderShell(): ReaderShellApi {
+/** notesPinned：右边钉着旁注（use-side-pins）。 */
+export function useReaderShell(notesPinned = false): ReaderShellApi {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [shellEl, setShellEl] = useState<HTMLElement | null>(null);
-  const [shellWidth, setShellWidth] = useState(UNMEASURED_SHELL_WIDTH);
+  const [fullWidth, setFullWidth] = useState(UNMEASURED_SHELL_WIDTH);
 
   const bindShell = useCallback((node: HTMLDivElement | null) => {
     shellRef.current = node;
@@ -64,7 +71,7 @@ export function useReaderShell(): ReaderShellApi {
       if (!Number.isFinite(w) || w < MIN_SHELL_WIDTH) {
         return;
       }
-      setShellWidth((prev) => {
+      setFullWidth((prev) => {
         if (Math.abs(prev - w) < WIDTH_CHANGE_THRESHOLD) {
           return prev;
         }
@@ -80,10 +87,14 @@ export function useReaderShell(): ReaderShellApi {
     return () => ro.disconnect();
   }, [shellEl]);
 
+  const fit = notesFit(fullWidth);
+  const notesRoom = notesPinned && fit ? NOTES_COLUMN_PX : 0;
   return {
     shellRef,
     shellEl,
-    shellWidth,
+    shellWidth: fullWidth - notesRoom,
+    notesRoom,
+    notesFit: fit,
     bindShell,
   };
 }

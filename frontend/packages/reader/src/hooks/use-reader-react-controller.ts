@@ -85,6 +85,9 @@ export type ReaderReactController = {
     bindShell: (node: HTMLDivElement | null) => void;
     shellEl: HTMLElement | null;
     shellWidth: number;
+    /** 右边钉着旁注时让出多宽、放不放得下（use-reader-shell）。 */
+    notesRoom: number;
+    notesFit: boolean;
     shellRef: RefObject<HTMLDivElement | null>;
   };
   panes: ReaderPaneModel;
@@ -141,7 +144,8 @@ export function shouldEnableLiveTranslation(input: {
 }
 
 
-export function useReaderReactController(): ReaderReactController {
+/** notesPinned：右边钉着旁注（use-side-pins）。 */
+export function useReaderReactController(notesPinned = false): ReaderReactController {
   const session = useReaderSession();
   const liveTranslationTracked = shouldTrackLiveTranslation({
     jobId: session.jobId,
@@ -172,7 +176,7 @@ export function useReaderReactController(): ReaderReactController {
     jobStatus: session.jobStatus,
     enabled: liveTranslationTracked && (liveTranslationAvailable || sawRunningRef.current.running),
   });
-  const { shellRef, shellEl, shellWidth, bindShell } = useReaderShell();
+  const { shellRef, shellEl, shellWidth, notesRoom, notesFit, bindShell } = useReaderShell(notesPinned);
   // 只在有译文时读：原文直开（没有任务）没有修订记录。
   const revisedBlocks = useReaderRevisedBlocks(session.jobId, !session.sourceOnly);
   const viewStateKey = readerViewStateScope({
@@ -329,7 +333,7 @@ export function useReaderReactController(): ReaderReactController {
 
   const showHud = !session.boot.loading && !session.boot.failed;
 
-  const shellMemo = useMemo(() => ({ bindShell, shellEl, shellWidth, shellRef }), [bindShell, shellEl, shellWidth, shellRef]);
+  const shellMemo = useMemo(() => ({ bindShell, shellEl, shellWidth, notesRoom, notesFit, shellRef }), [bindShell, shellEl, shellWidth, notesRoom, notesFit, shellRef]);
   const sessionFilesMemo = useMemo(() => ({
     sourceUrl: session.sourceUrl,
     translatedUrl: session.translatedUrl,

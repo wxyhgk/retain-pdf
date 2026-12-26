@@ -60,6 +60,8 @@ export type ReaderApi = {
   closePanel: () => void;
   /** 打开一个面板（扩展定义里 panels 的 id）：右边原来停着的让位。 */
   openPanel: (panel: ReaderAssistantPanel) => void;
+  /** 旁注钉在右边：这会儿钉着没有、窗口放不放得下、钉上或取消。 */
+  notesPin?: { on: boolean; fits: boolean; set: (on: boolean) => void };
   /** 现在看的是原文 / 对照 / 译文。 */
   visibleMode: "source" | "compare" | "translated";
   /** 切原文 / 对照 / 译文（保持读到的页）。 */

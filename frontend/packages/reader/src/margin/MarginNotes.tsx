@@ -135,6 +135,8 @@ export function MarginNotes({ entries, height, width, names = false }: {
   const [body, tall] = useHeight(spread);
   const heads = useHeadHeights(host, room === "wide");
   const split = room === "split";
+  /** 鼠标停在哪一条上：钉在右边时只有它的线出来。 */
+  const [over, setOver] = useState<string | null>(null);
   const written = useLingering(split ? open : null);
   const [gap, setGap] = useState<SplitGap | null>(null);
   useLineTap(host, split, entries, height);
@@ -162,7 +164,7 @@ export function MarginNotes({ entries, height, width, names = false }: {
       {room === "wide" ? (
         <svg className="reader-margin-wires" aria-hidden>
           {entries.map(({ key, y }, index) => (
-            <path key={key} data-open={key === spread ? "true" : undefined} d={wirePath(y * height + ROW / 2 - ABOVE, (tops.get(key) ?? 0) + ROW / 2, { ...WIRE, end: WIRE.end - (index > 8 ? 7 : 0) })} />
+            <path key={key} data-open={key === spread ? "true" : undefined} data-over={key === over ? "true" : undefined} d={wirePath(y * height + ROW / 2 - ABOVE, (tops.get(key) ?? 0) + ROW / 2, { ...WIRE, end: WIRE.end - (index > 8 ? 7 : 0) })} />
           ))}
         </svg>
       ) : null}
@@ -170,7 +172,7 @@ export function MarginNotes({ entries, height, width, names = false }: {
         const { key, kind, title, meta, label, away, toggle } = entry;
         const expanded = entry.open && (inPlace(room) || !away);
         return (
-          <div key={key} className="reader-margin-item" data-margin-key={key} data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }}>
+          <div key={key} className="reader-margin-item" data-margin-key={key} data-kind={kind} data-open={expanded ? "true" : undefined} style={{ top: tops.get(key) }} onPointerEnter={() => setOver(key)} onPointerLeave={() => setOver(null)}>
             <Button
               className="reader-margin-head"
               aria-expanded={expanded}
@@ -218,15 +220,16 @@ export function MarginNotes({ entries, height, width, names = false }: {
   );
 }
 
-/** 几个扩展给的旁注合成一层；谁都没给就没有这一层。 */
-export function marginLayer(contributions: ReaderContributions, single: boolean): ReaderPageLayer[] {
+/** 几个扩展给的旁注合成一层；谁都没给就没有这一层。pinned：钉在右边，对照时两栏的都写在译文那一栏外面。 */
+export function marginLayer(contributions: ReaderContributions, single: boolean, pinned = false): ReaderPageLayer[] {
   const all = contributions.flatMap(({ contribution }) => contribution.margin ?? []);
   if (!all.length) return [];
-  const names = contributions.some(({ contribution }) => contribution.rulerNames);
+  const names = !pinned && contributions.some(({ contribution }) => contribution.rulerNames);
   return [{
     id: "margin",
     render: ({ page, pane, width, height }) => {
-      const here = marginOnPage(all, page, pane, single);
+      if (pinned && !single && pane === "source") return null;
+      const here = marginOnPage(all, page, pane, single || pinned);
       return here.length ? <MarginNotes entries={here} width={width} height={height} names={names} /> : null;
     },
   }];
