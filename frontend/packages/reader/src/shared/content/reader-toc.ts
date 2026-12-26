@@ -166,3 +166,25 @@ export function filterToc(chapters: readonly ReaderTocChapter[], query: string):
   }
   return out;
 }
+
+export type ReaderTocRow = { node: ReaderTocNode; /** 节（缩进一点）。 */ section: boolean; /** 正读的那一章。 */ open: boolean; current: boolean };
+
+/** 钉在左边的目录：每章一行，只展开正读的那一章，只到节；读到更深的一条时算在它所在的那一节上。 */
+export function tocColumn(chapters: readonly ReaderTocChapter[], page: number): ReaderTocRow[] {
+  const now = tocCurrent(chapters, page);
+  return chapters.flatMap((chapter) => {
+    const open = chapter.id === now.chapterId;
+    if (!open) return [{ node: chapter, section: false, open, current: false }];
+    const sections = chapter.children.filter(({ depth }) => depth <= 2);
+    let here = chapter.id;
+    for (const child of chapter.children) {
+      if (child.depth <= 2) here = child.id;
+      if (child.id === now.nodeId) break;
+    }
+    if (now.nodeId === chapter.id) here = chapter.id;
+    return [
+      { node: chapter, section: false, open, current: here === chapter.id },
+      ...sections.map((node) => ({ node, section: true, open: false, current: node.id === here })),
+    ];
+  });
+}

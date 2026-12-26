@@ -181,6 +181,49 @@
   from { opacity: 0; }
 }
 
+/* —— 钉在右边（2026-12-26，hooks/use-side-pins） ——
+ * 书页区里给旁注留一条（--reader-notes-pad，pdf/notes-column.ts），字对着书上那一行写。安静一点：号码不写，线只在鼠标停上去、点开时出来。 */
+.reader-stage {
+  --reader-notes-shift: calc(var(--reader-notes-pad, 0px) / 2);
+}
+
+/* 顶上的页签、底下正中的胶囊跟着书页走，还在书页正上方、正下方。 */
+.reader-react-root.is-one-sheet .reader-stage:not(:has(> .reader-book)) :is(.reader-workspace-center, .reader-bottombar-center) {
+  translate: calc(var(--reader-notes-shift) * -1) 0;
+}
+
+.reader-notes-head {
+  position: absolute;
+  top: 0;
+  left: calc(100% - var(--reader-notes-blank, 300px) + 24px);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: var(--reader-float-bar-room, 56px);
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+  pointer-events: none;
+}
+
+.reader-notes-head .reader-side-pin {
+  pointer-events: auto;
+}
+
+.reader-react-root.is-notes-pinned .reader-margin[data-room="wide"] .reader-margin-number {
+  width: 14px;
+  color: transparent;
+}
+
+.reader-react-root.is-notes-pinned .reader-margin[data-room="wide"] .reader-margin-body {
+  left: 24px;
+}
+
+.reader-react-root.is-notes-pinned .reader-margin-wires path:not([data-open]):not([data-over]) {
+  stroke: transparent;
+}
+
 /* —— 写在左边那一页的外侧（双页）：照着镜子排 —— */
 .reader-margin[data-side="left"] .reader-margin-head {
   flex-direction: row-reverse;

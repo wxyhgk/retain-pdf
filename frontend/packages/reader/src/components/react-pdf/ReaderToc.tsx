@@ -3,7 +3,7 @@
 // 当前章展开、别的章收着（▸ / ▾），页码只在悬停和当前那一行出；条目多（> 15）时卡片顶上有过滤框，光标在框里时卡片不收。
 // 2026-12-25 换成过一章一张的章节书签，用户看了要回这一排，手机上也一样。
 // 固定（2026-11-28 用户：「目录的弹窗增加一个 pin 按钮，这样就能左侧固定了」）：卡片顶上的图钉（顶栏的「目录」按钮同一天去掉了）。
-// 屏够宽（≥ 900，和左栏同一条线）时固定成中间工作区最左边实占的一栏（docked，书页往右让），短横线不再画；
+// 屏够宽（≥ 900，和左栏同一条线）时固定成中间工作区最左边实占的一栏（docked，ReaderTocColumn，书页往右让），短横线不再画；
 // 窄屏固定只是卡片一直开着（浮在书页上），按 Esc 收起。再点图钉取消。
 // 以前目录是左栏的一个页签（11-27），要先点开左栏再切页签，还占着左边 300px。
 // 数据（章 + 节、眼下在哪、画哪几根）在 shared/content/reader-toc.ts。
@@ -14,6 +14,7 @@ import { Button, Input } from "@retainpdf/ui";
 import type { PdfOutlineNode } from "../../pdf/pdf-outline.js";
 import { readerOutline } from "../../shared/content/reader-find.js";
 import { filterToc, readerToc, tocBars, tocCurrent, tocSize, TOC_FILTER_MIN, type ReaderTocChapter, type ReaderTocNode } from "../../shared/content/reader-toc.js";
+import { ReaderTocColumn } from "./ReaderTocColumn.js";
 import { useReaderContext, useReaderHudContext } from "./reader-context.js";
 
 const NO_REGIONS: never[] = [];
@@ -32,7 +33,7 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
   onJumpBlock: (itemId: string) => void;
   /** 固定了（卡片顶上的图钉）：卡片一直开着。 */
   pinned?: boolean;
-  /** 固定成实占的一栏（屏够宽时阅读页把它摆进中间工作区最左边）：不画短横线，只画卡片的内容。 */
+  /** 固定成实占的一栏（屏够宽时阅读页把它摆进中间工作区最左边）：画 ReaderTocColumn。 */
   docked?: boolean;
   /** 点图钉；浮着固定时在卡片里按 Esc 是 false。 */
   onPinChange?: (pinned: boolean) => void;
@@ -52,9 +53,9 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
     if (current.chapterId && !expanded.has(current.chapterId)) setExpanded((set) => new Set(set).add(current.chapterId!));
     scrollToCurrent.current = true;
   };
-  // 一固定就和悬停一样：展开当前章、滚到当前节（固定成一栏是新挂上的，也走这里）。
+  // 一固定就和悬停一样：展开当前章、滚到当前节。
   useEffect(() => {
-    if (pinned || docked) open();
+    if (pinned && !docked) open();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在固定的那一下
   }, [pinned, docked]);
   useLayoutEffect(() => {
@@ -96,7 +97,7 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
     <>
       <div className="reader-toc-head">
         <span className="reader-toc-head-title">目录</span>
-        <Button className="reader-toc-pin" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={() => onPinChange?.(!pinned)}>
+        <Button className="reader-side-pin" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={() => onPinChange?.(!pinned)}>
           {pinned ? <PinnedIcon {...ITEM_ICON} aria-hidden /> : <PinIcon {...ITEM_ICON} aria-hidden />}
         </Button>
       </div>
@@ -117,7 +118,7 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
                 if (query) setQuery("");
                 else {
                   event.currentTarget.blur();
-                  if (pinned && !docked) onPinChange?.(false);
+                  if (pinned) onPinChange?.(false);
                 }
               }
             }}
@@ -155,13 +156,7 @@ export function ReaderToc({ bookmarks, onJumpPage, onJumpBlock, pinned = false, 
     </>
   );
 
-  if (docked) {
-    return (
-      <nav className="reader-toc-dock" aria-label="目录">
-        {content}
-      </nav>
-    );
-  }
+  if (docked) return <ReaderTocColumn chapters={chapters} page={currentPage} onJump={(node) => jump(node, node.id)} onUnpin={() => onPinChange?.(false)} />;
   return (
     <nav
       className="reader-toc"

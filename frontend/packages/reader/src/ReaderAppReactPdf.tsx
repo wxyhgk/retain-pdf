@@ -56,6 +56,11 @@ import { BookTray } from "./book/BookTray.js";
 import { ReaderBookView } from "./book/ReaderBookView.js";
 import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
 import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
+import { notesPad, NOTES_COLUMN_PX, TOC_COLUMN_PX } from "./pdf/notes-column.js";
+import { pageWidthFromShell } from "./pdf/reader-zoom.js";
+import { useSidePins } from "./hooks/use-side-pins.js";
+import { NotesHead } from "./margin/NotesHead.js";
+import { resolveReaderPageWidthBasis } from "./components/react-pdf/ReaderCompareGrid.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
 
 export {
@@ -71,7 +76,8 @@ const BOOK_HAS_OWN = ["ink"];
 const BOOK_OFF = { crop: "截图：书本里还不能用" };
 
 export function ReaderAppReactPdf() {
-  const c = useReaderReactController();
+  const pins = useSidePins();
+  const c = useReaderReactController(pins.notes);
   const { boot, panes, session } = c;
   // 足迹（2026-11-30）：用户点的跳转跳之前记下读到的地方，Alt+← 回去、左栏「去过」；按住能跳的地方看一眼，松手回来（app/use-hold-peek）。
   const journal = useJumpJournal({ shellEl: c.shell.shellEl, pane: c.panes.primaryPane, resetKey: c.viewStateKey });
@@ -111,16 +117,18 @@ export function ReaderAppReactPdf() {
   const { finder, findTerm } = finderState;
   const leftDocked = Boolean(finder) && finderState.pinned;
   // 目录固定了（目录卡顶上的图钉；2026-11-28 顶栏的「目录」按钮去掉了）：屏够宽（和左栏同一条线，finderState.pinned）时是中间工作区最左边实占的一栏，窄屏只是卡片一直开着。
-  // 只在这一次打开里记着（2026-11-28 左栏也是一进来收着）。
-  const [tocPinned, setTocPinned] = useState(false);
+  // 2026-12-26 起记在本机，下次打开还在（hooks/use-side-pins）。
+  const { pinned: tocPinned, set: setTocPinned } = pins.tocAt(finderState.pinned);
   const tocDocked = tocPinned && finderState.pinned;
+  // 旁注钉在右边（右缘尺子卡片上的图钉）：不另占一栏，书页区里给它留一条，写在书页外面，和书页一起滚。
+  const { notesRoom } = c.shell;
   const closeAssistant = useCallback(() => {
     setAssistantPanel(null);
   }, []);
   useRightDockSlot(reserveRight, assistantPanel, closeAssistant);
   // 实时译文叠不叠、可见台面（Grid / Tabs / 键盘 / HUD 的唯一真源）、两个开关摆哪：app/use-live-translation-overlay。
   const { liveTranslationVisible, setLiveTranslationVisible, paneComposition, liveToggles, sourceViewOnly, visiblePdfMode } = useLiveTranslationOverlay(
-    c, assistantOpen, compareFitsStage(c.shell.shellWidth, sideDocked || leftDocked || tocDocked),
+    c, assistantOpen, compareFitsStage(c.shell.shellWidth, sideDocked || leftDocked || tocDocked || notesRoom > 0),
   );
   useReaderModePersistence(c, sourceViewOnly);
   const workspaceView = assistantPanel || (c.mode === "compare" ? "compare" : "reading");
@@ -244,6 +252,7 @@ export function ReaderAppReactPdf() {
     translatedPane,
     panelHost,
     goToPage: goToPageFrom,
+    setNotesPinned: pins.setNotes,
   });
   const pointerTaken = Boolean(pointerTakenId);
   // 右键那一下各扩展给的菜单项（右键时算好，菜单开着时不再变）。
@@ -338,8 +347,19 @@ export function ReaderAppReactPdf() {
     finder ? "is-finder-open" : "",
     leftDocked ? "is-sidebar-pinned" : "",
     tocDocked ? "is-toc-docked" : "",
+    tocDocked || notesRoom ? "is-one-sheet" : "",
+    notesRoom ? "is-notes-pinned" : "",
     paneComposition.overlayOnSource ? "is-live-translation-overlay" : "",
   ].filter(Boolean).join(" ");
+
+  // 钉在两边的不让书页变小：页宽按没钉住时算，只往旁边让（pdf/notes-column）。
+  const keptWidth = notesRoom + (tocDocked ? TOC_COLUMN_PX : 0);
+  const comparing = visiblePdfMode === "compare";
+  const paired = comparing || c.layoutSpread !== "off";
+  const pageBasis = resolveReaderPageWidthBasis(c.shell.shellWidth, sideDocked && !paired, globalThis.document?.documentElement.clientWidth, panelWidth, paired ? 0 : keptWidth);
+  // 只钉了目录：书页也往左让一让，页边的旁注照旧写得下。
+  const sideRoom = notesRoom || (tocDocked && !paired && !sideDocked && c.shell.notesFit ? NOTES_COLUMN_PX : 0);
+  const notesSpace = notesPad({ width: c.shell.shellWidth + notesRoom - sideRoom, room: sideRoom, pages: pageWidthFromShell(pageBasis, c.userZoom) * (c.layoutSpread !== "off" ? 2 : 1), compare: comparing });
 
   // 换到学习版、换回来：停在现在读的页。
   const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage });
@@ -371,7 +391,7 @@ export function ReaderAppReactPdf() {
           <div className="reader-workspace">
             {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={setTocPinned} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
-            <div className="reader-stage">
+            <div className="reader-stage" style={sideRoom ? ({ "--reader-notes-pad": `${notesSpace.pad}px`, "--reader-notes-blank": `${notesSpace.blank}px` } as CSSProperties) : undefined}>
               {/* 顶栏悬浮在书页区上（2026-11-28 用户：「顶部栏改成悬浮状态而不是占一栏」）：左上返回一颗、正中页签一颗。
                   目录在书页区左缘，提问、批注、Markdown、下载在右上角，全书的尺子在右缘（扩展 ruler 画进来），搜索、书签在底栏左边。 */}
               <ReaderWorkspaceTabs
@@ -399,12 +419,13 @@ export function ReaderAppReactPdf() {
               />
               {/* 目录：书页区左缘一排短横线，鼠标移上去出目录卡；固定成一栏时画在上面工作区最左边。 */}
               {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
+              {notesRoom && !book.on && notesSpace.blank >= NOTES_COLUMN_PX - 10 ? <NotesHead onUnpin={() => pins.setNotes(false)} /> : null}
               {/* 右上角：提问，「⋯」里是批注、Markdown、白板、下载（2026-12-26；以前是右缘一条竖着的图标）。 */}
               <ReaderCornerMenu active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
               <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
               <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}
-              fixedPanelWidth={panelWidth} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
+              fixedPanelWidth={panelWidth} keptWidth={keptWidth} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
               {book.on ? <ReaderBookView book={book} /> : null}
               <ReaderReactBoot loading={boot.loading} failed={boot.failed} text={boot.text} percent={boot.percent} regionsError={Boolean(session.readerErrors.regions)} metadataError={Boolean(session.readerErrors.metadata)} onRetry={session.refreshJobArtifacts} />
               {/* 底栏悬浮在书页区底下（2026-11-28 用户：顶栏改成悬浮之后「继续往下做底部栏的」），只盖书页区，不盖左边两栏和右边停靠栏。 */}

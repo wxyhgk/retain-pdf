@@ -52,7 +52,7 @@ export function ReaderRuler(): ReactElement | null {
 }
 
 function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }): ReactElement {
-  const { resetKey, bookmarks } = useReaderApi();
+  const { resetKey, bookmarks, notesPin } = useReaderApi();
   const ctx = useReaderContext();
   const currentPage = useReaderHudContext()?.currentPage ?? 1;
   const { annotations, point, margin } = useReaderAnnotations();
@@ -77,9 +77,9 @@ function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }):
   const [track, height] = useHeight();
   const { tight, gutter } = useRailGutter(root, [ctx?.userZoom, ctx?.spread, ctx?.mountSource, ctx?.mountTranslated, ctx?.shellWidth].join());
   const ticks = useMemo(() => rulerTicks(narrowed ? found : entries, pageCount, height), [narrowed, found, entries, pageCount, height]);
-  // 写着旁注的页边先归旁注；找东西时尺子只管找到的，名字收起来。
+  // 写着旁注的页边先归旁注，钉住了整条都归它；找东西时尺子只管找到的，名字收起来。
   const written = contributions.some(({ contribution }) => contribution.margin?.length);
-  const nameWidth = finding || tight ? 0 : namesRoom(gutter, written);
+  const nameWidth = finding || tight || notesPin?.on ? 0 : namesRoom(gutter, written);
   const names = useMemo(() => (nameWidth ? rulerNames(entries, pageCount, height) : []), [nameWidth, entries, pageCount, height]);
   const spot = view?.kind === "spot" ? rulerSpot(view.at, pageCount, height) : null;
 
@@ -221,7 +221,7 @@ function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }):
         </Button>
       ))}
       {spot ? (
-        <RulerSpotCard entries={entries} spot={spot} at={here} chapters={chapters} onOpen={open} onFind={() => setView({ kind: "find", from: spot.from })} />
+        <RulerSpotCard entries={entries} spot={spot} at={here} chapters={chapters} onOpen={open} onFind={() => setView({ kind: "find", from: spot.from })} pinned={notesPin?.on} onPin={notesPin?.fits ? () => { notesPin.set(!notesPin.on); close(); } : undefined} />
       ) : null}
       {view?.kind === "find" ? (
         <RulerFind found={found} copies={copies} chapters={chapters} from={view.from} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} onOpen={open} onOpenCopy={openCopy} onClose={close} />

@@ -62,6 +62,7 @@ export function useReaderExtensionHost(
     translatedPane,
     panelHost = null,
     goToPage,
+    setNotesPinned,
   }: {
     translationVersions: ReaderTranslationVersions;
     bookmarks: readonly PdfOutlineNode[];
@@ -78,6 +79,8 @@ export function useReaderExtensionHost(
     panelHost?: HTMLElement | null;
     /** 记足迹的跳页（app/use-jump-journal）；不给就是不记的 c.goToPage。 */
     goToPage?: ReaderApi["goToPage"];
+    /** 旁注钉在右边、取消（hooks/use-side-pins）。 */
+    setNotesPinned: (on: boolean) => void;
   },
 ) {
   const { session, panes } = c;
@@ -103,6 +106,7 @@ export function useReaderExtensionHost(
     closePanel: closeAssistant,
     openPanel: openAssistant,
     panelHost,
+    notesPin: { on: c.shell.notesRoom > 0, fits: c.shell.notesFit, set: setNotesPinned },
     visibleMode: visiblePdfMode,
     setWorkspace: changeWorkspace,
     jumpToBlock: jumpToBlockIn,
@@ -115,15 +119,17 @@ export function useReaderExtensionHost(
   }), [
     session.documentId, session.jobId, session.title, translationVersions, session.regions, session.readerMetadata, bookmarks, panes.hudNumPages,
     c.viewStateKey, regionHover, c.goToPage, goToPage, c.sourceOnly, c.liveTranslationAvailable, assistantPanel, closeAssistant, openAssistant, visiblePdfMode, changeWorkspace,
-    jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane,
+    jumpToBlockIn, c.shell.shellEl, c.panes.primaryPane, zoomDocuments, editBlock, panelHost, translatedPane, c.shell.notesRoom, c.shell.notesFit, setNotesPinned,
   ]);
   const { contributionStore, contributions, reserveRight } = table;
   // 几个扩展的旁注合成一列画在页边，一起编号。
   const single = visiblePdfMode !== "compare";
+  // 对照时旁注钉在右边：两栏的都写在译文那一栏外面。
+  const pinned = c.shell.notesRoom > 0 && (single || panes.mountTranslated);
   const ribbon = useRibbonLayer(c.viewStateKey, single);
   const pageLayers = useMemo(
-    () => [...collectPageLayers(contributions), ...marginLayer(contributions, single), ...(ribbon ? [ribbon] : [])],
-    [contributions, single, ribbon],
+    () => [...collectPageLayers(contributions), ...marginLayer(contributions, single, pinned), ...(ribbon ? [ribbon] : [])],
+    [contributions, single, pinned, ribbon],
   );
   // 对照时左栏换成的那一份（对比版本扩展给的）。
   const compareVersion = useMemo(() => pickComparedDocument(contributions), [contributions]);

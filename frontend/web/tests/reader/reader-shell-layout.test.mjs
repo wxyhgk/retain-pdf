@@ -133,7 +133,7 @@ test("浮着的顶栏读的时候藏着（2026-11-28 用户：停留时不显示
 
 test("页面结构：中间工作区（左栏、书页区、右边停靠栏）；浮着的顶栏、底栏都在书页区里；书页区里只有顶栏、目录、竖条、书页和它的加载、出错、底栏", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
-  const order = ['<div className="reader-workspace">', "<ReaderFinderArea", '<div className="reader-stage">', "<ReaderWorkspaceTabs", "<ReaderCompareGrid", "<ReaderReactBoot", "<ReaderZoomHud", "<aside", 'className="reader-dock"', 'className="reader-dock-body"'];
+  const order = ['<div className="reader-workspace">', "<ReaderFinderArea", '<div className="reader-stage"', "<ReaderWorkspaceTabs", "<ReaderCompareGrid", "<ReaderReactBoot", "<ReaderZoomHud", "<aside", 'className="reader-dock"', 'className="reader-dock-body"'];
   let last = -1;
   for (const part of order) {
     const at = app.indexOf(part);
@@ -142,7 +142,7 @@ test("页面结构：中间工作区（左栏、书页区、右边停靠栏）�
   }
   // 「对照」后面的 ▾（ReaderBarTools place="compare"）跟着页签在书页区里，别的工具不放进来。
   // 「对照」后面的 ▾、底栏的画笔截图（ReaderBarTools place="compare" / "bottom"）跟着两条栏在书页区里，别的工具不放进来。
-  const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf('className="reader-dock"'))
+  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf('className="reader-dock"'))
     .replace('<ReaderBarTools place="compare" />', "").replace(/<ReaderBarTools place="bottom"[^>]*\/>/, "")
     // 手机底栏上单独那颗「提问」（2026-12-25）。
     .replace('<ReaderBarTools place="side" only={BAR_ASK} />', "");
@@ -230,7 +230,7 @@ test("顶栏、底栏只用图标（2026-11-28）：一个尺寸一种线宽（b
 
 test("书页区右上角的胶囊（2026-12-26，以前是右缘一条竖着的图标）：提问在外面，面板和下载在「⋯」里往下弹；收着也留在 DOM 里", () => {
   const app = read("src/ReaderAppReactPdf.tsx");
-  const stage = app.slice(app.indexOf('<div className="reader-stage">'), app.indexOf("<ReaderCompareGrid"));
+  const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf("<ReaderCompareGrid"));
   assert.match(stage, /<ReaderCornerMenu active=\{assistantPanel\} margins=\{visiblePdfMode !== "compare" && !book\.on\} \/>/, "在书页区里");
   const menu = read("src/components/react-pdf/ReaderCornerMenu.tsx");
   assert.match(menu, /<ReaderBarTools place="side" active=\{active\} \/>\s*<\/ReaderBarPart\.Provider>\s*<span className="reader-corner-sep" aria-hidden \/>\s*<ReaderDownloadActions \/>/);
