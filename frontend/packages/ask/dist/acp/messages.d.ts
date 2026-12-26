@@ -125,7 +125,7 @@ export declare function toInitialMessages(messages: readonly AskMessage[]): ({
                 };
             };
             failure?: string;
-            notices?: string[];
+            stopped?: string;
         };
     };
 } | {
@@ -207,7 +207,7 @@ export declare function toInitialMessages(messages: readonly AskMessage[]): ({
                 };
             };
             failure?: string;
-            notices?: string[];
+            stopped?: string;
         };
     };
 })[];

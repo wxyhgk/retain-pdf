@@ -1,7 +1,7 @@
 // 一条回答里哪些算「过程」（思考、翻书、中途那句「我先翻一下」）：正文写起来以后收成一行（process-group.tsx）。纯函数。
 // 不收的：要用户拿主意的（反问、改译文的对照）、计划、子 agent；中途写了一大段的也不收——那可能就是回答。
 import { toolQuestions } from "./question-tool.js";
-/** 中途说的一句最多这么长；正文写到比它长，就算开始答了。 */
+/** 中途说的一句最多这么长。 */
 export const ASIDE_LIMIT = 80;
 const artifactOf = (part) => (part.artifact ?? {});
 const lengthOf = (text) => (text ?? "").trim().length;
@@ -12,13 +12,16 @@ export function isWork(part) {
 }
 /** 最后一次思考、用工具在第几条；没有是 -1。 */
 const lastWork = (parts) => parts.reduce((found, part, index) => (isWork(part) ? index : found), -1);
-/** 最后一次思考、用工具之后写了多少字。 */
-export function answerLength(parts) {
-    return parts.slice(lastWork(parts) + 1).reduce((sum, part) => sum + (part.type === "text" ? lengthOf(part.text) : 0), 0);
+/** 最后一次思考、用工具之后写的字。 */
+const answerOf = (parts) => parts.slice(lastWork(parts) + 1).map(({ type, text }) => (type === "text" ? text ?? "" : "")).join("\n\n").trim();
+/** 开始答了：写到第二段，或者写了一句多。早点收，别等人读起来了页面才跳；太早会把「我先翻一下」当成回答。 */
+export function answerStarted(parts) {
+    const answer = answerOf(parts);
+    return answer.length > 40 || answer.includes("\n");
 }
 export function processParts(parts, running) {
     const last = lastWork(parts);
-    const answer = answerLength(parts);
+    const answer = answerOf(parts).length;
     return new Set(parts.slice(0, last + 1).filter((part) => {
         if (part.type !== "text")
             return isWork(part);

@@ -23,7 +23,8 @@ function answer({ turn, tally, lost }, notices, stored) {
     const parts = blockParts(turn.blocks);
     const status = lost && turn.status === "streaming" ? "complete" : turn.status;
     const failure = failureText(status, turn.error);
-    const said = [...spoken(notices), ...stoppedText(status, turn.blocks.some((block) => block.type === "text" && block.text.trim()))];
+    const said = spoken(notices);
+    const stopped = stoppedText(status, turn.blocks.some((block) => block.type === "text" && Boolean(block.text.trim())));
     return {
         id: turn.answer_message_id,
         role: "assistant",
@@ -35,6 +36,7 @@ function answer({ turn, tally, lost }, notices, stored) {
                 stored: { id: turn.answer_message_id, marks: stored?.marks },
                 ...(failure ? { failure } : {}),
                 ...(said.length ? { notices: said } : {}),
+                ...(stopped ? { stopped } : {}),
             },
         },
     };

@@ -2,7 +2,7 @@ import { jsxs as N, jsx as t } from "react/jsx-runtime";
 import { useState as B, useRef as j, useEffect as O, memo as fe, useMemo as _, useCallback as M } from "react";
 import { Textarea as ge, Button as b, Input as ke } from "@retainpdf/ui";
 import { R as ve } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { P as V, q as be, v as Ne, A as Ce, w as we, x as Ie, N as ye, y as Te, z as xe, B as Ae, u as oe, C as Re, D as Ee, E as Se, F as De, G as Le, H as Be, I as ae, J as Me } from "./ReaderApp-CD05UneY.js";
+import { P as V, q as be, v as Ne, A as Ce, w as we, x as Ie, N as ye, y as Te, z as xe, B as Ae, u as oe, C as Re, D as Ee, E as Se, F as De, G as Le, H as Be, I as ae, J as Me } from "./ReaderApp-CsSg4ON4.js";
 import { ImportantOnIcon as ne, SMALL_ICON as Oe, AskIcon as qe, ITEM_ICON as E, EditIcon as $e, ImportantIcon as je, CopyIcon as Q, DeleteIcon as ze, DoneIcon as re, DownloadIcon as Fe, PinnedIcon as Ke, PinIcon as Je } from "@retainpdf/icons";
 async function X(a) {
   var n, r;
@@ -329,4 +329,4 @@ function at({ open: a, onClose: e }) {
 export {
   ct as ReaderAnnotationsPanel
 };
-//# sourceMappingURL=AnnotationsPanel-BVZ1zloc.js.map
+//# sourceMappingURL=AnnotationsPanel-CsgcdRSx.js.map

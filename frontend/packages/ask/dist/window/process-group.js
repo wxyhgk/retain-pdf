@@ -6,7 +6,7 @@ import { useAuiState } from "@assistant-ui/react";
 import { CaretRightIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { PermissionContext } from "./permission-context.js";
-import { ASIDE_LIMIT, answerLength, isWork, processParts, processSummary } from "./process-parts.js";
+import { answerStarted, isWork, processParts, processSummary } from "./process-parts.js";
 /** 摊开收起来的过程时，工具一行一个，不再套一层「×5」。 */
 export const ProcessFlatContext = createContext(false);
 const useParts = () => useAuiState((state) => state.message.parts);
@@ -31,7 +31,7 @@ export function ProcessGroup({ indices, children }) {
     const [picked, setPicked] = useState(null);
     const mine = indices.flatMap((index) => parts[index] ?? []);
     const several = mine.filter(isWork).length > 1;
-    const answered = !running || answerLength(parts) > ASIDE_LIMIT;
+    const answered = !running || answerStarted(parts);
     // 等用户点头的在里面：不藏。
     const asks = mine.some((part) => store?.get(part.toolCallId ?? ""));
     const folds = several && answered && !asks;

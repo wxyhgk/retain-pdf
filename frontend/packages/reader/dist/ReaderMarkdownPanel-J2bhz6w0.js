@@ -2,7 +2,7 @@ import { jsx as g, jsxs as F, Fragment as Le } from "react/jsx-runtime";
 import { useRef as B, useState as T, useEffect as te, useMemo as xe } from "react";
 import { SearchIcon as Ie, ITEM_ICON as X, UpIcon as Ue, DownIcon as Re, OutlineIcon as Ne } from "@retainpdf/icons";
 import { R as Se } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { K as pe, L as fe, M as oe, O as ce, S as me, T as Te } from "./ReaderApp-CD05UneY.js";
+import { K as pe, L as fe, M as oe, O as ce, S as me, T as Te } from "./ReaderApp-CsSg4ON4.js";
 import { e as we, m as Pe, a as ge } from "./markdown-math-B8jhIfTG.js";
 import { n as Be } from "./markdown-payload-kK3ewW_I.js";
 import { r as Ve, b as qe } from "./reader-blocks-pepSVAxm.js";
@@ -771,4 +771,4 @@ export {
   _e as isProtectedMarkdownAssetUrl,
   ke as startMarkdownImageLoading
 };
-//# sourceMappingURL=ReaderMarkdownPanel-8IXLMczj.js.map
+//# sourceMappingURL=ReaderMarkdownPanel-J2bhz6w0.js.map

@@ -21,7 +21,7 @@ export declare function liveTurnFooter(turn: LiveTurn, parts: AskPart[], tally: 
 /** 没答完的一句话；答完的、用户自己停的是空的。 */
 export declare function failureText(status: LiveStatus, error: LiveFailure | null | undefined): string;
 /** 用户自己停掉的：半截话看着像答完了，说一声。 */
-export declare function stoppedText(status: LiveStatus, said: boolean): string[];
+export declare function stoppedText(status: LiveStatus, said: boolean): string;
 /** 状态 → assistant-ui 的消息状态。 */
 export declare function answerStatus(status: LiveStatus, stopReason: string | null | undefined, error: LiveFailure | null | undefined): {
     type: "running";

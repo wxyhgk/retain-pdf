@@ -3,7 +3,7 @@ import { useSyncExternalStore as ce, useState as y, useRef as v, useCallback as 
 import { openBoard as le, createBoardSaver as ue, storageProblem as de, ReadingBoard as me, BoardNotice as O, createIndexedDbBoardStore as fe, lessonPrompt as he, parseLesson as ve } from "@retainpdf/whiteboard/reading";
 import { a as ge, A as ye } from "./ask-once-DnzRL3ZZ.js";
 import { R as be } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { u as J, c as pe } from "./ReaderApp-CD05UneY.js";
+import { u as J, c as pe } from "./ReaderApp-CsSg4ON4.js";
 const we = () => document.documentElement.classList.contains("theme-dark") || document.documentElement.dataset.theme === "night";
 function ke(r) {
   const s = new MutationObserver(r);
@@ -179,4 +179,4 @@ function Ee({ book: r, open: s, onClose: m, inbox: i, askPort: p, crop: E, onUns
 export {
   je as ReaderWhiteboardPanel
 };
-//# sourceMappingURL=ReaderWhiteboardPanel-T6hfTouy.js.map
+//# sourceMappingURL=ReaderWhiteboardPanel-CB2E2I8m.js.map

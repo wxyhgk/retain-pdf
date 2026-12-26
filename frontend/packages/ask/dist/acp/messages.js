@@ -71,7 +71,7 @@ export function toInitialMessages(messages) {
         // 没写完的（停掉、出错、后端停了）：已有的字照画，标上没答完。
         const status = message.status && message.status !== "streaming" ? message.status : "complete";
         const failure = failureText(status, message.error);
-        const notices = stoppedText(status, Boolean(message.text.trim()));
+        const stopped = stoppedText(status, Boolean(message.text.trim()));
         return {
             ...id,
             role: "assistant",
@@ -80,7 +80,7 @@ export function toInitialMessages(messages) {
                 { type: "text", text: message.text },
             ],
             status: answerStatus(status, null, message.error),
-            metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}), ...(notices.length ? { notices } : {}) } },
+            metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}), ...(stopped ? { stopped } : {}) } },
         };
     });
 }
