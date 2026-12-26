@@ -262,3 +262,85 @@ def test_the_backend_gets_time_for_a_database_upgrade() -> None:
 
     assert float(timeout()) >= 300
     assert timeout({"DEV_STACK_READINESS_TIMEOUT": "900"}) == "900"
+
+
+# ---------------------------------------------------------------- 真跑一遍 up（外部命令全是假的）
+
+
+def _run_up(tmp_path: Path, *args: str, env: dict[str, str] | None = None, build_ok: bool = True) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    """在临时目录里跑 `dev.sh up`。会碰到进程、端口的命令都换成假的，不动这台电脑上开着的开发栈。返回结果和按顺序记下的调用。"""
+    import os
+    import shutil
+
+    repo, stubs, log = tmp_path / "repo", tmp_path / "stubs", tmp_path / "calls.log"
+    (repo / "ops/development").mkdir(parents=True)
+    (repo / "frontend/web").mkdir(parents=True)
+    shutil.copy(SCRIPT, repo / "ops/development/dev.sh")
+    (repo / "frontend/web/runtime-config.local.js").write_text('xApiKey: "some-real-key"', encoding="utf-8")
+    stubs.mkdir()
+    (tmp_path / "sdk").mkdir()
+    bodies = {
+        "python3": f'echo "python3 $* SDKROOT=${{SDKROOT:-}}" >>"{log}"\ncase "$*" in *--prepare-only*) exit {0 if build_ok else 1};; esac',
+        "pkill": f'echo "pkill $*" >>"{log}"\nexit 1',
+        "pgrep": "exit 1",
+        "lsof": "exit 1",
+        "curl": 'case "$*" in *"-sf"*) exit 0;; esac',
+        "xcrun": f'echo "{tmp_path / "sdk"}"',
+    }
+    for name, body in bodies.items():
+        (stubs / name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
+        (stubs / name).chmod(0o755)
+    run_env = {k: v for k, v in os.environ.items() if k not in ("RUST_API_KEYS", "API_HOST", "SDKROOT")}
+    run_env.update({"HOME": str(tmp_path), "TMPDIR": str(tmp_path), "PATH": f"{stubs}:{os.environ['PATH']}"}, **(env or {}))
+    done = subprocess.run(
+        ["bash", str(repo / "ops/development/dev.sh"), "up", *args], capture_output=True, text=True, timeout=60, check=False, env=run_env
+    )
+    return done, log.read_text(encoding="utf-8").splitlines()
+
+
+def test_a_failed_build_leaves_the_old_stack_running(tmp_path: Path) -> None:
+    """起因（2026-12-26）：先停旧的再编译，编译失败就什么都没了。"""
+    done, calls = _run_up(tmp_path, build_ok=False)
+    assert done.returncode != 0
+    assert "旧的没有停" in done.stderr
+    assert len(calls) == 1 and "--prepare-only" in calls[0] and "--no-build" not in calls[0]
+
+
+@pytest.mark.parametrize("args", [(), ("--fast",)])
+def test_up_builds_before_it_stops_and_builds_once(tmp_path: Path, args: tuple[str, ...]) -> None:
+    done, calls = _run_up(tmp_path, *args)
+    assert done.returncode == 0, done.stderr
+    assert "--prepare-only" in calls[0] and ("--no-build" in calls[0]) == bool(args)
+    assert calls[1].startswith("pkill")
+    started = [call for call in calls if "dev_stack.py" in call and call.startswith("python3") and "--prepare-only" not in call]
+    assert all("--no-build" in call for call in started), "停了旧的以后不该再编译"
+
+
+def test_the_sdk_is_looked_up_not_hardcoded(tmp_path: Path, source: str) -> None:
+    """写死的 SDK 目录会随系统升级消失（2026-12-26：MacOSX26.5.sdk 没了，编译 ring 失败）。"""
+    import re
+
+    assert not re.search(r"MacOSX[0-9.]+\.sdk", source)
+    _, calls = _run_up(tmp_path)
+    assert calls[0].endswith(f"SDKROOT={tmp_path / 'sdk'}")
+
+
+def test_a_chosen_sdk_is_kept(tmp_path: Path) -> None:
+    _, calls = _run_up(tmp_path, env={"SDKROOT": "/chosen"})
+    assert calls[0].endswith("SDKROOT=/chosen")
+
+
+def test_stopping_by_name_only_matches_python_running_the_script(source: str) -> None:
+    """起因（2026-12-26）：`pkill -f <脚本名>` 把另一个终端里正好提到这个脚本的命令也停了。"""
+    import re
+
+    prefix = re.search(r"^PYTHON_RUNNING='([^']+)'", source, re.M).group(1)
+    named = [line for line in source.splitlines() if re.search(r"\bp(kill|grep) -f", line) and not line.lstrip().startswith("#")]
+    assert len(named) == 5 and all("${PYTHON_RUNNING}" in line for line in named)
+    pattern = re.compile(prefix + r"ops/development/dev_stack\.py")
+    for running in ("python3 /Users/me/repo/ops/development/dev_stack.py --port 1",
+                    "/opt/Python.app/Contents/MacOS/Python /repo/ops/development/dev_stack.py", "python3.11 ops/development/dev_stack.py"):
+        assert pattern.search(running), running
+    for other in ("grep -n x ops/development/dev_stack.py", "/bin/zsh -c python3 ops/development/dev_stack.py",
+                  "python3 -m pytest ops/development/dev_stack.py"):
+        assert not pattern.search(other), other

@@ -41,6 +41,8 @@ DATA_ROOT="${RETAINPDF_DATA_ROOT:-$HOME/Code/retain-pdf/data}"
 # 等后端就绪最多几秒。库结构升级时要先压缩备份整个库（2026-11-20 那次 1.4GB 的库要 1 分多钟），
 # 以前写死 60 秒，升级那次后端还没起来就被当成失败停掉了。
 READINESS_TIMEOUT="${DEV_STACK_READINESS_TIMEOUT:-600}"
+# 按名字找进程时只认 python 起的：只写脚本名会把正好提到它的命令（编辑器、别的终端里的 grep、跑着的测试）也停掉。
+PYTHON_RUNNING='^[^ ]*[Pp]ython[0-9.]* [^ ]*'
 
 mkdir -p "$RUN_DIR"
 
@@ -59,9 +61,18 @@ load_env() {
   fi
   export RUST_API_KEYS
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-  # 默认 SDK 链接不了 C 程序（arm64e.x1），得指到这个。
-  export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"
+  use_macos_sdk
   export PYTHONPATH="$REPO/backend/base:$REPO/backend/math:$REPO/backend/pipeline:$REPO/backend/translation:$REPO/backend/translation-agent:$REPO/backend/translation-classic:$REPO/backend/table-agent:$REPO/backend/toc-agent:$REPO/backend/ask-agent:$REPO/backend/layout-agent"
+}
+
+# 不设 SDKROOT 时编译 C 依赖（ring）可能挑到链接不了的 SDK（arm64e.x1）。问 xcrun 现在用的是哪个，不写死版本号：
+# 系统一升级，旧版本的目录就没了，`up` 会在编译时失败（2026-12-26）。已经设了的照用；没有 xcrun（Linux）就不管。
+use_macos_sdk() {
+  [[ -n "${SDKROOT:-}" ]] && return 0
+  local sdk
+  sdk="$(xcrun --show-sdk-path 2>/dev/null)" || return 0
+  [[ -d "$sdk" ]] && export SDKROOT="$sdk"
+  return 0
 }
 
 port_pids() {
@@ -112,9 +123,9 @@ cmd_down() {
     done
   done
   # dev_stack 自己会带起子进程，按名字兜一次底。
-  pkill -f "ops/development/dev_stack.py" 2>/dev/null && killed=1
-  pkill -f "frontend/web/scripts/serve_static.py" 2>/dev/null && killed=1
-  pkill -f "frontend/web/scripts/serve_same_origin.py" 2>/dev/null && killed=1
+  pkill -f "${PYTHON_RUNNING}ops/development/dev_stack\.py" 2>/dev/null && killed=1
+  pkill -f "${PYTHON_RUNNING}frontend/web/scripts/serve_static\.py" 2>/dev/null && killed=1
+  pkill -f "${PYTHON_RUNNING}frontend/web/scripts/serve_same_origin\.py" 2>/dev/null && killed=1
   sleep 1
   if [[ "$killed" == 1 ]]; then echo "已停"; else echo "本来就没在跑"; fi
 }
@@ -140,7 +151,12 @@ cmd_up() {
   if [[ -z "${API_HOST:-}" && "$(api_host)" == "127.0.0.1" ]]; then
     echo "API key 还是默认的 ${DEFAULT_API_KEY}，后端只监听 127.0.0.1（换成别的 key 才能绑 0.0.0.0）"
   fi
-  # 先停：端口被占着起不来，而「起不来」的报错往往指向别处（之前有过一次
+  # 先编译（--fast 只核对编好的程序在不在），成了再停旧的：编译失败时旧的还能接着用。
+  if ! python3 "$REPO/ops/development/dev_stack.py" $(stack_argv "$fast") --prepare-only; then
+    echo "没编译成，旧的没有停" >&2
+    return 1
+  fi
+  # 起之前先停：端口被占着起不来，而「起不来」的报错往往指向别处（之前有过一次
   # 主 checkout 的 jobsd 残留在 41002，表现是 502/503 风暴）。
   cmd_down >/dev/null
 
@@ -160,7 +176,7 @@ cmd_up() {
     >"$RUN_DIR/static.log" 2>&1 &
   disown
 
-  nohup python3 "$REPO/ops/development/dev_stack.py" $(stack_argv "$fast") \
+  nohup python3 "$REPO/ops/development/dev_stack.py" $(stack_argv --fast) \
     >"$RUN_DIR/stack.log" 2>&1 &
   disown
 
@@ -171,7 +187,7 @@ cmd_up() {
       cmd_status
       return 0
     fi
-    if ! pgrep -f "ops/development/dev_stack.py" >/dev/null 2>&1; then
+    if ! pgrep -f "${PYTHON_RUNNING}ops/development/dev_stack\.py" >/dev/null 2>&1; then
       echo " ✗"
       echo "dev_stack 退出了，最后几行："
       tail -n 15 "$RUN_DIR/stack.log"
@@ -200,7 +216,7 @@ print(f\"  后端    rust={d['status']} jobsd={d['jobsd']} db={d['db']}\")
   local code
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$STATIC_PORT/reader.html" 2>/dev/null)"
   echo "  静态    reader.html -> ${code:-没在跑}"
-  if pgrep -f "frontend/web/scripts/serve_same_origin.py" >/dev/null 2>&1; then
+  if pgrep -f "${PYTHON_RUNNING}frontend/web/scripts/serve_same_origin\.py" >/dev/null 2>&1; then
     echo "  同源    /api 也走 ${STATIC_PORT}（浏览器不用够到 ${API_PORT}）"
   fi
   echo "  阅读页  http://127.0.0.1:$STATIC_PORT/reader.html?job_id=<JOB_ID>"
