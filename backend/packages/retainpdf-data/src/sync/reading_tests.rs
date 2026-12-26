@@ -13,7 +13,7 @@ use crate::db::{
     AskAnswerSave, AskCompactionInserted, AskConversationChanges, AskConversationDeleted, AskConversationFilter, AskMemoryCreated,
     AskMessagesAppended, AskMessagesSuperseded, AskSideClosed, AskSideCreated, AskTurnBegun, HighlightCreated, HighlightRect,
     NewAskCompaction, NewAskConversationMessage, NewAskMemory, NewAskSideConversation, NewHighlight, NewNote, NoteChanges,
-    NoteCreated, NotePoint,
+    NoteCreated, NotePoint, NoteUpdated,
 };
 
 const BOOK: &str = "b00c000000000000000000000000000000000000000000000000000000000001";
@@ -57,12 +57,13 @@ impl Device {
     }
 
     fn write_note(&self, book: &str, id: &str, body: &str) {
-        self.db.update_note(book, id, &NoteChanges { body: Some(body), ..Default::default() }).unwrap().expect("note is there");
+        let changed = self.db.update_note(book, id, &NoteChanges { body: Some(body), ..Default::default() }).unwrap();
+        assert!(matches!(changed, NoteUpdated::Updated(_)), "note is there");
     }
 
     fn mark_note(&self, id: &str, important: bool) {
         let changes = NoteChanges { important: Some(important), ..Default::default() };
-        self.db.update_note(BOOK, id, &changes).unwrap().expect("note is there");
+        assert!(matches!(self.db.update_note(BOOK, id, &changes).unwrap(), NoteUpdated::Updated(_)), "note is there");
     }
 
     /// 书上唯一的那条笔记、那条高亮是不是重点。
@@ -902,6 +903,37 @@ fn columns_the_other_version_does_not_have_are_not_lost() {
         assert!(device.message(&question).is_some());
     }
     assert_same(&[a, b], "columns");
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// 旧正文(v56)只在本机:别的设备改了正文,被换下来的那份留在收到的这台上;版本号两台算出来一样。
+#[test]
+fn a_body_replaced_by_another_device_is_kept_here_and_not_sent() {
+    let (base, _folder, devices) = with_book(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let note = a.note(BOOK, "a 写的");
+    settle(&[a, b]);
+    pause();
+    b.write_note(BOOK, &note, "b 整段换掉了");
+    a.mark_note(&note, true);
+    settle(&[a, b]);
+    let old = |device: &Device| -> Vec<String> {
+        device.db.list_note_versions(BOOK, &note).unwrap().unwrap().into_iter().map(|version| version.preview).collect()
+    };
+    assert_eq!((old(a), old(b)), (vec!["a 写的".to_string()], vec!["a 写的".to_string()]));
+    let revision = |device: &Device| device.db.get_note(BOOK, &note).unwrap().unwrap().revision;
+    assert_eq!(revision(a), revision(b));
+    // 旧正文多一份不算改了笔记,没有东西要发
+    a.conn().execute("INSERT INTO item_note_versions(item_id, body, replaced_at) VALUES(?1, '只在 a 上', '2026-01-01T00:00:00Z')", params![note]).unwrap();
+    assert_eq!(a.db.sync_dirty_count().unwrap(), 0);
+    settle(&[a, b]);
+    assert_eq!((old(a).len(), old(b).len()), (2, 1));
+    // 真删(清空的墓碑同步过来)旧正文跟着走
+    a.conn().execute("DELETE FROM library_items WHERE item_id = ?1", params![note]).unwrap();
+    settle(&[a, b]);
+    for device in [a, b] {
+        assert_eq!(device.count("SELECT COUNT(*) FROM item_note_versions"), 0);
+    }
     fs::remove_dir_all(base).unwrap();
 }
 

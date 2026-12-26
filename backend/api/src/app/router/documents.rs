@@ -60,10 +60,14 @@ crate::endpoints! {
     GET "/api/v1/documents/:document_id/notes" => notes::list_notes_route, signed by(web, cli, agent);
     /// 记一条笔记（钉在书页的一处：页、原文 / 译文、块、页内位置、选中的字；从哪个对话存的）
     POST "/api/v1/documents/:document_id/notes" => notes::create_note_route, signed by(web, cli, agent);
-    /// 改一条笔记的正文、位置、是不是重点
+    /// 改一条笔记的正文、位置、是不是重点（带 `expected_revision` 时正文被别处改过就 409）
     PATCH "/api/v1/documents/:document_id/notes/:note_id" => notes::patch_note_route, signed by(web, cli, agent);
     /// 删一条笔记（进回收站）
     DELETE "/api/v1/documents/:document_id/notes/:note_id" => notes::delete_note_route, signed by(web, cli, agent);
+    /// 一条笔记留着的旧正文（新的在前，只有开头几个字；最多 50 份）
+    GET "/api/v1/documents/:document_id/notes/:note_id/versions" => notes::list_note_versions_route, signed by(none);
+    /// 一份旧正文的全文（恢复就是用 PATCH 写回去）
+    GET "/api/v1/documents/:document_id/notes/:note_id/versions/:version_id" => notes::get_note_version_route, signed by(none);
     /// 这本书的选中高亮（按页、第一个框的纵坐标排；回收站里的不列）
     GET "/api/v1/documents/:document_id/highlights" => highlights::list_highlights_route, signed by(web);
     /// 划一条高亮（原文 / 译文、页、这一页上的框、选中的字、颜色）

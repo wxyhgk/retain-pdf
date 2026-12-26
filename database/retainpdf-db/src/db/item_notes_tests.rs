@@ -1,4 +1,4 @@
-//! 阅读页笔记（v48）：建、列（按页和纵坐标排）、改、进回收站、上限、只在自己的书上、删书连笔记一起删；笔记不进同步。
+//! 阅读页笔记（v48）：建、列（按页和纵坐标排）、改、进回收站、上限、只在自己的书上、删书连笔记一起删。
 
 use super::*;
 use crate::db::documents::sha256_hex;
@@ -46,6 +46,13 @@ fn created(result: NoteCreated) -> NoteRecord {
     match result {
         NoteCreated::Created(note) => note,
         _ => panic!("expected a note"),
+    }
+}
+
+fn updated(result: NoteUpdated) -> NoteRecord {
+    match result {
+        NoteUpdated::Updated(note) => note,
+        _ => panic!("expected the note to change"),
     }
 }
 
@@ -100,7 +107,7 @@ fn notes_change_go_to_the_trash_and_respect_the_limit() {
         selected_text: Some(""),
         ..Default::default()
     };
-    let changed = db.update_note(&document, &first.note_id, &changes).unwrap().unwrap();
+    let changed = updated(db.update_note(&document, &first.note_id, &changes).unwrap());
     assert_eq!((changed.body.as_str(), changed.page, changed.pane.as_str(), changed.point, changed.item_id), ("改过", 3, "translated", None, None));
     assert!(changed.updated_at >= first.updated_at);
     created(db.create_note(&note(&document, 1, None, "第二条"), 2).unwrap());
@@ -110,7 +117,8 @@ fn notes_change_go_to_the_trash_and_respect_the_limit() {
     assert!(db.trash_note(&document, &first.note_id).unwrap());
     assert!(!db.trash_note(&document, &first.note_id).unwrap());
     assert!(db.get_note(&document, &first.note_id).unwrap().is_none());
-    assert!(db.update_note(&document, &first.note_id, &NoteChanges { body: Some("x"), ..Default::default() }).unwrap().is_none());
+    let gone = db.update_note(&document, &first.note_id, &NoteChanges { body: Some("x"), ..Default::default() }).unwrap();
+    assert!(matches!(gone, NoteUpdated::Missing));
     assert_eq!(db.list_notes(&document).unwrap().len(), 1);
     created(db.create_note(&note(&document, 1, None, "第三条"), 2).unwrap());
     let _ = std::fs::remove_dir_all(root);
@@ -149,9 +157,9 @@ fn marks_from_before_v55_are_not_important() {
     db.init().unwrap();
     assert_eq!(db.list_notes(&document).unwrap(), [old.clone()]);
     assert!(!old.important);
-    let marked = db.update_note(&document, &old.note_id, &NoteChanges { important: Some(true), ..Default::default() }).unwrap().unwrap();
+    let marked = updated(db.update_note(&document, &old.note_id, &NoteChanges { important: Some(true), ..Default::default() }).unwrap());
     assert!(marked.important);
-    let edited = db.update_note(&document, &old.note_id, &NoteChanges { body: Some("改正文"), ..Default::default() }).unwrap().unwrap();
+    let edited = updated(db.update_note(&document, &old.note_id, &NoteChanges { body: Some("改正文"), ..Default::default() }).unwrap());
     assert!(edited.important, "not given, not changed");
     let new = NewNote { important: true, ..note(&document, 2, None, "新的") };
     assert!(created(db.create_note(&new, 10).unwrap()).important);
