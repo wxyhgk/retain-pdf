@@ -1434,7 +1434,7 @@ export interface TranslationVersionView {
    */
   hidden: boolean;
   /**
-   * running：还有任务在排队或在跑。
+   * running：还有任务在排队或在跑。failed：有任务失败，而且它要翻的页还没有能读的译文；失败过、后来重做好了的是 succeeded（2026-12-26 起）。
    */
   status: "running" | "succeeded" | "failed" | "canceled";
   /**
