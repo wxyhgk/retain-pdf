@@ -73,9 +73,9 @@ test("右键菜单：点在正文上灰着，说怎样才能放（不隐藏）",
   assert.match(items[0].disabled, /选一段字/);
 });
 
-test("选着字：放字、在白板上讲；浮条只多一颗「白板」；没接 AI 时「讲」灰着", () => {
+test("选着字：放字、在白板上讲；都只在右键菜单里（2026-12-26 起浮条只留复制 · 高亮 · 批注 · 提问）；没接 AI 时「讲」灰着", () => {
   const { items, dropped } = menu(50, 10, { html: "长程相互作用" });
-  assert.deepEqual(items.map((item) => [item.label, item.inSelectionBar ?? null, item.disabled ?? null]), [["放上白板", "白板", null], ["在白板上讲", null, null]]);
+  assert.deepEqual(items.map((item) => [item.label, item.inSelectionBar ?? null, item.disabled ?? null]), [["放上白板", null, null], ["在白板上讲", null, null]]);
   items[0].onSelect();
   assert.deepEqual([dropped[0].kind, dropped[0].text, dropped[0].source.page], ["quote", "长程相互作用", 1]);
   assert.equal(window.getSelection().isCollapsed, true, "放上去就收掉选区");

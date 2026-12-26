@@ -1,8 +1,8 @@
 // 提问窗的标题栏（2026-11-27 按「对话」收拾）：左边是这是哪个对话（宿主画，阅读页是「主对话 ▾」那个对话菜单），
-// 右边只留不常用的「···」和窗口怎么摆（贴右边 / 放大 / 关）。以前一行十个图标（选 agent、插头、记忆、历史、归档……）：
+// 右边只留不常用的「···」、放大、关（2026-12-26 起没有浮窗，平时就是右边一栏）。以前一行十个图标（选 agent、插头、记忆、历史、归档……）：
 // 选 agent 和没装的 agent 挪进输入框那颗「谁来答」（agent-row.tsx），历史、归档进对话菜单，记忆进「···」。字都放悬停提示里。
 import type { ReactElement, ReactNode } from "react";
-import { AskIcon, CloseIcon, DeleteIcon, DockIcon, FloatIcon, FullIcon, ITEM_ICON, ShrinkIcon } from "@retainpdf/icons";
+import { AskIcon, CloseIcon, DeleteIcon, FullIcon, ITEM_ICON, ShrinkIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
 import type { AskAgent } from "../contract.js";
@@ -13,7 +13,7 @@ import { AskMoreMenu, type AskHeaderMenuItem } from "./head-menu.js";
 
 export { shortAgentName } from "./agent-row.js";
 
-export type AskWindowMode = "float" | "dock" | "full";
+export type AskWindowMode = "dock" | "full";
 
 /** agent 列表换成 ModelSelector 的选项（没装的灰着）；留给宿主自己摆选择器用。 */
 export function agentOptions(agents: readonly AskAgent[]): ModelOption[] {
@@ -44,7 +44,7 @@ export function AskHeader({ title, actions, menu = [], mode, onMode, onDelete, o
   return (
     <header className="ask-head" onDoubleClick={(event) => {
       if ((event.target as HTMLElement).closest("button, select, summary, .ui-select, .ask-head-menu-body")) return;
-      onMode(mode === "full" ? "float" : "full");
+      onMode(mode === "full" ? "dock" : "full");
     }}>
       <AskIcon {...ITEM_ICON} className="ask-logo" aria-label="提问" />
       {title ? <div className="ask-title">{title}</div> : null}
@@ -53,17 +53,9 @@ export function AskHeader({ title, actions, menu = [], mode, onMode, onDelete, o
       <AskMoreMenu items={menu} />
       <Button
         className="ask-icon"
-        aria-label={mode === "dock" ? "改回浮动" : "贴到右边"}
-        title={mode === "dock" ? "改回浮动" : "贴到右边"}
-        onClick={() => onMode(mode === "dock" ? "float" : "dock")}
-      >
-        {mode === "dock" ? <FloatIcon {...ITEM_ICON} aria-hidden /> : <DockIcon {...ITEM_ICON} aria-hidden />}
-      </Button>
-      <Button
-        className="ask-icon"
         aria-label={mode === "full" ? "还原" : "放大"}
         title={mode === "full" ? "还原（双击标题栏）" : "放大（双击标题栏）"}
-        onClick={() => onMode(mode === "full" ? "float" : "full")}
+        onClick={() => onMode(mode === "full" ? "dock" : "full")}
       >
         {mode === "full" ? <ShrinkIcon {...ITEM_ICON} aria-hidden /> : <FullIcon {...ITEM_ICON} aria-hidden />}
       </Button>

@@ -180,7 +180,7 @@ test("提问窗不认识宿主的层级（2026-11-27）：z-index 只写 var(--a
     }
   }
   const host = readFileSync(new URL("../../../packages/reader/styles/ask-host.css", import.meta.url), "utf8");
-  for (const name of ["--ask-z-float", "--ask-z-dock", "--ask-z-popover"]) assert.match(host, new RegExp(`${name}:`), `阅读页没设 ${name}`);
+  for (const name of ["--ask-z-full", "--ask-z-dock", "--ask-z-popover"]) assert.match(host, new RegExp(`${name}:`), `阅读页没设 ${name}`);
 });
 
 test("阅读页不写提问窗的类名（2026-11-27）：要用的东西从 @retainpdf/ask/window 拿组件（AskHeadMenuItem、AskSpinner），自己的样式用 reader-ask-*", () => {

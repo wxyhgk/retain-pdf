@@ -1,5 +1,6 @@
 // 考考我和复习作为内置扩展（2026-12-25）。规则（出题、检查、判分、排期、认习题、存）在 @retainpdf/quiz，这里只把它接到阅读页上：
-// - 选字浮条、右键菜单里的「考考我」：考选着的那几块，没选字考右键点到的那一块；同一块出过题就先看出过的，不重复花钱；
+// - 右键菜单里的「考考我」：考选着的那几块，没选字考右键点到的那一块；提问的常问里也有（考问的那一块，经 bridge 借过去）；
+//   同一块出过题就先看出过的，不重复花钱；
 // - 书页旁边的题卡（quiz/QuizCard）、出处标黄、做过的题写在页边（quiz/QuizMargin）；
 // - 批注面板最上面的复习（quiz/QuizReview，画进批注面板留的那块地方），不另开入口。
 // 打开书时只读一次题库；题卡、复习、出题、排期（ts-fsrs）都是用到才加载。
@@ -10,7 +11,7 @@ import { QuizIcon } from "@retainpdf/icons";
 
 import { useReaderAnnotations } from "../../annotations/annotations-state.js";
 import { nearestRegion } from "../../ask/anchor.js";
-import { readPageSelection } from "../../components/react-pdf/ReaderSelectionLayer.js";
+import { readPageSelection } from "../../components/react-pdf/selection-copy.js";
 import { readerSessionDataPort } from "../../external.js";
 import { READER_PAGE_ATTR } from "../../pdf/reader-dom-contract.js";
 import { pageBoxOf, selectionPageRects } from "../../pdf/selection-bands.js";
@@ -41,7 +42,7 @@ function hostPorts() {
 function QuizExtension(): ReactElement | null {
   const api = useReaderApi();
   const { documentId, resetKey, regions, metadata, visibleMode, closePanel } = api;
-  const { offerUndo, top, margin } = useReaderAnnotations();
+  const { offerUndo, top, margin, bridge } = useReaderAnnotations();
   const ports = useMemo(hostPorts, []);
   const book = useQuizBook(ports.learning, documentId, offerUndo);
   const source = useQuizSource(api);
@@ -71,10 +72,8 @@ function QuizExtension(): ReactElement | null {
 
   const { questions, records, status } = book;
   const hasLearning = Boolean(ports.learning);
-  const menuItems = useCallback((context: ReaderMenuContext): ReaderMenuItem[] => {
-    // 点在书页外面（两页之间、桌面上）：没有东西可考，和「在这里提问」一样不出。
-    if (!hasLearning || !context.target.closest(`[${READER_PAGE_ATTR}]`)) return [];
-    const material = regions.length ? materialAt(context) : null;
+  /** 考这几块：why 是现在考不了的原因。 */
+  const examOf = useCallback((material: Material | null): { why: string; run: () => void } => {
     const focus = new Set(material?.focus);
     const old = questions.filter((question) => question.focus.some((ref) => focus.has(ref)));
     // 还不会的、没做过的排前面。
@@ -84,20 +83,32 @@ function QuizExtension(): ReactElement | null {
         : !material ? "这里没有认出来的字，出不了题"
           : status === "loading" ? "题库还没读好，等一下"
             : !ids.length && !ports.ask ? "这里没有接上 AI，出不了题" : "";
-    return [{
-      key: "quiz",
-      label: "考考我",
-      inSelectionBar: "考考我",
-      icon: QuizIcon,
-      disabled: why || undefined,
-      onSelect: () => {
+    return {
+      why,
+      run: () => {
         if (!material) return;
         const first = material.blocks.find((block) => block.ref === material.focus[0]);
         globalThis.getSelection?.()?.removeAllRanges();
         open({ kind: "ask", ids, material, spot: first ? spotOf({ ref: first.ref, page: first.page, quote: "", pane: material.pane }, { regions, metadata, visibleMode }) : null });
       },
-    }];
-  }, [hasLearning, documentId, regions, metadata, visibleMode, materialAt, questions, records, status, ports, open]);
+    };
+  }, [documentId, regions, metadata, visibleMode, questions, records, status, ports, open]);
+  const menuItems = useCallback((context: ReaderMenuContext): ReaderMenuItem[] => {
+    // 点在书页外面（两页之间、桌面上）：没有东西可考，和「在这里提问」一样不出。
+    if (!hasLearning || !context.target.closest(`[${READER_PAGE_ATTR}]`)) return [];
+    const { why, run } = examOf(regions.length ? materialAt(context) : null);
+    return [{ key: "quiz", label: "考考我", icon: QuizIcon, disabled: why || undefined, onSelect: run }];
+  }, [hasLearning, regions, materialAt, examOf]);
+  // 提问那边借：对着它问的那一块出题。
+  useEffect(() => {
+    if (!hasLearning) return undefined;
+    const shared = bridge.current;
+    shared.quiz = ({ itemId, pane, selection }) => {
+      const { why, run } = examOf(itemId ? buildMaterial(materialBlocks(regions, pane), [itemId], { pane, selection: selection || undefined }) : null);
+      return why ? null : run;
+    };
+    return () => { shared.quiz = undefined; };
+  }, [hasLearning, regions, examOf, bridge]);
 
   const dots = useMemo(() => quizDots(questions, (id) => {
     const record = records.get(id);

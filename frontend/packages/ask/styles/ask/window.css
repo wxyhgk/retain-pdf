@@ -1,15 +1,19 @@
-/* @retainpdf/ask 提问窗的样式：窗口本身：外框（浮动 / 贴右边 / 放大，层级）、标题栏、图标按钮、聊天区占满、水印、品牌图标、转圈、出错提示。
+/* @retainpdf/ask 提问窗的样式：窗口本身：外框（右边一栏 / 放大，层级）、标题栏、图标按钮、聊天区占满、水印、品牌图标、转圈、出错提示。
  * 几个组件都用的小件（.ask-icon、.ask-spin、.ask-brand）也在这里。
  * 由 ../ask.css 按固定顺序引入（2026-11-27 从一整份 ask.css 拆出）。 */
 
-/* 层级由宿主定（提问窗不认识宿主的层级）：--ask-z-float 浮动 / 放大、--ask-z-dock 贴右边、--ask-z-popover 弹层（选模型、更多、用量）。
- * 阅读页在 packages/reader/styles/ask-host.css 里设：贴右边压在顶栏下面（顶栏弹出的下载菜单不被盖住），浮动、弹层在最上面。
+/* 层级由宿主定（提问窗不认识宿主的层级）：--ask-z-full 放大、--ask-z-dock 右边一栏、--ask-z-popover 弹层（选模型、更多、用量）。
+ * 阅读页在 packages/reader/styles/ask-host.css 里设：右边一栏压在顶栏下面（顶栏弹出的下载菜单不被盖住），放大、弹层在最上面。
  * 没设时的默认只管提问窗自己几样的先后。 */
 .ask-window {
-  z-index: var(--ask-z-float, 50);
+  position: fixed;
+  inset: 16px;
+  z-index: var(--ask-z-full, 50);
 }
 
+/* 宿主没给停靠栏时：贴着窗口右边，宽度写在 style 上。 */
 .ask-window.ask-window--dock {
+  inset: 0 0 0 auto;
   z-index: var(--ask-z-dock, 40);
 }
 
@@ -30,7 +34,7 @@
   --background: var(--paper);
 }
 
-/* 贴右边：右上右下不要圆角，只留左边一根线，没有投影（2026-11-28：以前往左一片 32px 的投影，看着像独立浮窗）。放大照旧圆角。 */
+/* 右边一栏：不要圆角、没有投影，只留左边一根线。放大照旧圆角。 */
 .ask-panel[data-mode="dock"] {
   border-width: 0 0 0 1px;
   border-radius: 0;
@@ -82,17 +86,7 @@
   height: 44px;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
-  cursor: grab;
   user-select: none;
-}
-
-.ask-panel[data-mode="dock"] .ask-head,
-.ask-panel[data-mode="full"] .ask-head {
-  cursor: default;
-}
-
-.ask-head:active {
-  cursor: grabbing;
 }
 
 .ask-logo {
@@ -163,6 +157,8 @@
   padding: 0 12px;
   color: var(--danger, var(--ink));
 }
+
+.ask-margin .ask-error { margin: 0; padding: 0; }
 
 .ask-spin {
   animation: ask-spin 0.8s linear infinite;

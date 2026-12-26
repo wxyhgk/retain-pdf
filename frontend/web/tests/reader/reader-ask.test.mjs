@@ -88,7 +88,7 @@ test("接线：宿主不给端口就没有提问入口；? 只在选着书页上
   assert.match(wiring, /lazy\(\(\) => import\("\.\/ReaderAskPanel\.js"\)\)/);
   assert.match(wiring, /const panel: ReactElement \| null = port && \(\(ask\.visible && ready\) \|\| legacy\)/);
   assert.match(wiring, /const ready = !ask\.persistent \|\| Boolean\(ask\.view\.conversation\) \|\| Boolean\(ask\.error\);/, "主对话读回来才画窗口（不白开一个会话）");
-  assert.match(wiring, /if \(showing\) \{\n      setLegacy\(null\);\n      closeAsk\(\);\n      return;\n    \}\n    void ask\.openMain\(\);/, "小球的提问：开着关、关着开主对话");
+  assert.match(wiring, /if \(showing\) \{\n      setLegacy\(null\);\n      closeDock\(\);\n      return;\n    \}\n    void openDock\(\);/, "小球的提问：开着关、关着开主对话");
   assert.match(wiring, /const menuItems = useCallback\(\(context: ReaderMenuContext\): ReaderMenuItem\[\] => \{\n    if \(!port\) return \[\];/);
   const host = readFileSync(new URL("../../src/features/reader/domain/ask-port.ts", import.meta.url), "utf8");
   assert.match(host, /if \(isMockMode\(\)\) return mockAskPort;/, "演示模式给假 agent");
@@ -173,8 +173,9 @@ test("截图带进提问（11-27）：拖出的一块换成占这一页的比例
   assert.equal(regionImageName(12, { left: 0.1, top: 0.1, width: 0.2, height: 0.2 }), "第12页-截图.png");
   const wiring = readFileSync(new URL("../../../packages/reader/src/ask/use-reader-ask.tsx", import.meta.url), "utf8");
   assert.match(wiring, /key: "crop",\n      label: "截一块问",/);
-  assert.match(wiring, /label: "带上这一页",/);
-  assert.match(wiring, /blob = await captureRegion\(\{ \.\.\.docs\.current, loadTranslated:/);
+  const crop = readFileSync(new URL("../../../packages/reader/src/ask/use-ask-crop.tsx", import.meta.url), "utf8");
+  assert.match(crop, /label: "带上这一页",/);
+  assert.match(crop, /blob = await captureRegion\(\{ \.\.\.docs\.current, loadTranslated:/);
   const capture = readFileSync(new URL("../../../packages/reader/src/pdf/capture-region.ts", import.meta.url), "utf8");
   assert.match(capture, /if \(pdf\) return renderRegionImage\(pdf, page, region\);/, "有 pdf.js 文档就重新画");
   const extension = readFileSync(new URL("../../../packages/reader/src/ask/ReaderAskExtension.tsx", import.meta.url), "utf8");

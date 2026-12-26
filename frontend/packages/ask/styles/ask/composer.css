@@ -734,3 +734,5 @@
   font-size: var(--ui-text-sm, 12px);
   line-height: 1.6;
 }
+
+.ask-margin .ask-install-note { margin: 0; padding: 0; }

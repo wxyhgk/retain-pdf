@@ -8,22 +8,21 @@
 // - 选区的头或尾落在行内公式里，松手时撑到整个公式（formulaRunAt）；
 // - 选区自己画：每行一条齐整的浅冷色色带（mergeSelectionRects），浏览器按字画的那层在文字层里是透明的，
 //   公式里上下标、组合符号不再一截一截、高低不齐；
-// - 松手后选区上面一条小浮条：复制 · 高亮 · 批注 · 提问 · 白板（后几个是扩展的右键项里标了 inSelectionBar 的）。「收藏」2026-12-24 并进高亮：
-//   以前收的还在批注面板里。
+// - 松手后选区上面一条小浮条：复制 · 高亮 · 批注 · 提问（后几个是扩展的右键项里标了 inSelectionBar 的；2026-12-26 收回到这四样，
+//   「重点」点了高亮以后原地出来，「考考我」在提问里，「放上白板」在右键菜单）。「收藏」2026-12-24 并进高亮。
 //   书页左边空得下时（2026-12-25），浮条换成一列字，写在选中那一行左边的白边里，不盖住上下的字；空不下照旧浮在选区上面。
 // 以前（11-20 起）书页上选字只留浏览器自己的复制，不弹东西；11-27 起提问窗开着时选字会悄悄带进提问，11-28 去掉了。
-import { useCallback, useEffect, useRef, useState, type ReactElement, type Ref } from "react";
-import { AskIcon, CopyIcon, DoneIcon, ITEM_ICON } from "@retainpdf/icons";
-import { Button } from "@retainpdf/ui";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 
 import type { ReaderMenuContext, ReaderMenuItem } from "../../extensions/types.js";
 import { READER_PAGE_ATTR, READER_PANE_ATTR, READER_PDF_PANE_CLASS, READER_ROOT_CLASS } from "../../pdf/reader-dom-contract.js";
-import { selectionCleanText, selectionLayerOf } from "../../pdf/page-selection.js";
 import { pageSurfaceOf } from "../../pdf/page-surface.js";
 import { selectionBands } from "../../pdf/selection-bands.js";
 import { textColumn } from "../../margin/text-column.js";
 import { formulaRunAt, type FormulaToken } from "../../shared/content/selection-text.js";
 import { announceReaderCopy } from "../../shared/state/reader-copies.js";
+import { ReaderSelectionBar, SelectionNextBar, type SelectionBarState, type SelectionNext } from "./ReaderSelectionBar.js";
+import { readPageSelection } from "./selection-copy.js";
 
 /** pdf.js 的文字层：行内公式整个选只在这一层认（HTML 页照版面画的那层里公式本来就是一整个）。 */
 const TEXT_LAYER = ".textLayer";
@@ -38,68 +37,9 @@ const ASIDE_ROW = 28;
 const ASIDE_GAP = 18;
 const ASIDE_FROM = 54;
 
-export type ReaderPageSelection = {
-  /** 收拾过的字。 */
-  text: string;
-  page: number;
-  pane: "source" | "translated";
-  /** 选区开头所在的文字层（给扩展的右键项认是哪一页）。 */
-  layer: Element;
-};
-
 function elementOf(node: Node | null): Element | null {
   if (!node) return null;
   return node.nodeType === 1 ? (node as Element) : node.parentElement;
-}
-
-/** 现在书页上选着的字（pdf.js 文字层、HTML 页的两层，page-selection.ts）；没选着、选的不是书页上的字是 null。 */
-export function readPageSelection(selection: Selection | null = globalThis.getSelection?.() ?? null): ReaderPageSelection | null {
-  if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
-  const range = selection.getRangeAt(0);
-  const layer = selectionLayerOf(range);
-  if (!layer) return null;
-  const text = selectionCleanText(selection);
-  if (!text) return null;
-  const slot = layer.closest(`[${READER_PAGE_ATTR}]`);
-  return {
-    text,
-    page: Math.max(1, Number(slot?.getAttribute(READER_PAGE_ATTR)) || 1),
-    pane: slot?.getAttribute(READER_PANE_ATTR) === "translated" ? "translated" : "source",
-    layer,
-  };
-}
-
-/** 写剪贴板：先用 clipboard API；不行（局域网 http 打开的页面没有）就让浏览器复制现在的选区，copy 事件里换成收拾过的字。 */
-export async function copySelectionText(text: string): Promise<boolean> {
-  try {
-    if (globalThis.navigator?.clipboard?.writeText) {
-      await globalThis.navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // 落到下面
-  }
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  }
-}
-
-/** 复制书页上选的字，复制成了记进「最近复制」（右边的尺子里）。 */
-export async function copyPicked({ text, page, pane }: Pick<ReaderPageSelection, "text" | "page" | "pane">): Promise<boolean> {
-  const ok = await copySelectionText(text);
-  if (ok) announceReaderCopy({ text, page, pane });
-  return ok;
-}
-
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-
-/** 右键时选着书页上的字：菜单最上面的「复制」（「高亮这段」「批注这段」「问这段」是扩展的，跟在后面）。 */
-export function selectionMenuItems(): ReaderMenuItem[] {
-  const picked = readPageSelection();
-  if (!picked) return [];
-  return [{ key: "copy", label: "复制", hint: IS_MAC ? "⌘C" : "Ctrl+C", onSelect: () => { void copyPicked(picked); } }];
 }
 
 // —— 行内公式：选区的头尾撑到整个公式 ——
@@ -186,8 +126,6 @@ function asideEdge(layer: Element, at: number, known: { current: TextLefts | nul
   return edge - Math.max(page.left, pane.getBoundingClientRect().left) >= ASIDE_FROM ? edge : null;
 }
 
-type Bar = { /** 写在左边白边里的一列；不是就浮在选区上面。 */ aside: boolean; left: number; top: number; text: string; page: number; pane: "source" | "translated"; actions: ReaderMenuItem[] };
-
 export function ReaderSelectionLayer({ menuItemsAt }: {
   /** 扩展的右键项（取标了 inSelectionBar 的放进浮条）。 */
   menuItemsAt: (context: ReaderMenuContext) => readonly ReaderMenuItem[];
@@ -199,7 +137,10 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
   const frame = useRef(0);
   const menuItemsRef = useRef(menuItemsAt);
   menuItemsRef.current = menuItemsAt;
-  const [bar, setBar] = useState<Bar | null>(null);
+  const [bar, setBar] = useState<SelectionBarState | null>(null);
+  /** 点完一样以后原地接着出的那颗（点了高亮 → 重点）。 */
+  const [next, setNext] = useState<SelectionNext | null>(null);
+  const dismissNext = useCallback(() => setNext(null), []);
   const barRef = useRef<HTMLDivElement | null>(null);
   const lefts = useRef<TextLefts | null>(null);
 
@@ -336,66 +277,14 @@ export function ReaderSelectionLayer({ menuItemsAt }: {
         <ReaderSelectionBar
           ref={barRef}
           bar={bar}
-          onDone={() => {
+          onDone={(action) => {
             settled.current = false;
             setBar(null);
+            setNext(action.then ? { aside: bar.aside, left: bar.left, top: bar.top, action: action.then } : null);
           }}
         />
       ) : null}
+      {next && !bar ? <SelectionNextBar next={next} onDone={dismissNext} /> : null}
     </>
-  );
-}
-
-function ReaderSelectionBar({ bar, onDone, ref }: {
-  bar: Bar;
-  onDone: () => void;
-  ref: Ref<HTMLDivElement>;
-}): ReactElement {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(false), 1200);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <div
-      ref={ref}
-      className="reader-selection-bar"
-      data-aside={bar.aside ? "true" : undefined}
-      role="toolbar"
-      aria-label="选中的字"
-      style={{ left: bar.left, top: bar.top }}
-      // 点浮条上的按钮不让书页上的选区没了。
-      onPointerDown={(event) => event.preventDefault()}
-    >
-      <Button
-        className="reader-selection-action"
-        title={IS_MAC ? "复制（⌘C）" : "复制（Ctrl+C）"}
-        onClick={() => {
-          void copyPicked(bar).then((ok) => setCopied(ok));
-        }}
-      >
-        {copied ? <DoneIcon {...ITEM_ICON} aria-hidden /> : <CopyIcon {...ITEM_ICON} aria-hidden />}
-        <span>{copied ? "已复制" : "复制"}</span>
-      </Button>
-      {bar.actions.map((action) => {
-        const Icon = action.icon ?? AskIcon;
-        return (
-          <Button
-            key={action.key}
-            className="reader-selection-action"
-            title={action.disabled || (action.hint ? `${action.label}（${action.hint}）` : action.label)}
-            disabled={Boolean(action.disabled)}
-            onClick={() => {
-              onDone();
-              action.onSelect();
-            }}
-          >
-            <Icon {...ITEM_ICON} aria-hidden />
-            <span>{action.inSelectionBar}</span>
-          </Button>
-        );
-      })}
-    </div>
   );
 }

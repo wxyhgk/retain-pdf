@@ -34,7 +34,7 @@ frontend/packages/reader/styles/
 ├── assistant-dock.css / panel-shell.css / finder.css / live-translation.css
 ├── float-markdown.css / hud.css / markdown.css / markdown-blocks.css
 ├── doc-theme.css           # 深色文档（书页黑底白字：画布反色滤镜 + 叠层深色纸墨）
-├── ask.css                 # 阅读页提问（src/ask/）：浮动问答窗、书页上的「?」
+├── ask.css                 # 阅读页提问（src/ask/）：右边那一栏；写在页边的在 margin.css
 ├── quiz.css                # 考考我和复习（src/quiz/）：题卡、页边小圆点、批注面板最上面的复习
 ├── zoom.css                # 放大查看一块（ReaderZoomViewer）：盖在书上的大框、高分辨率重画的那一块
 └── dialog-shell.css

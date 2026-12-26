@@ -287,7 +287,7 @@ function StarterButtons({ send, starters }: { send: (text: string) => void; star
  * 点一下带这处直接问，问完出处清掉、这排跟着没了。对话一直延续（主对话），空白时的常问只在第一次看得到，所以挪到这里。
  */
 export function PendingStarters(): ReactElement | null {
-  const { pending } = useContext(AskConversationContext);
+  const { pending, starters: hosts } = useContext(AskConversationContext);
   const send = useContext(AskSendContext);
   const empty = useAuiState((state) => !state.composer.text.trim());
   const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
@@ -298,6 +298,7 @@ export function PendingStarters(): ReactElement | null {
   return (
     <div className="ask-starters ask-pending-starters" role="group" aria-label="常问">
       <StarterButtons send={send} starters={startersFor(pending, hasImage)} />
+      {hosts?.map(({ key, label, title, run }) => <Button key={key} className="ask-starter" title={title} onClick={run}>{label}</Button>)}
     </div>
   );
 }

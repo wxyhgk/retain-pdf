@@ -11,7 +11,7 @@ import { toInitialMessages, toStoredMessages } from "../../../packages/ask/src/a
 import { splitMath } from "../../../packages/ask/src/window/AskQuote.tsx";
 import { shortAgentName } from "../../../packages/ask/src/window/AskHeader.tsx";
 import { QUOTE_LIMIT, answerSelectionText, rangeText, splitQuote, withQuote } from "../../../packages/ask/src/window/answer-quote.tsx";
-import { fitRect, pickAgent } from "../../../packages/ask/src/window/window-memory.ts";
+import { pickAgent } from "../../../packages/ask/src/window/window-memory.ts";
 
 const pages = (segments) => segments.filter((segment) => segment.type === "page").map((segment) => segment.page);
 
@@ -132,17 +132,15 @@ test("太宽的公式、表格（11-27）：宽得不多缩到放得下，再宽
   assert.match(window, /\{wideBlocks && mode !== "full" \? \(/, "放大了就不用再提示");
 });
 
-test("窗口记忆（11-27）：默认 agent 是上次用的（还能用才算）；记的浮动位置挪回屏幕里", () => {
+test("窗口记忆（11-27）：默认 agent 是上次用的（还能用才算）", () => {
   const agents = [{ id: "a", available: true }, { id: "pi", available: true }, { id: "codex", available: false }];
   assert.equal(pickAgent(agents, "pi"), "pi", "上次用的");
   assert.equal(pickAgent(agents, "codex"), "a", "上次用的没装了：第一个能用的");
   assert.equal(pickAgent(agents, undefined), "a");
   assert.equal(pickAgent([], "pi"), "");
-  assert.deepEqual(fitRect({ x: 1800, y: 900, width: 500, height: 640 }, { width: 1200, height: 800 }), { x: 700, y: 160, width: 500, height: 640 }, "换了小屏：挪回来");
-  assert.deepEqual(fitRect({ x: 10, y: 10, width: 2000, height: 100 }, { width: 1200, height: 800 }), { x: 10, y: 10, width: 1184, height: 280 }, "太宽缩回、太矮撑到最小");
 });
 
-test("真把窗口画出来：常问一点就问；回答里的页码点了交给宿主跳页；引用的公式画出来；贴右边 / 放大切换；Esc 关", async () => {
+test("真把窗口画出来：常问一点就问；回答里的页码点了交给宿主跳页；引用的公式画出来；放大、还原；写在页边、收起来、展开到右边对话都不断；Esc 关", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
   const keys = ["window", "document", "navigator", "HTMLElement", "HTMLButtonElement", "HTMLTextAreaElement", "Element", "Node", "Event", "MouseEvent", "KeyboardEvent", "MutationObserver", "NodeFilter", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "addEventListener", "removeEventListener", "dispatchEvent", "innerWidth", "innerHeight", "localStorage"];
   const previous = Object.fromEntries(keys.map((key) => [key, globalThis[key]]));
@@ -196,13 +194,15 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
     localStorage.setItem("retainpdf.ask.window.v1", JSON.stringify({ agentId: "gone" }));
     const CONTEXT = { page: 56, label: "第 56 页 · 2.1", quote: { source: "where $ M_{A} $ is the mass", translated: "其中质量" }, preamble: "我在读一本书，第 56 页。", meta: { retainpdf: { selection: { page: 56 } } } };
     // 宿主：下一问的出处发出去就清掉。
-    let setTaken = () => {};
+    let setMargin = () => {};
     function Host() {
       const [context, setContext] = React.useState(CONTEXT);
-      const [dockTaken, setDockTaken] = React.useState(false);
-      setTaken = setDockTaken;
+      const [margin, putMargin] = React.useState(null);
+      setMargin = putMargin;
       return React.createElement(AskWindow, {
-        dockTaken,
+        margin,
+        onProgress: (next) => progress.push(next),
+        starters: [{ key: "quiz", label: "考考我", run: () => { quizzed += 1; } }],
         port,
         context,
         onContextUsed: () => setContext(null),
@@ -220,6 +220,8 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
       });
     }
     let newConversations = 0;
+    let quizzed = 0;
+    const progress = [];
     root.render(React.createElement(Host));
     // 11-29：输入框那一行 ACP 按钮写现在的 agent（和模型按钮分开），标题栏不再选 agent。
     await until(() => document.querySelector(".ask-starter") && /ACP agent：RetainPDF 自带模型/.test(document.querySelector(".ask-config-trigger[data-kind='agent']")?.getAttribute("title") || ""), "常问按钮和 ACP 按钮");
@@ -230,7 +232,7 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
     assert.equal(newChat().disabled, true, "还没聊，灰着");
     assert.equal(document.querySelector(".ask-head .ask-new-conversation"), null, "标题栏没有");
     const panel = document.querySelector(".ask-panel");
-    assert.equal(panel.getAttribute("data-mode"), "float");
+    assert.equal(panel.getAttribute("data-mode"), "dock", "一打开就是右边的一栏，没有浮窗");
     assert.equal(document.querySelector(".ask-pending-label")?.textContent, "第 56 页 · 2.1", "输入框上面是下一问带的出处");
     assert.equal(document.querySelector(".ask-quote"), null, "引的那段收着");
     document.querySelector(".ask-pending-label").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
@@ -303,31 +305,51 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
     await until(() => newConversations === 1, "点了直接交给宿主开新的，不先问");
 
     const button = (label) => [...document.querySelectorAll(".ask-head button")].find((element) => element.getAttribute("aria-label") === label);
-    button("贴到右边").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
-    await settle();
-    assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "dock");
+    assert.equal(button("贴到右边"), undefined, "没有浮窗，也就没有「贴到右边」");
     assert.equal(layouts.at(-1).mode, "dock", "摆法交给宿主（书页让出右边）");
-    assert.equal(JSON.parse(localStorage.getItem("retainpdf.ask.window.v1")).mode, "dock", "贴右边记在本机");
     button("放大").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     await settle();
     assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "full");
-    assert.equal(JSON.parse(localStorage.getItem("retainpdf.ask.window.v1")).mode, "dock", "放大不记");
     button("还原").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     await settle();
-    assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "dock", "还原回到放大前的贴右边");
-    // 宿主右边停了别的（阅读页开了 Markdown 面板）：贴右边的窗口变回浮动，记住的摆法不改。
-    setTaken(true);
-    await settle();
-    assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "float", "右边让给宿主的面板");
-    assert.equal(layouts.at(-1).mode, "float", "宿主知道不用再让");
-    assert.equal(JSON.parse(localStorage.getItem("retainpdf.ask.window.v1")).mode, "dock", "下次打开照旧贴右边");
-    // 面板还开着时自己又点贴右边：留在右边（宿主那头按「后来的留下」关面板），不被 dockTaken 弹回去。
-    button("贴到右边").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
-    await settle();
-    assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "dock", "后来的留下");
-    setTaken(false);
-    await settle();
-    assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "dock", "面板关了，照旧贴右边");
+    assert.equal(document.querySelector(".ask-panel").getAttribute("data-mode"), "dock", "还原回到右边那一栏");
+
+    // 写在页边（2026-12-26）：同一个对话画到宿主给的元素里，只画从这一处问起的；前面的不画。
+    const click = (element) => element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    const note = document.createElement("div");
+    document.body.appendChild(note);
+    let expanded = 0;
+    const place = (host, serial = 1) => setMargin({ host, serial, onExpand: () => { expanded += 1; } });
+    place(note);
+    await until(() => note.querySelector(".ask-margin-input"), "页边的输入框");
+    assert.equal(document.querySelector(".ask-panel"), null, "右边那一栏收了");
+    assert.equal(note.querySelectorAll(".ask-margin-question, .ask-margin-answer").length, 0, "以前问过的不画在这一处");
+    click([...note.querySelectorAll(".ask-margin-word")].find((element) => element.textContent === "考考我"));
+    assert.equal(quizzed, 1, "宿主给的常问");
+    const line = note.querySelector(".ask-margin-input");
+    Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, "value").set.call(line, "这一处呢？");
+    line.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    await until(() => progress.at(-1)?.draft === "这一处呢？", "写了一半的交给宿主知道");
+    click(note.querySelector(".ask-margin-send"));
+    await until(() => note.querySelector(".ask-margin-answer .aui-md-p"), "回答写在问的下面");
+    assert.equal(note.querySelector(".ask-margin-question").textContent, "这一处呢？");
+    assert.equal(prompts.length, 4);
+    await until(() => progress.at(-1)?.question === "这一处呢？" && !progress.at(-1).running, "问的哪句、答完没有交给宿主");
+    // 收起来（没地方画）：会话照旧开着，Esc 不关。
+    place(null);
+    await until(() => !note.querySelector(".ask-margin"), "收起来就不画");
+    window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(closed, 0, "收起来时 Esc 不归它管");
+    place(note);
+    await until(() => note.querySelector(".ask-margin-question"), "再点开，刚才那一问还在");
+    // 换一处：从下一问起。
+    place(note, 2);
+    await until(() => note.querySelector(".ask-margin") && !note.querySelector(".ask-margin-question"), "另起一处");
+    click([...note.querySelectorAll(".ask-margin-word")].find((element) => element.textContent === "展开到右边"));
+    assert.equal(expanded, 1);
+    setMargin(null);
+    await until(() => document.querySelector(".ask-panel .aui-md-p"), "画回右边，整段对话都在");
+    assert.equal([...document.querySelectorAll('.ask-panel [data-role="assistant"]')].length, 4);
 
     // 开着弹层时 Esc 只关弹层，不关窗。
     const popper = document.createElement("div");
@@ -346,14 +368,10 @@ test("真把窗口画出来：常问一点就问；回答里的页码点了交�
   }
 });
 
-test("贴右边是页面的一栏（2026-11-27；11-28 画进宿主的停靠栏）：上下让出宿主的栏（默认上 60、下 0）、压在顶栏下面、没有投影和发光、× 不贴边", async () => {
-  const { DEFAULT_DOCK_INSETS } = await import("../../../packages/ask/src/window/use-window-layout.ts");
-  assert.deepEqual(DEFAULT_DOCK_INSETS, { top: 60, bottom: 0 });
-  const layout = readFileSync(new URL("../../../packages/ask/src/window/use-window-layout.ts", import.meta.url), "utf8");
-  // 贴右边上下让出宿主的栏：不给时上 60、下 0；阅读页（三行壳层）给顶栏、底栏的高，见 reader-shell-layout.test.mjs。
-  assert.match(layout, /return \{ x: vw - width, y: insets\.top, width, height: vh - insets\.top - insets\.bottom \};/);
+test("贴右边是页面的一栏（2026-11-27；11-28 画进宿主的停靠栏；12-26 起没有浮窗）：压在顶栏下面、没有投影和发光、× 不贴边", async () => {
   const win = readFileSync(new URL("../../../packages/ask/src/window/AskWindow.tsx", import.meta.url), "utf8");
   assert.match(win, /className=\{`ask-window ask-window--\$\{mode\}`\}/);
+  assert.doesNotMatch(win, /react-rnd|"float"/);
   // 2026-11-27 起 ask.css 按组件拆开：窗口外框（层级、贴右边、思考染边）在 ask/window.css。
   const css = readFileSync(new URL("../../../packages/ask/styles/ask/window.css", import.meta.url), "utf8");
   // 层级由宿主定：提问窗写 var(--ask-z-dock)，阅读页设成顶栏（--z-chrome，35）减一。
@@ -373,7 +391,7 @@ test("贴右边是页面的一栏（2026-11-27；11-28 画进宿主的停靠栏�
   assert.doesNotMatch(css, /\.ask-watermark/, "聊天区正中的彩色水印去掉了");
   assert.doesNotMatch(win, /ask-watermark/);
   // 宿主给了停靠栏（dockHost）时画进去，铺满那一格、层级照贴右边。
-  assert.match(win, /if \(hosted && dockHost\) \{\s*return createPortal\(<HostedDock/);
+  assert.match(win, /if \(hosted && dockHost\) return createPortal\(<HostedDock/);
   assert.match(block(".ask-window.ask-window--hosted"), /z-index:\s*var\(--ask-z-dock,/);
   // 标题行的高矮、左右边距三种摆法一样，和阅读页别的面板对齐（2026-12-25），贴右边时不再单独写。
   assert.doesNotMatch(css, /\.ask-panel\[data-mode="dock"\] \.ask-head\s*\{[^}]*padding/);

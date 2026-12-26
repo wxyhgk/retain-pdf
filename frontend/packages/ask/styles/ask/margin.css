@@ -1,0 +1,136 @@
+/* 写在页边的提问（src/window/margin-thread.tsx，2026-12-26）：没有框、没有底，和旁注一个样子。
+ * 问的那句加粗，回答是印书的宋体（--ask-print，宿主给），底下一条线是输入框。 */
+.ask-margin {
+  color: var(--ink);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.ask-margin-thread {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ask-margin-thread > * { min-width: 0; }
+
+.ask-margin-question {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.ask-margin-question p { margin: 0; }
+
+.ask-margin-answer {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--ask-print, inherit);
+  overflow-wrap: anywhere;
+}
+
+.ask-margin-answer > * { min-width: 0; }
+
+/* 自己带上下边距的段落，头尾不再多空一截。 */
+.ask-margin-answer > div > :first-child { margin-top: 0; }
+.ask-margin-answer > div > :last-child { margin-bottom: 0; }
+
+.ask-margin-quiet {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+/* 输入框：只有底下一条线，写着字、光标在里面时线深一点。 */
+.ask-margin-composer {
+  display: grid;
+  gap: 6px;
+  font-family: var(--font-sans);
+}
+
+.ask-margin-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  transition: border-color var(--ui-motion-fast, 120ms) ease;
+}
+
+.ask-margin-line:focus-within { border-color: var(--ink); }
+
+.ask-margin-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  padding: 2px 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+}
+
+.ask-margin-input::placeholder { color: color-mix(in srgb, var(--ink) 42%, transparent); }
+
+.ask-margin-send {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.ask-margin-send:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* 一排小字按钮：常问、「展开到右边」。 */
+.ask-margin-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+
+.ask-margin-word {
+  position: relative;
+  justify-self: start;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 400;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.ask-margin-word::after {
+  position: absolute;
+  inset: -4px -6px;
+  content: "";
+}
+
+.ask-margin-word:hover,
+.ask-margin-word:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .ask-margin-input { font-size: var(--ui-text-lg, 16px); }
+  .ask-margin-send { width: 32px; height: 32px; }
+  .ask-margin-word { height: 32px; font-size: var(--ui-text-md, 13px); }
+}

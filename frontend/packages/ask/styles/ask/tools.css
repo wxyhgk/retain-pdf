@@ -124,6 +124,9 @@
   font-size: var(--ui-text-sm, 12px);
 }
 
+/* 写在页边时没有框，也不缩进。 */
+.ask-margin .ask-waiting { padding: 0; font-family: var(--font-sans); }
+
 .ask-waiting-step {
   animation: ask-waiting-step 260ms cubic-bezier(0.2, 0, 0, 1);
 }

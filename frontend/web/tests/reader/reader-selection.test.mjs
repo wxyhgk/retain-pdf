@@ -119,7 +119,7 @@ test("选字的那一层接在书页区里：复制换成收拾过的字、松�
   assert.match(layer, /snapSelectionToFormulas\(selection\)/, "松手不撑公式");
   assert.match(layer, /root\.dataset\.selectPane = pane/, "按下不锁栏");
   assert.match(layer, /filter\(\(item\) => item\.inSelectionBar\)/, "浮条没接扩展的「提问」");
-  assert.match(layer, /<span>\{copied \? "已复制" : "复制"\}<\/span>/);
+  assert.match(read("src/components/react-pdf/ReaderSelectionBar.tsx"), /<span>\{copied \? "已复制" : "复制"\}<\/span>/);
   // 「收藏」2026-12-24 并进高亮（以前收的在批注面板里），浮条还是四样。
   assert.doesNotMatch(layer, /已收藏|useReaderFavorites/);
   const app = read("src/ReaderAppReactPdf.tsx");
