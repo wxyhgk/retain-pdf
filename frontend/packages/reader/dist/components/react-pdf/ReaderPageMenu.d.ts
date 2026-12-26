@@ -13,9 +13,11 @@ export declare function pageMenuFromContextMenu(event: {
     clientX: number;
     clientY: number;
 }): ReaderPageMenuState;
-export declare function ReaderPageMenu({ menu, onClose, actions, sections, }: {
+export declare function ReaderPageMenu({ menu, onClose, blockActions, actions, sections, }: {
     menu: ReaderPageMenuState;
     onClose: () => void;
+    /** 鼠标底下这一段的（block-menu-items.ts），单独一行排在最上面。 */
+    blockActions?: readonly ReaderMenuItem[];
     actions: readonly ReaderMenuItem[];
     sections: readonly ReaderMenuSection[];
 }): ReactElement | null;

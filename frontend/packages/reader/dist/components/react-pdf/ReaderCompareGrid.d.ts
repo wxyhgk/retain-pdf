@@ -41,6 +41,8 @@ export type ReaderCompareGridProps = {
     fixedPanelWidth?: number;
     /** 钉在两边的目录、旁注一共占多宽：单栏时书页按没钉住时的宽度算，钉上去书页不变小。 */
     keptWidth?: number;
+    /** 没自己调过缩放时这会儿该多大（app/use-page-frame）：变了停在原来那一页。 */
+    fit?: number | null;
     liveTranslation?: LiveTranslationState;
     /** 源栏右上角动作（如「译文」叠加开关）；挂在 pane="source" 容器内。 */
     sourcePaneAction?: ReactNode;

@@ -1,4 +1,5 @@
 import { type RefObject } from "react";
+import { type ReaderZoomFrame } from "./use-reader-zoom.js";
 import { type ReaderSpread } from "../shared/state/reader-spread.js";
 import type { PageRowHeights } from "../pdf/usePageRowSync.js";
 import type { ReaderMode, ReaderSessionState } from "./use-reader-session.js";
@@ -30,7 +31,13 @@ export type ReaderReactController = {
     sourceOnly: boolean;
     mode: ReaderMode;
     userZoom: number;
+    /** 没自己调过时的默认大小；调过是 null。 */
+    autoZoom: number | null;
     onZoomChange: (zoom: number) => void;
+    /** 回到默认大小（不再记着自己调过的）。 */
+    resetZoom: () => void;
+    /** 外壳量好以后告诉这里：是不是两页并排、默认多大（comfortZoom）。 */
+    setZoomFrame: (frame: ReaderZoomFrame) => void;
     /** 双页：用户选的、眼前真的按哪种排（对照、窄了是 off）、开关。 */
     spread: ReaderSpread;
     layoutSpread: ReaderSpread;

@@ -1,6 +1,6 @@
 export declare const READER_ZOOM_MIN = 0.25;
 export declare const READER_ZOOM_MAX = 1;
-/** 默认 50%：半屏宽，对照两侧刚好铺满 */
+/** 对照、双页默认 50%：半屏宽，两侧刚好铺满；只看一栏见 comfortZoom。 */
 export declare const READER_ZOOM_DEFAULT = 0.5;
 /** 页宽 = 目标宽 − 这个数（fitContentWidth）；滚轮缩放预览要反推回去。 */
 export declare const READER_PANE_FIT_INSET: number;
@@ -16,7 +16,20 @@ export declare const READER_NARROW_VIEWPORT_PX = 720;
 /** 当前视口宽度；拿不到（SSR / 测试无 window）时按宽屏处理。 */
 export declare function readerViewportWidth(): number;
 export declare function isNarrowReaderViewport(viewportWidth: number): boolean;
-/** 模式默认缩放。不传 viewportWidth 时就是旧的 50%。 */
+/** 只看一栏时默认多大（2026-12-26 用户同意的「大字」）：一般的书页排到这么宽，正文约 18px（以前半屏宽约 13px）。
+ * 页边要给旁注留一条，不够就收，最小到约 16px；再窄旁注收成号码，字不再往小里收。 */
+export declare const READER_COMFORT_PAGE_PX = 964;
+export declare const READER_COMFORT_PAGE_MIN_PX = 857;
+/**
+ * 只看一栏的默认缩放。`basis` 是缩放按多宽算（resolveReaderPageWidthBasis），`stage` 是右边没停面板时书页区多宽，
+ * `room` 是书页真能用的宽度（停着面板就窄一些）：开关面板书页尽量不变大小，放不下才收。大屏上不比半屏小。
+ */
+export declare function comfortZoom({ basis, stage, room }: {
+    basis: number;
+    stage: number;
+    room?: number;
+}): number;
+/** 还没量到书页区时先用的默认：对照 50%，单栏按视口估一个（窄屏铺满）。不传 viewportWidth 就是 50%。 */
 export declare function defaultZoomForMode(mode?: ReaderZoomMode | string, viewportWidth?: number): number;
 /** 内部 zoom 即「占 shell 全宽的比例」0.25–1 */
 export declare function clampReaderZoom(value: number): number;

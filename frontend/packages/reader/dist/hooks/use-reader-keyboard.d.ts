@@ -6,6 +6,7 @@ export type ReaderKeyboardApi = {
     setMode: (mode: ReaderMode) => void;
     userZoom: number;
     onZoomChange: (zoom: number) => void;
+    resetZoom: () => void;
     currentPage: number;
     numPages: number;
     goToPage: (page: number) => void;

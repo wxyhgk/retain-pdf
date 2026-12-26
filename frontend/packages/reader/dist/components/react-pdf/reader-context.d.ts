@@ -22,6 +22,8 @@ export type ReaderContextValue = {
     /** 眼前按几页一行排：off 单页；cover / pairs 双页（只在原文、译文里，见 shared/state/reader-spread）。 */
     spread?: ReaderSpread;
     onZoomChange: (zoom: number) => void;
+    /** 回到默认大小。 */
+    resetZoom?: () => void;
     rowHeights: PageRowHeights;
     mountSource: boolean;
     mountTranslated: boolean;

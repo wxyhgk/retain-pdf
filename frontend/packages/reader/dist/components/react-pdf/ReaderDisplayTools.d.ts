@@ -26,7 +26,7 @@ export declare function ReaderDisplayToggles({ close, ...props }: {
     close?: () => void;
 }): ReactElement | null;
 export declare function ReaderZoomKeys({ mode, ...props }: {
-    /** 点百分比时重置到该模式默认缩放 */
+    /** 点百分比回到默认大小：对照的说法不一样 */
     mode?: ReaderZoomMode | string;
     userZoom?: number;
     onZoomChange?: (zoom: number) => void;
