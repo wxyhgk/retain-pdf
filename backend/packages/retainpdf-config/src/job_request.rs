@@ -95,11 +95,14 @@ pub fn ocr_section(settings: &Settings, options: &TranslateOptions) -> Result<Ma
         ocr.insert("page_ranges".into(), json!(format_pages(&options.pages)));
     }
     if let Some(known) = ocr_provider(provider) {
-        // 配置里只有一个 OCR token（当前服务商的）；换了服务商又没配那家的 token 就让后端报缺什么。
-        let token = settings.ocr_token.as_deref().map(str::trim).filter(|token| !token.is_empty());
-        let same_provider = provider == settings.ocr_provider;
-        match (token, same_provider) {
-            (Some(token), true) => match known.id.as_str() {
+        // 当前这家用生效的 token（环境变量优先）；`--ocr` 临时换一家时用 credentials.toml 里那家自己的。
+        let token = if provider == settings.ocr_provider {
+            settings.ocr_token.as_deref()
+        } else {
+            settings.ocr_tokens.get(provider).map(String::as_str)
+        };
+        match token.map(str::trim).filter(|token| !token.is_empty()) {
+            Some(token) => match known.id.as_str() {
                 // GLM-OCR 没有专用字段，内联 key 放 options.credential；不给时后端借智谱翻译的 key。
                 "glm_ocr" => {
                     ocr.insert("options".into(), json!({ "credential": token }));
@@ -108,11 +111,8 @@ pub fn ocr_section(settings: &Settings, options: &TranslateOptions) -> Result<Ma
                     ocr.insert(format!("{id}_token"), json!(token));
                 }
             },
-            _ if known.id == "glm_ocr" => {}
-            _ => bail!(
-                "OCR 服务商 {provider} 要 token：retainpdf config set ocr.provider {provider} 后用 retainpdf setup 填，\
-                 或 retainpdf config set ocr.{provider}_token <token>"
-            ),
+            None if known.id == "glm_ocr" => {}
+            None => bail!("OCR 服务商 {provider} 要 token：retainpdf config set ocr.{} <token>", known.token_key),
         }
         if known.id == "paddle" {
             ocr.insert("paddle_api_url".into(), json!("https://paddleocr.aistudio-app.com"));
@@ -241,6 +241,29 @@ mod tests {
         let options = TranslateOptions { engine: Some("fast".into()), ..Default::default() };
         let settings = settings_with(&[("providers.deepseek.api_key", "sk-1"), ("ocr.provider", "paddle"), ("ocr.paddle_token", "t")]);
         assert!(translate_request(&settings, &options).is_err());
+    }
+
+    /// `--ocr` 临时换一家：用那家自己的 token，不拿当前这家的去顶。
+    #[test]
+    fn another_ocr_provider_uses_its_own_token() {
+        let lines = [
+            ("providers.deepseek.api_key", "sk-1"),
+            ("ocr.provider", "mineru"),
+            ("ocr.mineru_token", "m-1"),
+            ("ocr.paddle_token", "p-1"),
+        ];
+        let with_ocr = |id: &str| TranslateOptions { ocr_provider: Some(id.into()), ..Default::default() };
+        let request = translate_request(&settings_with(&lines), &with_ocr("paddle")).unwrap();
+        assert_eq!(request["ocr"]["provider"], "paddle");
+        assert_eq!(request["ocr"]["paddle_token"], "p-1");
+        assert!(request["ocr"].get("mineru_token").is_none(), "{request}");
+
+        let settings = settings_with(&lines[..3]);
+        let error = translate_request(&settings, &with_ocr("paddle")).unwrap_err().to_string();
+        assert!(error.contains("ocr.paddle_token") && !error.contains("m-1"), "{error}");
+        // GLM-OCR 没配自己的 key 也能交（后端借智谱翻译的）。
+        let request = translate_request(&settings, &with_ocr("glm_ocr")).unwrap();
+        assert!(request["ocr"].get("options").is_none(), "{request}");
     }
 
     #[test]
