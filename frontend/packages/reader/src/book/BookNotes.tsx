@@ -114,7 +114,7 @@ function Writing({ stage, anchor, onFrame, note, notes, history, shown }: Place 
         let { id } = await state.create(anchor, body);
         history.push({ undo: () => state.drop(id), redo: async () => { ({ id } = await state.create(anchor, body)); } });
       } else if (note && !body) await state.remove(note.id);
-      else if (note && body !== note.body) await state.updateBody(note.id, body);
+      else if (note && body !== note.body) await state.updateBody(note, body);
       // 已经换成别的便签了，就不能把那张关掉。
       if (!gone.current) state.close();
     } catch {

@@ -4,7 +4,7 @@ import { generateQuestions as Me, BLANK as $e, selfJudged as ee, hasReference as
 import { DoneIcon as ze, SMALL_ICON as J, CloseIcon as Ne, DeleteIcon as Be, ITEM_ICON as ke, LoadingIcon as Pe } from "@retainpdf/icons";
 import { Textarea as _e, Button as N, Input as Ke } from "@retainpdf/ui";
 import { a as Fe, A as We } from "./ask-once-DnzRL3ZZ.js";
-import { Q as x, u as Je, d as Ue, f as ve, r as Xe, g as Ge, p as Ve } from "./ReaderApp-CLX63wiB.js";
+import { Q as x, u as Je, d as Ue, f as ve, r as Xe, g as Ge, p as Ve } from "./ReaderApp-iDTwKKdd.js";
 import { c as we, b as Ye } from "./markdown-math-B8jhIfTG.js";
 async function Ze(n, a) {
   if (await we(n, a) !== null) return "";
@@ -254,4 +254,4 @@ function fn({ session: n, book: a, port: s, source: f, onClose: h }) {
 export {
   fn as default
 };
-//# sourceMappingURL=QuizCard-DSZpW1MV.js.map
+//# sourceMappingURL=QuizCard-DVR1R56w.js.map

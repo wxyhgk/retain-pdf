@@ -9,7 +9,7 @@
 ## 怎么用
 
 ```tsx
-import { NoteEditor, NoteView, preloadNoteEditor } from "@retainpdf/notes";
+import { mergeNotes, NoteDiff, NoteEditor, NoteView, preloadNoteEditor } from "@retainpdf/notes";
 import "@retainpdf/notes/styles/notes.css";
 
 <NoteView markdown={body} katexStylesheetUrl={url} onCite={(ref) => goTo(ref)} />
@@ -20,6 +20,10 @@ import "@retainpdf/notes/styles/notes.css";
   load="focus"                  // 点进来才换成编辑器；默认一出来就换
   onChange={setText} onSubmit={save} onEscape={save} onBlur={save}
 />
+
+<NoteDiff old={before} now={body} />   // 那时和现在差在哪：划掉的是现在才有的，灰底的是现在没有了的
+
+const { body, mix } = await mergeNotes(base, mine, theirs);   // 两边都改了，合成一份；mix："joined" | "both" | null
 ```
 
 两块代码都按需下载（`src/react/chunks.ts`）：显示约 150 KB、编辑器约 300 KB（gzip，两者有一半是共用的）。编辑器没下好或没下成时是一个
@@ -32,7 +36,7 @@ import "@retainpdf/notes/styles/notes.css";
 |---|---|
 | `src/react/` | 两个组件、按需加载 |
 | `src/editor/` | 把下面这些装成一个编辑器（`create-note-editor.ts`） |
-| `src/view/` | 不经编辑器，Markdown 直接画成 DOM |
+| `src/view/` | 不经编辑器，Markdown 直接画成 DOM；`compare.ts` 画两份差在哪 |
 | `src/markdown/` | 写法（提示块、出处角标、CJK 强调……）；拆块、合并：没改的块原样写回 |
 | `src/math/` | KaTeX、`\tag` 编号和引用、长公式折行或缩小 |
 | `src/kit/` | 编辑器里的行为：公式原处改、块选中和移动、边打边变、粘贴 |

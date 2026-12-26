@@ -4,6 +4,9 @@ import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIcon
 import { Button } from "@retainpdf/ui";
 
 import { NOTE_CLICKABLE, NoteBody } from "../ask/notes/note-text.js";
+import { NoteMixed, NoteVersions, NoteVersionsButton } from "../ask/notes/NoteVersions.js";
+import { useNoteVersions } from "../ask/notes/use-note-versions.js";
+import type { NoteHistory } from "../ask/notes/use-reader-notes.js";
 import { copyText } from "./copy-text.js";
 import { annotatedAt, annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";
@@ -47,9 +50,11 @@ export type AnnotationItemProps = {
   onRemove: (entry: ReaderAnnotation) => void;
   onJump: (entry: ReaderAnnotation) => void;
   bridge: ReaderAnnotationsState["bridge"];
+  /** 旧正文、和别处合过没有。 */
+  history: NoteHistory;
 };
 
-export const AnnotationItem = memo(function AnnotationItem({ entry, where, number, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps): ReactElement {
+export const AnnotationItem = memo(function AnnotationItem({ entry, where, number, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge, history }: AnnotationItemProps): ReactElement {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -60,11 +65,13 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, numbe
   const writable = canWrite && notesReady && !entry.favorite;
   // 没存成的那条一直开着，字和原因都在。
   const writing = editing || Boolean(saver.failures[entry.key]);
+  const versions = useNoteVersions(entry.note ?? null, history, { writing });
+  const onCite = (ref: string) => bridge.current.openCitation?.(ref);
   const clicked = useRef<{ x: number; y: number } | null>(null);
   const edit = () => { if (writable) setEditing(entry.key); };
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   return (
-    <li className="reader-annotation" data-kind={entry.kind} data-annotation={entry.key} data-active={active ? "true" : undefined}>
+    <li className="reader-annotation" data-kind={entry.kind} data-annotation={entry.key} data-active={active ? "true" : undefined} {...versions?.warm}>
       {number ? <span className="reader-annotation-number" aria-hidden>{number}</span> : null}
       {entry.quote ? (
         <Button className="reader-annotation-quote" data-reader-peek="" title="跳到书页上这一处" onClick={() => onJump(entry)}>
@@ -73,6 +80,8 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, numbe
       ) : null}
       {writing ? (
         <AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={editing} at={clicked.current} onDone={(key) => { clicked.current = null; setEditing((current) => (current === key ? null : current)); }} />
+      ) : versions?.open && entry.note ? (
+        <NoteVersions note={entry.note} versions={versions} canWrite={writable} onCite={onCite} />
       ) : entry.body ? (
         <div
           className="reader-annotation-body"
@@ -83,9 +92,10 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, numbe
             edit();
           }}
         >
-          <LazyNoteBody body={entry.body} onCite={(ref) => bridge.current.openCitation?.(ref)} />
+          <LazyNoteBody body={entry.body} onCite={onCite} />
         </div>
       ) : null}
+      {entry.note && !writing ? <NoteMixed mix={history.mixed[entry.note.id]} versions={versions} /> : null}
       {writing ? null : (
         <div className="reader-annotation-foot">
           {entry.important ? <span className="reader-annotation-important"><ImportantOnIcon {...SMALL_ICON} aria-hidden />重点</span> : null}
@@ -103,6 +113,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, numbe
                 {entry.important ? <ImportantOnIcon {...ITEM_ICON} aria-hidden /> : <ImportantIcon {...ITEM_ICON} aria-hidden />}
               </Button>
             )}
+            {versions ? <NoteVersionsButton versions={versions} /> : null}
             <Button className="reader-note-icon" aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copyText(annotationText(entry)).then(setCopied)}><CopyIcon {...ITEM_ICON} aria-hidden /></Button>
             <Button className="reader-note-icon" aria-label="删除" title="删除" onClick={() => onRemove(entry)}><DeleteIcon {...ITEM_ICON} aria-hidden /></Button>
           </span>

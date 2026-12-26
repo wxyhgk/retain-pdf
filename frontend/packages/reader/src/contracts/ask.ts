@@ -189,13 +189,26 @@ export type ReaderNote = {
   source?: { conversationId: string; messageId: string } | null;
   createdAt: string;
   updatedAt: string;
+  /** 正文是哪一版（只比一样不一样）；旧后端没有。 */
+  revision?: string;
 };
+
+/** 被换下来的一份正文。replacedAt 是换下来的时候，不是写的时候。 */
+export type ReaderNoteVersion = { id: string; replacedAt: string; chars: number; preview: string };
+
+/** current 是现在的样子。 */
+export type ReaderNoteChangedError = Error & { current: ReaderNote };
 
 /** 笔记存库（后端接口到了以前，网页只有演示模式给）。 */
 export type ReaderNotesPort = {
   list: (documentId: string) => Promise<ReaderNote[]>;
   create: (input: { documentId: string; anchor: ReaderNoteAnchor; body: string; source?: ReaderNote["source"]; important?: boolean }) => Promise<ReaderNote>;
-  update: (documentId: string, noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor; important?: boolean }) => Promise<ReaderNote>;
+  /** 带了 expectedRevision、正文已经被别处改过：什么都不改，抛 ReaderNoteChangedError。 */
+  update: (documentId: string, noteId: string, patch: { body?: string; anchor?: ReaderNoteAnchor; important?: boolean; expectedRevision?: string }) => Promise<ReaderNote>;
   /** 删掉（后端是进回收站）。 */
   remove: (documentId: string, noteId: string) => Promise<void>;
+  /** 留着的旧正文，新的在前；看不了的宿主不给。 */
+  versions?: (documentId: string, noteId: string) => Promise<ReaderNoteVersion[]>;
+  /** 一份旧正文的全文。 */
+  version?: (documentId: string, noteId: string, versionId: string) => Promise<string>;
 };

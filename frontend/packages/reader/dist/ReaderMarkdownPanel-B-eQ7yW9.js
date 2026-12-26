@@ -2,7 +2,7 @@ import { jsx as g, jsxs as K, Fragment as Le } from "react/jsx-runtime";
 import { useRef as B, useState as T, useEffect as te, useMemo as xe } from "react";
 import { SearchIcon as Ue, ITEM_ICON as X, UpIcon as Ie, DownIcon as Re, OutlineIcon as Ne } from "@retainpdf/icons";
 import { R as Se } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { L as pe, M as fe, O as oe, S as ce, T as me, U as Te } from "./ReaderApp-CLX63wiB.js";
+import { T as pe, U as fe, V as oe, W as ce, X as me, Y as Te } from "./ReaderApp-iDTwKKdd.js";
 import { e as we, m as Pe, a as ge } from "./markdown-math-B8jhIfTG.js";
 import { n as Be } from "./markdown-payload-kK3ewW_I.js";
 import { r as Ve, b as qe } from "./reader-blocks-pepSVAxm.js";
@@ -210,32 +210,32 @@ function Qe({
       try {
         const x = await pe.loadMarkdownPayload(n);
         if (t) return;
-        const { content: W, imagesBaseUrl: G } = Be(x);
+        const { content: W, imagesBaseUrl: Y } = Be(x);
         if (!W.trim()) {
           k("该任务暂无 Markdown 产物"), (D = s.current) == null || D.replaceChildren(), (P = s.current) == null || P.classList.add("hidden");
           return;
         }
         const { marked: F } = await fe();
         if (t || !s.current) return;
-        const { text: j, slots: J } = we(W, { bareLatex: !0 }), ne = String(F.parse(j, { async: !1 })), re = Pe(ne, J);
-        oe(s.current, re, G, {
+        const { text: j, slots: G } = we(W, { bareLatex: !0 }), ne = String(F.parse(j, { async: !1 })), re = Pe(ne, G);
+        oe(s.current, re, Y, {
           resolveAssetUrl: ce
-        }), h(se(s.current)), (N = l.current) == null || N.call(l), k(J.length > 0 ? `正文已显示 · 正在渲染 ${J.length} 个公式…` : "");
-        const le = J.length > 0 ? await ge(ne, J) : ne;
+        }), h(se(s.current)), (N = l.current) == null || N.call(l), k(G.length > 0 ? `正文已显示 · 正在渲染 ${G.length} 个公式…` : "");
+        const le = G.length > 0 ? await ge(ne, G) : ne;
         if (t || !s.current) return;
-        const ie = oe(s.current, le, G, {
+        const ie = oe(s.current, le, Y, {
           resolveAssetUrl: ce
         });
         h(se(s.current)), b.current = !0, S(!0), (z = l.current) == null || z.call(l), k("");
         const de = s.current.closest(".reader-notes-panel-body");
         L.current = ke(ie, {
           root: de,
-          protectedBaseUrl: G || s.current.ownerDocument.baseURI,
+          protectedBaseUrl: Y || s.current.ownerDocument.baseURI,
           fetchImage: me,
           signal: i.signal,
-          onObjectUrl: (Y) => A.current.push(Y),
-          onProgress: ({ failed: Y }) => {
-            !t && Y > 0 && k(`正文已加载 · ${Y} 张图片不可用`);
+          onObjectUrl: (J) => A.current.push(J),
+          onProgress: ({ failed: J }) => {
+            !t && J > 0 && k(`正文已加载 · ${J} 张图片不可用`);
           }
         });
       } catch (x) {
@@ -244,12 +244,12 @@ function Qe({
       }
     }
     async function E(q) {
-      var Y;
+      var J;
       const r = s.current;
       if (!r) return;
       const w = 262144, D = 8192, P = `${q.imagesBaseUrl || ""}`, N = r.closest(".reader-notes-panel-body");
-      let z = new TextDecoder(), x = 0, W = `${q.etag || ""}`, G = Number.isFinite(Number(q.totalBytes)) ? Number(q.totalBytes) : null, F = "", j = !1;
-      const J = 4, ne = 4e3;
+      let z = new TextDecoder(), x = 0, W = `${q.etag || ""}`, Y = Number.isFinite(Number(q.totalBytes)) ? Number(q.totalBytes) : null, F = "", j = !1;
+      const G = 4, ne = 4e3;
       let re = 0;
       const le = () => {
         for (const v of f.current) v();
@@ -286,7 +286,7 @@ function Qe({
           }, ae = () => {
             (r.scrollHeight <= N.clientHeight * 2 || N.scrollTop + N.clientHeight >= r.scrollHeight - 800) && Z(!0);
           };
-          M.current = () => Z(!0), N.addEventListener("scroll", ae, { passive: !0 }), re < J && (re += 1, Q = setTimeout(() => Z(!1), ne));
+          M.current = () => Z(!0), N.addEventListener("scroll", ae, { passive: !0 }), re < G && (re += 1, Q = setTimeout(() => Z(!1), ne));
         }));
       };
       try {
@@ -310,9 +310,9 @@ function Qe({
               r.replaceChildren(), le(), z = new TextDecoder(), F = "", x = 0, j = !1, W = v.etag;
               continue;
             }
-            !W && v.etag && (W = v.etag), v.totalBytes != null && (G = v.totalBytes);
+            !W && v.etag && (W = v.etag), v.totalBytes != null && (Y = v.totalBytes);
             const Q = v.rangeEnd != null ? v.rangeEnd + 1 : x + v.bytes.length;
-            j = G != null ? Q >= G : v.bytes.length < w, F += z.decode(v.bytes, { stream: !j }), x = Q;
+            j = Y != null ? Q >= Y : v.bytes.length < w, F += z.decode(v.bytes, { stream: !j }), x = Q;
           } else
             throw new Error(`读取 Markdown 失败，请稍后重试。(${v.status})`);
           let H = ye(F, { minChars: D });
@@ -322,7 +322,7 @@ function Qe({
           }
           j && F.trim() && (await ie(F), F = "");
         }
-        t || ($(), b.current = !0, S(!0), e(), k(""), c.current.trim() && ((Y = l.current) == null || Y.call(l)));
+        t || ($(), b.current = !0, S(!0), e(), k(""), c.current.trim() && ((J = l.current) == null || J.call(l)));
       } catch (v) {
         if (t || i.signal.aborted) return;
         k(v instanceof Error ? v.message : "Markdown 加载失败");
@@ -365,7 +365,7 @@ function je(a, n, o, c) {
         return oe(O, e, "", Ee);
       }
       let $ = await _(Ve(U, y), I);
-      return U.kind === "formula" && U.label && ($ += `<span class="reader-md-formula-label">${Ge(U.label)}</span>`), oe(O, $, "", Ee);
+      return U.kind === "formula" && U.label && ($ += `<span class="reader-md-formula-label">${Ye(U.label)}</span>`), oe(O, $, "", Ee);
     };
     return (async () => {
       try {
@@ -416,15 +416,15 @@ function je(a, n, o, c) {
 function Xe(a) {
   return a.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
-function Ge(a) {
+function Ye(a) {
   return a.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-const Je = [
+const Ge = [
   { value: "translated", label: "译文" },
   { value: "source", label: "原文" },
   { value: "bilingual", label: "双语" }
 ];
-function Ye({
+function Je({
   open: a,
   blocks: n,
   side: o = "right",
@@ -493,7 +493,7 @@ function Ye({
       onClose: s,
       toolbar: /* @__PURE__ */ K(Le, { children: [
         /* @__PURE__ */ K("div", { className: "reader-markdown-nav", "aria-label": "Markdown 导航与搜索", children: [
-          k ? /* @__PURE__ */ g("div", { className: "reader-md-view-switch", role: "tablist", "aria-label": "显示原文还是译文", children: Je.map((e) => /* @__PURE__ */ g(
+          k ? /* @__PURE__ */ g("div", { className: "reader-md-view-switch", role: "tablist", "aria-label": "显示原文还是译文", children: Ge.map((e) => /* @__PURE__ */ g(
             "button",
             {
               type: "button",
@@ -592,7 +592,7 @@ function Ye({
 function lt(a) {
   const n = Te(), o = n == null ? void 0 : n.regions, c = xe(() => o ? qe(o) : null, [o]);
   return c && c.length > 0 ? /* @__PURE__ */ g(
-    Ye,
+    Je,
     {
       open: a.open,
       blocks: c,
@@ -771,4 +771,4 @@ export {
   Fe as isProtectedMarkdownAssetUrl,
   ke as startMarkdownImageLoading
 };
-//# sourceMappingURL=ReaderMarkdownPanel-xGscDIBB.js.map
+//# sourceMappingURL=ReaderMarkdownPanel-B-eQ7yW9.js.map
