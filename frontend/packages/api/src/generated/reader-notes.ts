@@ -6,6 +6,8 @@ import type {
   NoteDeleteResultView,
   NoteListView,
   NoteRecord,
+  NoteVersionListView,
+  NoteVersionRecord,
   PatchNoteInput,
 } from "@retainpdf/contracts/reader-notes";
 import { encodePathParam, request, type RequestOptions } from "../request.js";
@@ -44,4 +46,22 @@ export function deleteReaderNote(
   options?: RequestOptions,
 ): Promise<NoteDeleteResultView> {
   return request<NoteDeleteResultView>({ apiPrefix, method: "DELETE", path: `documents/${encodePathParam(args.document_id)}/notes/${encodePathParam(args.note_id)}`, options });
+}
+
+/** GET /api/v1/documents/:document_id/notes/:note_id/versions */
+export function listReaderNoteVersions(
+  apiPrefix: string | undefined,
+  args: { document_id: string; note_id: string },
+  options?: RequestOptions,
+): Promise<NoteVersionListView> {
+  return request<NoteVersionListView>({ apiPrefix, method: "GET", path: `documents/${encodePathParam(args.document_id)}/notes/${encodePathParam(args.note_id)}/versions`, options });
+}
+
+/** GET /api/v1/documents/:document_id/notes/:note_id/versions/:version_id */
+export function getReaderNoteVersion(
+  apiPrefix: string | undefined,
+  args: { document_id: string; note_id: string; version_id: string },
+  options?: RequestOptions,
+): Promise<NoteVersionRecord> {
+  return request<NoteVersionRecord>({ apiPrefix, method: "GET", path: `documents/${encodePathParam(args.document_id)}/notes/${encodePathParam(args.note_id)}/versions/${encodePathParam(args.version_id)}`, options });
 }

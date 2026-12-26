@@ -6,6 +6,8 @@ import { AskIcon, CloseIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIco
 
 import type { ReaderNote, ReaderNoteAnchor } from "../../contracts/ask.js";
 import { NoteBody, NoteInput } from "./note-text.js";
+import { NoteMixed, NoteVersions, NoteVersionsButton } from "./NoteVersions.js";
+import { useNoteVersions } from "./use-note-versions.js";
 import { DRAFT_NOTE_ID, noteTitle, type ReaderNotesState } from "./use-reader-notes.js";
 
 export { NoteBody };
@@ -22,6 +24,7 @@ export function NoteCard({ note, anchor, editing, notes, important, onBack, onCi
 }): ReactElement {
   const id = note?.id ?? DRAFT_NOTE_ID;
   const [text, setText] = useState(note?.body ?? "");
+  const versions = useNoteVersions(note, notes.history, { writing: editing, now: true });
   const [busy, setBusy] = useState(false);
   useEffect(() => setText(note?.body ?? ""), [note?.body, editing]);
   const run = async (work: () => Promise<void>) => {
@@ -71,9 +74,12 @@ export function NoteCard({ note, anchor, editing, notes, important, onBack, onCi
             <Button type="submit" variant="primary" size="sm" pending={busy} disabled={!text.trim()}>存</Button>
           </div>
         </form>
+      ) : note && versions?.open ? (
+        <NoteVersions note={note} versions={versions} onCite={onCite} />
       ) : note ? (
         <>
           <NoteBody body={note.body} onCite={onCite} />
+          <NoteMixed mix={notes.history.mixed[note.id]} versions={versions} />
           <div className="reader-note-actions">
             {note.source && onBack ? (
               <Button variant="ghost" size="sm" onClick={() => onBack(note)} title="打开对话，滚到存这条笔记的那一问">
@@ -86,6 +92,7 @@ export function NoteCard({ note, anchor, editing, notes, important, onBack, onCi
                 {important.on ? <ImportantOnIcon {...ITEM_ICON} aria-hidden /> : <ImportantIcon {...ITEM_ICON} aria-hidden />}
               </Button>
             ) : null}
+            {versions ? <NoteVersionsButton versions={versions} /> : null}
             {/* 删掉不先问：底下浮一句「已删除 · 撤销」（annotations/AnnotationUndo，2026-12-24）。 */}
             <Button className="reader-note-icon" disabled={busy} aria-label="删掉这条笔记" title="删掉" onClick={() => void run(() => notes.remove(note.id))}><DeleteIcon {...ITEM_ICON} aria-hidden /></Button>
             <Button className="reader-note-icon" aria-label="改这条笔记" title="改" onClick={() => notes.setOpen({ id: note.id, editing: true })}><EditIcon {...ITEM_ICON} aria-hidden /></Button>

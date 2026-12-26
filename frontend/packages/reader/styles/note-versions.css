@@ -1,0 +1,113 @@
+/* 一条笔记的旧正文（src/ask/notes/NoteVersions.tsx，2026-12-26）：就地打开，上面是差在哪，下面几份排一列。笔记面板、页边、浮卡同一个样子。 */
+.reader-note-versions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+/* 和书上那句隔开一点，同正文。 */
+.reader-annotation-quote + .reader-note-versions { margin-top: 6px; }
+
+/* 面板、页边自己滚；一条单子里不再套滚动。 */
+.reader-note-versions .reader-note-body {
+  max-height: none;
+  overflow: visible;
+}
+
+.reader-note-card .reader-note-versions .reader-note-body { max-height: 260px; overflow: auto; }
+
+.reader-note-versions-list {
+  max-height: 160px;
+  margin: 0;
+  padding: 6px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  font-family: var(--font-sans);
+  list-style: none;
+}
+
+.reader-note-version {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  width: 100%;
+  height: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.reader-note-version:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.reader-note-version[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+.reader-note-version-line {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--ui-text-xs, 11px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-note-versions-words {
+  display: flex;
+  gap: 16px;
+}
+
+.reader-note-versions-word {
+  position: relative;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 400;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+/* 看着小，手指点得到。 */
+.reader-note-versions-word::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+
+.reader-note-versions-word:hover,
+.reader-note-versions-word:focus-visible {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reader-note-versions-word:disabled { opacity: 0.4; }
+
+.reader-note-versions-hint,
+.reader-note-mixed {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-xs, 11px);
+  line-height: 1.6;
+}
+
+/* 动作浮在这一条右下角，别压着「看旧的」。 */
+.reader-annotation .reader-note-mixed { padding-bottom: 8px; }
+
+.reader-note-mixed .reader-note-versions-word {
+  height: auto;
+  margin-inline-start: 8px;
+  font-size: inherit;
+}

@@ -1,1 +1,1 @@
-{"version":3,"file":"AnnotationMargin.d.ts","sourceRoot":"","sources":["../../src/annotations/AnnotationMargin.tsx"],"names":[],"mappings":"AASA,OAAO,KAAK,EAAE,iBAAiB,EAAE,MAAM,wBAAwB,CAAC;AAgFhE,8BAA8B;AAC9B,wBAAgB,mBAAmB,IAAI,SAAS,iBAAiB,EAAE,CAgElE"}
+{"version":3,"file":"AnnotationMargin.d.ts","sourceRoot":"","sources":["../../src/annotations/AnnotationMargin.tsx"],"names":[],"mappings":"AAWA,OAAO,KAAK,EAAE,iBAAiB,EAAE,MAAM,wBAAwB,CAAC;AAqFhE,8BAA8B;AAC9B,wBAAgB,mBAAmB,IAAI,SAAS,iBAAiB,EAAE,CAgElE"}

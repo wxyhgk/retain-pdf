@@ -1,4 +1,5 @@
 import { type ReactElement } from "react";
+import type { NoteHistory } from "../ask/notes/use-reader-notes.js";
 import { type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";
 /** 这一条在哪一栏记的：译文（换过版本的写「另一版译文」）、收藏；原文的不写。 */
@@ -20,6 +21,8 @@ export type AnnotationItemProps = {
     onRemove: (entry: ReaderAnnotation) => void;
     onJump: (entry: ReaderAnnotation) => void;
     bridge: ReaderAnnotationsState["bridge"];
+    /** 旧正文、和别处合过没有。 */
+    history: NoteHistory;
 };
-export declare const AnnotationItem: import("react").MemoExoticComponent<({ entry, where, number, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge }: AnnotationItemProps) => ReactElement>;
+export declare const AnnotationItem: import("react").MemoExoticComponent<({ entry, where, number, active, editing, canWrite, setEditing, saver, notesReady, onImportant, onRemove, onJump, bridge, history }: AnnotationItemProps) => ReactElement>;
 //# sourceMappingURL=AnnotationItem.d.ts.map

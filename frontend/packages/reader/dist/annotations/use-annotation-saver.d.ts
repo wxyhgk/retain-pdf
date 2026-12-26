@@ -22,7 +22,7 @@ export declare function useAnnotationSaver({ documentId, canWrite, annotations, 
     notesLoad: ReaderLoadState;
     highlightsReady: boolean;
     create: (anchor: ReaderNoteAnchor, body: string) => Promise<ReaderNote>;
-    updateBody: (noteId: string, body: string) => Promise<ReaderNote | null>;
+    updateBody: (note: ReaderNote, body: string, base: string) => Promise<ReaderNote | null>;
     removeNote: (note: ReaderNote) => Promise<void>;
 }): AnnotationSaver;
 //# sourceMappingURL=use-annotation-saver.d.ts.map

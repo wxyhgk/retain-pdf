@@ -2637,6 +2637,11 @@ AI 控制树多了六个任务节点（`jobs.translate`、`jobs.list`、`jobs.sh
 [阅读页笔记](../../api/13-书库/06-阅读页笔记.md) 的「别处改过就不盖掉」「旧正文」，要接的写在
 [方案](../../ops/planning/reader-redesign/20261226-笔记的版本和历史-后端.md) 末尾（两个新端点的 `client_name` 由前端接的时候加）。第 3、4 条没做。
 
+**前端接上了**（`feat/note-versions`）：两份契约里起了 `listReaderNoteVersions`、`getReaderNoteVersion`，见
+[看旧的笔记，和两边同时改](../../ops/planning/reader-redesign/20261226-看旧的笔记和两边同时改.md)。**后端要改的一处**：
+`backend/api/src/app/router/documents.rs` 里这两条的 `by(none)` 改成 `by(web)`、重新生成接口清单。**第 4 条不用做了**：
+用户 2026-12-26 定，长文章、不钉在书上的笔记放在 RetainNote 里。
+
 前端提给后端的，只增不改；前端没有它们也照常用。笔记换上了排版编辑器（见
 [笔记用上 RetainNote 的编辑器](../../ops/planning/reader-redesign/20261226-笔记用上RetainNote的编辑器.md)），存的还是 Markdown，现在的四个接口不用改。
 按建议的先后：

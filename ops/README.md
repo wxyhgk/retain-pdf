@@ -16,7 +16,9 @@ npm run verify                       改完之后跑这个（约 75 秒）
 从 `frontend/web/runtime-config.local.js` 里抠）。`dev.sh` 把这些收口，并且用
 **nohup**：进程不跟终端会话走，不会关个窗口就全没了、再开要等一分钟 cargo。
 
-`up` 会先 `down`：端口被占着起不来，而「起不来」的报错常常指向别处（有过一次
+`up` 先编译（`--fast` 只核对编好的程序在不在），成了再停旧的、起新的：编译失败时旧的还开着。
+
+起之前要停，是因为端口被占着起不来，而「起不来」的报错常常指向别处（有过一次
 另一个 checkout 的 jobsd 残留在 41002，表现是 502/503 风暴）。
 
 支持 `up` / `up --fast` / `up --same-origin` / `down` / `status` / `logs`。

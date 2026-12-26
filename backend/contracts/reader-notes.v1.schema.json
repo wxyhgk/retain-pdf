@@ -46,6 +46,7 @@
     {
       "method": "GET",
       "path": "/api/v1/documents/:document_id/notes/:note_id/versions",
+      "client_name": "listReaderNoteVersions",
       "transport": "json",
       "output": "NoteVersionListView",
       "rust_view": "NoteVersionListView",
@@ -54,6 +55,7 @@
     {
       "method": "GET",
       "path": "/api/v1/documents/:document_id/notes/:note_id/versions/:version_id",
+      "client_name": "getReaderNoteVersion",
       "transport": "json",
       "output": "NoteVersionRecord",
       "rust_view": "NoteVersionRecord",
