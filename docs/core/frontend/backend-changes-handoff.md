@@ -2621,3 +2621,17 @@ AI 控制树多了六个任务节点（`jobs.translate`、`jobs.list`、`jobs.sh
 
 可选：AI 交的任务超了额度会挂着（任务的 `hold` 有值），现在只能在终端里同意。阅读页、任务列表给一个「同意开跑」按钮就调
 `POST /jobs/{job_id}/actions/approve`。
+
+## 笔记的版本、历史和跨书搜索（2026-12-26，feat/retainnote-core）
+
+前端提给后端的，**都还没做**，只增不改；前端没有它们也照常用。笔记换上了排版编辑器（见
+[笔记用上 RetainNote 的编辑器](../../ops/planning/reader-redesign/20261226-笔记用上RetainNote的编辑器.md)），存的还是 Markdown，现在的四个接口不用改。
+按建议的先后：
+
+1. **改的时候带版本**：`GET` 的每条多一个 `revision`，`PATCH /documents/{document_id}/notes/{note_id}` 多一个可选的 `expected_revision`，
+   对不上回 `409`（`error.details.reason = note_changed`，`details` 带现在的整条）。现在是后存的盖掉先存的，两台设备、AI 和人同时改会丢字。
+   不带照旧直接改。要跟着接的前端：`frontend/web/src/features/reader/domain/reader-notes-port.ts`、`packages/reader/src/annotations/use-annotation-saver.ts`。
+2. **旧版本**：正文改掉之前留一份（同一条 10 分钟内只留一份，留多少份后端定），加两条：列旧版本、取一份旧正文。恢复就是用 `PATCH` 写回去。
+3. **所有书的笔记一起搜**：`item_notes.body`、高亮上的批注进全文索引（`tokenize='trigram'`，和 `blocks_fts` 一样），一个跨书的查询：
+   给几个字，回 `note_id`、`document_id`、书名、页码、命中的那一行。
+4. **不钉在书上的笔记**：现在 `file_id`、`pane`、`page` 必填。先不动，等用户定长文章放不放在 RetainPDF 里。

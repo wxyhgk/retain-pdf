@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 import { keepDraft, loadDraft, saveDraft } from "../../../packages/ask/src/window/drafts.ts";
-import { answerMarkdown, copyOf } from "../../../packages/ask/src/window/copy-answer.ts";
+import { CITE, answerMarkdown } from "../../../packages/ask/src/window/copy-answer.ts";
+import { copyOf } from "../../../packages/ui/src/lib/clean-copy.ts";
 import { rangeText } from "../../../packages/ask/src/window/answer-quote.tsx";
 import { blockWith, findInMessages } from "../../../packages/ask/src/window/find-text.ts";
 
@@ -78,19 +79,19 @@ test("选一段复制：公式还原成 TeX、单独一行的写成 $$、角标�
   const doc = dom.window.document;
   const all = doc.createRange();
   all.selectNodeContents(doc.querySelector("#a"));
-  const copied = copyOf(all);
+  const copied = copyOf(all, CITE);
   assert.equal(copied.text, "质能 $E=mc^2$ 对的。\n$$\na+b\n$$\n一\n二\nif x:\n    y\n甲\t乙");
   assert.match(copied.html, /<b>二<\/b>/, "带格式的那份也有");
   assert.doesNotMatch(copied.html, /katex|ask-cite|class=/);
 
   const plain = doc.createRange();
   plain.selectNodeContents(doc.querySelector("#plain"));
-  assert.equal(copyOf(plain), null, "没有公式和角标的照浏览器的");
+  assert.equal(copyOf(plain, CITE), null, "没有公式和角标的照浏览器的");
 
   const half = doc.createRange();
   half.setStart(doc.querySelector("#a p").firstChild, 0);
   half.setEnd(doc.querySelector("#a .katex-html i").firstChild, 2);
-  assert.equal(copyOf(half).text, "质能 $E=mc^2$");
+  assert.equal(copyOf(half, CITE).text, "质能 $E=mc^2$");
   assert.equal(rangeText(half, doc), "质能 $E=mc^2$", "引用回答也一样");
 });
 

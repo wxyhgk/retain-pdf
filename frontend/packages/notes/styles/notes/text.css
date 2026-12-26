@@ -1,0 +1,255 @@
+/* 一条笔记画出来的样子：编辑器里和显示时同一份（.note-prose）。默认就是一片干净的字，窄到 200px 的页边也写得下。
+ *
+ * @owns note-prose, note-callout, note-cite, note-footnote, note-image, note-inline-math, note-display-math
+ * @uses katex, katex-display
+ */
+.note-prose {
+  --note-line: color-mix(in srgb, var(--ink) 14%, transparent);
+  --note-quiet: color-mix(in srgb, var(--ink) 58%, transparent);
+  --note-wash: color-mix(in srgb, var(--ink) 6%, transparent);
+  --note-corner: calc(var(--ui-radius-sm, 6px) / 2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.note-prose[data-plain] { white-space: pre-wrap; }
+
+.note-prose > :first-child { margin-top: 0; }
+.note-prose > :last-child { margin-bottom: 0; }
+
+.note-prose p { margin: 6px 0; }
+
+.note-prose :is(h1, h2, h3, h4, h5, h6) {
+  margin: 12px 0 4px;
+  color: inherit;
+  font-family: inherit;
+  font-size: 100%;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.note-prose h1 { font-size: 125%; }
+.note-prose h2 { font-size: 112%; }
+
+.note-prose strong { font-weight: 650; }
+
+.note-prose a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 36%, transparent);
+  text-underline-offset: 3px;
+}
+
+.note-prose a:hover { text-decoration-color: currentColor; }
+
+.note-prose mark {
+  background: rgb(255 212 0 / 0.32);
+  color: inherit;
+}
+
+/* 列表：标记挂在字的外面，一级缩一格。 */
+.note-prose :is(ul, ol) {
+  margin: 6px 0;
+  padding: 0 0 0 20px;
+}
+
+.note-prose ul { list-style: disc; }
+.note-prose ul ul { list-style: circle; }
+.note-prose ol { list-style: decimal; }
+.note-prose li { margin: 2px 0; }
+.note-prose li::marker { color: var(--note-quiet); font-variant-numeric: tabular-nums; }
+.note-prose li > :first-child { margin-top: 0; }
+.note-prose li > :last-child { margin-bottom: 0; }
+.note-prose li > :is(ul, ol) { margin: 0; }
+
+.note-prose li[data-item-type="task"] {
+  position: relative;
+  list-style: none;
+}
+
+.note-prose li[data-item-type="task"]::before {
+  position: absolute;
+  top: calc(0.8em - 6px);
+  left: -18px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--note-quiet);
+  border-radius: var(--note-corner);
+  content: "";
+}
+
+.note-prose li[data-checked="true"]::before {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.note-prose li[data-checked="true"]::after {
+  position: absolute;
+  top: calc(0.8em - 4px);
+  left: -14px;
+  width: 4px;
+  height: 7px;
+  border: solid var(--paper);
+  border-width: 0 1px 1px 0;
+  content: "";
+  pointer-events: none;
+  rotate: 40deg;
+}
+
+.note-prose li[data-checked="true"] > p { color: var(--note-quiet); }
+
+.note-prose blockquote {
+  margin: 6px 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--note-line);
+  color: color-mix(in srgb, var(--ink) 74%, transparent);
+}
+
+.note-prose blockquote > :first-child,
+.note-callout > :first-child { margin-top: 0; }
+
+.note-prose blockquote > :last-child,
+.note-callout > :last-child { margin-bottom: 0; }
+
+/* 提示块：一条墨线、一行小字写是哪种，不上色不画图标。 */
+.note-callout {
+  margin: 8px 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--ink);
+}
+
+.note-callout::before {
+  display: block;
+  content: attr(data-label);
+  font-size: 88%;
+  font-weight: 650;
+}
+
+.note-callout[data-kind="WARNING"],
+.note-callout[data-kind="CAUTION"] { border-left-color: var(--danger); }
+
+.note-prose :is(code, pre) { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+
+.note-prose code {
+  padding: 1px 4px;
+  border-radius: var(--note-corner);
+  background: var(--note-wash);
+  color: inherit;
+  font-size: 90%;
+}
+
+.note-prose pre {
+  margin: 8px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--note-wash);
+  color: inherit;
+  line-height: 1.55;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.note-prose pre code {
+  padding: 0;
+  background: none;
+}
+
+/* 表格：只有横线；比栏宽就自己横着滚。 */
+.note-prose table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 8px 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.note-prose :is(th, td) {
+  min-width: 48px;
+  max-width: 240px;
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--note-line);
+  background: none;
+  text-align: start;
+  vertical-align: top;
+}
+
+.note-prose th {
+  border-bottom-color: var(--ink);
+  font-weight: 650;
+}
+
+.note-prose :is(th, td) > p { margin: 0; }
+
+.note-prose hr {
+  height: 1px;
+  margin: 12px 0;
+  border: 0;
+  background: var(--note-line);
+}
+
+.note-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--note-corner);
+}
+
+/* 别处的图不自动去下（会把看过这条笔记告诉那边）：只写它的说明。 */
+.note-image-away { color: var(--note-quiet); }
+
+.note-cite,
+.note-footnote {
+  margin: 0 1px;
+  padding: 0 4px;
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--note-wash);
+  color: inherit;
+  font-size: 78%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.note-cite[data-n]::before { content: attr(data-n); }
+.note-prose[data-cites="true"] .note-cite { cursor: var(--cursor-pointer, pointer); }
+
+.note-footnote-text {
+  display: flex;
+  gap: 6px;
+  color: var(--note-quiet);
+  font-size: 92%;
+}
+
+.note-footnote-text::before { content: attr(data-label); }
+.note-footnote-text p { margin: 0; }
+
+/* 公式：和字坐在同一条底线上，只比字大一点点。 */
+.note-inline-math {
+  display: inline-block;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.note-inline-math .katex { font-size: 106%; }
+
+.note-display-math { margin: 8px 0; }
+
+.note-display-math-formula {
+  padding: 2px 0;
+  overflow: auto hidden;
+  text-align: center;
+}
+
+.note-display-math .katex-display { margin: 0; }
+.note-display-math .katex-display > .katex { text-align: center; }
+
+.note-inline-math.is-error,
+.note-display-math-formula.is-error {
+  text-decoration: underline dotted var(--danger);
+  text-underline-offset: 3px;
+}

@@ -4,15 +4,8 @@
  */
 import { type RefObject } from "react";
 import { type ProcessPart } from "./process-parts.js";
-/** 一头落在公式里，就把整个公式算进来（切一半的公式读不回 TeX）。 */
-export declare function wholeFormulas(range: Range): Range;
-/** 公式换成 $…$（单独一行的用 display 写），角标拿掉。改的是抄下来的那份。 */
-export declare function plainFormulas(box: Element, display?: (tex: string) => string): void;
-/** 选区里有公式或角标才收拾；没有给 null，照浏览器的。 */
-export declare function copyOf(range: Range): {
-    text: string;
-    html: string;
-} | null;
+/** 复制时不带的：出处角标。 */
+export declare const CITE = ".ask-cite, .ask-cite-missing";
 /** 窗口里选一段按 ⌘C。 */
 export declare function useCleanCopy(root: RefObject<HTMLElement | null>): void;
 /** 「复制」给的字。 */

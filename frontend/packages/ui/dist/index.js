@@ -1,4 +1,5 @@
 export { cn } from "./lib/utils.js";
+export { copyClean, copyOf, plainFormulas, wholeFormulas } from "./lib/clean-copy.js";
 // 基础组件（docs/ops/planning/frontend-migration/20261031-基础组件与刻度.md）。样子在 styles/*.css。
 export { Button, IconButton } from "./primitives/button.js";
 export { Field, Input, Select, Textarea } from "./primitives/field.js";

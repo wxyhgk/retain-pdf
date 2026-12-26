@@ -68,6 +68,8 @@
 @import "./ask-host.css" layer(pages);
 @import "../../ask/styles/ask.css" layer(pages);
 @import "./ask-marks.css" layer(pages);
+/* 笔记怎么写、怎么画（@retainpdf/notes，2026-12-26） */
+@import "../../notes/styles/notes.css" layer(pages);
 @import "./ask-notes.css" layer(pages);
 @import "./margin.css" layer(pages);
 @import "./page-split.css" layer(pages);

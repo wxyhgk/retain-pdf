@@ -1,0 +1,22 @@
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import type { MdNode } from './mdast.js';
+import remarkCjkEmphasis from './remark-cjk-emphasis.js';
+/**
+ * How an article's Markdown is read, wherever it is read: CommonMark with
+ * GitHub's tables, task lists, footnotes, `~~strikethrough~~` and bare links,
+ * and formulas (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`). The blog builds with it
+ * (pipeline.mjs, then its own plugins), the RetainNote cuts and compares blocks
+ * with it, and what looks for links, files and sections reads with it, so a
+ * bare `https://…/blog/x/` is a link to them all and a `[x](y)` in a formula
+ * is none. `**粗体**` next to Chinese punctuation is bold too (`**公制（mm）**微观`), which CommonMark's rule for
+ * where emphasis ends leaves as stars (remark-cjk-emphasis.mjs); a line break in a table's cell is `<br>`
+ * (remark-table-breaks.mjs). (The editor is Milkdown's own parser, given the same options:
+ * src/retainnote/editor/retainnote-editor.ts.)
+ */
+export declare const articleSyntax: ((typeof remarkGfm | {
+    singleTilde: boolean;
+})[] | typeof remarkCjkEmphasis | typeof remarkMath)[];
+export declare const articleParser: import("unified").Processor<import("mdast").Root, undefined, undefined, undefined, undefined>;
+/** An article's Markdown as a tree (mdast), read as the blog reads it. */
+export declare function parseArticle(source: string): MdNode;

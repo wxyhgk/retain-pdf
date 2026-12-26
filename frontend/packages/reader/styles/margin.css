@@ -29,14 +29,15 @@
   z-index: 8;
 }
 
-.reader-margin[data-room="none"],
-.reader-margin[data-room="split"] {
+/* 写在书页上的号码跟着书页的颜色，不跟皮肤；弹出来的卡是皮肤的底，不能一起改（夜间会黑字黑底）。 */
+.reader-margin[data-room="none"] .reader-margin-head,
+.reader-margin[data-room="split"] .reader-margin-head {
   --margin-quiet: #7a7a7e;
   --ink: #1c1c1e;
 }
 
-:root[data-reader-doc="dark"] .reader-margin[data-room="none"],
-:root[data-reader-doc="dark"] .reader-margin[data-room="split"] {
+:root[data-reader-doc="dark"] .reader-margin[data-room="none"] .reader-margin-head,
+:root[data-reader-doc="dark"] .reader-margin[data-room="split"] .reader-margin-head {
   --margin-quiet: #9a9a9e;
   --ink: #f2f2f0;
 }
@@ -166,6 +167,7 @@
   right: 0;
   left: 40px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 1px 0 4px;
   background: var(--bg, var(--reader-page-bg));
@@ -296,11 +298,6 @@
 /* 问过的整段露着，不在里头再滚一层。 */
 .reader-margin-item[data-kind="ask"] .reader-note-body { max-height: none; }
 
-/* 回答里的行内公式坐在字的底线上、和字一样大：刚写完的和存好再点开的看着是同一段。 */
-.reader-margin-answer .reader-md-math-inline,
-.reader-margin-answer .reader-md-math-inline mjx-container { vertical-align: baseline; }
-.reader-margin-answer .reader-md-math-inline { font-size: larger; line-height: 1; }
-
 /* 正在问的那一处：提问窗画进来（ask/use-ask-place.ts）。它还在加载时先画出那条写字的线。 */
 .reader-margin-live {
   --ask-print: var(--margin-print);
@@ -388,25 +385,17 @@
   outline: none;
 }
 
-/* 写字的地方：没有框，只有底下一条线。 */
-.reader-margin-body .ui-textarea {
+/* 写字的地方：没有框，只有底下一条线。字和看的时候一样大、在原处。 */
+.reader-margin-body .reader-annotation-editor .note-editor {
+  max-height: none;
   padding: 0 0 4px;
+  overflow: visible;
   border: 0;
   border-bottom: 1px solid var(--ink);
   border-radius: 0;
   background: none;
-  box-shadow: none;
-  color: var(--ink);
-  font-family: var(--font-sans);
-  line-height: 1.7;
-}
-
-.reader-margin-body .ui-textarea:focus {
-  outline: none;
-}
-
-@media (hover: hover) {
-  .reader-margin-body .ui-textarea { font-size: var(--ui-text-md, 13px); }
+  font-size: inherit;
+  line-height: inherit;
 }
 
 @media (prefers-reduced-motion: reduce) {

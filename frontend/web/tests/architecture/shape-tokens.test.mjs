@@ -23,6 +23,8 @@ const SCAN_ROOTS = [
   "packages/reader/src",
   "packages/ask/styles",
   "packages/ask/src",
+  "packages/notes/styles",
+  "packages/notes/src",
 ].map((p) => join(FRONTEND, p));
 
 function sourceText() {

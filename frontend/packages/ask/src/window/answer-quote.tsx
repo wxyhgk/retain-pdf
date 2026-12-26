@@ -4,10 +4,10 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
 import { CloseIcon, QuoteIcon, SMALL_ICON } from "@retainpdf/icons";
-import { Button } from "@retainpdf/ui";
+import { Button, plainFormulas, wholeFormulas } from "@retainpdf/ui";
 
 import { PendingStarters } from "./blocks.js";
-import { plainFormulas, wholeFormulas } from "./copy-answer.js";
+import { CITE } from "./copy-answer.js";
 import { ContextOfferBar, PendingContextBar } from "./conversation.js";
 import { QueueStrip } from "./queue-strip.js";
 import { AskQuestions } from "./ask-question.js";
@@ -15,13 +15,13 @@ import { AskQuestions } from "./ask-question.js";
 /** 引用最多带多少字（超出截断加「…」）。 */
 export const QUOTE_LIMIT = 600;
 
-const BLOCK_TAGS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, div.katex-display";
+const BLOCK_TAGS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, div[data-tex]";
 
 /** 选区里的字：公式换回 TeX（KaTeX 画出来的字会重复，切到一半的算整个），出处角标不带，段落之间换行，空白收拢，超长截断。 */
 export function rangeText(range: Range, doc: Document = document): string {
   const box = doc.createElement("div");
   box.appendChild(wholeFormulas(range).cloneContents());
-  plainFormulas(box);
+  plainFormulas(box, CITE);
   for (const block of Array.from(box.querySelectorAll(BLOCK_TAGS))) block.append(doc.createTextNode("\n"));
   const text = (box.textContent || "")
     .split("\n")

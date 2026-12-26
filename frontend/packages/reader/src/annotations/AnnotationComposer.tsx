@@ -1,8 +1,8 @@
 // 笔记面板底下的「记一笔」（2026-12-24）：不选字，直接给正读的这一页记一条。平时一行，点进去才展开；没记下的字收起、关面板、刷新都留着。
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Button, Textarea } from "@retainpdf/ui";
+import { Button } from "@retainpdf/ui";
 
-import { isComposingKey } from "../shared/composing-key.js";
+import { NoteInput } from "../ask/notes/note-text.js";
 import { PAGE_DRAFT, type AnnotationDrafts } from "./annotation-drafts.js";
 
 export function AnnotationComposer({ drafts, currentPage, onSave }: {
@@ -16,7 +16,9 @@ export function AnnotationComposer({ drafts, currentPage, onSave }: {
   const [page, setPage] = useState(() => Number(drafts.get(PAGE_DRAFT)?.base) || 0);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
-  const input = useRef<HTMLTextAreaElement | null>(null);
+  const input = useRef<HTMLDivElement | null>(null);
+  const latest = useRef(text);
+  latest.current = text;
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const open = page > 0;
@@ -34,7 +36,7 @@ export function AnnotationComposer({ drafts, currentPage, onSave }: {
       // 存的当口又写了几个字：只拿掉存过的那一截，剩下的留着。
       const now = drafts.get(PAGE_DRAFT)?.text ?? "";
       const rest = now === text ? "" : now.startsWith(text) ? now.slice(text.length).trimStart() : now;
-      const typing = mounted.current && input.current !== null && document.activeElement === input.current;
+      const typing = mounted.current && input.current !== null && input.current.contains(document.activeElement);
       const next = rest || typing ? currentPage() || 1 : 0;
       write(rest, next);
       setPage(next);
@@ -46,25 +48,18 @@ export function AnnotationComposer({ drafts, currentPage, onSave }: {
   };
   return (
     <form className="reader-annotation-composer" data-open={open ? "true" : undefined} onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <Textarea
+      <NoteInput
         ref={input}
+        load="focus"
         rows={open ? 3 : 1}
         value={text}
         placeholder="给这一页记一笔…"
-        aria-label="给这一页记一笔"
+        label="给这一页记一笔"
         onFocus={() => setPage((current) => current || currentPage() || 1)}
-        onBlur={() => { if (!text.trim()) setPage(0); }}
-        onChange={(event) => write(event.target.value, page || currentPage() || 1)}
-        onKeyDown={(event) => {
-          if (isComposingKey(event.nativeEvent)) return;
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            void save();
-          } else if (event.key === "Escape") {
-            event.stopPropagation();
-            event.currentTarget.blur();
-          }
-        }}
+        onBlur={() => { if (!latest.current.trim()) setPage(0); }}
+        onChange={(next) => write(next, page || currentPage() || 1)}
+        onSubmit={() => void save()}
+        onEscape={() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}
       />
       {open ? (
         <div className="reader-annotation-composer-foot">

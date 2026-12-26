@@ -35,6 +35,7 @@ name: Publish Current Web Image
       - "frontend/packages/ui/**"
       - "frontend/packages/whiteboard/**"
       - "frontend/packages/ask/**"
+      - "frontend/packages/notes/**"
 
 permissions:
   contents: read

@@ -1,4 +1,5 @@
 export { cn } from "./lib/utils.js";
+export { copyClean, copyOf, plainFormulas, wholeFormulas } from "./lib/clean-copy.js";
 export { Button, IconButton } from "./primitives/button.js";
 export type { ButtonProps, ButtonSize, ButtonVariant, IconButtonProps } from "./primitives/button.js";
 export { Field, Input, Select, Textarea } from "./primitives/field.js";

@@ -10,6 +10,7 @@ const buildOrder = [
   "@retainpdf/ui",
   "@retainpdf/whiteboard",
   "@retainpdf/ask",
+  "@retainpdf/notes",
   "@retainpdf/api",
   "@retainpdf/reader",
 ];
