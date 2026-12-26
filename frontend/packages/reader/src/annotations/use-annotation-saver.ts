@@ -30,7 +30,7 @@ export function useAnnotationSaver({ documentId, canWrite, annotations, notesLoa
   notesLoad: ReaderLoadState;
   highlightsReady: boolean;
   create: (anchor: ReaderNoteAnchor, body: string) => Promise<ReaderNote>;
-  updateBody: (noteId: string, body: string) => Promise<ReaderNote | null>;
+  updateBody: (note: ReaderNote, body: string, base: string) => Promise<ReaderNote | null>;
   removeNote: (note: ReaderNote) => Promise<void>;
 }): AnnotationSaver {
   const [failures, setFailures] = useState<Record<string, string>>({});
@@ -42,7 +42,7 @@ export function useAnnotationSaver({ documentId, canWrite, annotations, notesLoa
   const queues = useRef(new Map<string, Promise<unknown>>());
   /** 排着队的时候，上一次存完的笔记（列表要等重画才更新）。 */
   const latest = useRef(new Map<string, ReaderNote | null>());
-  /** 这次打开时自己存过的字：和它一样就不是别处改的。 */
+  /** 这次打开时自己交上去的字：笔记和它一样就不是别处改的。 */
   const mine = useRef(new Map<string, string>());
   const gone = useRef(new Set<string>());
 
@@ -54,36 +54,42 @@ export function useAnnotationSaver({ documentId, canWrite, annotations, notesLoa
       if (!draft || gone.current.has(key)) return;
       const note = noteNow();
       const now = note?.body ?? "";
-      let text = draft.text.trim();
-      let merged = false;
-      const untouched = same(text, draft.base) && !mine.current.has(key);
-      if (!untouched && !same(text, now)) {
-        // 动笔时没看到的字（笔记那会儿没读出来、别处改过）：接在它后面，不盖掉。
-        if (now.trim() && !same(now, draft.base) && now.trim() !== mine.current.get(key)) {
-          text = text ? `${now.trim()}\n\n${text}` : now.trim();
-          merged = true;
-        }
-        if (note) {
-          if (text) latest.current.set(key, await updateBody(note.id, text));
-          // 单独的笔记清空了不算删（要删点删除），高亮上的批注清空就是不要批注了。
-          else if (entry.highlight) {
+      const typed = draft.text.trim();
+      // 动笔时的正文。上一次存完、列表还没重画就又写了的，底稿记的是更早的那份：以自己存过的为准。
+      const own = mine.current.get(key);
+      const base = own !== undefined && same(now, own) ? now : draft.base;
+      const elsewhere = !same(now, base);
+      let body = now;
+      if (!same(typed, base)) {
+        if (note && typed) {
+          const saved = await updateBody(note, typed, base);
+          latest.current.set(key, saved);
+          body = saved?.body ?? typed;
+        } else if (note) {
+          // 单独的笔记清空了不算删（要删点删除），高亮上的批注清空就是不要批注了；别处刚改过的不删。
+          if (entry.highlight && !elsewhere) {
             await removeNote(note);
             latest.current.set(key, null);
           }
-        } else if (text && entry.highlight) {
+        } else if (typed && entry.highlight) {
           // 笔记没读出来就不知道这条原来有没有批注，先不建，读出来自己接着存。
           // （换书收尾时读的是新书的，不作数。）
           const { status } = listed.current.notesLoad;
           if (listed.current.documentId === documentId && status !== "ready") throw new Error(status === "failed" ? "笔记没读出来，点上面的「重试」" : "笔记还在读，读出来就存");
-          latest.current.set(key, await create(noteAnchorOfHighlight(entry.highlight), text));
+          latest.current.set(key, await create(noteAnchorOfHighlight(entry.highlight), typed));
+          body = typed;
         }
-        mine.current.set(key, text);
+        mine.current.set(key, typed);
       }
-      // 存的当口又写了几个字：那份草稿留着，只换掉它的底稿。
+      // 存的当口又写了几个字：那份草稿留着，它是接着刚交上去的那份写的，和别处合过的下次存时再合进来。
       const later = drafts.get(key);
-      if (later && later.text !== draft.text) drafts.set(key, { text: merged ? `${text}\n\n${later.text}` : later.text, base: text });
-      else drafts.set(key, null);
-      if (merged) setMerges((current) => ({ ...current, [key]: (current[key] ?? 0) + 1 }));
+      if (later && later.text !== draft.text) {
+        drafts.set(key, { text: later.text, base: typed });
+        return;
+      }
+      drafts.set(key, null);
+      // 存成的和写的不一样（合进了别处的）：编辑框重新读。
+      if (!same(body, typed) && (typed || elsewhere)) setMerges((current) => ({ ...current, [key]: (current[key] ?? 0) + 1 }));
     };
     const run = (queues.current.get(key) ?? Promise.resolve()).catch(() => {}).then(save).then(
       () => setFailures((current) => {

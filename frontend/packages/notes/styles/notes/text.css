@@ -253,3 +253,20 @@
   text-decoration: underline dotted var(--danger);
   text-underline-offset: 3px;
 }
+
+/* 看旧的一份差在哪：现在有、那时没有的划掉；那时有、现在没有的灰底。 */
+.note-prose [data-diff="now"] {
+  color: var(--note-quiet);
+  text-decoration: line-through;
+}
+
+/* 公式、图是一整块，删除线画不上去：自己画一根。 */
+.note-prose :is(.note-inline-math, .note-display-math, .note-image-away)[data-diff="now"],
+.note-prose [data-diff="now"] :is(.note-inline-math, .note-display-math) {
+  background: linear-gradient(currentColor 0 0) center / 100% 1px no-repeat;
+}
+
+.note-prose [data-diff="old"] {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  text-decoration: none;
+}

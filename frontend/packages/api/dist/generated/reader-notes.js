@@ -17,3 +17,11 @@ export function updateReaderNote(apiPrefix, args, options) {
 export function deleteReaderNote(apiPrefix, args, options) {
     return request({ apiPrefix, method: "DELETE", path: `documents/${encodePathParam(args.document_id)}/notes/${encodePathParam(args.note_id)}`, options });
 }
+/** GET /api/v1/documents/:document_id/notes/:note_id/versions */
+export function listReaderNoteVersions(apiPrefix, args, options) {
+    return request({ apiPrefix, method: "GET", path: `documents/${encodePathParam(args.document_id)}/notes/${encodePathParam(args.note_id)}/versions`, options });
+}
+/** GET /api/v1/documents/:document_id/notes/:note_id/versions/:version_id */
+export function getReaderNoteVersion(apiPrefix, args, options) {
+    return request({ apiPrefix, method: "GET", path: `documents/${encodePathParam(args.document_id)}/notes/${encodePathParam(args.note_id)}/versions/${encodePathParam(args.version_id)}`, options });
+}

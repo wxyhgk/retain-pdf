@@ -1,7 +1,8 @@
 /** 笔记面板（2026-12-24）：高亮、笔记、收藏合成一张单子；给高亮写批注存成同一处的笔记；删了能撤销；读不出来说原因。 */
-import test from "node:test";
+import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { mergeNotes } from "@retainpdf/notes";
 
 import {
   buildAnnotations,
@@ -14,6 +15,9 @@ import { forgetAnnotationDraftsInMemory } from "../../../packages/reader/src/ann
 import { readerPanelWidth } from "../../../packages/reader/src/components/react-pdf/reader-dock-tabs.ts";
 import { mockReaderHighlights } from "../../src/platform/mock/reader-highlights.ts";
 import { mockReaderNotes } from "../../src/platform/mock/reader-notes.ts";
+
+// 合正文的那块是用到才下的：先下好，慢的机器上不会等不及。
+before(() => mergeNotes("", "", ""));
 
 const highlight = (id, page, y, text, extra = {}) => ({ id, page, pane: "source", versionId: null, itemId: null, rects: [{ x: 0.1, y, w: 0.5, h: 0.02 }], text, color: "yellow", createdAt: "2026-12-24T00:00:00Z", ...extra });
 const note = (id, anchor, body, extra = {}) => ({ id, documentId: "doc", anchor: { pane: "source", itemId: null, point: null, selectedText: "", ...anchor }, body, source: null, createdAt: "2026-12-24T00:00:00Z", updatedAt: "2026-12-24T00:00:00Z", ...extra });
@@ -462,4 +466,109 @@ test("右键记的一笔写在页边：点到别处就存，空着就不要了",
     assert.deepEqual((await mockReaderNotes.list(documentId)).map(({ body, anchor: { page } }) => [body, page]), [["记一下", 2]]);
     assert.deepEqual(ui.margin.map(({ title }) => title), ["记一下"]);
   }, { documentId });
+});
+
+const changed = (note) => Object.assign(new Error("别处改过"), { status: 409, current: note });
+
+test("写的当口别处也改了：不同的段合在一起，灰字说一句，下次改完就没了", async () => {
+  const documentId = "ann-both-sides";
+  const made = await mockReaderNotes.create({ documentId, anchor: { page: 1, pane: "source" }, body: "第一段\n\n第二段" });
+  await withPanel(async (ui) => {
+    await ui.act(async () => ui.state.setEditing(`note:${made.id}`));
+    await ui.type(EDITOR, "第一段\n\n第二段我改了");
+    await mockReaderNotes.update(documentId, made.id, { body: "第一段平板改了\n\n第二段" });
+    await ui.press(EDITOR, "Escape");
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["第一段平板改了\n\n第二段我改了"]);
+    assert.match(document.querySelector(".reader-note-mixed").textContent, /别处也改过，合在一起了/);
+    await ui.act(async () => ui.state.setEditing(`note:${made.id}`));
+    assert.equal(document.querySelector(EDITOR).value, "第一段平板改了\n\n第二段我改了");
+    await ui.type(EDITOR, "都改好了");
+    await ui.press(EDITOR, "Escape");
+    assert.deepEqual(await bodies(documentId), ["都改好了"]);
+    assert.equal(document.querySelector(".reader-note-mixed"), null);
+  }, { documentId });
+});
+
+test("同一段两边都改：上下都留着；一直对不上就说一句，字还在框里", async () => {
+  const documentId = "ann-same-place";
+  const made = await mockReaderNotes.create({ documentId, anchor: { page: 1, pane: "source" }, body: "原来的" });
+  let stuck = false;
+  const notes = { ...mockReaderNotes, update: async (...args) => { if (stuck) throw changed({ ...made, body: `${Math.random()}` }); return mockReaderNotes.update(...args); } };
+  await withPanel(async (ui) => {
+    await ui.act(async () => ui.state.setEditing(`note:${made.id}`));
+    await ui.type(EDITOR, "我说重力不管");
+    await mockReaderNotes.update(documentId, made.id, { body: "平板说要算" });
+    await ui.press(EDITOR, "Escape");
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["平板说要算\n\n我说重力不管"]);
+    assert.match(document.querySelector(".reader-note-mixed").textContent, /同一段两边都改过，上下都留着/);
+    stuck = true;
+    await ui.act(async () => ui.state.setEditing(`note:${made.id}`));
+    await ui.type(EDITOR, "再写一句");
+    await ui.press(EDITOR, "Escape");
+    await ui.settle();
+    assert.match(document.querySelector(".reader-annotation-editor .reader-annotation-failure").textContent, /没存成/);
+    assert.equal(document.querySelector(EDITOR).value, "再写一句");
+  }, { documentId, notes });
+});
+
+test("合的当口又接着写：不打断，下一次存再合进去，一个字不少也不重复", async () => {
+  const documentId = "ann-merge-later";
+  const made = await mockReaderNotes.create({ documentId, anchor: { page: 1, pane: "source" }, body: "开头" });
+  const { gate, port } = touchyNotes();
+  await withPanel(async (ui) => {
+    await ui.act(async () => ui.state.setEditing(`note:${made.id}`));
+    await ui.type(EDITOR, "开头\n\n写了一");
+    await mockReaderNotes.update(documentId, made.id, { body: "别处加的\n\n开头" });
+    const release = holdUp(gate);
+    await ui.press(EDITOR, "Escape");
+    await ui.type(EDITOR, "开头\n\n写了一\n\n写了二");
+    await ui.act(async () => release());
+    await ui.settle();
+    await ui.settle();
+    assert.equal(document.querySelector(EDITOR).value, "开头\n\n写了一\n\n写了二", "正写着的框不动");
+    await ui.press(EDITOR, "Escape");
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["别处加的\n\n开头\n\n写了一\n\n写了二"]);
+  }, { documentId, notes: port });
+});
+
+test("看旧的：没有旧的灰着；打开看最近一份，换回去，现在的也留下一份", async () => {
+  const documentId = "ann-versions";
+  const made = await mockReaderNotes.create({ documentId, anchor: { page: 1, pane: "source" }, body: "第一版" });
+  const clock = '[aria-label="看旧的"]';
+  await withPanel(async (ui) => {
+    await ui.act(async () => document.querySelector(clock).focus());
+    await ui.settle();
+    assert.equal(document.querySelector(clock).disabled, true);
+    assert.match(document.querySelector(clock).title, /还没有旧的/);
+    await ui.act(async () => ui.state.setEditing(`note:${made.id}`));
+    await ui.type(EDITOR, "第二版");
+    await ui.press(EDITOR, "Escape");
+    await ui.click(clock);
+    await ui.settle();
+    const versions = [...document.querySelectorAll(".reader-note-version")];
+    assert.deepEqual(versions.map((row) => row.getAttribute("aria-pressed")), ["false", "true"]);
+    assert.match(versions[1].textContent, /^今天 \d\d:\d\d 换下的第一版$/);
+    await ui.act(async () => [...document.querySelectorAll(".reader-note-versions-word")].find((word) => word.textContent === "换回这一份").click());
+    await ui.settle();
+    assert.deepEqual(await bodies(documentId), ["第一版"]);
+    assert.equal(document.querySelector(".reader-note-versions"), null);
+    assert.deepEqual((await mockReaderNotes.versions(documentId, made.id)).map(({ preview }) => preview), ["第二版", "第一版"]);
+  }, { documentId });
+});
+
+test("旧后端没有版本：钟灰着写原因，不去问；宿主不给就没有钟", async () => {
+  const documentId = "ann-old-backend";
+  await mockReaderNotes.create({ documentId, anchor: { page: 1, pane: "source" }, body: "字" });
+  const asked = [];
+  const list = async (id) => (await mockReaderNotes.list(id)).map(({ revision: _revision, ...rest }) => rest);
+  await withPanel(async (ui) => {
+    await ui.act(async () => document.querySelector('[aria-label="复制"]').focus());
+    assert.match(document.querySelector('[aria-label="看旧的"]').title, /后端版本太旧/);
+    assert.deepEqual(asked, []);
+  }, { documentId, notes: { ...mockReaderNotes, list, versions: async (...args) => { asked.push(args); return []; } } });
+  const { versions: _versions, version: _version, ...plainPort } = mockReaderNotes;
+  await withPanel(async () => assert.equal(document.querySelector('[aria-label="看旧的"]'), null), { documentId, notes: plainPort });
 });
