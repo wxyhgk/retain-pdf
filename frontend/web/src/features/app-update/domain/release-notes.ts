@@ -1,7 +1,7 @@
 // 桌面端自动更新（electron-updater）从 GitHub 拿到的更新说明是 HTML，这里换成弹窗里能读的纯文字。
 // 「下载」那一段（各系统的安装包列表）去掉：新版本软件自己已经下好了，不用用户再挑安装包。
 
-const BLOCK_TAGS = new Set(["P", "DIV", "UL", "OL", "TABLE", "TR", "H1", "H2", "H3", "H4", "H5", "H6", "PRE", "BLOCKQUOTE"]);
+const BLOCK_TAG = /^(P|DIV|UL|OL|TABLE|TR|H[1-6]|PRE|BLOCKQUOTE)$/;
 const DOWNLOAD_HEADING = /^(下载|download)/i;
 
 function textOfNode(node: Node): string {
@@ -11,7 +11,7 @@ function textOfNode(node: Node): string {
   const inner = Array.from(node.childNodes).map(textOfNode).join("");
   if (tag === "LI") return `\n• ${inner.trim()}`;
   if (tag === "TD" || tag === "TH") return `${inner.trim()}  `;
-  return BLOCK_TAGS.has(tag) ? `\n${inner.trim()}\n` : inner;
+  return BLOCK_TAG.test(tag) ? `\n${inner.trim()}\n` : inner;
 }
 
 function removeDownloadSection(body: HTMLElement) {
