@@ -2,6 +2,7 @@
 // - assistant-ui 的对话 → 存到后端的问答（问题 / 回答 + 思考 + 用量），每答完一轮整段写一次；
 // - 存着的问答 → 重新打开时交给 assistant-ui 的 initialMessages（回答底下照样有用量那一行，没有速度）；
 // - agent 那边是新会话（ACP 的 session/load 后端还没开）：第一问前面带上之前几轮的文字。
+import { answerStatus, blockParts, failureText, stoppedText } from "../live/parts.js";
 import { emptyTurn } from "./parts.js";
 const HISTORY_MESSAGES = 12;
 const HISTORY_CHARS = 8000;
@@ -67,16 +68,28 @@ export function toInitialMessages(messages) {
         // 思考用时放回思考那一段的起止（标题照样写「思考 · 1.2s」）。
         const thoughtTiming = typeof usage.thoughtMs === "number" ? { timing: { startedAt: 0, completedAt: usage.thoughtMs } } : {};
         const turn = { ...emptyTurn(0), usage, firstTokenAt: usage.firstTokenMs ?? null };
+        // 没写完的（停掉、出错、后端停了）：已有的字照画，标上没答完。
+        const status = message.status && message.status !== "streaming" ? message.status : "complete";
+        const failure = failureText(status, message.error);
+        const stopped = stoppedText(status, Boolean(message.text.trim()));
         return {
             ...id,
             role: "assistant",
-            content: [
+            content: message.blocks?.length ? toAssistantParts(blockParts(message.blocks)) : [
                 ...(message.thought ? [{ type: "reasoning", text: message.thought, ...thoughtTiming }] : []),
                 { type: "text", text: message.text },
             ],
-            status: { type: "complete", reason: "stop" },
-            metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks } } },
+            status: answerStatus(status, null, message.error),
+            metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}), ...(stopped ? { stopped } : {}) } },
         };
+    });
+}
+/** 一轮回答 → assistant-ui 的 content parts。 */
+export function toAssistantParts(parts) {
+    return parts.map((part) => {
+        if (part.type === "tool-call")
+            return { ...part, args: part.args };
+        return part;
     });
 }
 /** 新会话的第一问前面带的「之前的对话」：最近几条，太长从前面截。没有就是空串。 */

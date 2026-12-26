@@ -4,25 +4,23 @@
  * - 宿主给了 margin 就写在页边：同一个对话、同一个会话，只画眼前这几问（margin-thread.tsx）；展开到右边时正在写的回答不断。
  *   Esc / ✕ 关。标题栏见 AskHeader.tsx（对话、「···」、窗口摆法）；谁来答（agent、模型、思考）在输入框那颗按钮（AskModelPicker.tsx）。
  * - 一直延续的对话（2026-11-26 主对话）：输入框上面是下一问带的出处、问题上面是问的哪儿、「深挖」、「已记住（撤销）」，见 conversation.tsx；
- *   每答完一轮交给宿主追加（use-turns.ts）。回答里选字，下一问引用那段（answer-quote.tsx）。
+ *   回答里选字，下一问引用那段（answer-quote.tsx）。
  * - 对话：整套照搬 assistant-ui 官方的 Thread（../ui/elements/thread.aui.tsx：复制、重新回答、改问题、版本切换、回到最下面、
- *   Markdown + KaTeX、思考、工具调用分组、许可），runtime 是 LocalRuntime + 我们的 ACP 适配（../acp/adapter.ts）。
+ *   Markdown + KaTeX、思考、工具调用分组、许可），背后是后端托管的会话（use-live-chat.ts），宿主没给就是窗口自己连 ACP（use-local-chat.ts）。
  * - 我们往里塞的几块在 blocks.tsx：工具调用一行一个、工具分组的图标、计划 / 子 agent、「在想…」、用量（图标）、常问。
  * - 回答和工具调用里的页码能点（page-citations.ts、AskPageLink.tsx），点了交给宿主跳页。
  * 宿主给什么、能改什么：见包的 README.md。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { FullIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
-import { AssistantRuntimeProvider, makeAssistantDataUI, useLocalRuntime } from "@assistant-ui/react";
+import { AssistantRuntimeProvider, makeAssistantDataUI } from "@assistant-ui/react";
 
-import type { AskAgent, AskConfigOption, AskMessageContext } from "../contract.js";
-import { toInitialMessages } from "../acp/messages.js";
-import { PermissionStore, createAcpChatAdapter } from "../acp/adapter.js";
+import type { AskAgent } from "../contract.js";
+import type { AskLivePort } from "../live/types.js";
 import { Thread } from "../ui/elements/thread.aui.js";
 import {
-  AskImageAttachmentAdapter,
   AskPhaseContext,
   AskToolGroup,
   PermissionContext,
@@ -45,17 +43,21 @@ import { AskPageContext, type AskPageJump } from "./AskPageLink.js";
 import { AskCitationContext, useCitationHost } from "./AskCitation.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort, type AskConfigState } from "./AskModelPicker.js";
-import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
 import { saveWindowMemory } from "./window-memory.js";
 import { MarginThread, useMarginStart } from "./margin-thread.js";
 import { useProgress } from "./use-progress.js";
+import { useDraft } from "./drafts.js";
+import { useCleanCopy } from "./copy-answer.js";
 import { useWindowLayout } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
 import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfter, QuestionContextTag, type AskConversationUi } from "./conversation.js";
 import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./answer-quote.js";
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
-import { useTurns } from "./use-turns.js";
+import type { AskChat } from "./ask-chat.js";
+import { useLiveChat } from "./use-live-chat.js";
+import { useLocalChat } from "./use-local-chat.js";
+import { AskQueueContext } from "./queue-strip.js";
 import { NewConversationButton, NewConversationContext } from "./new-conversation.js";
 
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度），最右边（发送左边）开个新对话。 */
@@ -77,65 +79,40 @@ const SubagentDataUI = makeAssistantDataUI({ name: "subagent", render: SubagentB
 export type { AskWindowProps } from "./window-props.js";
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, ASK_SLOW_HINT_MS } from "./blocks.js";
 
-export default function AskWindow(props: AskWindowProps): ReactElement {
-  const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockHost, onNewConversation, margin = null, starters } = props;
-  useKatexStylesheet(katexStylesheetUrl);
-  // agent 列表、默认挑哪个、代装（use-agents.ts）。
-  const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
-  const live = useRef({ agentId, context, onContextUsed, onRewrite });
-  live.current = { agentId, context, onContextUsed, onRewrite };
-  // 发出去的问题问的是哪儿（按消息编号；画问题上面的小标签）。
-  const [asked, setAsked] = useState<ReadonlyMap<string, AskMessageContext>>(() => new Map());
+type Agents = ReturnType<typeof useAskAgents>;
 
-  const permissions = useMemo(() => new PermissionStore(), []);
-  // agent 的设置项（模型、思考强度……，ACP 的 configOptions）；用户选过的值按 agent 记在本机浏览器里，新会话再设一次。
-  const [config, setConfig] = useState<AskConfigOption[]>([]);
-  const chat = useMemo(
-    () => createAcpChatAdapter({
-      port,
-      permissions,
-      getAgentId: () => live.current.agentId,
-      getContext: () => live.current.context,
-      initialIds: (initialMessages || []).map((message) => message.id || ""),
-      onRewrite: async (questionId) => live.current.onRewrite?.(questionId),
-      onAsked: (messageId, used) => {
-        if (!used) return;
-        setAsked((current) => new Map(current).set(messageId, { page: used.page, label: used.label, data: used.meta }));
-        live.current.onContextUsed?.(used);
-      },
-      onConfig: setConfig,
-      getDesiredConfig: () => loadDesiredConfig(live.current.agentId),
-    }),
-    [port, permissions],
-  );
-  useEffect(() => () => chat.close(), [chat]);
-  useEffect(() => { if (props.renewSession) chat.renew(); }, [chat, props.renewSession]);
-  // 选了 agent 就提前开会话：不用先问一句，就能看到它有哪些模型、思考强度。
-  useEffect(() => {
-    setConfig([]);
-    if (agentId) void chat.prepare();
-  }, [chat, agentId]);
-  const configState = useMemo<AskConfigState>(() => ({
-    options: config,
-    set: (configId, value) => {
-      saveDesiredConfig(live.current.agentId, configId, value);
-      setConfig((current) => current.map((option) => (option.id === configId ? { ...option, currentValue: value } : option)));
-      void chat.setConfig(configId, value).catch(() => {});
-    },
-  }), [config, chat]);
-  // 之前的问答接着显示（agent 那边是新会话：出处和之前几轮会跟着下一问带过去，见 acp-adapter）。
-  const [initial] = useState(() => toInitialMessages(initialMessages || []));
-  // 输入框的「+」：贴图片（截图、扫描页、图表）一起问；发出去是 ACP 的 image 块（acp-adapter 的 imageBlocks）。
-  const attachments = useMemo(() => new AskImageAttachmentAdapter(), []);
-  const runtime = useLocalRuntime(chat.adapter as never, { initialMessages: initial as never, adapters: { attachments } });
-  // 每答完一轮交给宿主（use-turns.ts）。
-  const currentAgent = useCallback(() => live.current.agentId, []);
+/** 宿主给了后端托管的会话就用它，不然窗口自己连（一个窗口从头到尾是一种：换对话时宿主换 key 重开）。 */
+export default function AskWindow(props: AskWindowProps): ReactElement {
+  const live = props.readOnly ? null : props.port.live;
+  return live ? <LiveWindow {...props} live={live} /> : <LocalWindow {...props} />;
+}
+
+function LiveWindow({ live, ...props }: AskWindowProps & { live: AskLivePort }): ReactElement {
+  const agents = useAskAgents(props.port);
+  return <WindowView {...props} agents={agents} chat={useLiveChat(props, live, agents)} />;
+}
+
+function LocalWindow(props: AskWindowProps): ReactElement {
+  const agents = useAskAgents(props.port);
+  return <WindowView {...props} agents={agents} chat={useLocalChat(props, agents)} />;
+}
+
+function WindowView(props: AskWindowProps & { agents: Agents; chat: AskChat }): ReactElement {
+  const { port, context, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockHost, onNewConversation, margin = null, starters, chat } = props;
+  useKatexStylesheet(katexStylesheetUrl);
+  // agent 列表、默认挑哪个、代装（use-agents.ts）；对话怎么连的见 ask-chat.ts。
+  const { agents, agentId, setAgentId, loadError, installing, install } = props.agents;
+  const live = useRef({ agentId });
+  live.current = { agentId };
+  const { runtime, asked, config } = chat;
+  const configState = useMemo<AskConfigState>(() => ({ options: config, set: chat.setConfig }), [config, chat.setConfig]);
   useProgress(runtime.thread as never, props.onProgress);
+  useDraft(runtime.thread.composer, readOnly ? undefined : props.draftKey);
   const marginFocused = useRef(0);
-  const marginFrom = useMarginStart(runtime.thread as never, margin?.serial ?? null, initial.length);
-  useTurns({ thread: runtime.thread as never, agentId: currentAgent, run: chat.lastRun, sessionId: chat.sessionId, onTurn, onTurnDone });
+  const marginStart = useMarginStart(runtime.thread, margin?.serial ?? null, chat.opening);
   // 回答里选字 → 下一问引用这段（answer-quote.tsx）。
   const threadRoot = useRef<HTMLDivElement | null>(null);
+  useCleanCopy(threadRoot);
   const answerQuote = useAnswerQuote(threadRoot, !readOnly && !margin);
   const quoteNow = useRef(answerQuote.quote);
   quoteNow.current = answerQuote.quote;
@@ -235,6 +212,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
     <>
       {loadError ? <p className="ask-error">列不出能用的 agent：{loadError}</p> : null}
       {installing ? <InstallNote installing={installing} onRetry={() => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent) void install(agent); }} /> : null}
+      {chat.problem ? <p className="ask-error" role="alert">{chat.problem}</p> : null}
       {attachError ? <p className="ask-error" role="alert">{attachError}</p> : null}
     </>
   );
@@ -266,7 +244,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   const place = () => {
     if (margin) {
       return margin.host ? createPortal(
-        <MarginThread ref={threadRoot} from={marginFrom} serial={margin.serial} focused={marginFocused} onExpand={margin.onExpand}>{notes}{footer}</MarginThread>,
+        <MarginThread ref={threadRoot} start={marginStart} serial={margin.serial} focused={marginFocused} onExpand={margin.onExpand}>{notes}{footer}</MarginThread>,
         margin.host,
       ) : null;
     }
@@ -277,9 +255,10 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
   return (
     <AskPageContext.Provider value={pages}><AskCitationContext.Provider value={citationHost}>
       <AskConversationContext.Provider value={conversationUi}>
-      <PermissionContext.Provider value={permissions}>
+      <PermissionContext.Provider value={chat.requests}>
         <AskSendContext.Provider value={send}>
         <AskPhaseContext.Provider value={chat.phase}>
+        <AskQueueContext.Provider value={chat.queue}>
         <AskConfigContext.Provider value={configState}>
         <AskAgentsContext.Provider value={agentsUi}>
         <AttachToolsContext.Provider value={attachUi}>
@@ -295,6 +274,7 @@ export default function AskWindow(props: AskWindowProps): ReactElement {
         </AttachToolsContext.Provider>
         </AskAgentsContext.Provider>
         </AskConfigContext.Provider>
+        </AskQueueContext.Provider>
         </AskPhaseContext.Provider>
         </AskSendContext.Provider>
       </PermissionContext.Provider>

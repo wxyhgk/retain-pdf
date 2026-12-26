@@ -16,7 +16,7 @@ pub use super::job::{
     public_stage_for_raw_stage, public_stage_for_substage, JobAiDiagnostic, JobArtifactRecord,
     JobArtifacts, JobFailureInfo, JobFailureUpstream, JobRawDiagnostic, JobRecord, JobRuntimeInfo, JobRuntimeState,
     JobSnapshot, JobStage, JobStageTiming, OcrCheckpointArtifacts, ProcessResult, RenderArtifacts, stored_output_tail, STORED_OUTPUT_TAIL_BYTES,
-    TranslationArtifacts,
+    TranslationArtifacts, TranslationConnection,
 };
 pub use super::ocr::{
     OcrArtifactSet, OcrErrorCategory, OcrProviderArtifactLayout, OcrProviderCapabilities,

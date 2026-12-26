@@ -19,7 +19,7 @@ pub(super) const MAX_SEARCH_LIMIT: u64 = 50;
 pub(super) const READING_STATUSES: [&str; 3] = ["unread", "reading", "done"];
 const MAX_NOTE_CHARS: usize = 4000;
 
-fn document_id_schema() -> Value {
+pub(super) fn document_id_schema() -> Value {
     json!({"type": "string", "description": "书编号（list_books 给的 document_id）"})
 }
 
@@ -95,7 +95,7 @@ pub(super) fn add_note_schema() -> Value {
 // 参数 -------------------------------------------------------------------------------
 
 /// 参数里只许有 schema 里的键：拼错的键不悄悄忽略。
-fn check_keys(args: &Value, allowed: &[&str]) -> Result<(), String> {
+pub(super) fn check_keys(args: &Value, allowed: &[&str]) -> Result<(), String> {
     let unknown: Vec<&str> = args.as_object().into_iter().flatten().map(|(key, _)| key.as_str()).filter(|key| !allowed.contains(key)).collect();
     if unknown.is_empty() {
         Ok(())
@@ -104,7 +104,7 @@ fn check_keys(args: &Value, allowed: &[&str]) -> Result<(), String> {
     }
 }
 
-fn optional_string(args: &Value, key: &str) -> Result<Option<String>, String> {
+pub(super) fn optional_string(args: &Value, key: &str) -> Result<Option<String>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(text)) => Ok(Some(text.trim().to_string()).filter(|text| !text.is_empty())),
@@ -112,11 +112,11 @@ fn optional_string(args: &Value, key: &str) -> Result<Option<String>, String> {
     }
 }
 
-fn required_string(args: &Value, key: &str, what: &str) -> Result<String, String> {
+pub(super) fn required_string(args: &Value, key: &str, what: &str) -> Result<String, String> {
     optional_string(args, key)?.ok_or_else(|| format!("缺参数 {key}（{what}）"))
 }
 
-fn optional_integer(args: &Value, key: &str, min: u64, max: u64) -> Result<Option<u64>, String> {
+pub(super) fn optional_integer(args: &Value, key: &str, min: u64, max: u64) -> Result<Option<u64>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(value) => match value.as_u64() {
@@ -143,12 +143,12 @@ fn status_word(status: &str) -> &str {
     }
 }
 
-fn invalid(text: impl Into<String>, title: &str) -> ControlResultView {
+pub(super) fn invalid(text: impl Into<String>, title: &str) -> ControlResultView {
     ControlResultView::fail("invalid_input", text, title)
 }
 
 /// 书库函数报的错：找不到的说清是哪本（模型拿错了编号），别的照原话。
-fn failed(error: &AppError, document_id: Option<&str>, title: &str) -> ControlResultView {
+pub(super) fn failed(error: &AppError, document_id: Option<&str>, title: &str) -> ControlResultView {
     match (error, document_id) {
         (AppError::NotFound(_), Some(id)) => invalid(format!("书库里没有 document_id 为 {id} 的书：用 list_books 查书编号。"), title),
         _ => ControlResultView::fail("failed", format!("没有做成：{error}"), title),

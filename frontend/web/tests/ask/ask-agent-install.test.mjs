@@ -72,7 +72,7 @@ test("接线：阅读页端口把代装交给提问窗；窗口用 use-agents �
   assert.deepEqual(seen, ["opencode"]);
   assert.equal("installAgent" in bindAskPort({ listAgents: async () => [], openSession: async () => ({}) }, "job-1"), false, "宿主不给就没有");
   const window = readFileSync(new URL("../../../packages/ask/src/window/AskWindow.tsx", import.meta.url), "utf8");
-  assert.match(window, /const \{ agents, agentId, setAgentId, loadError, installing, install \} = useAskAgents\(port\);/);
+  assert.match(window, /const \{ agents, agentId, setAgentId, loadError, installing, install \} = props\.agents;/);
   assert.match(window, /\{installing \? <InstallNote installing=\{installing\}/);
   const dialog = readFileSync(new URL("../../../packages/ask/src/window/answerer-dialog.tsx", import.meta.url), "utf8");
   assert.match(dialog, /<RecommendedInstall agents=\{missing\} install=\{who\.install\} installingId=\{who\.installingId\} \/>/);

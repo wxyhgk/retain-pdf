@@ -12,6 +12,13 @@
 
 ---
 
+## 译文版本失败过、后来重做好了，状态是成功（fix/version-status-after-retry）
+
+2026-12-26，字段没变，**前端不用改**。`GET /documents/:document_id/translation-versions` 每个版本的 `status`：以前只要有一个任务失败过就一直是
+`failed`，重做成功了也不变；现在失败的那些页后来都有能读的译文了就是 `succeeded`，还缺页的照旧 `failed`。书重新打开时学习版认得出来，
+「对比版本」里也列得出重试成功的版本。学习版换难度没生成成时，状态还是 `succeeded`、名字还是上一次的（读到的就是上一次的）；
+这一次成没成看这次返回的 `job_ids`。
+
 ## 笔记和高亮标成「重点」（feat/note-highlight-important）
 
 2026-12-26，只增不改，不接也不受影响。字段名就用前端提的 `important`。说明见 [阅读页笔记](../../api/13-书库/06-阅读页笔记.md)、
@@ -128,6 +135,10 @@ ACP 从此在后端，前端不再说 ACP：`@agentclientprotocol/sdk`、`packag
 - 打开窗口时设置项给上次记下的；**从没用过这个 agent 时是空的**，第一问起了 agent 才有（现在的 `prepare()` 会提前起 agent，新接口不起）。
 - 契约里没写 `client_name`（单加会让 `generate-client.mjs --check` 红）：前端接时起名，和生成的请求函数同一次合并进来。登记表里的 `by(none)` 也一起改成 `by(web)`。
 - 演示模式的假 agent 照旧在前端，要么也按快照加事件写一份，要么留着旧端口。
+
+**2026-12-26 前端接上了**（`feat/ask-live-window`，[方案](../../ops/planning/reader-ask/20261226-提问窗接后端托管的会话.md)）：契约里起了 10 个 `client_name`。
+网页用着的 9 个：打开、快照、事件流、提问、撤回排队、停止、`resume`、答请求、改设置——登记表里这 9 个该改成 `by(web)`（后端改）；列会话、关会话还没用。
+「考考我」、白板和演示模式照旧走 WebSocket 桥，`packages/ask/src/acp/` 先不删。
 
 ---
 ## 数据库坏了也能恢复备份（fix/restore-corrupt-db）
@@ -2601,6 +2612,15 @@ PaddleOCR 返回 `max_file_bytes = 104857600`（100MB）和 `limits.chunked_uplo
 - **点词看意思**：`reader/regions` 的块多 `study_words`，`range` 是在这一块译文里的 UTF-16 起止，`zh` 是原来的中文。英文后面不带中文，点了才显示。
 - **送回来**：每点一次送一条 `clicks`（`click_id` 自己生成）；页面真的停下来看过，才把这页的词送 `seen`，一批一批送，失败整批重发。
 - `client_name` 已经在契约两份里加上（`createStudyVersion`、`recordStudyWords`）。登记表里这两条也是 `by(web)` 了；取汇总、取点击明细的两个前端还没用。
+
+## AI 能交「只翻这些页」（2026-12-26，feat/agent-translate-pages）
+
+AI 控制树多了六个任务节点（`jobs.translate`、`jobs.list`、`jobs.show`、`jobs.wait`、`jobs.cancel`、`jobs.resume`），
+说明见 [AI 控制树 · 任务](../../api/16-AI/03-AI控制树.md#任务指哪翻哪)。**前端不用改**：没有新接口、新字段，工具卡片的标题照旧是后端给的
+（「翻译第 12-15 页」「等任务 …」）。
+
+可选：AI 交的任务超了额度会挂着（任务的 `hold` 有值），现在只能在终端里同意。阅读页、任务列表给一个「同意开跑」按钮就调
+`POST /jobs/{job_id}/actions/approve`。
 
 ## 笔记的版本、历史和跨书搜索（2026-12-26，feat/retainnote-core）
 

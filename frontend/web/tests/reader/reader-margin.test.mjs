@@ -66,11 +66,17 @@ test("回答只取紧跟着这一问的那条；下一条又是问（没答完�
   const messages = [{ seq: 4, role: "assistant", text: "上一问的" }, { seq: 5, role: "user", text: "问" }, { seq: 6, role: "assistant", text: "答" }, { seq: 7, role: "user", text: "再问" }];
   const port = { conversations: { messages: async (id, page) => { asked.push([id, page]); return { messages: messages.filter(({ seq }) => seq < page.beforeSeq).slice(-page.limit) }; } } };
   const mark = (seq) => ({ key: 1, anchor, messageId: `m${seq}`, stored: { conversationId: "c", seq } });
-  assert.equal(await loadAnswer(port, "doc", mark(5)), "答");
+  const said = async (...args) => { const { text, quiet, settled } = await loadAnswer(...args); return [text, quiet, settled]; };
+  assert.deepEqual(await said(port, "doc", mark(5)), ["答", "", true]);
   assert.equal(asked[0][0], "c");
-  assert.equal(await loadAnswer(port, "doc", mark(7)), "");
+  assert.deepEqual(await said(port, "doc", mark(7)), ["", "这一问没有留下回答", false]);
   const threads = { get: async () => ({ messages: [{ role: "user", text: "旧问" }, { role: "assistant", text: "旧答" }] }) };
-  assert.equal(await loadAnswer({ threads }, "doc", { key: 2, anchor, threadId: "t" }), "旧答");
+  assert.deepEqual(await said({ threads }, "doc", { key: 2, anchor, threadId: "t" }), ["旧答", "", true]);
+  // 后端边答边存（2026-12-26）：正在答的不记着，下次再取；没答成的写怎么了。
+  const stored = (record) => said({ conversations: { messages: async () => ({ messages: [{ seq: 6, role: "assistant", ...record }] }) } }, "doc", mark(5));
+  assert.deepEqual(await stored({ text: "写到一", status: "streaming" }), ["写到一", "还在答，「展开到右边」能看着它写", false]);
+  assert.deepEqual(await stored({ text: "", status: "failed", error: { reason: "billing", message: "余额不足" } }), ["", "余额不够，或者额度用完了（余额不足）", true]);
+  assert.deepEqual(await stored({ text: "", status: "cancelled" }), ["", "停掉了，没有回答", true]);
 });
 
 test("问过的写在问的那一块旁边：块后来才读出来也对得上；没留下问的字写选中的那段", () => {

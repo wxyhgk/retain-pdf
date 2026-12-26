@@ -36,9 +36,13 @@ const ASK_PROMPTS_DIR: &str = "ask-agent/retainpdf_ask_agent/prompts";
 const ASK_PROMPT_FILES: [&str; 3] = ["ask_system.txt", "ask_tools.txt", "ask_memory.txt"];
 /// models.json 里的服务商名（`--model retainpdf/<模型>`）。
 pub(super) const PI_PROVIDER: &str = "retainpdf";
-/// 读书的三个和互动块的两个（互动块的只在桥给了说明文件时由扩展注册，白名单里一直有）。
-pub(super) const PI_TOOLS: [&str; 7] =
-    ["read_pages", "search_book", "view_page", "openui_spec", "openui_check", "remember", "search_memories"];
+/// 读书的三个、互动块的两个、记忆的两个、控制树的四个（用不上的扩展不注册，白名单里一直有）。
+/// 包装脚本 `retainpdf-pi` 的 `--tools` 是同一份，`backend/pi-agent/tests/control.test.ts` 比对：控制树的四个 2026-12-26 才补上，
+/// 之前扩展注册了、这里和脚本没放行，pi 改不了译文。
+pub(super) const PI_TOOLS: [&str; 11] = [
+    "read_pages", "search_book", "view_page", "openui_spec", "openui_check", "remember", "search_memories",
+    "control_list", "control_read", "control_invoke", "control_write",
+];
 /// 没被连接结束时删掉的私有配置目录，多久以后扫掉。
 const STALE_CONNECTION_AGE: Duration = Duration::from_secs(2 * 24 * 3600);
 /// 和 Python 版 `__main__.py` 一样估上下文窗口。

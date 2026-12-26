@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AskAnswerAction, AskAttachTool, AskContext, AskContextOffer, AskHostStarter, AskMemoryNotice, AskMessage, AskMessageContext, AskPort, AskTurnRecord } from "../contract.js";
+import type { AskLiveSettled } from "../live/types.js";
 import type { AskCitations } from "./AskCitation.js";
 import type { AskWindowMode } from "./AskHeader.js";
 import type { AskHeaderMenuItem } from "./head-menu.js";
@@ -26,15 +27,21 @@ export type AskWindowProps = {
     footer?: ReactNode;
     /** 点问题上面的小标签：回到问的那一处。 */
     onShowContext?: (context: AskMessageContext) => void;
-    /** 之前的问答（宿主存的），接着显示。 */
+    /** 之前的问答（宿主存的），接着显示。port.live 时可以随时换（读了更早的、存好了新的），窗口跟着画；不然只看刚打开时的。 */
     initialMessages?: readonly AskMessage[];
-    /** 「看更早的」：宿主再取一页、换掉 initialMessages 重开窗口。没有更早的给 null。 */
+    /** 「看更早的」：宿主再取一页、换掉 initialMessages（没有 port.live 时要重开窗口）。没有更早的给 null。 */
     earlier?: {
         loading: boolean;
         load: () => void;
     } | null;
     /** 每答完一轮：这一轮交出去追加（问题、回答、出处、记下的记忆）。 */
     onTurn?: (turn: AskTurnRecord) => void;
+    /** 后端托管的会话（port.live）：一轮结束了，后端已经存好——宿主去读新的消息、换掉 initialMessages（窗口不用重开）。用它就不调 onTurn、onTurnDone。 */
+    onSettled?: (turn: AskLiveSettled) => void;
+    /** 后端托管的会话：库里有窗口没看到的（别的窗口问的、断开时答完的），宿主重读一次。 */
+    onStale?: () => void;
+    /** 后端托管的会话：前文太长了，宿主让后端压缩。 */
+    onCompactionDue?: () => void;
     /** 每答完一轮：整段问答交出去存（按书存问答记录的老用法）。sessionId 是答这一轮的 ACP 会话。 */
     onTurnDone?: (messages: AskMessage[], agentId: string, sessionId?: string) => void;
     /** 「深挖」：从这条回答开副对话。不给就没有这个按钮。 */
@@ -50,6 +57,8 @@ export type AskWindowProps = {
     onRewrite?: (questionId: string) => Promise<AskContext | null | void>;
     /** 宿主事后查到的「已记住」（按 onTurn 交出的 answerId）：agent 不在工具卡片 _meta 里报记忆时用。 */
     memories?: ReadonlyMap<string, readonly AskMemoryNotice[]>;
+    /** 写了没发的按这个编号记在本机浏览器里，刷新、关页再回来还在输入框里（一个对话一个编号）。不给就不记。 */
+    draftKey?: string;
     /** 只能看（以前按书存的问答）：没有输入框。 */
     readOnly?: boolean;
     /** 删掉这次提问。不给就没有删除按钮。 */

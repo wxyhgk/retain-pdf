@@ -11,6 +11,7 @@ import type { AskConfigOption } from "@retainpdf/ask";
 import type {
   ReaderAskAgent,
   ReaderAskAnchor,
+  ReaderAskConversationsPort,
   ReaderAskHandlers,
   ReaderAskMessage,
   ReaderAskPort,
@@ -27,6 +28,7 @@ import { loadBrowserStoredConfig, savePersistedBrowserStoredConfig } from "@/pla
 import { createCredential, updateCredential } from "@/platform/api/domains/credentials.js";
 import { mockAskPort } from "@/platform/mock/ask-agent.js";
 import { askMemoriesPort, createAskConversationsPort } from "./ask-conversations-port.js";
+import { createAskLivePort, type AskLiveDeps } from "./ask-live-port.js";
 import { askGlossaryPort } from "./ask-glossary-port.js";
 import { readerNotesPort } from "./reader-notes-port.js";
 import { readerCitations } from "./reader-citations-port.js";
@@ -184,8 +186,7 @@ export function builtinConnection(connections: readonly TranslationConnection[],
  * 设置里那条模型连接（握手、压缩、副对话结论同一套字段，密钥只给凭据库编号）；没配模型是 null。
  * 后端用它压缩主对话、写副对话结论（docs/api/16-AI/02-主对话和记忆.md）。
  */
-export async function askModelConnection(): Promise<AskModelConnectionInput | null> {
-  const connection = defaultConnection();
+export async function askModelConnection(connection: TranslationConnection | null = defaultConnection()): Promise<AskModelConnectionInput | null> {
   const { query, missing } = builtinModelQuery(connection);
   if (missing || !connection) return null;
   return {
@@ -194,6 +195,24 @@ export async function askModelConnection(): Promise<AskModelConnectionInput | nu
     api_protocol: (query.api_protocol || "openai") as AskModelConnectionInput["api_protocol"],
     thinking: query.thinking || "",
     credential_ref: await ensureAskCredential(connection),
+  };
+}
+
+/** 后端托管的会话要宿主给的：自带类 agent 用哪条模型（用户在提问窗选过的优先），本机 agent 自己管。 */
+function liveDeps(builtinAgentIds: ReadonlySet<string>, conversations: ReaderAskConversationsPort): AskLiveDeps {
+  const chosen = (config: Parameters<typeof builtinConnection>[1]) => builtinConnection(savedTranslationConnections(), config, defaultConnection());
+  return {
+    connection: async (agentId, config) => {
+      if (!builtinAgentIds.has(agentId)) return null;
+      const connection = await askModelConnection(chosen(config));
+      if (!connection) throw new Error("设置里还没有配翻译模型");
+      return connection;
+    },
+    modelOptions: (agentId, config) => {
+      const connection = builtinAgentIds.has(agentId) ? chosen(config) : null;
+      return connection ? [builtinModelOption(savedTranslationConnections(), connection)] : [];
+    },
+    reopenConversation: (conversationId) => conversations.reopen(conversationId),
   };
 }
 
@@ -330,14 +349,17 @@ const askThreadsPort: ReaderAskThreadsPort = {
 };
 
 function createRealAskPort(): ReaderAskPort {
-  // 列表里见过的自带类 agent（openSession 只拿到 id）。没列过也认 retainpdf。
-  const builtinAgentIds = new Set<string>([BUILTIN_AGENT_ID]);
+  // 列表里见过的自带类 agent（openSession 只拿到 id）。没列过也认自带的两个。
+  const builtinAgentIds = new Set<string>([BUILTIN_AGENT_ID, PI_AGENT_ID]);
+  const conversations = createAskConversationsPort(() => askModelConnection());
+  const live = liveDeps(builtinAgentIds, conversations);
   return {
     listAgents: () => listAgents(builtinAgentIds),
     installAgent: (agentId) => installAgent(agentId, { start: (id) => installAiAgent(API_PREFIX, id), list: () => listAgents(builtinAgentIds) }),
     openSession: (options, handlers) => openSession(options, handlers, builtinAgentIds),
+    openLive: (bound) => createAskLivePort(bound, live),
     threads: askThreadsPort,
-    conversations: createAskConversationsPort(askModelConnection),
+    conversations,
     memories: askMemoriesPort,
     glossaries: askGlossaryPort,
     notes: readerNotesPort,

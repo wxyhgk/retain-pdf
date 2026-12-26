@@ -2,13 +2,11 @@
  * 「在想…」、回答底下的用量（图标）、空白时的几个常问。图标多、字少，细节放悬停提示。
  */
 import { type ComponentType, type PropsWithChildren, type ReactElement } from "react";
-import { SimpleImageAttachmentAdapter, type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
+import { type DataMessagePartProps, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { type Icon as IconType } from "@retainpdf/icons";
 import { type AskSubagent } from "../acp/parts.js";
 import type { AskContext } from "../contract.js";
-import type { PermissionStore } from "../acp/adapter.js";
 import type { ThreadGroupPart } from "../ui/elements/thread.aui.js";
-export declare const PermissionContext: import("react").Context<PermissionStore>;
 /** ACP 工具的 kind → 图标。自带 agent 的「看第 N 页的图」也是 fetch，看标题里有没有「页」。 */
 export declare function toolIcon(kind: string, title: string): IconType;
 /**
@@ -29,16 +27,9 @@ export declare function PlanBlock({ data }: DataMessagePartProps<{
 }>): ReactElement;
 /** 子 agent（ACP subagent_update）：assistant-ui 官方的 AgentStatus（小胶囊：进行中 / 等着 / 完成 / 失败）。 */
 export declare function SubagentBlock({ data }: DataMessagePartProps<AskSubagent>): ReactElement;
+export { PermissionContext } from "./permission-context.js";
 export { ASK_SLOW_HINT_MS, AskPhaseContext, Waiting } from "./waiting.js";
-/** 自带 agent 只认 png / jpeg / webp / gif，单张最好 4MB 以内（Anthropic 单张约 5MB 上限，一条 WebSocket 消息最大 32MB；后端 11-26 说的）。 */
-export declare const ASK_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
-export declare const ASK_IMAGE_MAX_BYTES: number;
-export declare class AskImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
-    accept: string;
-    add(state: {
-        file: File;
-    }): Promise<import("@assistant-ui/core").PendingAttachment>;
-}
+export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, AskImageAttachmentAdapter } from "./image-attachments.js";
 /** 回答底下的用量（Thread 的 MessageFooter 插槽，和复制、重新回答在同一排）：只一个图标，点开看模型、token、缓存、速度、用时。Extra 跟在后面（深挖……）。 */
 export declare function makeMessageFooter(agentName: () => string, Extra?: ComponentType): () => ReactElement | null;
 export type Starter = {

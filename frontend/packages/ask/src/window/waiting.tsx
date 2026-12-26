@@ -2,15 +2,19 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactElement } from "react";
 import { SMALL_ICON, ThinkIcon } from "@retainpdf/icons";
 
-import type { AskPhase } from "../acp/adapter.js";
 import { AskConfigContext, currentEffort, levelName, splitConfig } from "./AskModelPicker.js";
 import { AskAgentsContext, shortAgentName } from "./agent-row.js";
 
 /** 第一段到之前等多久就补一句「还在等」（本机 agent 起进程、模型排队都可能慢），不说的话像卡住了。 */
 export const ASK_SLOW_HINT_MS = 10_000;
 
-/** 这一问走到哪一步（acp/adapter 的 phase）；没给就当已经问出去了。 */
-export const AskPhaseContext = createContext<{ get: () => AskPhase; subscribe: (listener: () => void) => () => void }>({ get: () => "asking", subscribe: () => () => {} });
+/** 这一问走到哪一步：connecting 在连 agent；asking 问出去了，还没回第一个字；cancelling 按了停，还没停下来。 */
+export type AskPhase = "connecting" | "asking" | "cancelling";
+/** since：这一轮什么时候开始的（刷新以后接着看，秒数不从零数起）；不知道是 null。 */
+export type AskPhaseStore = { get: () => AskPhase; subscribe: (listener: () => void) => () => void; since?: () => number | null };
+
+/** 没给就当已经问出去了。 */
+export const AskPhaseContext = createContext<AskPhaseStore>({ get: () => "asking", subscribe: () => () => {} });
 
 /**
  * Thread 的「正在回答」指示（还没有任何内容时它会画）。2026-11-29 起不只一句静态的「在想…」：
@@ -24,10 +28,10 @@ export function Waiting(): ReactElement {
   const who = useContext(AskAgentsContext);
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
-    const started = Date.now();
-    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    const mounted = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.max(0, Math.floor((Date.now() - (phaseStore.since?.() ?? mounted)) / 1000))), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [phaseStore]);
   const effort = currentEffort(config?.options ?? []);
   const thought = splitConfig(config?.options ?? []).thought;
   const level = thought?.options.find((choice) => choice.value === `${thought.currentValue}`);
@@ -36,7 +40,7 @@ export function Waiting(): ReactElement {
   return (
     <div className="ask-waiting" role="status" data-phase={phase}>
       <span className="ask-dot" aria-hidden />
-      <span key={phase} className="ask-waiting-step">{phase === "connecting" ? `连上 ${agent ? shortAgentName(agent.name) : "agent"}…` : "在想"}</span>
+      <span key={phase} className="ask-waiting-step">{phase === "connecting" ? `连上 ${agent ? shortAgentName(agent.name) : "agent"}…` : phase === "cancelling" ? "正在停" : "在想"}</span>
       {effort?.on && level ? (
         <span className="ask-waiting-effort" style={{ color: effort.color }} title={`思考强度：${levelName(level)}`}>
           <ThinkIcon {...SMALL_ICON} aria-hidden />
@@ -44,7 +48,7 @@ export function Waiting(): ReactElement {
         </span>
       ) : null}
       {seconds >= 2 ? <span className="ask-waiting-time" aria-hidden>{seconds}s</span> : null}
-      {slow ? <span className="ask-waiting-hint">{effort?.on ? "想得深会慢一些" : "还在等回应"}</span> : null}
+      {slow && phase !== "cancelling" ? <span className="ask-waiting-hint">{effort?.on ? "想得深会慢一些" : "还在等回应"}</span> : null}
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { Button } from "@retainpdf/ui";
 
+import { failureText, stoppedText } from "@retainpdf/ask";
+import type { AskConversationMessageRecord } from "@retainpdf/api/ai";
 import type { ReaderAskAnchor, ReaderAskPort } from "../contracts/ask.js";
 import type { ReaderMarginEntry } from "../extensions/types.js";
 import { NoteBody } from "./notes/NoteCard.js";
@@ -12,17 +14,29 @@ import { LIVE_KEY, type AskPlace } from "./use-ask-place.js";
 
 type AnswerPort = Pick<ReaderAskPort, "threads" | "conversations">;
 
-/** 这一问的回答：主对话里紧跟着它的那条；以前按书存的是那一次的第一条回答。没有是空的。 */
-export async function loadAnswer(port: AnswerPort, documentId: string, mark: AskMark): Promise<string> {
+/** 一问的回答：正文；没答完的多一句怎么了；settled 是定了（正在答的过会儿还要再取）。 */
+export type MarkAnswer = { text: string; quiet: string; settled: boolean };
+
+const whole = (text: string): MarkAnswer => ({ text, quiet: text ? "" : "这一问没有留下回答", settled: Boolean(text) });
+
+function readAnswer({ text, status, error }: Pick<AskConversationMessageRecord, "text" | "status" | "error">): MarkAnswer {
+  if (status === "streaming") return { text, quiet: "还在答，「展开到右边」能看着它写", settled: false };
+  if (status === "failed" || status === "interrupted") return { text, quiet: failureText(status, error), settled: true };
+  if (status === "cancelled") return { text, quiet: stoppedText(status, Boolean(text)), settled: true };
+  return whole(text);
+}
+
+/** 这一问的回答：主对话里紧跟着它的那条；以前按书存的是那一次的第一条回答。 */
+export async function loadAnswer(port: AnswerPort, documentId: string, mark: AskMark): Promise<MarkAnswer> {
   if (mark.threadId) {
     const thread = await port.threads?.get(documentId, mark.threadId);
-    return thread?.messages?.find(({ role }) => role === "assistant")?.text ?? "";
+    return whole(thread?.messages?.find(({ role }) => role === "assistant")?.text ?? "");
   }
-  if (!mark.stored || !port.conversations) return "";
+  if (!mark.stored || !port.conversations) return whole("");
   const { conversationId, seq } = mark.stored;
   const { messages } = await port.conversations.messages(conversationId, { beforeSeq: seq + 3, limit: 3 });
   const next = messages.filter((message) => message.seq > seq).sort((a, b) => a.seq - b.seq)[0];
-  return next?.role === "assistant" ? next.text : "";
+  return next?.role === "assistant" ? readAnswer(next) : whole("");
 }
 
 /** 问的那句：没留下字的（以前的记录）写选中的那段。 */
@@ -48,24 +62,25 @@ export function askGroups(marks: readonly AskMark[]): AskMark[][] {
   return groups;
 }
 
-const answers = new Map<string, string>();
+const answers = new Map<string, MarkAnswer>();
 const answerKey = (documentId: string, mark: Pick<AskMark, "messageId" | "threadId" | "key">) => `${documentId}:${mark.messageId ?? mark.threadId ?? mark.key}`;
 /** 刚答完的先记着：收起来再点开不用再去取。 */
-export function rememberAnswer(documentId: string, messageId: string, text: string): void {
-  if (text) answers.set(answerKey(documentId, { messageId, key: 0 }), text);
+export function rememberAnswer(documentId: string, messageId: string, record: Pick<AskConversationMessageRecord, "text" | "status" | "error">): void {
+  const answer = readAnswer(record);
+  if (answer.settled) answers.set(answerKey(documentId, { messageId, key: 0 }), answer);
 }
 
 function MarginAnswer({ mark, port, documentId, onCite }: { mark: AskMark; port: AnswerPort; documentId: string; onCite: ((ref: string) => void) | null }): ReactElement {
   const id = answerKey(documentId, mark);
-  const [answer, setAnswer] = useState<string | null>(() => answers.get(id) ?? null);
+  const [answer, setAnswer] = useState<MarkAnswer | null>(() => answers.get(id) ?? null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
     if (answers.has(id)) return undefined;
     let alive = true;
     loadAnswer(port, documentId, mark).then(
-      (text) => {
-        if (text) answers.set(id, text);
-        if (alive) setAnswer(text);
+      (loaded) => {
+        if (loaded.settled) answers.set(id, loaded);
+        if (alive) setAnswer(loaded);
       },
       (error) => { if (alive) setProblem(error instanceof Error ? error.message : String(error)); },
     );
@@ -74,8 +89,8 @@ function MarginAnswer({ mark, port, documentId, onCite }: { mark: AskMark; port:
   return (
     <>
       <p className="reader-margin-question">{askTitle(mark)}</p>
-      {answer ? <div className="reader-margin-answer"><NoteBody body={answer} onCite={onCite ?? undefined} /></div> : null}
-      {problem || answer !== null && !answer ? <p className="reader-margin-quiet">{problem ? `回答没读出来：${problem}` : "这一问没有留下回答"}</p> : null}
+      {answer?.text ? <div className="reader-margin-answer"><NoteBody body={answer.text} onCite={onCite ?? undefined} /></div> : null}
+      {problem || answer?.quiet ? <p className="reader-margin-quiet">{problem ? `回答没读出来：${problem}` : answer?.quiet}</p> : null}
     </>
   );
 }

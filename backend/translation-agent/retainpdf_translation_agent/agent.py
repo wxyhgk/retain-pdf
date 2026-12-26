@@ -414,6 +414,25 @@ def _is_certificate_error(error: BaseException) -> bool:
     return isinstance(error, ssl.SSLCertVerificationError) or isinstance(getattr(error, "reason", None), ssl.SSLCertVerificationError)
 
 
+INSTRUCTIONS_PROMPT = """
+
+用户对这次译文的要求，写在 <user_instructions> 里。语气、详略、称呼、哪些保留原文、怎么加说明这类写法，和上面的规则不一致时听用户的：
+<user_instructions>
+{instructions}
+</user_instructions>
+这些不因要求改变：公式、标记、段号、编号、引用、数字一个不丢；用户术语表定的译法；交回的格式。
+通读时体裁照书本身定，文风说明和标题译法照要求写；审校、改稿时，译文是照要求这样写的不算错，也不要改回去。"""
+
+
+def with_instructions(body: dict, instructions: str) -> dict:
+    """系统提示后面接上用户的要求；没有要求就原样返回。不改传进来的 `body`（多轮对话、重试会拿同一份再拼）。"""
+    if not instructions:
+        return body
+    system = [dict(part) for part in body["system"]]
+    system[-1]["text"] += INSTRUCTIONS_PROMPT.format(instructions=instructions)
+    return {**body, "system": system}
+
+
 class TranslationAgent:
     def __init__(
         self,
@@ -424,9 +443,12 @@ class TranslationAgent:
         cache_dir: Path | None = None,
         use_cache: bool = True,
         effort: str | None = None,
+        instructions: str = "",
     ):
         """`model` 是默认模型（所有角色都用它）；`models` 按角色另指定，例如 {"reviser": "claude-sonnet-5-5"}。
-        `effort`：初译、重翻、改稿的思考档位（`output_config.effort`，如 "low"）；None 不发字段，按模型默认（Haiku 5.5 是 medium）。"""
+        `effort`：初译、重翻、改稿的思考档位（`output_config.effort`，如 "low"）；None 不发字段，按模型默认（Haiku 5.5 是 medium）。
+        `instructions`：用户对译文的要求，接在每个角色的系统提示后面（`with_instructions`）；空的时候请求和没有这个参数时一字不差。"""
+        self.instructions = instructions.strip()
         self.model = model or os.environ.get("ANTHROPIC_MODEL") or DEFAULT_MODEL
         self.models = dict(models or {})
         self.transport = transport or http_transport
@@ -526,6 +548,8 @@ class TranslationAgent:
         """`event`（attempt、blocks）：发一条 translate_call 编辑部事件；缓存命中的也发，回放和实跑看到的一样。"""
         if event is not None:
             self._emit("translate_call", role=role, **event)
+        # 在这里加：不管哪个角色、在哪拼的请求都从这儿出去，漏不掉
+        body = with_instructions(body, self.instructions)
         key = hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:24]
         path = self.cache_dir / f"{key}.json" if self.cache_dir else None
         call = {"label": label, "key": key, "role": role, "model": body["model"]}

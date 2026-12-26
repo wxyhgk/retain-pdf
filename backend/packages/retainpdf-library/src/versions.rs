@@ -13,6 +13,7 @@ use retainpdf_api_base::error::AppError;
 use retainpdf_core::models::domain::{JobSnapshot, JobStatusKind, TRANSLATION_VERSION_ORIGIN_STUDY};
 use retainpdf_data::db::{Db, TranslationVersionRecord};
 
+use crate::merge::coverage::job_pages;
 use crate::merge::page_count::book_page_count;
 use crate::merge::reading::{document_merge_sources, ReadingSelection};
 
@@ -100,7 +101,7 @@ pub struct TranslationVersionView {
     pub base_version_id: Option<String>,
     pub created_at: String,
     pub hidden: bool,
-    /// running（还有任务在排队或在跑）/ succeeded / failed / canceled。
+    /// running（还有任务在排队或在跑）/ succeeded / failed / canceled。失败过、后来重做好了的算 succeeded，见 [`status_of`]。
     pub status: String,
     pub job_ids: Vec<String>,
     /// 这个版本自己翻了哪些页（1 起，闭区间，连续的并成一段）；不含沿用来源版本的页。
@@ -158,8 +159,13 @@ pub(crate) fn translation_versions_view(
                     (job.translation_engine().to_string(), job.translation_model().to_string(), job.translation_reviewer_model().to_string())
                 })
                 .unwrap_or_default();
-            // 同一个学习版重新生成过（换了难度），名字按最新的那次
-            let named_after = if record.origin == TRANSLATION_VERSION_ORIGIN_STUDY { own_jobs.last() } else { first };
+            // 同一个学习版重新生成过（换了难度），名字按最新的那次；没生成成的那次不算，读到的还是前一次的
+            let named_after = if record.origin == TRANSLATION_VERSION_ORIGIN_STUDY {
+                let made = |job: &&&JobSnapshot| !matches!(job.status, JobStatusKind::Failed | JobStatusKind::Canceled);
+                own_jobs.iter().rev().find(made).or(own_jobs.last())
+            } else {
+                first
+            };
             let page_ranges = ranges(&pages);
             let whole_book = page_count > 0 && pages.len() as u32 == page_count;
             let name = if record.label.trim().is_empty() {
@@ -176,7 +182,7 @@ pub(crate) fn translation_versions_view(
                 base_version_id: record.base_version_id,
                 created_at: record.created_at,
                 hidden: record.hidden_at.is_some(),
-                status: status_of(&own_jobs),
+                status: status_of(&own_jobs, &pages, page_count),
                 job_ids: record.job_ids,
                 page_ranges,
                 whole_book,
@@ -239,11 +245,17 @@ pub(crate) fn patch_translation_version(
 
 // ── 小工具 ──────────────────────────────────────────────────────────────────
 
-fn status_of(jobs: &[&JobSnapshot]) -> String {
+/// 一个版本的状态。失败的任务，要翻的页这个版本里已经有能读的译文了（后来续跑、重新生成成功，或者只是重新排版没排成），
+/// 就不算失败；还缺页的才是 failed。`readable` 是这个版本自己的、现在能读的页。
+fn status_of(jobs: &[&JobSnapshot], readable: &BTreeSet<u32>, page_count: u32) -> String {
+    let still_failed = |job: &&JobSnapshot| {
+        job.status == JobStatusKind::Failed
+            && (readable.is_empty() || job_pages(job, page_count).iter().any(|page| !readable.contains(page)))
+    };
     let statuses: Vec<&JobStatusKind> = jobs.iter().map(|job| &job.status).collect();
     let status = if statuses.iter().any(|s| matches!(s, JobStatusKind::Queued | JobStatusKind::Running)) {
         "running"
-    } else if statuses.iter().any(|s| matches!(s, JobStatusKind::Failed)) {
+    } else if jobs.iter().any(still_failed) {
         "failed"
     } else if !statuses.is_empty() && statuses.iter().all(|s| matches!(s, JobStatusKind::Canceled)) {
         "canceled"

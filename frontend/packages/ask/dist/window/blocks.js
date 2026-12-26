@@ -2,13 +2,15 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
 /** 提问窗往 assistant-ui 的 Thread 里塞的几块（AskWindow 用）：工具调用一行一个、工具分组的图标、计划、子 agent、
  * 「在想…」、回答底下的用量（图标）、空白时的几个常问。图标多、字少，细节放悬停提示。
  */
-import { createContext, useContext, useState, useSyncExternalStore } from "react";
-import { SimpleImageAttachmentAdapter, useAuiState } from "@assistant-ui/react";
+import { useContext, useState, useSyncExternalStore } from "react";
+import { useAuiState } from "@assistant-ui/react";
 import { ArrowDownIcon, ArrowUpIcon, BookIcon, CacheReadIcon, CacheWriteIcon, ChartIcon, ClockIcon, CloseIcon, ContextIcon, CostIcon, DeepIcon, DoneIcon, EditIcon, SumIcon, HtmlPageIcon, ITEM_ICON, LoadingIcon, LookIcon, ModelIcon, PictureIcon, SMALL_ICON, SearchIcon, SpeedIcon, TerminalIcon, TimerIcon, ToolIcon, TraceIcon, TranslatedIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { turnFooterItems } from "../acp/parts.js";
 import { AskPageText } from "./AskPageLink.js";
 import { EditConfirm, EditDiff } from "./edit-diff.js";
+import { PermissionContext } from "./permission-context.js";
+import { ProcessFlatContext } from "./process-group.js";
 import { QuestionToolCard, toolQuestions } from "./question-tool.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskConversationContext } from "./conversation.js";
@@ -18,7 +20,6 @@ import { ToolFallback } from "../ui/elements/tool-fallback.aui.js";
 import { ToolGroupContent, ToolGroupRoot, ToolGroupTrigger } from "../ui/elements/tool-group.aui.js";
 import { TodoList } from "../ui/elements/todo-list.js";
 import { AgentStatus } from "../ui/elements/agent-status.js";
-export const PermissionContext = createContext(null);
 const ACP_TO_AUI_KIND = {
     allow_once: "allow-once",
     allow_always: "allow-always",
@@ -91,6 +92,7 @@ export function ToolCard(props) {
 export function AskToolGroup({ group, children }) {
     const parts = useAuiState((state) => state.message.parts);
     const [open, setOpen] = useState(false);
+    const flat = useContext(ProcessFlatContext);
     const tools = group.indices.map((index) => parts[index]).filter((part) => part?.type === "tool-call");
     const running = group.status.type === "running";
     const current = running ? tools.find((part) => part.artifact?.status !== "completed" && part.artifact?.status !== "failed") || tools[tools.length - 1] : null;
@@ -100,7 +102,8 @@ export function AskToolGroup({ group, children }) {
             return [Icon, Icon];
         })).values()].slice(0, 4);
     // 只有一个工具（子 agent、计划夹在中间时 assistant-ui 会把每个工具单独分一组）：直接画那一行，不套一层「用了 1 个工具」。
-    if (tools.length <= 1)
+    // 摊开收成一行的过程时也直接画：点一下就看到每一步。
+    if (tools.length <= 1 || flat)
         return _jsx(_Fragment, { children: children });
     const text = current?.artifact?.title || current?.toolName || "";
     const label = (_jsxs("span", { className: "ask-toolgroup", title: `用了 ${tools.length} 个工具`, children: [kinds.map((Icon, index) => _jsx(Icon, { size: 13, "aria-hidden": true }, index)), text ? _jsx("span", { className: "ask-toolgroup-text", children: text }) : null, tools.length > 1 ? _jsxs("span", { className: "ask-toolgroup-count", children: ["\u00D7", tools.length] }) : null] }));
@@ -123,20 +126,9 @@ export function SubagentBlock({ data }) {
                 : "working";
     return (_jsx("div", { className: "ask-subagent", children: _jsx(AgentStatus, { state: state, trailing: null, label: data.description ? `${data.title} · ${data.description}` : data.title }) }));
 }
+export { PermissionContext } from "./permission-context.js";
 export { ASK_SLOW_HINT_MS, AskPhaseContext, Waiting } from "./waiting.js";
-/** 自带 agent 只认 png / jpeg / webp / gif，单张最好 4MB 以内（Anthropic 单张约 5MB 上限，一条 WebSocket 消息最大 32MB；后端 11-26 说的）。 */
-export const ASK_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
-export const ASK_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-export class AskImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
-    accept = ASK_IMAGE_TYPES;
-    async add(state) {
-        if (!ASK_IMAGE_TYPES.split(",").includes(state.file.type))
-            throw new Error("只能贴 PNG、JPEG、WebP、GIF 图片");
-        if (state.file.size > ASK_IMAGE_MAX_BYTES)
-            throw new Error("图片太大（超过 4MB），先压一下再贴");
-        return super.add(state);
-    }
-}
+export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, AskImageAttachmentAdapter } from "./image-attachments.js";
 const FOOTER_ICONS = {
     model: ModelIcon,
     input: ArrowUpIcon,
@@ -203,7 +195,7 @@ export function PendingStarters() {
     const send = useContext(AskSendContext);
     const empty = useAuiState((state) => !state.composer.text.trim());
     const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
-    const running = useAuiState((state) => state.thread.isRunning);
+    const running = useAuiState((state) => state.thread.isRunning && !state.thread.capabilities.queue);
     // 只带着页码（没选字，2026-11-29 起一直有）不出这一排：省地方，空对话时下面的欢迎处有。
     const hasQuote = Boolean(pending?.quote);
     if (!(hasQuote || hasImage) || !send || !empty || running)

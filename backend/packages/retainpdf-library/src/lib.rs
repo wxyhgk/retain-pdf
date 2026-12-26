@@ -57,7 +57,8 @@ pub use api::{
     TranslationVersionView, TranslationVersionsQuery, TranslationVersionsView,
 };
 pub use ai_control::{
-    audit as audit_ai_control, control_bind_book, control_invoke_view, control_uses_book, control_list_view, control_read_view, control_revise_rejected,
+    audit as audit_ai_control, control_bind_book, control_cancel_result, control_job_view, control_resume_result, control_translate,
+    ControlJobCall, ControlTranslateRequest, control_invoke_view, control_uses_book, control_list_view, control_read_view, control_revise_rejected,
     control_revise_result, control_tools_view, control_write_view, ControlCaller, ControlImageView, ControlInvoke,
     ControlInvokeInput, ControlPathInput, ControlResultView, ControlReviseRequest, ControlToolView, ControlToolsView,
     ControlToolsQuery, ControlTurnInput, ControlWriteInput,

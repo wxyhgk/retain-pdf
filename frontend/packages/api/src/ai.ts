@@ -52,3 +52,4 @@ export function deleteAskThread(apiPrefix: string | undefined, documentId: strin
 }
 
 export * from "./ai-conversations.js";
+export * from "./ask-sessions.js";

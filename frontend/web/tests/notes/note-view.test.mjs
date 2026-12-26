@@ -52,3 +52,13 @@ test("写进来的 HTML 是字，不是标签", () => drawn("a <img src=x onerro
   assert.match(host.textContent, /<img src=x onerror=alert\(1\)>/);
   assert.match(host.textContent, /<f1-e32\/>/);
 }));
+
+test("选一段复制：公式是 TeX，出处角标不带，折行用的那份藏着的公式不重复", () => drawn("势 $x^2$ [[p1-b1]]。\n\n$$\na+b\n$$", async (host) => {
+  const { copyOf } = await import("../../../packages/ui/src/lib/clean-copy.ts");
+  const spare = host.querySelector(".katex-display").cloneNode(true);
+  spare.hidden = true;
+  host.querySelector(".note-display-math-formula").append(spare);
+  const range = document.createRange();
+  range.selectNodeContents(host);
+  assert.equal(copyOf(range, "sup.note-cite").text, "势 $x^2$。\n$$\na+b\n$$");
+}));

@@ -1,5 +1,5 @@
 import type { AskMessage } from "../contract.js";
-import { type AskTurn } from "./parts.js";
+import { type AskPart, type AskTurn } from "./parts.js";
 type PartLike = {
     type: string;
     text?: string;
@@ -50,21 +50,59 @@ export declare function toInitialMessages(messages: readonly AskMessage[]): ({
     id: string;
     role: "assistant";
     content: ({
-        timing: {
-            startedAt: number;
-            completedAt: number;
-        };
-        type: "reasoning";
-        text: string;
-    } | {
-        timing?: undefined;
-        type: "reasoning";
-        text: string;
-    } | {
         type: "text";
         text: string;
+    } | {
+        type: "reasoning";
+        text: string;
+        timing?: import("./parts.js").AskTiming;
+    } | {
+        type: "data";
+        name: "plan";
+        data: {
+            entries: import("@agentclientprotocol/sdk").PlanEntry[];
+        };
+    } | {
+        type: "data";
+        name: "subagent";
+        data: import("./parts.js").AskSubagent;
+    } | {
+        type: "tool-call";
+        timing?: import("./parts.js").AskTiming;
+        toolCallId: string;
+        toolName: string;
+        argsText: string;
+        result?: unknown;
+        isError?: boolean;
+        artifact: {
+            title: string;
+            kind: string;
+            status: "pending" | "in_progress" | "completed" | "failed";
+            locations: string[];
+            output: string;
+            memory?: import("../contract.js").AskMemoryNotice;
+            diffs?: import("./parts.js").AskEdit[];
+        };
+        args: never;
     })[];
     status: {
+        type: "running";
+        error?: undefined;
+        reason?: undefined;
+    } | {
+        type: "incomplete";
+        reason: "cancelled";
+        error?: undefined;
+    } | {
+        type: "incomplete";
+        reason: "error";
+        error: string;
+    } | {
+        error?: undefined;
+        type: "incomplete";
+        reason: "length";
+    } | {
+        error?: undefined;
         type: "complete";
         reason: "stop";
     };
@@ -86,27 +124,67 @@ export declare function toInitialMessages(messages: readonly AskMessage[]): ({
                     };
                 };
             };
+            failure?: string;
+            stopped?: string;
         };
     };
 } | {
     id?: undefined;
     role: "assistant";
     content: ({
-        timing: {
-            startedAt: number;
-            completedAt: number;
-        };
-        type: "reasoning";
-        text: string;
-    } | {
-        timing?: undefined;
-        type: "reasoning";
-        text: string;
-    } | {
         type: "text";
         text: string;
+    } | {
+        type: "reasoning";
+        text: string;
+        timing?: import("./parts.js").AskTiming;
+    } | {
+        type: "data";
+        name: "plan";
+        data: {
+            entries: import("@agentclientprotocol/sdk").PlanEntry[];
+        };
+    } | {
+        type: "data";
+        name: "subagent";
+        data: import("./parts.js").AskSubagent;
+    } | {
+        type: "tool-call";
+        timing?: import("./parts.js").AskTiming;
+        toolCallId: string;
+        toolName: string;
+        argsText: string;
+        result?: unknown;
+        isError?: boolean;
+        artifact: {
+            title: string;
+            kind: string;
+            status: "pending" | "in_progress" | "completed" | "failed";
+            locations: string[];
+            output: string;
+            memory?: import("../contract.js").AskMemoryNotice;
+            diffs?: import("./parts.js").AskEdit[];
+        };
+        args: never;
     })[];
     status: {
+        type: "running";
+        error?: undefined;
+        reason?: undefined;
+    } | {
+        type: "incomplete";
+        reason: "cancelled";
+        error?: undefined;
+    } | {
+        type: "incomplete";
+        reason: "error";
+        error: string;
+    } | {
+        error?: undefined;
+        type: "incomplete";
+        reason: "length";
+    } | {
+        error?: undefined;
         type: "complete";
         reason: "stop";
     };
@@ -128,8 +206,47 @@ export declare function toInitialMessages(messages: readonly AskMessage[]): ({
                     };
                 };
             };
+            failure?: string;
+            stopped?: string;
         };
     };
+})[];
+/** 一轮回答 → assistant-ui 的 content parts。 */
+export declare function toAssistantParts(parts: readonly AskPart[]): ({
+    type: "text";
+    text: string;
+} | {
+    type: "reasoning";
+    text: string;
+    timing?: import("./parts.js").AskTiming;
+} | {
+    type: "data";
+    name: "plan";
+    data: {
+        entries: import("@agentclientprotocol/sdk").PlanEntry[];
+    };
+} | {
+    type: "data";
+    name: "subagent";
+    data: import("./parts.js").AskSubagent;
+} | {
+    type: "tool-call";
+    timing?: import("./parts.js").AskTiming;
+    toolCallId: string;
+    toolName: string;
+    argsText: string;
+    result?: unknown;
+    isError?: boolean;
+    artifact: {
+        title: string;
+        kind: string;
+        status: "pending" | "in_progress" | "completed" | "failed";
+        locations: string[];
+        output: string;
+        memory?: import("../contract.js").AskMemoryNotice;
+        diffs?: import("./parts.js").AskEdit[];
+    };
+    args: never;
 })[];
 /** 新会话的第一问前面带的「之前的对话」：最近几条，太长从前面截。没有就是空串。 */
 export declare function historyText(messages: readonly MessageLike[]): string;

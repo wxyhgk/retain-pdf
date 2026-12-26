@@ -5,21 +5,20 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CloseIcon, QuoteIcon, SMALL_ICON } from "@retainpdf/icons";
-import { Button } from "@retainpdf/ui";
+import { Button, plainFormulas, wholeFormulas } from "@retainpdf/ui";
 import { PendingStarters } from "./blocks.js";
+import { CITE } from "./copy-answer.js";
 import { ContextOfferBar, PendingContextBar } from "./conversation.js";
+import { QueueStrip } from "./queue-strip.js";
 import { AskQuestions } from "./ask-question.js";
 /** 引用最多带多少字（超出截断加「…」）。 */
 export const QUOTE_LIMIT = 600;
-const BLOCK_TAGS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, div.katex-display";
-/** 选区里的字：公式换回 TeX（KaTeX 画出来的字会重复），段落之间换行，空白收拢，超长截断。 */
+const BLOCK_TAGS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, div[data-tex]";
+/** 选区里的字：公式换回 TeX（KaTeX 画出来的字会重复，切到一半的算整个），出处角标不带，段落之间换行，空白收拢，超长截断。 */
 export function rangeText(range, doc = document) {
     const box = doc.createElement("div");
-    box.appendChild(range.cloneContents());
-    for (const math of Array.from(box.querySelectorAll(".katex"))) {
-        const tex = math.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
-        math.replaceWith(doc.createTextNode(tex ? `$${tex}$` : math.textContent || ""));
-    }
+    box.appendChild(wholeFormulas(range).cloneContents());
+    plainFormulas(box, CITE);
     for (const block of Array.from(box.querySelectorAll(BLOCK_TAGS)))
         block.append(doc.createTextNode("\n"));
     const text = (box.textContent || "")
@@ -115,7 +114,7 @@ export function AnswerQuoteBar() {
  * 2026-11-29 收紧：以前四样一层层竖着叠，小窗里输入区能占掉半个窗口。
  */
 export function ComposerBars() {
-    return (_jsxs("div", { className: "ask-composer-bars", children: [_jsx(AskQuestions, {}), _jsx(AnswerQuoteBar, {}), _jsx(PendingContextBar, {}), _jsx(ContextOfferBar, {}), _jsx(PendingStarters, {})] }));
+    return (_jsxs("div", { className: "ask-composer-bars", children: [_jsx(AskQuestions, {}), _jsx(QueueStrip, {}), _jsx(AnswerQuoteBar, {}), _jsx(PendingContextBar, {}), _jsx(ContextOfferBar, {}), _jsx(PendingStarters, {})] }));
 }
 /** 问题气泡里的字：开头的引用画成引用框。 */
 export function UserText({ text }) {

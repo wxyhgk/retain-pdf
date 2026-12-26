@@ -11,6 +11,10 @@
 // （--ask-composer-edge / -bg / -glow、--ask-send-bg / -fg / -hover，没定时照原样），思考强度靠它染色；加 readOnly：不画输入框和操作条。
 // 2026-11-29 正在回答时输入框提示改成「先打下一句，答完再发」（本来就能打，只是没人知道）。
 // 2026-11-29 输入框底下那一排永远一行：左边那组（附件、ComposerExtra）min-w-0 flex-1 可以缩，里面的按钮自己截字，不再折到第二行。
+import { useCopyAnswer, useSaveAnswer } from "../../window/copy-answer.js";
+// 2026-12-26 正在答时能接着发（队列）：写了字就多一颗发送；思考、工具、中途那句套进 ProcessGroup（../../window/process-group.tsx），正文写起来收成一行。
+// 2026-12-26 「复制」「导出成 Markdown」给收拾过的字（../../window/copy-answer.ts）：中途那句、出处记号不要，公式统一写成 $。
+// 2026-12-26 没答成的那一条底下加「再问一次」；会话不能切换版本时（后端托管）不画「n / m」。
 
 import {
   ComposerAddAttachment,
@@ -84,6 +88,7 @@ import {
   type FC,
   type PropsWithChildren,
 } from "react";
+import { ProcessGroup, useProcessGroupBy } from "../../window/process-group.js";
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
@@ -568,6 +573,7 @@ const ThreadSuggestionItem: FC = () => {
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const beforeSend = useBeforeSend();
   const running = useAuiState((s) => s.thread.isRunning);
+  const queues = useAuiState((s) => s.thread.capabilities.queue);
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col" onSubmit={beforeSend}>
       <ComposerPrimitive.AttachmentDropzone asChild>
@@ -577,7 +583,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
         >
           <ComposerAttachments />
           <ComposerPrimitive.Input
-            placeholder={running ? "先打下一句，答完再发" : "问点什么…"}
+            placeholder={!running ? "问点什么…" : queues ? "接着问，答完就答这一问" : "先打下一句，答完再发"}
             className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-0 w-full resize-none bg-transparent px-2.5 py-1 text-[length:var(--ui-text-md,13px)] leading-[1.6] outline-none"
             rows={1}
             autoFocus={autoFocus}
@@ -648,6 +654,7 @@ const ComposerAction: FC = () => {
         <AuiIf
           condition={(s) =>
             (!s.composer.canCancel ||
+              (s.thread.capabilities.queue && !s.composer.isEmpty) ||
               (s.thread.voice !== undefined &&
                 s.composer.submission === undefined)) &&
             !shouldShowComposerResume(s)
@@ -733,6 +740,17 @@ const MessageError: FC = () => {
             重新回答
           </Button>
         </ActionBarPrimitive.RefreshRun>
+        {/* 我们加的（上游没有）：没答成的就地再问一次，不用去底下找「重新回答」。 */}
+        <ActionBarPrimitive.Reload asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 text-[length:var(--ui-text-sm,12px)] disabled:hidden"
+          >
+            <RefreshCwIcon className="size-3.5" />
+            再问一次
+          </Button>
+        </ActionBarPrimitive.Reload>
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
   );
@@ -749,7 +767,7 @@ const AssistantMessage: FC = () => {
     MessageAfter,
     readOnly,
   } = useContext(ThreadComponentsContext);
-  const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
+  const groupBy = useProcessGroupBy(TaskGroupComponent ? taskAwareGroupBy : messageGroupBy);
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -768,6 +786,8 @@ const AssistantMessage: FC = () => {
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
             switch (part.type) {
+              case "group-process":
+                return <ProcessGroup indices={part.indices}>{children}</ProcessGroup>;
               case "group-chainOfThought":
                 return <div data-slot="aui_chain-of-thought">{children}</div>;
               case "group-task":
@@ -854,22 +874,21 @@ const AssistantMessage: FC = () => {
 };
 
 const AssistantActionBar: FC = () => {
+  const { copied, empty, copy } = useCopyAnswer();
+  const saveAnswer = useSaveAnswer();
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
       className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200"
     >
-      <ActionBarPrimitive.Copy asChild>
-        <TooltipIconButton tooltip="复制">
-          <AuiIf condition={(s) => s.message.isCopied}>
-            <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-          </AuiIf>
-          <AuiIf condition={(s) => !s.message.isCopied}>
-            <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
-          </AuiIf>
-        </TooltipIconButton>
-      </ActionBarPrimitive.Copy>
+      <TooltipIconButton tooltip="复制" disabled={empty} onClick={copy}>
+        {copied ? (
+          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
+        ) : (
+          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
+        )}
+      </TooltipIconButton>
       <AuiIf condition={(s) => s.thread.capabilities.feedback}>
         <ActionBarPrimitive.FeedbackPositive asChild>
           <TooltipIconButton
@@ -908,7 +927,7 @@ const AssistantActionBar: FC = () => {
           sideOffset={6}
           className="aui-action-bar-more-content bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] overflow-hidden rounded-xl border p-1.5"
         >
-          <ActionBarPrimitive.ExportMarkdown asChild>
+          <ActionBarPrimitive.ExportMarkdown asChild onExport={saveAnswer}>
             <ActionBarMorePrimitive.Item className="aui-action-bar-more-item hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[length:var(--ui-text-sm,12px)] leading-[calc(1.25/0.875)] outline-none select-none">
               <DownloadIcon className="size-4" />
               导出成 Markdown
@@ -1030,6 +1049,9 @@ const BranchPicker: FC<BranchPickerPrimitive.Root.Props> = ({
   className,
   ...rest
 }) => {
+  // 我们加的（上游没有）：后端托管的会话不能翻回旧的那一版（作废了，看「改过」），不画。
+  const canSwitch = useAuiState((state) => state.thread.capabilities.switchToBranch);
+  if (!canSwitch) return null;
   return (
     <BranchPickerPrimitive.Root
       hideWhenSingleBranch

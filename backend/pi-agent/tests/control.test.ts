@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { CONTROL_TOOL_SPECS, CONTROL_TOOLS, ControlClient, makeControlClient, SHORTCUTS } from "../extension/control.ts";
 import type { ControlHttp } from "../extension/control.ts";
 import retainpdfBook, { TOOL_SPECS } from "../extension/index.ts";
+import { OPENUI_TOOL_SPECS } from "../extension/openui.ts";
 import { MEMORY_TOOL_SPECS } from "../extension/memory.ts";
 
 const SNAPSHOT = new URL("../../packages/retainpdf-library/tests/fixtures/ai_control/control_tools.json", import.meta.url);
@@ -21,6 +22,17 @@ test("the tool definitions are the backend's", () => {
   for (const tool of backend) {
     if (tool.invokes) assert.equal(SHORTCUTS[tool.name], tool.invokes, tool.name);
   }
+});
+
+// pi 有三道关：包装脚本的 --tools、桥写的 defaultTools（acp/pi.rs 的 PI_TOOLS）、扩展的拦截。漏一道工具就用不了，
+// 模型看不到也不报错（控制树的四个漏过，2026-12-26 补上）
+test("every registered tool is let through by the wrapper and the bridge", () => {
+  const names = [...TOOL_SPECS, ...OPENUI_TOOL_SPECS, ...MEMORY_TOOL_SPECS, ...CONTROL_TOOL_SPECS].map((spec) => spec.name).sort();
+  const wrapper = readFileSync(new URL("../bin/retainpdf-pi", import.meta.url), "utf8");
+  assert.deepEqual(/^\s*--tools ([a-z_,]+)/m.exec(wrapper)![1].split(",").sort(), names);
+  const bridge = readFileSync(new URL("../../packages/retainpdf-providers/src/acp/pi.rs", import.meta.url), "utf8");
+  const allowed = /const PI_TOOLS: \[&str; \d+\] = \[([^\]]*)\]/.exec(bridge)![1];
+  assert.deepEqual([...allowed.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]).sort(), names);
 });
 
 function fakeBackend(replies: Record<string, any> = {}) {

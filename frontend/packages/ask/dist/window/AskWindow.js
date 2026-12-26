@@ -5,22 +5,20 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  * - 宿主给了 margin 就写在页边：同一个对话、同一个会话，只画眼前这几问（margin-thread.tsx）；展开到右边时正在写的回答不断。
  *   Esc / ✕ 关。标题栏见 AskHeader.tsx（对话、「···」、窗口摆法）；谁来答（agent、模型、思考）在输入框那颗按钮（AskModelPicker.tsx）。
  * - 一直延续的对话（2026-11-26 主对话）：输入框上面是下一问带的出处、问题上面是问的哪儿、「深挖」、「已记住（撤销）」，见 conversation.tsx；
- *   每答完一轮交给宿主追加（use-turns.ts）。回答里选字，下一问引用那段（answer-quote.tsx）。
+ *   回答里选字，下一问引用那段（answer-quote.tsx）。
  * - 对话：整套照搬 assistant-ui 官方的 Thread（../ui/elements/thread.aui.tsx：复制、重新回答、改问题、版本切换、回到最下面、
- *   Markdown + KaTeX、思考、工具调用分组、许可），runtime 是 LocalRuntime + 我们的 ACP 适配（../acp/adapter.ts）。
+ *   Markdown + KaTeX、思考、工具调用分组、许可），背后是后端托管的会话（use-live-chat.ts），宿主没给就是窗口自己连 ACP（use-local-chat.ts）。
  * - 我们往里塞的几块在 blocks.tsx：工具调用一行一个、工具分组的图标、计划 / 子 agent、「在想…」、用量（图标）、常问。
  * - 回答和工具调用里的页码能点（page-citations.ts、AskPageLink.tsx），点了交给宿主跳页。
  * 宿主给什么、能改什么：见包的 README.md。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { FullIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
-import { AssistantRuntimeProvider, makeAssistantDataUI, useLocalRuntime } from "@assistant-ui/react";
-import { toInitialMessages } from "../acp/messages.js";
-import { PermissionStore, createAcpChatAdapter } from "../acp/adapter.js";
+import { AssistantRuntimeProvider, makeAssistantDataUI } from "@assistant-ui/react";
 import { Thread } from "../ui/elements/thread.aui.js";
-import { AskImageAttachmentAdapter, AskPhaseContext, AskToolGroup, PermissionContext, PlanBlock, SubagentBlock, ToolCard, Waiting, makeMessageFooter, makeWelcome, } from "./blocks.js";
+import { AskPhaseContext, AskToolGroup, PermissionContext, PlanBlock, SubagentBlock, ToolCard, Waiting, makeMessageFooter, makeWelcome, } from "./blocks.js";
 import { AskHeader } from "./AskHeader.js";
 import { AskAgentsContext, InstallNote, shortAgentName } from "./agent-row.js";
 import { useAskAgents } from "./use-agents.js";
@@ -32,17 +30,20 @@ import { AskPageContext } from "./AskPageLink.js";
 import { AskCitationContext, useCitationHost } from "./AskCitation.js";
 import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort } from "./AskModelPicker.js";
-import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
 import { saveWindowMemory } from "./window-memory.js";
 import { MarginThread, useMarginStart } from "./margin-thread.js";
 import { useProgress } from "./use-progress.js";
+import { useDraft } from "./drafts.js";
+import { useCleanCopy } from "./copy-answer.js";
 import { useWindowLayout } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
 import { AskConversationContext, ConversationFooter, EarlierHistory, MessageAfter, QuestionContextTag } from "./conversation.js";
 import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./answer-quote.js";
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
-import { useTurns } from "./use-turns.js";
+import { useLiveChat } from "./use-live-chat.js";
+import { useLocalChat } from "./use-local-chat.js";
+import { AskQueueContext } from "./queue-strip.js";
 import { NewConversationButton, NewConversationContext } from "./new-conversation.js";
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度），最右边（发送左边）开个新对话。 */
 function ComposerExtra() {
@@ -52,64 +53,35 @@ function ComposerExtra() {
 const PlanDataUI = makeAssistantDataUI({ name: "plan", render: PlanBlock });
 const SubagentDataUI = makeAssistantDataUI({ name: "subagent", render: SubagentBlock });
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, ASK_SLOW_HINT_MS } from "./blocks.js";
+/** 宿主给了后端托管的会话就用它，不然窗口自己连（一个窗口从头到尾是一种：换对话时宿主换 key 重开）。 */
 export default function AskWindow(props) {
-    const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockHost, onNewConversation, margin = null, starters } = props;
+    const live = props.readOnly ? null : props.port.live;
+    return live ? _jsx(LiveWindow, { ...props, live: live }) : _jsx(LocalWindow, { ...props });
+}
+function LiveWindow({ live, ...props }) {
+    const agents = useAskAgents(props.port);
+    return _jsx(WindowView, { ...props, agents: agents, chat: useLiveChat(props, live, agents) });
+}
+function LocalWindow(props) {
+    const agents = useAskAgents(props.port);
+    return _jsx(WindowView, { ...props, agents: agents, chat: useLocalChat(props, agents) });
+}
+function WindowView(props) {
+    const { port, context, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockHost, onNewConversation, margin = null, starters, chat } = props;
     useKatexStylesheet(katexStylesheetUrl);
-    // agent 列表、默认挑哪个、代装（use-agents.ts）。
-    const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
-    const live = useRef({ agentId, context, onContextUsed, onRewrite });
-    live.current = { agentId, context, onContextUsed, onRewrite };
-    // 发出去的问题问的是哪儿（按消息编号；画问题上面的小标签）。
-    const [asked, setAsked] = useState(() => new Map());
-    const permissions = useMemo(() => new PermissionStore(), []);
-    // agent 的设置项（模型、思考强度……，ACP 的 configOptions）；用户选过的值按 agent 记在本机浏览器里，新会话再设一次。
-    const [config, setConfig] = useState([]);
-    const chat = useMemo(() => createAcpChatAdapter({
-        port,
-        permissions,
-        getAgentId: () => live.current.agentId,
-        getContext: () => live.current.context,
-        initialIds: (initialMessages || []).map((message) => message.id || ""),
-        onRewrite: async (questionId) => live.current.onRewrite?.(questionId),
-        onAsked: (messageId, used) => {
-            if (!used)
-                return;
-            setAsked((current) => new Map(current).set(messageId, { page: used.page, label: used.label, data: used.meta }));
-            live.current.onContextUsed?.(used);
-        },
-        onConfig: setConfig,
-        getDesiredConfig: () => loadDesiredConfig(live.current.agentId),
-    }), [port, permissions]);
-    useEffect(() => () => chat.close(), [chat]);
-    useEffect(() => { if (props.renewSession)
-        chat.renew(); }, [chat, props.renewSession]);
-    // 选了 agent 就提前开会话：不用先问一句，就能看到它有哪些模型、思考强度。
-    useEffect(() => {
-        setConfig([]);
-        if (agentId)
-            void chat.prepare();
-    }, [chat, agentId]);
-    const configState = useMemo(() => ({
-        options: config,
-        set: (configId, value) => {
-            saveDesiredConfig(live.current.agentId, configId, value);
-            setConfig((current) => current.map((option) => (option.id === configId ? { ...option, currentValue: value } : option)));
-            void chat.setConfig(configId, value).catch(() => { });
-        },
-    }), [config, chat]);
-    // 之前的问答接着显示（agent 那边是新会话：出处和之前几轮会跟着下一问带过去，见 acp-adapter）。
-    const [initial] = useState(() => toInitialMessages(initialMessages || []));
-    // 输入框的「+」：贴图片（截图、扫描页、图表）一起问；发出去是 ACP 的 image 块（acp-adapter 的 imageBlocks）。
-    const attachments = useMemo(() => new AskImageAttachmentAdapter(), []);
-    const runtime = useLocalRuntime(chat.adapter, { initialMessages: initial, adapters: { attachments } });
-    // 每答完一轮交给宿主（use-turns.ts）。
-    const currentAgent = useCallback(() => live.current.agentId, []);
+    // agent 列表、默认挑哪个、代装（use-agents.ts）；对话怎么连的见 ask-chat.ts。
+    const { agents, agentId, setAgentId, loadError, installing, install } = props.agents;
+    const live = useRef({ agentId });
+    live.current = { agentId };
+    const { runtime, asked, config } = chat;
+    const configState = useMemo(() => ({ options: config, set: chat.setConfig }), [config, chat.setConfig]);
     useProgress(runtime.thread, props.onProgress);
+    useDraft(runtime.thread.composer, readOnly ? undefined : props.draftKey);
     const marginFocused = useRef(0);
-    const marginFrom = useMarginStart(runtime.thread, margin?.serial ?? null, initial.length);
-    useTurns({ thread: runtime.thread, agentId: currentAgent, run: chat.lastRun, sessionId: chat.sessionId, onTurn, onTurnDone });
+    const marginStart = useMarginStart(runtime.thread, margin?.serial ?? null, chat.opening);
     // 回答里选字 → 下一问引用这段（answer-quote.tsx）。
     const threadRoot = useRef(null);
+    useCleanCopy(threadRoot);
     const answerQuote = useAnswerQuote(threadRoot, !readOnly && !margin);
     const quoteNow = useRef(answerQuote.quote);
     quoteNow.current = answerQuote.quote;
@@ -203,17 +175,17 @@ export default function AskWindow(props) {
     const tint = (effort ? { "--ask-effort-color": effort.color } : {});
     const hosted = mode === "dock" && Boolean(dockHost);
     const notes = (_jsxs(_Fragment, { children: [loadError ? _jsxs("p", { className: "ask-error", children: ["\u5217\u4E0D\u51FA\u80FD\u7528\u7684 agent\uFF1A", loadError] }) : null, installing ? _jsx(InstallNote, { installing: installing, onRetry: () => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent)
-                    void install(agent); } }) : null, attachError ? _jsx("p", { className: "ask-error", role: "alert", children: attachError }) : null] }));
+                    void install(agent); } }) : null, chat.problem ? _jsx("p", { className: "ask-error", role: "alert", children: chat.problem }) : null, attachError ? _jsx("p", { className: "ask-error", role: "alert", children: attachError }) : null] }));
     const panel = () => (_jsxs("section", { className: "ask-panel", role: "dialog", "aria-label": "\u63D0\u95EE", "data-mode": mode, "data-hosted": hosted ? "true" : undefined, "data-readonly": readOnly ? "1" : undefined, "data-effort": effort?.on ? "on" : "off", style: tint, children: [_jsx(AskHeader, { title: title, actions: _jsxs(_Fragment, { children: [_jsx(AskQuestionIndex, { thread: runtime.thread, root: threadRoot, contexts: asked, earlier: earlier }), headerActions] }), menu: headerMenu, mode: mode, onMode: layout.changeMode, onDelete: onDelete, onClose: onClose }), notes, _jsxs("div", { className: "ask-thread", ref: threadRoot, children: [wideBlocks && mode !== "full" ? (_jsxs(Button, { className: "ask-wide-open", title: "\u6709\u516C\u5F0F\u6216\u8868\u683C\u592A\u5BBD\uFF0C\u8981\u6A2A\u7740\u6EDA\uFF1A\u653E\u5927\u7A97\u53E3\u770B", onClick: () => layout.changeMode("full"), children: [_jsx(FullIcon, { ...SMALL_ICON, "aria-hidden": true }), " \u653E\u5927\u770B"] })) : null, _jsx(Thread, { components: threadComponents, autoFocus: true })] }), _jsx(SwitchNote, { note: switchNote.note, carried: runtime.thread.getState().messages.length > 0 }), footer] }));
     // 写在页边、贴右边、放大：画在哪儿不一样，下面这一套（会话、runtime）一直挂着不动，换地方时正在写的回答不会断。
     const place = () => {
         if (margin) {
-            return margin.host ? createPortal(_jsxs(MarginThread, { ref: threadRoot, from: marginFrom, serial: margin.serial, focused: marginFocused, onExpand: margin.onExpand, children: [notes, footer] }), margin.host) : null;
+            return margin.host ? createPortal(_jsxs(MarginThread, { ref: threadRoot, start: marginStart, serial: margin.serial, focused: marginFocused, onExpand: margin.onExpand, children: [notes, footer] }), margin.host) : null;
         }
         // 宿主给了停靠栏：画进去，是页面的一栏。
         if (hosted && dockHost)
             return createPortal(_jsx(HostedDock, { width: layout.width, onResize: layout.resizeDock, children: panel() }), dockHost);
         return _jsx("div", { className: `ask-window ask-window--${mode}`, style: mode === "dock" ? { width: layout.width } : undefined, children: panel() });
     };
-    return (_jsx(AskPageContext.Provider, { value: pages, children: _jsx(AskCitationContext.Provider, { value: citationHost, children: _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: permissions, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(NewConversationContext.Provider, { value: readOnly ? null : onNewConversation ?? null, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), place()] }) }) }) }) }) }) }) }) }) }) }) }));
+    return (_jsx(AskPageContext.Provider, { value: pages, children: _jsx(AskCitationContext.Provider, { value: citationHost, children: _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: chat.requests, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskQueueContext.Provider, { value: chat.queue, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(NewConversationContext.Provider, { value: readOnly ? null : onNewConversation ?? null, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), place()] }) }) }) }) }) }) }) }) }) }) }) }) }));
 }

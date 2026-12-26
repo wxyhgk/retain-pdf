@@ -87,11 +87,14 @@ export function suggestedTranslation(answer: { text: string; selection: string }
 }
 
 /** 一条改过的问原来问的、原来答的（作废的那条问和紧跟它的回答）。 */
-function rewroteFrom(records: readonly AskConversationMessageRecord[], editedFrom: string | null | undefined) {
+function rewroteFrom(records: readonly AskConversationMessageRecord[], { edited_from: editedFrom, text }: AskConversationMessageRecord) {
   if (!editedFrom) return undefined;
   const at = records.findIndex((record) => record.message_id === editedFrom);
   if (at < 0) return undefined;
-  const answer = records[at + 1]?.role === "assistant" ? plainSnippet(records[at + 1]!.text) : "";
+  const before = records[at + 1]?.role === "assistant" ? records[at + 1]! : null;
+  // 没答成、原样再问一次的，不算改过。
+  if (records[at]!.text === text && before?.status && before.status !== "complete") return undefined;
+  const answer = before ? plainSnippet(before.text) : "";
   return { question: records[at]!.text, ...(answer ? { answer } : {}) };
 }
 
@@ -120,7 +123,7 @@ export function recordsToMessages(
   return records.filter((record) => !record.superseded_at).map((record) => {
     const compacted = cut.has(record.seq) ? { compactedBefore: true } : {};
     if (record.role === "user") {
-      const rewrote = rewroteFrom(records, record.edited_from);
+      const rewrote = rewroteFrom(records, record);
       return {
         id: record.message_id, role: "user", text: record.text, context: selectionContext(record.selection, currentDocumentId),
         ...(rewrote ? { marks: { rewrote } } : {}),
@@ -140,9 +143,22 @@ export function recordsToMessages(
       text: record.text,
       thought: record.thought,
       usage: (record.usage as Record<string, unknown> | null) ?? null,
+      // 后端托管的会话存的（2026-12-26）：答到哪一步、按顺序的内容块（工具卡片照画）、没答完的原因。
+      ...(record.status && record.status !== "complete" ? { status: record.status } : {}),
+      ...(record.blocks?.length ? { blocks: record.blocks as unknown as NonNullable<AskMessage["blocks"]> } : {}),
+      ...(record.error ? { error: record.error } : {}),
       ...(compacted.compactedBefore ? { marks: compacted } : {}),
     };
   });
+}
+
+/** 又读回来一页，并进手上的：同一条用新读的；这一页范围里没读回来的（删了）去掉；和手上的接不上就只留新读的。 */
+export function mergeRecords(current: readonly AskConversationMessageRecord[], page: readonly AskConversationMessageRecord[]): AskConversationMessageRecord[] {
+  const first = page[0];
+  const last = page[page.length - 1];
+  if (!first || !last) return [...current];
+  if (current.length && current[current.length - 1]!.seq < first.seq - 1) return [...page];
+  return [...current.filter(({ seq }) => seq < first.seq), ...page, ...current.filter(({ seq }) => seq > last.seq)];
 }
 
 /** 答完的一轮 → 追加消息的请求。clientId 是这一轮的幂等号前缀（网络重试不会追加两次）；editedFrom 是改的那条问（库里的编号）。 */
