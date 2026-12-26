@@ -51,9 +51,11 @@ export class Flags {
           continue;
         }
         // (kept a little under the stack's top, so the part stuck to its page never shows through the leaf above)
-        const sd = f.k < c ? 1 : 0;
+        // (one page at a time, those read are folded round behind the book: their flags stand there)
+        const behind = this.single && f.k < this.s;
+        const sd = f.k < c && !this.single ? 1 : 0;
         const n = sd ? (fan ? shape.hL / (d.tp / N) : c) : fan ? shape.hR / (d.tp / N) : N - c;
-        const from = sd ? (f.k + 0.5) / Math.max(n, 0.5) : (N - f.k - 0.5) / Math.max(n, 0.5);
+        const from = sd ? (f.k + 0.5) / Math.max(n, 0.5) : behind ? 0.02 : (N - f.k - 0.5) / Math.max(n, 0.5);
         shape.at(sd, Math.min(from, 1 - 0.05 / Math.max(0.06, shape.side[sd].h)), f.u * d.Wp, at);
         _P.set(at.x, d.Hp / 2, at.z);
         _T.set(Math.cos(at.a), 0, Math.sin(at.a));

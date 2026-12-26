@@ -200,12 +200,13 @@ export function ReaderAppReactPdf() {
     }
     return translatedPdfLoad.current.promise;
   }, [translatedPdfUrl]);
-  // 「书本」：盖在书页区上的一本摊开的书（book/）；按 S 或点「双页」换回上下滚。
+  // 「书本」：盖在书页区上的一本书（book/）；「双页」（S）关着一次看一页，开着摊开两页。
   const book = useReaderBook({
     documentId: session.documentId,
     jobTitle: session.title || "",
     persistenceKey: c.viewStateKey,
     available: visiblePdfMode !== "compare" && c.showHud,
+    single: c.spread === "off",
     pane: visiblePdfMode === "translated" ? "translated" : "source",
     documents: zoomDocuments,
     loadTranslatedPdf,
@@ -213,10 +214,6 @@ export function ReaderAppReactPdf() {
     goToPage: c.goToPage,
     handle: bookHandle,
   });
-  const toggleSpread = useCallback(() => {
-    if (book.on) book.setOn(false);
-    if (!book.on || c.spread === "off") c.toggleSpread();
-  }, [book, c.spread, c.toggleSpread]);
   useReaderKeyboard({
     toggleDocDark: book.on ? undefined : toggleDocDark,
     mode: visiblePdfMode,
@@ -228,8 +225,8 @@ export function ReaderAppReactPdf() {
     currentPage: book.on ? book.page : c.currentPage,
     numPages: panes.hudNumPages,
     goToPage: hudJumpPage,
-    spread: book.on ? "cover" : c.layoutSpread,
-    toggleSpread,
+    spread: book.on && !book.single ? "cover" : c.layoutSpread,
+    toggleSpread: c.toggleSpread,
     enabled: c.showHud,
   });
   const translatedPane = useMemo(
@@ -437,7 +434,7 @@ export function ReaderAppReactPdf() {
                 leftSlot={<ReaderPendingEditsPill edit={blockEdit} />}
                 askSlot={<ReaderBarTools place="side" only={BAR_ASK} />}
                 toolsSlot={<ReaderBarTools place="bottom" without={book.on ? BOOK_HAS_OWN : undefined} off={book.on ? BOOK_OFF : undefined} />}
-                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: toggleSpread }}
+                spread={{ on: c.spread !== "off", fits: c.spread === "off" || c.layoutSpread !== "off", available: visiblePdfMode !== "compare", onToggle: c.toggleSpread }}
                 book={{
                   on: book.on,
                   available: visiblePdfMode !== "compare",

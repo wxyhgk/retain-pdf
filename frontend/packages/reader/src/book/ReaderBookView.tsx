@@ -1,4 +1,4 @@
-// 「书本」画在书页区上的那一层：一块画布，抓页角、点两边、滚轮、←/→ 翻页，双击或捏合放大；选字、拿着笔写在 book-hand.ts。
+// 「书本」画在书页区上的那一层：一块画布，抓页角、点两边、滚轮、按键（book-keys.ts）翻页，双击或捏合放大；选字、拿着笔写在 book-hand.ts。
 // 旁边（屏幕外面）藏着眼前两页平铺的文字层（book-text.ts），选区、高亮、笔迹由这里合起来画进纸里。
 // 三维那部分（three.js 和 book-stage）只在打开时才下载。
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -18,6 +18,7 @@ import { BookNotes } from "./BookNotes.js";
 import type { BookMarks } from "./book-paint.js";
 import type { BookStage } from "./book-stage.js";
 import { BookText } from "./book-text.js";
+import { bookKey } from "./book-keys.js";
 import type { DeskSpot } from "./desk.js";
 import { cssColor } from "./ink-colors.js";
 import { useBookNotes } from "./use-book-notes.js";
@@ -47,7 +48,7 @@ async function typicalAspect(pdf: NonNullable<ReaderBookState["pdf"]>, numPages:
 
 export function ReaderBookView({ book }: { book: ReaderBookState }) {
   const numPages = useReaderHudContext()?.numPages ?? 0;
-  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, lamp, onDesk, onLight, onPage, onZoom, page, pageTo, paper, title, shut, onShut } = book;
+  const { pdf, pane, handle, history, lit, sheet, setSheet, toggleLamp, lamp, onDesk, onLight, onPage, onZoom, page, pageTo, paper, single, keptZoom, title, shut, onShut } = book;
   const { bookmarks } = useReaderBookmarks(book.scope);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const flatRef = useRef<HTMLDivElement | null>(null);
@@ -71,6 +72,8 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
   paperRef.current = paper;
   const titleRef = useRef(title);
   titleRef.current = title;
+  const singleRef = useRef(single);
+  singleRef.current = single;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
   /** 批注面板里刚点的那条（第 serial 次点）还框着吗；框一会儿就收。 */
@@ -144,6 +147,8 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
           bars.check();
         },
         page: startPage.current,
+        single: singleRef.current,
+        zoom: keptZoom.current,
         onShut,
         paper: paperRef.current,
         title: titleRef.current,
@@ -181,12 +186,14 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       stage?.wheel({ ...local(event, canvas), deltaX, deltaY, deltaMode, ctrlKey, metaKey });
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const act = bookKey(event);
+      if (event.defaultPrevented || !act) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest?.("input, textarea, select, [contenteditable='true'], [role='slider'], [role='separator'], [role='tablist'], [role='menu']") || isReaderPanelTarget(target)) return;
+      if (event.key === " " && target?.closest?.("button, a, summary, [role='button']")) return;
       event.preventDefault();
-      stage?.turn(event.key === "ArrowRight" ? 1 : -1);
+      if (act.turn) stage?.turn(act.dir);
+      else stage?.readOn(act.dir, act.far);
     };
     // 挂在外层：指着桌上的东西滚，动的也是书。
     const host = hostRef.current;
@@ -215,10 +222,11 @@ export function ReaderBookView({ book }: { book: ReaderBookState }) {
       stageRef.current = null;
       stage?.dispose();
     };
-  }, [pdf, numPages, handle, onDesk, onLight, onPage, onShut, onZoom, refresh, forHand, book.scope]);
+  }, [pdf, numPages, handle, onDesk, onLight, onPage, onShut, onZoom, refresh, forHand, book.scope, keptZoom]);
 
   useEffect(() => { if (state === "ready") stageRef.current?.setPaper(paper); }, [state, paper]);
   useEffect(() => { if (state === "ready") stageRef.current?.setTitle(title); }, [state, title]);
+  useEffect(() => { if (state === "ready") stageRef.current?.setSingle(single, keptZoom.current); }, [state, single, keptZoom]);
 
   // 合上之前：手里的笔、便签放回去，选着的字放开。
   const setTool = tools.ink?.setTool;

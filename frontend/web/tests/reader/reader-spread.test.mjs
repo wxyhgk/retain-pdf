@@ -76,8 +76,7 @@ test("接线：S 开关双页；开关在底栏（12-03 用户：「双页阅读
   const display = read("../../../packages/reader/src/components/react-pdf/ReaderDisplayTools.tsx");
   assert.match(display, /className="reader-react-hud-btn reader-react-hud-spread"[\s\S]*?disabled=\{!props\.spread\.available\}/);
   const app = read("../../../packages/reader/src/ReaderAppReactPdf.tsx");
-  assert.match(app, /available: visiblePdfMode !== "compare", onToggle: toggleSpread/);
-  assert.match(app, /if \(!book\.on \|\| c\.spread === "off"\) c\.toggleSpread\(\);/, "开着书本时点双页：先合上书，再保证双页开着");
+  assert.match(app, /available: visiblePdfMode !== "compare", onToggle: c\.toggleSpread/, "开着书本时也是它：书摊开两页、只看一页");
   const tabs = read("../../../packages/reader/src/components/react-pdf/ReaderWorkspaceTabs.tsx");
   assert.doesNotMatch(tabs, /spread/i, "顶上只放模式切换");
   const grid = read("../../../packages/reader/src/components/react-pdf/ReaderCompareGrid.tsx");

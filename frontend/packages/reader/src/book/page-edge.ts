@@ -31,7 +31,8 @@ export function pageEdgeAt(stage: any, x: number, y: number, least: number, slac
   };
   for (const side of [0, 1]) {
     // 这一边除了眼前这张，底下还有几张能翻到。
-    const below = side ? s : d.leaves - s;
+    if (side && stage.single) continue;
+    const below = side ? s : d.leaves - s - (stage.single ? 1 : 0);
     if (below < 1) continue;
     const { X, Z } = model.shape.side[side];
     const lines: [number, number, number, number][] = [];

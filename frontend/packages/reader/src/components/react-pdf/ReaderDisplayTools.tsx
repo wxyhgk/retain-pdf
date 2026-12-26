@@ -22,8 +22,9 @@ export type ReaderHudBook = { pageTo: number; shut: boolean; onTurn: (dir: 1 | -
 
 export type ReaderHudSpread = { on: boolean; fits: boolean; available: boolean; onToggle: () => void };
 
-function spreadTitle(spread: ReaderHudSpread): string {
+function spreadTitle(spread: ReaderHudSpread, book: boolean): string {
   if (!spread.available) return "双页：对照已经是两栏，切到原文或译文再用";
+  if (book) return spread.on ? "双页：书摊开看两页（S 换成一页）" : "双页：把书摊开看两页（S）";
   if (!spread.on) return "双页：一行放两页（S）";
   return spread.fits ? "双页：开着（S 关）" : "双页：开着，阅读区太窄，先照单页排（S 关）";
 }
@@ -42,9 +43,9 @@ export function ReaderDisplayToggles({ close, ...props }: { spread?: ReaderHudSp
           name={close ? "双页" : undefined}
           note={spreadNote}
           className="reader-react-hud-btn reader-react-hud-spread"
-          aria-pressed={props.spread.on && props.spread.available && !book ? "true" : "false"}
+          aria-pressed={props.spread.on && props.spread.available ? "true" : "false"}
           aria-label="双页"
-          title={book ? "双页：换回上下滚，一行放两页（S）" : spreadTitle(props.spread)}
+          title={spreadTitle(props.spread, Boolean(book))}
           disabled={!props.spread.available}
           onClick={pick(props.spread.onToggle)}
         >
@@ -58,7 +59,7 @@ export function ReaderDisplayToggles({ close, ...props }: { spread?: ReaderHudSp
           className="reader-react-hud-btn reader-react-hud-book"
           aria-pressed={book ? "true" : "false"}
           aria-label="书本"
-          title={props.book.available ? (book ? "书本：开着，再点一下换回上下滚" : "书本：摊开的书，抓着页角翻") : "书本：对照已经是两栏，切到原文或译文再用"}
+          title={props.book.available ? (book ? "书本：开着，再点一下换回上下滚" : "书本：桌上的一本书，抓着页边翻") : "书本：对照已经是两栏，切到原文或译文再用"}
           disabled={!props.book.available}
           onClick={pick(props.book.onToggle)}
         >
@@ -101,7 +102,7 @@ export function ReaderZoomKeys({ mode = "compare", ...props }: {
   const canZoomIn = book ? !book.shut && book.zoom < 3.99 : userZoom < READER_ZOOM_MAX - 0.001;
   const resetZoom = defaultZoomForMode(mode, readerViewportWidth());
   // 窄屏单栏的默认是铺满（见 reader-zoom.ts 的 READER_NARROW_VIEWPORT_PX）。
-  const resetLabel = book ? "恢复整本刚好放下" : resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
+  const resetLabel = book ? "恢复刚好放得下" : resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
   return (
     <div className="reader-react-hud-group" aria-label="缩放">
       <Button

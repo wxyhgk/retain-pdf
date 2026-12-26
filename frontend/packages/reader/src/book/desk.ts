@@ -264,7 +264,7 @@ export class Desk {
     this.group.visible = this.layout !== null;
     if (!this.layout) {
       // 桌上摆不下（平板、手机）：灯在屏幕外面，从底栏开（BookTray）。
-      this.at.lamp = { x: -stage.halfWidth - 3, y: stage.d.Hc * 0.2 };
+      this.at.lamp = { x: -stage.span - 3, y: stage.d.Hc * 0.2 };
       this.aimLights();
       return;
     }
@@ -272,7 +272,7 @@ export class Desk {
     for (const thing of Object.values(this.things)) thing.scale.setScalar(this.size);
     for (const thing of THINGS) {
       const { side, out, up } = this.saved[this.layout]?.[thing] ?? this.usual(thing);
-      this.put(thing, side * (stage.halfWidth + out), (up * stage.d.Hc) / 2);
+      this.put(thing, side * (stage.span + out), (up * stage.d.Hc) / 2);
     }
     this.clearPad();
     this.aimLights();
@@ -294,13 +294,14 @@ export class Desk {
 
   private usual(thing: DeskThing): Spot {
     const k = this.size;
-    const { halfWidth: w } = this.stage;
+    const { span: w } = this.stage;
     const h = this.stage.d.Hc / 2;
     if (this.layout === "sides") {
       if (thing === "cup") return { side: 1, out: CUP.radius * k + 0.35, up: 0.36 };
       if (thing === "eraser") return { side: 1, out: 1.7 * k + 0.2, up: -0.6 };
       if (thing === "pad") return { side: -1, out: BULK.pad.foot * k + 0.15, up: -0.42 };
-      return { side: -1, out: LAMP.foot * k + 0.7, up: 0.3 };
+      // 单页时两边空得多，灯往外让，灯罩不压着书页。
+      return { side: -1, out: LAMP.foot * k + (this.stage.single ? LAMP.head.x * k : 0.7), up: 0.3 };
     }
     if (thing === "cup") return { side: 1, out: -w * 0.24, up: 1 + (CUP.radius * k + 0.8) / h };
     if (thing === "eraser") return { side: 1, out: -w * 0.72, up: 1 + (2 * k + 0.9) / h };
@@ -311,7 +312,7 @@ export class Desk {
   private put(thing: DeskThing, x: number, y: number): void {
     const { stage } = this;
     const r = BULK[thing].foot * this.size;
-    const w = stage.halfWidth + r + 0.1;
+    const w = stage.span + r + 0.1;
     const h = stage.d.Hc / 2 + r + 0.1;
     const onBook = (px: number, py: number) => Math.abs(px) < w - 0.4 && Math.abs(py) < h - 0.4;
     // 不压在书上：滑到有地方的那条边外面（东西摆在两边就往两边让，摆在上下就往上下让）。
@@ -378,12 +379,12 @@ export class Desk {
   settle(moved: DeskThing): void {
     if (!this.layout) return;
     this.clear(moved);
-    const { halfWidth } = this.stage;
+    const { span } = this.stage;
     const spots: { [key in DeskThing]?: Spot } = {};
     for (const thing of THINGS) {
       if (thing === "pad" && !this.things.pad.visible) continue;
       const { x, y } = this.at[thing];
-      spots[thing] = { side: x < 0 ? -1 : 1, out: +(Math.abs(x) - halfWidth).toFixed(3), up: +((2 * y) / this.stage.d.Hc).toFixed(4) };
+      spots[thing] = { side: x < 0 ? -1 : 1, out: +(Math.abs(x) - span).toFixed(3), up: +((2 * y) / this.stage.d.Hc).toFixed(4) };
     }
     this.saved = { ...this.saved, [this.layout]: spots };
     this.save();
@@ -517,7 +518,7 @@ export class Desk {
     const { x, y } = this.at[thing];
     const side = Math.sign(x) || 1;
     // 书的那条边现在在屏幕哪里（书自己的相机）。
-    const edge = _a.set(side * stage.halfWidth, clamp(y, -stage.d.Hc / 2, stage.d.Hc / 2), 0).applyMatrix4(model.group.matrixWorld).project(app.camera).x;
+    const edge = _a.set(stage.mid + side * stage.span, clamp(y, -stage.d.Hc / 2, stage.d.Hc / 2), 0).applyMatrix4(model.group.matrixWorld).project(app.camera).x;
     const mine = ((this.screenOf(x, y, 0)[0] / app.width) * 2 - 1) * side;
     return edge * side > mine;
   }
@@ -642,7 +643,7 @@ export class Desk {
   private aimLights(): void {
     const { stage } = this;
     const { x, y } = this.at.lamp;
-    const w = stage.halfWidth;
+    const w = stage.span;
     const h = stage.d.Hc / 2;
     const { key, lamp } = this.lights;
     // 灯摆在左上角，光也从那边来；真按灯罩那点高度算，远的那一页就看不清了，所以抬高、往书中间让一些。
@@ -664,7 +665,8 @@ export class Desk {
     const { day, key, tint, night } = this.room.room(on, this.dark);
     roomLight.dome.value.set(DAY.dome[0] * day * tint[0], DAY.dome[1] * day * tint[1], DAY.dome[2] * (day * tint[2] + 0.03 * on));
     roomLight.key.value.set(DAY.key[0], DAY.key[1], DAY.key[2]).multiplyScalar(Math.max(0, key - 0.08 * on));
-    const frame = stage.lightFrame.matrix;
+    this.sync();
+    const frame = this.frame.matrix;
     const s = _a.setFromMatrixScale(frame).x;
     const { lamp, far } = lights;
     const up = this.group.position.z;
@@ -712,8 +714,8 @@ export class Desk {
     if (!this.layout) return;
     const { renderer } = this.stage.app;
     this.sync();
-    const { halfWidth, d, zoomed, openness } = this.stage;
-    const w = d.closedW / 2 + (halfWidth - d.closedW / 2) * openness;
+    const { span, d, zoomed, openness } = this.stage;
+    const w = d.closedW / 2 + (span - d.closedW / 2) * openness;
     const sides: [number, number, number][] = [[1, 0, w], [-1, 0, w], [0, 1, d.Hc / 2], [0, -1, d.Hc / 2]];
     this.ground.material.clippingPlanes = zoomed ? [] : sides.map(([x, y, far]) => new THREE.Plane(new THREE.Vector3(x, y, 0), -far).applyMatrix4(this.frame.matrixWorld));
     renderer.autoClear = false;
@@ -734,7 +736,8 @@ export class Desk {
     camera.position.copy(app.cameraBase);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    this.frame.matrix.copy(lightFrame.matrix);
+    // 桌上的东西按眼前书的正中摆（一次一页时正中在那一页上）。
+    this.frame.matrix.copy(lightFrame.matrix).multiply(_m.makeTranslation(this.stage.mid, 0, 0));
     this.frame.updateMatrixWorld(true);
   }
 

@@ -142,7 +142,7 @@ export class Turning {
       this.leafFor(right).rest(book.rest, 0, Hp);
       keep.add(right);
     }
-    if (left >= 0) {
+    if (left >= 0 && !this.single) {
       this.leafFor(left).rest(book.rest, 1, Hp);
       keep.add(left);
     }
@@ -153,17 +153,19 @@ export class Turning {
       keep.add(-1);
     }
     this.ends[0].mesh.visible = right >= N;
-    this.ends[1].mesh.visible = left < 0 && !own;
+    this.ends[1].mesh.visible = this.single ? this.openness <= 0.5 : left < 0 && !own;
     this.ends.forEach((leaf, sd) => leaf.mesh.visible && this.stickDown(leaf, sd));
     this.sheets.length = 0;
     air.forEach((fl, i) => {
       const leaf = this.leafFor(fl.k);
       leaf.fly(i, i);
+      this.fadeLeaf(leaf, fl.t);
       bendLeaf(leaf, fl, book, i, air.length - 1 - i);
       // (as the light and the shadow see it)
       const sheet = (this.airSheets[i] ||= { p: new Float64Array(NN * 3), n: new Float64Array(NN * 3), H: 0, W: 0 });
       sheet.H = Hp;
       sheet.W = Wp;
+      sheet.shade = leaf.u.fade.value;
       this.sheets.push(leaf.sample(sheet));
       keep.add(fl.k);
     });
@@ -173,7 +175,10 @@ export class Turning {
       faces.forEach(([which, k], i) => {
         const leaf = this.leafFor(f.count > 1 ? k : f.kMin);
         leaf.fly(i, i);
-        this.sheets.push(f.jump.face(which, leaf, Hp));
+        this.fadeLeaf(leaf, f.dir > 0 ? f.jump.e : 1 - f.jump.e);
+        const face = f.jump.face(which, leaf, Hp);
+        face.shade *= leaf.u.fade.value;
+        this.sheets.push(face);
         keep.add(leaf.k);
       });
     }
@@ -233,7 +238,7 @@ export class Turning {
     if (this.flights.some((f) => f.dir !== dir || !this.flightCompletes(f))) return false;
     const n = this.flights.length;
     const k = dir > 0 ? this.s + n : this.s - 1 - n;
-    const end = k < 0 || k >= this.d.leaves;
+    const end = k < 0 || k >= this.turns;
     if (end || n >= MOST) {
       if (end) this.app.ui.nudge(dir > 0 ? 'end' : 'start');
       return false;
@@ -287,16 +292,18 @@ export class Turning {
       return;
     }
     const { tp, leaves } = this.d;
+    const T = (count * tp) / leaves;
     const shapeAt = (s) => {
       const b = new BlockShape(this.d);
-      b.solve((tp * s) / leaves, tp - (tp * s) / leaves, 1);
+      b.solve(this.single ? 0 : (tp * s) / leaves, tp - (tp * s) / leaves, 1);
+      // (one page at a time: nothing else lies on the left than the block itself)
+      if (this.single && s === Math.max(s0, s1)) b.hL = T;
       return b;
     };
     const a = shapeAt(s0);
     const b = shapeAt(s1);
-    const T = (count * tp) / leaves;
     if (!this.jumpBlock) {
-      this.jumpBlock = new Jump(this.model.mats.edge);
+      this.jumpBlock = new Jump(this.blockEdge(this.model.mats.edge));
       this.model.group.add(this.jumpBlock.edges.mesh);
     }
     this.jumpBlock.start(a, b, dir, T, count, this.flex, dir > 0 ? s0 : s0 - 1);
@@ -326,6 +333,7 @@ export class Turning {
     J.pose(tau);
     this.model.cross(J.a, J.b, f.dir, f.T, J.e);
     J.sides(this.model.rig, this.model.glow, (f.T / this.d.tp) * this.d.leaves);
+    this.fadeBlock(J);
     this.lightBlock(f, J);
     if (tau < 1) return;
     J.stop();
@@ -428,7 +436,7 @@ export class Turning {
       if (fl.done) {
         // landed: wait (briefly) for the edge to come to rest on the stack
         T.over += dt;
-        fl.done = (Math.abs(T.b) < 0.01 && Math.abs(T.bv) < 0.3) || T.over > 0.35;
+        fl.done = (Math.abs(T.b) < 0.01 && Math.abs(T.bv) < 0.3) || T.over > 0.35 || (this.single && fl.t > 0.5);
       }
     }
     // (a leaf held still is still: nothing is drawn again until the hand moves)
@@ -520,7 +528,7 @@ export class Turning {
     this.app.clearPeek();
     if (this.flights.length) return false;
     const k = dir > 0 ? this.s : this.s - 1;
-    if (k < 0 || k >= this.d.leaves) {
+    if (k < 0 || k >= this.turns) {
       this.app.ui.nudge(dir > 0 ? 'end' : 'start');
       return false;
     }
@@ -575,7 +583,7 @@ export class Turning {
     const over = fl.dir > 0 ? fl.t : 1 - fl.t; // (with one page in view, a finger has less than half the way to go)
     // (close up there may not be room to draw it that far: a third of the screen will do)
     const wide = this.zoomed && fl.pulled > (0.33 * this.app.width * this.worldPerPx()) / this.root.scale.x;
-    const complete = !cancel && (wide || over > (this.solo ? 0.3 : 0.42) || flick > 450) && flick > -450;
+    const complete = !cancel && (wide || over > (this.solo || this.single ? 0.3 : 0.42) || flick > 450) && flick > -450;
     fl.mode = 'settle';
     fl.goal = complete === fl.dir > 0 ? 1 : 0;
     if (complete) this.turning(fl);
@@ -655,7 +663,7 @@ export class Turning {
       h.side = 0;
     }
     const k = h.side > 0 ? this.s : this.s - 1;
-    if (h.amount > 0 && this.canTurn() && !this.flights.length && k >= 0 && k < this.d.leaves) {
+    if (h.amount > 0 && this.canTurn() && !this.flights.length && k >= 0 && k < this.turns) {
       const l = this.lifted && this.lifted.k === k ? this.lifted : (this.lifted = { k, dir: h.side, t: h.side > 0 ? 0 : 1, bend: 0, curl: uncurled() });
       peelCurl(l.curl, this.d, h.su, h.sv, grabTilt(h.sv), PEEL.lift * PEEL.hover * h.amount, spineSoft(h.su));
       l.curl.cone = 0;

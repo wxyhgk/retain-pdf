@@ -29,12 +29,14 @@ export type ReaderViewState = {
   book?: boolean;
   /** 「书本」用哪种纸；没有是米白。 */
   bookPaper?: ReaderBookPaper;
+  /** 「书本」一次看一页时放多大（1 是整页刚好放下）；没有是 1。 */
+  bookZoom?: number;
   splitLayout?: StoredReaderSplitLayout | null;
   assistantPanel?: ReaderAssistantPanel | null;
   updatedAt: number;
 };
 
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "bookPaper" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "bookPaper" | "bookZoom" | "splitLayout" | "assistantPanel">>;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
@@ -127,6 +129,7 @@ export function normalizeReaderViewState(value: unknown): ReaderViewState | null
   const mode = normalizeReaderMode(raw.mode);
   const spread = normalizeReaderSpread(raw.spread);
   const bookPaper = normalizeBookPaper(raw.bookPaper);
+  const bookZoom = Number(raw.bookZoom);
   const splitLayout = normalizeSplitLayout(raw.splitLayout);
   const assistantPanel = normalizeAssistantPanel(raw.assistantPanel);
   return {
@@ -137,6 +140,7 @@ export function normalizeReaderViewState(value: unknown): ReaderViewState | null
     ...(spread !== undefined ? { spread } : {}),
     ...(raw.book === true ? { book: true } : {}),
     ...(bookPaper ? { bookPaper } : {}),
+    ...(bookZoom > 1 ? { bookZoom: Math.min(4, bookZoom) } : {}),
     ...(splitLayout !== undefined ? { splitLayout } : {}),
     ...(assistantPanel !== undefined ? { assistantPanel } : {}),
     updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0,

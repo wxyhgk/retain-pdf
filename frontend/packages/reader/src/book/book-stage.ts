@@ -32,6 +32,7 @@ import { pageEdgeAt } from "./page-edge.js";
 import { groundOf, WHITE } from "./page-ground.js";
 import { ShutTable } from "./shut-table.js";
 import { flagOf } from "./book-flag.js";
+import { installOnePage } from "./one-page.js";
 import { paintMarks, type BookMarks, type PaperBox } from "./book-paint.js";
 
 const FOV = 18;
@@ -63,6 +64,9 @@ export type BookStageOptions = {
   bookId: string;
   /** 书名，烫在封面上；没有就只有花饰。 */
   title: string;
+  /** 一次只看一页（one-page.ts）；zoom 是上次看单页时放多大。 */
+  single?: boolean;
+  zoom?: number;
   /** 不要动画（系统「减弱动态效果」）。 */
   still?: boolean;
   /** 翻到哪（一翻就报，不等落下）：眼前左边、右边那一页（一次看一页时是同一页）。 */
@@ -154,16 +158,19 @@ export class BookStage {
     this.marksOf = null;
     this.wanted = new Map<number, { priority: number; height: number }>();
     this.meta = { rtl: false };
+    this.single = Boolean(options.single);
     this.paperRes = resolvePaper({ type: options.paper });
 
     // 第 1 页单独在右边，然后 2-3、4-5……（和双页的「封面单独」一样）。
     const d = (this.d = bookDims(options.numPages, options.aspect, this.paperRes.calRel, 1));
+    d.leaves = this.leavesNow();
     this.startView();
     const at = clamp(Math.floor(options.page) || 1, 1, d.pages);
-    this.s = clamp(spreadOf(d.from, at), 0, d.leaves);
+    this.s = clamp(this.spreadWith(at), 0, d.leaves);
     this.side = this.sideWith(at);
 
     const book = (this.model = new OpenBook(openBookMaterials(app.shared.edges)));
+    book.single = this.single;
     this.leafGroup = new THREE.Group();
     book.group.add(this.leafGroup);
     this.ends = [0, 1].map((sd) => {
@@ -186,9 +193,9 @@ export class BookStage {
     book.group.position.copy(d.center).multiplyScalar(-1);
     this.root.add(book.group);
     this.shutTable = new ShutTable(book, d.closedW / 2);
-    this.shutTable.mesh.position.copy(book.group.position);
     this.root.add(this.shutTable.mesh);
     this.reach = OpenBook.reach(d);
+    this.shutTable.mesh.position.set(this.mid - d.center.x, -d.center.y, -d.center.z);
     this.openness = 1;
 
     this.applyPaper();
@@ -209,7 +216,57 @@ export class BookStage {
     this.lightStale = false;
     this.syncLeaves();
     this.prefetchSpread(this.s, 0);
+    this.zoomIn(options.zoom);
     this.invalidate();
+  }
+
+  /** 单页、双页换来换去：停在眼前这一页，书不重开。zoom：单页上次放多大。 */
+  setSingle(single: boolean, zoom?: number) {
+    if (this.disposed || this.single === single) return;
+    const page = this.pageHere();
+    this.settle();
+    this.pointers.clear();
+    this.pointEdge(null);
+    this.hover.target = this.hover.amount = 0;
+    this.lifted = null;
+    for (const leaf of this.leafOf.values()) this.releaseLeaf(leaf);
+    this.leafOf.clear();
+    this.single = this.model.single = single;
+    const { d } = this;
+    d.leaves = this.leavesNow();
+    this.localBox = this.oneBox = this.fitCache = null;
+    this.model.flat.key = "";
+    this.s = clamp(this.spreadWith(page), 0, this.turns);
+    this.side = this.sideWith(page);
+    this.shutTable.mesh.position.x = this.mid - d.center.x;
+    this.placeBook();
+    this.applyPaper();
+    this.zoom = this.zoomTarget = 1;
+    this.pan.set(0, 0);
+    this.panTarget.set(0, 0);
+    this.setFlags(this.flags.map((flag: any) => flag.page));
+    this.fit();
+    this.layStacks();
+    this.setDesk();
+    this.lightStale = true;
+    this.onSpreadChanged();
+    this.zoomIn(zoom);
+    this.reportAgain();
+    this.invalidate();
+  }
+
+  /** 一打开就放这么大（单页记着的），从页顶看起。 */
+  zoomIn(zoom = 1) {
+    if (!this.single || zoom <= 1.05) return;
+    this.zoom = this.zoomTarget = Math.min(4, zoom);
+    this.arrive(1);
+    this.pan.copy(this.panTarget);
+  }
+
+  /** 书在它的位置上：摊开着按书缝摆，合着的挪到正中。 */
+  placeBook() {
+    const { x } = this.d.center;
+    this.model.group.position.x = -x + (this.mid - x) * (1 - smoothstep(0, 0.6, this.openness));
   }
 
   // ------------------------------------------------------------------ 渲染循环：有东西在动才画
@@ -402,10 +459,10 @@ export class BookStage {
   /** 摊着的书现在在屏幕上的四个角：左上、右上、右下、左下。 */
   outline(): [number, number][] {
     const { app } = this;
-    const w = lerp(this.d.closedW / 2, this.halfWidth, this.openness);
+    const w = lerp(this.d.closedW / 2, this.span, this.openness);
     const h = this.d.Hc / 2;
     return [[-w, h], [w, h], [w, -h], [-w, -h]].map(([x, y]) => {
-      _v.set(x, y, 0).applyMatrix4(this.lightFrame.matrix).project(app.camera);
+      _v.set(this.mid + x, y, 0).applyMatrix4(this.lightFrame.matrix).project(app.camera);
       return [((_v.x + 1) / 2) * app.width, ((1 - _v.y) / 2) * app.height];
     });
   }
@@ -502,7 +559,7 @@ export class BookStage {
 
   /** 不带动画地换到那一面。 */
   land(s: number) {
-    this.s = clamp(s, 0, this.d.leaves);
+    this.s = clamp(s, 0, this.turns);
     this.onSpreadChanged();
     this.lightStale = true;
     this.home();
@@ -530,6 +587,18 @@ export class BookStage {
     if (this.disposed || this.phase === "shut" || this.phase === "closing") return;
     this.lifted = null;
     this.hover.target = this.hover.amount = 0;
+    this.settle();
+    this.pointers.clear();
+    this.pointEdge(null);
+    if (!this.coverArt) void this.dressCover();
+    this.zoomBack = this.single ? this.zoomTarget : 1;
+    this.swing("closing");
+    this.shutTable.light();
+    this.options.onShut?.(true);
+  }
+
+  /** 正翻着的都落下，手里的放开。 */
+  private settle() {
     for (const flight of this.flights) if (flight.mode === "drag") flight.goal = flight.t > 0.5 ? 1 : 0;
     this.finishFlights(true);
     if (this.fan) {
@@ -539,12 +608,6 @@ export class BookStage {
       this.onSpreadChanged();
     }
     this.riding = this.gesture = this.nextPage = null;
-    this.pointers.clear();
-    this.pointEdge(null);
-    if (!this.coverArt) void this.dressCover();
-    this.swing("closing");
-    this.shutTable.light();
-    this.options.onShut?.(true);
   }
 
   unshut() {
@@ -598,14 +661,16 @@ export class BookStage {
   /** 封面在动：合上去、翻开来。书一边合一边挪到正中（摊开的桌面淡出以后才挪，不然桌上的光跟着跑）。 */
   swingCover(dt: number): boolean {
     if (this.phase !== "closing" && this.phase !== "opening") return false;
-    const { cover, d } = this;
+    const { cover } = this;
     const closing = this.phase === "closing";
     const goal = closing ? 0 : 1;
     // 半路改主意的，剩多少走多少。
     const time = (closing ? COVER.shut : COVER.open) * Math.max(0.25, Math.abs(goal - cover.from));
     cover.t = this.options.still ? 1 : Math.min(1, cover.t + dt / time);
-    this.openness = cover.t >= 1 ? goal : lerp(cover.from, goal, easeInOutSine(cover.t));
-    this.model.group.position.x = -d.center.x * (2 - smoothstep(0, 0.6, this.openness));
+    // 单页时封面折在书后面，前半程看不见，走快一点。
+    const way = this.single && closing ? 1 - (1 - cover.t) ** 2 : easeInOutSine(cover.t);
+    this.openness = cover.t >= 1 ? goal : lerp(cover.from, goal, way);
+    this.placeBook();
     this.shutTable.show(1 - smoothstep(0.6, 1, this.openness));
     if (cover.t >= 1) {
       this.phase = closing ? "shut" : "reading";
@@ -613,6 +678,11 @@ export class BookStage {
         this.lightStale = true;
         this.side = this.sideOf(this.s, this.side);
         this.home();
+        // 合上之前放大着看的，翻开还是那么大。
+        if (this.single && this.zoomBack > 1.05) {
+          this.zoomTarget = this.zoomBack;
+          this.arrive(1);
+        }
         this.report();
       }
       this.options.onMove?.();
@@ -662,9 +732,9 @@ export class BookStage {
     this.invalidate();
   }
 
-  /** 一次看一页时页顶贴着顶栏，要给书签让出地方；摊开两页时顶栏两边本来就空着。 */
+  /** 一次看一页时页顶正对着顶栏，要给书签让出地方；摊开两页时顶栏两边本来就空着。 */
   get wantsFlagRoom(): boolean {
-    return this.flags.length > 0 && this.app.height > 1.05 * this.app.width;
+    return this.flags.length > 0 && (this.single || this.app.height > 1.05 * this.app.width);
   }
 
   /** 指着书侧面的书页：记下是哪一张，返回指着没有。at 是 null 就是不指了。 */
@@ -684,8 +754,8 @@ export class BookStage {
 
   report(s = this.s) {
     const { left, right } = this.spreadPages(s);
-    const page = this.solo ? this.pageHere(s) : pageOf(this.d.from, this.d.pages, s);
-    const to = this.solo ? page : right ?? left ?? page;
+    const page = this.solo || this.single ? this.pageHere(s) : pageOf(this.d.from, this.d.pages, s);
+    const to = this.solo || this.single ? page : right ?? left ?? page;
     if (this.reported === `${page}-${to}`) return;
     this.reported = `${page}-${to}`;
     this.options.onPage?.(page, to);
@@ -696,6 +766,7 @@ export class BookStage {
   reportAgain() {
     this.reported = null;
     this.report();
+    this.options.onZoom?.(this.zoomTarget / this.rest.z);
   }
 
   onSpreadChanged() {
@@ -768,6 +839,11 @@ export class BookStage {
   }
 
   prefetchSpread(s: number, priority = 1) {
+    if (this.single) {
+      for (const n of [...this.wanted.keys()]) if (n < s - 2 || n > s + 5) this.wanted.delete(n);
+      [[1, 0], [2, 2], [0, 3], [3, 3]].forEach(([n, later]) => this.requestPage(s + n, priority + later));
+      return;
+    }
     const l = 2 * s + this.d.from - 1;
     for (const n of [...this.wanted.keys()]) if (n < l - 4 || n > l + 5) this.wanted.delete(n);
     this.requestPage(l + 1, priority);
@@ -847,7 +923,7 @@ export class BookStage {
 
   /** 只留眼前和前后各两面的图。 */
   evictPages() {
-    const l = 2 * this.s + this.d.from - 1;
+    const l = this.single ? this.s + 1 : 2 * this.s + this.d.from - 1;
     for (const [n, image] of this.pages as Map<number, PageImage>) {
       if ((n >= l - 4 && n <= l + 5) || this.leafOf.has(this.leafWith(n))) continue;
       image.tex?.dispose();
@@ -980,3 +1056,4 @@ for (const part of [ReaderFit, View, Turning, Gestures, Spots, Flags]) {
   for (const name of Object.keys(props)) if (Object.prototype.hasOwnProperty.call(BookStage.prototype, name)) delete props[name];
   Object.defineProperties(BookStage.prototype, props);
 }
+installOnePage(BookStage.prototype);

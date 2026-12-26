@@ -23,6 +23,8 @@ type ReaderBookOptions = {
     persistenceKey: string;
     /** 只在原文、译文里能用（对照是两栏）。 */
     available: boolean;
+    /** 一次只看一页（底栏「双页」关着，one-page.ts）；开着是摊开两页。 */
+    single: boolean;
     pane: "source" | "translated";
     documents: {
         source: RegionPdfDocument | null;
@@ -36,8 +38,10 @@ type ReaderBookOptions = {
         current: ReaderBookHandle | null;
     };
 };
-export declare function useReaderBook({ documentId, jobTitle, persistenceKey, available, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions): {
+export declare function useReaderBook({ documentId, jobTitle, persistenceKey, available, single, pane, documents, loadTranslatedPdf, currentPage, goToPage, handle }: ReaderBookOptions): {
     on: boolean;
+    single: boolean;
+    keptZoom: import("react").RefObject<number>;
     title: string;
     pane: "source" | "translated";
     pdf: RegionPdfDocument;
@@ -49,7 +53,7 @@ export declare function useReaderBook({ documentId, jobTitle, persistenceKey, av
     sheet: boolean;
     setSheet: import("react").Dispatch<import("react").SetStateAction<boolean>>;
     shut: boolean;
-    onShut: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+    onShut: (next: boolean) => void;
     toggleShut: () => void;
     scope: string;
     paper: "antique" | "bright" | "coated" | "wove";
@@ -62,7 +66,7 @@ export declare function useReaderBook({ documentId, jobTitle, persistenceKey, av
     toggle: () => void;
     toggleLamp: () => void;
     onPage: (next: number, to: number) => void;
-    onZoom: import("react").Dispatch<import("react").SetStateAction<number>>;
+    onZoom: (next: number) => void;
     onDesk: import("react").Dispatch<import("react").SetStateAction<boolean>>;
     lamp: "candle" | "desk" | "oil";
     window: "day" | "fire" | "rain" | "sun";

@@ -14,8 +14,10 @@
 | 文件 | 改动 |
 |---|---|
 | `markers.js` | 书签做成一条红纸，比原来的小旗宽一点、长一点；书签存在哪由阅读页管；书架上的那套没搬 |
-| `flags.js` | 从 `reader.js`（没搬）里摘出来的几个方法：书签跟着它那一页走 |
-| `openbook.js` | 只多导出 `tableLines`、`tableAt`，给合上时的桌面用（`shut-table.ts`） |
+| `flags.js` | 从 `reader.js`（没搬）里摘出来的几个方法：书签跟着它那一页走；`single` 时翻过去的几页，书签立在书后面 |
+| `openbook.js` | 多导出 `tableLines`、`tableAt`，给合上时的桌面用（`shut-table.ts`）；`single` 时只画右半边的书壳和书页，封面合到一半才出来 |
+| `turning.js`、`gestures.js` | `single`（一次看一页）时：没有左边那张，翻过书脊的淡掉，最后一页留在眼前；点正文不翻页 |
+| `bookmats.js`、`leaf.js` | 加了 `fade`：翻过书脊的那张还看得见多少 |
 | `reader-fit.js` | 书架没搬，`SHELF_Z` 写在本文件里；上下和两边让出的地方改由外面给（`app.room`） |
 | `papermaps.js`、`bookmats.js`、`binding.js` | 贴图改从 `assets.js` 取 |
 | `bookmats.js`、`leaf.js` | 加了 `lidFront`、`lidBack`：贴在书页上的便签盖住底下的字（原来画在纸上的都是叠在字上的墨） |
@@ -31,6 +33,7 @@
 没搬的：书架、书脊上的字、蜡烛计时、放大镜。灯照在书上的光（`booklight.js`）搬了，台灯是我们自己的，别的光由上一层 `room-lights.ts` 安排（照 `lighting.js`（没搬）的规矩和算法）。
 接到阅读页上的代码是我们自己写的，在上一层：
 `book-stage.ts`（渲染循环、画 PDF 页）、`use-reader-book.ts`（开关、页码对接）、`ReaderBookView.tsx`（画布和输入）、
+`one-page.ts`（一次看一页：换掉 Folio 按左右两半算的那几个方法）、`book-keys.ts`（书管的键）、
 `page-edge.ts`（指着书侧面是第几页）、`shut-table.ts`（合上时的桌面）、
 `covers/`（100 张封面）、`cover-title.ts`（书名怎么收拾、怎么断行）、`room-lights.ts`（窗光、炉火、蜡烛、油灯）、
 `desk.ts` 和 `desk-things.ts`（书桌上的笔筒、橡皮、台灯，模型是自己做的；
