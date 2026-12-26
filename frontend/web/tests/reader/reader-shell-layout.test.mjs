@@ -113,11 +113,11 @@ test("浮着的顶栏读的时候藏着（2026-11-28 用户：停留时不显示
   assert.equal(reveal.isInRevealZone(200, 0), false, "书页中间动鼠标不该出来");
   assert.equal(reveal.isInRevealZone(130, 100), true, "按书页区的顶算，不按窗口");
   const tabs = read("src/components/react-pdf/ReaderWorkspaceTabs.tsx");
-  assert.match(tabs, /useTopBarReveal\(bar, mode\)/);
+  assert.match(tabs, /useTopBarReveal\(bar, `\$\{mode\} \$\{props\.study\?\.state \?\? ""\}`\)/);
   assert.match(tabs, /data-revealed=\{shown \? "true" : "false"\}/);
   const chrome = css("chrome.css");
   const hide = chrome.slice(chrome.indexOf("@media (hover: hover)"), chrome.indexOf("@media (prefers-reduced-motion: reduce)"));
-  assert.match(hide, /\[data-revealed="false"\]:not\(:has\(\.reader-bar-tools-popup, \.reader-live-strip\)\) > \.reader-workspace-start/, "返回没跟着藏，或者进度、▾ 开着也藏了");
+  assert.match(hide, /\[data-revealed="false"\]:not\(:has\(\.reader-bar-tools-popup, \.reader-live-strip:not\(\[data-quiet\]\)\)\) > \.reader-workspace-start/, "返回没跟着藏，或者进度、▾ 开着也藏了");
   assert.match(hide, /> \.reader-workspace-center \{\s*opacity: 0;\s*pointer-events: none;/);
   // 不能用 CSS 的 :focus-visible 留住：点过页签再按 1 / 2 / 3，浏览器把那颗按钮改算成 :focus-visible，顶栏就一直挂着。
   assert.doesNotMatch(hide, /focus-visible/);

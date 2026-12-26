@@ -3,7 +3,7 @@ import { useState as d, useEffect as z, useCallback as fe, useMemo as Y } from "
 import ne, { AskHeadMenu as pe, AskHeadMenuItem as re, AskSpinner as ge } from "@retainpdf/ask/window";
 import { BackIcon as ve, ITEM_ICON as $, CaretIcon as ye, CARET_ICON as be, DoneIcon as Ce, CloseIcon as le, GlossaryIcon as Ne, EditIcon as Se, DeleteIcon as _e, SettingsIcon as xe } from "@retainpdf/icons";
 import { Sheet as we, Checkbox as ae, SegmentedControl as Ee, Input as B, Button as A, Select as Ie } from "@retainpdf/ui";
-import { h as Me, t as ie, i as Ae, j as Oe, k as se, l as $e, m as Te, n as Re, o as De } from "./ReaderApp-DaddQ-N7.js";
+import { h as Me, t as ie, i as Ae, j as Oe, k as se, l as $e, m as Te, n as Re, o as De } from "./ReaderApp-CmGh0Jnj.js";
 function oe(e) {
   return `${e.title && e.title !== "主对话" ? `${e.title} · ` : ""}${e.updated_at.slice(0, 10)}`;
 }
@@ -389,4 +389,4 @@ function et({ port: e, jobId: a, bookTitle: s, book: l, ask: n, onShowSelection:
 export {
   et as default
 };
-//# sourceMappingURL=ReaderAskPanel-BPm4A4qC.js.map
+//# sourceMappingURL=ReaderAskPanel-D8rXrMnw.js.map

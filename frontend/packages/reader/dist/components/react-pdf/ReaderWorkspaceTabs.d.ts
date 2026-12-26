@@ -30,7 +30,7 @@ export type ReaderWorkspaceTabsProps = {
     start?: ReactNode;
     /** 「对照」后面紧跟的东西（对比版本的 ▾，ReaderBarTools place="compare"；只有一份译文时没有）。 */
     compareExtra?: ReactNode;
-    /** 这本书生成过学习版时，「译文」后面多一个「学习版」（study/use-study-version）。 */
+    /** 有译文的书，「译文」后面多一个「学习版」；没生成过的点一下就生成（study/use-study-version）。 */
     study?: StudyToggle | null;
 };
 export declare function liveTranslationStatusCopy(state: LiveTranslationState): string;
@@ -51,9 +51,9 @@ export type ReaderView = {
     title: string;
     pick: () => void;
 };
-/** 看哪一份：原文、对照、译文，生成过学习版时后面还有「学习版」。 */
+/** 看哪一份：原文、对照、译文，有译文的书后面还有「学习版」。 */
 export declare function readerViews({ mode, documentReady, sourceViewOnly, liveTranslation, onModeChange, study }: Pick<ReaderWorkspaceTabsProps, "mode" | "documentReady" | "sourceViewOnly" | "liveTranslation" | "onModeChange" | "study">): ReaderView[];
-/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」。挂在页签右边。 */
-export declare function ReaderLiveStrip({ liveTranslation, completion }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion">): ReactElement | null;
+/** 翻译的进度（点它开关叠层）和跳到最新；翻完后换成「翻译完成 · 看对照」；然后是学习版做到哪了。挂在页签右边。 */
+export declare function ReaderLiveStrip({ liveTranslation, completion, study, onModeChange }: Pick<ReaderWorkspaceTabsProps, "liveTranslation" | "completion" | "study" | "onModeChange">): ReactElement | null;
 export declare function ReaderWorkspaceTabs(props: ReaderWorkspaceTabsProps): ReactElement;
 //# sourceMappingURL=ReaderWorkspaceTabs.d.ts.map
