@@ -21,6 +21,10 @@ export function citationLabel(citation) {
         return "整段";
     return from === to ? `第 ${from} 句` : `第 ${from}–${to} 句`;
 }
+/** 去掉出处记号（复制、找字时用），记号前面那个空格一起去掉。 */
+export function withoutCitations(text) {
+    return text.includes("[[") ? text.replace(new RegExp(`[ \\t]?${MARKER.source}`, "g"), "") : text;
+}
 const SKIP = new Set(["link", "linkReference", "definition", "inlineCode", "code", "inlineMath", "math", "html"]);
 function rewrite(node, numbers) {
     if (!node.children)

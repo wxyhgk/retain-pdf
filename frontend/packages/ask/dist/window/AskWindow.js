@@ -33,6 +33,8 @@ import { AskAgentSettings, AskConfigContext, currentEffort } from "./AskModelPic
 import { saveWindowMemory } from "./window-memory.js";
 import { MarginThread, useMarginStart } from "./margin-thread.js";
 import { useProgress } from "./use-progress.js";
+import { useDraft } from "./drafts.js";
+import { useCleanCopy } from "./copy-answer.js";
 import { useWindowLayout } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
@@ -74,10 +76,12 @@ function WindowView(props) {
     const { runtime, asked, config } = chat;
     const configState = useMemo(() => ({ options: config, set: chat.setConfig }), [config, chat.setConfig]);
     useProgress(runtime.thread, props.onProgress);
+    useDraft(runtime.thread.composer, readOnly ? undefined : props.draftKey);
     const marginFocused = useRef(0);
     const marginStart = useMarginStart(runtime.thread, margin?.serial ?? null, chat.opening);
     // 回答里选字 → 下一问引用这段（answer-quote.tsx）。
     const threadRoot = useRef(null);
+    useCleanCopy(threadRoot);
     const answerQuote = useAnswerQuote(threadRoot, !readOnly && !margin);
     const quoteNow = useRef(answerQuote.quote);
     quoteNow.current = answerQuote.quote;
