@@ -188,7 +188,7 @@
 }
 
 /* 顶上的页签、底下正中的胶囊跟着书页走，还在书页正上方、正下方。 */
-.reader-react-root.is-one-sheet .reader-stage:not(:has(> .reader-book)) :is(.reader-workspace-center, .reader-bottombar-center) {
+.reader-stage:not(:has(> .reader-book)) :is(.reader-workspace-center, .reader-bottombar-center) {
   translate: calc(var(--reader-notes-shift) * -1) 0;
 }
 

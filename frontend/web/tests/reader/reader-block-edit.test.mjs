@@ -19,7 +19,7 @@ import {
   inlineEditLayout,
   revisionIssueTexts,
 } from "../../../../frontend/packages/reader/src/shared/data/block-edit.ts";
-import { ReaderTextHoverLayer } from "../../../../frontend/packages/reader/src/pdf/ReaderTextHoverLayer.tsx";
+import { hoverWords, ReaderTextHoverLayer } from "../../../../frontend/packages/reader/src/pdf/ReaderTextHoverLayer.tsx";
 
 const REVISIONS = {
   data: {
@@ -69,7 +69,7 @@ test("改译文模型：上一段 / 下一段只走正文、公式（表格译�
   assert.equal(isEditableReaderBlock(null, "p001-b0003"), true, "regions 还没到时不拦");
 });
 
-test("悬停框：译文栏给了 onEdit 才有「改」，原文栏没有", () => {
+test("停在一段上：译文栏能改时才写「改」，原文栏没有", () => {
   const target = {
     itemId: "p001-b0003",
     rect: { left: 10, top: 10, width: 300, height: 80 },
@@ -80,14 +80,14 @@ test("悬停框：译文栏给了 onEdit 才有「改」，原文栏没有", () 
       pageSize: { page: 1, width: 600, height: 800 },
     },
   };
-  const onEdit = () => {};
-  assert.match(renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target, pane: "translated", onEdit })), /class="reader-text-hover-edit"[^>]*aria-label="改这段译文"[^>]*><svg/, "「改」只画图标（2026-11-20）");
-  assert.doesNotMatch(renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target, pane: "translated" })), /reader-text-hover-edit/);
-  assert.doesNotMatch(renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target, pane: "source", onEdit })), /reader-text-hover-edit/);
+  const words = (target, pane, canEdit = true) => hoverWords(target, { pane, touch: false, canEdit, canZoom: true });
+  assert.deepEqual(words(target, "translated"), ["edit"]);
+  assert.deepEqual(words(target, "translated", false), []);
+  assert.deepEqual(words(target, "source"), []);
   const table = { ...target, highlight: { ...target.highlight, region: { ...target.highlight.region, regionType: "table" } } };
-  const tableMarkup = renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: table, pane: "translated", onEdit }));
-  assert.doesNotMatch(tableMarkup, /reader-text-hover-edit/, "表格译文还不能改，不画「改」");
-  assert.match(tableMarkup, /reader-text-hover-copy/, "表格照样能复制");
+  assert.deepEqual(words(table, "translated"), ["zoom"], "表格译文还不能改，不写「改」");
+  const markup = renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target, pane: "translated", words: ["edit"], place: { side: "left", left: 0, top: 0 }, revisedCount: 2, onEdit() {} }));
+  assert.match(markup, /title="改这段译文（E；改过 2 次）"[^>]*>改</);
 });
 
 function fakeEdit(port, overrides = {}) {

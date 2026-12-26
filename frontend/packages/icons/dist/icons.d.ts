@@ -21,7 +21,6 @@ export declare const ZoomOutIcon: import("./thin.js").Icon;
 /** 加：放大、加进来、开新的。 */
 export declare const PlusIcon: import("./thin.js").Icon;
 export declare const SearchIcon: import("./thin.js").Icon;
-export declare const EnlargeIcon: import("./thin.js").Icon;
 export declare const OutlineIcon: import("./thin.js").Icon;
 export declare const BookmarkIcon: import("./thin.js").Icon;
 export declare const BookmarkedIcon: import("./thin.js").Icon;

@@ -51,11 +51,11 @@ test("按书存双页；旧存档没有这一项当关、乱写的值丢掉", ()
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   assert.equal(loadReaderViewState("doc:spread", storage), null);
-  saveReaderViewState("doc:spread", { zoom: 0.5 }, storage);
+  saveReaderViewState("doc:spread", { pageZoom: 0.7 }, storage);
   assert.equal(loadReaderViewState("doc:spread", storage).spread, undefined);
   saveReaderViewState("doc:spread", { spread: "cover" }, storage);
   assert.equal(loadReaderViewState("doc:spread", storage).spread, "cover");
-  assert.equal(loadReaderViewState("doc:spread", storage).zoom, 0.5, "存双页不冲掉缩放");
+  assert.equal(loadReaderViewState("doc:spread", storage).pageZoom, 0.7, "存双页不冲掉缩放");
   assert.equal(normalizeReaderSpread("four"), undefined);
 });
 

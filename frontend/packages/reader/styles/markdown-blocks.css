@@ -1,6 +1,6 @@
 /* Markdown 面板的按块视图（.reader-markdown-content.is-blocks）。
- * 每块和 PDF 上的一块互相定位：悬停 / PDF 那边悬停到同一块时，用和 PDF 悬停框同一身
- * 红色虚线（.reader-text-hover-frame），两边一眼能对上。 */
+ * 每块和 PDF 上的一块互相定位：悬停 / PDF 那边悬停到同一块时，左边一条细线，
+ * 和书页上那条（.reader-text-hover-line）一样，两边一眼能对上。 */
 
 .reader-markdown-content.is-blocks {
   display: flex;
@@ -12,8 +12,7 @@
   position: relative;
   margin: 0 -8px;
   padding: 2px 8px;
-  border: 2px dashed transparent;
-  border-radius: var(--ui-radius-sm, 6px);
+  border-left: 2px solid transparent;
   cursor: pointer;
   /* 离屏块跳过布局 / 绘制：几百块的书滚动才不卡。 */
   content-visibility: auto;
@@ -35,8 +34,8 @@
 
 .reader-md-block:hover,
 .reader-md-block.is-linked {
-  border-color: color-mix(in srgb, var(--danger) 88%, transparent);
-  background: color-mix(in srgb, var(--danger) 4%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
 .reader-md-block:focus-visible {

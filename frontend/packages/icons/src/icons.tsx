@@ -17,7 +17,7 @@ import {
   RefreshCw, RotateCcw, Save, Scan, ScanText, ScrollText, Search, Server, Settings, Shapes, ShieldCheck, Sigma,
   SlidersHorizontal, Sparkles, Square, SquareCheck, SquarePen, Star, StepForward, StickyNote, Table, Terminal,
   Ticket, Timer, Trash2, TriangleAlert, Type, Undo2, Unlink, UserRound, UsersRound, Wand2, Wifi, Wrench, X,
-  Zap, ZoomIn,
+  Zap,
 } from "lucide-react";
 import { thin } from "./thin.js";
 
@@ -47,7 +47,6 @@ export const ZoomOutIcon = /* @__PURE__ */ thin(Minus);
 /** 加：放大、加进来、开新的。 */
 export const PlusIcon = /* @__PURE__ */ thin(Plus);
 export const SearchIcon = /* @__PURE__ */ thin(Search);
-export const EnlargeIcon = /* @__PURE__ */ thin(ZoomIn);
 export const OutlineIcon = /* @__PURE__ */ thin(ListTree);
 export const BookmarkIcon = /* @__PURE__ */ thin(Bookmark);
 export const BookmarkedIcon = /* @__PURE__ */ thin(Bookmark, true);

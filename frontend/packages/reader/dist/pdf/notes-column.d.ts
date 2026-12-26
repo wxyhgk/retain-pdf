@@ -1,5 +1,7 @@
 /** 旁注这一条要这么宽（margin-place.ts 的 EDGE + WIDE_FROM 再多一点）。 */
 export declare const NOTES_COLUMN_PX = 300;
+/** 右边空到这么宽，旁注才一条条写得开（margin-place.ts 的 EDGE + WIDE_FROM）。 */
+export declare const NOTES_WRITTEN_PX = 282;
 /** 让出这一条以后书页至少还要这么宽，不够就当没钉住（记着，宽了自己回来）。 */
 export declare const NOTES_MIN_PAGES_PX = 560;
 /** 钉住的目录占多宽（toc.css 的 --reader-sidebar-width）。 */

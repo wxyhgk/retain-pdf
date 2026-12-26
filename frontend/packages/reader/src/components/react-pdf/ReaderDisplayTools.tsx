@@ -5,11 +5,9 @@ import { Button } from "@retainpdf/ui";
 import { BAR_ICON, BookIcon, DocDarkIcon, SpreadIcon, PlusIcon, ZoomOutIcon } from "@retainpdf/icons";
 
 import {
-  readerViewportWidth,
   READER_ZOOM_DEFAULT,
   READER_ZOOM_MAX,
   READER_ZOOM_MIN,
-  defaultZoomForMode,
   stepReaderZoom,
   zoomToDisplayPercent,
   type ReaderZoomMode,
@@ -85,7 +83,7 @@ export function ReaderDisplayToggles({ close, ...props }: { spread?: ReaderHudSp
 }
 
 export function ReaderZoomKeys({ mode = "compare", ...props }: {
-  /** 点百分比时重置到该模式默认缩放 */
+  /** 点百分比回到默认大小：对照的说法不一样 */
   mode?: ReaderZoomMode | string;
   userZoom?: number;
   onZoomChange?: (zoom: number) => void;
@@ -100,9 +98,8 @@ export function ReaderZoomKeys({ mode = "compare", ...props }: {
   const percent = book ? Math.round(book.zoom * 100) : zoomToDisplayPercent(userZoom);
   const canZoomOut = book ? !book.shut && book.zoom > 0.86 : userZoom > READER_ZOOM_MIN + 0.001;
   const canZoomIn = book ? !book.shut && book.zoom < 3.99 : userZoom < READER_ZOOM_MAX - 0.001;
-  const resetZoom = defaultZoomForMode(mode, readerViewportWidth());
-  // 窄屏单栏的默认是铺满（见 reader-zoom.ts 的 READER_NARROW_VIEWPORT_PX）。
-  const resetLabel = book ? "恢复刚好放得下" : resetZoom >= READER_ZOOM_MAX ? "恢复默认大小（铺满阅读区）" : "恢复默认大小（对照时左右各占一半）";
+  const paired = mode === "compare" || (ctx?.spread ?? "off") !== "off";
+  const resetLabel = book ? "恢复刚好放得下" : paired ? "恢复默认大小（左右各占一半）" : "恢复默认大小";
   return (
     <div className="reader-react-hud-group" aria-label="缩放">
       <Button
@@ -117,7 +114,7 @@ export function ReaderZoomKeys({ mode = "compare", ...props }: {
         className="reader-react-hud-btn reader-react-hud-zoom-label"
         aria-label={`${percent}%，点击${resetLabel}`}
         title={resetLabel}
-        onClick={() => (book ? book.onZoomReset() : onZoomChange(resetZoom))}
+        onClick={() => (book ? book.onZoomReset() : ctx?.resetZoom?.())}
       >
         {percent}%
       </Button>

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { CloseIcon, CopyIcon, DoneIcon, EditIcon, EnlargeIcon, ITEM_ICON } from "@retainpdf/icons";
+import { useEffect, useState } from "react";
+import { Button } from "@retainpdf/ui";
 import {
   projectReaderRegion,
   readerRegionCopyText,
@@ -8,6 +8,7 @@ import {
   type ReaderRegionRect,
 } from "../shared/data/reader-regions.js";
 import { canEditReaderKind } from "../shared/data/block-edit.js";
+import type { HoverWordsPlace } from "./hover-words-placement.js";
 import { announceReaderCopy } from "../shared/state/reader-copies.js";
 
 export type ReaderTextHoverTarget = {
@@ -24,7 +25,7 @@ export function projectReaderTextHoverTargets(
   height: number,
 ): ReaderTextHoverTarget[] {
   return regions.flatMap((highlight) => {
-    // 正文、行间公式、表格能悬停复制、放大；图片只能放大（没有可复制的文字）。
+    // 正文、行间公式、表格、图片。
     if (!HOVER_KINDS.has(readerRegionKindForRegion(highlight.region))) return [];
     const rect = projectReaderRegion(highlight, width, height);
     return rect ? [{ itemId: highlight.itemId, highlight, rect }] : [];
@@ -83,13 +84,8 @@ export async function copyReaderText(text: string): Promise<boolean> {
   }
 }
 
-export const READER_TEXT_HOVER_COPY_CLASS = "reader-text-hover-copy";
-export const READER_TEXT_HOVER_EDIT_CLASS = "reader-text-hover-edit";
-export const READER_TEXT_HOVER_ZOOM_CLASS = "reader-text-hover-zoom";
-export const READER_TEXT_HOVER_ID_CLASS = "reader-text-hover-id";
-
 /**
- * 框上要不要显示翻译编号（和翻译调试、日志里的 item_id 同一个）：读者用不上，默认不显示；排查翻译问题时在阅读页地址后
+ * 白边里要不要写翻译编号（和翻译调试、日志里的 item_id 同一个）：读者用不上，默认不显示；排查翻译问题时在阅读页地址后
  * 加 `?debug=1`（或 `&debug=1`）就出来，点一下复制。2026-11-12 以前每个读者都看得到。
  */
 export function readerShowsItemIds(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
@@ -100,202 +96,100 @@ export function readerShowsItemIds(search: string = typeof window === "undefined
     return false;
   }
 }
-export const READER_TEXT_HOVER_TOOLS_CLASS = "reader-text-hover-tools";
+/** 白边里的那几个小字（停在上面、按上去不算离开这一段）。 */
+export const READER_TEXT_HOVER_WORDS_CLASS = "reader-text-hover-words";
 
-type CopyState = "idle" | "copied" | "failed";
+export type HoverWord = "id" | "edit" | "copy" | "zoom";
 
-/** 工具条上的小按钮（编号、复制）：按下不冒到页面上（触屏下会被当成「点了另一块」）。 */
-function HoverToolButton({
-  className,
-  state,
-  label,
-  title,
-  onClick,
-  children,
-}: {
-  className: string;
-  state: CopyState;
-  label: string;
-  title?: string;
-  onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className={className}
-      data-copy-state={state}
-      aria-label={label}
-      title={title}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
+/**
+ * 停在一段上写哪几个词。鼠标：译文的正文、公式「改」，图、公式、表格「放大」；复制、放大一段字在右键菜单里
+ * （block-menu-items.ts）。手指没有右键：三样都写。
+ */
+export function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, canEdit, canZoom, showId = false }: {
+  pane: "source" | "translated";
+  /** 手指点出来的。 */
+  touch: boolean;
+  canEdit: boolean;
+  canZoom: boolean;
+  showId?: boolean;
+}): HoverWord[] {
+  if (!target) return [];
+  const { region } = target.highlight;
+  const kind = readerRegionKindForRegion(region);
+  const words: HoverWord[] = showId ? ["id"] : [];
+  if (canEdit && pane === "translated" && canEditReaderKind(kind)) words.push("edit");
+  if (touch && readerRegionCopyText(region, pane)) words.push("copy");
+  if (canZoom && (touch || kind !== "text")) words.push("zoom");
+  return words;
 }
 
 /**
- * 工具条放哪（hover-presentation 的 placeHoverTools 选）：框外右边 / 左边的页边（竖排）、框外上方（outside）、
- * 框外下方（below）、框里最后一行的右边（tail，段尾空着的地方）；inside（框里右上角）只在没量位置时用。
+ * 停在内容块上（2026-12-26 用户同意去掉灰框和三颗圆钮）：停住约半秒，左边白边里淡淡写出「改」「放大」；
+ * 只是路过什么都不出（出来的早晚在 CSS 里，react-pdf.css）。对照时左右两栏的同一段各有一条细线，看得出哪段对哪段
+ * （悬停的 itemId 由 ReaderCompareGrid 共享）。双击 / 三击留给浏览器选词选段。
  */
-export type HoverToolsPlacement = "side-right" | "side-left" | "inside" | "outside" | "below" | "tail";
-
-/** 工具条（编号 + 复制）大约占的尺寸：放进框内放不下时才挪到框外上方。 */
-export const HOVER_TOOLS_HEIGHT = 26;
-export const HOVER_TOOLS_WIDTH = 220;
-
-/**
- * 工具条放哪：一般的块放在框内右上角 —— 它就在块的命中范围里，鼠标走过去不会换块，
- * 也不盖住上一块。框太矮或太窄（行间公式常常只有一行高）放不下时才挪到框外上方。
- */
-export function hoverToolsOutside(rect: ReaderRegionRect, toolsWidth = HOVER_TOOLS_WIDTH): boolean {
-  return rect.height < HOVER_TOOLS_HEIGHT * 2 || rect.width < toolsWidth;
-}
-
-/** 「复制」的图标：复制好了变勾、失败变叉。 */
-function CopyStateIcon({ state }: { state: CopyState }) {
-  const Icon = state === "copied" ? DoneIcon : state === "failed" ? CloseIcon : CopyIcon;
-  return <Icon {...ITEM_ICON} aria-hidden />;
-}
-
-/**
- * 悬停内容块：淡色的框 + 「改」「复制」两个图标按钮（2026-11-20 起只画图标，名字在悬停提示和读屏里；
- * 行间公式的复制是「复制 LaTeX」）。地址带 ?debug=1 时前面多一个翻译编号。
- * 框和工具条位置由页面量好传进来（frameRect 贴着字、placement 放页边，见 hover-presentation）；不传就照原块、按旧规则放。
- * 2026-11-20 以前是红色虚线框、工具条压在框里第一行字上。
- *
- * 对照阅读时左右两栏一起画（悬停的 itemId 由 ReaderCompareGrid 共享），左栏复制原文、
- * 右栏复制译文 —— 这是 4.1.x 旧引擎里最常用的那个交互，React 引擎替换时丢了。
- * 只有这一种块级交互：双击 / 三击留给浏览器选词选段（以前双击会整块复制，把选词弄坏了）。
- */
-export function ReaderTextHoverLayer({
-  target,
-  pane = "source",
-  revisedCount = 0,
-  onEdit,
-  onZoom,
-  frameRect,
-  placement,
-  tailTop = 0,
-}: {
+export function ReaderTextHoverLayer({ target, pane = "source", words, rect, place, touch = false, revisedCount = 0, onEdit, onZoom }: {
   target: ReaderTextHoverTarget | null;
-  /** 框画多大：贴着字的范围（不给就是原块）。 */
-  frameRect?: ReaderRegionRect | null;
-  /** 工具条放哪（不给按框的大小选框里 / 框外上方）。 */
-  placement?: HoverToolsPlacement;
-  /** placement 是 tail 时，工具条离框顶多高（对齐最后一行）。 */
-  tailTop?: number;
   pane?: "source" | "translated";
-  /** 这一块改过几次（精修、手改、助手改）；写在译文栏「改」的提示里。 */
+  words: readonly HoverWord[];
+  /** 这一段贴着字的范围（不给就是原块）。 */
+  rect?: ReaderRegionRect | null;
+  place?: HoverWordsPlace | null;
+  touch?: boolean;
+  /** 这一块改过几次（精修、手改、助手改），写在「改」的提示里。 */
   revisedCount?: number;
-  /** 译文栏的「改」：打开侧栏「改译文」改这一块。不给就不画。 */
   onEdit?: (itemId: string) => void;
-  /** 「放大」：盖在书上的大框里高分辨率看这一块（ReaderZoomViewer）。不给就不画。 */
   onZoom?: (itemId: string) => void;
 }) {
-  const [state, setState] = useState<CopyState>("idle");
-  const [idState, setIdState] = useState<CopyState>("idle");
-  // 地址不会在阅读页里变，算一次。
-  const [showItemId] = useState(() => readerShowsItemIds());
-  const timersRef = useRef<number[]>([]);
+  const [copied, setCopied] = useState<HoverWord | null>(null);
   const itemId = target?.itemId || "";
-  // 换了块，「已复制」必须跟着消 —— 否则它在说另一段的话；上一块的定时器也一起清掉，
-  // 不然在 A 上复制、1.2 秒内换到 B 再复制，B 的「已复制」会被 A 的旧定时器提前收掉。
+  // 换了块，「已复制」跟着消，上一块的定时器也一起清掉。
+  useEffect(() => setCopied(null), [itemId]);
   useEffect(() => {
-    setState("idle");
-    setIdState("idle");
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
-      timersRef.current = [];
-    };
-  }, [itemId]);
+    if (!copied) return undefined;
+    const timer = window.setTimeout(() => setCopied(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   if (!target) return null;
-  const text = readerRegionCopyText(target.highlight.region, pane);
-  const kind = readerRegionKindForRegion(target.highlight.region);
-  const { page } = target.highlight.box;
-  const copyWith = (value: string, set: (next: CopyState) => void, remember = false) =>
-    async (event: ReactMouseEvent<HTMLButtonElement>) => {
-      // 不让这次点击冒到页面上（触屏下会被当成「点了另一块」）。
-      event.preventDefault();
-      event.stopPropagation();
-      const ok = await copyReaderText(value);
-      if (ok && remember) announceReaderCopy({ text: value, page, pane: pane === "translated" ? "translated" : "source" });
-      set(ok ? "copied" : "failed");
-      timersRef.current.push(window.setTimeout(() => set("idle"), 1200));
-    };
-  const idleLabel = kind === "formula" ? "复制 LaTeX" : "复制";
-  const rect = frameRect || target.rect;
-  const where: HoverToolsPlacement = placement || (hoverToolsOutside(rect) ? "outside" : "inside");
+  const { region, box } = target.highlight;
+  const kind = readerRegionKindForRegion(region);
+  const frame = rect || target.rect;
+  const copy = async (word: HoverWord, value: string) => {
+    if (!await copyReaderText(value)) return;
+    if (word === "copy") announceReaderCopy({ text: value, page: box.page, pane });
+    setCopied(word);
+  };
+  const say: Record<HoverWord, { text: string; label: string; act: () => void }> = {
+    id: { text: itemId, label: `复制翻译编号 ${itemId}`, act: () => { void copy("id", itemId); } },
+    edit: { text: "改", label: revisedCount > 0 ? `改这段译文（E；改过 ${revisedCount} 次）` : "改这段译文（E）", act: () => onEdit?.(itemId) },
+    copy: { text: "复制", label: kind === "formula" ? "复制 LaTeX" : pane === "translated" ? "复制这段译文" : "复制这段原文", act: () => { void copy("copy", readerRegionCopyText(region, pane)); } },
+    zoom: { text: "放大", label: kind === "figure" ? "放大看（也可以双击图片）" : "放大看这一块", act: () => onZoom?.(itemId) },
+  };
   return (
-    <div className="reader-text-hover-layer">
-      <div
-        className="reader-text-hover-frame"
-        data-reader-text-hover-id={target.itemId}
-        data-reader-text-hover-kind={kind}
-        style={rect}
-      >
-        {/* 复制；地址带 ?debug=1 时前面多一个编号（和翻译调试、日志里的 item_id 同一个，点一下复制）。 */}
-        <div
-          className={READER_TEXT_HOVER_TOOLS_CLASS}
-          data-placement={where}
-          style={where === "tail" ? { top: tailTop } : undefined}
-        >
-          {showItemId ? (
-            <HoverToolButton
-              className={READER_TEXT_HOVER_ID_CLASS}
-              state={idState}
-              label={`复制翻译编号 ${target.itemId}`}
-              title="翻译编号，点击复制"
-              onClick={copyWith(target.itemId, setIdState)}
-            >
-              {idState === "copied" ? "已复制编号" : target.itemId}
-            </HoverToolButton>
-          ) : null}
-          {pane === "translated" && onEdit && canEditReaderKind(kind) ? (
-            <HoverToolButton
-              className={READER_TEXT_HOVER_EDIT_CLASS}
-              state="idle"
-              label="改这段译文"
-              title={revisedCount > 0 ? `改这段译文（E；改过 ${revisedCount} 次）` : "改这段译文（E）"}
+    <div className="reader-text-hover-layer" data-reader-text-hover-id={itemId} data-reader-text-hover-kind={kind}>
+      <span className="reader-text-hover-line" style={{ left: frame.left, top: frame.top, height: frame.height }} aria-hidden />
+      {words.length && place ? (
+        <div className={READER_TEXT_HOVER_WORDS_CLASS} data-side={place.side} data-touch={touch || undefined} style={{ left: place.left, top: place.top }}>
+          {words.map((word) => (
+            <Button
+              key={word}
+              className="reader-text-hover-word"
+              data-word={word}
+              aria-label={copied === word ? "已复制" : say[word].label}
+              title={say[word].label}
+              // 不让这次点击冒到页面上（触屏下会被当成「点了另一块」）。
+              onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                onEdit(target.itemId);
+                say[word].act();
               }}
             >
-              <EditIcon {...ITEM_ICON} aria-hidden />
-            </HoverToolButton>
-          ) : null}
-          {text ? (
-            <HoverToolButton
-              className={READER_TEXT_HOVER_COPY_CLASS}
-              state={state}
-              label={pane === "translated" ? "复制这段译文" : "复制这段原文"}
-              title={state === "copied" ? "已复制" : state === "failed" ? "复制失败" : idleLabel}
-              onClick={copyWith(text, setState, true)}
-            >
-              <CopyStateIcon state={state} />
-            </HoverToolButton>
-          ) : null}
-          {onZoom ? (
-            <HoverToolButton
-              className={READER_TEXT_HOVER_ZOOM_CLASS}
-              state="idle"
-              label="放大看这一块"
-              title={kind === "figure" ? "放大看（也可以双击图片）" : "放大看"}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onZoom(target.itemId);
-              }}
-            >
-              <EnlargeIcon {...ITEM_ICON} aria-hidden />
-            </HoverToolButton>
-          ) : null}
+              {copied === word ? "✓" : say[word].text}
+            </Button>
+          ))}
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

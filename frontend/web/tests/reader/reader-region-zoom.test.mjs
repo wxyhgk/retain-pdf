@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { REGION_CANVAS_MAX_PX, padRegion, regionRenderPlan } from "../../../packages/reader/src/pdf/RegionCanvas.tsx";
 import { zoomSiblings } from "../../../packages/reader/src/components/react-pdf/ReaderZoomViewer.tsx";
-import { ReaderTextHoverLayer } from "../../../packages/reader/src/pdf/ReaderTextHoverLayer.tsx";
+import { hoverWords, ReaderTextHoverLayer } from "../../../packages/reader/src/pdf/ReaderTextHoverLayer.tsx";
 
 test("画这一块：画布宽 = 显示宽 × 像素比，偏移把这一块挪到画布左上角；太大按上限缩", () => {
   const page = { width: 600, height: 800 };
@@ -41,20 +41,19 @@ test("← → 在同类里走：图和表算一类，公式一类，文字一类
   assert.deepEqual(zoomSiblings(all, all[1]).map((entry) => entry.itemId), ["b"]);
 });
 
-test("悬停框：给了 onZoom 才有「放大」；图片只有放大、没有复制", () => {
+test("停在图、公式、表格上写「放大」；手指点一下「复制」「放大」都写", () => {
   const target = (kind, text) => ({
     itemId: "p1-b1",
     rect: { left: 10, top: 10, width: 200, height: 120 },
     highlight: { itemId: "p1-b1", region: region("p1-b1", kind, { source: { page: 1, text }, translated: { text } }), box: { page: 1, bbox: [0, 0, 1, 1], unit: "pdf_point", origin: "top_left", text }, pageSize: { width: 1, height: 1 } },
   });
-  const withZoom = renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: target("text", "一段字"), onZoom: () => {} }));
-  assert.match(withZoom, /reader-text-hover-zoom/);
-  assert.match(withZoom, /reader-text-hover-copy/);
-  const noZoom = renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: target("text", "一段字") }));
-  assert.doesNotMatch(noZoom, /reader-text-hover-zoom/);
-  const figure = renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: target("figure", ""), onZoom: () => {} }));
-  assert.match(figure, /reader-text-hover-zoom[^>]*title="放大看（也可以双击图片）"|title="放大看（也可以双击图片）"/);
-  assert.doesNotMatch(figure, /reader-text-hover-copy/);
+  const words = (kind, options = {}) => hoverWords(target(kind, kind === "figure" ? "" : "一段字"), { pane: "source", touch: false, canEdit: true, canZoom: true, ...options });
+  assert.deepEqual(words("text"), [], "一段字的放大在右键菜单里");
+  assert.deepEqual([words("figure"), words("formula"), words("table")], [["zoom"], ["zoom"], ["zoom"]]);
+  assert.deepEqual(words("figure", { canZoom: false }), []);
+  assert.deepEqual(words("text", { touch: true }), ["copy", "zoom"], "手指没有右键：都写");
+  assert.deepEqual(words("figure", { touch: true }), ["zoom"], "图里没有可复制的字");
+  assert.match(renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: target("figure", ""), words: ["zoom"], place: { side: "left", left: 0, top: 0 } })), /title="放大看（也可以双击图片）"[^>]*>放大</);
 });
 
 test("100% 时：先占满栏宽，太高的按放得下的高度缩", async () => {

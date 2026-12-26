@@ -11,7 +11,9 @@ import { type ReaderAssistantPanel } from "../types/reader-assistant-panels.js";
 export type ReaderViewState = {
     schema: "retainpdf_reader_view_v1";
     anchor?: PageScrollProgress;
-    zoom?: number;
+    /** 用户自己调过的缩放：只看一栏、两页并排（对照、双页）各记各的；没有就是没调过，用默认的大小。 */
+    pageZoom?: number;
+    pairZoom?: number;
     mode?: StoredReaderMode;
     /** 双页阅读（只在原文 / 译文里起作用）；没有当关。 */
     spread?: ReaderSpread;
@@ -25,7 +27,7 @@ export type ReaderViewState = {
     assistantPanel?: ReaderAssistantPanel | null;
     updatedAt: number;
 };
-type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "zoom" | "mode" | "spread" | "book" | "bookPaper" | "bookZoom" | "splitLayout" | "assistantPanel">>;
+type ReaderViewStatePatch = Partial<Pick<ReaderViewState, "anchor" | "pageZoom" | "pairZoom" | "mode" | "spread" | "book" | "bookPaper" | "bookZoom" | "splitLayout" | "assistantPanel">>;
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 export declare function readerViewStateScope({ documentId, jobId, }: {
     documentId?: unknown;

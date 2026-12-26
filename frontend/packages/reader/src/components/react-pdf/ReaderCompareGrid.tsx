@@ -64,6 +64,8 @@ export type ReaderCompareGridProps = {
   fixedPanelWidth?: number;
   /** 钉在两边的目录、旁注一共占多宽：单栏时书页按没钉住时的宽度算，钉上去书页不变小。 */
   keptWidth?: number;
+  /** 没自己调过缩放时这会儿该多大（app/use-page-frame）：变了停在原来那一页。 */
+  fit?: number | null;
   liveTranslation?: LiveTranslationState;
   /** 源栏右上角动作（如「译文」叠加开关）；挂在 pane="source" 容器内。 */
   sourcePaneAction?: ReactNode;
@@ -173,6 +175,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
     assistantSplit = false,
     fixedPanelWidth = 0,
     keptWidth = 0,
+    fit = null,
     liveTranslation,
     paneComposition,
   } = props;
@@ -254,7 +257,7 @@ export function ReaderCompareGrid(props: ReaderCompareGridProps): ReactElement {
     )
     : null;
   // 阅读区变宽变窄（开关侧栏、拖分栏）时停在原来那一页，不让页高变化把眼前换成别的页。
-  useKeepPageOnResize(shellEl, pageWidthBasis);
+  useKeepPageOnResize(shellEl, pageWidthBasis, fit, `${presentation.mode}:${spread}`);
   // 对照时两栏横向一起滚（滚一栏另一栏跟着），两边看的始终是同一块。
   usePaneHorizontalSync(shellEl, presentation.compareMode);
   useMiddleDragScroll(shellEl);

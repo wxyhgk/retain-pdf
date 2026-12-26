@@ -205,6 +205,10 @@ function Ruler({ shell, pageCount }: { shell: HTMLElement; pageCount: number }):
           const near = view?.kind === "spot" && Math.abs((row + 0.5) * RULER_STEP - here * height) <= RULER_STEP * 2;
           return <span key={row} className="reader-ruler-tick" data-near={near || narrowed ? "true" : undefined} data-important={important ? "true" : undefined} style={{ top: row * RULER_STEP, width: narrowed || important ? long : short + Math.round((long - short) * weight) } as CSSProperties} aria-hidden />;
         })}
+        {/* 读到第几页写在三角旁边：底栏往下读的时候藏着。贴着纸的窄尺子没地方写，正有重点的名字写在那一行时也让开。 */}
+        {tight || names.some(({ row }) => Math.abs((row + 0.5) * RULER_STEP - rulerAt(currentPage, 0.5, pageCount) * height) < NAME_ROW) ? null : (
+          <span className="reader-ruler-here" style={{ top: `${rulerAt(currentPage, 0.5, pageCount) * 100}%` }} aria-hidden>{currentPage}</span>
+        )}
         <span className="reader-ruler-now" style={{ top: `${rulerAt(currentPage, 0.5, pageCount) * 100}%` }} aria-hidden />
       </div>
       {names.map(({ entry, row, more }) => (

@@ -1,4 +1,5 @@
 import { type ReaderRegionHighlight, type ReaderRegionRect } from "../shared/data/reader-regions.js";
+import type { HoverWordsPlace } from "./hover-words-placement.js";
 export type ReaderTextHoverTarget = {
     itemId: string;
     highlight: ReaderRegionHighlight;
@@ -11,53 +12,42 @@ export declare function hitTestReaderTextHoverTarget(targets: readonly ReaderTex
  * 退回 execCommand("copy")；两条都失败返回 false，不假装成功。
  */
 export declare function copyReaderText(text: string): Promise<boolean>;
-export declare const READER_TEXT_HOVER_COPY_CLASS = "reader-text-hover-copy";
-export declare const READER_TEXT_HOVER_EDIT_CLASS = "reader-text-hover-edit";
-export declare const READER_TEXT_HOVER_ZOOM_CLASS = "reader-text-hover-zoom";
-export declare const READER_TEXT_HOVER_ID_CLASS = "reader-text-hover-id";
 /**
- * 框上要不要显示翻译编号（和翻译调试、日志里的 item_id 同一个）：读者用不上，默认不显示；排查翻译问题时在阅读页地址后
+ * 白边里要不要写翻译编号（和翻译调试、日志里的 item_id 同一个）：读者用不上，默认不显示；排查翻译问题时在阅读页地址后
  * 加 `?debug=1`（或 `&debug=1`）就出来，点一下复制。2026-11-12 以前每个读者都看得到。
  */
 export declare function readerShowsItemIds(search?: string): boolean;
-export declare const READER_TEXT_HOVER_TOOLS_CLASS = "reader-text-hover-tools";
+/** 白边里的那几个小字（停在上面、按上去不算离开这一段）。 */
+export declare const READER_TEXT_HOVER_WORDS_CLASS = "reader-text-hover-words";
+export type HoverWord = "id" | "edit" | "copy" | "zoom";
 /**
- * 工具条放哪（hover-presentation 的 placeHoverTools 选）：框外右边 / 左边的页边（竖排）、框外上方（outside）、
- * 框外下方（below）、框里最后一行的右边（tail，段尾空着的地方）；inside（框里右上角）只在没量位置时用。
+ * 停在一段上写哪几个词。鼠标：译文的正文、公式「改」，图、公式、表格「放大」；复制、放大一段字在右键菜单里
+ * （block-menu-items.ts）。手指没有右键：三样都写。
  */
-export type HoverToolsPlacement = "side-right" | "side-left" | "inside" | "outside" | "below" | "tail";
-/** 工具条（编号 + 复制）大约占的尺寸：放进框内放不下时才挪到框外上方。 */
-export declare const HOVER_TOOLS_HEIGHT = 26;
-export declare const HOVER_TOOLS_WIDTH = 220;
+export declare function hoverWords(target: ReaderTextHoverTarget | null, { pane, touch, canEdit, canZoom, showId }: {
+    pane: "source" | "translated";
+    /** 手指点出来的。 */
+    touch: boolean;
+    canEdit: boolean;
+    canZoom: boolean;
+    showId?: boolean;
+}): HoverWord[];
 /**
- * 工具条放哪：一般的块放在框内右上角 —— 它就在块的命中范围里，鼠标走过去不会换块，
- * 也不盖住上一块。框太矮或太窄（行间公式常常只有一行高）放不下时才挪到框外上方。
+ * 停在内容块上（2026-12-26 用户同意去掉灰框和三颗圆钮）：停住约半秒，左边白边里淡淡写出「改」「放大」；
+ * 只是路过什么都不出（出来的早晚在 CSS 里，react-pdf.css）。对照时左右两栏的同一段各有一条细线，看得出哪段对哪段
+ * （悬停的 itemId 由 ReaderCompareGrid 共享）。双击 / 三击留给浏览器选词选段。
  */
-export declare function hoverToolsOutside(rect: ReaderRegionRect, toolsWidth?: number): boolean;
-/**
- * 悬停内容块：淡色的框 + 「改」「复制」两个图标按钮（2026-11-20 起只画图标，名字在悬停提示和读屏里；
- * 行间公式的复制是「复制 LaTeX」）。地址带 ?debug=1 时前面多一个翻译编号。
- * 框和工具条位置由页面量好传进来（frameRect 贴着字、placement 放页边，见 hover-presentation）；不传就照原块、按旧规则放。
- * 2026-11-20 以前是红色虚线框、工具条压在框里第一行字上。
- *
- * 对照阅读时左右两栏一起画（悬停的 itemId 由 ReaderCompareGrid 共享），左栏复制原文、
- * 右栏复制译文 —— 这是 4.1.x 旧引擎里最常用的那个交互，React 引擎替换时丢了。
- * 只有这一种块级交互：双击 / 三击留给浏览器选词选段（以前双击会整块复制，把选词弄坏了）。
- */
-export declare function ReaderTextHoverLayer({ target, pane, revisedCount, onEdit, onZoom, frameRect, placement, tailTop, }: {
+export declare function ReaderTextHoverLayer({ target, pane, words, rect, place, touch, revisedCount, onEdit, onZoom }: {
     target: ReaderTextHoverTarget | null;
-    /** 框画多大：贴着字的范围（不给就是原块）。 */
-    frameRect?: ReaderRegionRect | null;
-    /** 工具条放哪（不给按框的大小选框里 / 框外上方）。 */
-    placement?: HoverToolsPlacement;
-    /** placement 是 tail 时，工具条离框顶多高（对齐最后一行）。 */
-    tailTop?: number;
     pane?: "source" | "translated";
-    /** 这一块改过几次（精修、手改、助手改）；写在译文栏「改」的提示里。 */
+    words: readonly HoverWord[];
+    /** 这一段贴着字的范围（不给就是原块）。 */
+    rect?: ReaderRegionRect | null;
+    place?: HoverWordsPlace | null;
+    touch?: boolean;
+    /** 这一块改过几次（精修、手改、助手改），写在「改」的提示里。 */
     revisedCount?: number;
-    /** 译文栏的「改」：打开侧栏「改译文」改这一块。不给就不画。 */
     onEdit?: (itemId: string) => void;
-    /** 「放大」：盖在书上的大框里高分辨率看这一块（ReaderZoomViewer）。不给就不画。 */
     onZoom?: (itemId: string) => void;
 }): import("react").JSX.Element;
 //# sourceMappingURL=ReaderTextHoverLayer.d.ts.map

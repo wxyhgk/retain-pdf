@@ -29,9 +29,6 @@
     "../packages/reader/src/components/react-pdf/ReaderWorkspaceTabs.tsx": {
       "button": 2
     },
-    "../packages/reader/src/pdf/ReaderTextHoverLayer.tsx": {
-      "button": 1
-    },
     "../packages/whiteboard/src/formula/FormulaEditor.tsx": {
       "textarea": 1
     },
@@ -257,7 +254,7 @@
     },
     "../packages/reader/styles/react-pdf.css": {
       "borderRadius": 2,
-      "boxShadow": 4
+      "boxShadow": 3
     },
     "../packages/reader/styles/selection.css": {
       "boxShadow": 1

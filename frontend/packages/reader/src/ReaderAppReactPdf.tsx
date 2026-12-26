@@ -18,7 +18,7 @@ import {
 import type { ReaderAssistantPanel, ReaderWorkspaceMode } from "./components/react-pdf/index.js";
 import { useReaderAssistantPanel } from "./hooks/use-reader-assistant-panel.js";
 import { DownloadToastHost } from "./shared/react/DownloadToastHost.jsx";
-import { READER_ROOT_CLASS } from "./pdf/reader-dom-contract.js";
+import { READER_PANE_ATTR, READER_ROOT_CLASS } from "./pdf/reader-dom-contract.js";
 import {
   ReaderProvider,
   type ReaderContextValue,
@@ -32,6 +32,7 @@ import { ReaderToc } from "./components/react-pdf/ReaderToc.js";
 import { ReaderCornerMenu } from "./components/react-pdf/ReaderCornerMenu.js";
 import { ReaderSelectionLayer, selectionMenuItems } from "./components/react-pdf/ReaderSelectionLayer.js";
 import { useReaderIssueNav } from "./hooks/use-reader-issues.js";
+import { blockMenuItems } from "./components/react-pdf/block-menu-items.js";
 import { ReaderPageMenu, pageMenuFromContextMenu, type ReaderPageMenuState } from "./components/react-pdf/ReaderPageMenu.js";
 import { ReaderPendingEditsPill } from "./components/react-pdf/ReaderPendingEditsPill.js";
 import { useReaderDocTheme } from "./hooks/use-reader-doc-theme.js";
@@ -56,11 +57,9 @@ import { BookTray } from "./book/BookTray.js";
 import { ReaderBookView } from "./book/ReaderBookView.js";
 import { useReaderBook, type ReaderBookHandle } from "./book/use-reader-book.js";
 import { pagePointOf, type PagePoint } from "./pdf/page-surface.js";
-import { notesPad, NOTES_COLUMN_PX, TOC_COLUMN_PX } from "./pdf/notes-column.js";
-import { pageWidthFromShell } from "./pdf/reader-zoom.js";
 import { useSidePins } from "./hooks/use-side-pins.js";
 import { NotesHead } from "./margin/NotesHead.js";
-import { resolveReaderPageWidthBasis } from "./components/react-pdf/ReaderCompareGrid.js";
+import { usePageFrame } from "./app/use-page-frame.js";
 import { compareFitsStage, resolveLiveTranslationVisibleOnWorkspaceChange } from "./app/pane-composition.js";
 
 export {
@@ -221,6 +220,7 @@ export function ReaderAppReactPdf() {
     setMode: c.setModeKeepingPage,
     userZoom: c.userZoom,
     onZoomChange: c.onZoomChange,
+    resetZoom: c.resetZoom,
     zoomBook: book.on ? bookHandle : undefined,
     currentPage: book.on ? book.page : c.currentPage,
     numPages: panes.hudNumPages,
@@ -254,12 +254,14 @@ export function ReaderAppReactPdf() {
   const pointerTaken = Boolean(pointerTakenId);
   // 右键那一下各扩展给的菜单项（右键时算好，菜单开着时不再变）。
   const [menuItems, setMenuItems] = useState<readonly ReaderMenuItem[]>([]);
+  const [menuBlockItems, setMenuBlockItems] = useState<readonly ReaderMenuItem[]>([]);
   const readerContext = useMemo<ReaderContextValue>(() => ({
     bindShell: c.shell.bindShell,
     shellEl: c.shell.shellEl,
     shellWidth: c.shell.shellWidth,
     userZoom: c.userZoom,
     onZoomChange: c.onZoomChange,
+    resetZoom: c.resetZoom,
     spread: c.layoutSpread,
     rowHeights: c.rowHeights,
     mountSource: c.panes.mountSource,
@@ -299,6 +301,7 @@ export function ReaderAppReactPdf() {
     c.shell,
     c.userZoom,
     c.onZoomChange,
+    c.resetZoom,
     c.layoutSpread,
     c.rowHeights,
     c.panes,
@@ -344,19 +347,16 @@ export function ReaderAppReactPdf() {
     finder ? "is-finder-open" : "",
     leftDocked ? "is-sidebar-pinned" : "",
     tocDocked ? "is-toc-docked" : "",
-    tocDocked || notesRoom ? "is-one-sheet" : "",
     notesRoom ? "is-notes-pinned" : "",
+    book.on ? "is-book-open" : "",
     paneComposition.overlayOnSource ? "is-live-translation-overlay" : "",
   ].filter(Boolean).join(" ");
 
-  // 钉在两边的不让书页变小：页宽按没钉住时算，只往旁边让（pdf/notes-column）。
-  const keptWidth = notesRoom + (tocDocked ? TOC_COLUMN_PX : 0);
-  const comparing = visiblePdfMode === "compare";
-  const paired = comparing || c.layoutSpread !== "off";
-  const pageBasis = resolveReaderPageWidthBasis(c.shell.shellWidth, sideDocked && !paired, globalThis.document?.documentElement.clientWidth, panelWidth, paired ? 0 : keptWidth);
-  // 只钉了目录：书页也往左让一让，页边的旁注照旧写得下。
-  const sideRoom = notesRoom || (tocDocked && !paired && !sideDocked && c.shell.notesFit ? NOTES_COLUMN_PX : 0);
-  const notesSpace = notesPad({ width: c.shell.shellWidth + notesRoom - sideRoom, room: sideRoom, pages: pageWidthFromShell(pageBasis, c.userZoom) * (c.layoutSpread !== "off" ? 2 : 1), compare: comparing });
+  // 书页排多大、放哪儿：默认的字大一些，页边写着东西就往左靠，钉在两边的不让书页跟着变小（app/use-page-frame）。
+  const frame = usePageFrame(c, {
+    comparing: visiblePdfMode === "compare", tocDocked, sideDocked, panelWidth,
+    written: contributions.some(({ contribution }) => Boolean(contribution.margin?.length)),
+  });
 
   // 换到学习版、换回来：停在现在读的页。
   const study = useStudyVersion({ documentId: session.documentId, jobId: session.jobId, versions: translationVersions, page: readerHud.currentPage });
@@ -372,14 +372,23 @@ export function ReaderAppReactPdf() {
             const menu = pageMenuFromContextMenu(event);
             if (!menu) return;
             // 选着书页上的字：最上面是「复制」（ReaderSelectionLayer），扩展的（「高亮这段」「批注这段」「问这段」）跟在后面。
-            const items = [
-              ...selectionMenuItems(),
-              ...collectMenuItems(contributions, { ...pagePointOf(event) as PagePoint, page: menu.page }),
-            ];
+            // 没选字：另有一行说这一段的（改、复制、放大）。
+            const point = pagePointOf(event) as PagePoint;
+            const picked = selectionMenuItems();
+            const items = [...picked, ...collectMenuItems(contributions, { ...point, page: menu.page })];
+            const blockItems = picked.length || pointerTaken ? [] : blockMenuItems({
+              regions: session.regions,
+              itemId: regionHover.get().itemId,
+              page: menu.page,
+              pane: point.target?.closest(`[${READER_PANE_ATTR}]`)?.getAttribute(READER_PANE_ATTR) === "translated" ? "translated" : "source",
+              editBlock: blockEdit.available && !blockEdit.blockedReason ? editBlock : null,
+              zoomBlock,
+            });
             // 没有扩展往菜单里放东西：照旧是浏览器自己的菜单。
-            if (!items.length && !menuSections.length) return;
+            if (!items.length && !blockItems.length && !menuSections.length) return;
             event.preventDefault();
             setMenuItems(items);
+            setMenuBlockItems(blockItems);
             setPageMenu(menu);
           }}
         >
@@ -388,7 +397,7 @@ export function ReaderAppReactPdf() {
           <div className="reader-workspace">
             {tocDocked ? <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned docked onPinChange={setTocPinned} /> : null}
             <ReaderFinderArea state={finderState} bookmarkScope={c.viewStateKey} issues={issueNav} journal={journal} outline={bookmarks} />
-            <div className="reader-stage" style={sideRoom ? ({ "--reader-notes-pad": `${notesSpace.pad}px`, "--reader-notes-blank": `${notesSpace.blank}px` } as CSSProperties) : undefined}>
+            <div className="reader-stage" style={frame.style}>
               {/* 顶栏悬浮在书页区上（2026-11-28 用户：「顶部栏改成悬浮状态而不是占一栏」）：左上返回一颗、正中页签一颗。
                   目录在书页区左缘，提问、批注、Markdown、下载在右上角，全书的尺子在右缘（扩展 ruler 画进来），搜索、书签在底栏左边。 */}
               <ReaderWorkspaceTabs
@@ -416,13 +425,13 @@ export function ReaderAppReactPdf() {
               />
               {/* 目录：书页区左缘一排短横线，鼠标移上去出目录卡；固定成一栏时画在上面工作区最左边。 */}
               {tocDocked ? null : <ReaderToc bookmarks={bookmarks} onJumpPage={tocJumpPage} onJumpBlock={tocJumpBlock} pinned={tocPinned} onPinChange={setTocPinned} />}
-              {notesRoom && !book.on && notesSpace.blank >= NOTES_COLUMN_PX - 10 ? <NotesHead onUnpin={() => pins.setNotes(false)} /> : null}
+              {frame.notesHead && !book.on ? <NotesHead onUnpin={() => pins.setNotes(false)} /> : null}
               {/* 右上角：提问，「⋯」里是批注、Markdown、白板、下载（2026-12-26；以前是右缘一条竖着的图标）。 */}
               <ReaderCornerMenu active={assistantPanel} margins={visiblePdfMode !== "compare" && !book.on} />
               {/* 选字：清洗复制的字、对照时锁住按下的那一栏、行内公式整个选、每行一条浅冷色色带、松手出「复制 · 高亮 · 批注 · 提问」浮条。 */}
               <ReaderSelectionLayer menuItemsAt={(context) => collectMenuItems(contributions, context)} />
               <ReaderCompareGrid paneComposition={paneComposition} markdownSplit={assistantOpen} assistantSplit={sideDocked}
-              fixedPanelWidth={panelWidth} keptWidth={keptWidth} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
+              fixedPanelWidth={panelWidth} keptWidth={frame.keptWidth} fit={frame.fit} liveTranslation={c.liveTranslation} sourcePaneAction={sourcePaneAction} />
               {book.on ? <ReaderBookView book={book} /> : null}
               <ReaderReactBoot loading={boot.loading} failed={boot.failed} text={boot.text} percent={boot.percent} regionsError={Boolean(session.readerErrors.regions)} metadataError={Boolean(session.readerErrors.metadata)} onRetry={session.refreshJobArtifacts} />
               {/* 底栏悬浮在书页区底下（2026-11-28 用户：顶栏改成悬浮之后「继续往下做底部栏的」），只盖书页区，不盖左边两栏和右边停靠栏。 */}
@@ -473,7 +482,7 @@ export function ReaderAppReactPdf() {
             closeZoom={closeZoom}
             visiblePdfMode={visiblePdfMode}
           />
-          <ReaderPageMenu menu={pageMenu} onClose={closePageMenu} actions={menuItems} sections={menuSections} />
+          <ReaderPageMenu menu={pageMenu} onClose={closePageMenu} blockActions={menuBlockItems} actions={menuItems} sections={menuSections} />
           <ReaderAnnotationsRoot extensions={BUILTIN_READER_EXTENSIONS} />
           <DownloadToastHost />
           <ReaderPeekHint page={peek.peekingFrom} />

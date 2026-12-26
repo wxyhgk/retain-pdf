@@ -15,8 +15,8 @@
 - [阅读页画笔](./reader-ink.md) —— 书页上右键出画笔小菜单（Shift+右键是浏览器菜单），P 进出画笔模式，笔迹按页按栏存在本机
 - [阅读页提问（ACP）](./reader-ask.md) —— 右键「在这里提问 / 问这段」、选中按 ?；问答窗是独立的包 `@retainpdf/ask`（assistant-ui，能整个交出去改），思考、工具调用、许可、计划、用量和速度；只说 ACP
 - [阅读页里的引用](./reader-xrefs.md) —— 「图 2.1」「式 (3.21)」悬停预览、点了跳过去、Alt+← 回原处；去处从图注和 `\tag` 认，认不出不标
-- [阅读页放大看一块](./reader-region-zoom.md) —— 悬停框「放大」、双击图片；这一块按高分辨率重画，对照时原文译文并排，← → 走同类的块
-- [阅读页悬停框的「改」「复制」放哪](./reader-hover-tools.md) —— 候选位置 + 碰撞检测，放框外不挡字，页边窄换图标版
+- [阅读页放大看一块](./reader-region-zoom.md) —— 旁边的「放大」、右键「放大看」、双击图片；这一块按高分辨率重画，对照时原文译文并排，← → 走同类的块
+- [阅读页：鼠标停在一段上，「改」「放大」写在哪](./reader-hover-tools.md) —— 停住约半秒写在白边里，不画框；复制、放大在右键菜单
 - [翻译编辑部可视化组件](./editorial-room.md) —— 翻译 agent 各角色分工的动画，editorial.v1 事件回放
 - [白板](../../../frontend/packages/whiteboard/README.md) —— 阅读页右边的白板（Excalidraw 包一层，按需加载，存本机）和讲解脚本播放器（模型写 JSON 讲解，一步步画，演示页 `whiteboard.html`）；设计见 [学习系统](../../ops/planning/learning-system/README.md)
 - [历史前端优化记录](../../ops/reports/frontend-optimization-notes.md)

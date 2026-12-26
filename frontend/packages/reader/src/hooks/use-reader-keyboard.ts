@@ -3,11 +3,7 @@
 
 import { useEffect } from "react";
 import type { ReaderMode } from "./use-reader-session.js";
-import {
-  defaultZoomForMode,
-  readerViewportWidth,
-  stepReaderZoom,
-} from "../pdf/reader-zoom.js";
+import { stepReaderZoom } from "../pdf/reader-zoom.js";
 import { stepSpreadPage, type ReaderSpread } from "../shared/state/reader-spread.js";
 import { matchReaderKeyBinding } from "./reader-keyboard-map.js";
 
@@ -17,6 +13,7 @@ export type ReaderKeyboardApi = {
   setMode: (mode: ReaderMode) => void;
   userZoom: number;
   onZoomChange: (zoom: number) => void;
+  resetZoom: () => void;
   currentPage: number;
   numPages: number;
   goToPage: (page: number) => void;
@@ -79,6 +76,7 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
     setMode,
     userZoom,
     onZoomChange,
+    resetZoom,
     currentPage,
     numPages,
     goToPage,
@@ -151,7 +149,7 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
           onZoomChange(stepReaderZoom(userZoom, -1));
           return;
         case "zoom-reset":
-          onZoomChange(defaultZoomForMode(mode, readerViewportWidth()));
+          resetZoom();
           return;
         case "next-page":
           goToPage(stepSpreadPage(currentPage, 1, spread, numPages));
@@ -177,6 +175,7 @@ export function useReaderKeyboard(api: ReaderKeyboardApi) {
     setMode,
     userZoom,
     onZoomChange,
+    resetZoom,
     currentPage,
     numPages,
     goToPage,

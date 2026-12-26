@@ -44,7 +44,7 @@ test("两栏都悬停得到公式，按钮是「复制 LaTeX」，译文栏（�
     for (const pane of ["source", "translated"]) {
       const targets = projectReaderTextHoverTargets([{ itemId: region.itemId, region, box: region[pane], pageSize: { page: 1, width: 612, height: 792 } }], 612, 792);
       assert.equal(targets.length, 1, `${region.itemId} ${pane} 是悬停目标`);
-      assert.match(renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: targets[0], pane })), /复制 LaTeX/);
+      assert.match(renderToStaticMarkup(createElement(ReaderTextHoverLayer, { target: targets[0], pane, words: ["copy"], place: { side: "left", left: 0, top: 0 } })), /复制 LaTeX/);
       assert.equal(readerRegionCopyText(region, pane), latex, `${pane} 复制整条 LaTeX`);
     }
   }

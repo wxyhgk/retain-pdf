@@ -214,14 +214,14 @@ test("reader view state persists page fraction, zoom and assistant panel without
   const scope = readerViewStateScope({ documentId: "doc-1", jobId: "job-ignored" });
   saveReaderViewState(scope, { anchor: { page: 7, fraction: 0.42 } }, storage);
   saveReaderViewState(scope, {
-    zoom: 0.65,
+    pageZoom: 0.65,
     assistantPanel: "markdown",
     splitLayout: null,
   }, storage);
   assert.deepEqual(loadReaderViewState(scope, storage), {
     schema: "retainpdf_reader_view_v1",
     anchor: { page: 7, fraction: 0.42 },
-    zoom: 0.65,
+    pageZoom: 0.65,
     splitLayout: null,
     assistantPanel: "markdown",
     updatedAt: loadReaderViewState(scope, storage).updatedAt,
@@ -240,7 +240,8 @@ test("reader view state rejects malformed layouts and clamps recoverable values"
   }), {
     schema: "retainpdf_reader_view_v1",
     anchor: { page: 3, fraction: 1 },
-    zoom: 1,
+    pageZoom: 1,
+    pairZoom: 1,
     updatedAt: 12,
   });
 });
@@ -596,8 +597,7 @@ test("pageWidthFromShell: same zoom → same width regardless of mode concept", 
   assert.ok(Math.abs(at50 - fitContentWidth(halfPane)) < 30);
 });
 
-test("defaultZoom 50% unifies single and compare column fill", () => {
-  assert.equal(defaultZoomForMode("source"), 0.5);
+test("对照默认 50%，两栏刚好铺满", () => {
   assert.equal(defaultZoomForMode("compare"), 0.5);
   assert.equal(zoomToDisplayPercent(defaultZoomForMode("compare")), 50);
 });
