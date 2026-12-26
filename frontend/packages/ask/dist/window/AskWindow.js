@@ -1,7 +1,8 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /** 提问窗（@retainpdf/ask/window；宿主懒加载这一块）。
  *
- * - 窗口：react-rnd。三种摆法：浮动（标题栏拖动、边角调大小）、贴右边（占满右侧，左边框拖宽窄）、放大；双击标题栏放大 / 还原。
+ * - 两种摆法（2026-12-26 起没有浮窗）：宿主右边的一栏（左边框拖宽窄）、放大；双击标题栏放大 / 还原。
+ * - 宿主给了 margin 就写在页边：同一个对话、同一个会话，只画眼前这几问（margin-thread.tsx）；展开到右边时正在写的回答不断。
  *   Esc / ✕ 关。标题栏见 AskHeader.tsx（对话、「···」、窗口摆法）；谁来答（agent、模型、思考）在输入框那颗按钮（AskModelPicker.tsx）。
  * - 一直延续的对话（2026-11-26 主对话）：输入框上面是下一问带的出处、问题上面是问的哪儿、「深挖」、「已记住（撤销）」，见 conversation.tsx；
  *   每答完一轮交给宿主追加（use-turns.ts）。回答里选字，下一问引用那段（answer-quote.tsx）。
@@ -13,7 +14,6 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Rnd } from "react-rnd";
 import { FullIcon, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 import { AssistantRuntimeProvider, makeAssistantDataUI, useLocalRuntime } from "@assistant-ui/react";
@@ -34,6 +34,8 @@ import { AskSendContext } from "./ask-send.js";
 import { AskAgentSettings, AskConfigContext, currentEffort } from "./AskModelPicker.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
 import { saveWindowMemory } from "./window-memory.js";
+import { MarginThread, useMarginStart } from "./margin-thread.js";
+import { useProgress } from "./use-progress.js";
 import { useWindowLayout } from "./use-window-layout.js";
 import { HostedDock } from "./dock-host.js";
 import { useWideBlocks } from "./wide-blocks.js";
@@ -49,10 +51,9 @@ function ComposerExtra() {
 // 计划、子 agent 是 data 部件：按 assistant-ui 的办法注册渲染（挂在 runtime 里面才生效）。
 const PlanDataUI = makeAssistantDataUI({ name: "plan", render: PlanBlock });
 const SubagentDataUI = makeAssistantDataUI({ name: "subagent", render: SubagentBlock });
-// 测试和别处照旧从这里取。
 export { ASK_IMAGE_MAX_BYTES, ASK_IMAGE_TYPES, ASK_SLOW_HINT_MS } from "./blocks.js";
 export default function AskWindow(props) {
-    const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockTaken, dockInsets, dockHost, onNewConversation } = props;
+    const { port, context, onContextUsed, onContextClear, onClose, title, headerActions, headerMenu, footer, onShowContext, initialMessages, earlier, onTurn, onTurnDone, onFork, onOpenSide, onForgetMemory, onRewrite, memories, readOnly, onDelete, onJumpToPage, citations, pageCount = 0, katexStylesheetUrl, onLayout, answerAction, attachTools, attachRequest, contextOffer, dockHost, onNewConversation, margin = null, starters } = props;
     useKatexStylesheet(katexStylesheetUrl);
     // agent 列表、默认挑哪个、代装（use-agents.ts）。
     const { agents, agentId, setAgentId, loadError, installing, install } = useAskAgents(port);
@@ -103,10 +104,13 @@ export default function AskWindow(props) {
     const runtime = useLocalRuntime(chat.adapter, { initialMessages: initial, adapters: { attachments } });
     // 每答完一轮交给宿主（use-turns.ts）。
     const currentAgent = useCallback(() => live.current.agentId, []);
+    useProgress(runtime.thread, props.onProgress);
+    const marginFocused = useRef(0);
+    const marginFrom = useMarginStart(runtime.thread, margin?.serial ?? null, initial.length);
     useTurns({ thread: runtime.thread, agentId: currentAgent, run: chat.lastRun, sessionId: chat.sessionId, onTurn, onTurnDone });
     // 回答里选字 → 下一问引用这段（answer-quote.tsx）。
     const threadRoot = useRef(null);
-    const answerQuote = useAnswerQuote(threadRoot, !readOnly);
+    const answerQuote = useAnswerQuote(threadRoot, !readOnly && !margin);
     const quoteNow = useRef(answerQuote.quote);
     quoteNow.current = answerQuote.quote;
     const answerSelection = useCallback(() => quoteNow.current, []);
@@ -123,7 +127,8 @@ export default function AskWindow(props) {
         answerAction,
         answerSelection,
         offer: contextOffer,
-    }), [context, onContextClear, asked, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, answerAction, answerSelection, contextOffer]);
+        starters,
+    }), [context, onContextClear, asked, onShowContext, earlier, onFork, onOpenSide, onForgetMemory, memories, answerAction, answerSelection, contextOffer, starters]);
     const agentName = () => agents?.find((agent) => agent.id === live.current.agentId)?.name || "";
     // 替用户发一句：常问、互动块里的 @ToAssistant、「让它修」。
     // 替用户发一句。输入框里有附件（截图）时走输入框发，图跟着这一问一起发（2026-11-29：截了图点「图里是什么」）。
@@ -156,9 +161,11 @@ export default function AskWindow(props) {
     const { attachUi, attachError } = useHostAttachments(runtime, attachTools, attachRequest);
     const pages = useMemo(() => (onJumpToPage ? { pageCount, jump: onJumpToPage } : null), [onJumpToPage, pageCount]);
     const citationHost = useCitationHost(citations);
+    /** 写在页边、那一页这会儿没画出来：没有东西可收。 */
+    const away = Boolean(margin && !margin.host);
     useEffect(() => {
         const onKey = (event) => {
-            if (event.key !== "Escape" || event.defaultPrevented)
+            if (event.key !== "Escape" || event.defaultPrevented || away)
                 return;
             // 开着弹层（用量、更多设置）或「谁来答」弹窗时 Esc 只关它，不关窗。
             if (document.querySelector("[data-radix-popper-content-wrapper], .ask-answerer-dialog"))
@@ -171,12 +178,12 @@ export default function AskWindow(props) {
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [onClose]);
-    // 摆法（浮动 / 贴右边 / 放大）和记住它（use-window-layout.ts）。
-    const layout = useWindowLayout(onLayout, dockTaken, dockInsets);
-    const { mode, rect } = layout;
+    }, [onClose, away]);
+    // 右边一栏多宽、放大（use-window-layout.ts）。
+    const layout = useWindowLayout(onLayout);
+    const { mode } = layout;
     // 太宽的公式、表格：缩一点放得下就缩，再宽就横着滚、给一个「放大看」（wide-blocks.ts）。
-    const wideBlocks = useWideBlocks(threadRoot);
+    const wideBlocks = useWideBlocks(threadRoot, margin ? margin.host : mode);
     useFocusMessage(threadRoot, props.focusMessage);
     const switchNote = useSwitchNote();
     const chooseAgent = useCallback((id) => {
@@ -195,11 +202,18 @@ export default function AskWindow(props) {
     const effort = currentEffort(config);
     const tint = (effort ? { "--ask-effort-color": effort.color } : {});
     const hosted = mode === "dock" && Boolean(dockHost);
-    const panel = (_jsxs("section", { className: "ask-panel", role: "dialog", "aria-label": "\u63D0\u95EE", "data-mode": mode, "data-hosted": hosted ? "true" : undefined, "data-readonly": readOnly ? "1" : undefined, "data-effort": effort?.on ? "on" : "off", style: tint, children: [_jsx(AskHeader, { title: title, actions: _jsxs(_Fragment, { children: [_jsx(AskQuestionIndex, { thread: runtime.thread, root: threadRoot, contexts: asked, earlier: earlier }), headerActions] }), menu: headerMenu, mode: mode, onMode: layout.changeMode, onDelete: onDelete, onClose: onClose }), _jsx(AskPageContext.Provider, { value: pages, children: _jsxs(AskCitationContext.Provider, { value: citationHost, children: [loadError ? _jsxs("p", { className: "ask-error", children: ["\u5217\u4E0D\u51FA\u80FD\u7528\u7684 agent\uFF1A", loadError] }) : null, installing ? _jsx(InstallNote, { installing: installing, onRetry: () => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent)
-                                void install(agent); } }) : null, attachError ? _jsx("p", { className: "ask-error", role: "alert", children: attachError }) : null, _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: permissions, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(NewConversationContext.Provider, { value: readOnly ? null : onNewConversation ?? null, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), _jsxs("div", { className: "ask-thread", ref: threadRoot, children: [wideBlocks && mode !== "full" ? (_jsxs(Button, { className: "ask-wide-open", title: "\u6709\u516C\u5F0F\u6216\u8868\u683C\u592A\u5BBD\uFF0C\u8981\u6A2A\u7740\u6EDA\uFF1A\u653E\u5927\u7A97\u53E3\u770B", onClick: () => layout.changeMode("full"), children: [_jsx(FullIcon, { ...SMALL_ICON, "aria-hidden": true }), " \u653E\u5927\u770B"] })) : null, _jsx(Thread, { components: threadComponents, autoFocus: true })] })] }) }) }) }) }) }) }) }) }) }), _jsx(SwitchNote, { note: switchNote.note, carried: runtime.thread.getState().messages.length > 0 }), footer] }) })] }));
-    // 贴右边、宿主给了停靠栏：画进去，是页面的一栏。
-    if (hosted && dockHost) {
-        return createPortal(_jsx(HostedDock, { width: rect.width, onResize: layout.resizeDock, children: panel }), dockHost);
-    }
-    return (_jsx(Rnd, { className: `ask-window ask-window--${mode}`, position: { x: rect.x, y: rect.y }, size: { width: rect.width, height: rect.height }, minWidth: 320, minHeight: 280, bounds: "window", dragHandleClassName: "ask-head", cancel: ".ask-head button, .ask-head select, .ask-head summary, .ask-head .ui-select, .ask-head-menu-body", disableDragging: mode !== "float", enableResizing: mode === "full" ? false : mode === "dock" ? { left: true } : true, onDragStop: layout.onDragStop, onResizeStop: layout.onResizeStop, children: panel }));
+    const notes = (_jsxs(_Fragment, { children: [loadError ? _jsxs("p", { className: "ask-error", children: ["\u5217\u4E0D\u51FA\u80FD\u7528\u7684 agent\uFF1A", loadError] }) : null, installing ? _jsx(InstallNote, { installing: installing, onRetry: () => { const agent = agents?.find((entry) => entry.id === installing.id); if (agent)
+                    void install(agent); } }) : null, attachError ? _jsx("p", { className: "ask-error", role: "alert", children: attachError }) : null] }));
+    const panel = () => (_jsxs("section", { className: "ask-panel", role: "dialog", "aria-label": "\u63D0\u95EE", "data-mode": mode, "data-hosted": hosted ? "true" : undefined, "data-readonly": readOnly ? "1" : undefined, "data-effort": effort?.on ? "on" : "off", style: tint, children: [_jsx(AskHeader, { title: title, actions: _jsxs(_Fragment, { children: [_jsx(AskQuestionIndex, { thread: runtime.thread, root: threadRoot, contexts: asked, earlier: earlier }), headerActions] }), menu: headerMenu, mode: mode, onMode: layout.changeMode, onDelete: onDelete, onClose: onClose }), notes, _jsxs("div", { className: "ask-thread", ref: threadRoot, children: [wideBlocks && mode !== "full" ? (_jsxs(Button, { className: "ask-wide-open", title: "\u6709\u516C\u5F0F\u6216\u8868\u683C\u592A\u5BBD\uFF0C\u8981\u6A2A\u7740\u6EDA\uFF1A\u653E\u5927\u7A97\u53E3\u770B", onClick: () => layout.changeMode("full"), children: [_jsx(FullIcon, { ...SMALL_ICON, "aria-hidden": true }), " \u653E\u5927\u770B"] })) : null, _jsx(Thread, { components: threadComponents, autoFocus: true })] }), _jsx(SwitchNote, { note: switchNote.note, carried: runtime.thread.getState().messages.length > 0 }), footer] }));
+    // 写在页边、贴右边、放大：画在哪儿不一样，下面这一套（会话、runtime）一直挂着不动，换地方时正在写的回答不会断。
+    const place = () => {
+        if (margin) {
+            return margin.host ? createPortal(_jsxs(MarginThread, { ref: threadRoot, from: marginFrom, serial: margin.serial, focused: marginFocused, onExpand: margin.onExpand, children: [notes, footer] }), margin.host) : null;
+        }
+        // 宿主给了停靠栏：画进去，是页面的一栏。
+        if (hosted && dockHost)
+            return createPortal(_jsx(HostedDock, { width: layout.width, onResize: layout.resizeDock, children: panel() }), dockHost);
+        return _jsx("div", { className: `ask-window ask-window--${mode}`, style: mode === "dock" ? { width: layout.width } : undefined, children: panel() });
+    };
+    return (_jsx(AskPageContext.Provider, { value: pages, children: _jsx(AskCitationContext.Provider, { value: citationHost, children: _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: permissions, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(NewConversationContext.Provider, { value: readOnly ? null : onNewConversation ?? null, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), place()] }) }) }) }) }) }) }) }) }) }) }) }));
 }

@@ -7,7 +7,7 @@ import { AnnotateIcon, CopyIcon, DeleteIcon, HighlightIcon, ImportantIcon, Impor
 import { Button } from "@retainpdf/ui";
 
 import { nearestRegion } from "../../ask/anchor.js";
-import { copyPicked, readPageSelection } from "../../components/react-pdf/ReaderSelectionLayer.js";
+import { copyPicked, readPageSelection } from "../../components/react-pdf/selection-copy.js";
 import { useReaderAnnotations, type AnnotationFocus } from "../../annotations/annotations-state.js";
 import type { ReaderHighlight } from "../../contracts/highlights.js";
 import type { ReaderHighlights } from "../../hooks/use-reader-highlights.js";
@@ -71,18 +71,27 @@ export function highlightMenuItems(
   if (!found) return [];
   const { done, mark, sames } = found;
   const marked = sames.every((highlight) => highlight?.important);
+  let fresh: Promise<ReaderHighlight | null>[] = [];
   return [{
     key: "highlight",
     label: done ? "已高亮" : "高亮这段",
     inSelectionBar: done ? undefined : "高亮",
     icon: HighlightIcon,
     onSelect: () => {
-      if (!done) void mark();
+      if (!done) fresh = mark();
+    },
+    // 浮条上先高亮，原地再问一声要不要标成重点；划过的那段浮条上直接是「重点」。
+    then: {
+      label: "重点",
+      icon: ImportantIcon,
+      onSelect: () => {
+        for (const highlight of fresh) void highlight.then((saved) => { if (saved && !saved.important) return store.setImportant(saved.id, true); });
+      },
     },
   }, {
     key: "important",
     label: marked ? "取消重点" : "标为重点",
-    inSelectionBar: marked ? "取消重点" : "重点",
+    inSelectionBar: done ? (marked ? "取消重点" : "重点") : undefined,
     icon: marked ? ImportantOnIcon : ImportantIcon,
     onSelect: () => {
       for (const highlight of mark(true)) void highlight.then((saved) => { if (saved && saved.important === marked) return store.setImportant(saved.id, !marked); });

@@ -275,8 +275,10 @@
   line-height: 1.6;
 }
 
+/* 问的那句：加粗，和正在问的那一处一样。 */
 .reader-margin-question {
   font-family: var(--font-sans);
+  font-weight: 600;
 }
 
 .reader-margin-quiet {
@@ -289,6 +291,62 @@
 .reader-margin-body .reader-note-body {
   max-height: 46vh;
   line-height: 1.7;
+}
+
+/* 问过的整段露着，不在里头再滚一层。 */
+.reader-margin-item[data-kind="ask"] .reader-note-body { max-height: none; }
+
+/* 回答里的行内公式坐在字的底线上、和字一样大：刚写完的和存好再点开的看着是同一段。 */
+.reader-margin-answer .reader-md-math-inline,
+.reader-margin-answer .reader-md-math-inline mjx-container { vertical-align: baseline; }
+.reader-margin-answer .reader-md-math-inline { font-size: larger; line-height: 1; }
+
+/* 正在问的那一处：提问窗画进来（ask/use-ask-place.ts）。它还在加载时先画出那条写字的线。 */
+.reader-margin-live {
+  --ask-print: var(--margin-print);
+  min-width: 0;
+}
+
+.reader-margin-live .reader-ask-error {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+}
+
+.reader-margin-live:empty {
+  height: 30px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* 问的是哪几行：选着的字、截的那一块垫一层淡灰；整段就在左边立一条细线（整段都垫灰太重）。 */
+.reader-ask-spot {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+}
+
+.reader-ask-spot span {
+  position: absolute;
+  background: rgba(28, 28, 30, 0.1);
+  mix-blend-mode: multiply;
+}
+
+.reader-ask-spot span[data-block] {
+  box-sizing: border-box;
+  border-inline-start: 2px solid rgba(28, 28, 30, 0.7);
+  background: none;
+  translate: -10px 0;
+}
+
+:root[data-reader-doc="dark"] .reader-ask-spot span {
+  background: rgba(255, 255, 255, 0.16);
+  mix-blend-mode: normal;
+}
+
+:root[data-reader-doc="dark"] .reader-ask-spot span[data-block] {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: none;
 }
 
 .reader-margin-stem {

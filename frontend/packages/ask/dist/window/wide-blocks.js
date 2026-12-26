@@ -1,4 +1,4 @@
-// 回答里太宽的独立公式、表格（2026-11-27）：窄窗口（贴右边 440px）里多步推导常常横着滚。
+// 回答里太宽的独立公式、表格（2026-11-27）：窄窗口（右边一栏 440px、页边更窄）里多步推导常常横着滚。
 // 宽得不多（1.5 倍以内）就缩到放得下（CSS zoom，字还看得清）；再宽就照旧横着滚，窗口里出一个「放大看」（交给 AskWindow 画）。
 // 只改这些块自己的 style.zoom 和 data-wide，不往 Markdown 里插节点（那是 React 管的）。
 import { useEffect, useState } from "react";
@@ -33,8 +33,8 @@ export function fitWideBlocks(root) {
     }
     return scrolling;
 }
-/** 盯着对话区：内容变了（流式写出来）、窗口宽窄变了，重新放一遍。返回还要横着滚的块数。 */
-export function useWideBlocks(root) {
+/** 盯着对话区：内容变了（流式写出来）、窗口宽窄变了，重新放一遍。返回还要横着滚的块数。place 变了（页边、右边一栏、放大）对话区是新画的，重新盯。 */
+export function useWideBlocks(root, place = null) {
     const [scrolling, setScrolling] = useState(0);
     useEffect(() => {
         const element = root.current;
@@ -58,6 +58,6 @@ export function useWideBlocks(root) {
             mutations.disconnect();
             sizes?.disconnect();
         };
-    }, [root]);
+    }, [root, place]);
     return scrolling;
 }

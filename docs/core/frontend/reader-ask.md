@@ -12,8 +12,10 @@
 
 - 书页上右键：画笔那一排上面多一行。没选字是「在这里提问」（问鼠标下面那一块，认不出块就问这一页这个位置）；选着书页上的字是「问这段」。
 - 选着书页上的字按 `?`：同「问这段」。没选字时 `?` 照旧是快捷键帮助（提问在捕获阶段先拿到，只在选着字时拦）。
-- 选中、悬停都**不弹东西**（[以前两次拿掉过选中浮条](../../ops/planning/reader-ask/20261125-阅读页提问.md)）。窗口开着时在书页上选字，
-  只是更新输入框上面那条出处（「第 56 页 · 选中 37 字」，× 去掉，点开看引的那段）；发出去以后清掉，同一段不会再带第二次。
+- **写在哪儿**（2026-12-26，[回答写在页边](../../ops/planning/reader-redesign/20261226-回答写在页边.md)）：问书上的一处写在那一行旁边的页边；写不下（对照、
+  窄窗口、「书本」）、问整本书、副对话在右边那一栏。没有浮窗了。
+- 悬停**不弹东西**（[以前两次拿掉过选中浮条](../../ops/planning/reader-ask/20261125-阅读页提问.md)）。选字只出一条浮条（复制、高亮、批注、提问），
+  不往提问里带东西（2026-11-28 起）；在右边那一栏问时输入框上面写着带的是哪段（「第 56 页 · 选中 37 字」，× 去掉）。
 - 宿主不给 `ReaderAskPort` 就没有这些入口。web 宿主（`frontend/web/src/features/reader/domain/ask-port.ts`）：演示模式给假 agent
   （`platform/mock/ask-agent.ts`）；局域网共享打开的页面不给（桌面网关拦了 `/api/v1/ai`）；其余给真的：
   - 列 agent：`listAiAgents`（`@retainpdf/api/ai`，契约 `ai-agents.v1`）。
@@ -36,9 +38,12 @@
 | `packages/reader/src/ask/ask-context.ts` | 书上的位置 → 提问窗的 `AskContext`（页码、位置、引用、发给 agent 的那段字 `anchorPreamble`、`_meta.retainpdf.selection`）；端口开会话时绑上任务号和对话编号，本机 agent 的前文取上下文接口的 `text` |
 | `packages/reader/src/ask/conversation-messages.ts` | 纯函数：书上的位置 → 结构化出处；库里的消息 → 提问窗（问题上的小标签、副对话结论卡片、压缩点）；答完一轮 → 追加请求（问和答一起、幂等号、`memory_ids`）；「深挖」认那条回答 |
 | `packages/reader/src/ask/use-ask-conversation.ts` | 主对话：打开取主对话、读最近 50 条，「看更早的」再往前取；每答完一轮追加（`compaction_due` 就让后端压）；「深挖」开副对话、「结束」让后端写结论；归档主对话 |
-| `packages/reader/src/ask/use-ask-marks.ts`、`ReaderAskMarks.tsx`、`styles/ask-marks.css` | 书页左边白边的「?」：主对话里这本书的问（`GET /documents/{id}/ask-messages`，画在问的那一块上沿，点了打开主对话），以前按书存的（点了只读地看那一次） |
+| `packages/reader/src/ask/use-ask-marks.ts` | 这本书上问过的地方（2026-12-25 起写在页边，以前是左边白边的「?」）：主对话里这本书的问（`GET /documents/{id}/ask-messages`，画在问的那一块上沿，点了打开主对话），以前按书存的（点了只读地看那一次） |
 | `packages/reader/src/ask/ReaderAskExtension.tsx` | 提问作为阅读页的内置扩展（2026-11-27 起，[阅读页贡献表](../../ops/planning/reader-redesign/20261127-阅读页贡献表.md)）：往贡献表登记右键菜单项、每页的「?」、快捷键说明，提问窗是它自己画的；阅读页主组件不再直接接提问 |
-| `packages/reader/src/ask/use-reader-ask.tsx` | 提问的接线：右键菜单项（右键那一下算）、`?` 键、窗口开着时跟着书页选区更新出处、「?」点了开哪个、懒加载的 `ReaderAskPanel` |
+| `packages/reader/src/ask/use-reader-ask.tsx` | 提问的接线：右键菜单项（右键那一下算）、`?` 键、页边的「接着问」「展开到右边」、懒加载的 `ReaderAskPanel` |
+| `packages/reader/src/ask/use-ask-place.ts`、`margin-room.ts` | 正在问的那一处写在页边还是右边：开、收、展开、答完存好交给「问过的」；页边写不写得下 |
+| `packages/reader/src/ask/AskMargin.tsx`、`AskSpot.tsx` | 页边那几条：问过的（同一处接连问的并成一条）、正在问的；书页上标出问的是哪几行 |
+| `packages/reader/src/ask/use-ask-crop.tsx` | 截图带进提问：「带上这一页」、右键「截一块问」、底栏「截图」 |
 | `packages/reader/src/ask/ReaderAskPanel.tsx` | 把上面这些接到 `@retainpdf/ask/window` 的 `AskWindow` 上（标题栏的面包屑「主对话 › 副对话」、副对话的「结束，带回结论」）；**单独一块，第一次提问才加载** |
 | `web/src/features/reader/domain/ask-port.ts`、`ask-conversations-port.ts` | 宿主端口：列 agent（`GET /api/v1/ai/agents`），拼 WebSocket 地址（api_key；自带类 agent 再带模型配置、凭据引用、job_id、`conversation_id`）交给 `@retainpdf/ask/acp` 的 `openAcpWebSocketSession`；主对话接口（压缩、副对话结论带设置里那条模型连接） |
 
@@ -46,7 +51,7 @@
 `acp/messages.ts`（存的问答）、`acp/socket.ts`（连 ACP）、`window/`（窗口、标题栏、引用、工具调用这几块、能点的页码）、`ui/`（照搬的 assistant-ui）。
 测试在 `frontend/web/tests/ask/`。
 
-开源库（assistant-ui、react-rnd、KaTeX、ACP SDK）都是 `@retainpdf/ask` 的依赖；阅读器的 `vite.config.ts` 把 `@retainpdf/ask` 当 external，
+开源库（assistant-ui、KaTeX、ACP SDK）都是 `@retainpdf/ask` 的依赖；阅读器的 `vite.config.ts` 把 `@retainpdf/ask` 当 external，
 由 web 的 esbuild 打包、拆块：提问窗那一块约 940KB，不提问的人不加载。KaTeX 的样式和 woff2 字体由 `prepare-runtime-deps.mjs`
 拷到 `web/vendor/katex/`，打开提问窗时按宿主给的地址（`resolveKatexStylesheetUrl`）插一个 `<link>`，桌面版离线也能用。
 
@@ -82,7 +87,7 @@
 - **工具调用**：不再是「用了 1 个工具」：只有一个时直接一行（kind 图标、标题、结果摘要、状态、用时，点开看全文和参数）；
   连着几个时组标题是用到的几种图标和「×N」，正在跑的写它的标题。等许可的照旧用 ToolFallback 的许可界面。
 - **思考用时**：写成「思考 · 0.8s」，不到 1 秒也写（上游取整成 0 就不显示）；用时存进问答记录（`usage.thoughtMs`），重新打开照样有。
-- **窗口**：浮动、贴右边（占满右侧，左边框拖宽窄）、放大三种；双击标题栏放大 / 还原。长的独立公式横着滚，不撑破窗口。
+- **窗口**：右边一栏（左边框拖宽窄）、放大两种（浮动 2026-12-26 去掉）；双击标题栏放大 / 还原。长的独立公式横着滚，不撑破窗口。
 - **字号**：整窗 `--ui-text-md`（13px），照搬 Thread 的 Tailwind rem 字号在 `ask.css` 里压一档（标题、输入框、代码、思考条）。
 - **用量**：一排图标 + 短数字（3.8k、2%、6.6s），悬停写全（`turnFooterItems`）。
 - **空白时**：三个常问（讲讲这段、式子怎么来的、译文准不准），点了直接问。「回到最下面」挪到右边、变小，不压正文。
@@ -181,3 +186,10 @@ RetainPDF 的自带类 agent 由网页端口合成「模型」一项（设置里
 
 2026-11-28 起阅读页是三行壳层（[方案](../../ops/planning/reader-redesign/20261128-三行壳层.md)）：「提问」在顶栏右段，「截图」在底栏右段；
 提问窗贴右边时上下让出顶栏、底栏（`AskWindow` 的 `dockInsets`），中间工作区横排里给它留一栏一样宽的空位。
+
+## 2026-12-26 回答写在页边
+
+用户：「不弹窗，问的那句写在哪儿，回答就写在哪儿」（[方案](../../ops/planning/reader-redesign/20261226-回答写在页边.md)）。
+对话还是一本书一条、窗口还是一个 `AskWindow`，只是多了一种画法：阅读页给 `margin`（画进旁注那一列的哪个元素），它就只画从这一处问起的几句
+（`packages/ask/src/window/margin-thread.tsx`）；去掉 `margin` 就画回右边那一栏。会话、runtime 一直挂着，换地方、收起来，正在写的回答都不断。
+浮动窗口、`dockTaken`、`dockInsets`、react-rnd 去掉了；右边只停一个由 `useAskPlace` 看 `activePanel` 自己让开。

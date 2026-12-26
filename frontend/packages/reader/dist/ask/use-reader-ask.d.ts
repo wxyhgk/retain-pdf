@@ -5,10 +5,14 @@ import type { PdfOutlineNode } from "../pdf/pdf-outline.js";
 import type { RegionPdfDocument } from "../pdf/RegionCanvas.js";
 import { type ReaderMetadata, type ReaderRegion } from "../shared/data/reader-regions.js";
 import { type AskMark } from "./use-ask-marks.js";
+import type { MarginView } from "./margin-room.js";
+import { type PageRect } from "../pdf/selection-bands.js";
+import type { ReaderAnnotationsState } from "../annotations/annotations-state.js";
 import type { ReaderNotesState } from "./notes/use-reader-notes.js";
 import type { ReaderNote } from "../contracts/ask.js";
 import type { JumpSource } from "../shared/types/reader-jump.js";
-export declare function useReaderAsk({ port, notes, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, }: {
+export { offerLabel, sameSpot } from "./ask-context.js";
+export declare function useReaderAsk({ port, notes, documentId, jobId, versionId, regions, metadata, bookmarks, hoveredItemId, resetKey, goToPage, pageCount, editBlock, jumpToBlock, pdfDocuments, loadTranslatedPdf, currentPage, visibleMode, activePanel, panelHost, marginView, margin, bridge, }: {
     port: ReaderAskPort | null;
     /** 这本书的笔记（annotations/annotations-state 里开的那一份，批注面板也用它）。 */
     notes: ReaderNotesState;
@@ -35,10 +39,14 @@ export declare function useReaderAsk({ port, notes, documentId, jobId, versionId
     loadTranslatedPdf?: () => Promise<RegionPdfDocument | null>;
     currentPage: () => number;
     visibleMode: "source" | "compare" | "translated";
-    /** 阅读页右边停着的面板（Markdown）；停上了提问窗就不贴右边（右边只停一个）。 */
+    /** 阅读页右边停着的面板（Markdown）；刚停上时提问那一栏让给它（右边只停一个）。 */
     activePanel?: string | null;
-    /** 阅读页右边停靠栏里放面板的元素：提问窗贴右边时画进去。 */
+    /** 阅读页右边停靠栏里放面板的元素：提问那一栏画进去。 */
     panelHost?: HTMLElement | null;
+    /** 页边写不写得下（margin-room.ts）；开着哪一条、别的扩展能做的（考考我）。 */
+    marginView: MarginView;
+    margin: ReaderAnnotationsState["margin"];
+    bridge: ReaderAnnotationsState["bridge"];
 }): {
     marks: AskMark[];
     pointOf: (itemId: string | null, pane: "source" | "translated", page: number) => {
@@ -46,12 +54,29 @@ export declare function useReaderAsk({ port, notes, documentId, jobId, versionId
         y: number;
     };
     onMark: (mark: AskMark) => Promise<void>;
+    onFollow: (before: readonly AskMark[]) => void;
+    place: {
+        live: import("./use-ask-place.js").LiveAsk;
+        mark: string;
+        margin: import("@retainpdf/ask/window").AskMarginPlace;
+        progress: import("@retainpdf/ask/window").AskProgress;
+        setProgress: import("react").Dispatch<import("react").SetStateAction<import("@retainpdf/ask/window").AskProgress>>;
+        setHost: import("react").Dispatch<import("react").SetStateAction<HTMLElement>>;
+        docked: boolean;
+        opened: boolean;
+        start: (anchor: ReaderAskAnchor, rects: readonly PageRect[], before?: readonly AskMark[]) => ((next: ReaderAskAnchor) => void) | null;
+        openDock: () => Promise<void>;
+        expand: () => void;
+        closeDock: () => void;
+        collapse: () => void;
+        onAsked: (context: import("@retainpdf/ask").AskContext) => void;
+        onStored: (records: readonly import("@retainpdf/contracts/ask-conversations").AskConversationMessageRecord[], turn: import("@retainpdf/ask").AskTurnRecord | undefined) => ReaderAskAnchor["point"];
+    };
     menuItems: (context: ReaderMenuContext) => ReaderMenuItem[];
     panel: ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;
     overlay: ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;
     cropping: boolean;
     toggleCrop: () => void;
-    open: () => Promise<void>;
     toggle: () => void;
     showing: boolean;
     reserveRight: number;
@@ -60,8 +85,4 @@ export declare function useReaderAsk({ port, notes, documentId, jobId, versionId
     citationFlash: import("./citations/use-reader-citations.js").CitationFlash;
     openCitation: (ref: string) => Promise<void>;
 };
-/** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
-export declare function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean;
-/** 「换成这段 / 再加一段」那一行写的：第几页、选了多少字（没选字写那一块）。 */
-export declare function offerLabel(anchor: ReaderAskAnchor): string;
 //# sourceMappingURL=use-reader-ask.d.ts.map

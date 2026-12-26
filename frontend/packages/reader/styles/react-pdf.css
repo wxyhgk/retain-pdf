@@ -5,7 +5,7 @@
  * 下午起都浮在书页区上：顶上两颗胶囊（chrome.css），书页第一页上面让出 --reader-float-bar-room（12 + 胶囊 36 + 8）；
  * 底下三颗胶囊（hud.css），栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（12 + 胶囊 36 + 8）。以前是全屏堆叠：顶栏、底栏浮在书页上，
  * 书页区用 --reader-stage-left / --reader-stage-right 算让谁，底栏和小球压着正文最后几行。
- * 提问窗贴右边时上下都不用让（src/app/shell-metrics.ts 的 READER_DOCK_INSETS 是 0）。 */
+ * 右边那一栏（提问、Markdown）上下都不用让。 */
 .reader-react-root {
   --reader-ai-split-width: 50vw;
   --reader-float-bar-room: 56px;
@@ -22,7 +22,7 @@
   color: var(--ink);
 }
 
-/* 中间工作区：横排，从左到右是左栏（钉住时实占一栏；浮着时盖在左上角）、书页区、右边停靠栏（面板开着时）或给贴右边的提问窗留的空位。
+/* 中间工作区：横排，从左到右是左栏（钉住时实占一栏；浮着时盖在左上角）、书页区、右边停靠栏（面板开着时）提问也画在里面。
  * 谁占多宽由 flex 自己排，不用谁去算谁的偏移。浮着的左栏、提问窗以它为准摆。 */
 .reader-workspace {
   position: relative;

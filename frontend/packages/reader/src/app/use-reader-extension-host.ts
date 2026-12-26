@@ -34,7 +34,7 @@ export function useReaderContributionTable() {
 export type ReaderContributionTable = ReturnType<typeof useReaderContributionTable>;
 
 /** 右边只停一个：扩展的浮层刚贴到右边时，关掉停着的面板（Markdown）；面板刚打开时，扩展从 activePanel 看到、自己挪开
- * （提问窗变回浮动，见 use-reader-ask 的 dockTaken）。两头都只看「刚变」的那一下，后来的那个留下。 */
+ * （提问那一栏收起来，见 ask/use-ask-place）。两头都只看「刚变」的那一下，后来的那个留下。 */
 export function useRightDockSlot(reserveRight: number, assistantPanel: unknown, closeAssistant: () => void) {
   const before = useRef(reserveRight);
   useEffect(() => {

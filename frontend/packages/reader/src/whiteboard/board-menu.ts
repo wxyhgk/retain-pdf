@@ -1,9 +1,9 @@
-// 右键菜单、选字浮条上的「放上白板」「在白板上讲」：选着字放字；对着公式放公式（能改的），对着图、表放截图。
+// 右键菜单里的「放上白板」「在白板上讲」：选着字放字；对着公式放公式（能改的），对着图、表放截图。
 // 都不是的时候「放上白板」灰着，悬停写着怎样才能放。
 import { BoardIcon } from "@retainpdf/icons";
 
 import { nearestRegion } from "../ask/anchor.js";
-import { readPageSelection } from "../components/react-pdf/ReaderSelectionLayer.js";
+import { readPageSelection } from "../components/react-pdf/selection-copy.js";
 import { zoomRegionIn } from "../components/react-pdf/ReaderZoomViewer.js";
 import type { ReaderApi, ReaderMenuContext, ReaderMenuItem } from "../extensions/types.js";
 import { captureRegion } from "../pdf/capture-region.js";
@@ -77,7 +77,7 @@ export function boardMenuItems(api: BoardMenuApi, context: ReaderMenuContext, { 
       put(drop);
     };
     return [
-      { ...item, inSelectionBar: "白板", onSelect: () => take({ kind: "quote", text, source }) },
+      { ...item, onSelect: () => take({ kind: "quote", text, source }) },
       { key: "whiteboard-teach", label: "在白板上讲", ...(teachBlocked ? { disabled: teachBlocked } : {}), onSelect: () => take({ kind: "teach", text, source }) },
     ];
   }

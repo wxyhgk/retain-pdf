@@ -1,6 +1,6 @@
 import { type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from "react";
 import { type ReaderNotesState } from "../ask/notes/use-reader-notes.js";
-import type { ReaderNote } from "../contracts/ask.js";
+import type { ReaderAskAnchor, ReaderNote } from "../contracts/ask.js";
 import type { ReaderHighlight } from "../contracts/highlights.js";
 import type { ReaderExtension } from "../extensions/types.js";
 import { type ReaderHighlights } from "../hooks/use-reader-highlights.js";
@@ -14,10 +14,11 @@ export type AnnotationFocus = {
     from: "list" | "page";
     serial: number;
 };
-/** 笔记卡、面板都要、但只有提问那边做得到的两件事；提问没开（没有端口）就没有。 */
+/** 几个扩展互相借的：回到对话、看出处是提问那边给的（没有端口就没有），quiz 是考考我给的——对着这一处能出题就返回开始的函数。 */
 export type AnnotationBridge = {
     backToConversation?: (note: ReaderNote) => void;
     openCitation?: ((ref: string) => void) | null;
+    quiz?: (anchor: ReaderAskAnchor) => (() => void) | null;
 };
 export type ReaderAnnotationsState = {
     /** 能不能划高亮、能不能写字（宿主给没给端口、这本书在不在书库）。 */

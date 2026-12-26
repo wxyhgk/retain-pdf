@@ -41,8 +41,6 @@ export declare const SettingsIcon: import("./thin.js").Icon;
 export declare const GlossaryIcon: import("./thin.js").Icon;
 export declare const PictureIcon: import("./thin.js").Icon;
 export declare const AttachPageIcon: import("./thin.js").Icon;
-export declare const DockIcon: import("./thin.js").Icon;
-export declare const FloatIcon: import("./thin.js").Icon;
 export declare const FullIcon: import("./thin.js").Icon;
 export declare const ShrinkIcon: import("./thin.js").Icon;
 export declare const BoardIcon: import("./thin.js").Icon;

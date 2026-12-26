@@ -93,6 +93,12 @@
 /* 在写字：「合上」自己占一行。 */
 .reader-split-note:not(:has(.reader-margin-words)) { padding-bottom: 50px; }
 
+/* 正在问：和「展开到右边」那一排平着。 */
+.reader-split-note:has(.reader-margin-live) { padding-bottom: 16px; }
+
+/* 裂开着的时候左边目录的几道短横让开，不然盖住缝里的字头。 */
+.reader-stage:has(.reader-split) .reader-toc { visibility: hidden; }
+
 .reader-split-below {
   position: relative;
   overflow: clip;

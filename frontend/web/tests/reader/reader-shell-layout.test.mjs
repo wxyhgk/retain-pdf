@@ -42,16 +42,11 @@ function declaration(files, selector, property) {
   return found;
 }
 
-test("根节点里只有中间工作区一行：顶栏、底栏都不占行（2026-11-28 下午），提问窗贴右边时上下都不用让", async () => {
+test("根节点里只有中间工作区一行：顶栏、底栏都不占行（2026-11-28 下午）", async () => {
   assert.equal(declaration(["react-pdf.css"], ".reader-react-root", "display"), "flex");
   assert.equal(declaration(["react-pdf.css"], ".reader-react-root", "flex-direction"), "column");
   assert.equal(declaration(["react-pdf.css"], ".reader-react-root", "--reader-topbar-h"), null, "顶栏又占一行了");
   assert.equal(declaration(["react-pdf.css"], ".reader-react-root", "--reader-bottombar-h"), null, "底栏又占一行了");
-  const metrics = await import("../../../packages/reader/src/app/shell-metrics.ts");
-  assert.equal(metrics.READER_TOPBAR_HEIGHT, undefined);
-  assert.equal(metrics.READER_BOTTOMBAR_HEIGHT, undefined);
-  assert.deepEqual(metrics.READER_DOCK_INSETS, { top: 0, bottom: 0 });
-  assert.match(read("src/ask/ReaderAskPanel.tsx"), /dockInsets=\{READER_DOCK_INSETS\}/);
 });
 
 test("中间工作区 flex: 1 撑满、自己裁掉溢出；书页区 flex: 1", () => {

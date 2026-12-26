@@ -12,7 +12,7 @@ import {
   Image, Inbox, Info, KeyRound, LampDesk, Languages, Layers, LayoutGrid, LayoutTemplate, LibraryBig, Link2,
   List, ListChecks, ListFilter, ListTree, LoaderCircle, Lock, MapPin, Maximize2, MessageCircle,
   MessageCircleQuestion, MessagesSquare, Minimize2, Minus, MoreHorizontal, MousePointer2, MoveUpRight,
-  NotebookPen, PackageOpen, Palette, PanelRight, PanelRightClose, Pause, Pencil, PenLine, Pi, Pickaxe,
+  NotebookPen, PackageOpen, Palette, Pause, Pencil, PenLine, Pi, Pickaxe,
   PieChart, Pin, PinOff, Play, PlugZap, Plus, Presentation, Quote, Radio, RectangleHorizontal, Recycle, Redo2,
   RefreshCw, RotateCcw, Save, Scan, ScanText, ScrollText, Search, Server, Settings, Shapes, ShieldCheck, Sigma,
   SlidersHorizontal, Sparkles, Square, SquareCheck, SquarePen, Star, StepForward, StickyNote, Table, Terminal,
@@ -69,8 +69,6 @@ export const SettingsIcon = /* @__PURE__ */ thin(SlidersHorizontal);
 export const GlossaryIcon = /* @__PURE__ */ thin(BookPlus);
 export const PictureIcon = /* @__PURE__ */ thin(Image);
 export const AttachPageIcon = /* @__PURE__ */ thin(FileImage);
-export const DockIcon = /* @__PURE__ */ thin(PanelRight);
-export const FloatIcon = /* @__PURE__ */ thin(PanelRightClose);
 export const FullIcon = /* @__PURE__ */ thin(Maximize2);
 export const ShrinkIcon = /* @__PURE__ */ thin(Minimize2);
 

@@ -81,8 +81,8 @@ export function extraPreamble(extras: readonly ReaderAskAnchor[]): string {
   }).join("\n\n");
 }
 
-/** selection 给了就放进这一问的 _meta.retainpdf.selection（自带 agent 认结构化出处，追加消息也存它）。extras 是另外带的几处。 */
-export function toAskContext(anchor: ReaderAskAnchor, jobId: string, bookTitle = "", selection?: AskSelectionInput, extras: readonly ReaderAskAnchor[] = []): AskContext {
+/** selection 给了就放进这一问的 _meta.retainpdf.selection（自带 agent 认结构化出处，追加消息也存它）。extras 是另外带的几处；key 是写在页边的那一处的记号（use-ask-place.ts）。 */
+export function toAskContext(anchor: ReaderAskAnchor, jobId: string, bookTitle = "", selection?: AskSelectionInput, extras: readonly ReaderAskAnchor[] = [], key?: string): AskContext {
   const range = anchor.sentences;
   const which = range ? `第 ${range.from === range.to ? range.from : `${range.from}–${range.to}`} 句` : "";
   const main = [`第 ${anchor.page} 页`, anchor.section, which].filter(Boolean).join(" · ");
@@ -98,6 +98,7 @@ export function toAskContext(anchor: ReaderAskAnchor, jobId: string, bookTitle =
     preamble: anchorPreamble(anchor, jobId, bookTitle),
     ...(selection ? { meta: { retainpdf: { selection } } } : {}),
     ...(extras.length ? { extra: extraPreamble(extras) } : {}),
+    ...(key ? { key } : {}),
   };
 }
 
@@ -113,4 +114,16 @@ export function bindAskPort(port: ReaderAskPort, jobId: string, conversation?: {
     ...(port.installAgent ? { installAgent: port.installAgent } : {}),
     ...(conversation && conversations ? { conversationPreamble: () => conversations.contextText(conversation.id, conversation.documentId) } : {}),
   };
+}
+
+/** 是不是同一处（同一页、同一栏、同一块、选的字一样）：同一段再点「提问」不问换不换。 */
+export function sameSpot(a: ReaderAskAnchor, b: ReaderAskAnchor): boolean {
+  return a.page === b.page && a.pane === b.pane && a.itemId === b.itemId && a.selection === b.selection;
+}
+
+/** 「换成这段 / 再加一段」那一行写的：第几页、选了多少字（没选字写那一块）。 */
+export function offerLabel(anchor: ReaderAskAnchor): string {
+  const size = [...anchor.selection].length;
+  const range = anchor.sentences;
+  return `第 ${anchor.page} 页 · ${size ? `${size} 字` : range ? `第 ${range.from === range.to ? range.from : `${range.from}–${range.to}`} 句` : "这一块"}`;
 }

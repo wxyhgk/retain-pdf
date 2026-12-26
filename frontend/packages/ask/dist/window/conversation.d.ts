@@ -7,7 +7,7 @@
  * - 回答正文下面：agent 这一轮记下的记忆画成「已记住：……（撤销）」（工具卡片收起来也看得到）；压缩点画一条分隔线。
  */
 import { type ReactElement } from "react";
-import type { AskAnswerAction, AskContext, AskContextOffer, AskMemoryNotice, AskMessageContext } from "../contract.js";
+import type { AskAnswerAction, AskContext, AskContextOffer, AskHostStarter, AskMemoryNotice, AskMessageContext } from "../contract.js";
 export type AskConversationUi = {
     /** 下一问要带的出处；没有是 null。 */
     pending: AskContext | null;
@@ -37,6 +37,8 @@ export type AskConversationUi = {
     answerSelection?: () => string;
     /** 已经带着出处时又选了一处：换成它还是再加上它。 */
     offer?: AskContextOffer | null;
+    /** 宿主多给的常问（「考考我」）。 */
+    starters?: readonly AskHostStarter[];
 };
 export declare const AskConversationContext: import("react").Context<AskConversationUi>;
 /** 出处标签上的字：「第 56 页 · 选中 37 字」。 */

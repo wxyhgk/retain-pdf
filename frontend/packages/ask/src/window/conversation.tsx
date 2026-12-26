@@ -11,7 +11,7 @@ import { useAuiState } from "@assistant-ui/react";
 import { BookmarkedIcon, BranchIcon, CloseIcon, ConversationsIcon, EditIcon, ITEM_ICON, LoadingIcon, NewAskIcon, PlaceIcon, SMALL_ICON, UndoIcon, UpIcon } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
-import type { AskAnswerAction, AskContext, AskContextOffer, AskMemoryNotice, AskMessage, AskMessageContext } from "../contract.js";
+import type { AskAnswerAction, AskContext, AskContextOffer, AskHostStarter, AskMemoryNotice, AskMessage, AskMessageContext } from "../contract.js";
 import { AskQuote } from "./AskQuote.js";
 
 export type AskConversationUi = {
@@ -37,6 +37,8 @@ export type AskConversationUi = {
   answerSelection?: () => string;
   /** 已经带着出处时又选了一处：换成它还是再加上它。 */
   offer?: AskContextOffer | null;
+  /** 宿主多给的常问（「考考我」）。 */
+  starters?: readonly AskHostStarter[];
 };
 
 export const AskConversationContext = createContext<AskConversationUi>({ pending: null, contexts: new Map() });

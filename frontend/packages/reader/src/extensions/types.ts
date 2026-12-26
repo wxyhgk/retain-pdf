@@ -89,10 +89,11 @@ export type ReaderMenuContext = { target: Element; clientX: number; clientY: num
 
 /**
  * 右键菜单画笔那一排上面的一项。inSelectionBar：书页上选着字时也放进选字浮条（「复制 · 收藏 · 提问」那一条，
- * ReaderSelectionLayer），值是浮条上写的字（2026-11-28，提问的「问这段」在浮条上写「提问」）。
+ * ReaderSelectionLayer），值是浮条上写的字（2026-11-28，提问的「问这段」在浮条上写「提问」；2026-12-26 起只有 复制 · 高亮 · 批注 · 提问）。
+ * then：点完以后原地接着出的一颗，几秒不点自己没（点了「高亮」出「重点」）。
  * icon：浮条上画的图标（不给画提问的气泡；2026-12-03 高亮给荧光笔）。disabled：现在用不了的原因，灰掉、悬停里写着（2026-12-25）。
  */
-export type ReaderMenuItem = { key: string; label: string; hint?: string; inSelectionBar?: string; icon?: IconType; disabled?: string; onSelect: () => void };
+export type ReaderMenuItem = { key: string; label: string; hint?: string; inSelectionBar?: string; icon?: IconType; disabled?: string; onSelect: () => void; then?: { label: string; icon: IconType; onSelect: () => void } };
 
 /**
  * 每一页上叠一层（页边的标记、笔迹……）：页码、这一页画出来的宽高（像素）、哪一栏（对比版本时左栏是 "compare"）、
@@ -130,7 +131,9 @@ export type ReaderMarginEntry = {
   toggle: (open: boolean) => void;
   /** 展开以后的样子；floating 时（页边写不下）要自己是一张浮卡。 */
   body: (floating: boolean) => ReactNode;
-  /** 页边写不下时，点号码改做这个（打开提问窗、题卡），不展开。 */
+  /** 刚起头、还没写成的：右边的尺子先不记。 */
+  fresh?: boolean;
+  /** 页边写不下时，点号码改做这个（打开提问那一栏、题卡），不展开。 */
   away?: () => void;
 };
 
