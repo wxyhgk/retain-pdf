@@ -4,6 +4,7 @@ mod http_server;
 mod idempotency;
 mod jobs;
 pub(crate) mod reader_layout_backfill;
+pub(crate) mod study_auto;
 mod panic_response;
 mod request_log;
 mod response_compression;

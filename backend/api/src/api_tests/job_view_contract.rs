@@ -338,7 +338,7 @@ async fn real_job_and_library_views_match_published_schemas() {
         "JobListItemView",
         "job_list.items[0]",
         // hold 只有 AI 交的、超了额度挂着的任务才有（2026-12-02）
-        &["failure", "hold"],
+        &["failure", "hold", "study"],
     );
     // hold 只有 AI 交的、超了额度挂着的任务才有（2026-12-02）
     assert_object_keys_allowing_absent(&job_detail, &job_contract, "JobDetailView", "job_detail", &["hold"]);
@@ -492,7 +492,7 @@ async fn failed_job_list_item_failure_matches_published_schema() {
                 &contract,
                 "JobListItemView",
                 &path,
-                &["failure", "hold"],
+                &["failure", "hold", "study"],
             );
             assert!(list_item["failure"].is_object(), "{path}: failure missing");
         }

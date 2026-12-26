@@ -293,6 +293,7 @@ fn summarize_list_invocation_counts_stage_spec_and_unknown() {
             detail_url: "https://api.example/api/v1/jobs/job-1".to_string(),
                     failure: None,
                     hold: None,
+                    study: false,
                     source_artifact_job_id: None,
         },
         JobListItemView {
@@ -326,6 +327,7 @@ fn summarize_list_invocation_counts_stage_spec_and_unknown() {
             detail_url: "https://api.example/api/v1/jobs/job-2".to_string(),
                     failure: None,
                     hold: None,
+                    study: false,
                     source_artifact_job_id: None,
         },
     ];

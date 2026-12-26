@@ -2476,6 +2476,10 @@
         "hold": {
           "$ref": "#/definitions/JobHoldView",
           "description": "AI 交的、超了按页额度挂着等用户同意（2026-12-02）；没挂着整个键不出现"
+        },
+        "study": {
+          "type": "boolean",
+          "description": "做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现"
         }
       }
     },

@@ -567,6 +567,10 @@ export interface JobListItemView {
   detail_url: string;
   failure?: JobFailureBriefView;
   hold?: JobHoldView;
+  /**
+   * 做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现
+   */
+  study?: boolean;
 }
 /**
  * job_types.rs :: JobStageSnapshotView。前端 adaptJobStageSnapshot / buildStageSnapshot 消费全部字段；lane=main|background。
