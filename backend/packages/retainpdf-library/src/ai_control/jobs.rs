@@ -69,7 +69,7 @@ pub(super) fn translate_schema() -> Value {
             "document_id": {"type": "string", "description": "哪本书：书编号。用户正在读的那本不用给"},
             "pages": {"type": "string", "description": "翻哪几页：原文 PDF 的页码，写成 12-15 或 3,8,10-12；整本写 all（用户明说要整本才写）"},
             "instructions": {"type": "string", "maxLength": MAX_INSTRUCTIONS_CHARS,
-                             "description": "用户对译文的要求（语气、详略、保留什么），用自己的话写清楚。只有 engine 是 legacy 时能用"},
+                             "description": "用户对译文的要求（语气、详略、保留什么），用自己的话写清楚"},
             "glossary": {"type": "array", "maxItems": MAX_GLOSSARY_TERMS, "description": "这次要统一的术语",
                          "items": {"type": "object", "properties": {
                              "source": {"type": "string", "description": "原文"},
@@ -182,9 +182,6 @@ pub(super) fn translate(deps: &LibraryDeps<'_>, caller: &ControlCaller, args: &V
         let instructions = optional_string(args, "instructions")?;
         if instructions.as_deref().is_some_and(|text| text.chars().count() > MAX_INSTRUCTIONS_CHARS) {
             return Err(format!("instructions 太长：最多 {MAX_INSTRUCTIONS_CHARS} 字"));
-        }
-        if engine == "agent" && instructions.is_some() {
-            return Err("精翻（engine=agent）现在不看 instructions，只认 glossary：术语放进 glossary，或者换 engine=legacy。".into());
         }
         let tables = match args.get("tables") {
             None | Some(Value::Null) => false,

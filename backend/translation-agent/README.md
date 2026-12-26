@@ -37,6 +37,7 @@ outcome.status, outcome.results, outcome.glossary.tickets                  # don
   请求的系统提示带提示词缓存断点（各角色的系统提示一本书里逐字不变，连同前面的工具定义一起缓存）；`TranslationAgent(effort=…)`
   给初译、重翻、改稿发 `output_config.effort`（通读、审校强制用工具、本来就不思考，不发）。正式流程按任务的 thinking 换算
   （`agent_flow.agent_effort`，和 legacy 一样：off、auto 对 claude-haiku-5-5 都是 low）。
+- 用户的要求（2026-12-26）：`TranslationAgent(instructions=…)`，在唯一的出口 `_call` 接到每个角色的系统提示后面；没给时请求一字不变，所以没升提示词版本号；
 - `tools.py`：初译能调的只读工具（2026-11-19）：`search_book` 全书搜原文（带已有译文，中文在译文里搜）、`lookup_term` 查术语表完整条目和歧义单；
   `DocumentRun(tools=True)` 才开，一页最多 3 轮 8 次，交卷后的检查问题接在同一段对话里重交。只接 Anthropic 原生工具调用。
 - `section.py`：按节翻译（第二版，2026-11-19，`DocumentRun(structure="section")`）：几页接成一份带段号的稿子（跨页的段落接好，公式、代码换占位），

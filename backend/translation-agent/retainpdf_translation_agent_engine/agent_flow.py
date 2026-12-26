@@ -761,11 +761,13 @@ def translate_book_with_agent(
     reviewer: Any = None,
     transport: Callable[[dict], dict] | None = None,
     source_pdf_path: Path | None = None,
+    instructions: str = "",
 ) -> tuple[dict[int, list[dict]], list[dict]]:
     """返回值和 `translate_book_with_global_continuations` 一样：（页 → 记录，每页小结）。`transport` 只给测试注入假模型。
 
     `reviewer`：审校模型的连接（`execution.resolve_reviewer_connection`）。用户另配了模型时，agent 的审校、编辑重写走它，
-    其余（通读、初译、重翻）走翻译模型；没配就全用翻译模型。`source_pdf_path`：原 PDF，取元数据里的书名。"""
+    其余（通读、初译、重翻）走翻译模型；没配就全用翻译模型。`source_pdf_path`：原 PDF，取元数据里的书名。
+    `instructions`：用户对译文的要求（任务的 `translation.custom_rules_text`），每个角色都看得到。"""
     translation_paths, page_payloads = prepare_book_payloads(
         data=data,
         output_dir=output_dir,
@@ -800,8 +802,11 @@ def translate_book_with_agent(
     reviewer_model = _separate_reviewer(reviewer, model=model, base_url=base_url)
     state_dir = Path(output_dir) / AGENT_STATE_DIR
     structure = agent_structure()
-    # 编辑另配的模型、按节翻也算进指纹：换了编辑模型、切换翻译结构重试时从头做，不沿用旧的页
+    # 编辑另配的模型、按节翻、用户的要求也算进指纹：换了编辑模型、翻译结构、要求重试时从头做，不沿用旧的页
     fingerprint = model if reviewer_model is None else f"{model}+reviewer:{reviewer_model}"
+    instructions = instructions.strip()
+    if instructions:
+        fingerprint += f"+instructions:{hashlib.sha256(instructions.encode('utf-8')).hexdigest()[:16]}"
     _prepare_state_dir(state_dir, pages, fingerprint if structure == "page" else f"{fingerprint}+structure:{structure}")
     # 请求缓存以前只增不减（2026-11-02 起默认 90 天过期，RETAIN_AGENT_REQUEST_CACHE_TTL_DAYS=0 关掉）
     prune_expired_once(
@@ -828,6 +833,7 @@ def translate_book_with_agent(
         cache_dir=paths.AGENT_REQUEST_CACHE_DIR,
         # OpenAI 协议的思考档位由共用请求层按任务的 thinking 换算，请求体里不带 Anthropic 的思考字段
         effort=agent_effort(base_url=base_url, model=model) if anthropic else None,
+        instructions=instructions,
     )
     # OpenAI 协议的请求由共用请求层自己记用量台账，这里再记就重了
     usage = _UsageRecorder(agent, connections=connections)
