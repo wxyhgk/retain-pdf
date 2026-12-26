@@ -11,6 +11,20 @@
 3. 选中自己的设备，运行。
 4. 电脑上「设置 → 局域网共享」打开，用 App 扫二维码。
 
+## 发到 TestFlight
+
+App Store Connect 里的 App 叫 RetainPDF，包名 `com.wxyhgk.retainpdf.mobile`。每传一次先把 `RetainPDF.xcconfig` 的 `CURRENT_PROJECT_VERSION` 加一，
+界面测试手机、平板都过了再传。签名和上传都用 Xcode 里登录的账号，不用连手机：
+
+```bash
+xcodebuild archive -project frontend/ios/RetainPDF.xcodeproj -scheme RetainPDF -destination 'generic/platform=iOS' \
+  -archivePath /tmp/RetainPDF.xcarchive -allowProvisioningUpdates
+xcodebuild -exportArchive -archivePath /tmp/RetainPDF.xcarchive -exportPath /tmp/RetainPDF-upload \
+  -exportOptionsPlist frontend/ios/devtools/testflight.plist -allowProvisioningUpdates
+```
+
+`testflight.plist` 写着只给内部测试：这样传上去的构建不能发给外面的人，也不用过审核。
+
 ## 目录
 
 | 位置 | 内容 |

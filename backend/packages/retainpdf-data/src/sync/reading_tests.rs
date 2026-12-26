@@ -1160,7 +1160,7 @@ fn a_device_that_synced_before_these_kinds_existed_sends_what_it_already_has() {
         assert_eq!(device.texts(&device.main_of(Some(BOOK))).len(), 4);
     }
     assert_same(&[a, b], "upgrade");
-    assert_eq!(SYNC_FORMAT_VERSION, 7, "新种类不用升格式:旧版本收到放进等待区");
+    assert_eq!(SYNC_FORMAT_VERSION, 8, "加新种类不用升格式(旧版本收到放进等待区);8 是为手机版、学习版的任务升的");
     fs::remove_dir_all(base).unwrap();
 }
 

@@ -87,6 +87,19 @@ test("学习版跑完、没跑成都不报：每翻完一本后端自己接着�
   assert.deepEqual(h.finished.map((item) => item.jobId), ["c"]);
 });
 
+test("翻译里的识别子任务不单独报，只报父任务；单独提交的识别照报", async () => {
+  const child = { workflow: "ocr", parent_job_id: "book" };
+  const h = harness({ recent: [job("book", "running"), job("book-ocr", "running", undefined, child), job("bad", "running"), job("bad-ocr", "running", undefined, { ...child, parent_job_id: "bad" }), job("ocr", "running", undefined, { workflow: "ocr" })] });
+  h.watcher.start();
+  await h.runNext();
+  h.state.recent = [
+    job("book-ocr", "succeeded", undefined, child), job("book", "succeeded"),
+    job("bad-ocr", "failed", undefined, { ...child, parent_job_id: "bad" }), job("bad", "failed"), job("ocr", "succeeded", undefined, { workflow: "ocr" }),
+  ];
+  await h.runNext();
+  assert.deepEqual(h.finished.map((item) => [item.jobId, item.status]), [["book", "succeeded"], ["bad", "failed"], ["ocr", "succeeded"]]);
+});
+
 test("开始盯以后才建、一拍之内就跑完的小任务也报；以前的老任务被顶上来不报", async () => {
   const h = harness({ recent: [job("old", "succeeded", "2026-10-25T08:00:00Z")] });
   h.watcher.start();
