@@ -136,7 +136,9 @@ export type AskLivePort = {
   subscribe: (sessionId: string, options: { after: number; signal: AbortSignal; onOpen: () => void; onEvent: (event: LiveEvent | { type: "reset" }) => void }) => Promise<void>;
   prompt: (sessionId: string, prompt: LivePrompt) => Promise<{ state: "running" | "queued" | "finished" }>;
   cancel: (sessionId: string) => Promise<unknown>;
-  /** agent 连着退出以后再试。 */
+  /** 撤回还排着的一问；已经问出去了抛错（ask_prompt_already_sent）。 */
+  withdraw: (sessionId: string, promptId: string) => Promise<unknown>;
+  /** 停住的队列接着发；agent 连着退出以后再试。 */
   resume: (sessionId: string) => Promise<unknown>;
   answer: (sessionId: string, requestId: string, answer: LiveAnswer) => Promise<unknown>;
   setConfig: (sessionId: string, configId: string, value: string | boolean) => Promise<LiveConfigOption[]>;

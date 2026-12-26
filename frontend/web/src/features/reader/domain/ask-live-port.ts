@@ -11,6 +11,7 @@ import {
   resumeAskSession,
   setAskSessionConfig,
   streamAskSessionEvents,
+  withdrawAskPrompt,
   type AskModelConnectionInput,
   type AskPromptInput,
 } from "@retainpdf/api/ai";
@@ -89,6 +90,7 @@ export function createAskLivePort({ conversationId, documentId, jobId }: { conve
     }),
     prompt: (sessionId, prompt) => explained(promptAskSession(API_PREFIX, sessionId, toPromptInput(prompt, documentId))),
     cancel: (sessionId) => explained(cancelAskSession(API_PREFIX, sessionId)),
+    withdraw: (sessionId, promptId) => withdrawAskPrompt(API_PREFIX, sessionId, promptId),
     resume: (sessionId) => explained(resumeAskSession(API_PREFIX, sessionId)),
     answer: (sessionId, requestId, answer) => answerAskRequest(API_PREFIX, sessionId, requestId, answer as Parameters<typeof answerAskRequest>[3]),
     setConfig: async (sessionId, configId, value) => (await setAskSessionConfig(API_PREFIX, sessionId, { config_id: configId, value })).config_options,

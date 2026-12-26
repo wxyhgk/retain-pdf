@@ -95,6 +95,10 @@ export function failureText(status, error) {
     const hint = HINTS[error?.reason ?? ""];
     return hint ? `${hint}（${message}）` : message;
 }
+/** 用户自己停掉的：半截话看着像答完了，说一声。 */
+export function stoppedText(status, said) {
+    return status === "cancelled" ? [said ? "停掉了，只答到这儿" : "停掉了，没有回答"] : [];
+}
 /** 状态 → assistant-ui 的消息状态。 */
 export function answerStatus(status, stopReason, error) {
     switch (status) {

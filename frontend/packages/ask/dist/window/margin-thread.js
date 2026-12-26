@@ -15,6 +15,7 @@ import { AskQuestions } from "./ask-question.js";
 import { AskSendContext } from "./ask-send.js";
 import { PermissionContext, ToolCard, Waiting, startersFor } from "./blocks.js";
 import { AskConversationContext, MessageAfter } from "./conversation.js";
+import { QueueStrip } from "./queue-strip.js";
 import { toolQuestions } from "./question-tool.js";
 /** 这一处从哪条消息以后起；serial 是 null（不在页边）时照旧记着。opening：刚打开窗口时对话到哪儿了（那时 runtime 里可能还没有）。 */
 export function useMarginStart(thread, serial, opening) {
@@ -93,16 +94,18 @@ function MarginStarters() {
 }
 function MarginComposer({ asked, autoFocus }) {
     const running = useAuiState((state) => state.thread.isRunning);
-    return (_jsxs(ComposerPrimitive.Root, { className: "ask-margin-composer", children: [_jsx(ComposerAttachments, {}), _jsxs("div", { className: "ask-margin-line", children: [_jsx(ComposerPrimitive.Input, { className: "ask-margin-input", rows: 1, autoFocus: autoFocus, enterKeyHint: "send", placeholder: asked ? "接着问" : "问点什么", "aria-label": "\u8F93\u5165\u95EE\u9898", title: "Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C" }), running
+    // 正在答时写了字：发出去排在后面（后端托管的会话才行）；没写字就是「停下」。
+    const next = useAuiState((state) => state.thread.isRunning && state.thread.capabilities.queue && Boolean(state.composer.text.trim()));
+    return (_jsxs(ComposerPrimitive.Root, { className: "ask-margin-composer", children: [_jsx(ComposerAttachments, {}), _jsxs("div", { className: "ask-margin-line", children: [_jsx(ComposerPrimitive.Input, { className: "ask-margin-input", rows: 1, autoFocus: autoFocus, enterKeyHint: "send", placeholder: asked ? "接着问" : running ? "问点什么，上一问答完就答" : "问点什么", "aria-label": "\u8F93\u5165\u95EE\u9898", title: "Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C" }), running && !next
                         ? _jsx(ComposerPrimitive.Cancel, { asChild: true, children: _jsx(Button, { className: "ask-margin-send", "aria-label": "\u505C\u4E0B", title: "\u505C\u4E0B", children: _jsx(StopIcon, { ...ITEM_ICON, "aria-hidden": true }) }) })
                         : _jsx(ComposerPrimitive.Send, { asChild: true, children: _jsx(Button, { className: "ask-margin-send", "aria-label": "\u53D1\u9001", title: "\u53D1\u9001", children: _jsx(ArrowUpIcon, { ...ITEM_ICON, "aria-hidden": true }) }) })] })] }));
 }
 export function MarginThread({ start, serial, focused, onExpand, children, ref }) {
     const count = useAuiState((state) => state.thread.messages.length);
     const from = useAuiState((state) => marginFrom(start, state.thread.messages));
-    const running = useAuiState((state) => state.thread.isRunning);
+    const blocked = useAuiState((state) => state.thread.isRunning && !state.thread.capabilities.queue);
     const asked = count > from;
     const autoFocus = focused.current !== serial;
     useEffect(() => { focused.current = serial; }, [focused, serial]);
-    return (_jsx("div", { className: "ask-margin", ref: ref, onPointerDown: (event) => event.stopPropagation(), children: _jsxs(ThreadPrimitive.Root, { className: "ask-margin-thread", children: [_jsx(ThreadPrimitive.Messages, { children: () => _jsx(MarginMessage, { from: from }) }), children, asked ? null : running ? _jsx("p", { className: "ask-margin-quiet", children: "\u4E0A\u4E00\u95EE\u8FD8\u6CA1\u7B54\u5B8C\uFF0C\u7B54\u5B8C\u5C31\u80FD\u95EE\u8FD9\u4E00\u5904" }) : _jsx(MarginStarters, {}), _jsx(AskQuestions, {}), _jsx(MarginComposer, { asked: asked, autoFocus: autoFocus }), _jsx("div", { className: "ask-margin-words", children: _jsx(Button, { className: "ask-margin-word", title: "\u5728\u53F3\u8FB9\u90A3\u4E00\u680F\u63A5\u7740\u770B\uFF1A\u6574\u6BB5\u5BF9\u8BDD\u3001\u601D\u8003\u8FC7\u7A0B\u3001\u6362\u6A21\u578B", onClick: onExpand, children: "\u5C55\u5F00\u5230\u53F3\u8FB9" }) })] }) }));
+    return (_jsx("div", { className: "ask-margin", ref: ref, onPointerDown: (event) => event.stopPropagation(), children: _jsxs(ThreadPrimitive.Root, { className: "ask-margin-thread", children: [_jsx(ThreadPrimitive.Messages, { children: () => _jsx(MarginMessage, { from: from }) }), children, asked ? null : blocked ? _jsx("p", { className: "ask-margin-quiet", children: "\u4E0A\u4E00\u95EE\u8FD8\u6CA1\u7B54\u5B8C\uFF0C\u7B54\u5B8C\u5C31\u80FD\u95EE\u8FD9\u4E00\u5904" }) : _jsx(MarginStarters, {}), _jsx(AskQuestions, {}), _jsx(QueueStrip, {}), _jsx(MarginComposer, { asked: asked, autoFocus: autoFocus }), _jsx("div", { className: "ask-margin-words", children: _jsx(Button, { className: "ask-margin-word", title: "\u5728\u53F3\u8FB9\u90A3\u4E00\u680F\u63A5\u7740\u770B\uFF1A\u6574\u6BB5\u5BF9\u8BDD\u3001\u601D\u8003\u8FC7\u7A0B\u3001\u6362\u6A21\u578B", onClick: onExpand, children: "\u5C55\u5F00\u5230\u53F3\u8FB9" }) })] }) }));
 }

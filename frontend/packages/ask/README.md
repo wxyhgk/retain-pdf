@@ -55,6 +55,8 @@ import type { AskPort, AskContext, AskMessage, AskTurnRecord } from "@retainpdf/
   - 消息编号就是库里的（刚发出去、后端还没收下的是 `ask-…`）；没有版本切换，改过的问看「改过」；
   - 出错抛的 `Error` 带 `status`、`reason`：会话没了（404）重新打开再发，换 agent 时正在答（`ask_session_busy`）等答完再换，副对话结束了
     （`ask_conversation_not_open`）先 `reopenConversation`。没发成的那一问留着，「再问一次」用同一个幂等号，不会问两遍；
+  - 正在答时也能发问：后端排队，答完自动答下一问；排着的列在输入框上面（`src/window/queue-strip.tsx`），`withdraw` 撤回、放回输入框，
+    停掉或没答成以后队列停住，`resume` 接着发。自己连的（没给 `live`）没有排队；
   - 演示模式、没有对话可存的地方不给，照旧由窗口自己连（`src/window/use-local-chat.ts`）。
 - **`AskContext`** 是一问的出处：`preamble` 写在这一问前面（agent 报了 `capabilities.selection` 就不写，它认 `meta`），`meta` 放进
   `session/prompt` 的 `_meta`。重新回答照用那一问的出处。RetainPDF 的阅读页在 `packages/reader/src/ask/ask-context.ts` 里拼；

@@ -19,7 +19,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { type FC, memo, useMemo, useState } from "react";
-import type { TextMessagePartProps } from "@assistant-ui/react";
+import { useAuiState, type TextMessagePartProps } from "@assistant-ui/react";
 import { DoneIcon as CheckIcon, CopyIcon } from "@retainpdf/icons";
 
 import { TooltipIconButton } from "./tooltip-icon-button.js";
@@ -30,6 +30,8 @@ import { AskPageLink } from "../../window/AskPageLink.js";
 // 回答里的出处 [[段号#句号]] 换成角标（2026-11-30，../../window/answer-citations.ts、AskCitation.tsx）。
 import { citeFromHref, remarkAnswerCitations } from "../../window/answer-citations.js";
 import { AskCitationLink } from "../../window/AskCitation.js";
+// 正在写时，写到一半的公式先不画（2026-12-26，../../window/open-math.ts）。
+import { holdOpenMath } from "../../window/open-math.js";
 import { OPENUI_COMPONENTS_BY_LANGUAGE } from "../../window/openui-fence.js";
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
@@ -57,10 +59,13 @@ const useShallowStable = <T extends Record<string, unknown> | undefined>(
   return stable;
 };
 
+const whileWriting = (text: string) => holdOpenMath(normalizeMathDelimiters(text));
+
 const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   components,
   componentsByLanguage,
 }) => {
+  const writing = useAuiState((s) => s.message.status?.type === "running");
   const stableComponents = useShallowStable(components);
   const stableComponentsByLanguage = useShallowStable(componentsByLanguage);
   const markdownComponents = useMemo(() => {
@@ -75,7 +80,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
     <MarkdownTextPrimitive
       remarkPlugins={[remarkGfm, remarkMath, remarkAnswerCitations, remarkPageCitations]}
       rehypePlugins={[rehypeKatex]}
-      preprocess={normalizeMathDelimiters}
+      preprocess={writing ? whileWriting : normalizeMathDelimiters}
       className="aui-md"
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage ?? OPENUI_COMPONENTS_BY_LANGUAGE}

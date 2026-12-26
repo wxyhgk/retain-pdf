@@ -51,12 +51,19 @@ export function createAskBackend({ config = [] } = {}) {
     });
     emit("turn_finished", { status, stop_reason: status === "complete" ? "end_turn" : null, error }, () => Object.assign(turn, { status, error, phase: null, stop_reason: status === "complete" ? "end_turn" : null }));
     setState("ready");
-    if (status !== "complete" || !session.queue.length) return;
-    const [next, ...queue] = waiting.splice(0, waiting.length);
-    waiting.push(...queue);
-    const shown = queue.map(({ prompt_id, input }) => ({ prompt_id, client_message_id: input.clientId, text: input.text }));
-    emit("queue_changed", { queue: shown, paused: false }, (to) => { to.queue = shown; });
-    begin(next);
+    if (!session.queue.length) return;
+    // 停掉、没答成：排着的停住，等用户说。
+    if (status !== "complete") return emit("queue_changed", { queue: session.queue, paused: true }, (to) => { to.queue_paused = true; });
+    next();
+  };
+  const next = () => {
+    const first = waiting.shift();
+    queued(false);
+    begin(first);
+  };
+  const queued = (paused) => {
+    const queue = waiting.map(({ prompt_id, input }) => ({ prompt_id, client_message_id: input.clientId, text: input.text }));
+    emit("queue_changed", { queue, paused }, (to) => Object.assign(to, { queue, queue_paused: paused }));
   };
   const waiting = [];
   const need = (id) => { if (!session || session.session_id !== id || session.state === "closed") throw failure(404, "", "没有这个会话"); };
@@ -102,8 +109,7 @@ export function createAskBackend({ config = [] } = {}) {
       seenClientIds.set(input.clientId, prompt_id);
       if (session.state === "running") {
         waiting.push({ prompt_id, input });
-        const queue = [...session.queue, { prompt_id, client_message_id: input.clientId, text: input.text }];
-        emit("queue_changed", { queue, paused: false }, (to) => { to.queue = queue; });
+        queued(session.queue_paused);
         return { state: "queued" };
       }
       begin({ prompt_id, input });
@@ -116,7 +122,20 @@ export function createAskBackend({ config = [] } = {}) {
       emit("turn_phase", { phase: "cancelling" }, (to) => { to.turn.phase = "cancelling"; });
       queueMicrotask(() => finish("cancelled"));
     },
-    resume: async () => { calls.push(["resume"]); emit("agent_blocked", { blocked: false }, (to) => { to.agent_blocked = false; }); },
+    resume: async () => {
+      calls.push(["resume"]);
+      emit("agent_blocked", { blocked: false }, (to) => { to.agent_blocked = false; });
+      if (session.queue_paused && session.state !== "running") next();
+    },
+    withdraw: async (id, promptId) => {
+      calls.push(["withdraw", promptId]);
+      need(id);
+      const at = waiting.findIndex(({ prompt_id }) => prompt_id === promptId);
+      if (at < 0) throw failure(409, "ask_prompt_already_sent");
+      const [{ input }] = waiting.splice(at, 1);
+      seenClientIds.delete(input.clientId);
+      queued(session.queue_paused && waiting.length > 0);
+    },
     answer: async (id, requestId, answer) => {
       calls.push(["answer", requestId, answer]);
       emit("request_resolved", { resolution: { request_id: requestId } }, (to) => { to.requests = to.requests.filter((one) => one.request_id !== requestId); });

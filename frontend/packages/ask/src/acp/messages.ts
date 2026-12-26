@@ -4,7 +4,7 @@
 // - agent 那边是新会话（ACP 的 session/load 后端还没开）：第一问前面带上之前几轮的文字。
 
 import type { AskMessage } from "../contract.js";
-import { answerStatus, blockParts, failureText } from "../live/parts.js";
+import { answerStatus, blockParts, failureText, stoppedText } from "../live/parts.js";
 import { emptyTurn, type AskPart, type AskTurn, type AskUsage } from "./parts.js";
 
 type PartLike = { type: string; text?: string; timing?: { startedAt?: number; completedAt?: number } };
@@ -75,6 +75,7 @@ export function toInitialMessages(messages: readonly AskMessage[]) {
     // 没写完的（停掉、出错、后端停了）：已有的字照画，标上没答完。
     const status = message.status && message.status !== "streaming" ? message.status : "complete";
     const failure = failureText(status, message.error);
+    const stopped = stoppedText(status, Boolean(message.text.trim()));
     return {
       ...id,
       role: "assistant" as const,
@@ -83,7 +84,7 @@ export function toInitialMessages(messages: readonly AskMessage[]) {
         { type: "text" as const, text: message.text },
       ],
       status: answerStatus(status, null, message.error),
-      metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}) } },
+      metadata: { custom: { turn, endedAt: usage.elapsedMs ?? undefined, stored: { id: message.id, marks: message.marks }, ...(failure ? { failure } : {}), ...(stopped ? { stopped } : {}) } },
     };
   });
 }

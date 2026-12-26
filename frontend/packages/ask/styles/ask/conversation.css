@@ -389,6 +389,14 @@
   font-size: var(--ui-text-xs, 11px);
 }
 
+/* 用户自己停掉的：半截话底下一行灰字，免得当成答完了。 */
+.ask-stopped {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-sm, 12px);
+}
+
 /* 回答里长的独立公式（KaTeX）横着滚，不撑破窗口。只读（以前的对话）不画输入框和操作条，见照搬的 thread.aui.tsx 的 readOnly。 */
 .ask-panel .katex-display {
   overflow-x: auto;

@@ -24,6 +24,7 @@ import { AskQuestions } from "./ask-question.js";
 import { AskSendContext } from "./ask-send.js";
 import { PermissionContext, ToolCard, Waiting, startersFor } from "./blocks.js";
 import { AskConversationContext, MessageAfter } from "./conversation.js";
+import { QueueStrip } from "./queue-strip.js";
 import { toolQuestions } from "./question-tool.js";
 
 export type AskMarginPlace = {
@@ -142,12 +143,14 @@ function MarginStarters(): ReactElement | null {
 
 function MarginComposer({ asked, autoFocus }: { asked: boolean; autoFocus: boolean }): ReactElement {
   const running = useAuiState((state) => state.thread.isRunning);
+  // 正在答时写了字：发出去排在后面（后端托管的会话才行）；没写字就是「停下」。
+  const next = useAuiState((state) => state.thread.isRunning && state.thread.capabilities.queue && Boolean(state.composer.text.trim()));
   return (
     <ComposerPrimitive.Root className="ask-margin-composer">
       <ComposerAttachments />
       <div className="ask-margin-line">
-        <ComposerPrimitive.Input className="ask-margin-input" rows={1} autoFocus={autoFocus} enterKeyHint="send" placeholder={asked ? "接着问" : "问点什么"} aria-label="输入问题" title="Enter 发送，Shift+Enter 换行" />
-        {running
+        <ComposerPrimitive.Input className="ask-margin-input" rows={1} autoFocus={autoFocus} enterKeyHint="send" placeholder={asked ? "接着问" : running ? "问点什么，上一问答完就答" : "问点什么"} aria-label="输入问题" title="Enter 发送，Shift+Enter 换行" />
+        {running && !next
           ? <ComposerPrimitive.Cancel asChild><Button className="ask-margin-send" aria-label="停下" title="停下"><StopIcon {...ITEM_ICON} aria-hidden /></Button></ComposerPrimitive.Cancel>
           : <ComposerPrimitive.Send asChild><Button className="ask-margin-send" aria-label="发送" title="发送"><ArrowUpIcon {...ITEM_ICON} aria-hidden /></Button></ComposerPrimitive.Send>}
       </div>
@@ -167,7 +170,7 @@ export function MarginThread({ start, serial, focused, onExpand, children, ref }
 }): ReactElement {
   const count = useAuiState((state) => state.thread.messages.length);
   const from = useAuiState((state) => marginFrom(start, state.thread.messages));
-  const running = useAuiState((state) => state.thread.isRunning);
+  const blocked = useAuiState((state) => state.thread.isRunning && !state.thread.capabilities.queue);
   const asked = count > from;
   const autoFocus = focused.current !== serial;
   useEffect(() => { focused.current = serial; }, [focused, serial]);
@@ -177,8 +180,9 @@ export function MarginThread({ start, serial, focused, onExpand, children, ref }
       <ThreadPrimitive.Root className="ask-margin-thread">
         <ThreadPrimitive.Messages>{() => <MarginMessage from={from} />}</ThreadPrimitive.Messages>
         {children}
-        {asked ? null : running ? <p className="ask-margin-quiet">上一问还没答完，答完就能问这一处</p> : <MarginStarters />}
+        {asked ? null : blocked ? <p className="ask-margin-quiet">上一问还没答完，答完就能问这一处</p> : <MarginStarters />}
         <AskQuestions />
+        <QueueStrip />
         <MarginComposer asked={asked} autoFocus={autoFocus} />
         <div className="ask-margin-words">
           <Button className="ask-margin-word" title="在右边那一栏接着看：整段对话、思考过程、换模型" onClick={onExpand}>展开到右边</Button>

@@ -270,3 +270,49 @@
 @media (prefers-reduced-motion: reduce) {
   .ask-edit-confirm { animation: none; }
 }
+
+/* 过程收成一行（window/process-group.tsx，2026-12-26）：「想了 12 秒，翻书 5 次 ›」，点开往下展开。 */
+.ask-process-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: auto;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--ui-text-sm, 12px);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.ask-process-line:hover,
+.ask-process-line:focus-visible {
+  background: none;
+  color: var(--ink);
+}
+
+.ask-process-caret {
+  flex: none;
+  transition: transform var(--ui-motion-slow, 220ms) ease;
+}
+
+.ask-process-line[aria-expanded="true"] .ask-process-caret { transform: rotate(90deg); }
+
+.ask-process-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--ui-motion-slow, 220ms) ease;
+}
+
+.ask-process-body[data-open="0"] { grid-template-rows: 0fr; }
+
+.ask-process-body > div {
+  min-width: 0;
+  min-height: 0;
+}
+
+.ask-process-body[data-open="0"] > div { overflow: hidden; }

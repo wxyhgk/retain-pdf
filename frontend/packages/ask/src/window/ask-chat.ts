@@ -4,6 +4,7 @@ import type { AssistantRuntime } from "@assistant-ui/react";
 import type { AskConfigOption, AskMessageContext } from "../contract.js";
 import type { AskRequests } from "../acp/permissions.js";
 import type { AskPhaseStore } from "./waiting.js";
+import type { AskQueue } from "./queue-strip.js";
 import type { AskMarginStart } from "./margin-thread.js";
 
 export type AskChat = {
@@ -14,6 +15,8 @@ export type AskChat = {
   /** 等用户答的：许可、agent 反问。 */
   requests: AskRequests;
   phase: AskPhaseStore;
+  /** 正在答时又问的排着（后端托管的会话才有）；没有是 null。 */
+  queue: AskQueue | null;
   /** 这次打开以来发出去的问题问的是哪儿（按消息编号）；存过的在消息自己身上。 */
   asked: ReadonlyMap<string, AskMessageContext>;
   /** 刚打开窗口时对话到哪儿了：写在页边时从这以后画。 */

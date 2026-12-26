@@ -1,6 +1,7 @@
 import { toAssistantParts, toInitialMessages } from "../acp/messages.js";
 import { questionIdOf } from "./chat.js";
-import { answerStatus, blockParts, failureText, liveTurnFooter } from "./parts.js";
+import { answerStatus, blockParts, failureText, liveTurnFooter, stoppedText } from "./parts.js";
+import { besideThread } from "./queue.js";
 const NO_NOTICES = [];
 /** 回答那条在后端给编号以前用的。 */
 const pendingAnswer = (sent) => `${sent.prompt.clientId}-answer`;
@@ -22,7 +23,7 @@ function answer({ turn, tally, lost }, notices, stored) {
     const parts = blockParts(turn.blocks);
     const status = lost && turn.status === "streaming" ? "complete" : turn.status;
     const failure = failureText(status, turn.error);
-    const said = [...spoken(notices), ...(status === "cancelled" && !turn.blocks.some((block) => block.type === "text" && block.text.trim()) ? ["停掉了，没有回答"] : [])];
+    const said = [...spoken(notices), ...stoppedText(status, turn.blocks.some((block) => block.type === "text" && block.text.trim()))];
     return {
         id: turn.answer_message_id,
         role: "assistant",
@@ -39,8 +40,6 @@ function answer({ turn, tally, lost }, notices, stored) {
     };
 }
 function sentAnswer(sent) {
-    if (sent.state === "queued")
-        return [];
     const error = `没发出去：${sent.error}`;
     return [{
             id: pendingAnswer(sent),
@@ -104,7 +103,10 @@ export function createLiveMessages() {
             else
                 out.push(stored(message, opened));
         }
+        const beside = besideThread(entries);
         for (const entry of entries) {
+            if (beside(entry))
+                continue;
             if (entry.kind === "sent") {
                 out.push(...drawn(entry, NO_NOTICES, undefined));
                 continue;

@@ -41,6 +41,7 @@ import { AnswerQuoteProvider, ComposerBars, UserText, useAnswerQuote } from "./a
 import { AttachTools, AttachToolsContext, useHostAttachments } from "./attach-tools.js";
 import { useLiveChat } from "./use-live-chat.js";
 import { useLocalChat } from "./use-local-chat.js";
+import { AskQueueContext } from "./queue-strip.js";
 import { NewConversationButton, NewConversationContext } from "./new-conversation.js";
 /** 输入框那一行：宿主的「带上……」按钮，再是 agent 的设置（模型、思考强度），最右边（发送左边）开个新对话。 */
 function ComposerExtra() {
@@ -182,5 +183,5 @@ function WindowView(props) {
             return createPortal(_jsx(HostedDock, { width: layout.width, onResize: layout.resizeDock, children: panel() }), dockHost);
         return _jsx("div", { className: `ask-window ask-window--${mode}`, style: mode === "dock" ? { width: layout.width } : undefined, children: panel() });
     };
-    return (_jsx(AskPageContext.Provider, { value: pages, children: _jsx(AskCitationContext.Provider, { value: citationHost, children: _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: chat.requests, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(NewConversationContext.Provider, { value: readOnly ? null : onNewConversation ?? null, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), place()] }) }) }) }) }) }) }) }) }) }) }) }));
+    return (_jsx(AskPageContext.Provider, { value: pages, children: _jsx(AskCitationContext.Provider, { value: citationHost, children: _jsx(AskConversationContext.Provider, { value: conversationUi, children: _jsx(PermissionContext.Provider, { value: chat.requests, children: _jsx(AskSendContext.Provider, { value: send, children: _jsx(AskPhaseContext.Provider, { value: chat.phase, children: _jsx(AskQueueContext.Provider, { value: chat.queue, children: _jsx(AskConfigContext.Provider, { value: configState, children: _jsx(AskAgentsContext.Provider, { value: agentsUi, children: _jsx(AttachToolsContext.Provider, { value: attachUi, children: _jsx(NewConversationContext.Provider, { value: readOnly ? null : onNewConversation ?? null, children: _jsx(AnswerQuoteProvider, { value: answerQuote.ui, children: _jsxs(AssistantRuntimeProvider, { runtime: runtime, children: [_jsx(PlanDataUI, {}), _jsx(SubagentDataUI, {}), place()] }) }) }) }) }) }) }) }) }) }) }) }) }));
 }

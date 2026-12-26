@@ -1,0 +1,47 @@
+// 一条回答里哪些算「过程」（思考、翻书、中途那句「我先翻一下」）：正文写起来以后收成一行（process-group.tsx）。纯函数。
+// 不收的：要用户拿主意的（反问、改译文的对照）、计划、子 agent；中途写了一大段的也不收——那可能就是回答。
+import { toolQuestions } from "./question-tool.js";
+/** 中途说的一句最多这么长；正文写到比它长，就算开始答了。 */
+export const ASIDE_LIMIT = 80;
+const artifactOf = (part) => (part.artifact ?? {});
+const lengthOf = (text) => (text ?? "").trim().length;
+export function isWork(part) {
+    if (part.type === "reasoning")
+        return true;
+    return part.type === "tool-call" && !artifactOf(part).diffs?.length && !toolQuestions(part.args, part.argsText);
+}
+/** 最后一次思考、用工具在第几条；没有是 -1。 */
+const lastWork = (parts) => parts.reduce((found, part, index) => (isWork(part) ? index : found), -1);
+/** 最后一次思考、用工具之后写了多少字。 */
+export function answerLength(parts) {
+    return parts.slice(lastWork(parts) + 1).reduce((sum, part) => sum + (part.type === "text" ? lengthOf(part.text) : 0), 0);
+}
+export function processParts(parts, running) {
+    const last = lastWork(parts);
+    const answer = answerLength(parts);
+    return new Set(parts.slice(0, last + 1).filter((part) => {
+        if (part.type !== "text")
+            return isWork(part);
+        const said = lengthOf(part.text);
+        // 最后写的还没它长：它才是回答（答完又记了一笔、只补一句「记下了」）。
+        return said <= ASIDE_LIMIT && !part.text?.trim().includes("\n") && (running || answer > said);
+    }));
+}
+function spell(ms) {
+    const seconds = Math.round(ms / 1000);
+    return seconds < 60 ? `${Math.max(1, seconds)} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+}
+/** 收起来的那一行：「想了 12 秒，翻书 5 次」。 */
+export function processSummary(parts) {
+    const thoughts = parts.filter(({ type }) => type === "reasoning");
+    const tools = parts.filter(({ type }) => type === "tool-call").map((part) => ({ ...artifactOf(part), title: artifactOf(part).title || part.toolName || "" }));
+    const thought = thoughts.reduce((sum, { timing }) => sum + (timing?.completedAt === undefined ? 0 : timing.completedAt - timing.startedAt), 0);
+    const book = tools.filter(({ title }) => /页|书|目录/.test(title)).length;
+    const failed = tools.filter(({ status }) => status === "failed").length;
+    return [
+        thoughts.length ? (thought >= 500 ? `想了 ${spell(thought)}` : "想了一下") : "",
+        book ? `翻书 ${book} 次` : "",
+        tools.length > book ? `用工具 ${tools.length - book} 次` : "",
+        failed ? `${failed} 次没成` : "",
+    ].filter(Boolean).join("，");
+}

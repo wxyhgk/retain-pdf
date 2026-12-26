@@ -736,3 +736,64 @@
 }
 
 .ask-margin .ask-install-note { margin: 0; padding: 0; }
+
+/* 排着的几问（window/queue-strip.tsx，2026-12-26）：输入框上面一问一行；停住了最上面说一声、能接着发。 */
+.ask-queue {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-sm, 12px);
+}
+
+.ask-queue-paused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin: 0;
+  color: var(--ink);
+}
+
+.ask-queue-list {
+  max-height: 128px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ask-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 24px;
+}
+
+.ask-queue-state { flex: none; }
+
+.ask-queue-row[data-failed] .ask-queue-state { color: var(--danger, var(--ink)); }
+
+.ask-queue-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-queue-word {
+  flex: none;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: var(--cursor-pointer, pointer);
+}

@@ -6,6 +6,7 @@ import { imageBlocks } from "../acp/adapter.js";
 import { LiveChat, isAnswering } from "../live/chat.js";
 import { createLiveMessages } from "../live/messages.js";
 import { millis } from "../live/parts.js";
+import { queueRows } from "../live/queue.js";
 import { AskImageAttachmentAdapter } from "./image-attachments.js";
 import { loadDesiredConfig, saveDesiredConfig } from "./config-memory.js";
 const NO_MESSAGES = [];
@@ -52,9 +53,27 @@ export function useLiveChat(props, live, { agentId, setAgentId }) {
         const content = now.current.find((message) => message.id === id)?.content;
         return typeof content === "string" ? content : "";
     };
+    // 正在答时也能发：官方的队列接口只用来接住这一问，先后由后端排，排着的几问在 queue-strip.tsx。
+    const waiting = state.snapshot?.queue;
+    const rows = useMemo(() => queueRows(state.entries, state.snapshot), [state.entries, waiting, opened]); // eslint-disable-line react-hooks/exhaustive-deps
+    const adapter = useMemo(() => {
+        const take = (message) => void chat.send(readQuestion(message));
+        const nothing = () => { };
+        const items = rows.map(({ id, text }) => ({ id, prompt: text, parts: [{ type: "text", text }] }));
+        return { items, steerItems: [], enqueue: take, steer: take, move: nothing, edit: nothing, remove: (id) => void chat.withdraw(id) };
+    }, [chat, rows]);
+    const paused = Boolean(state.snapshot?.queue_paused);
+    const queue = useMemo(() => ({
+        rows,
+        paused,
+        withdraw: (id) => chat.withdraw(id),
+        retry: ({ id, text }) => void chat.askAgain(id, { text }),
+        resume: () => chat.resumeQueue(),
+    }), [chat, rows, paused]);
     const runtime = useExternalStoreRuntime({
         messages,
         isRunning,
+        queue: adapter,
         convertMessage: same,
         onNew: async (message) => chat.send(readQuestion(message)),
         onEdit: async (message) => {
@@ -95,6 +114,7 @@ export function useLiveChat(props, live, { agentId, setAgentId }) {
         setConfig,
         requests: chat.requests,
         phase,
+        queue,
         asked: NO_CONTEXTS,
         opening,
         problem: state.offline ? "和后端断开了，正在接回来" : state.problem,

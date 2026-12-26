@@ -50,6 +50,11 @@ export function cancelAskSession(apiPrefix: Prefix, sessionId: string, options?:
   return generated.cancelAskSession(apiPrefix, { session_id: sessionId }, options);
 }
 
+/** 撤回还在排队的一问；已经发出去的是 409 ask_prompt_already_sent。 */
+export function withdrawAskPrompt(apiPrefix: Prefix, sessionId: string, promptId: string, options?: RequestOptions): Promise<AskSessionSnapshot> {
+  return generated.withdrawAskPrompt(apiPrefix, { session_id: sessionId, prompt_id: promptId }, options);
+}
+
 /** 停住的队列接着发；agent 连着退出以后再试。fresh：下一问新开会话。 */
 export function resumeAskSession(apiPrefix: Prefix, sessionId: string, body: ResumeAskSessionInput = {}, options?: RequestOptions): Promise<AskSessionSnapshot> {
   return generated.resumeAskSession(apiPrefix, { session_id: sessionId, body }, options);
