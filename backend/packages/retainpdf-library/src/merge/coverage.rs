@@ -95,7 +95,7 @@ pub(crate) fn segments_of(plan: &[PageSource]) -> Vec<CoverageSegment> {
 }
 
 /// 一个任务处理的文档页：成功的翻译按实际执行（OCR 页号表 + 本地 start/end），否则按请求。
-fn job_pages(job: &JobSnapshot, document_page_count: u32) -> Vec<u32> {
+pub(crate) fn job_pages(job: &JobSnapshot, document_page_count: u32) -> Vec<u32> {
     let artifacts = job.artifacts.as_ref();
     let ocr_pages = artifacts.map(|a| a.ocr_page_numbers.clone()).unwrap_or_default();
     if job.workflow == WorkflowKind::Ocr {
