@@ -732,6 +732,10 @@ export interface JobListItemView {
    * 做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现
    */
   study?: boolean;
+  /**
+   * 这是哪个任务的 OCR 子任务（{父任务}-ocr，2026-12-26）：失败、完成都由父任务说，完成提示据此跳过；单独的 OCR 任务、父任务不在了的整个键不出现
+   */
+  parent_job_id?: string;
 }
 /**
  * backend/packages/retainpdf-jobs/src/views/job_types.rs :: JobFailureBriefView — 列表里那份精简失败信息。只有失败的任务才带（JobListItemView.failure），成功 / 进行中的任务整个键不出现，不是 null。只放「一眼能判断该怎么办」的几项，不带 raw_excerpt / traceback；要完整错误按需去打任务详情（那边的 failure 是 JobFailureInfo）。root_cause / suggestion / provider / upstream 为空时整个键不出现（不是 null）。

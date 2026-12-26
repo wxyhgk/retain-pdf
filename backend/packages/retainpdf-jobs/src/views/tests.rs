@@ -294,6 +294,7 @@ fn summarize_list_invocation_counts_stage_spec_and_unknown() {
                     failure: None,
                     hold: None,
                     study: false,
+                    parent_job_id: None,
                     source_artifact_job_id: None,
         },
         JobListItemView {
@@ -328,6 +329,7 @@ fn summarize_list_invocation_counts_stage_spec_and_unknown() {
                     failure: None,
                     hold: None,
                     study: false,
+                    parent_job_id: None,
                     source_artifact_job_id: None,
         },
     ];

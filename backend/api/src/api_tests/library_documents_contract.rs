@@ -393,7 +393,7 @@ async fn document_jobs_translate_and_ocr_views_match_published_schema() {
     for (index, item) in items.iter().enumerate() {
         let path = format!("jobs.items[{index}]");
         assert_definition(item, &contract, "JobListItemView", &path);
-        assert_object_keys_allowing_absent(item, &contract, "JobListItemView", &path, &["failure", "hold", "study"]);
+        assert_object_keys_allowing_absent(item, &contract, "JobListItemView", &path, &["failure", "hold", "study", "parent_job_id"]);
         assert_exact_object_keys(&item["stages"], &contract, "JobStagesView", &format!("{path}.stages"));
     }
 }

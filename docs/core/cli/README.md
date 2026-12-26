@@ -63,6 +63,7 @@ paddle_token = "..."         # 每家一个键：<服务商>_token，例如 mine
 retainpdf translate <PDF> [--pages 1-20] [--model …] [--ocr …] [--engine legacy|agent] [--tables] [--no-render]
                     [--wait] [--timeout 秒] [--out <目录>] [--format pdf|bilingual|docx|md|zip]... [--no-watermark] [--idempotency-key 钥匙]
                                     上传、按配置建翻译任务；默认交完就返回任务编号，--wait 等跑完，--out 跑完下载（要后端开着）
+                                    --ocr 临时换一家 OCR，用配置里那家自己的 token（ocr.<服务商>_token），不改默认
 retainpdf jobs list [--status …] [-q …] [--limit N] | show|wait|cancel|resume|failure|approve <任务> | download <任务> [--format …] [--out …]
                                     列任务、看进度、等完成、取消、续跑（别名 retry）、看失败原因、同意 AI 交的挂起任务、下载结果（要后端开着）
 retainpdf serve [--detach] [--port 41000] [--host 127.0.0.1] [--backend-root <目录>] | serve status|stop [--force]|logs [-f] [-n N]

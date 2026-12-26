@@ -526,6 +526,10 @@ export interface JobListItemView {
      * 做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现
      */
     study?: boolean;
+    /**
+     * 这是哪个任务的 OCR 子任务（{父任务}-ocr，2026-12-26）：失败、完成都由父任务说，完成提示据此跳过；单独的 OCR 任务、父任务不在了的整个键不出现
+     */
+    parent_job_id?: string;
 }
 /**
  * job_types.rs :: JobStageSnapshotView。前端 adaptJobStageSnapshot / buildStageSnapshot 消费全部字段；lane=main|background。

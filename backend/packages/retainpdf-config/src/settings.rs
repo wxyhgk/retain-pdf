@@ -43,6 +43,10 @@ pub struct Settings {
     pub ocr_provider: String,
     #[serde(skip_serializing)]
     pub ocr_token: Option<String>,
+    /// credentials.toml 里各家 OCR 自己的 token（服务商 -> token）：临时换一家（`translate --ocr`）时用。
+    /// 环境变量 `RETAINPDF_OCR_TOKEN` 只算当前这家的，不在这里。
+    #[serde(skip_serializing)]
+    pub ocr_tokens: BTreeMap<String, String>,
     pub assistant: ModelConnection,
     pub assistant_max_tool_rounds: Option<u64>,
     /// None:用调用方的默认位置(桌面版的数据目录)。
@@ -197,6 +201,13 @@ impl Settings {
             bail!("ocr.provider 不认识:{ocr_provider}");
         };
         let ocr_token = r.pick("ocr.token", &format!("ocr.{}", ocr_entry.token_key))?;
+        let ocr_tokens = crate::providers::ocr_providers()
+            .iter()
+            .filter_map(|entry| {
+                let token = lookup(r.credentials, &format!("ocr.{}", entry.token_key)).and_then(as_text)?;
+                Some((entry.id.clone(), token))
+            })
+            .collect();
 
         // AI 助手:没单独配服务商就和翻译一样。
         let assistant_provider = match r.pick("assistant.provider", "assistant.provider")? {
@@ -222,6 +233,7 @@ impl Settings {
             reviewer,
             ocr_provider,
             ocr_token,
+            ocr_tokens,
             assistant,
             assistant_max_tool_rounds,
             data_dir,

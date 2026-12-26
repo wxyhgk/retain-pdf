@@ -15,7 +15,7 @@ use crate::views::{
     summarize_list_invocation, DocumentJobListView, JobFailureBriefView, JobListItemView,
     JobListView, ListDocumentJobsQuery, ListJobsQuery,
 };
-use retainpdf_core::models::domain::{JobFailureInfo, JobSnapshot, UploadRecord};
+use retainpdf_core::models::domain::{JobFailureInfo, JobSnapshot, UploadRecord, WorkflowKind};
 use retainpdf_files::{display_title, job_upload_id, source_file_name};
 
 pub fn build_job_list_view(
@@ -97,6 +97,8 @@ fn build_job_list_items(
         .map(|job| job.job_id.as_str())
         .collect();
     let mut holds = crate::lifecycle::creation::job_holds(db, &queued);
+    let ocr_jobs: Vec<&str> = jobs.iter().filter(|job| job.workflow == WorkflowKind::Ocr).map(|job| job.job_id.as_str()).collect();
+    let mut parents = db.parent_jobs(&ocr_jobs).unwrap_or_default();
     jobs.iter()
         .map(|job| {
             let upload = job_upload_id(job).and_then(|id| uploads.get(id));
@@ -112,6 +114,7 @@ fn build_job_list_items(
                 live_stages.get(&job.job_id),
             );
             item.hold = holds.remove(&job.job_id);
+            item.parent_job_id = parents.remove(&job.job_id);
             item
         })
         .collect()
@@ -178,8 +181,9 @@ fn build_job_list_item_view(
         //
         // 这里给的是精简版（不含 traceback，列表 2 秒轮询一次）。
         failure: build_list_failure_brief(job),
-        // 列表一次查完再填（`build_job_list_items`）。
+        // 这两项列表一次查完再填（`build_job_list_items`）。
         hold: None,
+        parent_job_id: None,
         study: job.study_options().is_some(),
         source_artifact_job_id: job.source_job_id().map(str::to_string),
     }
