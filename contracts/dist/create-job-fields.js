@@ -47,6 +47,7 @@ export const CREATE_JOB_SECTION_FIELDS = {
         "inner_bbox_shrink_x",
         "inner_bbox_shrink_y",
         "pdf_compress_dpi",
+        "phone",
         "render_mode",
         "source_cleanup_strategy",
         "study",

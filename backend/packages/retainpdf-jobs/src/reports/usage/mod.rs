@@ -404,6 +404,7 @@ pub fn stage_label(stage: &str) -> (&'static str, &'static str) {
         "assistant_terminal" => ("助手终端", "assistant"),
         stage if stage.starts_with("assistant") => ("助手其它", "assistant"),
         "failure_diagnosis" => ("失败诊断", "other"),
+        "phone_layout" => ("手机版", "other"),
         _ => ("其它", "other"),
     }
 }

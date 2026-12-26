@@ -24,7 +24,7 @@ use retainpdf_data::db::{NewRunWrite, PipelineDispatchRecord};
 use retainpdf_api_base::error::AppError;
 use retainpdf_data::job_events::{
     cas_persist_job_as_new_run_with_resources, persist_derived_job_as_new_run_with_resources,
-    persist_job_as_new_run_with_resources,
+    persist_job_as_new_run_with_resources, persist_phone_layout_as_new_run_with_resources,
 };
 use retainpdf_core::models::domain::{JobSnapshot, JobStatusKind, WorkflowKind};
 use retainpdf_core::storage_paths::plan_previous_output_pdf_move;
@@ -73,10 +73,11 @@ impl<'a> NewJob<'a> {
         }
     }
 
-    /// 书库建的手机版（`render.phone`）。不标的话请求里带着 `render.phone` 一律 400，见 [`super::phone_layout`]。
-    pub(crate) fn phone_layout(mut self) -> Self {
+    /// 书库从这本书建的手机版（`render.phone`）。不标的话请求里带着 `render.phone` 一律 400，见 [`super::phone_layout`]。
+    /// 同一本书同时只许做一个，已经有了就 409 `phone_layout_running`。
+    pub(crate) fn phone_layout_of(mut self, document_id: &'a str) -> Self {
         self.phone_layout = true;
-        self
+        self.for_document(document_id)
     }
 
     /// 属于哪个译文版本；不调就按任务自己判断（`VersionLink::Auto`）。
@@ -191,6 +192,13 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
         deps.launcher.platform.is_some(),
         retainpdf_providers::subscription_relay_url_from_env().as_deref(),
     )?;
+    // 书的手机版同时只许做一个，规矩和上面的派生任务一样：先看一眼，落库时再挡一次。
+    let phone_layout_of = document_id.filter(|_| phone_layout);
+    if let Some(document_id) = phone_layout_of {
+        if let Some(active_job_id) = deps.launcher.db.active_phone_layout(document_id)? {
+            return Err(phone_layout_running(document_id, &active_job_id));
+        }
+    }
     let ocr_only = matches!(input.workflow, WorkflowKind::Ocr);
     // 手机版的连接上面已经查过是齐的，不补开发默认值：补上的 key 用户没同意花。
     if !ocr_only && ocr_recovery.is_none() && input.render.phone.is_none() {
@@ -224,7 +232,7 @@ pub fn submit_job(deps: &JobSubmitDeps<'_>, new: NewJob<'_>) -> Result<JobSnapsh
             &deps.launcher,
             job,
             derived_from,
-            Persist::New { derived_run_of },
+            Persist::New { derived_run_of, phone_layout_of },
             version,
         )?,
         Some(recovery) => persist_ocr_recovery(&deps.launcher, job, recovery)?,
@@ -314,9 +322,18 @@ fn derived_job_active(source_job_id: &str, active_job_id: &str) -> AppError {
     )
 }
 
-/// 落库方式：新任务（可能是从某个源任务派生的），或原地重跑已有任务（带读到时的状态和代次）。
+/// 409 `phone_layout_running`，`error.details.active_job_id` 是在做的那个。
+fn phone_layout_running(document_id: &str, active_job_id: &str) -> AppError {
+    AppError::conflict_because_with(
+        super::phone_layout::PHONE_LAYOUT_RUNNING,
+        format!("a phone layout of document {document_id} is already being made (job {active_job_id}); wait for it to finish or cancel it first"),
+        serde_json::json!({ "active_job_id": active_job_id }),
+    )
+}
+
+/// 落库方式：新任务（可能是从某个源任务派生的，或是某本书的手机版），或原地重跑已有任务（带读到时的状态和代次）。
 enum Persist<'a> {
-    New { derived_run_of: Option<&'a str> },
+    New { derived_run_of: Option<&'a str>, phone_layout_of: Option<&'a str> },
     InPlace(&'a RunFence),
 }
 
@@ -394,11 +411,18 @@ fn persist_and_launch(
     // 落库同时把运行代次加一：此后上一次运行遗留的 driver（取消后还在收尾的、成功后还在善后的）
     // 写不进这一次运行的行，也占不住这一次的发射。
     let persisted = match persist {
-        Persist::New { derived_run_of: None } => {
+        Persist::New { phone_layout_of: Some(document_id), .. } => {
+            match persist_phone_layout_as_new_run_with_resources(deps.db, deps.data_root, deps.output_root, &job, document_id) {
+                Ok(Ok(persisted)) => Ok(persisted),
+                Ok(Err(active_job_id)) => Err(phone_layout_running(document_id, &active_job_id)),
+                Err(error) => Err(error.into()),
+            }
+        }
+        Persist::New { derived_run_of: None, .. } => {
             persist_job_as_new_run_with_resources(deps.db, deps.data_root, deps.output_root, &job)
                 .map_err(AppError::from)
         }
-        Persist::New { derived_run_of: Some(source_job_id) } => {
+        Persist::New { derived_run_of: Some(source_job_id), .. } => {
             match persist_derived_job_as_new_run_with_resources(
                 deps.db,
                 deps.data_root,

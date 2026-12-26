@@ -244,6 +244,25 @@ def test_a_spec_becomes_a_phone_pdf(spec, model) -> None:
 
 
 @pytest.mark.needs_typst
+def test_only_left_out_content_is_reported_not_margins_and_running_heads(spec, model) -> None:
+    """论文页边的 arXiv 编号、页眉手机版本来就不放；作者归一化以后也叫 metadata，漏了照样要说。"""
+    path = spec.source_job / "ocr/document.v1.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    for order, (sub_type, raw_label, text) in enumerate([("metadata", "aside_text", "arXiv:2612.01234v1 [cs.CV]"),
+                                                         ("header", "header", "Journal of Little Boats"),
+                                                         ("metadata", "text", "Ada Paperfolder")], 1):
+        document["pages"][0]["blocks"].append({"block_id": f"x{order}", "order": order, "reading_order": order, "bbox": [60, 200, 540, 220],
+                                               "text": text, "type": "text", "sub_type": sub_type, "provenance": {"raw_label": raw_label}})
+    path.write_text(json.dumps(document), encoding="utf-8")
+    only_the_body = """#set text(font: "Source Han Serif SC")
+#for name in ("page-011.json", "page-012.json") { let b = json("pages/" + name).blocks.first(); [#b.at("translation", default: b.source) \\ ] }"""
+    # 模型说完以后会收到一次清单，它说都是有意的
+    done = _run(spec, model([("write_file", {"path": "main.typ", "content": only_the_body})], "排好了。", "有意不放的。").url)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert [(item["page"], item["block_id"]) for item in _report(spec)["missing"]] == [(11, "p011-b003")]
+
+
+@pytest.mark.needs_typst
 def test_the_last_good_draft_is_delivered_at_the_limit(spec, model) -> None:
     fake = model(DRAFT, [("write_file", {"path": "main.typ", "content": "#let"}), ("render", {"path": "main.typ"})])
     done = _run(spec, fake.url, requests=3)  # 试看图一次，排版两次

@@ -506,6 +506,8 @@ pub enum ActionBlockReason {
     /// 这个任务已经续跑 / 重试出一个新任务，那个新任务还在排队或在跑：等它结束或先取消它。
     /// 409 的 `error.details.active_job_id` 是那个任务的编号（2026-11-24 起）。
     DerivedJobActive,
+    /// 手机版（`render.phone`）不能重试、续跑、原地重排，要再做就从书里重新建一个（2026-12-26 起）。
+    PhoneLayoutUnsupported,
 }
 
 impl ActionBlockReason {
@@ -523,6 +525,7 @@ impl ActionBlockReason {
             Self::NoOcrDispatch => "no_ocr_dispatch",
             Self::OcrDispatchUnsupported => "ocr_dispatch_unsupported",
             Self::DerivedJobActive => "derived_job_active",
+            Self::PhoneLayoutUnsupported => "phone_layout_unsupported",
         }
     }
 
@@ -811,6 +814,10 @@ pub struct JobListItemView {
     /// 完成提示据此跳过。不是的话整个键不出现。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub study: bool,
+    /// 手机版任务（请求里有 `render.phone`，2026-12-26）：成品不是译文，完成提示别说「翻译好了」，也不算这本书最近一次翻译。
+    /// 不是的话整个键不出现。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phone_layout: bool,
     /// 这是哪个任务的 OCR 子任务（`{父任务}-ocr`，2026-12-26）：失败、完成都由父任务说，完成提示据此跳过它。
     /// 单独的 OCR 任务、父任务不在了的，整个键不出现。
     #[serde(default, skip_serializing_if = "Option::is_none")]

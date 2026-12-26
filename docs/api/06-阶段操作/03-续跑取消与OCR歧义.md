@@ -40,7 +40,8 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
   `settling: true` 是上一次的单还没结完，`already_charged` 先按 0 算；取这个地址会催后台马上结，隔一两秒再取就准了。
 
 - 不能续跑时 `can_resume=false`，`reason` 是给人看的说明，`reason_code` 是机器可读版本（能续跑时 `null`）：
-  `job_active`、`model_executor_unsupported`、`ambiguous_translation_request`、`request_journal_corrupt`、`artifacts_missing`。
+  `job_active`、`model_executor_unsupported`、`ambiguous_translation_request`、`request_journal_corrupt`、`artifacts_missing`、
+  `phone_layout_unsupported`。
 
 ### 执行续跑
 
@@ -85,6 +86,7 @@ POST /api/v1/jobs/{job_id}/actions/resolve-ocr-ambiguity
   `request_journal_corrupt`）。通用续跑一律挡住（走「RetainPDF 订阅」的翻译请求除外，2026-12-25 起直接能续：重发不多扣用户的页额度），要走下面的 [OCR 歧义处理](#ocr-请求结果不确定)，或用
   [retry-stage](02-retry-stage.md) 显式接受重复风险。
 - 绑定了 Rust 模型执行器：`model_executor_unsupported`。
+- [手机版](../13-书库/01-书与文档.md#手机版)任务：`phone_layout_unsupported`（2026-12-26 起），要从书里重新做一次。
 - 原地重渲染时读到之后任务又跑过一次：`stale_resolution`；出新任务时源任务的术语表已删 / 停用：`glossary_missing` / `glossary_disabled`。
 - 出新任务时这个任务已经续跑 / 重试出一个还在排队或在跑的新任务：`derived_job_active`（2026-11-24），`error.details.active_job_id`
   是那个任务，等它结束或先取消。落库的同一个事务里再查一次，两个请求同时来也只建一个。
