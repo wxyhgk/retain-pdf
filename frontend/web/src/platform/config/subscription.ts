@@ -9,6 +9,13 @@ import { isLanSharedPage, runtimeConfig } from "./runtime.js";
 export const SUBSCRIPTION_PROVIDER_ID = "retainpdf_subscription";
 export const SUBSCRIPTION_LABEL = "RetainPDF 订阅";
 
+/** 邀请码在 QQ 群里找群主要（2026-12-26 用户定）。二维码是按 link 重新画的（README 里那张是手机截图）；换了群，三样一起换。 */
+export const QQ_GROUP = {
+  number: "1101779791",
+  link: "https://qm.qq.com/q/JpbIUzma4u?from=tim",
+  qr: "src/assets/qq-group-qr.svg",
+};
+
 export function subscriptionSelectedIn(config: unknown): boolean {
   return Boolean(config && typeof config === "object" && (config as { useSubscription?: unknown }).useSubscription === true);
 }
