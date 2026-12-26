@@ -99,7 +99,7 @@ GET    /api/v1/documents/:document_id/files/pages/:page  signed  library  by age
 GET    /api/v1/documents/:document_id/highlights  signed  library  by web
 POST   /api/v1/documents/:document_id/highlights  signed  library  by web
 DELETE /api/v1/documents/:document_id/highlights/:highlight_id  signed  library  by web
-PATCH  /api/v1/documents/:document_id/highlights/:highlight_id  signed  library  by none
+PATCH  /api/v1/documents/:document_id/highlights/:highlight_id  signed  library  by web
 GET    /api/v1/documents/:document_id/ink  signed  library  by none
 POST   /api/v1/documents/:document_id/ink/changes  signed  library  by none
 GET    /api/v1/documents/:document_id/jobs  signed  library  by web
