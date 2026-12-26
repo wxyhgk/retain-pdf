@@ -55,6 +55,18 @@ pub(crate) enum AgentLimits {
 }
 
 impl AgentLimits {
+    /// AI 交翻译时用的 `~/.retainpdf` 设置（翻译服务商、密钥、OCR，2026-12-26）：每次现读，改了不用重启；读不了当没配。
+    /// 测试（`Fixed`）不读用户的真配置。
+    pub(crate) fn settings(&self) -> Option<retainpdf_config::Settings> {
+        match self {
+            Self::Fixed { .. } => None,
+            Self::ConfigHome => retainpdf_config::ConfigHome::locate()
+                .and_then(|home| home.settings())
+                .map_err(|error| tracing::warn!("could not read ~/.retainpdf for an agent translation: {error:#}"))
+                .ok(),
+        }
+    }
+
     /// 这一次提交用的额度（日期是后端本地日期）。配置读不了就用默认值。
     pub(crate) fn quota(&self) -> crate::services::jobs::AgentQuota {
         let (daily_pages, job_max_pages) = match self {

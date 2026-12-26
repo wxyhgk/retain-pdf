@@ -96,7 +96,7 @@ async fn tools_are_public_and_a_dead_control_session_is_refused() {
     let root = data(&state, "/api/v1/ai/control/list", &token, json!({})).await;
     // 没有书的会话：没有 /book
     let paths: Vec<&str> = root["value"].as_array().unwrap().iter().map(|entry| entry["path"].as_str().unwrap()).collect();
-    assert_eq!(paths, ["/library", "/memories", "/settings"]);
+    assert_eq!(paths, ["/jobs", "/library", "/memories", "/settings"]);
     let confirm = data(&state, "/api/v1/ai/control/read", &token, json!({"path": "/settings/confirm-edits"})).await;
     assert_eq!(confirm["value"], json!({"confirm_agent_edits": true}));
     let write = data(&state, "/api/v1/ai/control/write", &token, json!({"path": "/settings/confirm-edits", "value": false})).await;
@@ -224,7 +224,7 @@ async fn a_terminal_agent_uses_the_tree_with_the_agent_key_and_a_document_id() {
 
     let root = send("POST", "/api/v1/ai/control/list", Some(json!({}))).await;
     let paths: Vec<&str> = root["value"].as_array().unwrap().iter().map(|entry| entry["path"].as_str().unwrap()).collect();
-    assert_eq!(paths, ["/book", "/library", "/memories", "/settings"]);
+    assert_eq!(paths, ["/book", "/jobs", "/library", "/memories", "/settings"]);
 
     let books = send("POST", "/api/v1/ai/control/invoke", Some(json!({"id": "list_books", "args": {}}))).await;
     assert_eq!(books["value"]["books"][0]["document_id"], document_id.as_str(), "{books}");

@@ -101,7 +101,7 @@ retainpdf agent key path|rotate     AI 专用密钥在哪（不打印钥匙）�
 2026-11-30 起（方案 [命令行和接口给 AI 用](../../ops/planning/ai-data-access/20261130-命令行和接口给AI用.md) 第 1 步）。
 都经后端（`POST /uploads`、`POST /documents/{书}/translate`、`/jobs/{job_id}/…`），后端没开报「后端没开」。
 
-- **请求怎么拼**：`retainpdf-config` 的 `job_request::translate_request`，照 `~/.retainpdf/` 的生效配置（`upload_id` 留空时不带 `source`）：
+- **请求怎么拼**：`retainpdf-config` 的 `job_request::translate_request`（控制树的 `jobs.translate` 用同一份的翻译、识别两段），照 `~/.retainpdf/` 的生效配置（`upload_id` 留空时不带 `source`）：
   - 翻译：服务商的模型、地址、协议、思考深度、并发、批大小，API Key 内联（后端收下导入凭据库）；
   - OCR：服务商，token 内联，GLM-OCR 放 `ocr.options.credential`；
   - `--pages` 同时写 `ocr.page_ranges`（`1-5,8`）和 `translation.page_ranges`（`[1,2,3,4,5,8]`）。
@@ -195,7 +195,8 @@ stdio、每行一条 JSON-RPC 2.0 消息，不开端口；协议版本 2025-06-1
 - **用户自己在终端里配的**（2026-12-03 起；以前只有 `revise_translation`、`view_page` 两个工具）：没有控制会话，列 `?session=none` 那套。
   `list_books` 找书拿 `document_id`，`read_pages`、`search_book`、`view_page` 带 `document_id` 读一本书，整本书的问题先
   `control_read /book/overview`（带 `document_id`）；书库（书的详情、跨书找字、标签、改书名和阅读状态、笔记）、改译文都在
-  `control_list /` 里。改东西的动作不经 RetainPDF 问用户，靠 agent 自己调工具前问。说明里书文件夹那句只在 `<数据目录>/books/` 有时带。
+  `control_list /` 里。交翻译（只翻指到的页）、看进度、取消、接着跑也在里面（2026-12-26，`jobs.translate` 等，见
+  [任务](../../api/16-AI/03-AI控制树.md#任务指哪翻哪)）。改东西的动作不经 RetainPDF 问用户，靠 agent 自己调工具前问。说明里书文件夹那句只在 `<数据目录>/books/` 有时带。
 - **阅读页提问时**：ACP 桥在 `env` 里给了控制会话令牌（`RETAINPDF_CONTROL_SESSION`），列的是阅读页那套，书由桥定，带令牌调。
 
 - **密钥**：AI 专用密钥——环境变量 `RETAINPDF_AGENT_KEY`（阅读页提问时桥传的）优先，没有就读 `<数据目录>/auth/agent-key`（后端自己发的，2026-12-01）；

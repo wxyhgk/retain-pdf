@@ -20,6 +20,7 @@ pub use artifacts::{
 };
 pub use failure::{JobAiDiagnostic, JobFailureInfo, JobFailureUpstream, JobRawDiagnostic};
 pub use process::{stored_output_tail, ProcessResult, STORED_OUTPUT_TAIL_BYTES};
+pub use questions::TranslationConnection;
 pub use record::{JobRecord, JobRuntimeState, JobSnapshot};
 pub use runtime::{JobRuntimeInfo, JobStageTiming};
 pub use stage::{

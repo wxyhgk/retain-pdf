@@ -1,6 +1,6 @@
 //! 按本机配置拼「建翻译任务」的请求（`POST /api/v1/jobs`，契约 `create-job.v1`）。
 //!
-//! 命令行 `retainpdf translate` 用它（2026-11-30）；以后后端替 AI 交任务（控制树的 `translate`）也从这里拼，
+//! 命令行 `retainpdf translate` 用它（2026-11-30）；后端替 AI 交任务（控制树的 `jobs.translate`，2026-12-26）也从这里拼，
 //! 两边一样。网页、桌面版的拼法在前端 `features/ingest/domain/workflow/payload.ts`，这里只拼命令行能定的那几项，
 //! 别的交给后端的默认值。密钥照建任务的兼容写法内联（`translation.api_key`、OCR 的 token），后端收下导入凭据库、落库前清掉。
 
@@ -72,19 +72,22 @@ pub fn format_pages(pages: &[u32]) -> String {
 
 /// 拼请求。缺翻译密钥、要 token 的 OCR 缺 token 时报错，说清怎么配。
 pub fn translate_request(settings: &Settings, options: &TranslateOptions) -> Result<Value> {
-    let translation = &settings.translation;
-    let Some(api_key) = translation.api_key.as_deref().map(str::trim).filter(|key| !key.is_empty()) else {
-        bail!(
-            "还没配翻译服务商（{}）的 API Key：先跑 retainpdf setup，或 retainpdf config set providers.{}.api_key <密钥>",
-            translation.provider,
-            translation.provider
-        );
-    };
-    let model = options.model.as_deref().map(str::trim).filter(|model| !model.is_empty()).unwrap_or(&translation.model);
-    if model.is_empty() || translation.base_url.is_empty() {
-        bail!("翻译服务商 {} 没有模型或接口地址：retainpdf config show 看一下", translation.provider);
+    let translation = translation_section(settings, options)?;
+    let ocr = ocr_section(settings, options)?;
+    let mut request = json!({
+        "workflow": if options.no_render { "translate" } else { "book" },
+        "ocr": Value::Object(ocr),
+        "translation": Value::Object(translation),
+    });
+    // 给书的入口（`POST /documents/{书}/translate`）时不带 source：原文由书自己的上传提供。
+    if !options.upload_id.trim().is_empty() {
+        request["source"] = json!({ "upload_id": options.upload_id });
     }
+    Ok(request)
+}
 
+/// 请求的 `ocr` 一段：配置里的 OCR 服务商和 token，加上只识别哪些页。
+pub fn ocr_section(settings: &Settings, options: &TranslateOptions) -> Result<Map<String, Value>> {
     let mut ocr = Map::new();
     let provider = options.ocr_provider.as_deref().map(str::trim).filter(|id| !id.is_empty()).unwrap_or(&settings.ocr_provider);
     ocr.insert("provider".into(), json!(provider));
@@ -115,6 +118,23 @@ pub fn translate_request(settings: &Settings, options: &TranslateOptions) -> Res
             ocr.insert("paddle_api_url".into(), json!("https://paddleocr.aistudio-app.com"));
         }
     }
+    Ok(ocr)
+}
+
+/// 请求的 `translation` 一段：配置里的翻译服务商（密钥内联），加上这次翻译的选项。
+pub fn translation_section(settings: &Settings, options: &TranslateOptions) -> Result<Map<String, Value>> {
+    let translation = &settings.translation;
+    let Some(api_key) = translation.api_key.as_deref().map(str::trim).filter(|key| !key.is_empty()) else {
+        bail!(
+            "还没配翻译服务商（{}）的 API Key：先跑 retainpdf setup，或 retainpdf config set providers.{}.api_key <密钥>",
+            translation.provider,
+            translation.provider
+        );
+    };
+    let model = options.model.as_deref().map(str::trim).filter(|model| !model.is_empty()).unwrap_or(&translation.model);
+    if model.is_empty() || translation.base_url.is_empty() {
+        bail!("翻译服务商 {} 没有模型或接口地址：retainpdf config show 看一下", translation.provider);
+    }
 
     let mut translation_input = Map::new();
     translation_input.insert("model".into(), json!(model));
@@ -128,29 +148,25 @@ pub fn translate_request(settings: &Settings, options: &TranslateOptions) -> Res
     if let Some(batch_size) = settings.translation_batch_size.filter(|size| *size > 0) {
         translation_input.insert("batch_size".into(), json!(batch_size));
     }
+    translation_options(&mut translation_input, options)?;
+    Ok(translation_input)
+}
+
+/// 这次翻译的选项（页、引擎、表格）写进 `translation` 一段；连接（模型、密钥）不管。
+pub fn translation_options(translation: &mut Map<String, Value>, options: &TranslateOptions) -> Result<()> {
     if !options.pages.is_empty() {
-        translation_input.insert("page_ranges".into(), json!(options.pages));
+        translation.insert("page_ranges".into(), json!(options.pages));
     }
     if let Some(engine) = options.engine.as_deref() {
         if !matches!(engine, "legacy" | "agent") {
             bail!("--engine 只能是 legacy 或 agent");
         }
-        translation_input.insert("engine".into(), json!(engine));
+        translation.insert("engine".into(), json!(engine));
     }
     if options.translate_tables {
-        translation_input.insert("tables".into(), json!("translate"));
+        translation.insert("tables".into(), json!("translate"));
     }
-
-    let mut request = json!({
-        "workflow": if options.no_render { "translate" } else { "book" },
-        "ocr": Value::Object(ocr),
-        "translation": Value::Object(translation_input),
-    });
-    // 给书的入口（`POST /documents/{书}/translate`）时不带 source：原文由书自己的上传提供。
-    if !options.upload_id.trim().is_empty() {
-        request["source"] = json!({ "upload_id": options.upload_id });
-    }
-    Ok(request)
+    Ok(())
 }
 
 #[cfg(test)]

@@ -14,11 +14,12 @@ use crate::auth::Principal;
 use crate::error::AppError;
 use crate::models::api::{ApiResponse, PatchAskSettingsInput, ReviseTranslationItemRequest, TranslationRevisionSource};
 use crate::routes::common::{
-    build_jobs_route_deps, build_library_route_deps, jobs_facade, ok_json, request_base_url, run_library_blocking, ApiJson, ApiQuery,
+    build_jobs_route_deps, build_library_route_deps, jobs_facade, ok_json, request_base_url, run_library_blocking, run_state_blocking, ApiJson,
+    ApiQuery,
 };
 use crate::services::library::{
-    control_bind_book, control_invoke_view, control_list_view, control_read_view, control_revise_rejected, control_revise_result,
-    control_tools_view, control_uses_book, control_write_view, document_reading, patch_ask_settings_view, ControlCaller, ControlInvoke,
+    control_bind_book, control_cancel_result, control_invoke_view, control_job_view, control_resume_result, control_translate, control_list_view, control_read_view, control_revise_rejected, control_revise_result,
+    control_tools_view, control_uses_book, control_write_view, document_reading, patch_ask_settings_view, ControlCaller, ControlInvoke, ControlJobCall,
     ControlInvokeInput, ControlPathInput, ControlResultView, ControlReviseRequest, ControlToolsQuery, ControlToolsView, ControlWriteInput,
 };
 use crate::services::providers::{ControlSession, PermissionAnswer, CONTROL_SESSION_HEADER};
@@ -116,6 +117,7 @@ pub async fn invoke_route(
     let outcome = run_library_blocking(&state, move |library| Ok(control_invoke_view(library, &call, &input))).await?;
     let request = match outcome {
         ControlInvoke::Done(view) => return Ok(ok_json(view)),
+        ControlInvoke::Job(call) => return Ok(ok_json(job_call(&state, &headers, caller, call).await?)),
         ControlInvoke::Confirm(request) => request,
     };
     let mut report = None;
@@ -174,4 +176,53 @@ async fn revise(state: &AppState, headers: &HeaderMap, request: &ControlReviseRe
         )
         .await?;
     serde_json::to_value(revision).map_err(|error| AppError::internal(format!("revision view: {error}")))
+}
+
+/// 等任务时隔多久看一次。
+const WAIT_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// 任务节点要任务运行时、要等的那几个动作（2026-12-26）。交翻译、接着跑一律按 AI 的页数额度，超了挂着等用户同意。
+async fn job_call(state: &AppState, headers: &HeaderMap, caller: ControlCaller, call: ControlJobCall) -> Result<ControlResultView, AppError> {
+    let headers = headers.clone();
+    match call {
+        ControlJobCall::Translate(request) => {
+            run_state_blocking(state, "agent translation", move |state| {
+                let deps = build_library_route_deps(state);
+                let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+                let jobs = build_jobs_route_deps(state).jobs.submitted_by_agent(state.agent_limits.quota());
+                let settings = state.agent_limits.settings();
+                Ok(control_translate(&deps.library, &jobs, &caller, settings.as_ref(), &request, &base_url))
+            })
+            .await
+        }
+        ControlJobCall::Resume { job_id } => {
+            run_state_blocking(state, "agent job resume", move |state| {
+                let deps = build_library_route_deps(state);
+                let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+                let jobs = build_jobs_route_deps(state).jobs.submitted_by_agent(state.agent_limits.quota());
+                let result = jobs.rerun_submission(&base_url, &job_id, &serde_json::Value::Null);
+                Ok(control_resume_result(&deps.library, &caller, &job_id, result))
+            })
+            .await
+        }
+        ControlJobCall::Cancel { job_id } => {
+            let deps = build_jobs_route_deps(state);
+            let base_url = request_base_url(&headers, deps.default_port, &deps.bind_host);
+            let result = jobs_facade(deps).cancel_submission(&base_url, &job_id).await;
+            run_library_blocking(state, move |library| Ok(control_cancel_result(library, &caller, &job_id, result))).await
+        }
+        ControlJobCall::Wait { job_id, seconds } => {
+            let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(seconds);
+            let title = format!("等任务 {job_id}");
+            loop {
+                let (id, title) = (job_id.clone(), title.clone());
+                let (view, settled) = run_library_blocking(state, move |library| Ok(control_job_view(library, &id, &title))).await?;
+                let now = tokio::time::Instant::now();
+                if settled || now >= deadline {
+                    return Ok(view);
+                }
+                tokio::time::sleep(WAIT_POLL.min(deadline - now)).await;
+            }
+        }
+    }
 }
