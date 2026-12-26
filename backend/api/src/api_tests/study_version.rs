@@ -249,3 +249,126 @@ async fn study_is_refused_outside_render_and_in_retry_overrides() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert!(body.to_string().contains("study-version"), "{body}");
 }
+
+// ---------------------------------------------------------------- 翻完自动生成（2026-12-26）
+
+/// 一份刚做完的译文，进 `version`。
+fn translated(state: &crate::AppState, document_id: &str, version: &str, job_id: &str, created_at: &str, pages: &[u32]) {
+    let texts: Vec<String> = pages.iter().map(|page| format!("{job_id} {page}")).collect();
+    seed_range_job(state, document_id, job_id, created_at, pages, &texts.iter().map(String::as_str).collect::<Vec<_>>());
+    finished_at(state, job_id, 60);
+    state.db.add_job_to_translation_version(version, job_id).unwrap();
+}
+
+fn finished_at(state: &crate::AppState, job_id: &str, seconds_ago: i64) {
+    let mut job = state.db.get_job(job_id).unwrap();
+    let at = chrono::Utc::now() - chrono::Duration::seconds(seconds_ago);
+    job.finished_at = Some(at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+    state.db.save_job(&job).unwrap();
+}
+
+/// 后台走一步，返回建了哪几个任务（`None` 是没什么要做的）。
+fn step(state: &crate::AppState) -> Option<crate::models::api::StudyVersionCreatedView> {
+    crate::app::study_auto::run_once(state, &mut Default::default()).unwrap()
+}
+
+fn sources(state: &crate::AppState, created: &crate::models::api::StudyVersionCreatedView) -> Vec<String> {
+    created.job_ids.iter().map(|id| state.db.get_job(id).unwrap().source_job_id().unwrap().to_string()).collect()
+}
+
+fn set_status(state: &crate::AppState, job_id: &str, status: JobStatusKind) {
+    let mut job = state.db.get_job(job_id).unwrap();
+    job.status = status;
+    job.sync_runtime_state();
+    state.db.save_job(&job).unwrap();
+}
+
+#[tokio::test]
+async fn a_finished_translation_gets_a_study_version_that_follows_it() {
+    let mut state = state_with_real_pipeline("study-auto");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
+    let first = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    translated(&state, &document_id, &first, "job-book", "2026-11-01T00:00:00Z", &[1, 2]);
+
+    // 书上还有任务在跑：等它
+    set_status(&state, "job-book", JobStatusKind::Running);
+    assert!(step(&state).is_none());
+    set_status(&state, "job-book", JobStatusKind::Succeeded);
+
+    let created = step(&state).expect("a study version");
+    assert_eq!((created.base_version_id.as_str(), sources(&state, &created)), (first.as_str(), vec!["job-book".to_string()]));
+    assert_eq!(state.db.get_job(&created.job_ids[0]).unwrap().study_options().unwrap().level, "cet6");
+    // 正在做、做完了，都不再来一次；用户在读什么也没变
+    assert!(step(&state).is_none());
+    finish(&state, &created.job_ids[0]);
+    assert!(step(&state).is_none());
+    assert_eq!(state.db.document_current_translation_version(&document_id).unwrap(), None);
+
+    // 只重翻第 2 页：原来那个学习版接到新的译文上，只补这一个任务，难度照旧
+    let second = state.db.create_translation_version(&document_id, Some(&first), "retranslate").unwrap();
+    translated(&state, &document_id, &second, "job-page-2", "2026-11-05T00:00:00Z", &[2]);
+    let followed = step(&state).expect("the study version follows");
+    assert_eq!((&followed.version_id, followed.base_version_id.as_str()), (&created.version_id, second.as_str()));
+    assert_eq!(sources(&state, &followed), ["job-page-2"]);
+    assert_eq!(state.db.get_translation_version(&created.version_id).unwrap().unwrap().base_version_id.as_deref(), Some(second.as_str()));
+
+    // 没做成也不来回试；译文后来又重排过才再做
+    set_status(&state, &followed.job_ids[0], JobStatusKind::Failed);
+    assert!(step(&state).is_none());
+    finished_at(&state, "job-page-2", -5);
+    assert_eq!(sources(&state, &step(&state).expect("made again")), ["job-page-2"]);
+}
+
+#[tokio::test]
+async fn an_automatic_study_version_uses_the_level_the_user_chose_last() {
+    let mut state = state_with_real_pipeline("study-auto-level");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1"]);
+    let version = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    translated(&state, &document_id, &version, "job-book", "2026-11-01T00:00:00Z", &[1]);
+    let app = build_app(state.clone());
+    let uri = format!("/api/v1/documents/{document_id}/study-version");
+    let made = ok(&app, "POST", &uri, json!({"study": {"level": "ielts", "terms": false}})).await;
+    finish(&state, made["job_ids"][0].as_str().unwrap());
+
+    // 整本换了个引擎重翻，和原来那份没有来源关系：另做一个学习版，难度照用户上次选的
+    let other = state.db.create_translation_version(&document_id, None, "retranslate").unwrap();
+    translated(&state, &document_id, &other, "job-again", "2026-11-05T00:00:00Z", &[1]);
+    let created = step(&state).expect("a study version");
+    assert_ne!(created.version_id, made["version_id"].as_str().unwrap());
+    let options = state.db.get_job(&created.job_ids[0]).unwrap().study_options().unwrap().clone();
+    assert_eq!((options.level.as_str(), options.general, options.terms), ("ielts", true, false));
+}
+
+#[tokio::test]
+async fn an_automatic_study_version_is_only_made_when_wanted() {
+    let mut state = state_with_real_pipeline("study-auto-wanted");
+    hold_job_drivers(&mut state);
+    let document_id = seed_document(&state, &["SRC 1"]);
+    let old = state.db.create_translation_version(&document_id, None, "translate").unwrap();
+    translated(&state, &document_id, &old, "job-book", "2026-11-01T00:00:00Z", &[1]);
+    // 很久以前做完的不补
+    finished_at(&state, "job-book", 8 * 24 * 3600);
+    assert!(step(&state).is_none());
+
+    // 用户选着旧的那份在读：新的先不做，换过去了再做
+    let new = state.db.create_translation_version(&document_id, None, "retranslate").unwrap();
+    translated(&state, &document_id, &new, "job-new", "2026-11-05T00:00:00Z", &[1]);
+    state.db.set_document_current_translation_version(&document_id, Some(&old)).unwrap();
+    assert!(step(&state).is_none());
+    state.db.set_document_current_translation_version(&document_id, Some(&new)).unwrap();
+    let created = step(&state).expect("made once the user reads it");
+    finish(&state, &created.job_ids[0]);
+
+    // 用户把学习版隐藏了：以后重排、重翻都不再做
+    state.db.set_translation_version_hidden(&created.version_id, true).unwrap();
+    finished_at(&state, "job-new", -5);
+    assert!(step(&state).is_none());
+    state.db.set_translation_version_hidden(&created.version_id, false).unwrap();
+    assert!(step(&state).is_some());
+
+    // 有别的任务在排队（刚建的这个就是）：不抢
+    finished_at(&state, "job-new", -10);
+    assert!(step(&state).is_none());
+}

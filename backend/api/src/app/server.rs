@@ -50,6 +50,9 @@ async fn serve_with_shutdown(
     let _driverless_sweep_handle = start_driverless_sweeper(&state);
     // 阅读页 HTML 页的旧书补排：清单接口登记，这里一次补一本（原地重新渲染，不花钱）。单测不开，直接调 run_once。
     let _reader_layout_backfill_handle = super::reader_layout_backfill::spawn(state.clone());
+    // 翻完以后自动生成学习版（不花钱）；单测不开，直接调 run_once。
+    let _study_auto_handle =
+        (!cfg!(test) && retainpdf_core::config::env_vars::env_bool("RUST_API_AUTO_STUDY_VERSION", true)).then(|| super::study_auto::spawn(state.clone()));
 
     // Retention/cleanup is operational maintenance, not startup correctness
     // (unlike `reconcile_owned_runtime` inside `build_state`), so it only runs here - once when the real

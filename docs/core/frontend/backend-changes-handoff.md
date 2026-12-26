@@ -12,6 +12,15 @@
 
 ---
 
+
+## 翻完自动生成学习版（2026-12-26，feat/study-auto）
+
+译文做完后后端自己生成学习版，不用前端发请求，接口没有变。见 [翻完自动生成](../../ops/planning/study-version/20261226-翻完自动生成.md)。
+要看的两处（可做可不做）：
+
+- 任务列表、完成提示：每翻完一次会多一个 `workflow = render`、请求里有 `render.study` 的任务，不该为它弹「做好了」。
+- 重翻几页后，学习版的 `version_id` 不变、`base_version_id` 换成新的译文版本。
+
 ## 译文版本失败过、后来重做好了，状态是成功（fix/version-status-after-retry）
 
 2026-12-26，字段没变，**前端不用改**。`GET /documents/:document_id/translation-versions` 每个版本的 `status`：以前只要有一个任务失败过就一直是

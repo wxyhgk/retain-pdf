@@ -43,7 +43,7 @@ pub use study_words::{
 };
 /// 学习版的词的记录就是接口收、返回的形状。
 pub use retainpdf_data::db::{StudyWordClick, StudyWordSighting, StudyWordsRecorded};
-pub use study::{create_study_version, CreateStudyVersionInput, StudyVersionCreatedView};
+pub use study::{create_study_version, follow_with_study_version, CreateStudyVersionInput, StudyFollowUp, StudyVersionCreatedView};
 pub use api::{
     add_collection_documents_view, apply_document_metadata_suggestion_view, create_collection_view,
     create_document_metadata_suggestion_view, delete_collection_view, delete_document_view,
