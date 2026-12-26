@@ -20,6 +20,7 @@ name: Desktop Frontend Sync
       - "frontend/packages/ui/**"
       - "frontend/packages/whiteboard/**"
       - "frontend/packages/ask/**"
+      - "frontend/packages/notes/**"
   push:
     branches:
       - main
@@ -42,6 +43,7 @@ name: Desktop Frontend Sync
       - "frontend/packages/ui/**"
       - "frontend/packages/whiteboard/**"
       - "frontend/packages/ask/**"
+      - "frontend/packages/notes/**"
   workflow_dispatch: {}
 
 permissions:

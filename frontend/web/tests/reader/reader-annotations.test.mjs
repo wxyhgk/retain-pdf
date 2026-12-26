@@ -64,6 +64,7 @@ test("笔记面板自己定宽度，不占半个屏幕；Markdown 照旧用分�
 
 async function withPanel(run, { highlights = mockReaderHighlights, notes = mockReaderNotes, documentId, stored = {} }) {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
+  // 没给 addEventListener：笔记编辑器在这里装不起来，写字走的是普通输入框那条退路（编辑器真装上的在 tests/notes/）。
   const keys = ["window", "document", "navigator", "localStorage", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "KeyboardEvent", "FocusEvent"];
   const previous = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });

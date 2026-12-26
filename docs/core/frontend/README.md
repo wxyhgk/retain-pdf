@@ -33,6 +33,7 @@
 - `frontend/packages/icons/`（自己的图标，照 logo 的画法；约定见包里的 README）
 - `frontend/packages/quiz/`（题库和复习的规则：出题、校验、排期、认习题；文件分工见包里的 README）
 - `frontend/packages/ui/`
+- `frontend/packages/notes/`（写笔记、看笔记：边打边排版的 Markdown 编辑器，核心搬自 RetainNote；说明见包里的 README）
 - `frontend/packages/whiteboard/`（白板）
 
 桌面端同步：

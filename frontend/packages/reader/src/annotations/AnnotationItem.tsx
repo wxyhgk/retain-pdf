@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState, type ReactElement } from "react";
 import { AskIcon, CopyIcon, DeleteIcon, EditIcon, ImportantIcon, ImportantOnIcon, ITEM_ICON, SMALL_ICON } from "@retainpdf/icons";
 import { Button } from "@retainpdf/ui";
 
-import { NoteBody } from "../ask/notes/NoteCard.js";
+import { NOTE_CLICKABLE, NoteBody } from "../ask/notes/note-text.js";
 import { copyText } from "./copy-text.js";
 import { annotatedAt, annotationText, type ReaderAnnotation } from "../shared/content/reader-annotations.js";
 import type { ReaderAnnotationsState } from "./annotations-state.js";
@@ -60,6 +60,7 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, numbe
   const writable = canWrite && notesReady && !entry.favorite;
   // 没存成的那条一直开着，字和原因都在。
   const writing = editing || Boolean(saver.failures[entry.key]);
+  const clicked = useRef<{ x: number; y: number } | null>(null);
   const edit = () => { if (writable) setEditing(entry.key); };
   const source = entry.note?.source && bridge.current.backToConversation ? entry.note : null;
   return (
@@ -71,13 +72,14 @@ export const AnnotationItem = memo(function AnnotationItem({ entry, where, numbe
         </Button>
       ) : null}
       {writing ? (
-        <AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={editing} onDone={(key) => setEditing((current) => (current === key ? null : current))} />
+        <AnnotationEditor key={saver.merges[entry.key] ?? 0} entry={entry} saver={saver} focused={editing} at={clicked.current} onDone={(key) => { clicked.current = null; setEditing((current) => (current === key ? null : current)); }} />
       ) : entry.body ? (
         <div
           className="reader-annotation-body"
           onClick={(event) => {
             // 点链接、点出处角标、拖选字都不算要改。
-            if ((event.target as Element).closest("a, sup.reader-note-cite") || !globalThis.getSelection?.()?.isCollapsed) return;
+            if ((event.target as Element).closest(NOTE_CLICKABLE) || !globalThis.getSelection?.()?.isCollapsed) return;
+            clicked.current = { x: event.clientX, y: event.clientY };
             edit();
           }}
         >

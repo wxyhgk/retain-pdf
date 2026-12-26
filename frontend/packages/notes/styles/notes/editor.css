@@ -1,0 +1,266 @@
+/* 写笔记时才有的：输入框和编辑器的交接、占位、整块选中、公式的源码。没有工具条，没有边框（边框是宿主的事）。
+ *
+ * @owns note-editor, note-placeholder, note-block, note-has-blocks, note-math, note-source-popup, note-latex, note-inline-math, note-display-math
+ * @uses milkdown, ProseMirror, ui-textarea, katex
+ */
+.note-editor {
+  position: relative;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.note-editor .milkdown { position: relative; }
+
+.note-editor-text {
+  min-height: 1.6em;
+  outline: none;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  caret-color: var(--ink);
+}
+
+/* 编辑器下好之前的输入框：和编辑器一样的字、没有框，换上时字不动。 */
+.note-editor .note-editor-plain.ui-textarea {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+/* 触屏上小于 16px 的输入框，iOS 会自动放大页面。 */
+@media (hover: none) {
+  .note-editor .note-editor-plain.ui-textarea,
+  .note-editor .note-editor-text { font-size: var(--ui-text-lg, 16px); }
+}
+
+.note-placeholder::before {
+  float: left;
+  height: 0;
+  color: var(--muted);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.note-editor-text .note-block-selected { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.note-editor-text.note-has-blocks { caret-color: transparent; }
+.note-editor-text.note-has-blocks ::selection { background: transparent; }
+.note-editor-text li[data-item-type="task"]::before { cursor: var(--cursor-pointer, pointer); }
+
+.note-editor-text .selectedCell { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+
+.note-editor-text .ProseMirror-gapcursor::after {
+  position: absolute;
+  display: block;
+  width: 16px;
+  border-top: 1px solid var(--ink);
+  content: "";
+}
+
+/* —— 行内公式：写着的时候原处画出来，源码在它正下方一小条 —— */
+.note-editor-text .note-inline-math { cursor: text; }
+.note-editor-text .note-inline-math:hover { background: var(--note-wash); }
+
+.note-inline-math-placeholder {
+  color: var(--muted);
+  font-size: 88%;
+}
+
+.note-math-capsule {
+  display: inline-block;
+  border-radius: var(--note-corner);
+  background: var(--note-wash);
+  line-height: 1;
+  vertical-align: baseline;
+  cursor: text;
+  user-select: none;
+}
+
+.note-math-capsule .katex { font-size: 106%; }
+
+.note-math-capsule-box {
+  display: inline-block;
+  width: 1.2em;
+  height: 0.8em;
+}
+
+.note-math-bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  min-width: 96px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--note-line);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: var(--ui-text-sm, 12px);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: start;
+  white-space: pre-wrap;
+}
+
+.note-math-bar.is-error { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.note-math-bar-source { min-width: 0; }
+.note-math-delim { color: var(--muted); }
+.note-math-cmd { font-weight: 600; }
+
+.note-math-bar-hint {
+  display: none;
+  color: var(--muted);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  pointer-events: none;
+}
+
+.note-math-bar.is-empty .note-math-bar-hint { display: inline; }
+
+.note-math-bar-error {
+  display: none;
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: var(--ui-text-xs, 11px);
+}
+
+/* 停下来再说哪里不对，边打边报太吵。 */
+.note-math-bar.is-error .note-math-bar-error:not(:empty) {
+  display: block;
+  animation: note-math-late 0s 1s both;
+}
+
+@keyframes note-math-late {
+  from { height: 0; overflow: hidden; }
+}
+
+/* 光标在公式的哪儿：一条细线，正写着的那一格垫一层淡灰，空格子是虚线框。 */
+.note-math-caret {
+  display: inline-block;
+  width: 0;
+  height: 1.1em;
+  margin-right: -1px;
+  border-left: 1px solid currentColor;
+  vertical-align: -0.2em;
+  animation: note-math-blink 1.06s steps(1) infinite;
+}
+
+@keyframes note-math-blink {
+  50% { border-left-color: transparent; }
+}
+
+.note-math-here { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.note-math-slot {
+  display: inline-block;
+  min-width: 0.8em;
+  outline: 1px dashed color-mix(in srgb, currentColor 50%, transparent);
+  outline-offset: -1px;
+}
+
+/* —— 行间公式：点一下，源码就长在它下面，不是浮窗 —— */
+.note-editor-text .note-display-math-formula {
+  border-radius: var(--ui-radius-sm, 6px);
+  cursor: pointer;
+}
+
+.note-editor-text .note-display-math:is(:hover, .is-selected, .is-open) .note-display-math-formula { background: var(--note-wash); }
+.note-display-math-formula.is-stale { opacity: 0.45; }
+
+.note-display-math-formula.is-empty {
+  color: var(--muted);
+  font-size: 92%;
+}
+
+.note-source-popup { margin-top: 4px; }
+
+.note-source-popup-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--note-line);
+  border-radius: var(--ui-radius-sm, 6px);
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: var(--ui-text-sm, 12px);
+  line-height: 1.5;
+  outline: none;
+  resize: none;
+}
+
+.note-source-popup-input:focus {
+  border-color: var(--note-quiet);
+  box-shadow: none;
+}
+
+.note-source-popup-error {
+  color: var(--danger);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: var(--ui-text-xs, 11px);
+  text-align: start;
+}
+
+.note-source-popup-error.is-late { animation: note-math-late 0s 1s both; }
+
+/* 命令补全：打了 `\` 加字母才出，挂在页面最上面，跟着光标。 */
+.note-latex {
+  position: fixed;
+  z-index: calc(var(--z-hud, 36) + 20);
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: 320px;
+  max-height: 224px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: var(--ui-radius-md, 10px);
+  background: var(--paper);
+  box-shadow: var(--ui-shadow-md);
+  color: var(--ink);
+}
+
+.note-latex[hidden] { display: none; }
+
+.note-latex-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: var(--ui-radius-sm, 6px);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.note-latex-item.is-selected { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+.note-latex-name {
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: var(--ui-text-xs, 11px);
+  white-space: nowrap;
+}
+
+.note-latex-preview {
+  overflow: hidden;
+  font-size: var(--ui-text-md, 13px);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-math-caret { animation: none; }
+}

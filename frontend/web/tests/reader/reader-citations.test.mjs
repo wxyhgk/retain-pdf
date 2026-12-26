@@ -86,12 +86,19 @@ test("书页上那几句亮一下：只在那一页画，框按这一页画出�
 });
 
 test("笔记里的出处：[[…]] 画成按先后编号的角标，行内代码里的不动；后端字段换成阅读页的", async () => {
-  const { citeMarks } = await import("../../../packages/reader/src/ask/notes/NoteCard.tsx");
-  const html = citeMarks("见[[p012-b0003#2]]和[[p013-b0001]]，又见[[p012-b0003#2]]；代码 `[[p1-b1]]`");
-  assert.equal((html.match(/<sup class="reader-note-cite"/g) || []).length, 3);
-  assert.match(html, /data-ref="p012-b0003#2"[^>]*>1<\/sup>和<sup[^>]*data-ref="p013-b0001"[^>]*>2</);
-  assert.match(html, /又见<sup[^>]*>1<\/sup>/, "同一处同一个号");
-  assert.match(html, /`\[\[p1-b1\]\]`/, "行内代码不换");
+  // 角标现在由 @retainpdf/notes 画（写的时候、看的时候同一套），细的在 tests/notes/note-view.test.mjs。
+  const { drawNote } = await import("../../../packages/notes/dist/view/render-note.js");
+  const { window } = new JSDOM("");
+  const before = globalThis.document;
+  globalThis.document = window.document;
+  try {
+    const drawn = drawNote("见[[p012-b0003#2]]和[[p013-b0001]]，又见[[p012-b0003#2]]；代码 `[[p1-b1]]`");
+    const marks = [...drawn.querySelectorAll("sup.note-cite")].map((mark) => [mark.dataset.ref, mark.textContent]);
+    assert.deepEqual(marks, [["p012-b0003#2", "1"], ["p013-b0001", "2"], ["p012-b0003#2", "1"]], "同一处同一个号");
+    assert.equal(drawn.querySelector("code").textContent, "[[p1-b1]]", "行内代码不换");
+  } finally {
+    globalThis.document = before;
+  }
   const { fromCitationRecord } = await import("../../src/features/reader/domain/reader-citations-port.ts");
   assert.deepEqual(fromCitationRecord({
     ref: "p1-b1#2", found: true, item_id: "p1-b1", sentences: [2, 2], sentence_count: 3, page: 1, block_bbox: [1, 2, 3, 4],

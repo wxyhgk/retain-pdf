@@ -178,6 +178,11 @@ jobs:
           npm --prefix frontend/packages/ask run typecheck
           npm --prefix frontend/packages/ask run build
 
+      - name: Typecheck and build @retainpdf/notes
+        run: |
+          npm --prefix frontend/packages/notes run typecheck
+          npm --prefix frontend/packages/notes run build
+
       - name: Typecheck @retainpdf/reader
         run: npm --prefix frontend/packages/reader run typecheck
 

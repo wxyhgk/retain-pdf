@@ -17,9 +17,18 @@ export function sortNotes(notes: readonly ReaderNote[]): ReaderNote[] {
     || a.createdAt.localeCompare(b.createdAt));
 }
 
-/** 列表、悬停里用的标题：正文第一行有字的（去掉 Markdown 的井号、星号这些），太长截短。 */
+/** 一行 Markdown 里给人看的字：去掉井号、星号、待办的框、提示块的记号、出处和空行的 `<br />`。 */
+const plainLine = (line: string) => line
+  .replace(/^[#>*\-\s]+/, "")
+  .replace(/^\[[ xX]\]\s+/, "")
+  .replace(/^\[!\w+\]\s*/, "")
+  .replace(/\[\[[^\]]*\]\]|<br\s*\/?>/g, "")
+  .replace(/[*_`$]/g, "")
+  .trim();
+
+/** 列表、悬停里用的标题：正文第一行有字的，太长截短。 */
 export function noteTitle(body: string, max = 40): string {
-  const line = body.split("\n").map((entry) => entry.replace(/^[#>*\-\s]+/, "").replace(/[*_`$]/g, "").trim()).find(Boolean) || "（空笔记）";
+  const line = body.split("\n").map(plainLine).find(Boolean) || "（空笔记）";
   const chars = [...line];
   return chars.length > max ? `${chars.slice(0, max).join("")}…` : line;
 }
