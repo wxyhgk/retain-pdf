@@ -147,9 +147,9 @@ pub(super) fn build_summary_projection(
     let upload = job_upload_id(job).and_then(|id| db.get_upload(id).ok());
     let upload = upload.as_ref();
     let mut summaries = SummaryCache::default();
-    let titles = retainpdf_files::document_titles_for(db, upload);
-    let display_name = display_title(upload, job, &titles);
-    let document_id = super::helpers::book_document_id(db, job, upload);
+    let document_id = retainpdf_files::book_document_id(db, job, upload);
+    let titles = retainpdf_files::document_titles_for(db, [document_id.clone()]);
+    let display_name = display_title(document_id.as_deref(), upload, job, &titles);
     let cover_url = super::helpers::cover_url(job, document_id.as_deref(), data_root, base_url);
     DetailSummaryProjection {
         book: build_book_summary(

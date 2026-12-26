@@ -4,6 +4,8 @@ mod backfill;
 mod change_stamps;
 #[path = "documents/crud.rs"]
 mod crud;
+#[path = "documents/phone_layouts.rs"]
+mod phone_layouts;
 #[path = "documents/rows.rs"]
 pub(super) mod rows;
 #[path = "documents/search.rs"]

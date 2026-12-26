@@ -112,6 +112,24 @@ pub fn job_download_file_name(db: &Db, job: &JobSnapshot, kind: DownloadKind) ->
     download_file_name(&job_title(db, job), kind)
 }
 
+/// 手机版的下载名：`zh_书名_phone_p3-5.pdf`，页码是书的页码，连着的并成一段。写明是手机版和哪几页，不和整书译文重名。
+fn phone_layout_file_name(title: &str, document_pages: &[u32]) -> String {
+    let mut ranges: Vec<(u32, u32)> = Vec::new();
+    for page in document_pages {
+        match ranges.last_mut() {
+            Some((_, last)) if *last + 1 == *page => *last = *page,
+            _ => ranges.push((*page, *page)),
+        }
+    }
+    let pages: Vec<String> =
+        ranges.into_iter().map(|(first, last)| if first == last { first.to_string() } else { format!("{first}-{last}") }).collect();
+    format!("zh_{}_phone_p{}.pdf", clean_title(title), pages.join(","))
+}
+
+pub fn phone_layout_download_file_name(db: &Db, job: &JobSnapshot, document_pages: &[u32]) -> String {
+    phone_layout_file_name(&job_title(db, job), document_pages)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +162,15 @@ mod tests {
                 format!("{TITLE}_bundle.zip"),
             ]
         );
+    }
+
+    #[test]
+    fn phone_layouts_say_which_pages() {
+        assert_eq!(phone_layout_file_name(TITLE, &[3, 4, 5]), format!("zh_{TITLE}_phone_p3-5.pdf"));
+        assert_eq!(phone_layout_file_name("书.pdf", &[7]), "zh_书_phone_p7.pdf");
+        assert_eq!(phone_layout_file_name("a/b", &[1, 2, 9, 11, 12]), "zh_a b_phone_p1-2,9,11-12.pdf");
+        // 书名最长、页码最散也不超过文件系统的 255 字节。
+        assert!(phone_layout_file_name(&"长".repeat(300), &[10001, 10003, 10005, 10007, 10009, 10011]).len() <= 255);
     }
 
     #[test]

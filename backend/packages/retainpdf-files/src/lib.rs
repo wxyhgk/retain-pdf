@@ -12,7 +12,7 @@ mod links;
 // 门面：包外只能用这里导出的东西，子模块都是私有的（见 BOUNDARIES.md「Domain Facades」）。
 pub use artifacts::{
     artifact_is_direct_downloadable, build_artifacts_display, build_bundle_for_job,
-    build_markdown_bundle_for_job, display_title, document_titles_for, job_upload_id,
+    book_document_id, build_markdown_bundle_for_job, display_title, document_titles_for, job_upload_id,
     list_registry_for_job, resolve_registry_artifact, source_file_name, source_url_file_name,
     DocumentTitles,
 };
@@ -37,7 +37,7 @@ pub use derived_artifacts::side_by_side::{ensure_side_by_side_pdf, run_supervise
 pub use derived_artifacts::watermark::ensure_watermarked_pdf;
 pub use derived_artifacts::word::{ensure_layout_docx, LayoutDocxOptions};
 pub use download_generation::{DownloadGeneration, FileDownload};
-pub use download_names::{download_file_name, job_download_file_name, DownloadKind};
+pub use download_names::{download_file_name, job_download_file_name, phone_layout_download_file_name, DownloadKind};
 // 产物链接和操作链接（任务详情的 artifacts、actions），以及返回给前端的文件地址。
 pub use artifacts::{
     build_artifact_links, build_job_actions, ActionLinkView, ArtifactDisplayItemView,

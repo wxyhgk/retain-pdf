@@ -32,7 +32,8 @@ export type ActionBlockReason =
   | "stale_resolution"
   | "no_ocr_dispatch"
   | "ocr_dispatch_unsupported"
-  | "derived_job_active";
+  | "derived_job_active"
+  | "phone_layout_unsupported";
 /**
  * crate::models::common::JobStatusKind
  */

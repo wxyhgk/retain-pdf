@@ -5,7 +5,7 @@
 /**
  * Endpoint input, query, and output DTOs published by library-documents.v1.schema.json.
  */
-export type LibraryDocumentsSchema = AddCollectionDocumentsInput | ApplyDocumentMetadataSuggestionInput | CollectionDeleteResultView | CollectionDocumentRemoveResultView | CollectionListView | CollectionRecord | CreateCollectionInput | CreateDocumentMetadataSuggestionInput | CreateJobInput | CreateStudyVersionInput | CreateTagInput | DeleteDocumentQuery | DocumentDeleteResultView | DocumentFilesView | DocumentJobListView | DocumentListView | DocumentMetadataSuggestionApplyView | DocumentMetadataSuggestionListView | DocumentMetadataSuggestionView | DocumentReadingQuery | DocumentReadingView | DocumentRecord | JobSubmissionView | ListDocumentJobsQuery | ListDocumentMetadataSuggestionsQuery | ListDocumentsQuery | PatchCollectionInput | PatchDocumentInput | PatchTagInput | PatchTranslationVersionInput | SearchQuery | SearchResultView | SetCurrentTranslationVersionInput | SetDocumentTagsInput | StudyVersionCreatedView | TagDeleteResultView | TagListView | TagRecord | TranslationCoverageView | TranslationVersionsQuery | TranslationVersionsView;
+export type LibraryDocumentsSchema = AddCollectionDocumentsInput | ApplyDocumentMetadataSuggestionInput | CollectionDeleteResultView | CollectionDocumentRemoveResultView | CollectionListView | CollectionRecord | CreateCollectionInput | CreateDocumentMetadataSuggestionInput | CreateJobInput | CreatePhoneLayoutInput | CreateStudyVersionInput | CreateTagInput | DeleteDocumentQuery | DocumentDeleteResultView | DocumentFilesView | DocumentJobListView | DocumentListView | DocumentMetadataSuggestionApplyView | DocumentMetadataSuggestionListView | DocumentMetadataSuggestionView | DocumentReadingQuery | DocumentReadingView | DocumentRecord | JobSubmissionView | ListDocumentJobsQuery | ListDocumentMetadataSuggestionsQuery | ListDocumentsQuery | PatchCollectionInput | PatchDocumentInput | PatchStudySettingsInput | PatchTagInput | PatchTranslationVersionInput | PhoneLayoutCreatedView | PhoneLayoutListView | SearchQuery | SearchResultView | SetCurrentTranslationVersionInput | SetDocumentTagsInput | StudySettingsRecord | StudyVersionCreatedView | TagDeleteResultView | TagListView | TagRecord | TranslationCoverageView | TranslationVersionsQuery | TranslationVersionsView;
 /**
  * retainpdf-core models::domain::WorkflowKind。
  */
@@ -339,6 +339,10 @@ export interface RenderInput {
      * 学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。
      */
     study?: StudyInput;
+    /**
+     * 手机版选的页，只在 workflow=render 的任务里出现。只能经 POST /documents/:document_id/phone-layouts 建：POST /jobs、书的翻译入口、重试的 overrides 带了它一律 400。
+     */
+    phone?: PhoneInput;
 }
 /**
  * models/input/render.rs :: StudyInput。学习版（英语学习，2026-12-25）：把翻好的译文按词典换进一部分英文词，不调模型。
@@ -358,6 +362,19 @@ export interface StudyInput {
     terms?: boolean;
 }
 /**
+ * models/input/render.rs :: PhoneInput。手机版选了哪几页（2026-12-26）：两份页码一一对应、从 1 开始、不重复，最多 6 页。只有后端自己写，客户端别带。
+ */
+export interface PhoneInput {
+    /**
+     * 书的第几页。
+     */
+    document_pages: number[];
+    /**
+     * 来源任务里的第几页；只翻了一部分页的书，和书的页码对不上。
+     */
+    job_pages: number[];
+}
+/**
  * models/input/runtime.rs :: RuntimeInput
  */
 export interface RuntimeInput {
@@ -374,6 +391,45 @@ export interface RuntimeInput {
      * 内部执行策略：文档级翻译接口在翻译后还要产出渲染候选。公共 translate 工作流通常翻完即止。
      */
     render_after_translation?: boolean;
+}
+/**
+ * phone_layout.rs :: CreatePhoneLayoutInput（deny_unknown_fields）。
+ */
+export interface CreatePhoneLayoutInput {
+    /**
+     * 书的第几页，从 1 开始、不重复，最多 6 页；后端按页码从小到大排。
+     *
+     * @minItems 1
+     * @maxItems 6
+     */
+    pages: [number] | [number, number] | [number, number, number] | [number, number, number, number] | [number, number, number, number, number] | [number, number, number, number, number, number];
+    /**
+     * 用哪个译文版本；不给 = 用户正在看的。是学习版就用它的来源版本。
+     */
+    version_id?: string;
+    connection?: PhoneLayoutConnection;
+}
+/**
+ * actions/phone_layout.rs :: PhoneLayoutConnection（deny_unknown_fields）。用哪个存好的连接，不给 = 这几页翻译时用的；字段和翻译请求（TranslationInput）的同名；只收凭据编号，不收明文 key。
+ */
+export interface PhoneLayoutConnection {
+    /**
+     * 凭据库里的编号（GET /credentials）。
+     */
+    credential_ref: string;
+    /**
+     * 要能看图的模型；看不了的任务会失败，failure_code 是 phone_layout_model_no_vision。
+     */
+    model: string;
+    base_url: string;
+    /**
+     * 不给 = 翻译任务的默认值。
+     */
+    api_protocol?: string;
+    /**
+     * 不给 = 翻译任务的默认值。
+     */
+    thinking?: string;
 }
 /**
  * study.rs :: CreateStudyVersionInput（deny_unknown_fields）。字段都可省，空对象 = 六级起、通用词和专业词都换。
@@ -526,6 +582,10 @@ export interface JobListItemView {
      * 做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现
      */
     study?: boolean;
+    /**
+     * 手机版任务（请求里有 render.phone，2026-12-26）：成品不是译文，完成提示别说翻译好了，也不算这本书最近一次翻译；不是的话整个键不出现
+     */
+    phone_layout?: boolean;
     /**
      * 这是哪个任务的 OCR 子任务（{父任务}-ocr，2026-12-26）：失败、完成都由父任务说，完成提示据此跳过；单独的 OCR 任务、父任务不在了的整个键不出现
      */
@@ -1089,6 +1149,12 @@ export interface PatchDocumentInput {
     reading_status?: ("unread" | "reading" | "done") | null;
 }
 /**
+ * study_settings.rs :: PatchStudySettingsInput（deny_unknown_fields）。什么都不给回现在的。
+ */
+export interface PatchStudySettingsInput {
+    auto_generate?: boolean;
+}
+/**
  * views.rs :: PatchTagInput（deny_unknown_fields）。
  */
 export interface PatchTagInput {
@@ -1113,6 +1179,81 @@ export interface PatchTranslationVersionInput {
      * true 隐藏，false 恢复。
      */
     hidden?: boolean;
+}
+/**
+ * phone_layout.rs :: PhoneLayoutCreatedView。
+ */
+export interface PhoneLayoutCreatedView {
+    /**
+     * 手机版任务。
+     */
+    job_id: string;
+    /**
+     * 这几页是哪个任务翻的。
+     */
+    source_job_id: string;
+    /**
+     * 书的第几页，从小到大。
+     */
+    pages: number[];
+    status: JobStatusKind;
+}
+/**
+ * phone_layout.rs :: PhoneLayoutListView。
+ */
+export interface PhoneLayoutListView {
+    /**
+     * 新的在前。
+     */
+    items: PhoneLayoutView[];
+}
+/**
+ * phone_layout.rs :: PhoneLayoutView。
+ */
+export interface PhoneLayoutView {
+    job_id: string;
+    /**
+     * 这几页是哪个任务翻的；那个任务后来可能删了。
+     */
+    source_job_id: string;
+    /**
+     * 书的第几页，从小到大。
+     */
+    pages: number[];
+    status: JobStatusKind;
+    created_at: string;
+    finished_at: string | null;
+    model: string;
+    /**
+     * 到了上限（请求、token、时间），交的是最后一个能打开的版本，可能没排完。
+     */
+    limit_reached: boolean;
+    /**
+     * limit_reached 时给用户看的一句话，别的时候是 null。
+     */
+    notice: string | null;
+    /**
+     * 成品里没找到文字的块；空的就是都在。
+     */
+    missing: PhoneLayoutMissingBlock[];
+    /**
+     * 成品 PDF 的完整地址（任务的 files/output/translated.pdf）；没做成、文件不在本机是 null。
+     */
+    pdf_url: string | null;
+    /**
+     * 没做成的原因和建议；没失败是 null。
+     */
+    failure: JobFailureBriefView | null;
+}
+/**
+ * files/phone_layout_report.rs :: PhoneLayoutMissingBlock。成品里没找到文字的一块。
+ */
+export interface PhoneLayoutMissingBlock {
+    /**
+     * 书的第几页。
+     */
+    page: number;
+    block_id: string;
 }
 /**
  * views.rs :: SearchQuery（deny_unknown_fields）。没有 offset。
@@ -1187,6 +1328,19 @@ export interface SetCurrentTranslationVersionInput {
  */
 export interface SetDocumentTagsInput {
     tag_ids: string[];
+}
+/**
+ * study_settings.rs :: StudySettingsRecord。
+ */
+export interface StudySettingsRecord {
+    /**
+     * 翻完自动生成学习版，默认开。
+     */
+    auto_generate: boolean;
+    /**
+     * 最后一次改的时间；没改过 null。
+     */
+    updated_at: string | null;
 }
 /**
  * study.rs :: StudyVersionCreatedView。

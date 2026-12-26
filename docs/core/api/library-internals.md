@@ -91,6 +91,8 @@ OCR 阶段的 spec 里只有 `env:...` 这样的引用，不含凭据库引用�
 
 手机版（任务带 `render.phone`，2026-12-26）不是译文版本：归这本书所有、书的任务列表里有，但不上书卡、不进任何版本、不参与合并阅读和翻译覆盖、
 不进全文索引，也不能当学习版和重新排版的来源。判断一律问 `JobRecord::is_phone_layout()`。它的用量算进这本书，但不当估价的参照。
+接口在 `retainpdf-library` 的 `phone_layout.rs`：用 `merge/reading.rs` 的 `page_owners`（和阅读入口同一份合并计划）找出选的几页各属于哪个任务、
+是它的第几页，要都是一个任务。同一本书同时只许做一个：`Db::save_phone_layout_as_new_run` 在一个 `BEGIN IMMEDIATE` 事务里查、落库、写归属。
 见 [手机版接进后端](../../ops/planning/layout-agent/20261226-手机版接进后端.md)。
 
 ## 元数据建议的实现

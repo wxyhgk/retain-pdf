@@ -11,6 +11,7 @@ use super::constants::{
 use super::path_ops::resolve_data_path;
 
 const PIPELINE_EVENTS_JSONL_FILE_NAME: &str = "pipeline_events.jsonl";
+const PHONE_LAYOUT_REPORT_FILE_NAME: &str = "phone-layout.v1.json";
 const LEGACY_EVENTS_JSONL_FILE_NAME: &str = "events.jsonl";
 
 pub fn resolve_markdown_path(job: &JobSnapshot, data_root: &Path) -> Option<PathBuf> {
@@ -144,6 +145,12 @@ pub fn resolve_agent_editorial_events(job: &JobSnapshot, data_root: &Path) -> Op
     let path = root
         .join(OUTPUT_TRANSLATED_DIR_NAME)
         .join(AGENT_EDITORIAL_EVENTS_RELATIVE_PATH);
+    path.is_file().then_some(path)
+}
+
+/// 手机版的结果摘要（`phone-layout.v1.json`，Python `runtime/pipeline/phone_layout.py` 写的）；不是手机版、还没做成的没有。
+pub fn resolve_phone_layout_report(job: &JobSnapshot, data_root: &Path) -> Option<PathBuf> {
+    let path = resolve_job_root(job, data_root)?.join(OUTPUT_ARTIFACTS_DIR_NAME).join(PHONE_LAYOUT_REPORT_FILE_NAME);
     path.is_file().then_some(path)
 }
 

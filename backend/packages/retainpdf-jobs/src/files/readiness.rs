@@ -10,6 +10,7 @@ pub fn job_readiness(job: &JobSnapshot, data_root: &Path) -> (bool, bool, bool) 
     let markdown_ready = stored_path(job, data_root, StoredFile::OcrMarkdown)
         .map(|path| path.exists())
         .unwrap_or(false);
-    let bundle_ready = matches!(job.status, JobStatusKind::Succeeded);
+    // 手机版只有一份 PDF，不提供整包。
+    let bundle_ready = matches!(job.status, JobStatusKind::Succeeded) && !job.is_phone_layout();
     (pdf_ready, markdown_ready, bundle_ready)
 }

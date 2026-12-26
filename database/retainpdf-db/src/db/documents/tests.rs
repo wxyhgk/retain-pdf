@@ -966,6 +966,55 @@ fn phone_layout_jobs_never_become_the_book_card_or_count_as_a_translation() {
     assert!(!backfill::fts_backfill_targets(&db).unwrap().contains(&only_phone));
 }
 
+/// 一本书同时只许做一个手机版：八个请求一起来只落库一个，那一个马上看得到是哪本书的；做完（失败、取消也算）才能再做。
+/// 别的书、普通的重新排版互不影响。
+#[test]
+fn only_one_phone_layout_per_book_is_written_even_when_requests_race() {
+    let fs = TestDbFs::new("phone-layout-one");
+    let db = fs.db();
+    db.init().expect("init");
+    let document_id = seed_document(&db, "up-one", b"one at a time");
+    let other = seed_document(&db, "up-other", b"another book");
+    insert_succeeded_job(&db, &document_id, "book", WorkflowKind::Book, "2026-10-01T00:00:00Z");
+    insert_job_with_status(&db, &document_id, "relayout", "render", "running", "2026-10-02T00:00:00Z");
+    let phone = |job_id: &str| {
+        let mut request = crate::models::domain::CreateJobInput { workflow: WorkflowKind::Render, ..Default::default() };
+        request.source.artifact_job_id = "book".to_string();
+        request.render.phone = Some(crate::models::request::PhoneInput { document_pages: vec![1], job_pages: vec![1] });
+        crate::models::domain::JobSnapshot::new(job_id.to_string(), request, Vec::new())
+    };
+    assert_eq!(db.active_phone_layout(&document_id).unwrap(), None, "普通的重新排版不算");
+
+    let barrier = std::sync::Barrier::new(8);
+    let results: Vec<_> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..8)
+            .map(|index| {
+                let (db, barrier, document_id, job) = (&db, &barrier, &document_id, phone(&format!("racer-{index}")));
+                scope.spawn(move || {
+                    barrier.wait();
+                    db.save_phone_layout_as_new_run(&job, document_id).unwrap()
+                })
+            })
+            .collect();
+        handles.into_iter().map(|handle| handle.join().unwrap()).collect()
+    });
+    let winner = db.active_phone_layout(&document_id).unwrap().expect("one was written");
+    assert_eq!(results.iter().filter(|result| **result == Ok(1)).count(), 1, "{results:?}");
+    assert_eq!(results.iter().filter(|result| **result == Err(winner.clone())).count(), 7, "{results:?}");
+    let listed = |id: &str| db.list_phone_layouts_for_document(id).unwrap().into_iter().map(|job| job.job_id.clone()).collect::<Vec<_>>();
+    assert_eq!(listed(&document_id), [winner.clone()]);
+    assert_eq!(db.save_phone_layout_as_new_run(&phone("other-book"), &other).unwrap(), Ok(1), "别的书不受影响");
+
+    for (index, status) in ["succeeded", "failed", "canceled"].into_iter().enumerate() {
+        db.connect().unwrap().execute("UPDATE jobs SET status = ?1 WHERE status = 'queued' AND document_id = ?2", params![status, document_id]).unwrap();
+        assert_eq!(db.active_phone_layout(&document_id).unwrap(), None, "{status}");
+        let mut next = phone(&format!("next-{index}"));
+        next.created_at = format!("2099-01-0{}T00:00:00Z", index + 1);
+        assert_eq!(db.save_phone_layout_as_new_run(&next, &document_id).unwrap(), Ok(1), "{status}");
+    }
+    assert_eq!(listed(&document_id), ["next-2".to_string(), "next-1".into(), "next-0".into(), winner], "新的在前");
+}
+
 /// 做完的手机版不再用来源任务的东西，来源任务能删；还没做完的照旧拦着。
 #[test]
 fn only_an_unfinished_phone_layout_depends_on_its_source() {

@@ -236,6 +236,10 @@ export interface RenderInput {
      * 学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。
      */
     study?: StudyInput;
+    /**
+     * 手机版选的页，只在 workflow=render 的任务里出现。只能经 POST /documents/:document_id/phone-layouts 建：POST /jobs、书的翻译入口、重试的 overrides 带了它一律 400。
+     */
+    phone?: PhoneInput;
 }
 /**
  * models/input/render.rs :: StudyInput。学习版（英语学习，2026-12-25）：把翻好的译文按词典换进一部分英文词，不调模型。
@@ -253,6 +257,19 @@ export interface StudyInput {
      * 换专业词。general、terms 不能都是 false。
      */
     terms?: boolean;
+}
+/**
+ * models/input/render.rs :: PhoneInput。手机版选了哪几页（2026-12-26）：两份页码一一对应、从 1 开始、不重复，最多 6 页。只有后端自己写，客户端别带。
+ */
+export interface PhoneInput {
+    /**
+     * 书的第几页。
+     */
+    document_pages: number[];
+    /**
+     * 来源任务里的第几页；只翻了一部分页的书，和书的页码对不上。
+     */
+    job_pages: number[];
 }
 /**
  * models/input/runtime.rs :: RuntimeInput

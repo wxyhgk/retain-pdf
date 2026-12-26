@@ -305,6 +305,51 @@
         "409": "CONFLICT：not_translated 还没有翻好的译文；study_version_running 这本书的学习版正在生成"
       },
       "note": "生成学习版（英语学习，2026-12-25）：把一份翻好的译文按词典换进一部分英文词，重新排版，做成单独的译文版本（origin=study）；不调模型、不花钱，原来的译文不动。自动模式不会读到它，生成完用 PUT …/translation-version 切过去。同一份译文再生成（换难度）进同一个学习版，读最新的那次。英文词的位置和中文在 GET /jobs/:job_id/reader/regions 的 study_words。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/:document_id/phone-layouts",
+      "transport": "json",
+      "input": "CreatePhoneLayoutInput",
+      "output": "PhoneLayoutCreatedView",
+      "rust_view": "PhoneLayoutCreatedView",
+      "errors": {
+        "400": "BAD_REQUEST：too_many_pages 超过 6 页；页码重复、超出这本书、没写也是 400（没有 reason）；带了明文 key、不认识的字段",
+        "404": "NOT_FOUND：书不存在，或版本不属于这本书",
+        "409": "CONFLICT：not_translated 有没翻好的页（details.pages）；pages_from_several_jobs 这几页是分几次翻的（details.page_groups，每组能单独做）；phone_layout_running 这本书已经有一个在做（details.active_job_id）；subscription_not_supported 走的是订阅；connection_unavailable 翻译时用的、点名的凭据不在了，要另选一个连接"
+      },
+      "note": "手机版（2026-12-26）：把选的几页交给重排 agent，排成手机上看的单栏 PDF。会调模型，花用户自己 key 的钱；不能续跑、重试、原地重排，要再做就再发一次。成品不是译文版本，不影响阅读、书卡和覆盖。接受 Idempotency-Key 请求头（见 docs/api/00-约定/06-防重复提交.md）。进度、取消、删除用任务的接口。还没有 client_name：前端接的时候加。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/documents/:document_id/phone-layouts",
+      "transport": "json",
+      "output": "PhoneLayoutListView",
+      "rust_view": "PhoneLayoutListView",
+      "errors": {
+        "404": "NOT_FOUND：书不存在"
+      },
+      "note": "这本书做过的手机版，新的在前，在做的、没做成的也列。还没有 client_name：前端接的时候加。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/study-settings",
+      "transport": "json",
+      "output": "StudySettingsRecord",
+      "rust_view": "StudySettingsRecord",
+      "note": "学习版的设置（2026-12-26）。存在这台后端的库里，不进多设备同步。多用户模式下关闭。还没有 client_name：前端接的时候加。"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/study-settings",
+      "transport": "json",
+      "input": "PatchStudySettingsInput",
+      "output": "StudySettingsRecord",
+      "rust_view": "StudySettingsRecord",
+      "errors": {
+        "400": "BAD_REQUEST：值不是布尔，或有不认识的字段"
+      },
+      "note": "给了的才改，返回改完的设置，马上生效。只管翻完要不要自动生成：已有的学习版不动，POST …/study-version 照旧能用；关着时做完的译文，再打开也不自动补。还没有 client_name：前端接的时候加。"
     }
   ],
   "definitions": {
@@ -748,6 +793,249 @@
             "type": "string"
           },
           "description": "这次建的渲染任务，都成功就生成完了（几次分段翻译拼成的书会有几个）。"
+        }
+      }
+    },
+    "StudySettingsRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "auto_generate",
+        "updated_at"
+      ],
+      "description": "study_settings.rs :: StudySettingsRecord。",
+      "properties": {
+        "auto_generate": {
+          "type": "boolean",
+          "description": "翻完自动生成学习版，默认开。"
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "最后一次改的时间；没改过 null。"
+        }
+      }
+    },
+    "PatchStudySettingsInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "study_settings.rs :: PatchStudySettingsInput（deny_unknown_fields）。什么都不给回现在的。",
+      "properties": {
+        "auto_generate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "PhoneLayoutConnection": {
+      "type": "object",
+      "description": "actions/phone_layout.rs :: PhoneLayoutConnection（deny_unknown_fields）。用哪个存好的连接，不给 = 这几页翻译时用的；字段和翻译请求（TranslationInput）的同名；只收凭据编号，不收明文 key。",
+      "required": [
+        "credential_ref",
+        "model",
+        "base_url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "credential_ref": {
+          "type": "string",
+          "description": "凭据库里的编号（GET /credentials）。"
+        },
+        "model": {
+          "type": "string",
+          "description": "要能看图的模型；看不了的任务会失败，failure_code 是 phone_layout_model_no_vision。"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "api_protocol": {
+          "type": "string",
+          "description": "不给 = 翻译任务的默认值。"
+        },
+        "thinking": {
+          "type": "string",
+          "description": "不给 = 翻译任务的默认值。"
+        }
+      }
+    },
+    "CreatePhoneLayoutInput": {
+      "type": "object",
+      "description": "phone_layout.rs :: CreatePhoneLayoutInput（deny_unknown_fields）。",
+      "required": [
+        "pages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "书的第几页，从 1 开始、不重复，最多 6 页；后端按页码从小到大排。"
+        },
+        "version_id": {
+          "type": "string",
+          "description": "用哪个译文版本；不给 = 用户正在看的。是学习版就用它的来源版本。"
+        },
+        "connection": {
+          "$ref": "#/definitions/PhoneLayoutConnection"
+        }
+      }
+    },
+    "PhoneLayoutCreatedView": {
+      "type": "object",
+      "description": "phone_layout.rs :: PhoneLayoutCreatedView。",
+      "required": [
+        "job_id",
+        "source_job_id",
+        "pages",
+        "status"
+      ],
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "description": "手机版任务。"
+        },
+        "source_job_id": {
+          "type": "string",
+          "description": "这几页是哪个任务翻的。"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "书的第几页，从小到大。"
+        },
+        "status": {
+          "$ref": "#/definitions/JobStatusKind"
+        }
+      }
+    },
+    "PhoneLayoutListView": {
+      "type": "object",
+      "description": "phone_layout.rs :: PhoneLayoutListView。",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PhoneLayoutView"
+          },
+          "description": "新的在前。"
+        }
+      }
+    },
+    "PhoneLayoutMissingBlock": {
+      "type": "object",
+      "description": "files/phone_layout_report.rs :: PhoneLayoutMissingBlock。成品里没找到文字的一块。",
+      "required": [
+        "page",
+        "block_id"
+      ],
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "书的第几页。"
+        },
+        "block_id": {
+          "type": "string"
+        }
+      }
+    },
+    "PhoneLayoutView": {
+      "type": "object",
+      "description": "phone_layout.rs :: PhoneLayoutView。",
+      "required": [
+        "job_id",
+        "source_job_id",
+        "pages",
+        "status",
+        "created_at",
+        "finished_at",
+        "model",
+        "limit_reached",
+        "notice",
+        "missing",
+        "pdf_url",
+        "failure"
+      ],
+      "properties": {
+        "job_id": {
+          "type": "string"
+        },
+        "source_job_id": {
+          "type": "string",
+          "description": "这几页是哪个任务翻的；那个任务后来可能删了。"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "书的第几页，从小到大。"
+        },
+        "status": {
+          "$ref": "#/definitions/JobStatusKind"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "model": {
+          "type": "string"
+        },
+        "limit_reached": {
+          "type": "boolean",
+          "description": "到了上限（请求、token、时间），交的是最后一个能打开的版本，可能没排完。"
+        },
+        "notice": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "limit_reached 时给用户看的一句话，别的时候是 null。"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PhoneLayoutMissingBlock"
+          },
+          "description": "成品里没找到文字的块；空的就是都在。"
+        },
+        "pdf_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "成品 PDF 的完整地址（任务的 files/output/translated.pdf）；没做成、文件不在本机是 null。"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/JobFailureBriefView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "没做成的原因和建议；没失败是 null。"
         }
       }
     },
@@ -2192,6 +2480,33 @@
         }
       }
     },
+    "PhoneInput": {
+      "type": "object",
+      "description": "models/input/render.rs :: PhoneInput。手机版选了哪几页（2026-12-26）：两份页码一一对应、从 1 开始、不重复，最多 6 页。只有后端自己写，客户端别带。",
+      "required": [
+        "document_pages",
+        "job_pages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "document_pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "书的第几页。"
+        },
+        "job_pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "来源任务里的第几页；只翻了一部分页的书，和书的页码对不上。"
+        }
+      }
+    },
     "RenderInput": {
       "type": "object",
       "description": "models/input/render.rs :: RenderInput。默认值的权威来源是 backend/api/RENDER_OPTIONS_CONTRACT.md。",
@@ -2259,6 +2574,14 @@
             }
           ],
           "description": "学习版的设置，只能和 workflow=render 一起用；一般经 POST /documents/:document_id/study-version 建，不直接写它。重试的 overrides 不收它。"
+        },
+        "phone": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/PhoneInput"
+            }
+          ],
+          "description": "手机版选的页，只在 workflow=render 的任务里出现。只能经 POST /documents/:document_id/phone-layouts 建：POST /jobs、书的翻译入口、重试的 overrides 带了它一律 400。"
         }
       }
     },
@@ -2589,6 +2912,10 @@
         "study": {
           "type": "boolean",
           "description": "做学习版的任务（请求里有 render.study，2026-12-26）：翻完自动建的和手动点的都算，完成提示据此跳过；不是的话整个键不出现"
+        },
+        "phone_layout": {
+          "type": "boolean",
+          "description": "手机版任务（请求里有 render.phone，2026-12-26）：成品不是译文，完成提示别说翻译好了，也不算这本书最近一次翻译；不是的话整个键不出现"
         },
         "parent_job_id": {
           "type": "string",

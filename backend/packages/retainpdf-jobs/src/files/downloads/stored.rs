@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use retainpdf_core::models::domain::JobSnapshot;
 use retainpdf_core::storage_paths::{
     resolve_agent_editorial_events, resolve_markdown_path, resolve_ocr_markdown_images_dir, resolve_normalization_report,
-    resolve_normalized_document, resolve_output_pdf, resolve_source_pdf, resolve_table_translations,
+    resolve_normalized_document, resolve_output_pdf, resolve_phone_layout_report, resolve_source_pdf, resolve_table_translations,
     resolve_translation_debug_index, resolve_translation_manifest,
     resolve_translation_request_journal,
 };
@@ -48,6 +48,8 @@ pub enum StoredFile {
     /// rpr_fit 引擎排的版面（目录 `reader-layout/`：清单 `manifest.json`、按页 `pages/*.json.gz`），在译文 PDF 旁边，
     /// 阅读页的 HTML 页照它画；Typst 排的任务没有（2026-11-28）。
     ReaderLayoutDir,
+    /// 手机版的结果摘要（`phone-layout.v1.json`）；内容用 [`crate::phone_layout_report`] 读。
+    PhoneLayoutReport,
 }
 
 /// 这个任务的这份产物存放的位置；任务里没有登记就是 `None`。
@@ -64,6 +66,7 @@ pub fn stored_path(job: &JobSnapshot, data_root: &Path, file: StoredFile) -> Opt
         StoredFile::TranslationDebugIndex => resolve_translation_debug_index(job, data_root),
         StoredFile::TranslationRequestJournal => resolve_translation_request_journal(job, data_root),
         StoredFile::AgentEditorialEvents => resolve_agent_editorial_events(job, data_root),
+        StoredFile::PhoneLayoutReport => resolve_phone_layout_report(job, data_root),
         StoredFile::ReaderLayoutDir => resolve_output_pdf(job, data_root)
             .and_then(|pdf| pdf.parent().map(|dir| dir.join(READER_LAYOUT_DIR))),
     }
