@@ -811,6 +811,10 @@ pub struct JobListItemView {
     /// 完成提示据此跳过。不是的话整个键不出现。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub study: bool,
+    /// 这是哪个任务的 OCR 子任务（`{父任务}-ocr`，2026-12-26）：失败、完成都由父任务说，完成提示据此跳过它。
+    /// 单独的 OCR 任务、父任务不在了的，整个键不出现。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_job_id: Option<String>,
 }
 
 /// 列表里那份**精简**失败信息。

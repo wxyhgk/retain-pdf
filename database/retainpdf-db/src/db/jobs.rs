@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use anyhow::{Context, Result};
 use rusqlite::{params, params_from_iter, types::Value, OptionalExtension, Row};
 
@@ -350,6 +352,20 @@ impl Db {
         let status = super::rows::parse_status_text(&raw)
             .with_context(|| format!("unreadable status for job {job_id}: {raw}"))?;
         Ok(Some(status))
+    }
+
+    /// 这些任务里是别的任务的 OCR 子任务的：子任务编号 -> 父任务编号。单独的 OCR 任务、父任务不在了的不列。
+    pub fn parent_jobs(&self, job_ids: &[&str]) -> Result<HashMap<String, String>> {
+        if job_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let conn = self.connect()?;
+        let placeholders = vec!["?"; job_ids.len()].join(", ");
+        let mut stmt = conn.prepare(&format!(
+            "SELECT job_id, parent_job_id FROM jobs WHERE parent_job_id IS NOT NULL AND job_id IN ({placeholders})"
+        ))?;
+        let rows = stmt.query_map(params_from_iter(job_ids.iter()), |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect::<rusqlite::Result<_>>().map_err(Into::into)
     }
 
     pub fn list_jobs_with_status(&self, status: &JobStatusKind) -> Result<Vec<JobSnapshot>> {

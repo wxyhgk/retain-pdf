@@ -338,7 +338,7 @@ async fn real_job_and_library_views_match_published_schemas() {
         "JobListItemView",
         "job_list.items[0]",
         // hold 只有 AI 交的、超了额度挂着的任务才有（2026-12-02）
-        &["failure", "hold", "study"],
+        &["failure", "hold", "study", "parent_job_id"],
     );
     // hold 只有 AI 交的、超了额度挂着的任务才有（2026-12-02）
     assert_object_keys_allowing_absent(&job_detail, &job_contract, "JobDetailView", "job_detail", &["hold"]);
@@ -407,6 +407,38 @@ async fn job_files_view_matches_published_schema() {
     assert_eq!(detail["artifacts"]["manifest_path"], files_path);
     // 任务详情直接给出书的编号，前端拿到详情就能拼原文地址，不用先等文件清单。
     assert_eq!(detail["book_summary"]["document_id"], fixture.document_id.as_str());
+}
+
+/// 翻译任务的 OCR 子任务照样列出，带 `parent_job_id`：识别失败时前端只报父任务那一条。
+/// 翻译任务自己、单独的 OCR 任务没有这个键。
+#[tokio::test]
+async fn listed_ocr_child_names_its_parent() {
+    use crate::models::domain::WorkflowKind;
+
+    let state = test_state("job-list-parent");
+    for (job_id, workflow) in [
+        ("job-p", WorkflowKind::Book),
+        ("job-p-ocr", WorkflowKind::Ocr),
+        ("job-solo", WorkflowKind::Ocr),
+        ("job-gone-ocr", WorkflowKind::Ocr),
+    ] {
+        let mut job = JobSnapshot::new(job_id.to_string(), CreateJobInput::default(), vec!["python".to_string()]);
+        job.workflow = workflow;
+        job.status = JobStatusKind::Failed;
+        job.sync_runtime_state();
+        state.db.save_job(&job).expect("save job");
+    }
+    let list = get_data(build_app(state), "/api/v1/jobs").await;
+    assert_definition(&list, &contract("job-status.v1.schema.json"), "JobListView", "job_list");
+    let mut parents: Vec<(&str, Option<&Value>)> = list["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|item| (item["job_id"].as_str().unwrap(), item.get("parent_job_id")))
+        .collect();
+    parents.sort_by_key(|(job_id, _)| *job_id);
+    let parent = Value::from("job-p");
+    assert_eq!(parents, [("job-gone-ocr", None), ("job-p", None), ("job-p-ocr", Some(&parent)), ("job-solo", None)]);
 }
 
 /// 失败任务的列表项：`failure` 对着契约里的 `JobFailureBriefView` 核对。
@@ -492,7 +524,7 @@ async fn failed_job_list_item_failure_matches_published_schema() {
                 &contract,
                 "JobListItemView",
                 &path,
-                &["failure", "hold", "study"],
+                &["failure", "hold", "study", "parent_job_id"],
             );
             assert!(list_item["failure"].is_object(), "{path}: failure missing");
         }

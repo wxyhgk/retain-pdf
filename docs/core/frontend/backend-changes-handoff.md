@@ -13,6 +13,14 @@
 ---
 
 
+## 任务列表标出 OCR 子任务（2026-12-26，fix/ocr-token-and-child-jobs）
+
+只增不改。翻译任务识别时另有一个 `{job_id}-ocr` 子任务，`GET /jobs`、`GET /documents/:document_id/jobs` 有意列出它
+（书籍详情的识别进度要用），所以识别失败会看到两条失败的任务。
+
+- 旧写法：完成、失败提示对列表里每个任务各弹一条，识别失败时弹两条。
+- 新写法：列表项带 `parent_job_id`（契约 `JobListItemView`，可省略）的就是子任务，提示跳过它，只报父任务。不用按编号后缀 `-ocr` 认。
+
 ## 翻完自动生成学习版（2026-12-26，feat/study-auto）
 
 译文做完后后端自己生成学习版，不用前端发请求。接口只多了任务列表项里的 `study`。见 [翻完自动生成](../../ops/planning/study-version/20261226-翻完自动生成.md)。
