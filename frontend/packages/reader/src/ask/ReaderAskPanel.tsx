@@ -143,6 +143,7 @@ export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onSh
     <>
     <AskWindow
       key={ask.view.key}
+      draftKey={conversation?.conversation_id}
       port={askPort}
       context={context}
       onContextUsed={(used) => {

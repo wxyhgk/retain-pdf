@@ -2,10 +2,13 @@
 // 窗口可能刚换了一批消息（往前读了几页、重画），找不到就每帧再找，最多 1.5 秒。问题目录（question-index.tsx）点一问也走这里。
 import { useEffect, type RefObject } from "react";
 
-/** 找到就滚过去、闪一下，返回 true；还没画出来返回 false。 */
-export function scrollToMessage(root: HTMLElement | null, id: string): boolean {
-  const node = root?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
-  if (!node) return false;
+import { blockWith } from "./find-text.js";
+
+/** 找到就滚过去、闪一下，返回 true；还没画出来返回 false。给了 text（在对话里找的字）就滚到写着它的那一段。 */
+export function scrollToMessage(root: HTMLElement | null, id: string, text = ""): boolean {
+  const message = root?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+  if (!message) return false;
+  const node = blockWith(message, text) ?? message;
   node.scrollIntoView({ block: "center", behavior: "smooth" });
   node.removeAttribute("data-ask-flash");
   void node.offsetWidth;
