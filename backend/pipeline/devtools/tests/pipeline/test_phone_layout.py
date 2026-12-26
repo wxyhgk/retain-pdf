@@ -228,9 +228,9 @@ def test_a_spec_becomes_a_phone_pdf(spec, model) -> None:
         [("phone_layout", 1000, 50, 800, "phone-job")] * 3
     assert not (spec.job_root / "phone").exists() and _snapshot(spec.source_job) == before
 
-    # 后端从标准输出认成品和进度；来源任务的译文目录不登记到这个任务名下
+    # 后端从标准输出认成品和进度；来源任务的译文目录、原文不登记到这个任务名下
     lines = done.stdout.splitlines()
-    assert f"output pdf: {_output(spec).resolve()}" in lines and not any(line.startswith("translations dir:") for line in lines)
+    assert f"output pdf: {_output(spec).resolve()}" in lines and not any(line.startswith(("translations dir:", "source pdf:")) for line in lines)
     events = [json.loads(line) for line in (spec.job_root / "logs/pipeline_events.jsonl").read_text(encoding="utf-8").splitlines()]
     progress = [event["message"] for event in events if event["event_type"] == "stage_progress"]
     assert progress[0] == "手机版：第 1 次请求" and progress[-1] == "手机版：第 3 次请求，已经排出 1 版"
@@ -319,6 +319,14 @@ def test_nothing_is_sent_without_a_key_or_with_too_many_pages(spec, model) -> No
     pages = list(range(1, phone_layout.MAX_PAGES + 2))
     assert "最多 6 页" in _failure(_run(spec, fake.url, phone={"document_pages": pages, "job_pages": pages}))["detail"]
     assert fake.requests == []
+
+
+def test_a_missing_typst_is_named_before_anything_is_sent(spec, model, monkeypatch) -> None:
+    monkeypatch.setenv("TYPST_BIN", str(spec.job_root / "no-such-typst"))
+    fake = model()
+    failure = _failure(_run(spec, fake.url))
+    assert (failure["failure_code"], failure["failed_stage"]) == ("typst_runtime_failed", "render")
+    assert fake.requests == [] and not (spec.job_root / "phone").exists()
 
 
 def test_the_limits_users_were_told_about() -> None:

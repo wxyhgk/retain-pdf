@@ -47,6 +47,7 @@ from retainpdf_layout_agent_engine import JobError
 from retainpdf_layout_agent_engine import JobFiles
 from retainpdf_layout_agent_engine import run_layout
 from retainpdf_pipeline.foundation.config import fonts
+from retainpdf_pipeline.foundation.config.external_tools import ExternalToolNotFound
 from retainpdf_pipeline.foundation.config.external_tools import resolve_typst_bin
 from retainpdf_pipeline.foundation.shared.stage_specs import build_stage_invocation_metadata
 from retainpdf_pipeline.foundation.shared.stage_specs import RenderStageSpec
@@ -185,7 +186,11 @@ def _check_vision(meter: _Meter, connection: Connection) -> None:
 def _layout(spec: RenderStageSpec, connection: Connection, work_dir: Path) -> RunResult:
     phone = spec.params.phone
     assert phone is not None
-    typst = Typst(resolve_typst_bin(), tuple(dict.fromkeys([*fonts.BACKEND_FONTS_DIRS, *find_font_dirs()])))
+    try:
+        typst_bin = resolve_typst_bin()
+    except ExternalToolNotFound as error:  # 开头这几个字是 structured_errors.py 认 typst_runtime_failed 用的
+        raise PhoneLayoutError(f"typst runtime failed to start: {error}") from error
+    typst = Typst(typst_bin, tuple(dict.fromkeys([*fonts.BACKEND_FONTS_DIRS, *find_font_dirs()])))
     started = time.monotonic()
     meter = _Meter(connect(connection), connection)
     work_dir.mkdir()  # 在第一次请求之前建：留下「开始过」的记号
