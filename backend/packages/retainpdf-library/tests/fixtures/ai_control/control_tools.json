@@ -38,7 +38,7 @@
     },
     {
       "name": "control_invoke",
-      "description": "调控制树里的一个动作：id 是 control_list 给的操作 ID（例如 book.revise_translation），args 照它的参数说明给。改东西的动作默认先问用户，用户同意了才做。",
+      "description": "调控制树里的一个动作：id 是 control_list 给的操作 ID（例如 book.revise_translation），args 照它的参数说明给。改译文默认先问用户，用户同意了才做。用户要你动手翻译（翻这页、翻第几页、翻这一章、换个语气重翻）时，译文要写进书里，不要自己在回答里翻一大段：几页、一章用 id=jobs.translate，args={\"pages\": \"12-15\", \"instructions\": \"用户对译文的要求，没有就不给\"}，用户说精翻再加 \"engine\": \"agent\"，不用先读页；用户指定某个词怎么译、哪些词保留英文，加 glossary（source 原文、target 译法，保留英文就照抄 source），不写进 instructions；只改一两段用 book.revise_translation。刚才失败的要接着跑：jobs.list 找到它，用 jobs.resume，不要重新交。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {

@@ -139,6 +139,28 @@ async fn pages_never_recognized_are_recognized_with_the_last_ocr_settings() {
     assert!(job.request_payload.source.artifact_job_id.is_empty());
 }
 
+/// 识别都没过就失败的接不上：说清要重新交，带上原来的页、要求、指定的词，不回内部的英文原因。
+#[tokio::test]
+async fn a_job_that_failed_before_anything_was_done_is_submitted_again_not_resumed() {
+    let state = state("control-jobs-resubmit", 1);
+    let document_id = seed_document(&state, b"control-jobs-resubmit-book");
+    user_translated_another_book(&state).await;
+    let args = json!({"document_id": document_id, "pages": "5", "instructions": "口语一点", "engine": "agent", "glossary": [{"source": "annotator", "target": "annotator"}]});
+    let submitted = invoke(&state, "jobs.translate", args).await;
+    let job_id = submitted["value"]["job_ids"][0].as_str().unwrap().to_string();
+    let mut job = state.db.get_job(&job_id).unwrap();
+    job.status = JobStatusKind::Failed;
+    state.db.save_job(&job).unwrap();
+    for id in ["jobs.resume", "jobs.show"] {
+        let view = invoke(&state, id, json!({"job_id": job_id})).await;
+        assert_eq!(view["is_error"], id == "jobs.resume", "{view}");
+        for says in ["翻第 5 页", "精翻", "要求：口语一点", "annotator→annotator", "重新 jobs.translate"] {
+            assert!(text(&view).contains(says), "{id} {says}: {view}");
+        }
+        assert!(!text(&view).contains("need translations_dir"), "{view}");
+    }
+}
+
 #[tokio::test]
 async fn the_reading_session_translates_its_own_book() {
     let state = state("control-jobs-session", 1);
