@@ -199,7 +199,7 @@ function StarterButtons({ send, starters }) {
  * 点一下带这处直接问，问完出处清掉、这排跟着没了。对话一直延续（主对话），空白时的常问只在第一次看得到，所以挪到这里。
  */
 export function PendingStarters() {
-    const { pending } = useContext(AskConversationContext);
+    const { pending, starters: hosts } = useContext(AskConversationContext);
     const send = useContext(AskSendContext);
     const empty = useAuiState((state) => !state.composer.text.trim());
     const hasImage = useAuiState((state) => state.composer.attachments.some((attachment) => attachment.type === "image"));
@@ -208,7 +208,7 @@ export function PendingStarters() {
     const hasQuote = Boolean(pending?.quote);
     if (!(hasQuote || hasImage) || !send || !empty || running)
         return null;
-    return (_jsx("div", { className: "ask-starters ask-pending-starters", role: "group", "aria-label": "\u5E38\u95EE", children: _jsx(StarterButtons, { send: send, starters: startersFor(pending, hasImage) }) }));
+    return (_jsxs("div", { className: "ask-starters ask-pending-starters", role: "group", "aria-label": "\u5E38\u95EE", children: [_jsx(StarterButtons, { send: send, starters: startersFor(pending, hasImage) }), hosts?.map(({ key, label, title, run }) => _jsx(Button, { className: "ask-starter", title: title, onClick: run, children: label }, key))] }));
 }
 export function makeWelcome(send) {
     return function Welcome() {

@@ -1,10 +1,11 @@
-/** 阅读页的提问窗：把主对话（use-ask-conversation）、下一问的出处、任务号、跳页、KaTeX 地址接到 @retainpdf/ask 的 AskWindow 上。
+/** 阅读页的提问：写在页边、放在右边都是它（place，use-ask-place.ts）。把主对话（use-ask-conversation）、下一问的出处、任务号、跳页、KaTeX 地址接到 @retainpdf/ask 的 AskWindow 上。
  * 单独一块，第一次提问才加载。以前按书存的问答（只读）也用它看。 */
 import { type ReactElement } from "react";
-import type { AskAnswerAction, AskAttachTool, AskCitations, AskContextOffer } from "@retainpdf/ask";
+import type { AskAnswerAction, AskAttachTool, AskCitations, AskContextOffer, AskHostStarter } from "@retainpdf/ask";
 import type { ReaderAskAnchor, ReaderAskMessage, ReaderAskPort } from "../contracts/ask.js";
 import { type AskBook } from "./conversation-messages.js";
 import type { useAskConversation } from "./use-ask-conversation.js";
+import type { AskPlace } from "./use-ask-place.js";
 type AskState = ReturnType<typeof useAskConversation>;
 export type ReaderAskPanelProps = {
     port: ReaderAskPort;
@@ -35,10 +36,12 @@ export type ReaderAskPanelProps = {
         mode: string;
         width: number;
     }) => void;
-    /** 阅读页右边停着面板（Markdown）：刚停上时贴右边的提问窗变回浮动。 */
-    dockTaken?: boolean;
-    /** 阅读页右边停靠栏里放面板的元素：贴右边时提问窗画进去。 */
+    /** 阅读页右边停靠栏里放面板的元素：放在右边时画进去。 */
     dockHost?: HTMLElement | null;
+    /** 画在页边还是右边、问的是哪一处。 */
+    place: AskPlace;
+    /** 多给的常问（考考我）。 */
+    starters?: readonly AskHostStarter[];
     /** 回答底下另外加的动作（「存成笔记」）。 */
     extraAnswerActions?: readonly AskAnswerAction[];
     /** 回答里的出处（2026-11-30）：查、点了跳过去、浮卡缩略图。 */
@@ -63,6 +66,6 @@ export type ReaderAskPanelProps = {
         onDelete?: () => void;
     } | null;
 };
-export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockTaken, dockHost, onEditBlock, canEditBlock, attachTools, attachRequest, reading, contextOffer, focusMessage, extraAnswerActions, citations }: ReaderAskPanelProps): ReactElement;
+export default function ReaderAskPanel({ port, jobId, bookTitle, book, ask, onShowSelection, onJumpToPage, pageCount, legacy, onLayout, dockHost, place, starters, onEditBlock, canEditBlock, attachTools, attachRequest, reading, contextOffer, focusMessage, extraAnswerActions, citations }: ReaderAskPanelProps): ReactElement;
 export {};
 //# sourceMappingURL=ReaderAskPanel.d.ts.map
