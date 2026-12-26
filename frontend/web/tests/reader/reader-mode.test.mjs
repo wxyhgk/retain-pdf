@@ -22,13 +22,13 @@ test("reader view state persists reading mode alongside anchor/zoom", () => {
   const scope = readerViewStateScope({ documentId: "doc-mode" });
   saveReaderViewState(scope, {
     anchor: { page: 4, fraction: 0.2 },
-    zoom: 0.7,
+    pageZoom: 0.7,
     mode: "translated",
   }, storage);
   assert.deepEqual(loadReaderViewState(scope, storage), {
     schema: "retainpdf_reader_view_v1",
     anchor: { page: 4, fraction: 0.2 },
-    zoom: 0.7,
+    pageZoom: 0.7,
     mode: "translated",
     updatedAt: loadReaderViewState(scope, storage).updatedAt,
   });

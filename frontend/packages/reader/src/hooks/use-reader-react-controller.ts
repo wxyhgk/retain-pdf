@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useReaderSession } from "./use-reader-session.js";
 import { useReaderShell } from "./use-reader-shell.js";
 import { useReaderPaneModel } from "./use-reader-pane-model.js";
-import { useReaderZoom } from "./use-reader-zoom.js";
+import { useReaderZoom, type ReaderZoomFrame } from "./use-reader-zoom.js";
 import { useReaderSpread } from "./use-reader-spread.js";
 import { effectiveSpread, type ReaderSpread } from "../shared/state/reader-spread.js";
 import { useReaderWheelZoom } from "./use-reader-wheel-zoom.js";
@@ -76,7 +76,13 @@ export type ReaderReactController = {
   sourceOnly: boolean;
   mode: ReaderMode;
   userZoom: number;
+  /** 没自己调过时的默认大小；调过是 null。 */
+  autoZoom: number | null;
   onZoomChange: (zoom: number) => void;
+  /** 回到默认大小（不再记着自己调过的）。 */
+  resetZoom: () => void;
+  /** 外壳量好以后告诉这里：是不是两页并排、默认多大（comfortZoom）。 */
+  setZoomFrame: (frame: ReaderZoomFrame) => void;
   /** 双页：用户选的、眼前真的按哪种排（对照、窄了是 off）、开关。 */
   spread: ReaderSpread;
   layoutSpread: ReaderSpread;
@@ -184,7 +190,7 @@ export function useReaderReactController(notesPinned = false): ReaderReactContro
     jobId: session.jobId,
   });
   const readerContentKey = `${viewStateKey}\u0000${session.jobId}\u0000${session.sourceUrl}\u0000${session.translatedUrl}`;
-  const { userZoom, onZoomChange } = useReaderZoom(session.mode, shellRef, viewStateKey);
+  const { userZoom, autoZoom, onZoomChange, resetZoom, setZoomFrame } = useReaderZoom(session.mode, shellRef, viewStateKey);
   // Ctrl + 滚轮 / 触控板捏合：手势中 CSS 预览，停手才真改缩放（大 PDF 不会每个滚轮事件都重画）。
   useReaderWheelZoom(shellEl, userZoom, onZoomChange);
 
@@ -348,6 +354,9 @@ export function useReaderReactController(notesPinned = false): ReaderReactContro
     sourceOnly: session.sourceOnly,
     mode: session.mode,
     userZoom,
+    autoZoom,
+    resetZoom,
+    setZoomFrame,
     onZoomChange,
     spread,
     layoutSpread,
@@ -366,7 +375,7 @@ export function useReaderReactController(notesPinned = false): ReaderReactContro
     liveTranslation,
     liveTranslationAvailable,
     revisedBlocks,
-  }), [session, shellMemo, panes, sessionFilesMemo, rowHeights, goToPage, activeRegion, jumpToAnchor, setModeKeepingPage, showHud, userZoom, onZoomChange, spread, layoutSpread, toggleSpread, viewStateKey, liveTranslation, liveTranslationAvailable, revisedBlocks]);
+  }), [session, shellMemo, panes, sessionFilesMemo, rowHeights, goToPage, activeRegion, jumpToAnchor, setModeKeepingPage, showHud, userZoom, autoZoom, onZoomChange, resetZoom, setZoomFrame, spread, layoutSpread, toggleSpread, viewStateKey, liveTranslation, liveTranslationAvailable, revisedBlocks]);
 
   return useMemo(() => ({
     ...stablePart,

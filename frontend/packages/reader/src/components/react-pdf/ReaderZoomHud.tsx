@@ -2,6 +2,7 @@
 // - 左：搜索（打开左栏）、给这一页加书签、改了译文还没排进 PDF 的提示（leftSlot）；
 // - 中：页码（可点跳转）、双页 / 书本 / 深色、缩放 −/百分比/+；「书本」开着时页码两边是往前、往后翻，后面立着那排笔；
 // - 右：书页工具（toolsSlot：画笔 ▾、截图）、快捷键（?）。
+// 往下读的时候正中那颗淡掉，不压着正文（use-bottombar-reveal.ts）；「书本」开着时底下是书桌，不藏。
 // 一行放不下时（use-bar-fit.ts 量）双页、书本、深色、截图、快捷键收进右边的「更多」，手机竖着缩放也收进去。
 
 import { useRef, type ReactNode } from "react";
@@ -16,6 +17,7 @@ import { ReaderBarPart } from "./ReaderBarTools.js";
 import { ReaderDisplayToggles, ReaderZoomKeys, type ReaderHudBook, type ReaderHudSpread } from "./ReaderDisplayTools.js";
 import { ReaderPageNumber } from "./ReaderPageNumber.js";
 import { useBarFit } from "./use-bar-fit.js";
+import { useBottomBarReveal } from "./use-bottombar-reveal.js";
 
 export type ReaderZoomHudProps = {
   /** 以下显示值缺省时从 reader context / hud context 取 */
@@ -58,12 +60,13 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
   const bar = useRef<HTMLElement | null>(null);
   const help = useRef<HTMLDivElement | null>(null);
   const fit = useBarFit(bar, book ? "book" : "pages");
+  const { shown, covering } = useBottomBarReveal(bar);
 
   const zoomKeys = <ReaderZoomKeys mode={mode} userZoom={props.userZoom} onZoomChange={props.onZoomChange} book={props.book} />;
 
   return (
-    <footer className="reader-bottombar" ref={bar} data-reader-hud="true" data-fit={fit} data-reader-book-open={book ? "true" : undefined}>
-      <div className="reader-bottombar-start">
+    <footer className="reader-bottombar" ref={bar} data-reader-hud="true" data-fit={fit} data-reader-book-open={book ? "true" : undefined} data-revealed={shown || book ? "true" : "false"}>
+      <div className="reader-bottombar-start" data-fades={covering.includes("start") || undefined}>
         {props.startSlot}
         {props.bookmarkScope ? (
           <ReaderBookmarkControl
@@ -97,7 +100,7 @@ export function ReaderZoomHud(props: ReaderZoomHudProps) {
       {fit < 1 ? <ReaderDisplayToggles spread={props.spread} book={props.book} /> : null}
       {fit < 2 ? zoomKeys : null}
       </div>
-      <div className="reader-bottombar-end">
+      <div className="reader-bottombar-end" data-fades={covering.includes("end") || undefined}>
         {fit ? <ReaderBarPart.Provider value={{ part: "bar" }}>{props.toolsSlot}</ReaderBarPart.Provider> : props.toolsSlot}
         {fit ? (
           <ReaderBarMore>

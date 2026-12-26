@@ -1,6 +1,6 @@
 // 缩放百分比 = 相对「整个阅读区（shell）宽度」的占比，三种模式同一套数字：
 //
-//   50%  → 页宽 ≈ 半个浏览器阅读区（对照时刚好铺满左/右一侧）
+//   50%  → 页宽 ≈ 半个浏览器阅读区（对照时刚好铺满左/右一侧，对照、双页的默认）
 //   100% → 页宽 ≈ 整个阅读区宽度（单栏全宽；对照时每侧横向溢出但页一样大）
 //
 // 绝不能按「当前栏宽 × 百分比」再算一次，否则对照 50% 会变成整屏 25%。
@@ -10,7 +10,7 @@ import { READER_PANE_ATTR } from "./reader-dom-contract.js";
 export const READER_ZOOM_MIN = 0.25;
 export const READER_ZOOM_MAX = 1;
 const READER_ZOOM_STEP = 0.05;
-/** 默认 50%：半屏宽，对照两侧刚好铺满 */
+/** 对照、双页默认 50%：半屏宽，两侧刚好铺满；只看一栏见 comfortZoom。 */
 export const READER_ZOOM_DEFAULT = 0.5;
 
 /** 栏内左右 padding 合计 */
@@ -40,15 +40,31 @@ export function isNarrowReaderViewport(viewportWidth: number): boolean {
   return Number.isFinite(viewportWidth) && viewportWidth < READER_NARROW_VIEWPORT_PX;
 }
 
-/** 模式默认缩放。不传 viewportWidth 时就是旧的 50%。 */
+/** 只看一栏时默认多大（2026-12-26 用户同意的「大字」）：一般的书页排到这么宽，正文约 18px（以前半屏宽约 13px）。
+ * 页边要给旁注留一条，不够就收，最小到约 16px；再窄旁注收成号码，字不再往小里收。 */
+export const READER_COMFORT_PAGE_PX = 964;
+export const READER_COMFORT_PAGE_MIN_PX = 857;
+/** 旁注这一条最少要的（notes-column.ts 的 NOTES_WRITTEN_PX）加上书页两边的留白。 */
+const READER_COMFORT_NOTES_PX = 306;
+
+/**
+ * 只看一栏的默认缩放。`basis` 是缩放按多宽算（resolveReaderPageWidthBasis），`stage` 是右边没停面板时书页区多宽，
+ * `room` 是书页真能用的宽度（停着面板就窄一些）：开关面板书页尽量不变大小，放不下才收。大屏上不比半屏小。
+ */
+export function comfortZoom({ basis, stage, room = stage }: { basis: number; stage: number; room?: number }): number {
+  if (!(basis > 0) || !(stage > 0) || !Number.isFinite(basis)) return READER_ZOOM_DEFAULT;
+  const wanted = Math.max(READER_COMFORT_PAGE_MIN_PX, Math.min(READER_COMFORT_PAGE_PX, stage - READER_COMFORT_NOTES_PX));
+  const width = Math.min(Math.max(wanted + READER_PANE_FIT_INSET, basis * READER_ZOOM_DEFAULT), room);
+  return clampReaderZoom(width / basis);
+}
+
+/** 还没量到书页区时先用的默认：对照 50%，单栏按视口估一个（窄屏铺满）。不传 viewportWidth 就是 50%。 */
 export function defaultZoomForMode(
   mode?: ReaderZoomMode | string,
   viewportWidth: number = Number.POSITIVE_INFINITY,
 ): number {
-  if (isNarrowReaderViewport(viewportWidth) && (mode === "source" || mode === "translated")) {
-    return READER_ZOOM_MAX;
-  }
-  return READER_ZOOM_DEFAULT;
+  if (mode !== "source" && mode !== "translated") return READER_ZOOM_DEFAULT;
+  return isNarrowReaderViewport(viewportWidth) ? READER_ZOOM_MAX : comfortZoom({ basis: viewportWidth, stage: viewportWidth });
 }
 
 /** 内部 zoom 即「占 shell 全宽的比例」0.25–1 */

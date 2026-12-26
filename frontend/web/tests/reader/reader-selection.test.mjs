@@ -125,7 +125,7 @@ test("选字的那一层接在书页区里：复制换成收拾过的字、松�
   const app = read("src/ReaderAppReactPdf.tsx");
   const stage = app.slice(app.indexOf('<div className="reader-stage"'), app.indexOf('className="reader-dock"'));
   assert.match(stage, /<ReaderSelectionLayer menuItemsAt=\{\(context\) => collectMenuItems\(contributions, context\)\} \/>/);
-  assert.match(app, /\.\.\.selectionMenuItems\(\),\s*\.\.\.collectMenuItems\(contributions/, "右键最上面不是复制");
+  assert.match(app, /const picked = selectionMenuItems\(\);\s*const items = \[\.\.\.picked, \.\.\.collectMenuItems\(contributions/, "右键最上面不是复制");
   // 提问扩展的「问这段」在浮条上写「提问」。
   assert.match(read("src/ask/use-reader-ask.tsx"), /inSelectionBar: anchor\.selection \? "提问" : undefined,/);
 });

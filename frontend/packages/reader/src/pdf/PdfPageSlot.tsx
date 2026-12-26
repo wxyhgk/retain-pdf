@@ -29,12 +29,15 @@ import {
 } from "../shared/data/reader-regions.js";
 import {
   hitTestReaderTextHoverTarget,
+  hoverWords,
   projectReaderTextHoverTargets,
-  READER_TEXT_HOVER_TOOLS_CLASS,
+  READER_TEXT_HOVER_WORDS_CLASS,
   ReaderTextHoverLayer,
+  readerShowsItemIds,
 } from "./ReaderTextHoverLayer.js";
 import { EditedTranslationOverlay } from "./EditedTranslationOverlay.js";
-import { inHoverToolsZone, useHoverPresentation } from "./hover-presentation.js";
+import { useHoverPresentation } from "./hover-presentation.js";
+import { inWordsLane } from "./hover-words-placement.js";
 import { READER_INLINE_EDIT_CLASS, ReaderInlineBlockEditor } from "./ReaderInlineBlockEditor.js";
 import { LiveTranslationOverlay } from "./LiveTranslationOverlay.js";
 import { LayoutPageHost } from "./LayoutPageLayer.js";
@@ -187,39 +190,45 @@ function PdfPageSlotInner({
     [editingItemId, textHoverTargets],
   );
 
-  // 悬停框贴着字画、工具条放页边（hover-presentation）。
-  const hoverPresentation = useHoverPresentation(pageBoxRef, active ? hoveredTextTarget : null, textHoverTargets, width);
+  // 停在一段上：白边里写「改」「放大」（ReaderTextHoverLayer），正在框里改的那一段不写。
+  const [touched, setTouched] = useState(false);
+  const [showItemId] = useState(() => readerShowsItemIds());
+  const wordsTarget = active && !readerContext?.pointerTaken && hoveredTextTarget?.itemId !== editingTarget?.itemId ? hoveredTextTarget : null;
+  const textPane = pane === "translated" ? "translated" : "source";
+  const words = hoverWords(wordsTarget, { pane: textPane, touch: touched, canEdit: Boolean(editBlock), canZoom: Boolean(readerContext?.zoomBlock), showId: showItemId });
+  const hoverPresentation = useHoverPresentation(pageBoxRef, wordsTarget, textHoverTargets, width, words.length);
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    // 触屏没有悬停：手指滑动（滚动）不该换框，框由点按决定（见 handlePointerDown）。
+    // 触屏没有悬停：手指滑动（滚动）不该换一段，由点按决定（见 handlePointerDown）。
     if (event.pointerType === "touch") return;
-    // 有扩展占着指针（画笔模式：拖动是画），不出悬停框。
+    setTouched(false);
+    // 有扩展占着指针（画笔模式：拖动是画），不出小字。
     if (readerContext?.pointerTaken) {
       setHoveredTextId(null);
       return;
     }
-    // 拖选正文时隐藏轮廓，绝不接管 PDF textLayer 的事件。
+    // 拖选正文时收起来，绝不接管 PDF textLayer 的事件。
     if (event.buttons !== 0) {
       setHoveredTextId(null);
       return;
     }
-    // 鼠标在工具条（编号 / 复制）上：工具条可能在框外，按坐标命中会把框收掉，按钮就点不到了。
-    if ((event.target as HTMLElement | null)?.closest?.(`.${READER_TEXT_HOVER_TOOLS_CLASS}`)) return;
-    // 鼠标在编辑框里：底下是别的段，不换框。
+    // 鼠标在那几个小字上：它们写在白边里，按坐标命中会当成离开了这一段，就点不到了。
+    if ((event.target as HTMLElement | null)?.closest?.(`.${READER_TEXT_HOVER_WORDS_CLASS}`)) return;
+    // 鼠标在编辑框里：底下是别的段，不换。
     if ((event.target as HTMLElement | null)?.closest?.(`.${READER_INLINE_EDIT_CLASS}`)) return;
     const hostRect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - hostRect.left;
     const y = event.clientY - hostRect.top;
-    // 工具条在框外上方 / 下方时，鼠标斜着走向按钮可能先经过别的块：在工具条那一小块范围里保持当前框。
-    if (inHoverToolsZone(hoverPresentation, x, y)) return;
+    if (words.length && hoverPresentation && inWordsLane(hoverPresentation.rect, hoverPresentation.place, x, y)) return;
     const target = hitTestReaderTextHoverTarget(textHoverTargets, x, y);
     setHoveredTextId(target?.itemId || null);
   };
 
-  // 触屏 / 笔：点一下块就出框和「复制」（没有悬停可用）。点工具条本身不算（按钮自己
+  // 触屏 / 笔：点一下块就写出「改」「复制」「放大」（没有悬停、没有右键可用）。点那几个字本身不算（它们自己
   // 拦了 pointerdown）。
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;
+    setTouched(true);
     const hostRect = event.currentTarget.getBoundingClientRect();
     const target = hitTestReaderTextHoverTarget(
       textHoverTargets,
@@ -262,7 +271,7 @@ function PdfPageSlotInner({
         event.preventDefault();
         zoom(hoveredTextTarget.itemId);
       }}
-      // 触屏抬手也会触发 pointerleave：那时框得留着，不然「复制」一闪就没了。
+      // 触屏抬手也会触发 pointerleave：那时得留着，不然「复制」一闪就没了。
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse") setHoveredTextId(null);
       }}
@@ -378,14 +387,15 @@ function PdfPageSlotInner({
         </Fragment>
       ))}
       <ReaderTextHoverLayer
-        target={active && !readerContext?.pointerTaken && hoveredTextTarget?.itemId !== editingTarget?.itemId ? hoveredTextTarget : null}
-        pane={pane === "translated" ? "translated" : "source"}
+        target={wordsTarget}
+        pane={textPane}
+        words={words}
+        rect={hoverPresentation?.rect}
+        place={hoverPresentation?.place}
+        touch={touched}
         revisedCount={hoveredTextTarget ? revisedBlocks?.get(hoveredTextTarget.itemId) || 0 : 0}
         onEdit={editBlock}
         onZoom={readerContext?.zoomBlock}
-        frameRect={hoverPresentation?.rect}
-        placement={hoverPresentation?.placement}
-        tailTop={hoverPresentation?.tailTop}
       />
     </div>
   );

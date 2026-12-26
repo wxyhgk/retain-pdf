@@ -1,23 +1,21 @@
-// 悬停框画在哪、工具条（改 / 复制）放哪。
+// 停在一段上时，那几个小字和对照的配对线画在哪（2026-12-26 以前是一圈框和工具条）。
 //
-// - 框贴着字画（2026-11-20）：译文比原文短时，按原文块画的框下半截全是空的。文字层里落在这一块里的字（.textLayer 的 span）
-//   取并集，框收到字的范围（不超出原块）；没有文字层（关了、还没画好）就照原块画。命中还按原块算。
-// - 工具条放框外、不挡字：hover-tools-placement.ts（候选位置 + 碰撞检测）。
+// - 贴着字算（2026-11-20）：译文比原文短时，按原文块算下半截全是空的。文字层里落在这一块里的字（.textLayer 的 span）
+//   取并集，收到字的范围（不超出原块）；没有文字层（关了、还没画好）就照原块。命中还按原块算。
+// - 小字写在白边里、不挡字：hover-words-placement.ts。
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 
 import { readerRegionKindForRegion, type ReaderRegionRect } from "../shared/data/reader-regions.js";
 import type { ReaderTextHoverTarget } from "./ReaderTextHoverLayer.js";
-import { placeHoverTools, type HoverToolsLayout } from "./hover-tools-placement.js";
-
-export { inHoverToolsZone, placeHoverTools, tailToolsTop, type HoverToolsLayout } from "./hover-tools-placement.js";
+import { placeHoverWords, type HoverWordsPlace } from "./hover-words-placement.js";
 
 const right = (rect: ReaderRegionRect) => rect.left + rect.width;
 const bottom = (rect: ReaderRegionRect) => rect.top + rect.height;
 
 /**
- * 框收到字的范围：中心落在原块里的字取并集，四边各留 pad。没有字就照原块。
- * 最多比原块往外多出 slack：排版有时把首行画得比原块上沿还高一点，框不能压在字上。
+ * 收到字的范围：中心落在原块里的字取并集，四边各留 pad。没有字就照原块。
+ * 最多比原块往外多出 slack：排版有时把首行画得比原块上沿还高一点，线不能压在字上。
  */
 export function tightenHoverRect(rect: ReaderRegionRect, glyphs: readonly ReaderRegionRect[], pad = 3, slack = 6): ReaderRegionRect {
   let left = Infinity;
@@ -58,14 +56,15 @@ function glyphRects(host: HTMLElement): ReaderRegionRect[] {
   });
 }
 
-export type HoverPresentation = ({ rect: ReaderRegionRect } & HoverToolsLayout) | null;
+export type HoverPresentation = { rect: ReaderRegionRect; place: HoverWordsPlace } | null;
 
-/** 悬停块的框和工具条位置。画面绘制前量好（layout effect），框不会先画大再缩。 */
+/** count：要写几个词（没有就不用找地方，照样给出范围）。画面绘制前量好（layout effect）。 */
 export function useHoverPresentation(
   hostRef: RefObject<HTMLElement | null>,
   target: ReaderTextHoverTarget | null,
   targets: readonly ReaderTextHoverTarget[],
   pageWidth: number,
+  count: number,
 ): HoverPresentation {
   const [presentation, setPresentation] = useState<HoverPresentation>(null);
   useLayoutEffect(() => {
@@ -75,12 +74,11 @@ export function useHoverPresentation(
     }
     const host = hostRef.current;
     const glyphs = host ? glyphRects(host) : [];
-    // 图片按整块画框（图里的标注字不算）。
+    // 图片按整块算（图里的标注字不算）。
     const isFigure = readerRegionKindForRegion(target.highlight.region) === "figure";
     const rect = glyphs.length && !isFigure ? tightenHoverRect(target.rect, glyphs) : target.rect;
     const others = targets.filter((other) => other.itemId !== target.itemId).map((other) => other.rect);
-    const pageHeight = host?.clientHeight || Number.POSITIVE_INFINITY;
-    setPresentation({ rect, ...placeHoverTools({ frame: rect, others, pageWidth, pageHeight, glyphs }) });
-  }, [hostRef, pageWidth, target, targets]);
+    setPresentation({ rect, place: placeHoverWords({ frame: rect, others, glyphs, pageWidth, count: Math.max(1, count) }) });
+  }, [count, hostRef, pageWidth, target, targets]);
   return presentation && target ? presentation : null;
 }

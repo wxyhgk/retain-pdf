@@ -85,13 +85,14 @@ test("译文模式：藏着的原文栏有同号的页，不指定栏就放不�
 
 test("阅读页接上了：页宽基准一变就钉住阅读线上的页；第一次量到宽度不算变", () => {
   const hook = readFileSync(new URL("../../../packages/reader/src/hooks/use-keep-page-on-resize.ts", import.meta.url), "utf8");
-  assert.match(hook, /before === null \|\| pageWidthBasis === null/u, "null → 数（第一次量到）不动，免得和 URL 锚点抢");
+  assert.match(hook, /before\.basis === null \|\| pageWidthBasis === null/u, "null → 数（第一次量到）不动，免得和 URL 锚点抢");
   assert.match(hook, /measurePageScrollProgress\(shell, pane\)/u, "量看得见的那栏");
   assert.match(hook, /applyPageScrollProgress\(shell, progress, "auto", pane\)/u, "放回同一栏");
   assert.match(hook, /const kept = hold\.current/u, "连着来的几个宽度用最开始量的那一处");
   assert.match(hook, /"wheel", "touchstart", "keydown", "pointerdown"/u, "用户自己滚就停手");
   const grid = readFileSync(new URL("../../../packages/reader/src/components/react-pdf/ReaderCompareGrid.tsx", import.meta.url), "utf8");
-  assert.match(grid, /useKeepPageOnResize\(shellEl, pageWidthBasis\)/u);
+  assert.match(grid, /useKeepPageOnResize\(shellEl, pageWidthBasis, fit, /u);
+  assert.match(hook, /before\.layout === layout && before\.fit !== null && fit !== null/u, "默认大小变了也停在原来那页；换了排法、自己调过的不归这里");
 });
 
 test("拖分栏不卡：每页画布单独一层（变宽变窄不重画像素）；宽度还在变时钩子不去量（停稳 READER_WIDTH_SETTLE_MS 才放回去）", () => {

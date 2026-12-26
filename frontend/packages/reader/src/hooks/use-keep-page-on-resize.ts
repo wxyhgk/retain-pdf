@@ -39,16 +39,19 @@ type Hold = {
   stop: () => void;
 };
 
-export function useKeepPageOnResize(shell: HTMLElement | null, pageWidthBasis: number | null): void {
-  const previous = useRef<number | null>(null);
+/** fit：没自己调过缩放时的默认大小（窗口、钉住的目录变了它跟着变），调过是 null；layout：换了排法（对照、双页）不归这里管。 */
+export function useKeepPageOnResize(shell: HTMLElement | null, pageWidthBasis: number | null, fit: number | null = null, layout = ""): void {
+  const previous = useRef<{ basis: number | null; fit: number | null; layout: string }>({ basis: null, fit: null, layout: "" });
   const hold = useRef<Hold | null>(null);
 
   // 布局阶段、页宽还没提交之前记下位置：这时眼前还是原来那一页。
   useLayoutEffect(() => {
     const before = previous.current;
-    previous.current = pageWidthBasis;
+    previous.current = { basis: pageWidthBasis, fit, layout };
     // 第一次量到宽度（null → 数）不是「变了」：那时还在找初始的页（URL 里的锚点）。
-    if (!shell || before === null || pageWidthBasis === null || Math.abs(before - pageWidthBasis) < 1) return;
+    if (!shell || before.basis === null || pageWidthBasis === null) return;
+    const refit = before.layout === layout && before.fit !== null && fit !== null && Math.abs(before.fit - fit) >= 0.0005;
+    if (Math.abs(before.basis - pageWidthBasis) < 1 && !refit) return;
     // 一次拖动、一次开关面板会连着来好几个宽度：还在钉着的话接着用最开始量的那一处，
     // 不重新量（这时眼前可能已经被挪过了）。
     const kept = hold.current;
@@ -115,7 +118,7 @@ export function useKeepPageOnResize(shell: HTMLElement | null, pageWidthBasis: n
       stableFrames = 0;
       frame = requestAnimationFrame(tick);
     }, READER_WIDTH_SETTLE_MS);
-  }, [shell, pageWidthBasis]);
+  }, [shell, pageWidthBasis, fit, layout]);
 
   useEffect(() => () => hold.current?.stop(), []);
 }

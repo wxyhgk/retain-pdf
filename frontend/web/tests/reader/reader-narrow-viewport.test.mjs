@@ -25,11 +25,11 @@ import {
   resolveReaderInitialMode,
   shouldPersistReaderMode,
 } from "../../../../frontend/packages/reader/src/hooks/reader-initial-mode.ts";
-import { defaultZoomForMode } from "../../../../frontend/packages/reader/src/pdf/reader-zoom.ts";
+import { comfortZoom, defaultZoomForMode } from "../../../../frontend/packages/reader/src/pdf/reader-zoom.ts";
 import { useReaderZoom } from "../../../../frontend/packages/reader/src/hooks/use-reader-zoom.ts";
 import {
   loadReaderViewState,
-  saveReaderViewState,
+  normalizeReaderViewState,
 } from "../../../../frontend/packages/reader/src/shared/state/reader-view-state.ts";
 import { installReaderDom } from "../helpers/dom.mjs";
 
@@ -135,14 +135,13 @@ test("自动套用的默认模式不写回存档；用户换过模式之后照�
 
 // ---------------------------------------------------------------- 默认缩放
 
-test("窄屏单栏默认缩放铺满阅读区；对照和宽屏照旧 50%", () => {
+test("窄屏单栏默认缩放铺满阅读区；对照 50%；宽屏单栏先按视口估一个", () => {
   assert.equal(defaultZoomForMode("translated", 375), 1);
   assert.equal(defaultZoomForMode("source", 375), 1);
   assert.equal(defaultZoomForMode("compare", 375), 0.5);
-  assert.equal(defaultZoomForMode("translated", 1280), 0.5);
-  assert.equal(defaultZoomForMode("translated", 720), 0.5);
-  // 不传视口宽度时是旧行为
-  assert.equal(defaultZoomForMode("translated"), 0.5);
+  assert.equal(defaultZoomForMode("compare", 1440), 0.5);
+  assert.equal(defaultZoomForMode("translated", 1440), comfortZoom({ basis: 1440, stage: 1440 }));
+  assert.equal(defaultZoomForMode("translated"), 0.5, "不知道视口多宽");
 });
 
 function setViewport(dom, width) {
@@ -162,53 +161,56 @@ async function mountZoom(initialMode, key) {
   return {
     root,
     api: () => latest,
-    setMode: (mode) => act(async () => root.render(createElement(Harness, { mode }))),
+    // 外壳量好以后告诉它这会儿几页并排、默认多大（app/use-page-frame）。
+    frame: (paired, zoom) => act(async () => latest.setZoomFrame({ paired, zoom })),
   };
 }
 
-test("窄屏：用户没选过缩放时，模式从对照换到译文，缩放跟着换成铺满；且不写进存档", async () => {
+test("没自己调过：换排法、书页区变宽变窄，缩放跟着默认走，不写进存档", async () => {
   const env = installReaderDom();
   try {
     setViewport(env.dom, 375);
-    const key = "job:narrow-zoom";
-    const { root, api, setMode } = await mountZoom("compare", key);
+    const key = "job:auto-zoom";
+    const { root, api, frame } = await mountZoom("compare", key);
     assert.equal(api().userZoom, 0.5);
-    await setMode("translated");
+    await frame(false, 1);
     assert.equal(api().userZoom, 1, "窄屏译文单栏还停在 50%，页宽只有半屏");
-    assert.equal(loadReaderViewState(key)?.zoom, undefined, "自动默认缩放被写进了存档");
-    root.unmount();
+    await frame(false, 0.69);
+    assert.deepEqual([api().userZoom, api().autoZoom], [0.69, 0.69]);
+    assert.equal(loadReaderViewState(key), null, "自动默认缩放被写进了存档");
+    await act(async () => root.unmount());
   } finally {
     env.restore();
   }
 });
 
-test("窄屏：存档里有用户选过的缩放时，换模式不动它", async () => {
+test("自己调过的：一页、两页并排各记各的，默认变了不动它；恢复默认以后不再记着", async () => {
   const env = installReaderDom();
   try {
-    setViewport(env.dom, 375);
-    const key = "job:narrow-zoom-saved";
-    saveReaderViewState(key, { zoom: 0.7 });
-    const { root, api, setMode } = await mountZoom("compare", key);
-    assert.equal(api().userZoom, 0.7);
-    await setMode("translated");
-    assert.equal(api().userZoom, 0.7);
-    root.unmount();
-  } finally {
-    env.restore();
-  }
-});
-
-test("窄屏：用户在本次会话里手动调过缩放后，换模式也不动它", async () => {
-  const env = installReaderDom();
-  try {
-    setViewport(env.dom, 375);
-    const key = "job:narrow-zoom-manual";
-    const { root, api, setMode } = await mountZoom("compare", key);
+    const key = "job:own-zoom";
+    const { root, api, frame } = await mountZoom("translated", key);
+    await frame(false, 0.69);
+    await act(async () => api().onZoomChange(0.8));
+    assert.deepEqual([api().userZoom, api().autoZoom], [0.8, null]);
+    await frame(false, 0.6);
+    assert.equal(api().userZoom, 0.8);
+    await frame(true, 0.5);
+    assert.equal(api().userZoom, 0.5, "对照照样左右各一半，不被单栏调过的撑出去");
     await act(async () => api().onZoomChange(0.6));
-    await setMode("translated");
-    assert.equal(api().userZoom, 0.6);
-    root.unmount();
+    await frame(false, 0.69);
+    assert.equal(api().userZoom, 0.8);
+    assert.deepEqual([loadReaderViewState(key).pageZoom, loadReaderViewState(key).pairZoom], [0.8, 0.6]);
+    await act(async () => api().resetZoom());
+    assert.deepEqual([api().userZoom, api().autoZoom], [0.69, 0.69]);
+    assert.deepEqual([loadReaderViewState(key).pageZoom, loadReaderViewState(key).pairZoom], [undefined, 0.6]);
+    await act(async () => root.unmount());
   } finally {
     env.restore();
   }
+});
+
+test("以前存的一个缩放：自己调的两种排法都接着用；正好 50% 是点过「恢复默认」，换成新的默认", () => {
+  const old = (zoom) => normalizeReaderViewState({ schema: "retainpdf_reader_view_v1", zoom });
+  assert.deepEqual([old(0.7).pageZoom, old(0.7).pairZoom, "zoom" in old(0.7)], [0.7, 0.7, false]);
+  assert.deepEqual([old(0.5).pageZoom, old(0.5).pairZoom], [undefined, undefined]);
 });

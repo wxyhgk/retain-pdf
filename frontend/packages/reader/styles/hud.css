@@ -2,7 +2,7 @@
  * 画在 .reader-stage 里（ReaderAppReactPdf），只盖书页区，左边固定的目录、搜索栏和右边停靠栏不被盖，中间那颗按书页区居中。
  * 这一层本身透明、不接点击，三颗纸色胶囊接（和顶上三颗一个样子）：
  * 左：搜索、书签、收藏（改了译文还没排进 PDF 时的提示也在这一颗）；中：页码、深色文档、缩放；右：画笔 ▾、截图、快捷键（?）。
- * 一直显示（页码要看得到；顶栏读的时候藏，底栏不藏）。书页区窄（< 600，按书页区量）时合成一颗横贯的；
+ * 往下读的时候淡掉（12-26，见下面 data-revealed），页码写在右缘的尺子上。书页区窄（< 600，按书页区量）时合成一颗横贯的；
  * 一行放不下的收进右边「更多」（12-25）。
  * 叠放和顶栏一样 29：窄屏停靠栏铺满中间工作区（30）时盖住它们。书页底下本来就留了 20vh，最后一页能翻到胶囊上面；
  * 栏内横向滚动条、出错提示往上让出 --reader-float-bottom-room（react-pdf.css）。
@@ -87,6 +87,40 @@
     border: 0;
     background: transparent;
     box-shadow: none;
+  }
+}
+
+/* 往下读着：正中那颗淡掉，压着正文的左右两颗也淡（data-fades，use-bottombar-reveal.ts）；还在 Tab 顺序里，Tab 到上面就出来。
+ * 开着弹出、正在填页码时不藏；触屏没有悬停，出不来，只在 (hover: hover) 的设备上藏。 */
+.reader-bottombar,
+.reader-bottombar-start,
+.reader-bottombar-center,
+.reader-bottombar-end {
+  transition: opacity var(--ui-motion-base, 160ms) ease;
+}
+
+@media (hover: hover) {
+  .reader-bottombar[data-revealed="false"]:not(:has([aria-expanded="true"], .reader-react-hud-page-form)) > :is(.reader-bottombar-center, .reader-bottombar-start[data-fades="true"], .reader-bottombar-end[data-fades="true"]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (hover: hover) {
+  @container reader-stage (max-width: 600px) {
+    .reader-bottombar[data-revealed="false"]:not(:has([aria-expanded="true"], .reader-react-hud-page-form)) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-bottombar,
+  .reader-bottombar-start,
+  .reader-bottombar-center,
+  .reader-bottombar-end {
+    transition: none;
   }
 }
 

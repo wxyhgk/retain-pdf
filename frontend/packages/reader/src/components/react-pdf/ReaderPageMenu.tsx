@@ -1,4 +1,4 @@
-// 右键书页弹出的菜单（钉在鼠标位置，贴边时往里收）：上面一行是扩展登记的菜单项（提问的「在这里提问 / 问这段」），
+// 右键书页弹出的菜单（钉在鼠标位置，贴边时往里收）：最上面一行是鼠标底下那一段的（改、复制、放大），中间是扩展登记的菜单项（提问的「在这里提问 / 问这段」），
 // 下面是扩展登记的几块（画笔的笔和颜色那一排）。2026-11-27 从画笔里拆出来（以前叫 ReaderInkMenu，画笔那一排写死在里面），
 // class 名照旧是 reader-ink-menu*（样式在 ink.css，没改名免得样式和测试一起动）。
 // 右键：书页区里出这个菜单；按住 Shift 再右键、输入框里、书页外照旧是浏览器自己的菜单；没有扩展往菜单里放东西也是浏览器的。
@@ -25,14 +25,19 @@ export function pageMenuFromContextMenu(event: { shiftKey: boolean; target: Even
   return { x: event.clientX, y: event.clientY, page };
 }
 
+const NONE: readonly ReaderMenuItem[] = [];
+
 export function ReaderPageMenu({
   menu,
   onClose,
+  blockActions = NONE,
   actions,
   sections,
 }: {
   menu: ReaderPageMenuState;
   onClose: () => void;
+  /** 鼠标底下这一段的（block-menu-items.ts），单独一行排在最上面。 */
+  blockActions?: readonly ReaderMenuItem[];
   actions: readonly ReaderMenuItem[];
   sections: readonly ReaderMenuSection[];
 }): ReactElement | null {
@@ -65,12 +70,12 @@ export function ReaderPageMenu({
   if (!menu) return null;
   const width = 380;
   const left = Math.max(8, Math.min(menu.x, (globalThis.innerWidth || width) - width - 8));
-  const top = Math.max(68, Math.min(menu.y, (globalThis.innerHeight || 600) - 60 - (actions.length ? 40 : 0)));
+  const top = Math.max(68, Math.min(menu.y, (globalThis.innerHeight || 600) - 60 - (actions.length ? 40 : 0) - (blockActions.length ? 40 : 0)));
   return (
     <div ref={root} className="reader-ink-menu" style={{ left, top }} data-ink-menu="true">
-      {actions.length ? (
-        <div className="reader-ink-menu-actions" role="menu" aria-label="书页">
-          {actions.map((action) => (
+      {([["这一段", blockActions], ["书页", actions]] as const).map(([name, items]) => (items.length ? (
+        <div key={name} className="reader-ink-menu-actions" role="menu" aria-label={name}>
+          {items.map((action) => (
             <Button
               key={action.key}
               className="reader-ink-menu-action"
@@ -87,7 +92,7 @@ export function ReaderPageMenu({
             </Button>
           ))}
         </div>
-      ) : null}
+      ) : null))}
       {sections.map((section) => <Fragment key={section.id}>{section.render({ page: menu.page, close: onClose })}</Fragment>)}
     </div>
   );
