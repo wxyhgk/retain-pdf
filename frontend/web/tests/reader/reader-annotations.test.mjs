@@ -1,7 +1,8 @@
 /** 笔记面板（2026-12-24）：高亮、笔记、收藏合成一张单子；给高亮写批注存成同一处的笔记；删了能撤销；读不出来说原因。 */
-import test from "node:test";
+import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { mergeNotes } from "@retainpdf/notes";
 
 import {
   buildAnnotations,
@@ -14,6 +15,9 @@ import { forgetAnnotationDraftsInMemory } from "../../../packages/reader/src/ann
 import { readerPanelWidth } from "../../../packages/reader/src/components/react-pdf/reader-dock-tabs.ts";
 import { mockReaderHighlights } from "../../src/platform/mock/reader-highlights.ts";
 import { mockReaderNotes } from "../../src/platform/mock/reader-notes.ts";
+
+// 合正文的那块是用到才下的：先下好，慢的机器上不会等不及。
+before(() => mergeNotes("", "", ""));
 
 const highlight = (id, page, y, text, extra = {}) => ({ id, page, pane: "source", versionId: null, itemId: null, rects: [{ x: 0.1, y, w: 0.5, h: 0.02 }], text, color: "yellow", createdAt: "2026-12-24T00:00:00Z", ...extra });
 const note = (id, anchor, body, extra = {}) => ({ id, documentId: "doc", anchor: { pane: "source", itemId: null, point: null, selectedText: "", ...anchor }, body, source: null, createdAt: "2026-12-24T00:00:00Z", updatedAt: "2026-12-24T00:00:00Z", ...extra });
