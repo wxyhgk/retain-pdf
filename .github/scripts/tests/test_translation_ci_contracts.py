@@ -1,9 +1,19 @@
 """Keep the daily offline gate and optional order check distinct from live evals."""
+import re
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
 ENTRY = '$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/run_translation_tests.py'
+
+
+TYPST_SETUP = "uses: ./.github/actions/setup-test-typst"
+
+
+def _job(workflow: str, name: str) -> str:
+    """工作流里一个 job 的那一段：从它的名字到下一个同级的名字。"""
+    body = workflow.split(f"\n  {name}:\n", 1)[1]
+    return re.split(r"\n  [\w-]+:\n", body, maxsplit=1)[0]
 
 
 def test_daily_gate_runs_only_benchmarks_after_the_full_devtools_suite():
@@ -16,11 +26,18 @@ def test_daily_gate_runs_only_benchmarks_after_the_full_devtools_suite():
     pipeline_tests = '"$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests" -q'
     assert pipeline_tests + ' -m "not needs_typst"' in workflow
     assert pipeline_tests + " -m needs_typst\n" in workflow
-    hermetic = workflow.index(pipeline_tests + ' -m "not needs_typst"')
-    typst_setup = workflow.index("uses: ./.github/actions/setup-test-typst")
-    integration = workflow.index(pipeline_tests + " -m needs_typst\n")
+    # 只看 python-services 这一段：别的 job 也装 typst。
+    python_services = _job(workflow, "python-services")
+    hermetic = python_services.index(pipeline_tests + ' -m "not needs_typst"')
+    typst_setup = python_services.index(TYPST_SETUP)
+    integration = python_services.index(pipeline_tests + " -m needs_typst\n")
     assert hermetic < typst_setup < integration
-    assert "uses: ./.github/actions/setup-test-typst" in workflow
+
+
+def test_rust_tests_run_with_typst_installed():
+    """有一条 Rust 接口测试真起流水线做手机版，要机器上有 typst。"""
+    rust = _job((ROOT / ".github/workflows/tests.yml").read_text(), "rust-workspace")
+    assert rust.index(TYPST_SETUP) < rust.index("cargo test --locked --workspace")
 
 
 def test_order_check_is_manual_and_never_starts_live_evaluation():

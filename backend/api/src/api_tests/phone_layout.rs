@@ -302,7 +302,6 @@ async fn its_usage_counts_for_the_book_but_not_for_estimates() {
 }
 
 /// 一直回 401 的假模型服务。返回地址和它收到的每个请求的头。
-#[cfg(unix)]
 fn refusing_model() -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
     use std::io::{Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -344,28 +343,12 @@ fn refusing_model() -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
     (url, seen)
 }
 
-/// 流水线外面包一层，给它一个假的 Typst：这条测试走不到编译，跑 Rust 测试的机器上也不一定装了。
-#[cfg(unix)]
-fn with_stand_in_typst(state: &mut AppState) {
-    use std::os::unix::fs::PermissionsExt;
-    let write = |name: &str, body: String| {
-        let path = state.config.data_root.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        path.to_string_lossy().into_owned()
-    };
-    let typst = write("stand-in-typst", "exit 1".to_string());
-    let pipeline_command = write("pipeline", format!("TYPST_BIN='{typst}' exec '{}' \"$@\"", state.config.pipeline_command));
-    state.config = Arc::new(crate::config::AppConfig { pipeline_command, ..(*state.config).clone() });
-}
-
 /// 真起流水线：Rust 写的 spec 它读得懂、密钥它拿得到、失败按手机版说话。模型是本机假的，不花钱。
-#[cfg(unix)]
+/// 要机器上有 typst（CI 的 rust-workspace 会装）。
 #[tokio::test]
 async fn the_real_worker_reads_the_spec_and_its_failure_never_suggests_resuming() {
     let (mut state, document_id) = translated_book("phone-layout-worker");
     state.job_slots = Arc::new(tokio::sync::Semaphore::new(1));
-    with_stand_in_typst(&mut state);
     let (base_url, seen) = refusing_model();
     let refusing = PhoneLayoutConnection {
         credential_ref: "cred_mine".into(),
