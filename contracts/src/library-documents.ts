@@ -37,6 +37,7 @@ export type LibraryDocumentsSchema =
   | ListDocumentsQuery
   | PatchCollectionInput
   | PatchDocumentInput
+  | PatchStudySettingsInput
   | PatchTagInput
   | PatchTranslationVersionInput
   | PhoneLayoutCreatedView
@@ -45,6 +46,7 @@ export type LibraryDocumentsSchema =
   | SearchResultView
   | SetCurrentTranslationVersionInput
   | SetDocumentTagsInput
+  | StudySettingsRecord
   | StudyVersionCreatedView
   | TagDeleteResultView
   | TagListView
@@ -1203,6 +1205,12 @@ export interface PatchDocumentInput {
   reading_status?: ("unread" | "reading" | "done") | null;
 }
 /**
+ * study_settings.rs :: PatchStudySettingsInput（deny_unknown_fields）。什么都不给回现在的。
+ */
+export interface PatchStudySettingsInput {
+  auto_generate?: boolean;
+}
+/**
  * views.rs :: PatchTagInput（deny_unknown_fields）。
  */
 export interface PatchTagInput {
@@ -1376,6 +1384,19 @@ export interface SetCurrentTranslationVersionInput {
  */
 export interface SetDocumentTagsInput {
   tag_ids: string[];
+}
+/**
+ * study_settings.rs :: StudySettingsRecord。
+ */
+export interface StudySettingsRecord {
+  /**
+   * 翻完自动生成学习版，默认开。
+   */
+  auto_generate: boolean;
+  /**
+   * 最后一次改的时间；没改过 null。
+   */
+  updated_at: string | null;
 }
 /**
  * study.rs :: StudyVersionCreatedView。

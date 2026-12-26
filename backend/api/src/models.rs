@@ -69,7 +69,7 @@ pub mod api {
         CreateHighlightInput, HighlightDeleteResultView, HighlightListView, HighlightRecord, HighlightRect, HighlightRectInput,
         PatchHighlightInput,
         ListStudyWordClicksQuery, ListStudyWordsQuery, RecordStudyWordsInput, StudyWordClickListView, StudyWordListView,
-        StudyWordsRecorded,
+        StudyWordsRecorded, PatchStudySettingsInput, StudySettingsRecord,
         InkChanged, InkChangesInput, InkPageView, InkStroke, ListInkQuery,
         CreateNoteInput, NoteDeleteResultView, NoteListView, NotePoint, NotePointInput, NoteRecord, NoteVersionListView,
         NoteVersionRecord, PatchNoteInput,

@@ -291,6 +291,11 @@ pub(super) const MIGRATIONS: &[Migration] = &[
         name: "item_note_versions",
         sql: include_str!("v56_item_note_versions.sql"),
     },
+    Migration {
+        version: 57,
+        name: "study_settings",
+        sql: include_str!("v57_study_settings.sql"),
+    },
 ];
 
 #[cfg(test)]

@@ -12,6 +12,20 @@
 
 ---
 
+## 自动生成学习版的开关（2026-12-26，feat/study-auto-setting）
+
+只增不改，不接也不受影响（默认开着，和现在一样）。用户要在界面上能关。接口见 [书与文档 · 学习版](../../api/13-书库/01-书与文档.md#学习版)，契约 `library-documents.v1`。
+
+- 旧写法：没有接口，只能用环境变量关。
+- 新写法：`GET /study-settings` → `{auto_generate, updated_at}`；`PATCH /study-settings`，请求体 `{"auto_generate": false}`，返回改完的设置，马上生效。
+
+要做的：
+
+1. 契约里两个接口还没有 `client_name`，接的时候加上，重新生成 `frontend/packages/api`；`contracts/tests/endpoint-client-names.test.mjs` 的名单、
+   登记表 `backend/api/src/app/router/study_words.rs` 的 `by(none)`（改成 `by(web)`）跟着改，再 `UPDATE_ROUTES=1` 生成接口目录。
+2. 设置里加一个开关「翻译完自动生成学习版」。说明可以写：不调用模型、不花钱；关掉后仍可在阅读页手动生成。
+3. 状态从 `GET` 读，不要存浏览器。改失败了开关退回原样。
+
 ## 手机版：选几页排成手机上看的单栏 PDF（2026-12-26，feat/phone-layout-api）
 
 新功能，旧接口不变，不接也不受影响。用户在书里选几页译好的，后端调模型排成一份单栏 PDF，**花用户自己 key 的钱**。

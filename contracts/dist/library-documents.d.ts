@@ -5,7 +5,7 @@
 /**
  * Endpoint input, query, and output DTOs published by library-documents.v1.schema.json.
  */
-export type LibraryDocumentsSchema = AddCollectionDocumentsInput | ApplyDocumentMetadataSuggestionInput | CollectionDeleteResultView | CollectionDocumentRemoveResultView | CollectionListView | CollectionRecord | CreateCollectionInput | CreateDocumentMetadataSuggestionInput | CreateJobInput | CreatePhoneLayoutInput | CreateStudyVersionInput | CreateTagInput | DeleteDocumentQuery | DocumentDeleteResultView | DocumentFilesView | DocumentJobListView | DocumentListView | DocumentMetadataSuggestionApplyView | DocumentMetadataSuggestionListView | DocumentMetadataSuggestionView | DocumentReadingQuery | DocumentReadingView | DocumentRecord | JobSubmissionView | ListDocumentJobsQuery | ListDocumentMetadataSuggestionsQuery | ListDocumentsQuery | PatchCollectionInput | PatchDocumentInput | PatchTagInput | PatchTranslationVersionInput | PhoneLayoutCreatedView | PhoneLayoutListView | SearchQuery | SearchResultView | SetCurrentTranslationVersionInput | SetDocumentTagsInput | StudyVersionCreatedView | TagDeleteResultView | TagListView | TagRecord | TranslationCoverageView | TranslationVersionsQuery | TranslationVersionsView;
+export type LibraryDocumentsSchema = AddCollectionDocumentsInput | ApplyDocumentMetadataSuggestionInput | CollectionDeleteResultView | CollectionDocumentRemoveResultView | CollectionListView | CollectionRecord | CreateCollectionInput | CreateDocumentMetadataSuggestionInput | CreateJobInput | CreatePhoneLayoutInput | CreateStudyVersionInput | CreateTagInput | DeleteDocumentQuery | DocumentDeleteResultView | DocumentFilesView | DocumentJobListView | DocumentListView | DocumentMetadataSuggestionApplyView | DocumentMetadataSuggestionListView | DocumentMetadataSuggestionView | DocumentReadingQuery | DocumentReadingView | DocumentRecord | JobSubmissionView | ListDocumentJobsQuery | ListDocumentMetadataSuggestionsQuery | ListDocumentsQuery | PatchCollectionInput | PatchDocumentInput | PatchStudySettingsInput | PatchTagInput | PatchTranslationVersionInput | PhoneLayoutCreatedView | PhoneLayoutListView | SearchQuery | SearchResultView | SetCurrentTranslationVersionInput | SetDocumentTagsInput | StudySettingsRecord | StudyVersionCreatedView | TagDeleteResultView | TagListView | TagRecord | TranslationCoverageView | TranslationVersionsQuery | TranslationVersionsView;
 /**
  * retainpdf-core models::domain::WorkflowKind。
  */
@@ -1149,6 +1149,12 @@ export interface PatchDocumentInput {
     reading_status?: ("unread" | "reading" | "done") | null;
 }
 /**
+ * study_settings.rs :: PatchStudySettingsInput（deny_unknown_fields）。什么都不给回现在的。
+ */
+export interface PatchStudySettingsInput {
+    auto_generate?: boolean;
+}
+/**
  * views.rs :: PatchTagInput（deny_unknown_fields）。
  */
 export interface PatchTagInput {
@@ -1322,6 +1328,19 @@ export interface SetCurrentTranslationVersionInput {
  */
 export interface SetDocumentTagsInput {
     tag_ids: string[];
+}
+/**
+ * study_settings.rs :: StudySettingsRecord。
+ */
+export interface StudySettingsRecord {
+    /**
+     * 翻完自动生成学习版，默认开。
+     */
+    auto_generate: boolean;
+    /**
+     * 最后一次改的时间；没改过 null。
+     */
+    updated_at: string | null;
 }
 /**
  * study.rs :: StudyVersionCreatedView。

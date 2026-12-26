@@ -198,6 +198,9 @@ test("tag endpoints carry their client names", () => {
     // 手机版（2026-12-26）；前端接时加 client_name
     ["POST", "/api/v1/documents/:document_id/phone-layouts", undefined, "json", "PhoneLayoutCreatedView"],
     ["GET", "/api/v1/documents/:document_id/phone-layouts", undefined, "json", "PhoneLayoutListView"],
+    // 学习版的设置（2026-12-26）；前端接时加 client_name
+    ["GET", "/api/v1/study-settings", undefined, "json", "StudySettingsRecord"],
+    ["PATCH", "/api/v1/study-settings", undefined, "json", "StudySettingsRecord"],
   ]);
   assert.deepEqual(read("study-words.v1.schema.json").endpoints.filter((endpoint) => endpoint.client_name).map(({ method, path, client_name }) => [method, path, client_name]), [
     ["POST", "/api/v1/documents/:document_id/study-words/events", "recordStudyWords"],

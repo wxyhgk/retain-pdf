@@ -91,6 +91,8 @@
   `keep_replaced_body`；版本 `revision` 是正文的指纹，不存。只在本机，不同步，比对工具不导出。
 - 学习版的词（v54，见 [记录点击和见过几次](../../ops/planning/study-version/20261225-记录点击和见过.md)，`db/study_words.rs`）：
   `study_word_clicks` 点一次一行，`study_word_sightings` 一处一天一行。只加不改；删书、删版本只把关联清空，记录留着；不同步，比对工具不导出。
+- 学习版的设置（v57，见 [自动生成的开关](../../ops/planning/study-version/20261226-自动生成的开关.md)，`db/study_settings.rs`）：`study_settings` 只有一行，
+  没有这一行就是默认（翻完自动生成）。只在本机，不同步，比对工具不导出。
 - 阅读页手写笔迹（v53，见 [手写笔迹存书库](../../ops/planning/reader-redesign/20261225-手写笔迹存书库-后端.md)，`db/reader_ink.rs`）：`reader_ink_strokes` 一笔一行，
   主键（书，客户端给的编号），不是书库条目；只有加和真删，删书跟着删，不同步，比对工具不导出。
 - 多设备同步的数据库一侧在 `db/sync.rs`（机制写在文件开头），阅读页那几种（v52：笔记、高亮、对话、消息、记忆）写进本机时要多算的在
