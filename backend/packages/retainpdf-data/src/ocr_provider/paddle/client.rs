@@ -9,6 +9,7 @@ use reqwest::{multipart, Client, Response};
 use serde_json::{json, Value};
 
 use crate::config::PaddleRuntimeConfig;
+use crate::ocr_provider::body_interrupted;
 use crate::ocr_provider::paddle::errors::{PaddleProviderError, PADDLE_TASK_FAILED_CODE};
 use crate::ocr_provider::paddle::models::{
     PaddleJsonlLine, PaddlePollData, PaddlePollEnvelope, PaddleSubmitEnvelope,
@@ -46,13 +47,6 @@ impl PaddleJsonlDownload {
         self.response.content_length()
     }
 
-    pub async fn into_payload(self) -> Result<PaddleResultPayload> {
-        let text = self.response.text().await.map_err(|err| {
-            anyhow::Error::new(PaddleProviderError::request_failed("download", &err, None))
-        })?;
-        let payload = combine_jsonl_payload(&text)?;
-        Ok(PaddleResultPayload { payload })
-    }
 }
 
 impl PaddleClient {
@@ -343,10 +337,27 @@ impl PaddleClient {
     }
 
     pub async fn download_jsonl_result(&self, jsonl_url: &str) -> Result<PaddleResultPayload> {
-        self.open_jsonl_result(jsonl_url).await?.into_payload().await
+        let download = self.open_jsonl_result(jsonl_url).await?;
+        self.read_jsonl_result(download, jsonl_url).await
     }
 
-    /// 拿到结果 JSONL 的响应头就返回，正文留给 [`PaddleJsonlDownload::into_payload`]
+    /// 读完正文。读到一半断线就从头再下（次数和其他只读请求一样）：识别已经做完、花过钱了，不该因为一次断线整个重来。
+    pub async fn read_jsonl_result(&self, mut download: PaddleJsonlDownload, jsonl_url: &str) -> Result<PaddleResultPayload> {
+        let mut attempt = 1;
+        loop {
+            match download.response.text().await {
+                Ok(text) => return Ok(PaddleResultPayload { payload: combine_jsonl_payload(&text)? }),
+                Err(err) if body_interrupted(&err) && attempt < self.runtime.request_retry_attempts => {
+                    tokio::time::sleep(Duration::from_millis(self.runtime.request_retry_base_delay_millis * attempt as u64)).await;
+                    attempt += 1;
+                    download = self.open_jsonl_result(jsonl_url).await?;
+                }
+                Err(err) => return Err(anyhow::Error::new(PaddleProviderError::request_failed("download", &err, None))),
+            }
+        }
+    }
+
+    /// 拿到结果 JSONL 的响应头就返回，正文留给 [`Self::read_jsonl_result`]
     /// 再读。拆两步是为了让调用方在下载正文（样本 1.8 MB 要 12s）之前就能
     /// 拿到 Content-Length，先把「正在下载 x MB」写给前端。
     pub async fn open_jsonl_result(&self, jsonl_url: &str) -> Result<PaddleJsonlDownload> {
@@ -565,6 +576,55 @@ fn combine_jsonl_payload(text: &str) -> Result<Value> {
 mod tests {
     use super::combine_jsonl_payload;
     use super::normalize_model_name;
+    use super::{body_interrupted, PaddleClient, PaddleRuntimeConfig};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// 前 `cut` 次只发一半就断，之后发全；返回地址和被请求的次数。
+    async fn half_sent(cut: usize) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/result", listener.local_addr().unwrap());
+        let served = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = served.clone();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let body = r#"{"result":{"layoutParsingResults":[{"page":1}]}}"#;
+                let sent = if count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < cut { &body[..20] } else { body };
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let _ = stream.write_all(format!("{head}{sent}").as_bytes()).await;
+                let _ = stream.shutdown().await;
+            }
+        });
+        (url, served)
+    }
+
+    #[tokio::test]
+    async fn a_result_cut_off_halfway_is_downloaded_again() {
+        let mut runtime = PaddleRuntimeConfig::from_env();
+        runtime.request_retry_attempts = 3;
+        runtime.request_retry_base_delay_millis = 1;
+        let client = PaddleClient::with_runtime("http://127.0.0.1", "token", runtime);
+
+        let (url, served) = half_sent(2).await;
+        let result = client.download_jsonl_result(&url).await.unwrap();
+        assert_eq!(result.payload["layoutParsingResults"].as_array().unwrap().len(), 1);
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 3);
+
+        // 一直断：到次数为止
+        let (url, served) = half_sent(usize::MAX).await;
+        assert!(client.download_jsonl_result(&url).await.is_err());
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn only_a_cut_off_body_counts_as_interrupted() {
+        let (url, _) = half_sent(1).await;
+        let cut = reqwest::get(&url).await.unwrap().bytes().await.unwrap_err();
+        assert!(!cut.is_body(), "报的是解码失败，不能只看 is_body");
+        assert!(body_interrupted(&cut));
+        let wrong_shape = reqwest::get(&url).await.unwrap().json::<Vec<u8>>().await.unwrap_err();
+        assert!(!body_interrupted(&wrong_shape));
+    }
 
     #[test]
     fn combine_jsonl_payload_merges_layout_results_and_data_info() {

@@ -50,6 +50,7 @@ def test_everything_comes_out_in_the_map_format(tmp_path):
     assert [listed[key] for key in ("calls", "measured", "errors", "slow")] == [9, 8, 1, 3]
     assert "网页" in listed["callers"] and listed["code"].startswith("backend/api/src/routes/jobs/lifecycle.rs ")
 
+    assert any("从 2026-12-01 起累计，更早" in note for note in data["notes"])
     newest, failed = data["runs"]
     assert (newest["id"], newest["title"], newest["status"], newest["seconds"]) == ("j2", "j2", "ok", None)
     assert (failed["title"], failed["kind"], failed["seconds"]) == ("一本书", "翻译整本", 60)

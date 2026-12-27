@@ -27,6 +27,13 @@ pub use types::{
     OcrProviderOptionSpec, OcrProviderPublicDefinition, OcrTaskHandle, OcrTaskState, OcrTaskStatus,
 };
 
+/// 回应正文没收全：读到一半断线、超时。`Response::bytes()`、`text()` 把它报成「解码失败」，`is_body()` 是 false，
+/// 里面包几层还看客户端设没设超时，所以反过来认：解码失败里，只有正文收全了但 JSON 不对的不算。
+pub fn body_interrupted(err: &reqwest::Error) -> bool {
+    let wrong_content = std::error::Error::source(err).is_some_and(|cause| cause.is::<serde_json::Error>());
+    err.is_body() || (err.is_decode() && !wrong_content)
+}
+
 pub fn parse_provider_kind(value: &str) -> OcrProviderKind {
     match value.trim().to_ascii_lowercase().as_str() {
         "mineru" => OcrProviderKind::Mineru,

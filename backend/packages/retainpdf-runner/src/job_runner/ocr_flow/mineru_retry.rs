@@ -7,6 +7,7 @@ use super::save_ocr_job;
 use crate::job_events::record_custom_runtime_event_with_resources;
 use crate::job_runner::{register_job_retry, ProcessRuntimeDeps};
 use crate::models::domain::{now_iso, JobRuntimeState};
+use crate::ocr_provider::body_interrupted;
 use crate::ocr_provider::mineru::response_error::MineruResponseError;
 
 pub(super) fn mineru_error_chain_text(err: &anyhow::Error) -> String {
@@ -158,7 +159,7 @@ pub(super) fn should_retry_mineru_poll_error(err: &anyhow::Error) -> bool {
         if let Some(status) = network.status() {
             return matches!(status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504);
         }
-        return network.is_timeout() || network.is_connect() || network.is_body();
+        return network.is_timeout() || network.is_connect() || body_interrupted(network);
     }
     // Compatibility for older process/string-only errors; never match bare
     // status numbers, which can occur in a URL, trace ID, or filename.
