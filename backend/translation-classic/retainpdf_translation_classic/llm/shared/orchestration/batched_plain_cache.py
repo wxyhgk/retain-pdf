@@ -5,6 +5,7 @@ import json
 from retainpdf_translation.artifacts import TranslationDiagnosticsCollector
 from retainpdf_translation_classic.llm.result_canonicalizer import canonicalize_batch_result
 from retainpdf_translation_classic.llm.result_validator import validate_batch_result
+from retainpdf_translation_classic.llm.shared.orchestration.missing_tail import missing_tail_citations
 from retainpdf_translation.llm.validation.errors import EmptyTranslationError
 from retainpdf_translation.llm.validation.errors import EnglishResidueError
 from retainpdf_translation.llm.validation.errors import MathDelimiterError
@@ -60,6 +61,12 @@ def split_and_validate_cached_batch(
         try:
             canonical = canonicalize_batch_result([item], {item_id: cached_item_result})
             validate_batch_result([item], canonical, diagnostics=diagnostics)
+            if missing_tail_citations(item, canonical):
+                # 以前存下的半段译文：当没命中，重翻一次
+                validated_uncached.append(item)
+                if request_label:
+                    print(f"{request_label}: dropped half-translated cached translation for {item_id}", flush=True)
+                continue
             valid_cached.update(canonical)
         except _CACHE_VALIDATION_ERRORS as exc:
             validated_uncached.append(item)

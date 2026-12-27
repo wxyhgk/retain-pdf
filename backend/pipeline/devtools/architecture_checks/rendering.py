@@ -196,6 +196,10 @@ RENDERING_LAYER_IMPORT_EXCEPTIONS: dict[Path, tuple[str, ...]] = {
     Path("source/items.py"): (
         "retainpdf_pipeline.render.layout.model.render_text",
     ),
+    # 擦字和画字问同一个判断（keeps_source_text）：不重画的块不许擦。
+    Path("source_cleanup/planning/evidence.py"): (
+        "retainpdf_pipeline.render.layout.payload.render_item",
+    ),
 }
 REMOVED_SOURCE_PREPARATION_BBOX_MODULES = (
     "retainpdf_pipeline.render.source.preparation.bbox_text_strip_accumulator",

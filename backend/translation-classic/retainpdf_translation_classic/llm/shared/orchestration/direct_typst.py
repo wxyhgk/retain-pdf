@@ -14,6 +14,8 @@ from retainpdf_translation_classic.llm.shared.orchestration.direct_typst_repair 
 from retainpdf_translation_classic.llm.shared.orchestration.direct_typst_salvage import try_salvage_direct_typst_protocol_shell_error
 from retainpdf_translation_classic.llm.shared.orchestration.identical_copy import with_translate_hint
 from retainpdf_translation_classic.llm.shared.orchestration.identical_copy import worth_retrying_identical_copy
+from retainpdf_translation_classic.llm.shared.orchestration.missing_tail import missing_tail_citations
+from retainpdf_translation_classic.llm.shared.orchestration.missing_tail import with_full_text_hint
 import retainpdf_translation_classic.llm.shared.orchestration.terminal_payloads as terminal_payloads
 from retainpdf_translation_classic.llm.shared.orchestration.metadata import attach_result_metadata
 from retainpdf_translation_classic.llm.shared.orchestration.metadata import restore_runtime_term_tokens
@@ -90,6 +92,9 @@ def translate_direct_typst_plain_text_with_retries(
     last_error: Exception | None = None
     # 发给模型的条目：模型把有英文的原文原样交回时，下一次带上"这是要翻的英文"的提示（identical_copy）
     request_item = item
+    retry_route: list[str] = []
+    # 漏了后半段的那次译文：重翻后还是漏，或者重翻出错，就收下它（missing_tail）
+    partial_result: dict[str, dict[str, str]] | None = None
 
     for attempt in range(1, plain_attempts + 1):
         started = time.perf_counter()
@@ -120,19 +125,40 @@ def translate_direct_typst_plain_text_with_retries(
                 if request_label:
                     print(f"{request_label}: direct_typst plain-text returned the source unchanged, retrying with a hint", flush=True)
                 request_item = with_translate_hint(item, target_language_name=context.target_language_name)
+                retry_route = ["identical_copy_retry"]
                 continue
+            lost = missing_tail_citations(item, result) if attempt < plain_attempts and request_item is item else []
+            if lost:
+                if request_label:
+                    print(f"{request_label}: direct_typst plain-text lost the second half (citations {' '.join(lost)}), retrying with a hint", flush=True)
+                partial_result = result
+                request_item = with_full_text_hint(item, lost)
+                retry_route = ["missing_tail_retry"]
+                continue
+            if partial_result is not None and missing_tail_citations(item, result):
+                result = max(partial_result, result, key=lambda one: len(str(one[item["item_id"]].get("translated_text") or "")))
             result = restore_runtime_term_tokens(result, item=item)
             result = attach_result_metadata(
                 result,
                 item=item,
                 context=context,
-                route_path=route_prefix + (["identical_copy_retry"] if request_item is not item else []),
+                route_path=route_prefix + retry_route,
                 output_mode_path=["plain_text"],
             )
             if request_label:
                 print(f"{request_label}: direct_typst plain-text ok in {time.perf_counter() - started:.2f}s", flush=True)
             return result
         except Exception as exc:
+            if partial_result is not None:
+                if request_label:
+                    print(f"{request_label}: direct_typst retry for the lost half failed, keep the first translation: {type(exc).__name__}: {exc}", flush=True)
+                return attach_result_metadata(
+                    restore_runtime_term_tokens(partial_result, item=item),
+                    item=item,
+                    context=context,
+                    route_path=route_prefix + retry_route,
+                    output_mode_path=["plain_text"],
+                )
             if not is_named_validation_exception(
                 exc,
                 "EmptyTranslationError",
