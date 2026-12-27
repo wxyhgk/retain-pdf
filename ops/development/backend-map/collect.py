@@ -179,6 +179,9 @@ def runs(db_path: Path, notes: list[str]) -> tuple[list[dict], dict[str, dict[st
             kind = STATUSES.get(row["status"], "other")
             stage = totals.setdefault(row["stage_key"], {})
             stage[kind] = stage.get(kind, 0) + row["n"]
+        since = connection.execute("SELECT MIN(created_at) FROM pipeline_stages").fetchone()[0]
+        if since:
+            notes.append(f"流程上的完成、失败次数从 {since[:10]} 起累计，更早的任务没有记每一步。")
         jobs = connection.execute(
             """SELECT j.job_id, j.workflow, j.status, j.created_at, j.started_at, j.finished_at, j.error, j.failure_json, d.title
                FROM jobs j LEFT JOIN library_documents d ON d.document_id = j.document_id
@@ -197,7 +200,7 @@ def runs(db_path: Path, notes: list[str]) -> tuple[list[dict], dict[str, dict[st
     finally:
         connection.close()
     if len(jobs) == RUN_LIMIT:
-        notes.append(f"任务只列最近 {RUN_LIMIT} 个；流程上的次数是全部的。")
+        notes.append(f"任务只列最近 {RUN_LIMIT} 个。")
     return [{
         "id": row["job_id"], "title": row["title"] or row["job_id"], "kind": WORKFLOWS.get(row["workflow"], row["workflow"]),
         "status": STATUSES.get(row["status"], "other"), "started_at": row["started_at"] or row["created_at"],
