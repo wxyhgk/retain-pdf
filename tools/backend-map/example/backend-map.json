@@ -1,0 +1,5 @@
+{
+  "name": "示例：网店",
+  "openapi": "openapi.json",
+  "command": ["python3", "collect.py"]
+}

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后端地图</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --line:#dfe3e8; --text:#1f2937; --soft:#5f6b7a; --blue:#2563eb; --pick:#e8effd; --green:#15803d; --red:#c02626; --redbg:#fdf0f0; --bar:#94a3b8; --amber:#d97706; }
+@media (prefers-color-scheme: dark) { :root { --bg:#15171b; --card:#1e2126; --line:#343a43; --text:#e6e8eb; --soft:#9aa5b1; --blue:#7aa7ff; --pick:#25324d; --green:#5bc587; --red:#ff8585; --redbg:#3a2326; --bar:#66758a; --amber:#e8a23d; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; padding:12px 24px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+h1 { font-size:16px; margin:0; } h2 { font-size:15px; margin:0 0 8px; } h3 { font-size:13px; margin:16px 0 4px; color:var(--soft); font-weight:500; }
+nav { display:flex; gap:4px; } main { max-width:1200px; margin:0 auto; padding:20px 24px 60px; }
+button, select, input { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:7px; padding:4px 11px; }
+button { cursor:pointer; } nav button { border-color:transparent; } nav button[aria-selected=true] { background:var(--pick); color:var(--blue); font-weight:600; }
+:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+.right { margin-left:auto; display:flex; gap:8px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; } .two .card { margin:0; } .two { margin-bottom:16px; }
+.soft { color:var(--soft); } .bad { color:var(--red); } .good { color:var(--green); } .small { font-size:12.5px; }
+.scroll { overflow-x:auto; } svg { display:block; max-width:none; }
+.node { cursor:pointer; } .node rect { fill:var(--card); stroke:var(--line); stroke-width:1.5; } .node.hot rect { fill:var(--redbg); stroke:var(--red); } .node.on rect { stroke:var(--blue); stroke-width:2.5; }
+.node text { fill:var(--text); text-anchor:middle; font-size:14px; } .node text.name { font-weight:600; } .node text.sub { font-size:12px; fill:var(--soft); } .node text.good { fill:var(--green); } .node text.bad { fill:var(--red); }
+.edge { fill:none; stroke:var(--bar); stroke-width:1.5; } .edge.on { stroke:var(--blue); stroke-width:2.5; } .edge.dim { opacity:.2; }
+.barrow { display:grid; grid-template-columns:minmax(120px,45%) 1fr 48px; gap:10px; align-items:center; width:100%; border:0; background:none; padding:4px 6px; text-align:left; }
+.barrow:hover, tr.click:hover { background:var(--pick); } .barrow i { display:block; height:12px; border-radius:3px; background:var(--bar); } .barrow.first i { background:var(--amber); } .barrow b { font-weight:500; text-align:right; }
+.barrow span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; font-weight:500; color:var(--soft); white-space:nowrap; } th button { border:0; padding:0; background:none; color:inherit; } th, td { padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; } tr.click { cursor:pointer; } .num { text-align:right; } .num, .keep { white-space:nowrap; }
+code { font:12.5px ui-monospace, Menlo, monospace; overflow-wrap:anywhere; } .tools { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; } .tools input { flex:1 1 240px; }
+.steps { display:flex; gap:3px; height:26px; margin:8px 0; } .steps div { background:var(--bar); color:#fff; border-radius:4px; overflow:hidden; white-space:nowrap; padding:2px 7px; font-size:12px; min-width:8px; } .steps .failed { background:var(--red); } .steps .ok { background:var(--green); }
+@media (prefers-color-scheme: dark) { .steps div { color:#15171b; } }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0; font:12.5px/1.6 ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<header><h1 id="name">后端地图</h1><nav role="tablist" id="tabs"></nav><div class="right"><select id="dataset" aria-label="看哪份数据"></select><button id="reload">重新读</button></div></header>
+<main id="main"></main>
+<script>
+"use strict";
+const TABS = [["flow", "流程"], ["endpoints", "接口"], ["runs", "任务"], ["modules", "代码结构"]];
+const STATUS = {ok: "成功", failed: "失败", running: "进行中", other: "其他"};
+const state = {tab: "flow", pick: {}, query: "", group: "", sort: "calls", status: "", code: "", more: 1};
+let data = null;
+const $ = (id) => document.getElementById(id);
+
+// 数据一律当文字放进页面，不当网页代码
+function el(tag, props, ...children) {
+  const svg = ["svg", "g", "rect", "text", "path", "title"].includes(tag);
+  const node = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key === "value") node.value = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
+  return node;
+}
+const count = (n) => (n || 0).toLocaleString("zh-CN");
+const key = (e) => `${e.method} ${e.path}`;
+function span(seconds) {
+  if (seconds === null || seconds === undefined) return "—";
+  if (seconds < 60) return `${Math.round(seconds)} 秒`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} 分 ${Math.round(seconds % 60)} 秒`;
+  return `${Math.floor(seconds / 3600)} 小时 ${Math.round(seconds % 3600 / 60)} 分`;
+}
+const when = (text) => { const d = new Date(text || ""); return isNaN(d) ? "—" : d.toLocaleString("zh-CN", {dateStyle: "short", timeStyle: "short"}); };
+function percent(part, whole) {
+  if (!whole) return "—";
+  const p = part / whole * 100;
+  return part === 0 ? "0" : p < 0.1 ? "<0.1%" : `${p.toFixed(1)}%`;
+}
+const go = (tab, change) => { Object.assign(state, {tab, more: 1}, change); draw(); scrollTo(0, 0); };
+const link = (text, action) => el("button", {onclick: action}, text);
+
+// 一层一层排：每个点排在它前面那些点的后一层
+function graph(nodes, before, options) {
+  const byId = new Map(nodes.map((n) => [n.id, n])), level = new Map();
+  const depth = (id, seen) => {
+    if (level.has(id)) return level.get(id);
+    if (seen.has(id)) return 0;
+    const from = before(byId.get(id));
+    const d = from.length ? 1 + Math.max(...from.map((f) => depth(f, new Set([...seen, id])))) : 0;
+    level.set(id, d);
+    return d;
+  };
+  nodes.forEach((n) => depth(n.id, new Set()));
+  const W = 152, H = 82, gapX = 52, gapY = 26, columns = [];
+  nodes.forEach((n) => (columns[level.get(n.id)] ||= []).push(n));
+  const tallest = Math.max(...columns.map((c) => c.length)), height = tallest * (H + gapY) - gapY + 8;
+  const at = new Map();
+  columns.forEach((column, x) => {
+    const top = (height - (column.length * (H + gapY) - gapY)) / 2;
+    column.forEach((n, y) => at.set(n.id, [4 + x * (W + gapX), top + y * (H + gapY)]));
+  });
+  // 跨层的线走最下面的空道，不从中间的方块后面穿过去
+  const lanes = nodes.flatMap((n) => before(n).filter((f) => level.get(n.id) - level.get(f) > 1).map((f) => `${f} ${n.id}`));
+  const width = columns.length * (W + gapX) - gapX + 8, picked = options.picked;
+  const svg = el("svg", {width, height: height + lanes.length * 9 + 4, viewBox: `0 0 ${width} ${height + lanes.length * 9 + 4}`});
+  for (const n of nodes) for (const f of before(n)) {
+    const [x1, y1] = at.get(f), [x2, y2] = at.get(n.id), a = x1 + W, b = x2 - 3, ya = y1 + H / 2, yb = y2 + H / 2, m = Math.min(26, (b - a) / 2);
+    const lane = lanes.indexOf(`${f} ${n.id}`), low = height + lane * 9, out = a + 8 + lane * 5 % 22, into = b - 12 - lane * 5 % 22;
+    const line = lane < 0 ? `M${a} ${ya}C${a + m} ${ya} ${b - m} ${yb} ${b} ${yb}` : `M${a} ${ya}H${out}V${low}H${into}V${yb}H${b}`;
+    const on = picked && (f === picked || n.id === picked);
+    svg.append(el("path", {class: `edge ${on ? "on" : picked && options.dim ? "dim" : ""}`, d: `${line}M${b - 6} ${yb - 5}L${b} ${yb}L${b - 6} ${yb + 5}`}));
+  }
+  for (const n of nodes) {
+    const [x, y] = at.get(n.id), lines = options.lines(n), pick = () => options.pick(n.id);
+    svg.append(el("g", {class: `node ${options.hot && options.hot(n) ? "hot" : ""} ${n.id === picked ? "on" : ""}`, tabindex: 0, role: "button", onclick: pick, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }},
+      el("title", {}, n.note || n.name), el("rect", {x, y, width: W, height: H, rx: 9}),
+      el("text", {class: "name", x: x + W / 2, y: y + 46 - lines.length * 9}, n.name),
+      lines.map(([kind, text], i) => el("text", {class: `sub ${kind}`, x: x + W / 2, y: y + 67 - lines.length * 9 + i * 18}, text))));
+  }
+  return el("div", {class: "scroll"}, svg);
+}
+function bars(rows, empty) {
+  if (!rows.length) return el("p", {class: "soft"}, empty);
+  const top = Math.max(...rows.map((r) => r.n));
+  return rows.map((r, i) => el("button", {class: `barrow ${i === 0 ? "first" : ""}`, onclick: r.go, title: r.name}, el("span", {}, r.name), el("i", {style: `width:${Math.max(3, r.n / top * 100)}%`}), el("b", {}, count(r.n))));
+}
+function failures(runs) {
+  const groups = new Map();
+  for (const run of runs) if (run.status === "failed") { const code = run.error?.code || "没有记原因"; groups.set(code, (groups.get(code) || 0) + 1); }
+  return [...groups].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({name, n, go: () => go("runs", {status: "failed", code: name, query: ""})}));
+}
+const openEndpoint = (e) => go("endpoints", {query: key(e), group: "", pick: {...state.pick, endpoints: key(e)}});
+const moduleName = (id) => data.modules.find((m) => m.id === id)?.name || id;
+const codes = (list) => (list || []).map((path) => el("div", {}, el("code", {}, path)));
+const moduleLinks = (ids) => el("div", {class: "tools"}, ids.map((id) => link(moduleName(id), () => go("modules", {pick: {...state.pick, modules: id}}))));
+
+function endpointTable(rows, sortable) {
+  const head = (text, sort, num) => el("th", {class: num && "num"}, sortable && sort ? el("button", {onclick: () => { state.sort = sort; draw(); }}, text + (state.sort === sort ? " ↓" : "")) : text);
+  return el("div", {class: "scroll"}, el("table", {}, el("thead", {}, el("tr", {}, head("接口", "path"), head("做什么"), head("谁在用"), head("次数", "calls", true), head("出错", "errors", true), head("超过 1 秒", "slow", true))),
+    el("tbody", {}, rows.flatMap((e) => {
+      const open = sortable && state.pick.endpoints === key(e), toggle = () => sortable ? (state.pick.endpoints = open ? null : key(e), draw()) : openEndpoint(e);
+      return [el("tr", {class: "click", tabindex: 0, onclick: toggle, onkeydown: (ev) => { if (ev.key === "Enter") toggle(); }},
+        el("td", {}, el("code", {}, key(e))), el("td", {}, e.summary || "—"), el("td", {class: "soft"}, (e.callers || []).join("、") || "—"),
+        el("td", {class: "num"}, count(e.calls)), el("td", {class: `num ${e.errors ? "bad" : "soft"}`}, count(e.errors)), el("td", {class: "num"}, count(e.slow))),
+      open && el("tr", {}, el("td", {colspan: 6}, el("div", {class: "small"},
+        el("div", {}, `分组：${e.group || "—"}　　归谁管：${e.module ? moduleName(e.module) : "—"}　　谁能用：${e.access || "—"}`),
+        el("div", {}, `出错的占 ${percent(e.errors, e.measured)}，超过 1 秒的占 ${percent(e.slow, e.measured)}（按记了结果的 ${count(e.measured)} 次算）`),
+        e.code && el("div", {}, "代码：", el("code", {}, e.code)))))];
+    }).filter(Boolean))));
+}
+function runTable(rows) {
+  return el("div", {class: "scroll"}, el("table", {}, el("thead", {}, el("tr", {}, ["任务", "种类", "结果", "什么时候", "用了多久"].map((t) => el("th", {}, t)))),
+    el("tbody", {}, rows.flatMap((r) => {
+      const open = state.pick.runs === r.id, toggle = () => { state.pick.runs = open ? null : r.id; draw(); };
+      return [el("tr", {class: "click", tabindex: 0, onclick: toggle, onkeydown: (ev) => { if (ev.key === "Enter") toggle(); }},
+        el("td", {}, r.title || r.id, r.error && el("div", {class: "small bad"}, r.error.code || "没有记原因")), el("td", {class: "keep"}, r.kind || "—"),
+        el("td", {class: r.status === "failed" ? "bad" : r.status === "ok" ? "good" : "soft"}, STATUS[r.status]), el("td", {class: "keep"}, when(r.started_at)), el("td", {class: "keep"}, span(r.seconds))),
+      open && el("tr", {}, el("td", {colspan: 5}, el("code", {class: "soft"}, r.id),
+        r.steps?.length ? [el("div", {class: "steps"}, r.steps.map((s) => el("div", {class: s.status, style: `flex:${Math.max(1, s.seconds || 0)}`, title: `${s.name} ${span(s.seconds)}`}, s.name))),
+          r.steps.map((s) => el("div", {class: "small"}, `${s.name}：${STATUS[s.status]}，${span(s.seconds)}`))] : el("p", {class: "soft small"}, "没有记每一步。"),
+        r.error?.message && el("pre", {class: "bad"}, r.error.message)))];
+    }).filter(Boolean))));
+}
+const more = (all, shown) => all > shown && el("p", {}, link(`还有 ${count(all - shown)} 个，再看一些`, () => { state.more++; draw(); }));
+const none = (what) => el("div", {class: "card soft"}, `这个项目没有给${what}。`);
+
+const views = {
+  flow() {
+    if (!data.flow.length) return none("流程");
+    const picked = data.flow.find((s) => s.id === state.pick.flow), worst = Math.max(0, ...data.flow.map((s) => s.failed || 0));
+    const at = new Map(data.endpoints.map((e) => [key(e), e]));
+    const slow = data.endpoints.filter((e) => e.slow).sort((a, b) => b.slow - a.slow).slice(0, 6);
+    const list = [el("div", {class: "card"}, el("h2", {}, "一件事怎么走完"), graph(data.flow, (s) => s.after || [], {
+      picked: picked?.id, hot: (s) => worst && s.failed === worst, pick: (id) => { state.pick.flow = state.pick.flow === id ? null : id; draw(); },
+      lines: (s) => s.ok === undefined && s.failed === undefined ? [] : [["good", `完成 ${count(s.ok)} 次`], [s.failed ? "bad" : "", `失败 ${count(s.failed)} 次`]]}),
+      el("p", {class: "soft small"}, "点一格，看这一步用到的接口、代码和最近的失败。红的是失败最多的一步。"))];
+    if (picked) {
+      const failed = data.runs.filter((r) => (r.steps || []).some((s) => s.flow === picked.id && s.status === "failed"));
+      const used = (picked.endpoints || []).map((k) => at.get(k)).filter(Boolean);
+      list.push(el("div", {class: "card"}, el("h2", {}, picked.name), el("div", {}, picked.note || ""),
+        picked.modules?.length && [el("h3", {}, "归谁管"), moduleLinks(picked.modules)], picked.code?.length && [el("h3", {}, "代码"), codes(picked.code)],
+        failed.length && [el("h3", {}, `在这一步失败过的任务（最近 ${Math.min(10, failed.length)} 个）`), runTable(failed.slice(0, 10))],
+        used.length && [el("h3", {}, `用到的接口（${used.length} 个）`), endpointTable(used, false)]));
+    }
+    list.push(el("div", {class: "two"}, el("div", {class: "card"}, el("h2", {}, "任务为什么失败"), bars(failures(data.runs).slice(0, 6), "没有失败的任务。")),
+      el("div", {class: "card"}, el("h2", {}, "超过 1 秒次数最多的接口"), bars(slow.map((e) => ({name: e.summary || key(e), n: e.slow, go: () => openEndpoint(e)})), "没有慢的接口。"))));
+    return list;
+  },
+  endpoints() {
+    if (!data.endpoints.length) return none("接口");
+    const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = data.endpoints.filter((e) => (!state.group || e.group === state.group) && words.every((w) => `${key(e)} ${e.summary} ${(e.callers || []).join(" ")} ${e.code}`.toLowerCase().includes(w)))
+      .sort((a, b) => state.sort === "path" ? a.path.localeCompare(b.path) : (b[state.sort] || 0) - (a[state.sort] || 0));
+    const groups = [...new Set(data.endpoints.map((e) => e.group).filter(Boolean))];
+    return el("div", {class: "card"}, el("div", {class: "tools"}, search("搜地址、说明、谁在用、代码"),
+      groups.length > 0 && choose("分组", [["", "全部分组"], ...groups.map((g) => [g, g])], "group")),
+      el("p", {class: "soft small"}, `${count(rows.length)} 个接口。点表头换排序，点一行看细节。`), endpointTable(rows.slice(0, state.more * 100), true), more(rows.length, state.more * 100));
+  },
+  runs() {
+    if (!data.runs.length) return none("任务");
+    const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = data.runs.filter((r) => (!state.status || r.status === state.status) && (!state.code || (r.status === "failed" && (r.error?.code || "没有记原因") === state.code))
+      && words.every((w) => `${r.id} ${r.title} ${r.kind} ${r.error?.code} ${r.error?.message}`.toLowerCase().includes(w)));
+    return el("div", {class: "card"}, el("div", {class: "tools"}, search("搜名字、编号、报错"),
+      choose("结果", [["", "全部结果"], ...Object.entries(STATUS)], "status"),
+      choose("失败原因", [["", "全部原因"], ...failures(data.runs).map((f) => [f.name, `${f.name}（${f.n}）`])], "code")),
+      el("p", {class: "soft small"}, `${count(rows.length)} 个任务。点一行，看每一步用了多久、报了什么错。`), runTable(rows.slice(0, state.more * 50)), more(rows.length, state.more * 50));
+  },
+  modules() {
+    if (!data.modules.length) return none("代码结构");
+    const picked = data.modules.find((m) => m.id === state.pick.modules), list = [];
+    const users = new Map(data.modules.map((m) => [m.id, data.modules.filter((o) => (o.uses || []).includes(m.id)).map((o) => o.id)]));
+    list.push(el("div", {class: "card"}, el("h2", {}, "谁用谁"), graph(data.modules, (m) => users.get(m.id), {
+      picked: picked?.id, dim: true, pick: (id) => { state.pick.modules = state.pick.modules === id ? null : id; draw(); }, lines: (m) => [["", `${data.endpoints.filter((e) => e.module === m.id).length} 个接口`]]}),
+      el("p", {class: "soft small"}, "箭头从用的一方指向被用的一方。点一格看细节。")));
+    if (picked) {
+      const own = data.endpoints.filter((e) => e.module === picked.id).sort((a, b) => (b.calls || 0) - (a.calls || 0));
+      list.push(el("div", {class: "card"}, el("h2", {}, picked.name), el("div", {}, picked.note || ""), picked.code && codes([picked.code]),
+        picked.uses?.length && [el("h3", {}, "它用到"), moduleLinks(picked.uses)], users.get(picked.id).length && [el("h3", {}, "用到它的"), moduleLinks(users.get(picked.id))],
+        own.length && [el("h3", {}, `它的接口（${own.length} 个，按次数排）`), endpointTable(own, false)]));
+    }
+    return list;
+  },
+};
+function search(hint) {
+  return el("input", {type: "search", id: "search", placeholder: hint, "aria-label": hint, value: state.query, oninput: (e) => {
+    if (e.isComposing) return;
+    typed(e.target);
+  }, oncompositionend: (e) => typed(e.target)});
+}
+function typed(input) {
+  const at = input.selectionStart;
+  state.query = input.value; state.more = 1; draw();
+  const again = $("search"); again.focus(); again.setSelectionRange(at, at);
+}
+function choose(label, options, field) {
+  const select = el("select", {"aria-label": label, onchange: (e) => { state[field] = e.target.value; state.more = 1; draw(); }}, options.map(([value, text]) => el("option", {value}, text)));
+  select.value = state[field];
+  return select;
+}
+function draw() {
+  $("tabs").replaceChildren(...TABS.map(([id, text]) => el("button", {role: "tab", "aria-selected": String(state.tab === id), onclick: () => go(id, {query: "", group: "", status: "", code: ""})}, text)));
+  if (!data) return;
+  $("main").replaceChildren(...[views[state.tab]()].flat(Infinity), ...data.notes.map((note) => el("div", {class: "soft small"}, note)));
+}
+async function load() {
+  try {
+    const response = await fetch(`/data?dataset=${encodeURIComponent($("dataset").value)}`), body = await response.json();
+    if (!response.ok) throw new Error(body.error);
+    data = body;
+    draw();
+  } catch (error) {
+    data = null;
+    $("main").replaceChildren(el("div", {class: "card"}, el("h2", {class: "bad"}, "读不到数据"), el("pre", {}, error.message)));
+  }
+}
+(async () => {
+  draw();
+  const project = await (await fetch("/project")).json();
+  $("name").textContent = document.title = `${project.name} 后端地图`;
+  $("dataset").replaceChildren(...project.datasets.map((d) => el("option", {value: d.id}, d.name)));
+  $("dataset").hidden = project.datasets.length < 2;
+  $("dataset").onchange = $("reload").onclick = load;
+  await load();
+})();
+</script>
+</body>
+</html>
