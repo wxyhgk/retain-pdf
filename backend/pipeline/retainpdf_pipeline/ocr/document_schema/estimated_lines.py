@@ -261,7 +261,8 @@ def _build_explicit_text_lines(*, bbox: list[float], text: str, raw_label: str) 
         return []
     x0, y0, x1, y1 = (float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
     total_lines = len(chunks)
-    line_height = max(1.0, (y1 - y0) / total_lines)
+    # 不设最小行高：OCR 模型打转时一个块能有几百行重复的字，每行至少 1 就会排出块外，校验让整本书失败。
+    line_height = (y1 - y0) / total_lines
     lines: list[dict] = []
     for index, chunk in enumerate(chunks):
         line_y0 = y0 + line_height * index

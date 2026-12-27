@@ -15,6 +15,7 @@
 | `backend/contracts` | 支持后端源码包的字节级协议镜像，不独立演化 |
 | `tests` | 项目级性能测试与固定样本 |
 | `ops/development`、`ops/release`、`ops/deployment` | 本地环境、交付工具与部署配置 |
+| `tools` | 不认识本项目的通用小工具，整个文件夹能拿去别的项目用（现在有后端地图 `tools/backend-map`） |
 | `security` | 安全规范、检查与测试导航 |
 | `resources` | 跨模块共享的字体等静态资源 |
 | `docs` | 架构、开发、参考资料与运维记录 |

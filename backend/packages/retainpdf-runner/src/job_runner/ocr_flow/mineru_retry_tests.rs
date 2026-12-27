@@ -170,3 +170,28 @@ async fn canceled_job_does_not_wait_retry_after_or_issue_another_query() {
     .unwrap();
     assert!(result.is_none());
 }
+
+/// 2026-09-14 真出过：结果包下载到一半断线，识别已经做完，任务却直接失败，没有重下。
+#[tokio::test]
+async fn a_bundle_cut_off_halfway_is_downloaded_again() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut fixture = Fixture::new();
+    std::sync::Arc::make_mut(&mut fixture.0.config).provider_runtime.mineru.bundle_download_base_delay_secs = 0;
+    let mut job = fixture.job();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/bundle.zip", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        for sent in ["hal", "half-and-half"] {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let _ = stream.read(&mut [0u8; 4096]).await;
+            let _ = stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: 13\r\nConnection: close\r\n\r\n{sent}").as_bytes()).await;
+            let _ = stream.shutdown().await;
+        }
+    });
+    let client = crate::ocr_provider::mineru::MineruClient::with_runtime("", "token", fixture.0.mineru_runtime().clone());
+    let target = fixture.0.config.project_root.join("bundle.zip");
+    super::super::bundle_download_retry::download_mineru_bundle_with_retry(&fixture.0, &mut job, &client, &url, &target, 30, None)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&target).unwrap(), b"half-and-half");
+}

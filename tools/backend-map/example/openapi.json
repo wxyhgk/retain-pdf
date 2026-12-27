@@ -1,0 +1,11 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "网店", "version": "1"},
+  "paths": {
+    "/orders": {
+      "get": {"summary": "订单列表", "tags": ["订单"]},
+      "post": {"summary": "下单", "tags": ["订单"]}
+    },
+    "/orders/{id}/pay": {"post": {"summary": "付款", "tags": ["付款"]}}
+  }
+}

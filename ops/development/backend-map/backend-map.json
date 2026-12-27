@@ -1,0 +1,8 @@
+{
+  "name": "RetainPDF",
+  "command": ["python3", "collect.py"],
+  "datasets": [
+    {"id": "dev", "name": "开发环境", "args": ["--data", "dev"]},
+    {"id": "app", "name": "安装版", "args": ["--data", "app"]}
+  ]
+}

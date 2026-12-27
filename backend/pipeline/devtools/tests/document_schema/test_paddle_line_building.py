@@ -88,3 +88,14 @@ def test_paddle_build_lines_keeps_an_ordinary_single_line() -> None:
 
     assert len(lines) == 1
     assert lines[0].get("bbox_precision") != "synthetic_wrap"
+
+
+def test_more_lines_than_the_block_is_tall_stay_inside_the_block() -> None:
+    # 真出过（2026-09-19）：Paddle 在一页上打转，同一句重复几百遍，一个 602 高的块里 712 行。
+    # 以前每行至少高 1，第 603 行起排到块外，校验让整本书失败。
+    bbox = [312.0, 174.0, 891.0, 776.0]
+    lines = build_lines(bbox=bbox, segments=[], text="同一句\n" * 712, raw_label="text", block_type="text", sub_type="body")
+
+    assert len(lines) == 712
+    assert (lines[0]["bbox"][1], lines[-1]["bbox"][3]) == (174.0, 776.0)
+    assert all(174.0 <= line["bbox"][1] <= line["bbox"][3] <= 776.0 for line in lines)
