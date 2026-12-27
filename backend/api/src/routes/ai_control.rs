@@ -171,6 +171,7 @@ async fn revise(state: &AppState, headers: &HeaderMap, request: &ControlReviseRe
                 reason: request.reason.clone(),
                 expected_generation: None,
                 expected_translated_text: Some(request.expected_old_text.clone()),
+                scope: Default::default(),
                 rerender: false,
             },
         )

@@ -9,8 +9,7 @@ use super::common::{seed_translation_debug_job, ITEM_ID, JOB_ID};
 
 #[tokio::test]
 async fn translation_item_route_redacts_secrets() {
-    let state = test_state("debug-item-redaction");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-item-redaction"));
 
     let response = build_app(state)
         .oneshot(
@@ -46,8 +45,7 @@ async fn list_translations(state: &crate::AppState, query: &str) -> (StatusCode,
 
 #[tokio::test]
 async fn translation_list_echoes_limit_has_more_and_rejects_bad_paging() {
-    let state = test_state("debug-list-paging");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-list-paging"));
 
     let (status, payload) = list_translations(&state, "?limit=1").await;
     assert_eq!(status, StatusCode::OK);

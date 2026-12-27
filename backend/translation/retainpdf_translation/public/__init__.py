@@ -50,6 +50,14 @@ _EXPORTS = {
     "load_translation_manifest": ("retainpdf_translation.core.payload", "load_translation_manifest"),
     "load_translation_manifest_file": ("retainpdf_translation.core.payload", "load_translation_manifest_file"),
     "load_translations": ("retainpdf_translation.core.payload", "load_translations"),
+    # 重翻一条（``retainpdf-pipeline translation-replay``）
+    "translate_batch": ("retainpdf_translation.llm", "translate_batch"),
+    "build_translation_policy_config": ("retainpdf_translation.services.policy", "build_translation_policy_config"),
+    "apply_translation_policies": ("retainpdf_translation.services.policy.flow", "apply_translation_policies"),
+    "build_translation_context_from_policy": (
+        "retainpdf_translation.services.context.session_context",
+        "build_translation_context_from_policy",
+    ),
     "migrate_translations": ("retainpdf_translation.core.payload", "migrate_translations"),
     "ensure_translation_template": ("retainpdf_translation.core.payload", "ensure_translation_template"),
     "PROTECTED_TOKEN_RE": ("retainpdf_translation.core.payload", "PROTECTED_TOKEN_RE"),
@@ -91,6 +99,10 @@ _EXPORTS = {
     "revise_translation_item": (
         "retainpdf_translation.workflow.revision",
         "revise_translation_item",
+    ),
+    "split_unit_translation": (
+        "retainpdf_translation.workflow.revision",
+        "split_unit_translation",
     ),
     # 学习版（英语学习，2026-12-25）：在翻好的译文上换词，写回各处译文字段走修订用的同一套
     "apply_revised_member_text": ("retainpdf_translation.core.payload.parts.apply", "apply_revised_member_text"),

@@ -9,8 +9,7 @@ use super::common::{seed_translation_debug_job, JOB_ID};
 
 #[tokio::test]
 async fn translation_diagnostics_route_redacts_secrets() {
-    let state = test_state("debug-diagnostics-redaction");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-diagnostics-redaction"));
 
     let response = build_app(state)
         .oneshot(
@@ -46,8 +45,7 @@ async fn get_report(state: crate::AppState, path: &str) -> axum::response::Respo
 /// 任务在、报告也在，照样是「没有这个地址」的 404。报告文件照旧落盘。
 #[tokio::test]
 async fn removed_report_routes_are_unknown() {
-    let state = test_state("debug-removed-report-routes");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-removed-report-routes"));
     for path in ["reports/translation-qa", "reports/layout-fit", "reports/refine"] {
         let response = get_report(state.clone(), path).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");

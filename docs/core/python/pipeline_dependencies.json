@@ -41,7 +41,6 @@
       "devtools/job_debug_runner.py",
       "devtools/render_compare/rc_report.py",
       "devtools/render_compare/render_compare.py",
-      "devtools/replay_translation_item.py",
       "devtools/run_golden_flow.py",
       "devtools/run_render_speed_bench.py",
       "devtools/tests/conftest.py",
@@ -166,6 +165,7 @@
       "devtools/tests/translation/test_translation_validation_protocols.py",
       "devtools/toc_replace_compare.py",
       "devtools/tools/add_retainpdf_footer_typst.py",
+      "retainpdf_pipeline/entrypoints/replay_translation_item.py",
       "retainpdf_pipeline/foundation/config/external_tools.py",
       "retainpdf_pipeline/foundation/config/fonts.py",
       "retainpdf_pipeline/foundation/config/layout.py",
@@ -849,6 +849,7 @@
       "import_name": "retainpdf_base",
       "package_name": "retainpdf_base",
       "runtime_files": [
+        "retainpdf_pipeline/entrypoints/replay_translation_item.py",
         "retainpdf_pipeline/foundation/config/__init__.py",
         "retainpdf_pipeline/foundation/shared/job_dirs.py",
         "retainpdf_pipeline/foundation/shared/structured_errors.py",
@@ -915,7 +916,6 @@
       "devtool_files": [
         "devtools/backfill_normalized_documents.py",
         "devtools/repair_mineru_cross_page.py",
-        "devtools/replay_translation_item.py",
         "devtools/tools/mineru_api_example.py",
         "devtools/translation_repair_runner.py"
       ],
@@ -1057,6 +1057,7 @@
       "package_name": "retainpdf_translation",
       "runtime_files": [
         "retainpdf_pipeline/entrypoints/diagnose_failure_with_ai.py",
+        "retainpdf_pipeline/entrypoints/replay_translation_item.py",
         "retainpdf_pipeline/entrypoints/revise_translation_item.py",
         "retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py",
         "retainpdf_pipeline/runtime/pipeline/book_pipeline.py",
@@ -1076,7 +1077,6 @@
         "devtools/promptfoo/capture_case.py",
         "devtools/promptfoo/common.py",
         "devtools/repair_mineru_cross_page.py",
-        "devtools/replay_translation_item.py",
         "devtools/run_golden_flow.py",
         "devtools/run_translation_qa.py",
         "devtools/translation_repair_runner.py"

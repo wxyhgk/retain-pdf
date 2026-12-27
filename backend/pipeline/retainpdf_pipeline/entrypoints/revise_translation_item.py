@@ -1,7 +1,7 @@
 """``retainpdf-pipeline translation-revise``:单块译文修订写回。
 
 由 Rust API 调用。请求体从 stdin 读一个 JSON 对象
-(translated_text / source / reason / expected_generation),结果以一个 JSON
+(translated_text / source / reason / expected_generation / scope),结果以一个 JSON
 对象写到 stdout。可预期的拒绝(找不到、冲突、校验失败)同样以退出码 0 输出,
 ``outcome`` 字段区分;非零退出码只表示进程本身出错。
 """
@@ -59,6 +59,7 @@ def _request_from_stdin(item_id: str) -> RevisionRequest:
         reason=str(payload.get("reason", "") or ""),
         expected_generation=_optional_int(payload.get("expected_generation")),
         expected_translated_text=_optional_str(payload.get("expected_translated_text")),
+        scope=str(payload.get("scope") or "item"),
     )
 
 

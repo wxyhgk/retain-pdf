@@ -34,7 +34,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 
 辅助任务走安装后的命令 `retainpdf-pipeline <子命令>`（命令名可用 `RUST_API_PIPELINE_COMMAND` 改）：
 `merge-translated-artifacts`、`merge-translated-pdf`（书库合并）、`side-by-side-pdf`、`layout-docx`（衍生产物）、
-`translation-revise`（改一条译文）、`diagnose-failure`（失败诊断）。
+`translation-revise`（改一条译文）、`translation-replay`（重翻一条，默认不写回）、`diagnose-failure`（失败诊断）。
 `RUST_API_PYTHON_ENTRYPOINT_MODE` 已退役，设了也只告警。
 
 ## 只在本地用的入口
@@ -68,7 +68,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 ### `retainpdf_pipeline/entrypoints/`
 
 - 作用：
-  `retainpdf-pipeline` 命令的分发（`console.py`）和几个只属于命令行的入口（`revise_translation_item.py`、
+  `retainpdf-pipeline` 命令的分发（`console.py`）和几个只属于命令行的入口（`revise_translation_item.py`、`replay_translation_item.py`、
   `diagnose_failure_with_ai.py`）。
 - 不该做的事：
   不自己拼服务商流程，不直接碰翻译、渲染的深层实现。

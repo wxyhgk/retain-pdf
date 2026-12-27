@@ -121,6 +121,7 @@ pub(crate) async fn revise_translation_item(
         "reason": request.reason,
         "expected_generation": request.expected_generation,
         "expected_translated_text": request.expected_translated_text,
+        "scope": request.scope.as_str(),
     });
     let process = ReviseProcess {
         program: deps.pipeline_command.to_string(),

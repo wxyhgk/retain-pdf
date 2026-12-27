@@ -4,10 +4,37 @@ use serde_json::json;
 
 use crate::models::{CreateJobInput, JobArtifacts, JobSnapshot};
 
+use super::revisions::state_with_pipeline_command;
+
 pub(super) const JOB_ID: &str = "job-translation-debug";
 pub(super) const ITEM_ID: &str = "p001-b001";
 
-pub(super) fn seed_translation_debug_job(state: &crate::AppState) {
+/// 假的 `retainpdf-pipeline`：只认 `translation-replay`，回一段带密钥的输出（测脱敏）。
+fn fake_replay_command(dir: &std::path::Path) -> String {
+    let command = dir.join("fake-retainpdf-pipeline");
+    fs::write(
+        &command,
+        r#"#!/bin/sh
+[ "$1" = "translation-replay" ] || { echo "unexpected subcommand: $1" >&2; exit 2; }
+cat <<'JSON'
+{"api_key": "sk-debug-secret", "message": "replay sk-debug-secret", "item_id": "p001-b001", "replay_error": null,
+ "replay_result": {"decision": "translate", "translated_text": "前半后半"},
+ "unit": {"translated_text": "前半后半", "members": [
+  {"item_id": "p001-b000", "translated_text": "前半"}, {"item_id": "p001-b001", "translated_text": "后半"}]}}
+JSON
+"#,
+    )
+    .expect("write fake pipeline command");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&command, fs::Permissions::from_mode(0o755)).expect("chmod fake command");
+    }
+    command.to_string_lossy().into_owned()
+}
+
+/// 种一个有译文的任务，返回换上假 `retainpdf-pipeline` 的状态。
+pub(super) fn seed_translation_debug_job(state: crate::AppState) -> crate::AppState {
     let job_root = state.config.output_root.join(JOB_ID);
     let artifacts_dir = job_root.join("artifacts");
     let translated_dir = job_root.join("translated");
@@ -44,18 +71,7 @@ pub(super) fn seed_translation_debug_job(state: &crate::AppState) {
         .expect("manifest json"),
     )
     .expect("write manifest");
-    fs::write(
-        state
-            .config
-            .scripts_dir
-            .join("devtools")
-            .join("replay_translation_item.py"),
-        r#"#!/usr/bin/env python3
-import json
-print(json.dumps({"api_key": "sk-debug-secret", "message": "replay sk-debug-secret"}))
-"#,
-    )
-    .expect("write replay script");
+    let state = state_with_pipeline_command(state, fake_replay_command(&job_root));
 
     let mut input = CreateJobInput::default();
     input.translation.api_key = "sk-debug-secret".to_string();
@@ -66,4 +82,5 @@ print(json.dumps({"api_key": "sk-debug-secret", "message": "replay sk-debug-secr
         ..JobArtifacts::default()
     });
     state.db.save_job(&job).expect("save job");
+    state
 }

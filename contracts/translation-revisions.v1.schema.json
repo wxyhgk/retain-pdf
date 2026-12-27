@@ -62,7 +62,7 @@
       "output": "TranslationReplayView",
       "rust_view": "TranslationReplayView",
       "ts_consumer": "@retainpdf/contracts/translation-revisions :: TranslationReplayView",
-      "note": "No request body (there is deliberately no input; send an empty body, any body is ignored). Runs backend/pipeline/devtools/replay_translation_item.py once in dry-run mode: the item is translated again with the job's saved settings and nothing is written back (to keep a replayed text, PATCH candidate.translated_text with source user). Synchronous, calls the model; the server gives up after 300 seconds.",
+      "note": "No request body (there is deliberately no input; send an empty body, any body is ignored). Runs retainpdf-pipeline translation-replay once in dry-run mode: the item is translated again with the job's saved settings and nothing is written back (to keep a replayed text, PATCH candidate.translated_text with source user). Synchronous, calls the model; the server gives up after 300 seconds.",
       "errors": {
         "400": "BAD_REQUEST: malformed item id (allowed: 1-128 ASCII letters, digits, - _ : .)",
         "404": "NOT_FOUND: job or item does not exist (error.details is {}); no translation manifest yet: error.details.reason = not_ready",
@@ -159,10 +159,24 @@
       "type": "object",
       "additionalProperties": false,
       "description": "views/translation.rs :: TranslationReplayCandidate. Same rule as the replay script's own --commit (_commit_replay_result).",
-      "required": ["translated_text", "decision"],
+      "required": ["translated_text", "decision", "unit"],
       "properties": {
         "translated_text": { "type": "string", "description": "Same form as PATCH translated_text (the item's protected_translated_text form). Empty when decision is keep_origin." },
-        "decision": { "type": "string", "enum": ["translate", "keep_origin"], "description": "keep_origin: the model judged this block should stay in the source language; do not write it back." }
+        "decision": { "type": "string", "enum": ["translate", "keep_origin"], "description": "keep_origin: the model judged this block should stay in the source language; do not write it back." },
+        "unit": {
+          "anyOf": [{ "$ref": "#/definitions/TranslationReplayUnit" }, { "type": "null" }],
+          "description": "Added 2026-12-27. Set when the item is one block of a paragraph that spans several blocks (columns, pages): the whole paragraph was translated again and translated_text above is only this block's share. To write the whole paragraph back, PATCH unit.translated_text with scope \"unit\". Null for a paragraph in one block and for keep_origin."
+        }
+      }
+    },
+    "TranslationReplayUnit": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "views/translation.rs :: TranslationReplayUnit.",
+      "required": ["translated_text", "item_ids"],
+      "properties": {
+        "translated_text": { "type": "string", "description": "Translation of the whole paragraph, ready to PATCH with scope \"unit\"." },
+        "item_ids": { "type": "array", "items": { "type": "string" }, "description": "The blocks of the paragraph, in reading order." }
       }
     },
     "TranslationReplayView": {
@@ -177,7 +191,7 @@
           "anyOf": [{ "$ref": "#/definitions/TranslationReplayCandidate" }, { "type": "null" }],
           "description": "Stable field for clients (added 2026-11-12): the replayed translation, ready to PATCH back as translated_text. Null when the model call failed (see payload.replay_error), the item is not translated, or the model returned an empty translation. Read this instead of payload."
         },
-        "payload": { "type": "object", "additionalProperties": true, "description": "What replay_translation_item.py printed, with secrets redacted. Today: job_root, job_id, item_id, page_idx, page_path, source_preview, saved_item, policy_before, policy_after, replay_result (null when the item is not translated or the model call failed), replay_error ({type, message} when the model call failed, else null; a failed model call is still 200). A devtools payload, not a stable schema." }
+        "payload": { "type": "object", "additionalProperties": true, "description": "What retainpdf-pipeline translation-replay printed, with secrets redacted. Today: job_root, job_id, item_id, page_idx, page_path, source_preview, saved_item, policy_before, policy_after, replay_result (null when the item is not translated or the model call failed), replay_error ({type, message} when the model call failed, else null; a failed model call is still 200), unit. A devtools payload, not a stable schema." }
       }
     },
     "TranslationRevisionSource": {
@@ -206,6 +220,12 @@
           "type": ["string", "null"],
           "maxLength": 20000,
           "description": "Optimistic concurrency by content (since 2026-11-25): the old translation the caller read. Compared under the write lock with the current translation, ignoring whitespace; the display form and the placeholder form both match. A mismatch returns 409 text_mismatch with current_translated_text. For agents that read the book folder and never see a generation."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["item", "unit"],
+          "default": "item",
+          "description": "Added 2026-12-27. item: revise this block only. unit: translated_text is the whole paragraph; it is split across the paragraph's blocks and all of them are written in one commit (one revision record per changed block; expected_translated_text is then compared with the whole paragraph). Same as item for a paragraph in one block."
         },
         "rerender": {
           "type": "boolean",

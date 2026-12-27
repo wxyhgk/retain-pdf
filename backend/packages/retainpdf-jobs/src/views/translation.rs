@@ -104,10 +104,22 @@ pub struct TranslationReplayView {
 
 /// 重翻结果。`translated_text` 和 PATCH 的 `translated_text` 同一种写法；
 /// `decision = keep_origin` 表示模型判断这一段该保留原文，不要写回。
+/// 跨块的段落（跨栏、跨页）整段一起重翻：`translated_text` 是这一块分到的那一份，`unit` 是整段；
+/// 要整段写回，把 `unit.translated_text` 用 `scope = "unit"` 交给 PATCH（2026-12-27）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TranslationReplayCandidate {
     pub translated_text: String,
     pub decision: &'static str,
+    /// 单块的段落是 null。
+    pub unit: Option<TranslationReplayUnit>,
+}
+
+/// 整段重翻的结果。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TranslationReplayUnit {
+    pub translated_text: String,
+    /// 这一段的各块，按阅读顺序。
+    pub item_ids: Vec<String>,
 }
 
 impl TranslationReplayCandidate {
@@ -134,10 +146,53 @@ impl TranslationReplayCandidate {
         if decision == "translate" && translated_text.trim().is_empty() {
             return None;
         }
+        let (translated_text, unit) = match unit_of(payload) {
+            Some((own_text, unit)) if decision == "translate" => (own_text, Some(unit)),
+            _ => (translated_text, None),
+        };
         Some(Self {
             translated_text,
             decision,
+            unit,
         })
+    }
+}
+
+/// 脚本输出里的 `unit`：这一块分到的那一份，和整段。
+fn unit_of(payload: &Value) -> Option<(String, TranslationReplayUnit)> {
+    let text = |value: &Value, key: &str| value.get(key).and_then(Value::as_str).map(str::to_string);
+    let unit = payload.get("unit")?;
+    let members = unit.get("members")?.as_array()?;
+    let own_id = payload.get("item_id")?.as_str()?;
+    let own_text = members
+        .iter()
+        .find(|member| member.get("item_id").and_then(Value::as_str) == Some(own_id))
+        .and_then(|member| text(member, "translated_text"))?;
+    Some((
+        own_text,
+        TranslationReplayUnit {
+            translated_text: text(unit, "translated_text")?,
+            item_ids: members.iter().filter_map(|member| text(member, "item_id")).collect(),
+        },
+    ))
+}
+
+/// 修订写回的范围。`item`（默认）只改这一块；`unit` 时 `translated_text` 是整段的译文，
+/// 按各块切开、一次写回，跨栏、跨页的段落用。单块的段落两者一样。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TranslationRevisionScope {
+    #[default]
+    Item,
+    Unit,
+}
+
+impl TranslationRevisionScope {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Item => "item",
+            Self::Unit => "unit",
+        }
     }
 }
 
@@ -180,6 +235,8 @@ pub struct ReviseTranslationItemRequest {
     /// 译文,拿不到 generation。2026-11-25 起。
     #[serde(default)]
     pub expected_translated_text: Option<String>,
+    #[serde(default)]
+    pub scope: TranslationRevisionScope,
     #[serde(default)]
     pub rerender: bool,
 }
@@ -242,7 +299,7 @@ pub struct TranslationRevisionHistoryView {
 
 #[cfg(test)]
 mod replay_candidate_tests {
-    use super::TranslationReplayCandidate;
+    use super::{TranslationReplayCandidate, TranslationReplayUnit};
     use serde_json::json;
 
     #[test]
@@ -256,6 +313,34 @@ mod replay_candidate_tests {
             Some(TranslationReplayCandidate {
                 translated_text: "译文 $x$".to_string(),
                 decision: "translate",
+                unit: None,
+            })
+        );
+    }
+
+    #[test]
+    fn a_paragraph_across_blocks_gives_this_blocks_share_and_the_whole() {
+        let payload = json!({
+            "item_id": "p001-b010",
+            "replay_result": {"decision": "translate", "translated_text": "前半后半"},
+            "replay_error": null,
+            "unit": {
+                "translated_text": "前半后半",
+                "members": [
+                    {"item_id": "p001-b009", "translated_text": "前半"},
+                    {"item_id": "p001-b010", "translated_text": "后半"},
+                ],
+            },
+        });
+        assert_eq!(
+            TranslationReplayCandidate::from_payload(&payload),
+            Some(TranslationReplayCandidate {
+                translated_text: "后半".to_string(),
+                decision: "translate",
+                unit: Some(TranslationReplayUnit {
+                    translated_text: "前半后半".to_string(),
+                    item_ids: vec!["p001-b009".to_string(), "p001-b010".to_string()],
+                }),
             })
         );
     }

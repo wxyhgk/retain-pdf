@@ -9,8 +9,7 @@ use super::common::{seed_translation_debug_job, ITEM_ID, JOB_ID};
 
 #[tokio::test]
 async fn translation_replay_route_redacts_secrets() {
-    let state = test_state("debug-replay-redaction");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-replay-redaction"));
 
     let response = build_app(state)
         .oneshot(
@@ -50,8 +49,7 @@ async fn post_replay(state: &crate::AppState, job_id: &str, item_id: &str) -> (S
 
 #[tokio::test]
 async fn translation_replay_rejects_a_bad_item_id_with_400() {
-    let state = test_state("debug-replay-bad-id");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-replay-bad-id"));
 
     let (status, payload) = post_replay(&state, JOB_ID, "bad%20id").await;
 
@@ -60,8 +58,7 @@ async fn translation_replay_rejects_a_bad_item_id_with_400() {
 
 #[tokio::test]
 async fn translation_replay_of_an_unknown_item_is_404() {
-    let state = test_state("debug-replay-unknown-item");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-replay-unknown-item"));
 
     let (status, payload) = post_replay(&state, JOB_ID, "p009-b009").await;
 
@@ -81,8 +78,7 @@ async fn translation_replay_of_a_merged_job_is_409_read_only() {
 
 #[tokio::test]
 async fn translation_replay_accepts_the_reader_block_id() {
-    let state = test_state("debug-replay-reader-id");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("debug-replay-reader-id"));
 
     let (status, payload) = post_replay(&state, JOB_ID, "p001-b0001").await;
 

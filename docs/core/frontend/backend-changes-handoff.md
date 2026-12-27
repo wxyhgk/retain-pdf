@@ -12,6 +12,21 @@
 
 ---
 
+## 「重翻这一段」：跨栏、跨页的段落要整段写回（2026-12-27，fix/replay-item）
+
+只增不改。以前重翻跨栏的段落，候选是整段译文，填进一块的编辑框、存进一块，另一块的旧译文还在，读起来重复。
+现在候选只给这一块分到的那一份，不改前端也不会整段重复；但另一块仍是旧译文，接缝处可能重一点或少一点，要整段写回才对。
+接口见 [译文调试 · Replay](../../api/08-调试诊断/02-translation-debug.md#replay)，契约 `translation-revisions.v1`。
+
+- 重翻返回的 `candidate` 多了 `unit`：`{translated_text, item_ids}` 或 `null`。
+- `PATCH` 请求体多了可选的 `scope`：`"item"`（默认，和以前一样）或 `"unit"`（译文是整段的，后端切给各块、一次写回）。
+
+要改的：`frontend/web/src/features/book-detail/ui/panels/overview/EditTranslationDialog.tsx`
+
+- 旧写法：编辑框填 `candidate.translated_text`，保存时 `PATCH {translated_text, source: "user"}`。
+- 新写法：`candidate.unit` 有值时编辑框填 `candidate.unit.translated_text`，提示一句「这一段跨了 N 块，保存时整段一起换」（N 是 `item_ids` 的个数），
+  保存时带 `scope: "unit"`；用户没点重翻、只是手改时照旧不带。
+
 ## 识别得不好的页：同一句话被重复写了很多遍（2026-12-27，fix/ocr-repeated-text）
 
 只增不改，不接也不受影响：重复的字后端已经收成一遍，不会再送去翻译。

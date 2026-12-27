@@ -405,7 +405,6 @@ TRANSLATION_REMOVED_COMPAT_IMPORTS = (
 DEVTOOLS_TRANSLATION_INTERNAL_IMPORT_ALLOWLIST = {
     Path("inspect_translation_repair_candidates.py"),
     Path("job_debug_runner.py"),
-    Path("replay_translation_item.py"),
     Path("run_translation_qa.py"),
     Path("run_golden_flow.py"),
     Path("translation_repair_runner.py"),

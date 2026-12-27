@@ -111,7 +111,7 @@ pub use views::{
     TranslationDebugItemView, TranslationDebugListItemView, TranslationDebugListView,
     TranslationDiagnosticsView, TranslationReplayView, TranslationRequestRecoveryView,
     TranslationRevisionHistoryView, TranslationRevisionLivePageView,
-    TranslationRevisionLivePublicationView, TranslationRevisionSource, TranslationRevisionView,
+    TranslationRevisionLivePublicationView, TranslationRevisionScope, TranslationRevisionSource, TranslationRevisionView,
     build_job_links, build_job_links_with_workflow,
     summarize_list_invocation,
 };
