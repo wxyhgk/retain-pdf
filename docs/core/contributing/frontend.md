@@ -39,6 +39,19 @@ npm run dev --workspace=frontend-react
 
 前端 API base 规则见 [本地启动与配置](../api/local-dev.md)。
 
+### 边改边看
+
+```bash
+cd frontend/web
+npm run live                                   # http://127.0.0.1:40300，后端默认 41000
+npm run live -- --api http://127.0.0.1:43000   # 换后端地址
+```
+
+改了页面、组件包（`frontend/packages/*`）或样式，页面几秒内自己更新，不用先构建，也不会动 `dist/`（提交前照旧要重编 `dist`）。
+`/api` 由它转给后端，密钥从（主检出的）`runtime-config.local.js` 读，在转发时加上，页面里没有；只监听本机，别的网站发来的请求一律拒绝。
+
+用的是 React 开发版，带 source map，所以能配合「指点」（独立的小工具，不在本仓库）：在页面上按住 ⌥ 点元素提意见，agent 收到时带着源码文件和行。
+
 ## 桌面端同步
 
 修改 `frontend/web/src/**`、`frontend/web/*.html`、`frontend/web/src/styles/**` 或其他会进入桌面端 bundle 的前端资源后，必须同步桌面端：
