@@ -275,7 +275,7 @@ async fn run_paddle_poll_loop(
                 deps,
                 job,
                 parent_job_id,
-                download.into_payload(),
+                client.read_jsonl_result(download, &jsonl_url),
                 TRANSFER_PROGRESS_INTERVAL,
                 |elapsed| Some(with_elapsed(&detail, elapsed)),
             )
