@@ -12,6 +12,16 @@
 
 ---
 
+## 识别得不好的页：同一句话被重复写了很多遍（2026-12-27，fix/ocr-repeated-text）
+
+只增不改，不接也不受影响：重复的字后端已经收成一遍，不会再送去翻译。
+
+- 任务详情 `normalization_summary` 多一个 `repeated_text_pages`（页号从 1 数，如 `[22]`），没有这种页就不出现这个键。契约 `job-status.v1`，
+  生成的类型在 `contracts/src/job-status.ts`。
+- `frontend/packages/domain/src/job/normalize.ts` 是逐个字段抄的，要用得加上这个字段。
+
+要做的：任务详情里有这个键时提示一句，例如「第 22 页识别得不好，建议对照原文看一下」，点页号打开阅读页的那一页。
+
 ## 自动生成学习版的开关（2026-12-26，feat/study-auto-setting）
 
 只增不改，不接也不受影响（默认开着，和现在一样）。用户要在界面上能关。接口见 [书与文档 · 学习版](../../api/13-书库/01-书与文档.md#学习版)，契约 `library-documents.v1`。

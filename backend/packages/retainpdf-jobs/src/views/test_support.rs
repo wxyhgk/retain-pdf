@@ -92,6 +92,11 @@ pub(super) fn load_normalization_summary(
         block_count: validation
             .and_then(|v| v.get("block_count"))
             .and_then(Value::as_i64),
+        repeated_text_pages: normalization
+            .pointer("/repeated_text/pages")
+            .and_then(Value::as_array)
+            .map(|pages| pages.iter().filter_map(Value::as_i64).collect())
+            .unwrap_or_default(),
     })
 }
 

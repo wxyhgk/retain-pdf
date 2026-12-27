@@ -14,6 +14,7 @@ from retainpdf_pipeline.ocr.document_schema.providers import PROVIDER_GLM_OCR
 from retainpdf_pipeline.ocr.document_schema.providers import PROVIDER_MINERU
 from retainpdf_pipeline.ocr.document_schema.providers import PROVIDER_MINERU_CONTENT_LIST_V2
 from retainpdf_pipeline.ocr.document_schema.providers import PROVIDER_PADDLE
+from retainpdf_pipeline.ocr.document_schema.repeated_text import record_repeated_text
 from retainpdf_pipeline.ocr.document_schema.validator import build_validation_report
 
 AdapterBuilder = Callable[[dict, str, Path, str], dict]
@@ -184,6 +185,8 @@ def adapt_payload_to_document_v1_with_report(
     upgraded = enrich_document_contract_v1(upgraded)
     # 取整误差让块超出页边一两个单位：夹回页内，不让一个块的误差让整份文档校验失败（超得多的照样报错）。
     page_overflow_clamped = clamp_page_overflow(upgraded)
+    # 识别打转收掉的重复（各家适配器读块时已经收好、记在块上）汇总成"哪几页"。
+    repeated_text = record_repeated_text(upgraded)
     # 行间公式编号：编号块按几何配到公式上、没配上的从 LaTeX 的 `\tag` 取（文字层兜底在缩放到 PDF 之后，见 pdf_geometry）。
     formula_numbers = attach_formula_numbers(upgraded)
     report = {
@@ -196,6 +199,8 @@ def adapt_payload_to_document_v1_with_report(
     }
     if page_overflow_clamped:
         report["page_overflow_clamped_block_count"] = page_overflow_clamped
+    if repeated_text:
+        report["repeated_text"] = dict(repeated_text)
     if formula_numbers["formula_count"] or formula_numbers["number_block_count"]:
         report["formula_numbers"] = deepcopy(formula_numbers)
     provider_signals = dict((upgraded.get("derived") or {}).get("provider_signals") or {})

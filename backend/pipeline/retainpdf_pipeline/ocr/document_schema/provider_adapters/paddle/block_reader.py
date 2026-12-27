@@ -120,6 +120,10 @@ def build_block_context(
             **dict(
                 (page_context.get("repair_metadata", {}) or {}).get(order, {}) or {}
             ),
+            **dict(
+                (page_context.get("repeated_text_metadata", {}) or {}).get(order, {})
+                or {}
+            ),
         },
     }
 

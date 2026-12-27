@@ -722,6 +722,9 @@ pub struct NormalizationSummaryView {
     pub schema_version: String,
     pub page_count: Option<i64>,
     pub block_count: Option<i64>,
+    /// 识别打转、同一句话连着写了很多遍、被收成一遍的页（从 1 数）：这几页识别得不好。没有就不出现这个键。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repeated_text_pages: Vec<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]

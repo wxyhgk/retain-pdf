@@ -206,8 +206,15 @@
 适配器里的顺序（`adapters.py` 的 `adapt_payload_to_document_v1_with_report`）：各家 builder → 补默认值 → 补契约字段 → 把略微超出页边的块夹回页内
 （`page_bounds.py`，每条边超出不超过页面边长的 1%；块的行、片段跟着收进块里；夹过的块 `metadata.page_overflow_clamped` 记原来的框，文档
 `derived` 和报告记 `page_overflow_clamped_block_count`；超得多的不动，照样校验失败。2026-10-29 起，以前一个超出一两点的块就让整份文档校验失败）
+→ 汇总识别打转收掉的重复（见下面「识别打转」）
 → 行间公式编号挂到公式上（`formula_numbers.attach_formula_numbers`：编号块按几何配、没配上的从 LaTeX 的 `\tag` 取，2026-11-26，
 见下面「行间公式编号」）→ 校验。
+
+识别打转（`repeated_text.py`，2026-12-27 起）：PaddleOCR、GLM-OCR 偶尔会在一块上停不下来，把同一句话连着写几百遍。
+读块时（`paddle/page_reader.py`，GLM-OCR 也走这里）先收成一遍，再分类、估行、送去翻译。只看正文、标题、注释这类文字块，
+连着 10 遍以上、而且像句话的才收；表格、代码、公式、目录、点线不动。块的 `metadata.repeated_text_collapsed` 记收掉了什么、几遍，
+文档 `derived.repeated_text` 和报告记哪几页（从 1 数），任务详情的 `normalization_summary.repeated_text_pages` 从报告取。
+OCR 的原始结果和它自带的 markdown 不改；MinerU 按行给坐标，没见过这种情况，不走这一步。
 
 normalize worker 里的顺序（`normalize_pipeline.py` 的 `build_normalized_artifacts`）：adapter → 缩放到 PDF
 （`pdf_geometry.rescale_document_geometry_to_pdf`；缩放完顺带用原文文字层恢复乱码、给还没有编号的行间公式找编号，扫描件的页截图认编号、
