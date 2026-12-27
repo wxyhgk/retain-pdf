@@ -60,5 +60,39 @@ pub(super) fn load_normalization_summary_from_json(
         block_count: validation
             .and_then(|v| v.get("block_count"))
             .and_then(Value::as_i64),
+        repeated_text_pages: normalization
+            .pointer("/repeated_text/pages")
+            .and_then(Value::as_array)
+            .map(|pages| pages.iter().filter_map(Value::as_i64).collect())
+            .unwrap_or_default(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::load_normalization_summary_from_json;
+
+    #[test]
+    fn pages_with_collapsed_repeats_come_through() {
+        let summary = load_normalization_summary_from_json(&json!({
+            "provider": "paddle",
+            "repeated_text": {"pages": [3, 22], "block_count": 2, "removed_count": 640}
+        }))
+        .expect("summary");
+        assert_eq!(summary.repeated_text_pages, vec![3, 22]);
+        assert_eq!(
+            serde_json::to_value(&summary).expect("json")["repeated_text_pages"],
+            json!([3, 22])
+        );
+    }
+
+    #[test]
+    fn a_clean_book_does_not_carry_the_key() {
+        let summary =
+            load_normalization_summary_from_json(&json!({"provider": "paddle"})).expect("summary");
+        let value = serde_json::to_value(&summary).expect("json");
+        assert!(value.get("repeated_text_pages").is_none());
+    }
 }

@@ -653,6 +653,7 @@
         "devtools/tests/document_schema/test_paddle_official_http.py",
         "devtools/tests/document_schema/test_paddle_vision_footnote_target.py",
         "devtools/tests/document_schema/test_pipeline_shared_io_streaming.py",
+        "devtools/tests/document_schema/test_repeated_text.py",
         "devtools/tests/document_schema/test_rescale_page_mapping.py",
         "devtools/tests/document_schema/test_symbol_pages.py",
         "devtools/tests/document_schema/test_synthetic_snapshots.py",

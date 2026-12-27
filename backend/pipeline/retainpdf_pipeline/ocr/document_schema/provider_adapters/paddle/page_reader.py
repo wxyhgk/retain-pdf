@@ -9,6 +9,7 @@ from retainpdf_pipeline.ocr.document_schema.provider_adapters.paddle.context imp
 from retainpdf_pipeline.ocr.document_schema.provider_adapters.paddle.page_trace import build_layout_box_lookup
 from retainpdf_pipeline.ocr.document_schema.provider_adapters.paddle.page_trace import build_page_trace
 from retainpdf_pipeline.ocr.document_schema.provider_adapters.paddle.relations import classify_page_blocks
+from retainpdf_pipeline.ocr.document_schema.repeated_text import collapse_repeated_blocks
 
 
 def _provider_allows_body_repair(pruned: dict) -> bool:
@@ -24,7 +25,8 @@ def build_page_context(
     preprocessed_image: str,
 ) -> PaddlePageContext:
     pruned = page_payload.get("prunedResult") or {}
-    parsing_res_list = pruned.get("parsing_res_list") or []
+    # 识别打转、一句话连着重复很多遍的先收成一遍，后面分类、估行都按收过的文字来（GLM-OCR 也走这里）。
+    parsing_res_list, repeated_text_metadata = collapse_repeated_blocks(pruned.get("parsing_res_list") or [])
     layout_box_lookup = build_layout_box_lookup(((pruned.get("layout_det_res") or {}).get("boxes") or []))
     markdown = page_payload.get("markdown") or {}
     markdown_text = str(markdown.get("text", "") or "")
@@ -66,6 +68,7 @@ def build_page_context(
         "classified_kinds": repaired_classified_kinds,
         "column_signals": column_signals,
         "repair_metadata": repair_metadata,
+        "repeated_text_metadata": repeated_text_metadata,
         "repair_summary": repair_summary,
     }
 

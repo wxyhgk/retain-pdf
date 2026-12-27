@@ -637,6 +637,10 @@ export interface NormalizationSummaryView {
     schema_version: string;
     page_count: number | null;
     block_count: number | null;
+    /**
+     * 识别打转、同一句话连着写了很多遍、被收成一遍的页（从 1 数，2026-12-27）：这几页识别得不好；没有就不出现这个键
+     */
+    repeated_text_pages?: number[];
 }
 export interface GlossaryUsageSummaryView {
     enabled: boolean;

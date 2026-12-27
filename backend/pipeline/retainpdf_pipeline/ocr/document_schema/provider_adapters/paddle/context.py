@@ -17,6 +17,8 @@ class PaddlePageContext(TypedDict):
     column_signals: dict
     repair_metadata: dict[int, dict]
     repair_summary: dict
+    # 收掉了连着重复的文字的块（`document_schema/repeated_text.py`）：块的序号 → 并进块 metadata 的内容
+    repeated_text_metadata: dict[int, dict]
 
 
 class PaddleBlockContext(TypedDict):
