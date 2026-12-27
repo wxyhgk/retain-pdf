@@ -85,7 +85,7 @@ function jsToTsResolvePlugin() {
 // 找根 → createRoot，不开 StrictMode）。
 // 每页独立构建(见下方 splitting 说明),入口产物名保持 `<out>.js`,
 // 故 HTML 引用与 stamp-cache-version 的资源表都不用改。
-const PAGE_BUNDLES = [
+export const PAGE_BUNDLES = [
   {
     name: "home",
     entry: path.join(frontendRoot, "src/app/home/entry.tsx"),
@@ -151,7 +151,7 @@ function resolveMathJaxPackageVersion() {
 //
 // 入口名由 entryPoints 的 { in, out } 指定,故仍写出 dist/<页>.bundle.js;
 // chunk 名带内容哈希,天然缓存安全,无需 stamp。
-function bundleOptions({ entry, out }) {
+export function bundleOptions({ entry, out }) {
   return {
     entryPoints: [{ in: entry, out }],
     outdir,
@@ -197,34 +197,39 @@ function bundleOptions({ entry, out }) {
   };
 }
 
-// 只清 JS 产物，保留 dist/css/（build:css 独立写入；整目录 rm 会把主页样式弄没）
-// chunks/ 整个重建：chunk 名带内容哈希，不清会随构建次数堆积成旧版本垃圾。
-fs.mkdirSync(outdir, { recursive: true });
-for (const page of PAGE_BUNDLES) {
+// `npm run live`（scripts/live/）只借上面的入口表和打包选项，不跑下面这一段。
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) await run();
+
+async function run() {
+  // 只清 JS 产物，保留 dist/css/（build:css 独立写入；整目录 rm 会把主页样式弄没）
+  // chunks/ 整个重建：chunk 名带内容哈希，不清会随构建次数堆积成旧版本垃圾。
+  fs.mkdirSync(outdir, { recursive: true });
+  for (const page of PAGE_BUNDLES) {
+    try {
+      fs.rmSync(path.join(outdir, `${page.out}.js`), { force: true });
+    } catch {
+      // ignore
+    }
+  }
   try {
-    fs.rmSync(path.join(outdir, `${page.out}.js`), { force: true });
+    fs.rmSync(path.join(outdir, "chunks"), { recursive: true, force: true });
   } catch {
     // ignore
   }
-}
-try {
-  fs.rmSync(path.join(outdir, "chunks"), { recursive: true, force: true });
-} catch {
-  // ignore
-}
 
-if (watchMode) {
-  const contexts = await Promise.all(
-    PAGE_BUNDLES.map((page) => context(bundleOptions(page))),
-  );
-  await Promise.all(contexts.map((ctx) => ctx.watch()));
-  console.log(`[watch] 监听中:${PAGE_BUNDLES.map((p) => p.name).join(", ")}(Ctrl+C 退出)`);
-} else {
-  for (const page of PAGE_BUNDLES) {
-    await build(bundleOptions(page));
+  if (watchMode) {
+    const contexts = await Promise.all(
+      PAGE_BUNDLES.map((page) => context(bundleOptions(page))),
+    );
+    await Promise.all(contexts.map((ctx) => ctx.watch()));
+    console.log(`[watch] 监听中:${PAGE_BUNDLES.map((p) => p.name).join(", ")}(Ctrl+C 退出)`);
+  } else {
+    for (const page of PAGE_BUNDLES) {
+      await build(bundleOptions(page));
+    }
+    // 白板里的 Excalidraw、笔记里搬来的 RetainNote / Milkdown / ArcMD（都是 MIT）要求带着许可声明走。
+    fs.writeFileSync(path.join(outdir, "THIRD_PARTY_LICENSES.txt"), ["whiteboard", "notes"]
+      .map((name) => fs.readFileSync(path.join(frontendRoot, `../packages/${name}/THIRD_PARTY_LICENSES.txt`), "utf8").trimEnd())
+      .join("\n\n----------------------------------------\n\n") + "\n");
   }
-  // 白板里的 Excalidraw、笔记里搬来的 RetainNote / Milkdown / ArcMD（都是 MIT）要求带着许可声明走。
-  fs.writeFileSync(path.join(outdir, "THIRD_PARTY_LICENSES.txt"), ["whiteboard", "notes"]
-    .map((name) => fs.readFileSync(path.join(frontendRoot, `../packages/${name}/THIRD_PARTY_LICENSES.txt`), "utf8").trimEnd())
-    .join("\n\n----------------------------------------\n\n") + "\n");
 }
