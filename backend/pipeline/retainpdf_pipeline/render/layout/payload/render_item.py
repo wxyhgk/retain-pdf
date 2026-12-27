@@ -65,6 +65,21 @@ def redraws_same_text(item: dict) -> bool:
     return str(item.get("structure_role") or "").strip().lower() in REDRAW_SAME_TEXT_STRUCTURE_ROLES
 
 
+def _keeps_source(item: dict, render_text: str) -> bool:
+    if should_render_source_block(item) or redraws_same_text(item):
+        return False
+    return bool(render_text) and same_meaningful_render_text(render_protected_source_text(item), render_text)
+
+
+def keeps_source_text(item: dict) -> bool:
+    """译文和原文一样（人名、单位……）、不重画、留着页面上原来的字的块。
+
+    画字（``seed_render_fields``）和擦字（``source_cleanup/planning/evidence.py``）都问这一个：以前擦字只看有没有译文，
+    这种块擦掉了又不重画，作者那一行就没了（2026-12-27）。
+    """
+    return not should_skip_display_math_render(item) and _keeps_source(item, render_protected_translation_text(item))
+
+
 def seed_render_fields(item: dict) -> None:
     if should_skip_display_math_render(item):
         clear_render_fields(item)
@@ -75,11 +90,7 @@ def seed_render_fields(item: dict) -> None:
     render_text = maybe_preserve_structured_line_breaks(item, render_text)
     if not render_text and should_render_source_block(item):
         render_text = source_text
-    item["render_protected_text"] = (
-        render_text
-        if should_render_source_block(item) or redraws_same_text(item)
-        else "" if same_meaningful_render_text(source_text, render_text) else render_text
-    )
+    item["render_protected_text"] = "" if _keeps_source(item, render_text) else render_text
     item["render_source_text"] = source_text
     item["render_formula_map"] = get_render_formula_map(item)
 
