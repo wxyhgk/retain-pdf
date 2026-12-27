@@ -11,7 +11,7 @@ pub struct RuntimePathsConfig {
     pub project_root: PathBuf,
     pub rust_api_root: PathBuf,
     pub data_root: PathBuf,
-    /// 保留给 debug/replay_translation_item.py（独立 script-mode，保持不动）。
+    /// `backend/pipeline`：流水线的源码目录（源码开发、安装包里都有）。
     pub scripts_dir: PathBuf,
     pub uploads_dir: PathBuf,
     pub downloads_dir: PathBuf,

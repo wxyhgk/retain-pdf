@@ -81,6 +81,12 @@ def run_revise_translation_item() -> int:
     return main()
 
 
+def run_replay_translation_item() -> int:
+    from retainpdf_pipeline.entrypoints.replay_translation_item import main
+
+    return main()
+
+
 def run_merge_translated_artifacts() -> int:
     from retainpdf_pipeline.render.tools.merge_translated_artifacts import main
 
@@ -138,6 +144,10 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "translation-revise": (
         run_revise_translation_item,
         "validate and write back one translated item (stdin JSON request)",
+    ),
+    "translation-replay": (
+        run_replay_translation_item,
+        "translate one item again and print the candidate (writes nothing without --commit)",
     ),
     "merge-translated-artifacts": (
         run_merge_translated_artifacts,

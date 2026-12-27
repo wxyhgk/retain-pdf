@@ -104,8 +104,8 @@
 
 ### 重翻
 
-调 `backend/pipeline/devtools/replay_translation_item.py`：按当前策略重算这条，还该翻译就 `translate_batch([item])`，从不写回任务目录。
-进程 `kill_on_drop`，300 秒超时。`candidate` 的判定规则和脚本自己的 `--commit`（`_commit_replay_result`）一致。
+跑 `retainpdf-pipeline translation-replay`（2026-12-27 以前是 `devtools/` 里的脚本，安装包不带 `devtools/`，安装版一点就报错）：按当前策略重算这条，还该翻译就 `translate_batch([item])`，从不写回任务目录。跨块的段落用存下来的整段原文翻，不用单页重拼的（跨页时会少半段）。
+进程 `kill_on_drop`，300 秒超时。`candidate` 的判定规则和脚本自己的 `--commit`（`_commit_replay_result`）一致；跨块的段落多一个 `unit`，切法和 `scope="unit"` 写回时是同一个函数（`split_unit_translation`）。
 
 ### 改写（`PATCH`）的提交协议
 
@@ -116,6 +116,8 @@ Rust 只管「谁能写、什么时候能写」：任务排队 / 运行中 409 `
   `review_translation_item` 校验新译文，只有 error 级问题挡住。
 - 成功时原子重写受影响的页文件（连续段的一个成员会重建整段，可能在别的页），推进 `translation-checkpoint.v1.json`
   （`page_hash`、`generation + 1`、新的代次快照），往 `translated/revisions.v1.jsonl` 追加一行。任何失败都恢复原字节。
+- `scope: "unit"`：译文是整段的，用翻译时同一个切分（`split_group_protected_translation`）分给各块，一次提交；每个改到的块各记一条修订记录，
+  共用一个 `generation`。
 - 崩溃安全：动页文件之前先写意图记录 `translated/.translation-revision-intent.v1.json`（上一个检查点的哈希、新代次、完整修订记录）。
   写入顺序：意图 → 页文件 → 新代次快照 → 检查点（提交点）→ `revisions.v1.jsonl` → 删意图。任意两步之间进程死掉（SIGKILL、断电、API 停机），
   下一次修订（持有检查点锁）先确定性地恢复：检查点还是旧的就回滚（从上一代快照恢复页文件，删新快照目录和临时文件），

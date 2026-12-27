@@ -124,13 +124,15 @@ PATCH /api/v1/jobs/{job_id}/translations/{item_id}
 - `expected_translated_text`：可选，调用方读到的旧译文（按内容的乐观并发，2026-11-25 起）。在持锁写回前和当前译文比，不看空白，
   展示形式（行内公式写回）和占位符形式都认；对不上 409 `text_mismatch`，带 `current_translated_text`（当前的展示形式），重读再改。
   给 agent 用：它读的是书文件夹里的译文，拿不到代次。和 `expected_generation` 可以同时带，两个都要对得上。
+- `scope`：可选，`item`（默认）或 `unit`，2026-12-27 起。`unit` 表示 `translated_text` 是**整段**的译文：一段话跨了几块（跨栏、跨页）时，
+  后端按各块切开、一次写回，每个改到的块各记一条修订记录；`expected_translated_text` 这时和整段比。只有一块的段落两者一样。
 - `rerender`：可选，`true` 时写成功后再提交一次原地重渲染（同 `POST actions/retry-stage {"stage":"render","create_new_job":false}`）。
   连着改好几块时只在最后一个请求上带，或者改完调一次 retry-stage。
 
 行为：
 
 - 写之前用翻译时同一套校验（`review_translation_item`）检查新译文，只有 error 级问题挡住，warning 不挡。
-- 连续段（一段话跨块、跨页）的一个成员改了，整段重建，可能改到别的页。
+- 连续段（一段话跨块、跨页）的一个成员改了，整段重建，可能改到别的页。`scope: "item"` 时别的块的文字不动，所以不要把整段译文写进一块（会和别的块重复），整段用 `scope: "unit"`。
 - 文字和状态都没变时返回 `changed: false`，什么都不写、代次不动。
 - 写完后改过的页登记到边翻边看：`GET progress/pages/{page}` 返回新文字和 `page_hash`（成功、失败、取消的任务都一样），
   `progress/stream` 每改一页多一条 `translation_units_committed`。任务状态不变，不新建运行。登记结果在 `live_publication`：
@@ -180,7 +182,7 @@ Replay 是一次即时调试调用：
 - 不进入队列。
 - 不修改原任务状态。
 - 没有请求体（带了也忽略）。
-- 后端同步调用 `backend/pipeline/devtools/replay_translation_item.py`：按现在的策略重算这条，还该翻译就重新 `translate_batch([item])`。
+- 后端同步调用 `retainpdf-pipeline translation-replay`：按现在的策略重算这条，还该翻译就重新 `translate_batch([item])`。
 - 可使用当前 job 的翻译 API key。
 - 只重算、不写回；要写回用 `PATCH /jobs/{job_id}/translations/{item_id}`。
 - 条目编号不合法返回 400；条目不存在返回 404；合并阅读的虚拟任务（`merged-…`）返回 409 `TRANSLATION_REVISION_CONFLICT` / `read_only_job`（去重翻源任务）。
@@ -192,7 +194,7 @@ Replay 是一次即时调试调用：
 {
   "job_id": "20260416034152-d12925",
   "item_id": "p006-b014",
-  "candidate": {"translated_text": "杂环 9 的形成增强了超共轭作用……", "decision": "translate"},
+  "candidate": {"translated_text": "杂环 9 的形成增强了超共轭作用……", "decision": "translate", "unit": null},
   "payload": {
     "policy_before": {"should_translate": true, "final_status": "kept_origin"},
     "policy_after": {"should_translate": true, "final_status": "translated"},
@@ -202,9 +204,12 @@ Replay 是一次即时调试调用：
 }
 ```
 
-- `candidate`（2026-11-12 加）是给客户端的稳定字段：`{translated_text, decision}` 或 `null`。`translated_text` 已经是 `PATCH` 要的写法，
+- `candidate`（2026-11-12 加）是给客户端的稳定字段：`{translated_text, decision, unit}` 或 `null`。`translated_text` 已经是 `PATCH` 要的写法，
   「重翻 → 用户认可 → `PATCH` 写回（`source: "user"`）」不用读 `payload`。`decision: "keep_origin"` 表示模型判断这块该保留原文，别写回。
   模型调用失败（看 `payload.replay_error`）、这条不翻译、模型返回空译文时是 `null`。模型调用失败仍是 `200`。
+- `candidate.unit`（2026-12-27 加）：这条是跨块段落（跨栏、跨页）的一块时有值，`{translated_text, item_ids}`。这种段落整段一起重翻，`candidate.translated_text`
+  只是这一块分到的那一份，`unit.translated_text` 是整段，`item_ids` 是各块。要写回就写整段：`PATCH` 带 `translated_text: unit.translated_text`、`scope: "unit"`；
+  只写这一块的话，另一块还是旧译文，接缝处可能重一点或少一点。只有一块的段落、`keep_origin` 时是 `null`。
 - `payload` 是脚本的输出（已脱敏），不是稳定结构。
 
 这些接口给本地排查和自动化回归用，没有为批量导出、高吞吐重放做优化。

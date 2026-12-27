@@ -29,8 +29,7 @@ fn assert_exact(value: &Value, contract: &Value, name: &str, path: &str) {
 
 #[tokio::test]
 async fn translation_item_list_detail_and_replay_views_match_published_schema() {
-    let state = test_state("translation-items-contract");
-    seed_translation_debug_job(&state);
+    let state = seed_translation_debug_job(test_state("translation-items-contract"));
     let contract = contract(CONTRACT);
 
     let list = ok_data(&state, "GET", &format!("/api/v1/jobs/{JOB_ID}/translations")).await;
@@ -50,6 +49,9 @@ async fn translation_item_list_detail_and_replay_views_match_published_schema() 
     let replay =
         ok_data(&state, "POST", &format!("/api/v1/jobs/{JOB_ID}/translations/{ITEM_ID}/replay")).await;
     assert_exact(&replay, &contract, "TranslationReplayView", "replay");
+    assert_exact(&replay["candidate"], &contract, "TranslationReplayCandidate", "replay.candidate");
+    assert_exact(&replay["candidate"]["unit"], &contract, "TranslationReplayUnit", "replay.candidate.unit");
+    assert_eq!(replay["candidate"]["translated_text"], "后半");
 }
 
 #[test]

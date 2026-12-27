@@ -262,6 +262,108 @@ def test_group_member_revision_rebuilds_the_unit_on_every_page(tmp_path):
         assert items[member]["group_translated_text"] == "代入试探解，即得振子的特征方程。"
 
 
+WHOLE = "把试探解代进去，就得到振子的特征方程。"
+
+
+def _whole_request(**kwargs) -> RevisionRequest:
+    return RevisionRequest(item_id="p002-b001", translated_text=WHOLE, source="user", scope="unit", **kwargs)
+
+
+def test_whole_paragraph_is_split_over_its_blocks_and_never_duplicated(tmp_path):
+    """整段译文写回：各块分到各自那份，拼起来正好一遍；每个改到的块各记一条，共用一次提交。"""
+    translated = _build_job(tmp_path)
+
+    result = revise_translation_item(tmp_path, _whole_request(
+        expected_translated_text="代入试探解，得到振子的特征方程。",
+    ))
+
+    assert result["outcome"] == "committed"
+    assert set(result["page_hashes"]) == {"page-001-deepseek.json", "page-002-deepseek.json"}
+    _assert_publication_consistent(translated)
+    items = _items_by_id(translated)
+    first, second = items["p001-b003"], items["p002-b001"]
+    assert first["translated_text"] and second["translated_text"]
+    assert first["translated_text"] + second["translated_text"] == WHOLE
+    for item in (first, second):
+        assert item["translation_unit_translated_text"] == item["group_translated_text"] == WHOLE
+    assert result["item"]["protected_translated_text"] == second["protected_translated_text"]
+    [one] = load_item_revisions(translated, "p001-b003")
+    [two] = load_item_revisions(translated, "p002-b001")
+    assert one["generation"] == two["generation"] == result["generation"]
+    assert one["revision_id"] != two["revision_id"]
+    assert (one["previous_text"], one["new_text"], one["page_idx"]) == ("代入试探解，", first["protected_translated_text"], 0)
+
+    assert revise_translation_item(tmp_path, _whole_request())["outcome"] == "unchanged"
+
+
+def test_whole_paragraph_scope_checks_the_whole_text_and_the_scope_name(tmp_path):
+    translated = _build_job(tmp_path)
+    before = _snapshot(translated)
+    for request, reason in (
+        (_whole_request(expected_translated_text="得到振子的特征方程。"), "text_mismatch"),
+        (RevisionRequest(item_id="p002-b001", translated_text=WHOLE, source="user", scope="page"), "invalid_scope"),
+    ):
+        with pytest.raises(RevisionOutcome) as raised:
+            revise_translation_item(tmp_path, request)
+        assert raised.value.reason == reason
+        assert _snapshot(translated) == before
+
+
+def test_whole_scope_on_a_single_block_is_the_same_as_item(tmp_path):
+    translated = _build_job(tmp_path)
+    revise_translation_item(tmp_path, RevisionRequest(
+        item_id="p001-b001", translated_text="谐振子是经典模型。", source="user", scope="unit",
+    ))
+    assert _items_by_id(translated)["p001-b001"]["translated_text"] == "谐振子是经典模型。"
+    _assert_publication_consistent(translated)
+
+
+def test_replay_of_a_paragraph_across_pages_translates_all_of_it_and_gives_each_block_its_share(tmp_path, monkeypatch):
+    from retainpdf_pipeline.entrypoints import replay_translation_item as replay_module
+
+    translated = _build_job(tmp_path)
+    _write_replay_spec(tmp_path)
+    monkeypatch.setenv("RETAIN_TRANSLATION_API_KEY", "test-key")
+    sent: list[str] = []
+
+    def _fake_translate_batch(batch, **_kwargs):
+        sent.append(batch[0]["translation_unit_protected_source_text"])
+        return {batch[0]["item_id"]: {"decision": "translate", "translated_text": WHOLE}}
+
+    monkeypatch.setattr(replay_module, "translate_batch", _fake_translate_batch)
+    before = _snapshot(translated)
+
+    dry_run = replay_module.replay_translation_item(tmp_path, "p002-b001")
+
+    assert _snapshot(translated) == before
+    assert sent == ["Substitute the trial solution and obtain the characteristic equation of the oscillator."]
+    unit = dry_run["unit"]
+    assert unit["translated_text"] == WHOLE
+    assert [member["item_id"] for member in unit["members"]] == ["p001-b003", "p002-b001"]
+    assert "".join(member["translated_text"] for member in unit["members"]) == WHOLE
+    assert replay_module.replay_translation_item(tmp_path, "p001-b001")["unit"] is None
+
+    committed = replay_module.replay_translation_item(tmp_path, "p002-b001", commit=True)
+    assert committed["commit"]["outcome"] == "committed"
+    items = _items_by_id(translated)
+    assert {key: items[key]["translated_text"] for key in ("p001-b003", "p002-b001")} == {
+        member["item_id"]: member["translated_text"] for member in unit["members"]
+    }
+
+
+def test_the_backend_replay_command_ships_inside_the_package():
+    """安装包只带 ``retainpdf_pipeline``：后端要调的子命令不能落在 devtools/。"""
+    import inspect
+
+    from devtools import replay_translation_item as devtools_entry
+    from retainpdf_pipeline.entrypoints import replay_translation_item as packaged
+
+    assert "translation-replay" in console.COMMANDS
+    assert devtools_entry is packaged
+    assert "import devtools" not in inspect.getsource(packaged)
+    assert "from devtools" not in inspect.getsource(packaged)
+
+
 @pytest.mark.parametrize(("text", "kind"), [
     ("谐振子 $x^2 是模型体系。", "math_delimiter_unbalanced"),
     ("   ", "empty_translation"),

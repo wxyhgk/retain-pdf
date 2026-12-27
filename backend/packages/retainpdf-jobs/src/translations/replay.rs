@@ -16,14 +16,13 @@ use crate::translations::revision::{validate_item_id, REPLAY_TIMEOUT};
 /// 重放会调翻译模型，和阶段 worker 一样带上用量台账（S57），花的钱记进这个任务。
 fn replay_command(
     deps: &ReplayDeps<'_>,
-    script_path: &Path,
     job_root: &Path,
     item_id: &str,
     job_id: &str,
 ) -> Command {
-    let mut command = Command::new(deps.python_bin);
+    let mut command = Command::new(deps.pipeline_command);
     command
-        .arg(script_path)
+        .arg("translation-replay")
         .arg("--job-root")
         .arg(job_root)
         .arg("--item-id")
@@ -48,18 +47,8 @@ pub(crate) async fn replay_translation_item(
     let item_id = item_id.as_str();
     let job_root = resolve_job_root(job, deps.data_root)
         .ok_or_else(|| AppError::not_ready("translation manifest"))?;
-    let script_path = deps
-        .scripts_dir
-        .join("devtools")
-        .join("replay_translation_item.py");
-    if !script_path.exists() {
-        return Err(AppError::internal(format!(
-            "replay script not found: {}",
-            script_path.display()
-        )));
-    }
 
-    let mut command = replay_command(deps, &script_path, &job_root, item_id, &job.job_id);
+    let mut command = replay_command(deps, &job_root, item_id, &job.job_id);
     let runtime_secret = if let Some(api_key) = job.inline_translation_api_key() {
         Some(api_key.to_string())
     } else if let Some(credential_ref) = job.translation_credential_ref() {
@@ -85,7 +74,7 @@ pub(crate) async fn replay_translation_item(
     let output = tokio::time::timeout(REPLAY_TIMEOUT, command.output())
         .await
         .map_err(|_| AppError::internal("translation replay timed out"))?
-        .map_err(|err| AppError::internal(format!("spawn replay script: {err}")))?;
+        .map_err(|err| AppError::internal(format!("spawn translation-replay: {err}")))?;
     if !output.status.success() {
         let stderr = redact_text(String::from_utf8_lossy(&output.stderr).trim(), &secrets);
         let excerpt = stderr.trim();
@@ -132,19 +121,18 @@ mod tests {
     fn replay_command_carries_the_usage_ledger_env() {
         let deps = ReplayDeps::new(
             Path::new("/app"),
-            Path::new("/app/scripts"),
-            "python3",
             "retainpdf-pipeline",
             Path::new("/data"),
             Path::new("/data/jobs"),
         );
         let command = replay_command(
             &deps,
-            Path::new("/app/scripts/devtools/replay_translation_item.py"),
             Path::new("/data/jobs/job-replay"),
             "p001-b001",
             "job-replay",
         );
+        assert_eq!(command.as_std().get_program(), "retainpdf-pipeline");
+        assert_eq!(command.as_std().get_args().next(), Some(std::ffi::OsStr::new("translation-replay")));
         let envs: std::collections::HashMap<_, _> = command
             .as_std()
             .get_envs()

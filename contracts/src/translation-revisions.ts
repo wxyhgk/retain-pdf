@@ -66,6 +66,10 @@ export interface ReviseTranslationItemRequest {
    */
   expected_translated_text?: string | null;
   /**
+   * Added 2026-12-27. item: revise this block only. unit: translated_text is the whole paragraph; it is split across the paragraph's blocks and all of them are written in one commit (one revision record per changed block; expected_translated_text is then compared with the whole paragraph). Same as item for a paragraph in one block.
+   */
+  scope?: "item" | "unit";
+  /**
    * After a successful write, submit an in-place render retry (same as POST retry-stage {stage: render, create_new_job: false}). When revising several blocks, set it only on the last one or call retry-stage once afterwards.
    */
   rerender?: boolean;
@@ -156,7 +160,7 @@ export interface TranslationReplayView {
    */
   candidate: TranslationReplayCandidate | null;
   /**
-   * What replay_translation_item.py printed, with secrets redacted. Today: job_root, job_id, item_id, page_idx, page_path, source_preview, saved_item, policy_before, policy_after, replay_result (null when the item is not translated or the model call failed), replay_error ({type, message} when the model call failed, else null; a failed model call is still 200). A devtools payload, not a stable schema.
+   * What retainpdf-pipeline translation-replay printed, with secrets redacted. Today: job_root, job_id, item_id, page_idx, page_path, source_preview, saved_item, policy_before, policy_after, replay_result (null when the item is not translated or the model call failed), replay_error ({type, message} when the model call failed, else null; a failed model call is still 200), unit. A devtools payload, not a stable schema.
    */
   payload: {
     [k: string]: any;
@@ -174,6 +178,23 @@ export interface TranslationReplayCandidate {
    * keep_origin: the model judged this block should stay in the source language; do not write it back.
    */
   decision: "translate" | "keep_origin";
+  /**
+   * Added 2026-12-27. Set when the item is one block of a paragraph that spans several blocks (columns, pages): the whole paragraph was translated again and translated_text above is only this block's share. To write the whole paragraph back, PATCH unit.translated_text with scope "unit". Null for a paragraph in one block and for keep_origin.
+   */
+  unit: TranslationReplayUnit | null;
+}
+/**
+ * views/translation.rs :: TranslationReplayUnit.
+ */
+export interface TranslationReplayUnit {
+  /**
+   * Translation of the whole paragraph, ready to PATCH with scope "unit".
+   */
+  translated_text: string;
+  /**
+   * The blocks of the paragraph, in reading order.
+   */
+  item_ids: string[];
 }
 export interface TranslationRevisionHistoryView {
   job_id: string;

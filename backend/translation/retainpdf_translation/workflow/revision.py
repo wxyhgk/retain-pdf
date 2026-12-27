@@ -57,6 +57,7 @@ from retainpdf_translation.core.payload.parts.apply import join_unit_text
 from retainpdf_translation.core.payload.parts.common import is_group_unit_id
 from retainpdf_translation.core.payload.parts.common import translation_unit_member_ids
 from retainpdf_translation.core.payload.parts.diagnostics import record_translation_diagnostics
+from retainpdf_translation.core.payload.parts.group_split import split_group_protected_translation
 from retainpdf_translation.core.payload.formula_protection import re_protect_restored_formulas
 from retainpdf_translation.core.placeholder_tokens import placeholders
 from retainpdf_translation.llm.validation.quality import review_translation_item
@@ -74,6 +75,8 @@ TRANSLATION_REVISION_SCHEMA_VERSION = 1
 TRANSLATION_REVISION_INTENT_FILE_NAME = ".translation-revision-intent.v1.json"
 TRANSLATION_REVISION_INTENT_SCHEMA = "translation_revision_intent_v1"
 REVISION_SOURCES = ("user", "agent", "refine")
+# item：只改这一块。unit：译文是整段的，按各块切开、一次写回（跨栏、跨页的段落；单块的段落两者一样）
+REVISION_SCOPES = ("item", "unit")
 # 维护工具改记块状态（``commit_item_maintenance``）写进修订日志的来源；不在 REVISION_SOURCES 里，修订接口不收它
 MAINTENANCE_REVISION_SOURCE = "maintenance"
 MAX_REVISION_TEXT_CHARS = 20000
@@ -143,6 +146,7 @@ class RevisionRequest:
     expected_generation: int | None = None
     # 「先读再写」的旧译文：带了就在持锁后和当前译文比，对不上 409 text_mismatch（2026-11-25）。
     expected_translated_text: str | None = None
+    scope: str = "item"
 
 
 def translation_revisions_path(translations_dir: Path) -> Path:
@@ -198,6 +202,8 @@ def _normalize_request(request: RevisionRequest) -> RevisionRequest:
         raise RevisionOutcome(
             "invalid", "invalid_source", f"source must be one of {', '.join(REVISION_SOURCES)}"
         )
+    if request.scope not in REVISION_SCOPES:
+        raise RevisionOutcome("invalid", "invalid_scope", f"scope must be one of {', '.join(REVISION_SCOPES)}")
     text = str(request.translated_text or "")
     if len(text) > MAX_REVISION_TEXT_CHARS:
         raise RevisionOutcome(
@@ -222,14 +228,19 @@ def _normalize_request(request: RevisionRequest) -> RevisionRequest:
         reason=reason,
         expected_generation=request.expected_generation,
         expected_translated_text=None if expected_text is None else str(expected_text),
+        scope=request.scope,
     )
+
+
+def _member_text(item: dict) -> str:
+    return str(item.get("protected_translated_text") or item.get("translated_text") or "")
 
 
 def _without_whitespace(text: str) -> str:
     return "".join(str(text or "").split())
 
 
-def _check_expected_text(payloads: dict[int, list[dict]], item_id: str, expected: str) -> None:
+def _check_expected_text(payloads: dict[int, list[dict]], item_id: str, expected: str, *, scope: str = "item") -> None:
     """比对调用方读到的旧译文和当前译文；对不上说明期间有人改过，409 ``text_mismatch``。
 
     不看空白（书文件夹导出把多行压成一行、首尾空白不算数）；展示形式（行内公式写回）和存储形式
@@ -238,6 +249,9 @@ def _check_expected_text(payloads: dict[int, list[dict]], item_id: str, expected
     _page_idx, item = _find_item(payloads, item_id)
     stored = str(item.get("protected_translated_text") or item.get("translated_text") or "")
     shown = str(item.get("translated_text") or stored)
+    if scope == "unit" and _unit_members(payloads, item):
+        stored = str(item.get("translation_unit_protected_translated_text") or "")
+        shown = str(item.get("translation_unit_translated_text") or stored)
     expected_forms = {
         _without_whitespace(expected),
         _without_whitespace(_protected_form(item, expected, source_text=item_source_text(item))),
@@ -472,6 +486,21 @@ def recover_incomplete_revision(translations_dir: Path, store: CheckpointStore) 
     return outcome
 
 
+def _split_unit_text(members: list[tuple[int, dict]], unit_text: str) -> list[tuple[dict, str]]:
+    """整段译文按各块切开；不翻的成员不分（和翻译时 ``apply_group_translated_entry`` 同一条规则）。"""
+    active = [member for _page_idx, member in members if member.get("should_translate", True)]
+    return list(zip(active, split_group_protected_translation(unit_text, active)))
+
+
+def split_unit_translation(payloads: dict[int, list[dict]], item_id: str, unit_text: str) -> list[tuple[str, str]]:
+    """整段译文切成各块的 ``[(item_id, 译文)]``，和 ``scope="unit"`` 写回时一样；单块的段落就是它自己。"""
+    _page_idx, item = _find_item(payloads, item_id)
+    members = _unit_members(payloads, item)
+    if not members:
+        return [(item_id, unit_text)]
+    return [(str(member.get("item_id", "") or ""), text) for member, text in _split_unit_text(members, unit_text)]
+
+
 @dataclass(frozen=True)
 class RevisionPreview:
     """在内存里算出的修订结果：没有写任何文件。
@@ -500,6 +529,7 @@ def _prepare_revision(
     item_id: str,
     translated_text: str,
     glossary_entries: list[dict],
+    scope: str = "item",
 ) -> RevisionPreview:
     page_idx, item = _find_item(payloads, item_id)
     if not item.get("should_translate", True):
@@ -518,15 +548,22 @@ def _prepare_revision(
     # 在副本上算出修订后的状态再校验;校验不过就一个字节都不写。
     revised = copy.deepcopy(payloads)
     revised_item = _find_item(revised, item_id)[1]
-    apply_revised_member_text(revised_item, new_text, single_unit=not members)
-    if members:
-        revised_members = [_find_item(revised, str(member.get("item_id")))[1] for _idx, member in members]
+    revised_members = [_find_item(revised, str(member.get("item_id")))[1] for _idx, member in members]
+    if members and scope == "unit":
+        for member, text in _split_unit_text([(0, member) for member in revised_members], new_text):
+            apply_revised_member_text(member, text, single_unit=False)
+        apply_revised_unit_text(revised_members, new_text)
+        new_text = str(revised_item.get("protected_translated_text") or "")
+        reviewed_text = str(revised_item.get("translation_unit_protected_translated_text") or "")
+    elif members:
+        apply_revised_member_text(revised_item, new_text, single_unit=False)
         unit_text = join_unit_text(
             [str(member.get("protected_translated_text") or "") for member in revised_members]
         )
         apply_revised_unit_text(revised_members, unit_text)
         reviewed_text = unit_text
     else:
+        apply_revised_member_text(revised_item, new_text, single_unit=True)
         reviewed_text = new_text
     validation = _review(revised_item, reviewed_text, glossary_entries)
     if not validation["passed"]:
@@ -736,8 +773,10 @@ def _revise_locked(
     )
     generation = int(checkpoint["generation"])
     if request.expected_translated_text is not None:
-        _check_expected_text(payloads, request.item_id, request.expected_translated_text)
-    prepared = _prepare_revision(payloads, request.item_id, request.translated_text, _load_glossary_entries(job_root))
+        _check_expected_text(payloads, request.item_id, request.expected_translated_text, scope=request.scope)
+    prepared = _prepare_revision(
+        payloads, request.item_id, request.translated_text, _load_glossary_entries(job_root), request.scope
+    )
     page_idx, item = prepared.page_idx, prepared.item
     members = prepared.members
     unit_source = prepared.unit_source
@@ -756,7 +795,23 @@ def _revise_locked(
         "protected_translated_text": new_text,
         "final_status": str(revised_item.get("final_status", "") or ""),
     }
-    if new_text == previous_text and str(item.get("final_status", "") or "") == item_view["final_status"]:
+    # 整段写回时别的块也改了：每块各记一条，各自的修改历史里都看得到
+    others = [
+        (member_page, member, _find_item(revised, str(member.get("item_id")))[1])
+        for member_page, member in members
+        if member is not item and request.scope == "unit"
+    ]
+    others = [
+        (member_page, before, after)
+        for member_page, before, after in others
+        if _member_text(before) != _member_text(after)
+        or str(before.get("final_status", "") or "") != str(after.get("final_status", "") or "")
+    ]
+    if (
+        not others
+        and new_text == previous_text
+        and str(item.get("final_status", "") or "") == item_view["final_status"]
+    ):
         return {
             "outcome": "unchanged",
             "changed": False,
@@ -773,12 +828,19 @@ def _revise_locked(
         "manual_revision",
         {"manual_revision_id": revision_id, "manual_revision_source": request.source},
     )
+    other_ids = [f"rev-{uuid.uuid4().hex}" for _other in others]
+    for other_id, (_member_page, _before, after) in zip(other_ids, others):
+        record_translation_diagnostics(
+            after,
+            "manual_revision",
+            {"manual_revision_id": other_id, "manual_revision_source": request.source},
+        )
     changed_pages = sorted(
         {page_idx, *(member_page for member_page, _member in members)}
     )
 
     def make_records(new_generation: int, page_hashes: dict[str, str]) -> list[dict[str, Any]]:
-        return [{
+        record = {
             "schema": TRANSLATION_REVISION_SCHEMA,
             "schema_version": TRANSLATION_REVISION_SCHEMA_VERSION,
             "revision_id": revision_id,
@@ -798,9 +860,21 @@ def _revise_locked(
             "previous_generation": generation,
             "generation": new_generation,
             "page_hashes": page_hashes,
-        }]
+        }
+        return [record] + [
+            {
+                **record,
+                "revision_id": other_id,
+                "item_id": str(before.get("item_id", "") or ""),
+                "page_idx": member_page,
+                "previous_text": _member_text(before),
+                "new_text": _member_text(after),
+                "previous_final_status": str(before.get("final_status", "") or ""),
+            }
+            for other_id, (member_page, before, after) in zip(other_ids, others)
+        ]
 
-    new_generation, [record] = _commit_revised_pages(
+    new_generation, [record, *_others] = _commit_revised_pages(
         translations_dir=translations_dir,
         store=store,
         checkpoint=checkpoint,
