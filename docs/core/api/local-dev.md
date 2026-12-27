@@ -140,3 +140,15 @@ concurrent requests and retries; assistant tool rounds reuse it within an ask.
 Other provider hosts receive no OpenCode-specific headers. No credential is used
 as a session identifier. Follow the provider's current usage terms:
 https://opencode.ai/docs/go/#where-can-i-use-it.
+
+## 看后端现在的情况
+
+```bash
+python3 tools/backend-map ops/development/backend-map
+```
+
+打开一个本机网页：一本书走到哪一步、每步失败多少，全部接口（做什么、谁在用、次数、出错、快慢），最近的任务和失败原因，领域之间谁用谁。
+右上角换看开发环境或安装版的数据。只读，不连后端，不要密钥；接口用量每分钟落盘一次，不是实时的。
+
+`tools/backend-map` 是通用的，别的项目也能用（怎么接见它的 `README.md`）；RetainPDF 怎么接在 `ops/development/backend-map/collect.py`，
+流程那几步、领域的中文名写在那里，加了领域或改了流程要跟着改。
