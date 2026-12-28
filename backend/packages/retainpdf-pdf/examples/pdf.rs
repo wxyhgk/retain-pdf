@@ -56,6 +56,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        // overlay 底稿 叠加层 底稿页号,… 输出
+        "overlay" => {
+            let mut document = Document::open(path(1))?;
+            let pages: Vec<usize> = args[3].split(',').map(|index| index.parse().unwrap()).collect();
+            retainpdf_pdf::overlay(&mut document, &Document::open(path(2))?, &pages)?;
+            document.save(path(4))?;
+        }
+        // pick 文件 页号,… 输出：抽页，书签跟着
+        "pick" => {
+            let source = Document::open(path(1))?;
+            let pages: Vec<usize> = args[2].split(',').map(|index| index.parse().unwrap()).collect();
+            let mut picked = source.pick_pages(&pages)?;
+            println!("{}", picked.copy_outline(&source, &pages)?);
+            picked.save(path(3))?;
+        }
         // draw 文件 页号 每点几个像素 输出.png
         "draw" => {
             let document = Document::open(path(1))?;

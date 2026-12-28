@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use retainpdf_pdf::{merge_pages, side_by_side, watermark, Dict, Document, Object, PageSource, Ref, Stream};
+use retainpdf_pdf::{merge_pages, overlay, side_by_side, watermark, Dict, Document, Object, PageSource, Ref, Stream};
 
 struct Dir(PathBuf);
 
@@ -341,4 +341,65 @@ fn a_page_used_twice_can_be_replaced_once() {
     book(&["ZH"], None).save(&dir.file("a.pdf")).unwrap();
     merge_pages(&dir.file("s.pdf"), &[None, from(&dir.file("a.pdf"), 0)], &dir.file("out.pdf")).unwrap();
     assert_eq!(texts(&Document::open(&dir.file("out.pdf")).unwrap()), ["SRC", "ZH"]);
+}
+
+#[test]
+fn an_overlay_is_centred_and_upright_on_the_page_it_belongs_to() {
+    let mut base = book(&["q one", "two", "three"], None);
+    let pages = base.page_ids().unwrap();
+    page_mut(&mut base, pages[2]).set("Rotate", Object::Int(90));
+    let mut over = book(&["OVER 1", "OVER 3"], None);
+    let sheet = over.page_ids().unwrap()[1];
+    page_mut(&mut over, sheet).set("MediaBox", Object::numbers(&[0.0, 0.0, 842.0, 595.0]));
+    overlay(&mut base, &over, &[0, 2]).unwrap();
+    let content = texts(&base);
+    assert_eq!(content[1], "two");
+    // 原来漏关的 `q` 补上，叠加层不受它影响
+    assert!(content[0].contains("q one") && content[0].contains("Q Q q "), "{}", content[0]);
+    assert_eq!(apply(placement(&content[0], "RpMark"), (0.0, 0.0)), (0.0, 0.0));
+    // 顺时针转 90 度的页：看到的左下角是页面的右下角
+    assert_eq!(apply(placement(&content[2], "RpMark"), (0.0, 0.0)), (595.0, 0.0));
+    assert!(overlay(&mut base, &over, &[0]).is_err());
+    assert!(overlay(&mut base, &over, &[0, 9]).is_err());
+}
+
+#[test]
+fn picked_pages_keep_links_between_them_and_their_bookmarks() {
+    let mut source = book(&["one", "two", "three"], None);
+    let pages = source.page_ids().unwrap();
+    let link = |to: Ref| Object::Dict(Dict::new().with("Subtype", Object::name("Link")).with("Dest", Object::Array(vec![Object::Ref(to)])));
+    let links = Object::Array(vec![link(pages[0]), link(pages[1])]);
+    page_mut(&mut source, pages[2]).set("Annots", links);
+    // 第 1 章指向没抽的第 2 页，下面一节指向第 3 页；第 2 章按名字指向第 1 页
+    let title = |text: &str| Object::String(text.as_bytes().to_vec().into());
+    let section = source.add(Object::Dict(Dict::new().with("Title", title("1.1")).with("Dest", Object::Array(vec![Object::Ref(pages[2])]))));
+    let second = source.add(Object::Dict(Dict::new().with("Title", title("2")).with("Dest", title("start"))));
+    let gone = source.add(Object::Dict(Dict::new().with("Title", title("gone")).with("Dest", Object::Array(vec![Object::Ref(pages[1])])).with("Next", Object::Ref(second))));
+    let first = Dict::new().with("Title", title("1")).with("Dest", Object::Array(vec![Object::Ref(pages[1])]));
+    let first = source.add(Object::Dict(first.with("First", Object::Ref(section)).with("Next", Object::Ref(gone))));
+    let names = Dict::new().with("Names", Object::Array(vec![title("start"), Object::Array(vec![Object::Ref(pages[0])])]));
+    let root = root_mut(&mut source);
+    root.set("Outlines", Object::Dict(Dict::new().with("First", Object::Ref(first))));
+    root.set("Names", Object::Dict(Dict::new().with("Dests", Object::Dict(names))));
+
+    let mut picked = source.pick_pages(&[2, 0]).unwrap();
+    assert_eq!(texts(&picked), ["three", "one"]);
+    let pages = picked.page_ids().unwrap();
+    let dict = |document: &Document, id: Ref| document.get(id).as_dict().unwrap().clone();
+    let target = |link: &Object| link.as_dict().unwrap().get("Dest").unwrap().as_array().unwrap()[0].clone();
+    let id_of = |object: Object| if let Object::Ref(id) = object { Some(id) } else { None };
+    let words = |object: Option<&Object>| if let Some(Object::String(text)) = object { String::from_utf8_lossy(text).into_owned() } else { String::new() };
+    let links = dict(&picked, pages[0]).get("Annots").unwrap().as_array().unwrap().to_vec();
+    assert_eq!((id_of(target(&links[0])), target(&links[1]).is_null()), (Some(pages[1]), true));
+
+    assert_eq!(picked.copy_outline(&source, &[2, 0]).unwrap(), 3);
+    let follow = |from: &Dict, key: &str| {
+        let Some(Object::Ref(id)) = from.get(key) else { panic!("no {key}") };
+        dict(&picked, *id)
+    };
+    let top = follow(picked.root().unwrap(), "Outlines");
+    let (chapter, last) = (follow(&top, "First"), follow(&top, "Last"));
+    let seen = [&chapter, &follow(&chapter, "First"), &last].map(|item| (words(item.get("Title")), id_of(target(&Object::Dict(item.clone())))));
+    assert_eq!(seen, [("1".into(), Some(pages[0])), ("1.1".into(), Some(pages[0])), ("2".into(), Some(pages[1]))]);
+    assert_eq!(top.get("Count").and_then(Object::as_int), Some(3));
 }

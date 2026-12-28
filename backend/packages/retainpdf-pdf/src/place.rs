@@ -1,4 +1,4 @@
-//! 把一页当成一张图摆到别的页上：双栏对照、下载用的水印。
+//! 把一页当成一张图摆到别的页上：双栏对照、下载用的水印、把排好的译文盖到底稿上。
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -160,30 +160,8 @@ pub fn watermark(input: &Path, stamp: &[u8], output: &Path) -> Result<usize> {
     let mut document = Document::open(input)?;
     let pages = document.separate_pages()?;
     let form = page_as_form(&mut document, &stamp, stamp_page, &mut Graft::default())?;
-    let opening = document.add(Object::Stream(Stream { dict: Dict::new(), data: b"q".to_vec().into() }));
-    // 同样的收尾内容、同一份共享的资源表，整本只存一份
-    let mut endings: HashMap<String, Ref> = HashMap::new();
-    let mut tables: HashMap<Ref, (Ref, String)> = HashMap::new();
+    let mut stamper = Stamper::new(&mut document);
     for &page in &pages {
-        let shared = match document.get(page).as_dict().and_then(|d| d.get("Resources")) {
-            Some(Object::Ref(id)) => Some(*id),
-            _ => None,
-        };
-        let known = shared.and_then(|id| tables.get(&id).cloned());
-        let (resources, name) = match known {
-            Some((id, name)) => (Object::Ref(id), name),
-            None => {
-                let (table, name) = with_form(&document, page, form);
-                match shared {
-                    Some(old) => {
-                        let id = document.add(Object::Dict(table));
-                        tables.insert(old, (id, name.clone()));
-                        (Object::Ref(id), name)
-                    }
-                    None => (Object::Dict(table), name),
-                }
-            }
-        };
         let seen = view(&document, page);
         let height = (seen.width.min(seen.height) * 0.017).clamp(7.0, 16.0);
         let scale = height / stamp_view.height;
@@ -195,25 +173,80 @@ pub fn watermark(input: &Path, stamp: &[u8], output: &Path) -> Result<usize> {
             seen.width - (height * 1.2).max(10.0) - stamp_view.width * scale,
             (height * 0.9).max(8.0),
         ];
-        let matrix = then(then(stamp_view.matrix, place), invert(seen.matrix));
-        let streams: Vec<Object> = content_streams(&document, page).iter().map(|(item, _)| (*item).clone()).collect();
-        let ending = format!("{} q {} cm /{name} Do Q", "Q ".repeat(1 + open_states(&document, page)).trim_end(), operands(matrix));
-        let ending = match endings.get(&ending) {
-            Some(id) => *id,
+        stamper.stamp(&mut document, page, form, then(then(stamp_view.matrix, place), invert(seen.matrix)));
+    }
+    document.save(output)?;
+    Ok(pages.len())
+}
+
+/// 往页面最上面盖一个表单。同样的收尾内容、同一份共享的资源表，整本只存一份。
+struct Stamper {
+    /// 开头的 `q`：原来的内容关在里面，它的变换漏不出来。
+    opening: Ref,
+    endings: HashMap<String, Ref>,
+    tables: HashMap<(Ref, Ref), (Ref, String)>,
+}
+
+impl Stamper {
+    fn new(document: &mut Document) -> Self {
+        let opening = document.add(Object::Stream(Stream { dict: Dict::new(), data: b"q".to_vec().into() }));
+        Self { opening, endings: HashMap::new(), tables: HashMap::new() }
+    }
+
+    /// `matrix`：表单坐标 → 页面坐标。
+    fn stamp(&mut self, document: &mut Document, page: Ref, form: Ref, matrix: Matrix) {
+        let shared = match document.get(page).as_dict().and_then(|d| d.get("Resources")) {
+            Some(Object::Ref(id)) => Some((*id, form)),
+            _ => None,
+        };
+        let known = shared.and_then(|key| self.tables.get(&key).cloned());
+        let (resources, name) = match known {
+            Some((id, name)) => (Object::Ref(id), name),
             None => {
-                let id = document.add(Object::Stream(flate_stream(Dict::new(), format!("\n{ending}").as_bytes())));
-                endings.insert(ending, id);
-                id
+                let (table, name) = with_form(document, page, form);
+                match shared {
+                    Some(key) => {
+                        let id = document.add(Object::Dict(table));
+                        self.tables.insert(key, (id, name.clone()));
+                        (Object::Ref(id), name)
+                    }
+                    None => (Object::Dict(table), name),
+                }
             }
         };
-        let contents = [vec![Object::Ref(opening)], streams, vec![Object::Ref(ending)]].concat();
+        let streams: Vec<Object> = content_streams(document, page).iter().map(|(item, _)| (*item).clone()).collect();
+        let ending = format!("{} q {} cm /{name} Do Q", "Q ".repeat(1 + open_states(document, page)).trim_end(), operands(matrix));
+        let ending = *self.endings.entry(ending).or_insert_with_key(|ending| {
+            document.add(Object::Stream(flate_stream(Dict::new(), format!("\n{ending}").as_bytes())))
+        });
+        let contents = [vec![Object::Ref(self.opening)], streams, vec![Object::Ref(ending)]].concat();
         if let Some(dict) = document.get_mut(page).and_then(Object::as_dict_mut) {
             dict.set("Contents", Object::Array(contents));
             dict.set("Resources", resources);
         }
     }
-    document.save(output)?;
-    Ok(pages.len())
+}
+
+/// 把 `over` 的第 k 页盖到 `document` 的第 `pages[k]` 页上，按看到的样子居中摆正，不缩放。页数对不上就失败。
+pub fn overlay(document: &mut Document, over: &Document, pages: &[usize]) -> Result<()> {
+    let targets = document.separate_pages()?;
+    let sheets = over.page_ids()?;
+    if sheets.len() != pages.len() {
+        return Err(Error::new(format!("overlay has {} pages, expected {}", sheets.len(), pages.len())));
+    }
+    let mut graft = Graft::default();
+    let mut stamper = Stamper::new(document);
+    for (sheet, index) in sheets.into_iter().zip(pages) {
+        let page = *targets.get(*index).ok_or_else(|| Error::new(format!("no page {index} to overlay ({} pages)", targets.len())))?;
+        let (below, above) = (view(document, page), view(over, sheet));
+        // 叠加层的页面大小常是单精度写的，和底稿差百万分之几，不算数
+        let middle = |below: f64, above: f64| ((below - above) / 2.0 * 1e3).round() / 1e3;
+        let center = [1.0, 0.0, 0.0, 1.0, middle(below.width, above.width), middle(below.height, above.height)];
+        let form = page_as_form(document, over, sheet, &mut graft)?;
+        stamper.stamp(document, page, form, then(then(above.matrix, center), invert(below.matrix)));
+    }
+    document.version = document.version.max(over.version);
+    Ok(())
 }
 
 /// 这一页的资源表加上水印，和水印在里面叫什么。

@@ -58,8 +58,7 @@ pub struct PageAnalysis {
 
 /// 页面看到的样子有多大。
 pub(crate) fn page_rect(document: &Document, page: Ref) -> Rect {
-    let [x0, y0, x1, y1] = document.visible_box(page);
-    let (width, height) = if document.rotation(page) % 180 == 0 { (x1 - x0, y1 - y0) } else { (y1 - y0, x1 - x0) };
+    let (width, height) = document.page_size(page);
     Rect::new(0.0, 0.0, width, height)
 }
 

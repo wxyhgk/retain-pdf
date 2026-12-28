@@ -18,6 +18,11 @@ fn stays_behind(object: &Object) -> bool {
 }
 
 impl Graft {
+    /// 这个对象已经有对应的了，别的对象引用它时直接指过去。
+    pub fn known(&mut self, from: Ref, to: Ref) {
+        self.moved.insert(from, to);
+    }
+
     pub fn copy(&mut self, target: &mut Document, source: &Document, object: &Object) -> Object {
         let mut queue = Vec::new();
         let mut copied = object.clone();
