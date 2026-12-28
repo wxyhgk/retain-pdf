@@ -375,6 +375,11 @@ impl<'r, 't> Iterator for Matches<'r, 't> {
     }
 }
 
+/// `\w` 认不认这个字。
+pub fn is_word(char: char) -> bool {
+    unicode::is_word(char.into())
+}
+
 /// `re.escape`。
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
