@@ -90,11 +90,14 @@ pub fn path_text(path: &std::path::Path) -> String {
     }
 }
 
-/// 读一个 JSON 文件；打不开时的说法和 `open()` 一样。
-pub fn read_json(path: &std::path::Path) -> Result<Value> {
+/// 读一个文本文件；打不开、不是 UTF-8 时的说法和 `open()` 一样。
+pub fn read_text(path: &std::path::Path) -> Result<String> {
     let bytes = std::fs::read(path).map_err(|error| Error::os(&error, path))?;
-    let text = std::str::from_utf8(&bytes).map_err(|error| decode_error(&bytes, error))?;
-    Ok(retainpdf_json::parse(text)?)
+    String::from_utf8(bytes).map_err(|error| decode_error(error.as_bytes(), error.utf8_error()))
+}
+
+pub fn read_json(path: &std::path::Path) -> Result<Value> {
+    Ok(retainpdf_json::parse(&read_text(path)?)?)
 }
 
 /// `UnicodeDecodeError` 的说法。

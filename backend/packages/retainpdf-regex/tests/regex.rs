@@ -225,3 +225,9 @@ fn shared_between_threads() {
     fn check<T: Send + Sync>(_: &T) {}
     check(&compile("a", NONE));
 }
+
+#[test]
+fn word_characters() {
+    assert!("a_9é中²٣".chars().all(retainpdf_regex::is_word));
+    assert!(!" -，$\u{300}".chars().any(retainpdf_regex::is_word));
+}
