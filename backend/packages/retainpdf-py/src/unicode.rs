@@ -1,4 +1,4 @@
-//! `str.isalpha()` 和 `unicodedata.normalize`，数据和 Python 3.11 一样（Unicode 14），第一次用到时解开。
+//! `str.isalpha()`、`str.casefold()` 和 `unicodedata.normalize`，数据和 Python 3.11 一样（Unicode 14），第一次用到时解开。
 use crate::unicode_tables as tables;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -37,6 +37,29 @@ pub fn is_alpha(char: char) -> bool {
         return char.is_ascii_alphabetic();
     }
     EDGES.partition_point(|edge| *edge <= u32::from(char)) % 2 == 1
+}
+
+/// `text.casefold()`
+pub fn casefold(text: &str) -> String {
+    static FOLDS: LazyLock<HashMap<char, Box<[char]>>> = LazyLock::new(|| {
+        let mut data = varints(&tables::CASEFOLD);
+        let mut code = 0;
+        std::iter::from_fn(|| {
+            code += data.next()?;
+            let count = data.next()? as usize;
+            let folded = data.by_ref().take(count).filter_map(|step| char::from_u32(code.wrapping_add_signed(zigzag(step))));
+            Some((char::from_u32(code)?, folded.collect()))
+        })
+        .collect()
+    });
+    let mut out = String::with_capacity(text.len());
+    for char in text.chars() {
+        match FOLDS.get(&char) {
+            Some(folded) if !char.is_ascii() => out.extend(folded),
+            _ => out.extend(char.to_lowercase()),
+        }
+    }
+    out
 }
 
 struct Data {
@@ -171,4 +194,17 @@ fn normalize(text: &str, compat: bool) -> Cow<'_, str> {
         out.push(char);
     }
     Cow::Owned(out.into_iter().collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::casefold;
+
+    #[test]
+    fn casefold_is_not_just_lowercase() {
+        assert_eq!(casefold("Straße ΣΟΦΟΣ ς µ ﬃ ŉ İ"), "strasse σοφοσ σ μ ffi ʼn i\u{307}");
+        // 切罗基文往大写折。
+        assert_eq!(casefold("Ꭰ ꭰ ᏸ"), "Ꭰ Ꭰ Ᏸ");
+        assert_eq!(casefold("ᾳ ᾼ ᾲ ẞ ᲀ"), "αι αι ὰι ss в");
+    }
 }

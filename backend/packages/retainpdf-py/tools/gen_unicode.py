@@ -70,10 +70,25 @@ def decompositions():
     return out
 
 
+def casefold():
+    """`casefold()` 和 `lower()` 不一样的字：离上一个的距离，变成几个字，再逐个写和原字的差。"""
+    out, end = bytearray(), 0
+    for code in range(LIMIT):
+        folded = chr(code).casefold()
+        if folded != chr(code).lower():
+            varint(code - end, out)
+            varint(len(folded), out)
+            for char in folded:
+                zigzag(ord(char) - code, out)
+            end = code
+    return out
+
+
 TABLES = [
     ("ALPHA", "`str.isalpha()`：成员资格翻转的位置。", alpha()),
     ("COMBINING", "组合类：每段是（离上一段末尾多远，几个，哪一类）。", combining()),
     ("DECOMPOSITION", "分解映射，写法见 tools/gen_unicode.py。", decompositions()),
+    ("CASEFOLD", "`str.casefold()` 和 `str.lower()` 不一样的字，写法见 tools/gen_unicode.py。", casefold()),
 ]
 print("//! 由 tools/gen_unicode.py 生成，不要手改。Unicode 14（Python 3.11），共 %d 字节。" % sum(len(t[2]) for t in TABLES))
 for name, note, data in TABLES:

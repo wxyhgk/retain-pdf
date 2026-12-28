@@ -93,7 +93,7 @@ fn extract(block: &Value, view: &Block, item_id: String, inside_algorithm: bool)
             None => !is_skipped && is_translatable_text(block, view)?,
         };
     // 行间公式不翻，但也收进来，译文里照原样放回去。
-    if !is_wanted && !(view.class() == "formula" && !is_skipped) {
+    if !is_wanted && (view.class() != "formula" || is_skipped) {
         return Ok(None);
     }
     let mut metadata = dict(block.field("metadata")?)?;
