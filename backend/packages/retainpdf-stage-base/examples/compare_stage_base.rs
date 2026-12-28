@@ -1,5 +1,5 @@
 //! 给 `tools/compare.py` 用：标准输入一行一个 JSON `[函数, 参数…]`，标准输出一行一个结果。
-use retainpdf_json::{array, object, parse, to_string, Object, Style, Value};
+use retainpdf_json::{array, object, parse, to_string, Style, Value};
 use retainpdf_stage_base::error::{ErrorInfo, Response};
 use retainpdf_stage_base::events::{Event, EventWriter, Events};
 use retainpdf_stage_base::failure::{report_failure, Worker};
@@ -168,16 +168,18 @@ fn run(name: &str, args: &[Value]) -> Result<Value> {
     })
 }
 
+pub fn answer(call: &Value) -> Value {
+    let args = call.as_array().unwrap();
+    match run(args[0].as_str().unwrap(), &args[1..]) {
+        Ok(value) => object! { "ok" => value },
+        Err(error) => object! { "raise" => array![error.kind, error.message] },
+    }
+}
+
 fn main() {
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     for line in std::io::stdin().lock().lines() {
         let call = parse(&line.unwrap()).unwrap();
-        let args = call.as_array().unwrap();
-        let mut result = Object::new();
-        match run(args[0].as_str().unwrap(), &args[1..]) {
-            Ok(value) => result.insert("ok", value),
-            Err(error) => result.insert("raise", array![error.kind, error.message]),
-        };
-        writeln!(out, "{}", to_string(&result.into(), &Style::default())).unwrap();
+        writeln!(out, "{}", to_string(&answer(&call), &Style::default())).unwrap();
     }
 }

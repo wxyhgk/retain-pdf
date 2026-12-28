@@ -240,7 +240,7 @@ fn run_control(it: &Value) -> Result<Value> {
     .into())
 }
 
-fn run_text(it: &Value) -> Value {
+pub fn run_text(it: &Value) -> Value {
     let (content, id) = (text(it, "text"), text(it, "item_id"));
     let pairs = |pairs: Vec<(String, &'static str)>| pairs.into_iter().collect::<Object>();
     vec![

@@ -80,12 +80,15 @@ fn call(name: &str, a: &Value, b: &Value) -> Value {
     }
 }
 
+pub fn answer(request: &Value) -> Value {
+    call(request[0].as_str().unwrap_or_default(), &request[1], &request[2])
+}
+
 fn main() -> io::Result<()> {
     let mut out = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lock().lines() {
         let request = retainpdf_json::parse(&line?).expect("不是 JSON");
-        let answer = call(request[0].as_str().unwrap_or_default(), &request[1], &request[2]);
-        writeln!(out, "{}", to_string(&answer, &Style::default()))?;
+        writeln!(out, "{}", to_string(&answer(&request), &Style::default()))?;
     }
     out.flush()
 }
