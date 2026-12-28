@@ -47,7 +47,7 @@ pub fn loggable_url(url: &str) -> String {
 }
 
 fn response_of(reply: &Reply) -> Response {
-    Response { status: Some(reply.status.into()), url: reply.url.clone(), body: reply.text() }
+    Response { status: Some(reply.status.into()), url: reply.url.clone(), headers: reply.headers.clone(), body: reply.text() }
 }
 
 /// 0 到 1 之间的随机数。
