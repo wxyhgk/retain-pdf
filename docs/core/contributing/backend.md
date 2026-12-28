@@ -32,6 +32,7 @@
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
 | `backend/packages/retainpdf-blocks` | `retainpdf-blocks` | `retainpdf_blocks` | |
 | `backend/packages/retainpdf-translation-core` | `retainpdf-translation-core` | `retainpdf_translation_core` | |
+| `backend/packages/retainpdf-translation-classic` | `retainpdf-translation-classic` | `retainpdf_translation_classic` | |
 | `backend/packages/retainpdf-translation-services` | `retainpdf-translation-services` | `retainpdf_translation_services` | |
 | `backend/packages/retainpdf-translation-workflow` | `retainpdf-translation-workflow` | `retainpdf_translation_workflow` | |
 | `backend/packages/retainpdf-translation-refine` | `retainpdf-translation-refine` | `retainpdf_translation_refine` | |
@@ -67,7 +68,8 @@
 `retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译包 `core`、`artifacts` 的 Rust 版，提示词编译时从 `backend/translation/retainpdf_translation/prompts` 嵌入，不另存一份；
 `retainpdf-translation-services`（译文校验、翻译策略、接续、写回结果、收尾补译、审查和质量报告）是翻译包 `services`、`llm/validation` 的 Rust 版，要问模型的地方留成闭包；
 `retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是 `workflow` 的 Rust 版，断点文件和 Python 版可以互相接着用；
-`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎里除了逐块翻译以外的那一半的 Rust 版。精修和编辑部流程由渲染 worker 在渲染前调，Python 版已删；译前准备、收尾修复还没接进线上，改了它们或 `backend/translation-classic` 里对应的 Python，按 `backend/packages/retainpdf-translation-refine/tools/compare_refine.py` 开头写的对一遍；
+`retainpdf-translation-classic`（分批问模型、单块重试和抢救、译文缓存、任务记忆、整本翻和边识别边翻）是普通翻译引擎 `backend/translation-classic` 问模型和批次流程那一半的 Rust 版，实现 `workflow` 的引擎口子；改了它或那边的 Python，按 `backend/packages/retainpdf-translation-classic/tools/compare.py` 开头写的对一遍；
+`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎里除了逐块翻译以外的那一半的 Rust 版。精修和编辑部流程由渲染 worker 在渲染前调，Python 版已删；译前准备和收尾修复由 `retainpdf-translation-classic` 调，改了它们或 `backend/translation-classic` 里对应的 Python，按 `backend/packages/retainpdf-translation-refine/tools/compare_refine.py` 开头写的对一遍；
 `retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段）由阅读页提问和翻译共用；
 `retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）是翻译包 `llm` 的 Rust 版，不含译文校验；改了它，或改了那边的 Python，
 按 `backend/packages/retainpdf-model-client/tools/compare.py` 开头写的对一遍（本机假服务，不花钱）；
@@ -87,7 +89,8 @@
 `retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`translate-only`、`prewarm-domain`、`render-only`，后面跟 `--spec <文件>`；翻译另带 `--python <程序>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
 阶段的实现在各自的包里（归一化是 `retainpdf-normalize`，OCR 是 `retainpdf-ocr`，翻译是 `retainpdf-translate`，渲染是 `retainpdf-render`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
-它还带几个按需生成文件的子命令：`layout-docx`（导出 Word）、`page-image`（封面、页预览）、`repair-pdf`（上传时修坏文件），在它的 `files.rs`。
+它还带几个按需生成文件的子命令：`layout-docx`（导出 Word）、`page-image`（封面、页预览）、`repair-pdf`（上传时修坏文件），在它的 `files.rs`；
+`translation-revise`（改一块译文，请求从标准输入读）、`diagnose-failure`（失败诊断）的实现在 `retainpdf-translate`，结果是标准输出最后一行 JSON，改了用它的 `tools/compare_commands.py` 和 Python 版对一遍。
 学习版换词在 `retainpdf-study`，词库（ECDICT 整理，xz 压缩，约 3.8 MB）编译在里面，由自己写的 `retainpdf-xz` 解开。
 画 PDF 页面时没内嵌的标准字体由 `retainpdf-standard-fonts` 代替（自带约 340 KB 字体），画给人或模型看的图都要把它填进 `Picturing::substitute`，不填字会缺。
 `retainpdf-ocr` 不用第三方包，发请求经过它的 `http::Http` 接口；用 reqwest 的实现单独在 `retainpdf-http`，超时、跳转、报错的名字都照 Python 的 `requests`。

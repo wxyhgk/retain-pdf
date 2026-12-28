@@ -16,7 +16,7 @@
 - 流式 OCR（`provider-ocr`）、归一化（`normalize-ocr`）、渲染（`render-only`）是 Rust：后端程序带着子命令再起一份自己（`retainpdf-worker`），
   一个阶段一个进程，由阶段 spec 文件驱动。双栏对照、水印、整本合并也在 Rust 里做。
   排版引擎没排成任务就失败，没有退路。渲染前的精修（含编辑部流程）是 `retainpdf-translation-refine`，手机版是 `retainpdf-layout-agent`。
-- 翻译（`translate-only`）的 agent 引擎也是 Rust，连同领域识别、目录、表格；普通引擎还是 Python worker，由 Rust worker 看 spec 转交。
+- 翻译（`translate-only`）也是 Rust：两个引擎，连同领域识别、目录、表格。
 - Python 的阶段用 `python -m retainpdf_pipeline.<stage>` 启动（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已废弃、忽略），参数一律是
   `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr|translate-only|render-only`，
   spec 和 stdout 契约完全一样。

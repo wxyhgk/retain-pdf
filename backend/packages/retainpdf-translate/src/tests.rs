@@ -13,7 +13,7 @@ static SHARED: LazyLock<PathBuf> = LazyLock::new(|| {
     root
 });
 
-/// 假模型：通读、逐页、审校各回一句像样的，发来的请求都记下。`refuses` 时一律说 Key 不对。
+/// 假模型：通读、逐页、审校、普通引擎的单块各回一句像样的，发来的请求都记下。`refuses` 时一律说 Key 不对。
 #[derive(Default)]
 struct Model {
     sent: Mutex<Vec<Value>>,
@@ -27,8 +27,11 @@ impl Model {
             Some("submit_reading") => object! { "genre" => "science_paper", "domain" => "物理", "terms" => array![], "headings" => array![] },
             Some(_) => object! { "issues" => array![] },
             None => {
-                let ids = payload["required_ids"].as_array().unwrap_or_default();
-                let text: String = ids.iter().map(|id| format!("@@ {}\n这是译文，讲的是在低温下测量晶体的晶格振动，还有热量怎么散失、怎么得到。\n\n", id.as_str().unwrap())).collect();
+                const CHINESE: &str = "这是译文，讲的是在低温下测量晶体的晶格振动，还有热量怎么散失、怎么得到。";
+                let text = match payload["required_ids"].as_array() {
+                    Some(ids) => ids.iter().map(|id| format!("@@ {}\n{CHINESE}\n\n", id.as_str().unwrap())).collect(),
+                    None => CHINESE.to_owned(),
+                };
                 return array![object! { "type" => "text", "text" => text }];
             }
         };
@@ -112,9 +115,9 @@ impl Job {
         Spec::load(&path).unwrap()
     }
 
-    fn run(&self, model: &Arc<Model>) -> Result<(), String> {
+    fn run(&self, engine: &str, model: &Arc<Model>) -> Result<(), String> {
         let gate = Arc::new(DispatchGate::default());
-        run(&self.spec("agent"), model.clone(), &gate).map_err(|error| error.to_string())
+        run(&self.spec(engine), model.clone(), &gate).map_err(|error| error.to_string())
     }
 
     fn read(&self, name: &str) -> Value {
@@ -131,7 +134,7 @@ impl Drop for Job {
 #[test]
 fn a_whole_job_is_translated_and_a_second_run_asks_nothing() {
     let (job, model) = (Job::new("silver"), Arc::new(Model::default()));
-    job.run(&model).unwrap();
+    job.run("agent", &model).unwrap();
     let pages = model.sent.lock().unwrap().iter().filter(|body| body["tool_choice"].is_null()).count();
     assert_eq!(pages, 2, "一页一次");
     let manifest = job.read("translated/translation-manifest.json");
@@ -143,7 +146,7 @@ fn a_whole_job_is_translated_and_a_second_run_asks_nothing() {
     assert_eq!(summary["invocation"]["stage"].as_str(), Some("translate"));
 
     model.sent.lock().unwrap().clear();
-    job.run(&model).unwrap();
+    job.run("agent", &model).unwrap();
     assert_eq!(model.sent.lock().unwrap().len(), 0, "断点里都有了");
 }
 
@@ -151,16 +154,24 @@ fn a_whole_job_is_translated_and_a_second_run_asks_nothing() {
 fn a_refused_key_stops_the_job_and_a_good_one_picks_it_up() {
     let job = Job::new("copper");
     let refusing = Arc::new(Model { refuses: true, ..Model::default() });
-    assert!(job.run(&refusing).is_err());
+    assert!(job.run("agent", &refusing).is_err());
     let model = Arc::new(Model::default());
-    job.run(&model).unwrap();
+    job.run("agent", &model).unwrap();
     assert!(!model.sent.lock().unwrap().is_empty());
 }
 
 #[test]
-fn the_classic_engine_is_left_to_python() {
-    let job = Job::new("iron");
-    assert_eq!(job.spec("agent").unsupported(), None);
-    assert_eq!(job.spec("legacy").unsupported().as_deref(), Some("engine \"legacy\""));
-    assert!(job.spec("").unsupported().is_some(), "没写就是普通引擎");
+fn the_classic_engine_translates_a_whole_job_too() {
+    let (job, model) = (Job::new("iron"), Arc::new(Model::default()));
+    assert_eq!(job.spec("legacy").unsupported(), None);
+    job.run("", &model).unwrap();
+    assert!(!model.sent.lock().unwrap().is_empty(), "没写就是普通引擎");
+    for page in ["translated/page-001.json", "translated/page-002.json"] {
+        assert!(to_string(&job.read(page), &Style::utf8(None)).contains("这是译文"), "{page}");
+    }
+
+    model.sent.lock().unwrap().clear();
+    job.run("legacy", &model).unwrap();
+    assert_eq!(model.sent.lock().unwrap().len(), 0, "断点里都有了");
+    assert!(job.run("other", &model).unwrap_err().contains("unknown translation engine 'other'"));
 }

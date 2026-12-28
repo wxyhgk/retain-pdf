@@ -59,7 +59,7 @@
 - `rust_api render-only --spec <job_root>/specs/render.spec.json`
   渲染 worker（Rust）。只接受翻译产物和 PDF。
 - `retainpdf-pipeline diagnose-failure ...`
-  失败诊断入口（Rust 在任务失败后也会调）。
+  失败诊断入口；后端 2026-12-28 起用自己的同名子命令，不调这个。
 - `backend/pipeline/devtools/tests/document_schema/regression_check.py`
   长期回归工具，不是主流程入口。
 

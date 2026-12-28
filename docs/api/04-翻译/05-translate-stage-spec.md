@@ -10,7 +10,7 @@ Rust 会启动：
 <后端程序> translate-only --spec <job_root>/specs/translate.spec.json --python <PYTHON_BIN>
 ```
 
-`params.engine` 是 `agent` 时由后端程序自己翻；普通引擎还是 Python 的，它换成 `<PYTHON_BIN> -m retainpdf_pipeline.translate --spec …`。
+两个引擎都由后端程序自己翻；只有打开实验开关 `RETAINPDF_TOC_CONTEXT` 时它才换成 `<PYTHON_BIN> -m retainpdf_pipeline.translate --spec …`。
 
 ## Spec 结构
 

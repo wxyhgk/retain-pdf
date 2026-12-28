@@ -84,9 +84,9 @@ Docker 中 `ops/deployment/docker/delivery/docker/auth.local.json` 的 `api_keys
 - `RUST_API_DATA_DIR`：旧别名，仅在 `RUST_API_DATA_ROOT` 未设置时使用。
 - `RUST_API_SCRIPTS_DIR`：pipeline 包根目录，保留给运行路径和辅助工具配置。
 - `RUST_API_PYTHON_ENTRYPOINT_MODE`：已废弃，不再选择 worker 模式；开发启动器不再传递该变量。
-- `RUST_API_PIPELINE_COMMAND`：辅助任务（如失败诊断 diagnose-failure）使用的 `retainpdf-pipeline` 命令路径。翻译主阶段固定使用 `PYTHON_BIN -m retainpdf_pipeline.translate --spec ...`，不再回退到旧脚本。
+- `RUST_API_PIPELINE_COMMAND`：`retainpdf-pipeline` 命令路径，现在只有重翻一条（`translation-replay`）用它。
 - `PYTHON_BIN`：Python 可执行文件。
-- `RUST_API_WORKER_COMMAND`：跑已经换成 Rust 的阶段（`provider-ocr`、`normalize-ocr`、`render-only`）、导出 Word、画封面和页预览、修坏 PDF 的程序，默认就是后端自己（`rust_api`、`retain-jobsd`）；一般不用设。
+- `RUST_API_WORKER_COMMAND`：跑已经换成 Rust 的阶段（`provider-ocr`、`normalize-ocr`、`translate-only`、`render-only`）、改一条译文、失败诊断、导出 Word、画封面和页预览、修坏 PDF 的程序，默认就是后端自己（`rust_api`、`retain-jobsd`）；一般不用设。
 - `RETAINPDF_OCR_MODEL_DIR`：归一化在扫描件上认公式编号、拆目录用的小模型放在哪个目录，要有 `PP-OCRv6_det_small.onnx`、`PP-OCRv6_rec_small.onnx`
   两个文件（rapidocr 3.10.0 的 wheel 里 `rapidocr/models/` 就是，约 31 MB），sha256 对不上不用。没设就跳过这一步，`derived.formula_numbers.ocr_crop.skipped`
   记 `ocr_engine_unavailable`；设了但文件不对记 `ocr_model_unavailable`；归一化照常。Docker 镜像已经设好，桌面版没带模型、不设。

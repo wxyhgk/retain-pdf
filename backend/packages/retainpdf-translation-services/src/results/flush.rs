@@ -56,6 +56,11 @@ impl<'a> Flusher<'a> {
         }
     }
 
+    /// 分好批以后才知道的两样。
+    pub fn set_schedule(&mut self, interval: usize, total: usize) {
+        (self.interval, self.total) = (interval.max(1), total);
+    }
+
     pub fn mark_dirty(&mut self, changed: &ItemsByPage) {
         for (page, ids) in changed.iter().filter(|(_, ids)| !ids.is_empty()) {
             self.dirty.entry(*page).or_default().extend(ids.iter().cloned());

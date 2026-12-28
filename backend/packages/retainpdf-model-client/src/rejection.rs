@@ -263,8 +263,8 @@ pub fn classify_rejection(status: i64, body: &str, url: &str, header: impl Fn(&s
     }
     match status {
         400 => by_phrase(or("anthropic"), ANTHROPIC_QUOTA_PHRASES),
-        // 文档：限流的 429 带 retry-after，消费封顶的不带
-        429 if provider == "anthropic" && strip(&header("retry-after")).is_empty() => {
+        // 文档：限流的 429 带 retry-after，消费封顶的不带。同时在跑的请求太多也不带，那是等一等就好的
+        429 if provider == "anthropic" && !says(&["concurrent requests"]) && strip(&header("retry-after")).is_empty() => {
             hit(Quota, provider, "429_without_retry_after", "429 没有 retry-after（消费封顶）")
         }
         // 对话接口回 404，不是模型名写错就是接口地址写错，每个块都会一样被拒

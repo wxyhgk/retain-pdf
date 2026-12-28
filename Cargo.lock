@@ -2207,6 +2207,7 @@ dependencies = [
  "retainpdf-table-agent",
  "retainpdf-toc-agent",
  "retainpdf-translation-agent-engine",
+ "retainpdf-translation-classic",
  "retainpdf-translation-core",
  "retainpdf-translation-workflow",
 ]
@@ -2235,6 +2236,26 @@ dependencies = [
  "retainpdf-stage-base",
  "retainpdf-translation-agent",
  "retainpdf-translation-core",
+ "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
+]
+
+[[package]]
+name = "retainpdf-translation-classic"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-http",
+ "retainpdf-json",
+ "retainpdf-math",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+ "retainpdf-translation-refine",
  "retainpdf-translation-services",
  "retainpdf-translation-workflow",
 ]

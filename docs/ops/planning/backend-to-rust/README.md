@@ -13,8 +13,9 @@
 | `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`） |
 | `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份和 `provider-case` 已删；`normalize-ocr` 的 Python 版还给回填脚本、测试用 |
 | `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份已删，pi 改读 Rust 包的提示词 |
-| `translate-only`、领域预热 | agent 引擎已换（2026-12-28，`retainpdf-translate`；后端程序的 `translate-only`、`prewarm-domain` 子命令），普通引擎还转给 Python |
-| `translation-revise`、`translation-replay`、`diagnose-failure` | 未开始 |
+| `translate-only`、领域预热 | 已换（2026-12-28，`retainpdf-translate`；后端程序的 `translate-only`、`prewarm-domain` 子命令），只有实验开关 `RETAINPDF_TOC_CONTEXT` 还转给 Python |
+| `translation-revise`、`diagnose-failure` | 已换（2026-12-28，`retainpdf-translate` 的 `revise.rs`、`diagnose.rs`；后端程序的同名子命令）。失败诊断拿不到 Key，实际没启用，Python 版一直这样：后端给 `RETAIN_TRANSLATION_API_KEY`，它读 `DEEPSEEK_API_KEY`；接上要花用户的钱，等用户定 |
+| `translation-replay` | 未开始 |
 | `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检、手机版（`retainpdf-layout-agent`）、渲染前的精修和编辑部（`retainpdf-translation-refine`，Python 的已删）也是 Rust。旧的 Typst 排版路线 2026-12-28 整条删了，引擎排不了任务就失败，不退回 Python；翻译时提前做渲染准备的辅助进程去掉了 |
 | `layout-docx`；封面、页预览、上传时修坏文件（原来是后端里夹带的 Python 脚本） | 已换（2026-12-28，`retainpdf-render` 的 `word.rs`；后端程序的 `layout-docx`、`page-image`、`repair-pdf` 子命令） |
 | `book`、`translate-from-ocr`（本地一个进程串到底） | 已删（2026-12-28，跟 Python 排版一起；整条链路由后端任务跑） |
@@ -40,6 +41,11 @@
 - 渲染后的译文质检：97 个真实任务的报告全部一致，416 → 76 秒。
 - 翻译整个阶段（agent 引擎）：真实任务的副本接同一个假模型，三种协议、表格、符号表、目录、边识别边翻、审校、停下再接着翻、
   两版互相接着翻，请求、落盘的文件、事件、用量台账一致（带表格的坐标只比到一位小数）。250 页的书 407 → 219 秒，翻译请求都由假模型立刻回。
+- 翻译整个阶段（普通引擎）：33 个真实任务（25 页以内）各配一种组合接同一个假模型（会限流、断线、给残缺和漏条目的回答），两种公式模式、三种协议、
+  表格、符号表、译前准备、边识别边翻、停下再接着翻、两版互相接着翻，32 个的请求、落盘的文件、事件、用量台账一致；1 个带表格的有一格
+  从 PDF 里取的字差一个角标，跟着多问了 3 次。引擎自己另外比过一万多个请求，剩下的差别都是谁先谁后造成的。
+  106 页一路翻 143 → 112 秒，250 页 24 路翻 26 → 19 秒（假模型立刻回）。
+- 改一块译文：40 个真实任务的副本各改 33 次（单块、整段、各种拒绝），输出、退出码、落盘的文件一致；失败诊断接假模型，7 种回答一致。
 - 公式处理 1178 万次调用、失败归类 20 万次，和 Python 版零差别。
 - 提问 agent：两边接同一个假模型、假后端，828 个场景只有 4 个不同（GBK 报错正文、上下文长度写错时的退出码两类），
   另有 750 段随机工具对话、250 个真实服务商域名场景、90 个请求体零差别；真模型试过 haiku、qwen。

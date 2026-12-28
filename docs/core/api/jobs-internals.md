@@ -110,7 +110,7 @@
 ### 改写（`PATCH`）的提交协议
 
 Rust 只管「谁能写、什么时候能写」：任务排队 / 运行中 409 `job_running`，只写任务自己的 `translated/`（复用别的任务译文的渲染任务
-会悄悄改掉源任务，所以 409 `translations_owned_by_another_job`），然后跑 `retainpdf-pipeline translation-revise`。Python 侧：
+会悄悄改掉源任务，所以 409 `translations_owned_by_another_job`），然后起后端程序自己的 `translation-revise` 子命令（2026-12-28 起是 Rust，`retainpdf-translation-workflow` 的 `revision`；以前是 `retainpdf-pipeline` 的）。它：
 
 - 拿翻译检查点的文件锁（挡住检查之后才启动的 worker），要求检查点已提交、页哈希和页文件一致；用翻译时同一个
   `review_translation_item` 校验新译文，只有 error 级问题挡住。
@@ -123,7 +123,7 @@ Rust 只管「谁能写、什么时候能写」：任务排队 / 运行中 409 `
   下一次修订（持有检查点锁）先确定性地恢复：检查点还是旧的就回滚（从上一代快照恢复页文件，删新快照目录和临时文件），
   检查点已推进就前滚（补上缺的日志行）。结果总是完整旧状态或完整新状态。以前卡住的任务（页文件超前于检查点、没有意图记录）
   用同样办法治好：检查点为准、用它的快照恢复页文件；只有恢复要用的快照没了时才仍是 `publication_inconsistent`。
-- `translation-revise` 子进程归后台任务所有，不归请求：客户端断开不会把它杀在提交中途。120 秒超时时 Rust 先 SIGTERM（Python 在进程内回滚），
+- `translation-revise` 子进程归后台任务所有，不归请求：客户端断开不会把它杀在提交中途。120 秒超时时 Rust 先 SIGTERM（子进程把写了一半的退回去），
   宽限期过后 SIGKILL，SIGKILL 留下的半截按上面的恢复处理。
 
 ### 登记到边翻边看

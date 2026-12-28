@@ -299,7 +299,8 @@ impl<'a> Desk<'a> {
             scope: "item",
             ..Default::default()
         };
-        let result = match revise_translation_item(self.job_root, &request) {
+        // 接进渲染时把渲染进程的停止信号传进来：停在写盘中途要原样退回；现在被杀了靠下一次改的时候收拾
+        let result = match revise_translation_item(self.job_root, &request, &|| false) {
             Ok(result) => result,
             Err(failure) => return refuse(record, failure),
         };

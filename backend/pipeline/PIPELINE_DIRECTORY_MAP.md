@@ -26,8 +26,8 @@ OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 
 ```
 
 辅助任务走安装后的命令 `retainpdf-pipeline <子命令>`（命令名可用 `RUST_API_PIPELINE_COMMAND` 改）：
-`translation-revise`（改一条译文）、`translation-replay`（重翻一条，默认不写回）、
-`diagnose-failure`（失败诊断）。对照 PDF、盖水印、书库合并、导出 Word 2026-12-28 起由后端自己做，没有子命令了。
+`translation-replay`（重翻一条，默认不写回）。`translation-revise`（改一条译文）、`diagnose-failure`（失败诊断）
+2026-12-28 起后端用自己的同名子命令，这里的只给命令行和对照用。对照 PDF、盖水印、书库合并、导出 Word 2026-12-28 起由后端自己做，没有子命令了。
 `RUST_API_PYTHON_ENTRYPOINT_MODE` 已退役，设了也只告警。
 
 ## 只在本地用的入口

@@ -672,7 +672,7 @@ pub(super) mod tests {
         let mut state = test_state("ai-diagnosis");
         let bin_dir = state.config.data_root.join("bin");
         fs::create_dir_all(&bin_dir).expect("create stub bin dir");
-        let stub = bin_dir.join("retainpdf-pipeline");
+        let stub = bin_dir.join("retainpdf-worker");
         let script = r#"#!/usr/bin/env python3
 import argparse
 import json
@@ -695,6 +695,7 @@ assert payload["request_payload"]["ocr"]["mineru_token_configured"] is False
 assert os.environ.get("RETAIN_TRANSLATION_API_KEY") == "sk-test"
 assert os.environ.get("RETAIN_USAGE_JOB_ID") == "job-ai-diagnosis"
 assert os.environ.get("RETAIN_USAGE_LEDGER", "").endswith("job-ai-diagnosis/artifacts/token-usage.v1.jsonl")
+print("failure-ai-diagnosis: http ok in 0.10s")
 print(json.dumps({
     "status": "ok",
     "summary": "AI diagnosis summary",
@@ -704,7 +705,7 @@ print(json.dumps({
     "observed_signals": ["unknown-category", "runtime-test"]
 }))
 "#;
-        fs::write(&stub, script).expect("write stub pipeline command");
+        fs::write(&stub, script).expect("write stub worker command");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -712,7 +713,7 @@ print(json.dumps({
                 .expect("make stub executable");
         }
         let mut config = (*state.config).clone();
-        config.pipeline_command = stub.to_string_lossy().to_string();
+        config.worker_command = stub.to_string_lossy().to_string();
         state.config = Arc::new(config);
 
         let mut job = runtime_job();

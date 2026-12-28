@@ -8,6 +8,11 @@ mod rules;
 pub use join::{annotate_continuations, ContinuationSummary};
 pub use review::{review_continuations, AskModel, ContinuationReview, Decisions, PairBatch};
 
+/// 这一块接不接得上前后的正文。边 OCR 边翻时，挨着没到的页的那一块要先等着。
+pub fn is_joinable(item: &retainpdf_json::Value) -> retainpdf_py::Result<bool> {
+    Ok(rules::Part::of(item)?.is_eligible)
+}
+
 // `continuation_decision` 的几种写法。
 const PROVIDER_JOINED: &str = "provider_joined";
 const RULE_JOINED: &str = "joined";

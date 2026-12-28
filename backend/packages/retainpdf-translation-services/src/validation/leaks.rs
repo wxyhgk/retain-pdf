@@ -150,9 +150,16 @@ fn first_line(text: &str) -> &str {
     text.split('\n').next().unwrap_or_default()
 }
 
-/// 译文里混进了自言自语时，是那一行（截到 120 个字）；没有是空串。一个汉字都没有的归残留英文管。
+/// 交了一版以后另起一段「Wait — …」，说的是怎么译、留不留。
+fn talks_after_a_draft(source: &str, translated: &str) -> Result<bool> {
+    let pattern = regex!(r"\S\s*\n\s*\n\s*(?:wait|hmm+|actually)\s*[—–\-,:.][^\n]*\b(?:translat\w*|source|literal|rules?)\b", Flags::IGNORECASE);
+    Ok(pattern.search(translated)?.is_some() && pattern.search(source)?.is_none())
+}
+
+/// 译文里混进了自言自语时，是那一行（截到 120 个字）；没有是空串。一个汉字都没有、又不是自问自答的归残留英文管。
 pub fn self_correction_leak<'t>(source: &str, translated: &'t str) -> Result<&'t str> {
-    if !has_chinese(translated) {
+    // 原样留着的短块（`-Bus` 这样的开关）也会自问自答，那时整段都是英文
+    if !has_chinese(translated) && !talks_after_a_draft(source, translated)? {
         return Ok("");
     }
     Ok(leak_position(source, translated)?.map_or("", |at| {
@@ -184,6 +191,9 @@ mod tests {
         assert!(self_correction_leak(source, text).unwrap().starts_with("Wait—"));
         assert_eq!(text_after_self_correction(source, text).unwrap(), "丙二烯的两种视图。");
         assert_eq!(self_correction_leak("Wait, he said.", "Wait, 他说。").unwrap(), "");
+        let kept = "• -Bus\n\nWait—the source is a bullet with an option name. Per the rules, keep it.\n\n• -Bus";
+        assert!(self_correction_leak("• -Bus", kept).unwrap().starts_with("Wait—"));
+        assert_eq!(text_after_self_correction("• -Bus", kept).unwrap(), "• -Bus");
     }
 
     #[test]

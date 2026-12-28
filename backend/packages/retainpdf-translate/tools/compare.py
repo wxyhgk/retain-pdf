@@ -4,7 +4,7 @@
     PYTHONPATH=backend/base:…:backend/toc-agent python compare.py --data <data/jobs> --work <临时目录> 任务号[:选项,选项] …
 
 选项：`openai`、`responses`（默认 Anthropic）、`tables`、`symbols`（造几条符号表）、`other`（文档放在别的任务里，要补拆目录）、`stream`（跟着 OCR）、
-`resume`（停在半路再接着跑）、`cross`（同上，接着跑的换成另一版）、`reviewer`、`glossary`、`classic`（普通引擎，看转交）、`bad`（假模型多出错）、`fast`（多路并发，只比产物有没有）。
+`resume`（停在半路再接着跑）、`cross`（同上，接着跑的换成另一版）、`reviewer`、`glossary`、`classic`（普通引擎；另可加 `placeholder` 公式换成占位符、`prepared` 译前准备）、`bad`（假模型多出错）、`fast`（多路并发，只比产物有没有）。
 
 目录和领域识别同时跑时，Python 版两个线程打印的行偶尔粘在一起（文字和换行分两次写），标准输出会报不一样；加 `--full` 看整行。
 """
@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -48,8 +49,8 @@ TIMES = re.compile(r"(^|_)(at|ts|elapsed|ms|s|time|seconds|duration|secs|timesta
 IDS = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}(?![0-9a-f])")
 
 
-def load(name: str):
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), PACKAGES / f"retainpdf-{name}/tools/compare.py")
+def load(name: str, file: str = "compare"):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), PACKAGES / f"retainpdf-{name}/tools/{file}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -57,6 +58,7 @@ def load(name: str):
 
 
 AGENT, TOC, TABLE = load("translation-agent"), load("toc-agent"), load("table-agent")
+CLASSIC, REFINE = load("translation-classic"), load("translation-refine", "compare_refine")
 
 
 class Model:
@@ -104,8 +106,8 @@ class Model:
             pairs = re.findall(r'"pair_id": ?"([^"]+)"', messages[-1]["content"].split('"decisions"')[-1])
             content = json.dumps({"decisions": [{"pair_id": pair, "decision": rng.choice(["join", "break"])} for pair in pairs]}, ensure_ascii=False)
             return 200, self.wrap(path, content, rng)
-        if self.classic:  # 只看转交，译文像不像样不管
-            return 200, self.wrap(path, "这是译文。", rng)
+        if self.classic:
+            return 200, self.wrap(path, self.plain(messages, rng), rng)
         if path.endswith("/messages"):
             answer = self.agent.answer(body, rng)
             return 200, {"id": "m", "type": "message", "role": "assistant", "model": body["model"], **answer}
@@ -117,6 +119,14 @@ class Model:
         parts = self.agent.answer(asked, rng)
         content = "".join(p.get("text") or (json.dumps(p["input"], ensure_ascii=False) if "input" in p else "") for p in parts["content"] or [])
         return 200, self.wrap(path, content, rng, parts["stop_reason"])
+
+    def plain(self, messages: list[dict], rng: random.Random) -> str:
+        """普通引擎的译文；用户消息是 JSON 的是译前准备、收尾修复。"""
+        if "segment_id" not in messages[0]["content"] and messages[-1]["content"].startswith("{"):
+            made = REFINE.answer(rng, messages)
+            return made if isinstance(made, str) else json.dumps(made, ensure_ascii=False)
+        ailment = CLASSIC.ailment_of(messages, 1, 0.1 * self.mood)
+        return CLASSIC.answer(messages, rng, rng.random() < 0.2 * self.mood, ailment)
 
     @staticmethod
     def messages(path: str, body: dict) -> list[dict]:
@@ -210,13 +220,13 @@ def prepare(data: Path, job: str, options: set[str], base: Path, port: int) -> P
         "job": {"job_id": "job-new", "job_root": str(root), "workflow": "translate"},
         "inputs": {"source_json": str(path), "source_pdf": str(root / "source/a.pdf"), "layout_json": None},
         "params": {
-            "start_page": 0, "end_page": -1, "batch_size": 8, "workers": 24 if "fast" in options else 1, "mode": "sci", "math_mode": "direct_typst",
+            "start_page": 0, "end_page": -1, "batch_size": 8, "workers": 24 if "fast" in options else 1, "mode": "sci", "math_mode": "placeholder" if "placeholder" in options else "direct_typst",
             "classify_batch_size": 12, "rule_profile_name": "general_sci", "custom_rules_text": "人名不译" if "glossary" in options else "",
             "glossary_id": "g1" if "glossary" in options else "", "glossary_name": "词表" if "glossary" in options else "",
             "glossary_inline_entry_count": 3 if "glossary" in options else 0, "glossary_entries": glossary if "glossary" in options else [],
             "model": "claude-haiku-5-5", "base_url": url, "credential_ref": "env:RETAIN_TRANSLATION_API_KEY",
             "api_protocol": next((name for name in ("openai", "responses") if name in options), "anthropic").replace("responses", "openai_responses"),
-            "thinking": "auto", "engine": "legacy" if "classic" in options else "agent", "tables": "translate" if "tables" in options else "keep",
+            "thinking": "auto", "engine": "legacy" if "classic" in options else "agent", "preparation": "editorial" if "prepared" in options else "off", "tables": "translate" if "tables" in options else "keep",
             **({"reviewer_model": "claude-sonnet-5", "reviewer_thinking": "low"} if "reviewer" in options else {}),
         },
     }
@@ -281,6 +291,23 @@ def loosen(files: dict) -> dict:
     """文档里有新取的坐标时，坐标、按内容算的哈希（请求缓存的文件名也是）都不比。"""
     clean = lambda text: re.sub(r"[0-9a-f]{24,}(编号)?", "编号", near(text))  # noqa: E731
     return {clean(name): [clean(x) for x in value] if isinstance(value, list) else clean(value) for name, value in files.items()}
+
+
+def calm(files: dict) -> dict:
+    """普通引擎的进度按时间限频、断点按时间落盘，次数和中间的进度都不比；最慢的几个请求是哪几个也不比。
+    译前准备的产物里写着时间，断点认它的哈希，也不比。"""
+    out = {}
+    for name, value in files.items():
+        if isinstance(value, list):
+            value = [re.sub(r'"seq": \d+', '"seq": …', row) for row in value if '"stage_transition"' in row
+                     or not re.search(r'"translation_batches"|"translation_tail_retry"|"pipeline_checkpoint"|^book: (?:final )?flush', row)]
+        elif name.endswith("translation_diagnostics.json"):
+            # 译前准备先建好了连接时，Python 版不记连接池大小
+            value = re.sub(r'"(?:result_flush|writeback|checkpoint_timing)[a-z_]*": \{.*?\}|"slow_request_samples": \[.*?\]|"http_pool_(?:size|cap)": \d+, ', "…", value).replace("…", "")
+        elif "checkpoint" in name:
+            value = re.sub(r'(generation(?:-|": ))\d+|"changed_item_ids": \[[^]]*\]|"(?:parameters_sha256|fingerprint)": "[^"]*"', r"\1…", value)
+        out[re.sub(r"generation-\d+", "generation-…", name)] = value
+    return out
 
 
 def snapshot(base: Path) -> dict[str, object]:
@@ -355,6 +382,8 @@ def main() -> int:
         (py_legs, py_sent, py_files), (rust_legs, rust_sent, rust_files) = results["py"], results["rust"]
         if options & {"tables", "other"}:
             py_files, rust_files = loosen(py_files), loosen(rust_files)
+        if "classic" in options:
+            py_files, rust_files = calm(py_files), calm(rust_files)
         problems = []
         codes = [leg[0] for leg in py_legs], [leg[0] for leg in rust_legs]
         if codes[0] != codes[1]:
@@ -372,8 +401,10 @@ def main() -> int:
                 a, b = sorted(lines(a[1])), sorted(lines(b[1]))
                 if options & {"tables", "other"}:
                     a, b = loosen({"": a})[""], loosen({"": b})[""]
+                if "classic" in options:
+                    a, b = sorted(calm({"": a})[""]), sorted(calm({"": b})[""])
                 if a != b:
-                    only = [x for x in a if x not in b], [x for x in b if x not in a]
+                    only = list((Counter(a) - Counter(b)).elements()), list((Counter(b) - Counter(a)).elements())
                     problems.append(f"标准输出 第 {leg + 1} 次 {len(a)}/{len(b)} 行\n      " + "\n      ".join([f"py   {x if args.full else x[:260]}" for x in only[0][:5]] + [f"rust {x if args.full else x[:260]}" for x in only[1][:5]]))
         failures += bool(problems)
         seconds = [round(sum(leg[3] for leg in legs), 1) for legs in (py_legs, rust_legs)]

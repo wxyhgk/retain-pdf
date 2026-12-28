@@ -64,6 +64,8 @@ CASES = [
                                                  "details": {"error_code": "enforced_spend_limit_reached"}}}, False, "quota"),
     (ANTHROPIC, 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "rate limit"}}, False, "quota"),
     (ANTHROPIC, 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "rate limit"}}, True, None),
+    (ANTHROPIC, 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "Number of concurrent requests "
+                                                 "across all models has exceeded your organization's limit."}}, False, None),
     (ANTHROPIC, 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "x",
                                                  "details": {"error_code": "ramp_limit_exceeded"}}}, False, None),
     (RELAY, 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "rate limit"}}, False, None),
