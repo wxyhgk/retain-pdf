@@ -167,8 +167,6 @@ http://127.0.0.1:40001
   Rust API 运行时数据根目录，主要放上传文件、任务目录、下载缓存和数据库。`RUST_API_DATA_DIR` 仅作为旧别名兼容。
 - `OUTPUT_ROOT`
   任务输出目录。
-- `PYTHON_BIN`
-  后端调用 Python 脚本使用的解释器。
 - `TYPST_BIN`
   Typst 可执行文件路径。
 - `RETAIN_PDF_FONT_PATH`

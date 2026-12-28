@@ -20,10 +20,11 @@
 | 依赖 | 版本 | 用途 |
 | --- | --- | --- |
 | Rust | 1.70+ | 编译根 Cargo workspace |
-| uv | 最新 | 创建 `backend/.venv`，由 `dev_stack.py` 调用 |
-| Python | 3.11（`backend/pyproject.toml` 要求 `>=3.11,<3.12`） | 运行 `retainpdf-pipeline` |
+| uv | 最新 | 创建 `backend/.venv`，跑 Python 的测试和开发工具才要；没有就给 `dev_stack.py` 加 `--no-sync`（`dev.sh` 本来就带） |
+| Python | 3.11（`backend/pyproject.toml` 要求 `>=3.11,<3.12`） | 跑启停脚本、测试和开发工具；后端本身不用它 |
 | Typst | 0.15.1（与 CI 的 `.github/actions/setup-test-typst` 一致） | 只有手机版排版要用 |
 | Node.js | 22（与 CI 各 workflow 一致） | 仅当需要重新构建前端时才用到 |
+| curl、unzip | — | `dev.sh up` 第一次取扫描件用的 OCR 小模型（27 MB），取不到也能起 |
 | lsof | — | `dev.sh down` / `status` 靠它按端口找进程 |
 
 Typst 需要落在 `PATH` 上，或用 `TYPST_BIN` 指定可执行文件；两者都没有时手机版会失败，普通译文 PDF 不受影响。

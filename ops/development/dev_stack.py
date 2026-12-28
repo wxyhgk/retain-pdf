@@ -231,11 +231,7 @@ def prepare(paths: RepoPaths, options: Options, environ: Mapping[str, str]) -> N
 
 
 def validate_artifacts(paths: RepoPaths) -> None:
-    required = (
-        paths.venv_python,
-        paths.rust_api,
-        paths.jobsd,
-    )
+    required = (paths.rust_api, paths.jobsd)
     missing = [path for path in required if not path.is_file()]
     if missing:
         joined = ", ".join(str(path) for path in missing)
@@ -337,7 +333,6 @@ def build_runtime_env(
             "PATH": bin_path + (os.pathsep + inherited_path if inherited_path else ""),
             "CARGO_MANIFEST_PATH": str(paths.product / "Cargo.toml"),
             "CARGO_TARGET_DIR": str(paths.product / "target"),
-            "PYTHON_BIN": str(paths.venv_python),
             "PYTHONUNBUFFERED": "1",
             "RETAIN_API_KEYS": api_keys,
             "RETAIN_PDF_PROJECT_ROOT": str(paths.product),
@@ -360,6 +355,9 @@ def build_runtime_env(
             "RUST_API_JOBSD_CWD": str(paths.api),
         }
     )
+    # 后端不靠 Python 启动：没有虚拟环境就不传
+    if paths.venv_python.is_file():
+        env["PYTHON_BIN"] = str(paths.venv_python)
     return env
 
 

@@ -140,6 +140,11 @@ def test_runtime_env_uses_absolute_commands_and_rust_supervision(tmp_path: Path)
     assert env["RUST_API_SCRIPTS_DIR"] == str(paths.pipeline)
     assert env["RUST_API_DATA_ROOT"] == str((tmp_path / "state").resolve())
 
+    # 后端不靠 Python：没有虚拟环境也能起，只是不传 PYTHON_BIN
+    paths.venv_python.unlink()
+    dev_stack.validate_artifacts(paths)
+    assert "PYTHON_BIN" not in dev_stack.build_runtime_env(paths, opts, {})
+
 
 def test_output_does_not_leak_api_key(tmp_path: Path, capsys: object) -> None:
     paths = make_paths(tmp_path)

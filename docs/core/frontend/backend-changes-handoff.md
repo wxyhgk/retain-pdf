@@ -12,6 +12,60 @@
 
 ---
 
+## 桌面安装包去掉 Python（2026-12-29，feat/no-python-runtime）
+
+后端运行时不再要 Python：`rust_api`、`retain-jobsd`、`retainpdf serve` 没有 Python 也能起，任务全程是 Rust 和 Node。
+**打包没有动**，现在的安装包照旧带 Python，不改前端也不会坏。要让安装包去掉它，先改下面这些；都在 `frontend/desktop/` 下，行号是 2026-12-29 的。
+
+前提：实验开关 `RETAINPDF_TOC_CONTEXT` 的 Rust 版要先合进来。合进来之前，只有设了这个环境变量的翻译才会起 Python。
+
+**一、启动检查（不先去掉，不带 Python 的安装包起不来）**
+
+| 文件、行 | 旧写法 | 新写法 |
+|---|---|---|
+| `src/main/plugins/backend.js:184-186` | `if (!pythonRuntime.command) throw new Error("missing python runtime")` | 删 |
+| `src/main/plugins/backend.js:187-189` | `backend/pipeline` 不在就抛 `missing bundled scripts directory` | 删 |
+| `src/main/plugins/backend.js:190-192` | 没有 `retainpdf-pipeline` 时记一行「falling back to script entrypoint mode」 | 删 |
+| `src/main/plugins/backend.js:197-204` | `await preparePythonRuntime(…)`；打包版没有 `bundledHome` 就抛 `missing bundled python runtime` | 删 |
+| `src/main/plugins/backend.js:82-88、146-151、171-175` | 从 `runtime` 取 `resolvePythonRuntime` 等 5 个函数，算 `pythonRuntime`、`scriptsDir`、`pipelineCommand`、`pipelineEntrypointMode`，写进启动日志 | 删 |
+| `src/main/plugins/backend.js:143` | 启动画面「正在校验后端、Python 和脚本资源」 | 「正在校验后端和排版资源」 |
+| `src/main/plugins/backend.js:216-227` | `envInput` 传 `bundledPythonHome`、`bundledPythonImportPaths`、`entrypointMode`、`inheritHostPythonPath`、`pipelineCommand`、`pythonRuntime`、`scriptsDir` | 不传 |
+| `src/main/backend-env.js:44-55` | `RUST_API_PYTHON_ENTRYPOINT_MODE`、`RUST_API_PIPELINE_COMMAND`、`PYTHON_BIN`、`PYTHONPATH`、`PYTHONUNBUFFERED`、`PYTHONUTF8`、`PYTHONDONTWRITEBYTECODE`（和 `RUST_API_SCRIPTS_DIR`） | 都不设，后端不看 |
+| `src/main/backend-env.js:86-90` | 按 `bundledPythonHome` 设或删 `PYTHONHOME` | 删这几行 |
+| `src/main/backend-runtime.js:3、7、36` | 建 `createPythonRuntime` 并展开进 `runtime` | 删 |
+| `src/main/python-runtime.js` | 找 Python、起它探测 `requests`、`fitz` 等依赖、找 `retainpdf-pipeline` | 整个文件删 |
+
+启动时少起两次 Python 探测进程。
+
+**二、打包脚本**
+
+| 文件、行 | 旧写法 | 新写法 |
+|---|---|---|
+| `scripts/prepare-app.mjs:836-864` | 把 `backend/pipeline` 的 `retainpdf_pipeline` 等拷进包，缺了就抛错 | 删；紧接着拷 `backend/config` 的那段**要留**（后端和 `retainpdf` 命令行靠它认安装包） |
+| `scripts/prepare-app.mjs:892-923` | 按平台拷自带的 Python、裁剪，再写 `retainpdf-pipeline` 外壳 | 删 |
+| `scripts/prepare-app.mjs:925-943` | 没带 Python 就抛 `Bundled Python runtime is required`；带了就跑导入检查 | 删 |
+| `scripts/prepare-app.mjs:997-1019` | `bundle-manifest.json` 里的 `pipelineCommand*`、`pipelineConsoleProbe`、`pythonBundled`、`bundledPython*` | `pythonBundled: false`，其余删（和下面的后端校验一起改） |
+| `scripts/prepare-app.mjs:6-7、27、67-69、172、335-578` | 上面几段用的常量和函数 | 删 |
+| `scripts/runtime-prune.mjs`、`runtime-prune.test.mjs` | 裁剪 Python 目录 | 只留 `removeDanglingSymlinks`（:126，签名前清断链还要用），其余删 |
+| `scripts/run-local.mjs:12-19、36-38、67` | 没有 `backend/.venv` 就 `uv sync`，`PATH` 前面加 venv | 删 |
+| `scripts/report-package-size.mjs:53` | 统计 `app/backend/python` | 删这一项 |
+| `package.json:27` | `dist:mac` 带两处 `RETAIN_PDF_BUNDLE_MAC_PYTHON=1` | 去掉 |
+| `requirements-desktop-{macos,posix,windows}.txt` | 由 `.github/scripts/sync_backend_python_requirements.py` 生成 | 和那个脚本里的桌面目标一起删 |
+
+**三、测试**：`src/main/python-runtime.test.mjs`、`src/main/pipeline-command.test.mjs` 删；`src/main/backend-env.test.mjs:13-30、40-47、70-71`、
+`src/main/desktop-plugins.test.mjs:68-74` 去掉 Python 的入参和断言。
+
+**四、前端改完以后后端跟着改（要同一次合进去，不然打包会红）**
+
+- `.github/workflows/build-desktop-packages.yml`：三个平台的「Assemble bundled Python runtime」和 python-build-standalone 那几步去掉。
+- `.github/scripts/validate_desktop_bundle.py:227-232`：现在要求 `pythonBundled` 为真、导入检查有结果，还会跑 `retainpdf-pipeline`；改成要求包里没有 `backend/python`。
+- 只给这件事用的 `ops/release/desktop_python_bundle.py`、`desktop_python_check.py`、`.github/scripts/relocate_linux_python_runpath.py`、
+  `.github/workflows/desktop-python-bundle.yml` 和它们的测试删掉。
+
+**另外**：扫描件的公式编号、扫描目录页的文字行要用约 31 MB 的小 OCR 模型（`RETAINPDF_OCR_MODEL_DIR` 指向放两个 onnx 文件的目录）。
+桌面安装包从来没带过，这一步一直是跳过的，去掉 Python 不会更差。要不要带由用户定，见
+[剩下的 Python 包谁在用](../../ops/planning/backend-to-rust/20261229-剩下的Python包谁在用.md#要用户定的)。
+
 ## 去掉旧的 Typst 排版路线（2026-12-28，feat/drop-typst）
 
 排版只剩新引擎（`rpr_fit`），排不了任务就失败、写明原因，不再退回 Typst。接口照收旧值、不报错：

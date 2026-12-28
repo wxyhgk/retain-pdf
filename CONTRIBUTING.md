@@ -38,7 +38,7 @@
 python3 ops/development/dev_stack.py
 ```
 
-该入口准备 `backend/.venv` 与 Rust binaries，并以
+该入口准备 `backend/.venv`（测试和开发工具用，后端本身不要 Python，可以加 `--no-sync` 跳过）与 Rust binaries，并以
 `remote + supervised` 模式启动 `rust_api` 和 `retain-jobsd`
 （RetainPDF 自己的 AI 服务 `retainpdf-ai` 2026-11-03 删了）。已经准备好的 checkout 可追加 `--no-sync --no-build`。
 
