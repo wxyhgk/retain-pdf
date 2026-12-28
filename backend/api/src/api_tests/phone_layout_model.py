@@ -33,8 +33,8 @@ def read_number(data: str) -> str:
         with fitz.open() as document:
             page = document.new_page(width=320, height=160)
             page.insert_text((40, 110), digit * 4, fontsize=96)
-            samples[digit] = list(cells(page.get_pixmap(alpha=False)))
-    picture = cells(fitz.Pixmap(base64.b64decode(data)))
+            samples[digit] = list(cells(page.get_pixmap(colorspace=fitz.csGRAY, alpha=False)))
+    picture = cells(fitz.Pixmap(fitz.csGRAY, fitz.Pixmap(base64.b64decode(data))))
     return "".join(min(samples, key=lambda digit: sum(abs(a - b) for a, b in zip(samples[digit][index], cell)))
                    for index, cell in enumerate(picture))
 
