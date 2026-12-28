@@ -17,7 +17,8 @@
 后端运行时不再要 Python：`rust_api`、`retain-jobsd`、`retainpdf serve` 没有 Python 也能起，任务全程是 Rust 和 Node。
 **打包没有动**，现在的安装包照旧带 Python，不改前端也不会坏。要让安装包去掉它，先改下面这些；都在 `frontend/desktop/` 下，行号是 2026-12-29 的。
 
-前提：实验开关 `RETAINPDF_TOC_CONTEXT` 的 Rust 版要先合进来。合进来之前，只有设了这个环境变量的翻译才会起 Python。
+桌面壳现在还给后端设 `PYTHON_BIN`、`PYTHONPATH`、`PYTHONHOME`、`RUST_API_PIPELINE_COMMAND`、`RUST_API_PYTHON_ENTRYPOINT_MODE`：后端**一概忽略、不报错**
+（最后一个会在日志里提示一行），所以下面几步什么时候改都行，不用和后端同时上线。
 
 **一、启动检查（不先去掉，不带 Python 的安装包起不来）**
 
@@ -30,7 +31,7 @@
 | `src/main/plugins/backend.js:82-88、146-151、171-175` | 从 `runtime` 取 `resolvePythonRuntime` 等 5 个函数，算 `pythonRuntime`、`scriptsDir`、`pipelineCommand`、`pipelineEntrypointMode`，写进启动日志 | 删 |
 | `src/main/plugins/backend.js:143` | 启动画面「正在校验后端、Python 和脚本资源」 | 「正在校验后端和排版资源」 |
 | `src/main/plugins/backend.js:216-227` | `envInput` 传 `bundledPythonHome`、`bundledPythonImportPaths`、`entrypointMode`、`inheritHostPythonPath`、`pipelineCommand`、`pythonRuntime`、`scriptsDir` | 不传 |
-| `src/main/backend-env.js:44-55` | `RUST_API_PYTHON_ENTRYPOINT_MODE`、`RUST_API_PIPELINE_COMMAND`、`PYTHON_BIN`、`PYTHONPATH`、`PYTHONUNBUFFERED`、`PYTHONUTF8`、`PYTHONDONTWRITEBYTECODE`（和 `RUST_API_SCRIPTS_DIR`） | 都不设，后端不看 |
+| `src/main/backend-env.js:44-55` | `RUST_API_PYTHON_ENTRYPOINT_MODE`、`RUST_API_PIPELINE_COMMAND`、`PYTHON_BIN`、`PYTHONPATH`、`PYTHONUNBUFFERED`、`PYTHONUTF8`、`PYTHONDONTWRITEBYTECODE`（和 `RUST_API_SCRIPTS_DIR`） | 都不设。`RUST_API_SCRIPTS_DIR` 后端还读进配置，但没有地方用，不设也行 |
 | `src/main/backend-env.js:86-90` | 按 `bundledPythonHome` 设或删 `PYTHONHOME` | 删这几行 |
 | `src/main/backend-runtime.js:3、7、36` | 建 `createPythonRuntime` 并展开进 `runtime` | 删 |
 | `src/main/python-runtime.js` | 找 Python、起它探测 `requests`、`fitz` 等依赖、找 `retainpdf-pipeline` | 整个文件删 |

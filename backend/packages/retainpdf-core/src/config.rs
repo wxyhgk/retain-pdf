@@ -39,8 +39,7 @@ pub use upload::{
     DEFAULT_UPLOAD_MAX_BYTES,
 };
 
-// RUST_API_PYTHON_ENTRYPOINT_MODE 已退役。兼容旧版桌面注入的值，
-// 只告警、不切换入口；主阶段固定使用 Python 模块，辅助任务使用 console。
+// RUST_API_PYTHON_ENTRYPOINT_MODE 已退役：桌面壳还在设，只提示一行、不看值。各阶段都在后端程序里，不起 Python。
 fn warn_ignored_python_entrypoint_mode_env() {
     let configured = env_vars::env_optional_string("RUST_API_PYTHON_ENTRYPOINT_MODE");
     if configured
@@ -49,7 +48,7 @@ fn warn_ignored_python_entrypoint_mode_env() {
     {
         eprintln!(
             "warning: RUST_API_PYTHON_ENTRYPOINT_MODE is deprecated and ignored; \
-             stage workers use Python module entrypoints"
+             the backend no longer runs Python"
         );
     }
 }
@@ -65,7 +64,6 @@ pub struct AppConfig {
     pub downloads_dir: PathBuf,
     pub jobs_db_path: PathBuf,
     pub output_root: PathBuf,
-    pub python_bin: String,
     /// 跑阶段 worker 的程序：默认是正在跑的这个（`RUST_API_WORKER_COMMAND` 可以换）。
     pub worker_command: String,
     pub bind_host: String,
@@ -206,20 +204,18 @@ impl AppConfig {
     pub fn from_desktop(
         resource_root: PathBuf,
         data_root: PathBuf,
-        python_bin: String,
         port: u16,
         simple_port: u16,
         api_key: String,
     ) -> Result<Self> {
         reject_invalid_env(env_vars::collect_invalid_env(|| {
-            Self::from_desktop_unchecked(resource_root, data_root, python_bin, port, simple_port, api_key)
+            Self::from_desktop_unchecked(resource_root, data_root, port, simple_port, api_key)
         }))
     }
 
     fn from_desktop_unchecked(
         resource_root: PathBuf,
         data_root: PathBuf,
-        python_bin: String,
         port: u16,
         simple_port: u16,
         api_key: String,
@@ -231,7 +227,7 @@ impl AppConfig {
         Self::try_from_parts(AppConfigParts {
             paths,
             auth,
-            server: ServerRuntimeConfig::from_desktop(python_bin, port),
+            server: ServerRuntimeConfig::from_desktop(port),
             upload: UploadRuntimeConfig::desktop_defaults(),
             provider_limits: ProviderLimitsConfig::from_env(),
             provider_runtime: ProviderRuntimeConfig::from_env(),
@@ -270,7 +266,6 @@ impl AppConfig {
             downloads_dir: paths.downloads_dir,
             jobs_db_path: paths.jobs_db_path,
             output_root: paths.output_root,
-            python_bin: server.python_bin,
             worker_command,
             bind_host: server.bind_host,
             port: server.port,
@@ -319,7 +314,6 @@ mod invalid_env_tests {
         AppConfig::from_desktop(
             root.join("resources"),
             root.join("data"),
-            "python3".into(),
             0,
             1,
             "invalid-env-test-key".into(),

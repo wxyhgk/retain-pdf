@@ -74,7 +74,6 @@ fn count_worker_starts(deps: &mut ProcessRuntimeDeps) -> PathBuf {
     fs::write(&script, format!("#!/bin/sh\necho \"key=$RETAIN_TRANSLATION_API_KEY\" >> '{}'\nexit 3\n", started.display())).unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     let mut config = (*deps.config).clone();
-    config.python_bin = script.to_string_lossy().into_owned();
     config.worker_command = script.to_string_lossy().into_owned();
     deps.config = Arc::new(config);
     started

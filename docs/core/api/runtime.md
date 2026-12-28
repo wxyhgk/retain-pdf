@@ -17,8 +17,8 @@
   一个阶段一个进程，由阶段 spec 文件驱动。双栏对照、水印、整本合并也在 Rust 里做。
   排版引擎没排成任务就失败，没有退路。渲染前的精修（含编辑部流程）是 `retainpdf-translation-refine`，手机版是 `retainpdf-layout-agent`。
 - 翻译（`translate-only`）也是 Rust：两个引擎，连同领域识别、目录、表格。
-- 后端没有 Python 也能装、能跑（2026-12-29）。只有实验开关 `RETAINPDF_TOC_CONTEXT` 还会起 `<PYTHON_BIN> -m retainpdf_pipeline.translate`；
-  `RUST_API_PYTHON_ENTRYPOINT_MODE` 已废弃、忽略。
+- 后端没有 Python 也能装、能跑（2026-12-29）。不起任何 Python 进程；
+  `PYTHON_BIN`、`RUST_API_PYTHON_ENTRYPOINT_MODE` 设了也不用、不报错。
 - 阶段的参数一律是 `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr|translate-only|render-only`，
   spec 和 stdout 契约完全一样。
   `backend/pipeline/devtools/` 下的回归脚本不属于运行时契约。

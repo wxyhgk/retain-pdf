@@ -157,7 +157,6 @@ async fn main() -> Result<()> {
     let mut config = AppConfig::from_desktop(
         root.join("resources"),
         root.join("data"),
-        "/usr/bin/false".into(),
         port,
         0,
         "local-acceptance-only".into(),

@@ -2,7 +2,7 @@
 //!
 //! 以前 api_tests、app/state、glossaries、jobs/creation 各手写一遍临时目录和
 //! 二十多个配置字段，`AppConfig` 每加一个字段就得同步改四处。这里只留一份，
-//! 各测试真正在意的差异（python_bin、api_keys、并发上限……）由调用方用 `..`
+//! 各测试真正在意的差异（api_keys、并发上限……）由调用方用 `..`
 //! 显式覆盖，差异一眼可见。
 
 use std::collections::HashSet;
@@ -85,7 +85,6 @@ impl TestDirs {
             downloads_dir: self.downloads_dir.clone(),
             jobs_db_path: self.jobs_db_path.clone(),
             output_root: self.output_root.clone(),
-            python_bin: "python3".to_string(),
             worker_command: worker_script(&self.root),
             bind_host: "127.0.0.1".to_string(),
             port: 41000,

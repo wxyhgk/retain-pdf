@@ -355,9 +355,6 @@ def build_runtime_env(
             "RUST_API_JOBSD_CWD": str(paths.api),
         }
     )
-    # 后端不靠 Python 启动：没有虚拟环境就不传
-    if paths.venv_python.is_file():
-        env["PYTHON_BIN"] = str(paths.venv_python)
     return env
 
 

@@ -134,16 +134,15 @@ def test_runtime_env_uses_absolute_commands_and_rust_supervision(tmp_path: Path)
     assert env["RUST_API_JOBSD_COMMAND"] == str(paths.jobsd)
     # RetainPDF 自己的 AI 服务 2026-11-03 删了：开发栈不再起它
     assert not any(key.startswith(("RUST_API_AI_", "RETAIN_AI_")) for key in env)
-    assert env["PYTHON_BIN"] == str(paths.venv_python)
+    assert "PYTHON_BIN" not in env
     assert "RUST_API_PYTHON_ENTRYPOINT_MODE" not in env
     assert env["RUST_API_PROJECT_ROOT"] == str(paths.product)
     assert env["RUST_API_SCRIPTS_DIR"] == str(paths.pipeline)
     assert env["RUST_API_DATA_ROOT"] == str((tmp_path / "state").resolve())
 
-    # 后端不靠 Python：没有虚拟环境也能起，只是不传 PYTHON_BIN
+    # 后端不用 Python：没有虚拟环境也能起
     paths.venv_python.unlink()
     dev_stack.validate_artifacts(paths)
-    assert "PYTHON_BIN" not in dev_stack.build_runtime_env(paths, opts, {})
 
 
 def test_output_does_not_leak_api_key(tmp_path: Path, capsys: object) -> None:
