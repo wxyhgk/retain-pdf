@@ -3,6 +3,7 @@ use retainpdf_json::{array, object, parse, to_string, Object, Value};
 use retainpdf_model_client::{Client, Clock, ExecutorRoute, Result, Settings};
 use retainpdf_net::{Body, Cancel, Failure, Http, Request as HttpRequest, Response};
 use retainpdf_stage_base::events::Events;
+use retainpdf_stage_base::ocr_stream::OcrStreamWriter;
 use retainpdf_translation_classic::Classic;
 use retainpdf_translation_workflow::engine::{Endpoint, Glossary, Request, Shared};
 use retainpdf_translation_workflow::execute::{execute, Finished};
@@ -67,6 +68,27 @@ impl Clock for NoWait {
     }
 }
 
+/// 每页几段的归一化文档。
+fn document(pages: &[&[&str]]) -> Value {
+    let page = |(index, paragraphs): (usize, &&[&str])| {
+        let block = |(at, text): (usize, &&str)| {
+            let top = 100 * at as i64;
+            let bbox = array![50, top, 500, top + 60];
+            let line = object! {"bbox" => bbox.clone(), "spans" => array![object! {"type" => "text", "text" => *text, "bbox" => bbox.clone()}]};
+            object! {
+                "block_id" => format!("p{index}b{at}"), "page_index" => index as i64, "order" => at as i64, "type" => "text", "sub_type" => "body", "layout_role" => "paragraph", "semantic_role" => "body",
+                "bbox" => bbox, "content" => object! {"kind" => "text", "text" => *text}, "text" => *text, "lines" => array![line],
+                "policy" => object! {"translate" => true, "translate_reason" => "body"},
+            }
+        };
+        let blocks: Vec<Value> = paragraphs.iter().enumerate().map(block).collect();
+        object! {"page_index" => index as i64, "width" => 600, "height" => 800, "unit" => "pt", "blocks" => blocks}
+    };
+    let count = pages.len() as i64;
+    let pages: Vec<Value> = pages.iter().enumerate().map(page).collect();
+    object! {"schema" => "normalized_document_v1", "schema_version" => "1.1", "page_count" => count, "pages" => pages}
+}
+
 /// 每个测试一个目录；译文缓存各本书共用，所以名字也写进模型名。
 struct Job {
     name: &'static str,
@@ -85,19 +107,7 @@ impl Job {
         std::env::set_var("OUTPUT_ROOT", &root);
         let dir = root.join(name);
         std::fs::create_dir_all(dir.join("translated")).unwrap();
-        let block = |(at, text): (usize, &&str)| {
-            let top = 100 * at as i64;
-            let bbox = array![50, top, 500, top + 60];
-            let line = object! {"bbox" => bbox.clone(), "spans" => array![object! {"type" => "text", "text" => *text, "bbox" => bbox.clone()}]};
-            object! {
-                "block_id" => format!("b{at}"), "page_index" => 0, "order" => at as i64, "type" => "text", "sub_type" => "body", "layout_role" => "paragraph", "semantic_role" => "body",
-                "bbox" => bbox, "content" => object! {"kind" => "text", "text" => *text}, "text" => *text, "lines" => array![line],
-                "policy" => object! {"translate" => true, "translate_reason" => "body"},
-            }
-        };
-        let blocks: Vec<Value> = paragraphs.iter().enumerate().map(block).collect();
-        let page = object! {"page_index" => 0, "width" => 600, "height" => 800, "unit" => "pt", "blocks" => blocks};
-        let document = object! {"schema" => "normalized_document_v1", "schema_version" => "1.1", "page_count" => 1, "pages" => array![page]};
+        let document = document(&[paragraphs]);
         std::fs::write(dir.join("document.json"), to_string(&document, &Default::default())).unwrap();
         Self { name, dir }
     }
@@ -137,7 +147,9 @@ impl Job {
         let client = Client::new(model.clone(), Settings::default()).with_clock(Arc::new(NoWait)).with_executor(route);
         let (client, gate, events) = (Arc::new(client), Arc::default(), Events::none());
         let shared = Shared { client: &client, events: &events, sink: &|_: &Value| Ok(()), gate: &gate };
-        let finished = execute(self.request(batch_size), &Classic, shared, None);
+        let mut request = self.request(batch_size);
+        request.ocr_dir = Some(self.dir.join("ocr")).filter(|dir| dir.exists());
+        let finished = execute(request, &Classic, shared, None);
         let asked = model.asked.lock().unwrap().clone();
         (finished, asked)
     }
@@ -214,4 +226,47 @@ fn the_executor_gets_one_repair_per_block() {
     assert_eq!((finished.err().unwrap().kind(), asked.len()), ("ExecutorError", 2));
     let (finished, asked) = job.translate(1, route(), move |question, nth| (200, if nth == 1 { broken.clone() } else { chinese(question) }));
     assert_eq!((statuses(&finished.unwrap()), asked.len()), (vec!["translated"], 2));
+}
+
+/// 边识别边翻，一页一轮。返回怎么都翻不成的那一块问了几次。
+fn asked_while_following(name: &'static str, trees: &'static [&'static str]) -> usize {
+    let job = Job::new(name, &[]);
+    let texts: Vec<[String; 2]> = trees
+        .iter()
+        .map(|tree| {
+            [
+                format!("The {tree} tree grows slowly in cold regions and rarely bears fruit before its tenth year of life."),
+                format!("Farmers who plant the {tree} in poor soil have to water it twice a week during the whole summer."),
+            ]
+        })
+        .collect();
+    let publish = move |writer: &mut OcrStreamWriter, count: usize| {
+        let empty: &[&str] = &[];
+        let pages: Vec<Vec<&str>> = texts.iter().map(|page| page.iter().map(String::as_str).collect()).collect();
+        let pages: Vec<&[&str]> = pages.iter().enumerate().map(|(at, page)| if at < count { &page[..] } else { empty }).collect();
+        writer.publish(&document(&pages), count == pages.len(), Some(&(0..count).collect::<Vec<_>>())).unwrap();
+    };
+    let mut writer = OcrStreamWriter::new(&job.dir.join("ocr"), "test", trees.len()).unwrap();
+    publish(&mut writer, 1);
+    let state = Mutex::new((writer, 1));
+    let (finished, asked) = job.translate(1, None, move |question, _| {
+        // 问到最新那页的第一段，下一页就到
+        let mut state = state.lock().unwrap();
+        let (writer, count) = &mut *state;
+        if *count < trees.len() && question.contains(&format!("The {} tree", trees[*count - 1])) {
+            *count += 1;
+            publish(writer, *count);
+        }
+        (200, if question.contains("The pear tree") { "{\"translated_text\": \"梨".into() } else { "这种树在寒冷的地方长得很慢，要经常浇水。".into() })
+    });
+    let statuses = finished.unwrap().pages.values().flatten().filter(|item| item["final_status"].as_str() == Some("translated")).count();
+    assert_eq!(statuses, trees.len() * 2 - 1);
+    asked.iter().filter(|question| question.contains("The pear tree")).count()
+}
+
+#[test]
+fn a_hopeless_block_is_not_asked_again_every_round() {
+    let short = asked_while_following("follow-short", &["pear", "apple", "plum"]);
+    let long = asked_while_following("follow-long", &["pear", "apple", "plum", "olive", "cherry", "walnut", "almond"]);
+    assert_eq!(short, long);
 }

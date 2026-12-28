@@ -89,10 +89,11 @@ pub fn prefers_tags(item: &Value) -> Result<bool> {
     Ok(has_formulas(item)? && !is_continued(item)? && placeholder_sequence(protected_source(item)?)?.len() >= 8)
 }
 
-/// 普通正文，没有公式，几块并在一起问也不容易出错。
+/// 没有公式、不是接续段的文字，标题和短句也算：一块一问的话，每次都要重发两千多 token 的规则。
+/// 没翻好的那几块会拆出来单问。
 pub fn is_batchable(item: &Value, limits: &Limits) -> Result<bool> {
     let block = Block::of(item)?;
-    if is_continued(item)? || block.kind() != "text" || !block.is_bodylike() || !must_translate(item)? {
+    if is_continued(item)? || block.kind() != "text" || !block.is_textual() {
         return Ok(false);
     }
     for key in ["formula_map", "translation_unit_formula_map", "group_formula_map"] {
@@ -104,7 +105,7 @@ pub fn is_batchable(item: &Value, limits: &Limits) -> Result<bool> {
     Ok(!strip(source).is_empty()
         && !has_formulas(item)?
         && placeholder_sequence(source)?.len() <= limits.batch_max_placeholders
-        && (limits.batch_min_chars..=limits.batch_max_chars).contains(&size(&squeeze(&strip_placeholders(source)?))))
+        && size(&squeeze(&strip_placeholders(source)?)) <= limits.batch_max_chars)
 }
 
 /// 公式太多、要先拆小的块。

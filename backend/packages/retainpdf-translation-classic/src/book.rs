@@ -20,7 +20,7 @@ use crate::ask::Translator;
 use crate::batch::{exception, failed};
 use crate::error::{Error, Result};
 use crate::memory::Memory;
-use crate::plan::{Schedule, Task};
+use crate::plan::{Known, Schedule, Task};
 use crate::pool::{env, in_parallel, is_on};
 
 const STAGE: &str = "translation_batches";
@@ -174,7 +174,7 @@ fn run(
         });
         units.collect::<Vec<_>>()
     };
-    let schedule = Schedule::new(units, plan.request.batch_size, workers, cx)?;
+    let schedule = Schedule::new(units, &Known::of(book)?, plan.request.batch_size, workers, cx)?;
     let total = schedule.tasks.len();
     log!(
         "book: pending items={} batches={total} workers={workers} mode={} effective_batch_size={}",
@@ -183,7 +183,7 @@ fn run(
         schedule.batch_size
     );
     if !schedule.settled.is_empty() {
-        log!("book: fast-path keep_origin items={}", schedule.settled.len());
+        log!("book: fast-path items={}", schedule.settled.len());
     }
     let copies: usize = schedule.duplicates.iter().map(|(_, copies)| copies.len()).sum();
     if copies > 0 {

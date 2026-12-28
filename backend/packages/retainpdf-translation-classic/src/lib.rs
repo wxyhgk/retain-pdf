@@ -32,7 +32,7 @@ use retainpdf_stage_base::events::Event;
 use retainpdf_stage_base::ocr_stream::OcrStreamState;
 use retainpdf_stage_base::{log, paths::translation_unit_cache_dir};
 use retainpdf_translation_core::ocr::load_ocr_json;
-use retainpdf_translation_core::payload::load_translations;
+use retainpdf_translation_core::payload::{load_translations, pending_translation_items, Pending};
 use retainpdf_translation_core::Pages;
 use retainpdf_translation_refine::{preparation, repair};
 use retainpdf_translation_services::continuation::{is_joinable, Decisions};
@@ -109,11 +109,13 @@ fn finish(run: &mut Run, book: &mut Pages, paths: &PagePaths) -> Result<Translat
 /// 跟着 OCR 翻：每公布一批页翻一轮。
 ///
 /// 每轮在已经到的所有页上重新定接续、策略、前后文；挨着没到的页的那一块接不接得上还不知道，连同它的组先扣住。
-/// 页不一定按次序到。最后一轮不扣。
+/// 页不一定按次序到。问过没翻成的也扣住，不然轮数多了每轮都重问一遍（2026-11 有本六千多页的书一块问了三百次）。
+/// 最后一轮不扣。
 fn follow_ocr(to: &Translator, run: &mut Run, mut stream: OcrStreamState) -> Result<(PagePaths, Pages)> {
     let (plan, cx, started) = (run.plan, run.context, Instant::now());
     let (mut paths, mut book, mut known) = (PagePaths::new(), Pages::new(), Decisions::new());
     let mut later: Option<Value> = None;
+    let mut unfinished = HashSet::new();
     let mut base = 0;
     for round in 1.. {
         let is_ready = |page: usize| stream.ready_pages.contains(&page);
@@ -139,7 +141,10 @@ fn follow_ocr(to: &Translator, run: &mut Run, mut stream: OcrStreamState) -> Res
         };
         run.checkpoint.update(phase, &mut book, &paths, changes)?;
 
-        let held = if is_last { HashSet::new() } else { held_back(&book, plan)? };
+        let mut held = if is_last { HashSet::new() } else { held_back(&book, plan)? };
+        if !is_last {
+            held.extend(unfinished.iter().cloned());
+        }
         let (ready, total) = (stream.ready_pages.len(), stream.total_pages);
         let is_final = if is_last { "True" } else { "False" };
         log!("book: stream round={round} ocr_ready={ready}/{total} pages={} held_back={} final={is_final}", book.len(), held.len());
@@ -161,10 +166,26 @@ fn follow_ocr(to: &Translator, run: &mut Run, mut stream: OcrStreamState) -> Res
             log!("book: stream translation rounds={round} in {}", single::since(started));
             break;
         }
+        unfinished.extend(still_pending(&mut book, &held)?);
         stream = run.wait_for_ocr(stream.seq)?;
         later = Some(load_ocr_json(&stream.document_path)?);
     }
     Ok((paths, book))
+}
+
+/// 这一轮问过、还是没翻成的块；`held` 里的没问过，不算。
+fn still_pending(book: &mut Pages, held: &HashSet<String>) -> Result<Vec<String>> {
+    let mut flat: Vec<&mut Value> = book.values_mut().flatten().collect();
+    let (mut ids, mut groups) = (Vec::new(), HashSet::new());
+    for unit in pending_translation_items(&mut flat, held)? {
+        match unit {
+            Pending::Block(at) => ids.push(str_or_empty(&flat[at]["item_id"]).into_owned()),
+            Pending::Group(unit) => _ = groups.insert(str_or_empty(&unit["item_id"]).into_owned()),
+        }
+    }
+    let members = flat.iter().filter(|item| groups.contains(&*str_or_empty(&item["translation_unit_id"])));
+    ids.extend(members.map(|item| str_or_empty(&item["item_id"]).into_owned()));
+    Ok(ids)
 }
 
 /// 还不知道接不接得上邻页的块：下一页没到，页末最后一个；上一页没到，页首第一个。组里有一块就扣整组。

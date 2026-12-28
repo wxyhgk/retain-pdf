@@ -6,6 +6,7 @@ use retainpdf_model_client::ControlContext;
 use retainpdf_py::{strip, truthy, Py, Result};
 use retainpdf_regex::{regex, Flags};
 use retainpdf_translation_core::engine::Executor;
+use retainpdf_translation_core::Pages;
 use retainpdf_translation_core::item::{fixed_translation, is_group_unit_id, is_isolated_single_unit, is_standalone_number, source_text};
 use retainpdf_translation_services::policy::keep_origin_reason;
 use retainpdf_translation_services::results::{Duplicate, Duplicates};
@@ -46,14 +47,16 @@ pub fn batch_size(asked: usize, cx: &ControlContext) -> usize {
 }
 
 impl Schedule {
-    pub fn new(items: Vec<Value>, asked: usize, workers: usize, cx: &ControlContext) -> Result<Self> {
+    /// `known` 是书里已经译好的，见 [`Known`]。
+    pub fn new(items: Vec<Value>, known: &Known, asked: usize, workers: usize, cx: &ControlContext) -> Result<Self> {
         let executor = Executor::from_env()?;
         let batch_size = batch_size(asked, cx);
         let (items, duplicates) = dedupe(items)?;
         let pending = items.len();
         let (mut settled, mut together, mut singles) = (Vec::new(), Vec::new(), Vec::new());
         for item in items {
-            if let Some(payload) = settle(&item)? {
+            let payload = settle(&item)?;
+            if let Some(payload) = payload.map_or_else(|| known.copy(&item), |payload| Ok(Some(payload)))? {
                 settled.push((item.text("item_id")?.into_owned(), payload));
             } else if batch_size > 1 && judge::is_batchable(&item, &cx.limits)? {
                 together.push(item);
@@ -128,7 +131,38 @@ fn dedupe(items: Vec<Value>) -> Result<(Vec<Value>, Duplicates)> {
     Ok((unique, duplicates))
 }
 
-fn signature(item: &Value) -> Result<Option<[String; 6]>> {
+/// 前几轮、上次运行已经译好的单块：原文、版式都一样的直接照抄，不再问。
+#[derive(Default)]
+pub struct Known(HashMap<Signature, (String, Value)>);
+
+impl Known {
+    pub fn of(book: &Pages) -> Result<Self> {
+        let mut known = HashMap::new();
+        for item in book.values().flatten().filter(|item| item["final_status"].as_str() == Some("translated")) {
+            let translated = item.text("protected_translated_text")?;
+            let translated = if translated.is_empty() { item.text("translated_text")? } else { translated };
+            if let Some(signature) = signature(item)?.filter(|_| !translated.is_empty()) {
+                known.entry(signature).or_insert_with(|| (translated.into_owned(), item["translation_diagnostics"].clone()));
+            }
+        }
+        Ok(Self(known))
+    }
+
+    fn copy(&self, item: &Value) -> Result<Option<Value>> {
+        let Some((translated, diagnostics)) = signature(item)?.and_then(|signature| self.0.get(&signature)) else { return Ok(None) };
+        let mut payload = result_entry("translate", translated);
+        if let Some(mut diagnostics) = diagnostics.as_object().cloned() {
+            diagnostics.insert("item_id", item.text("item_id")?.into_owned());
+            diagnostics.insert("page_idx", item.field("page_idx")?.clone());
+            payload.set("translation_diagnostics", diagnostics)?;
+        }
+        Ok(Some(payload))
+    }
+}
+
+type Signature = [String; 6];
+
+fn signature(item: &Value) -> Result<Option<Signature>> {
     const NOT_ALONE: [&str; 5] =
         ["continuation_group", "formula_map", "translation_unit_formula_map", "protected_map", "translation_unit_protected_map"];
     let source = strip(protected_source(item)?);
@@ -291,10 +325,24 @@ mod tests {
     fn asks_once_for_repeated_text_and_not_at_all_for_connectives() {
         let text = "A sentence that has to be translated by the model.";
         let items = vec![item("a", 0, text), item("b", 0, "where:"), item("c", 3, text)];
-        let schedule = Schedule::new(items, 1, 4, &ControlContext::default()).unwrap();
+        let schedule = Schedule::new(items, &Known::default(), 1, 4, &ControlContext::default()).unwrap();
         assert_eq!(schedule.duplicates, [("a".to_owned(), vec![Duplicate { item_id: "c".into(), page_idx: Some(3) }])]);
         assert_eq!(schedule.settled[0].1["translated_text"].as_str(), Some("其中："));
         assert_eq!(schedule.tasks.iter().map(|task| task.items.len()).collect::<Vec<_>>(), [1]);
+    }
+
+    #[test]
+    fn copies_what_the_book_already_has_and_batches_short_lines() {
+        let text = "A sentence that has to be translated by the model.";
+        let mut done = item("a", 0, text);
+        done.set("final_status", "translated").unwrap();
+        done.set("translated_text", "一句要翻的话。").unwrap();
+        let known = Known::of(&Pages::from([(0, vec![done])])).unwrap();
+        let items = vec![item("b", 9, text), item("c", 9, "Usage"), item("d", 9, "Default handling"), item("e", 9, "Another sentence that has to be translated by the model.")];
+        let schedule = Schedule::new(items, &known, 8, 4, &ControlContext::default()).unwrap();
+        let (id, payload) = &schedule.settled[0];
+        assert_eq!((id.as_str(), payload["translated_text"].as_str()), ("b", Some("一句要翻的话。")));
+        assert_eq!(schedule.tasks.iter().map(|task| task.items.len()).collect::<Vec<_>>(), [3]);
     }
 
     #[test]
