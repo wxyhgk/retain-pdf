@@ -6,12 +6,15 @@
 //! - `document`：打开（交叉引用、对象流、损坏修复）、页面树；`write`：写出；
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
 //! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；
+//! - `raster`、`canvas`、`color`、`function`、`shading`、`picture`、`paint`：把页面画成像素；
 //! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）。
 //!
 //! 输入是用户给的任意文件：解析不许 panic，嵌套、解压大小都有上限。
 #![forbid(unsafe_code)]
 
+mod canvas;
 mod cmap;
+mod color;
 mod content;
 mod crypt;
 mod crypt_tables;
@@ -19,18 +22,25 @@ mod dedupe;
 mod document;
 mod filters;
 mod fonts;
+mod function;
 mod graft;
 mod interpret;
 mod lexer;
 mod merge;
 mod object;
+mod paint;
+mod picture;
 mod place;
+mod raster;
+mod shading;
 mod text;
 mod write;
 
 pub use document::Document;
 pub use merge::{merge_pages, PageSource};
 pub use object::{Bytes, Dict, Object, Ref, Stream};
+pub use fonts::PdfFont;
+pub use paint::{Picturing, Substitute};
 pub use place::{side_by_side, watermark};
 pub use text::{Block, Char, Line, Span, TextPage, Word};
 

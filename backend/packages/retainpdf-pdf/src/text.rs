@@ -9,7 +9,7 @@ use retainpdf_font::{apply, Matrix};
 
 use crate::document::Document;
 use crate::fonts::PdfFont;
-use crate::interpret::{page_matrix, run_page, Device, ShownGlyph};
+use crate::interpret::{IDENTITY, page_matrix, run_page, Device, ShownGlyph};
 use crate::object::Ref;
 use crate::Result;
 
@@ -90,7 +90,7 @@ impl Document {
     pub fn text_page(&self, page: Ref) -> Result<TextPage> {
         let (_, width, height) = page_matrix(self, page);
         let mut builder = Builder { width, height, blocks: Vec::new(), pen: None };
-        run_page(self, page, &mut builder)?;
+        run_page(self, page, &IDENTITY, &mut builder)?;
         let mut blocks = builder.blocks;
         for block in &mut blocks {
             block.bbox = EMPTY;
@@ -227,7 +227,7 @@ fn char_box(matrix: &Matrix, font: &PdfFont, size: f64, advance: f64) -> Rect {
     bbox
 }
 
-impl Device for Builder {
+impl Device<'_> for Builder {
     fn glyph(&mut self, glyph: &ShownGlyph<'_>) {
         let matrix = &glyph.matrix;
         let font = glyph.font;

@@ -1,5 +1,5 @@
 //! 对照用：`pdf copy|side|mark|merge 参数… 输出`。merge 的计划：每页一行，`-` 或者 `页号<TAB>文件`。
-use retainpdf_pdf::{merge_pages, side_by_side, watermark, Document, PageSource};
+use retainpdf_pdf::{merge_pages, side_by_side, watermark, Document, PageSource, Picturing};
 use std::path::Path;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -25,6 +25,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+        }
+        // draw 文件 页号 每点几个像素 输出.png
+        "draw" => {
+            let document = Document::open(path(1))?;
+            let page = document.page_ids()?[args[2].parse::<usize>()?];
+            let image = document.picture(page, &Picturing { scale: args[3].parse()?, ..Picturing::default() })?;
+            std::fs::write(path(4), retainpdf_image::png::encode(&image))?;
         }
         "mark" => println!("{}", watermark(path(1), &std::fs::read(path(2))?, path(3))?),
         _ => {
