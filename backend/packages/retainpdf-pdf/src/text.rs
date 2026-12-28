@@ -86,6 +86,13 @@ impl Span {
 }
 
 impl Document {
+    /// 页面转好以后的宽、高（点）。四条边先取成单精度再相减，和 PyMuPDF 给的一样。
+    pub fn page_size(&self, page: Ref) -> (f64, f64) {
+        let [x0, y0, x1, y1] = self.visible_box(page).map(|side| side as f32);
+        let (width, height) = (f64::from(x1 - x0), f64::from(y1 - y0));
+        if self.rotation(page) % 180 == 0 { (width, height) } else { (height, width) }
+    }
+
     /// 一页的文字。
     pub fn text_page(&self, page: Ref) -> Result<TextPage> {
         self.text_in(page, None)

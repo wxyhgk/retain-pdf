@@ -1599,6 +1599,7 @@ dependencies = [
  "retainpdf-providers",
  "retainpdf-relay",
  "retainpdf-runner",
+ "retainpdf-worker",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1637,7 +1638,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-flate",
  "retainpdf-json",
- "retainpdf-normalize",
+ "retainpdf-py",
  "retainpdf-regex",
 ]
 
@@ -1853,11 +1854,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-math"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-normalize"
 version = "0.1.0"
 dependencies = [
  "retainpdf-image",
  "retainpdf-json",
+ "retainpdf-pdf",
+ "retainpdf-py",
  "retainpdf-regex",
 ]
 
@@ -1930,6 +1942,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-py"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-regex"
 version = "0.1.0"
 
@@ -1987,11 +2007,29 @@ dependencies = [
  "retainpdf-data",
  "retainpdf-proc",
  "retainpdf-runner",
+ "retainpdf-worker",
  "serde_json",
  "sha2",
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "retainpdf-stage-base"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-worker"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-normalize",
+ "retainpdf-stage-base",
 ]
 
 [[package]]

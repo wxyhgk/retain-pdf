@@ -7,7 +7,7 @@ description = "阅读页提问的自带 agent：ACP 服务端、读书和记忆�
 # 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
 [dependencies]
 retainpdf-json = { path = "../retainpdf-json" }
-retainpdf-normalize = { path = "../retainpdf-normalize" }
+retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }
 
 [dev-dependencies]

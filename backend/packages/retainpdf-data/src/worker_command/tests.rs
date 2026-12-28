@@ -35,6 +35,7 @@ fn test_config() -> Arc<AppConfig> {
         jobs_db_path: data_root.join("db").join("jobs.db"),
         output_root,
         python_bin: "python".to_string(),
+        worker_command: "retainpdf-worker".to_string(),
         pipeline_command: "retainpdf-pipeline".to_string(),
         bind_host: "127.0.0.1".to_string(),
         port: 41000,
@@ -435,13 +436,7 @@ fn normalize_command_writes_stage_spec_and_uses_spec_flag() {
         Path::new("/tmp/provider-raw"),
     );
 
-    assert_eq!(cmd.first().map(String::as_str), Some("python"));
-    assert_eq!(cmd.get(1).map(String::as_str), Some("-m"));
-    assert_eq!(
-        cmd.get(2).map(String::as_str),
-        Some("retainpdf_pipeline.ocr")
-    );
-    assert_eq!(cmd.get(3).map(String::as_str), Some("normalize-ocr"));
+    assert_eq!(cmd[..2], ["retainpdf-worker", "normalize-ocr"]);
     assert!(contains(&cmd, "--spec"));
     assert!(!contains(&cmd, "--provider"));
     let spec_path = arg_value(&cmd, "--spec").expect("spec path");

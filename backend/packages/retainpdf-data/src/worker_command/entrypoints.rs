@@ -73,15 +73,11 @@ pub(super) fn render_prepare_command(
     cmd.finish()
 }
 
+/// 归一化已经是 Rust 的：`<后端程序> normalize-ocr --spec ...`（`retainpdf-worker`）。
 pub(super) fn normalize_ocr_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    let mut cmd = CommandBuilder::new(
-        config.python_bin,
-        "retainpdf_pipeline.ocr",
-        Some("normalize-ocr"),
-    );
-    cmd.path_arg("--spec", spec_path);
-    cmd.finish()
+    let spec_path = spec_path.to_string_lossy().into_owned();
+    vec![config.worker_command.to_string(), "normalize-ocr".into(), "--spec".into(), spec_path]
 }

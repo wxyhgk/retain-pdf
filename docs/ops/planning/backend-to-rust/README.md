@@ -1,6 +1,7 @@
 # 后端转 Rust
 
 - [20261228-后端全面转成Rust.md](20261228-后端全面转成Rust.md)：用户的决定、现状、替换顺序、自己写的包
+- [20261228-排版实际要搬多少.md](20261228-排版实际要搬多少.md)：4.5 万行里主路线用到的部分、先后、旧 Typst 路线的取舍
 
 ## 进度
 
@@ -8,7 +9,9 @@
 |---|---|
 | `side-by-side-pdf`、`watermark-pdf`、`merge-translated-pdf` | 已换（2026-12-28，`retainpdf-pdf`） |
 | `merge-translated-artifacts` | 已换（2026-12-28，`retainpdf-library` 的 `merge/artifacts.rs`，用 `retainpdf-json`） |
-| `normalize-ocr`、`provider-ocr` | 下一步 |
+| `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`）。Python 那份 `provider-ocr` 还在用，等它换完一起删 |
+| `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份等重排 agent、pi 不再用它的模型请求层和提示词再删 |
+| `provider-ocr` | 下一步 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
 | `render-only`、`layout-docx`、`book`、`provider-case` | 未开始 |
 
@@ -18,4 +21,11 @@
 - 45 组真实任务：合并、盖水印全部一致；对照 34 组一致，11 组只有抗锯齿和断词的差别。对照 53 → 16 秒，盖水印 52 → 3 秒，
   合并 24 → 5 秒，产物都比原来小。
 - 合并 JSON：50 组任务、1.95 GB 产物逐字节一致，122 → 24 秒。
+- 归一化：72 个真实任务整个阶段各跑一遍，60 份逐字节一致，9 份只差坐标的舍入（不到 0.02 点），3 份各有一两个目录小块差几个点；
+  另外 1392 份原始结果只比适配器，全部逐字节一致。722 页的书 75 → 11 秒。
+- 去字（排版第一步，还没接上）：80 份、10705 页，删掉的个数、剩下的文字全部一致；4 页有裁剪边的像素差，是 Python 版把裁剪标记
+  挪错了位置。47 → 14 秒。
+- 公式处理 1178 万次调用、失败归类 20 万次，和 Python 版零差别。
+- 提问 agent：两边接同一个假模型、假后端，828 个场景只有 4 个不同（GBK 报错正文、上下文长度写错时的退出码两类），
+  另有 750 段随机工具对话、250 个真实服务商域名场景、90 个请求体零差别；真模型试过 haiku、qwen。
 - 坏文件：随机破坏 6 万次没有崩溃；RC4、AES-128、AES-256 加密（空密码）都能读。

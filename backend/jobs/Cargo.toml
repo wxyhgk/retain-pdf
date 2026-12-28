@@ -11,6 +11,7 @@ path = "src/main.rs"
 retainpdf-core = { path = "../packages/retainpdf-core" }
 retainpdf-data = { path = "../packages/retainpdf-data" }
 retainpdf-runner = { path = "../packages/retainpdf-runner" }
+retainpdf-worker = { path = "../packages/retainpdf-worker" }
 retainpdf-proc = { path = "../packages/retainpdf-proc" }
 anyhow = "1"
 axum = "0.7"

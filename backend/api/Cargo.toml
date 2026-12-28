@@ -25,6 +25,7 @@ retainpdf-providers = { path = "../packages/retainpdf-providers" }
 retainpdf-data = { path = "../packages/retainpdf-data" }
 retainpdf-config = { path = "../packages/retainpdf-config" }
 retainpdf-runner = { path = "../packages/retainpdf-runner" }
+retainpdf-worker = { path = "../packages/retainpdf-worker" }
 retainpdf-proc = { path = "../packages/retainpdf-proc" }
 axum = { version = "0.7", features = ["multipart", "macros", "ws"] }
 tokio = { version = "1", features = ["full"] }

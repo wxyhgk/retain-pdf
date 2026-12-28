@@ -12,7 +12,7 @@
 //! 回答里的互动块（OpenUI，2026-11-26，[`openui`]）：三类 agent 都拿到说明文件和检查器的位置——自带的两个在进程环境里，
 //! 本机 agent 在补进 `session/new` 的 `retainpdf mcp` 的 `env` 里；方案 docs/ops/planning/reader-ask/20261126-互动块后端实现.md。
 //!
-//! 自带的有两个（2026-11-26）：`retainpdf`（Python `retainpdf_ask_agent`）和 `retainpdf-pi`（pi-acp + pi + 我们的扩展，
+//! 自带的有两个（2026-11-26）：`retainpdf`（`retainpdf-ask-agent`，后端程序的 `ask-agent` 子命令）和 `retainpdf-pi`（pi-acp + pi + 我们的扩展，
 //! 见 [`pi`]，方案 docs/ops/planning/reader-ask/20261126-RetainPDF加pi.md）。两个都用设置里的模型，握手参数一样。
 mod ask_http;
 mod bridge;
@@ -33,7 +33,7 @@ use axum::http::HeaderMap;
 use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
-pub use ask_http::{ask_agent_main, AskHttp};
+pub use ask_http::{ask_agent_main, run_ask_agent_if_requested, AskHttp};
 pub use bridge::{run_bridge, run_bridge_with_asks, AgentProcess, BridgeOut, SessionDefaults, CLOSE_AGENT_ENDED};
 pub use control::{
     attach_control_session, ControlKeep, ControlRegistration, ControlSession, ControlSessions, PermissionAnswer, PermissionAsk,
@@ -44,9 +44,10 @@ pub use install::{AgentInstallView, InstallMethod, InstallState, AGENTS_DIR_NAME
 pub use openui::{default_openui_check_dir, default_openui_dir, NODE_BIN_ENV, OPENUI_CHECK_DIR_ENV, OPENUI_DIR_ENV};
 pub use pi::{remove_pi_sessions, PiSessionsRemoved, PI_AGENT_ID};
 pub use registry::{AgentDistribution, AgentKind, AgentView, BUILTIN_AGENT_ID};
+use registry::BUILTIN_AGENT_COMMAND;
 pub use summarize::{summarize_ask_conversation, AskSummary};
 
-/// 自带 agent 的模型配置、密钥交给子进程的环境变量（Python `retainpdf_ask_agent` 读）。
+/// 自带 agent 的模型配置、密钥交给子进程的环境变量（`retainpdf-ask-agent` 读）。
 pub const ASK_ENV_MODEL: &str = "RETAIN_ASK_MODEL";
 pub const ASK_ENV_BASE_URL: &str = "RETAIN_ASK_BASE_URL";
 pub const ASK_ENV_API_PROTOCOL: &str = "RETAIN_ASK_API_PROTOCOL";
@@ -75,7 +76,8 @@ pub struct AcpConfig {
     pub multi_user: bool,
     pub listens_on_loopback: bool,
     pub data_root: PathBuf,
-    pub python_bin: String,
+    /// 起自带 agent 的程序：后端自己（`RUST_API_WORKER_COMMAND` 可以换）。
+    pub worker_command: String,
     pub agent_keys: HashSet<String>,
     /// 本机主密钥（`RUST_API_KEYS`）：没配 AI 专用密钥时自带 agent 用它读书（见 `reading_key`）。
     pub api_keys: HashSet<String>,
@@ -355,8 +357,8 @@ fn builtin_process(
     env.extend(ask_backend_env(config, book, conversation_id));
     env.extend(openui::openui_env(config));
     Ok(AgentProcess {
-        program: PathBuf::from(&config.python_bin),
-        args: vec!["-m".into(), registry::BUILTIN_AGENT_MODULE.into()],
+        program: PathBuf::from(&config.worker_command),
+        args: vec![BUILTIN_AGENT_COMMAND.into()],
         env,
         env_remove: vec![],
         cwd: Some(cwd.to_path_buf()),

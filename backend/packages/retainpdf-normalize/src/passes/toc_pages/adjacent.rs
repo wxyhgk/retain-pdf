@@ -43,7 +43,7 @@ fn covers(bbox: &[f64], line: &Line) -> Result<bool> {
 pub fn adjacent_toc_lines(
     text: &PageText, region: &Bbox, result: &TocPageSplit, blocks: &[Value], others: &[usize],
 ) -> Result<(Bbox, Vec<usize>)> {
-    let pages: Vec<Bbox> = result.entries.iter().filter_map(|entry| entry.page_box).collect();
+    let pages: Vec<&Vec<f64>> = result.entries.iter().filter_map(|entry| entry.page_box.as_ref()).collect();
     if pages.len() < MIN_ENTRIES {
         return Ok((*region, Vec::new()));
     }
@@ -116,7 +116,7 @@ pub fn adjacent_toc_lines(
 }
 
 /// 读得出靠得住的页码（在右边一列、前面有点线，或者和目录里的页码对齐），还有标题。
-fn is_toc_line(line: &Line, pages: &[Bbox], page_column_from: f64, page_height: f64) -> Result<bool> {
+fn is_toc_line(line: &Line, pages: &[&Vec<f64>], page_column_from: f64, page_height: f64) -> Result<bool> {
     let parsed = parse_line(line, page_column_from, page_height)?;
     let Some(page) = parsed.page else { return Ok(false) };
     let aligned = pages.iter().any(|other| {

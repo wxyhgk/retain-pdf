@@ -1,5 +1,5 @@
 //! OCR 认坏的字（替换字符 `�`）：原文 PDF 的文字层里同一处的字足够像，就换成文字层的。
-use super::pdf::{Pdf, TextLine};
+use super::pdf::{rect, Pdf, TextLine};
 use super::sequence::SequenceMatcher;
 use super::support::{self, child_object, max, min, Bbox};
 use super::unicode::nfkc;
@@ -175,21 +175,20 @@ fn damaged_text(block: &Value) -> Result<Option<String>> {
     }
 }
 
+/// `for … in x.get(key, [])`：没写算空的，写了就得能遍历，`null`、`0`、`false` 也不行。
+fn must_iterate(value: &Value, key: &str) -> Result<()> {
+    value.find(key)?.map_or(Ok(()), |found| py::items(found).map(drop))
+}
+
 /// 返回换了几块。坐标要已经是 PDF 的点；图片页、对不上的地方保留 OCR 的字。
 pub fn recover_corrupted_pdf_text(document: &mut Value, pdf: &dyn Pdf) -> Result<usize> {
     let mut repaired = 0;
-    if document.find("pages")?.is_some_and(Value::is_null) {
-        return Err(Error::type_error("'NoneType' object is not iterable"));
-    }
+    must_iterate(document, "pages")?;
     for (index, page) in support::children_mut(document, "pages")?.iter_mut().enumerate().take(pdf.page_count()) {
-        if page.find("blocks")?.is_some_and(Value::is_null) {
-            return Err(Error::type_error("'NoneType' object is not iterable"));
-        }
+        must_iterate(page, "blocks")?;
         for block in support::children_mut(page, "blocks")? {
             let Some(original) = damaged_text(block)? else { continue };
-            let Some([x0, y0, x1, y1]) = support::bbox(support::item(block, "bbox")?)? else {
-                return Err(Error::value("Rect: bad args"));
-            };
+            let [x0, y0, x1, y1] = rect(std::slice::from_ref(support::item(block, "bbox")?))?;
             let region = [x0 - 1.0, y0 - 1.0, x1 + 1.0, y1 + 1.0];
             let lines: Vec<TextLine> = pdf.text(index, Some(region))?.into_iter().flat_map(|block| block.lines).collect();
             let texts: Vec<String> = lines.iter().map(|line| line.spans.iter().map(|span| span.text()).collect()).collect();

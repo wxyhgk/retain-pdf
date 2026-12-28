@@ -232,16 +232,12 @@ fn relative_uri(uri: &str) -> String {
     path.to_owned()
 }
 
-/// 图片文件在哪。相对路径只认任务目录里面的。
+/// 图片文件在哪。只认任务目录里面的。
 fn asset_source_path(uri: &str, job_root: &Path) -> Result<Option<PathBuf>> {
     let normalized = forward_slashes(uri);
-    if normalized.starts_with('/') {
-        return Ok(Some(normalized.into()));
-    }
-    if normalized.starts_with("images/") {
-        return Ok(Some(job_root.join("md").join(normalized)));
-    }
-    let resolved = resolve(&job_root.join(normalized))?;
+    // 绝对路径 `join` 以后还是它自己；以前不查就拷，服务商的结果能把这台机器上任意一个文件带进任务目录
+    let base = if normalized.starts_with("images/") { job_root.join("md") } else { job_root.to_owned() };
+    let resolved = resolve(&base.join(normalized))?;
     Ok(resolved.starts_with(resolve(job_root)?).then_some(resolved))
 }
 
@@ -256,7 +252,7 @@ fn safe_relative_path(asset_id: &str, uri: &str) -> Option<String> {
 }
 
 /// `Path.resolve()`：解开符号链接和 `..`，不存在的部分照写；链接绕圈报错。
-fn resolve(path: &Path) -> Result<PathBuf> {
+pub(crate) fn resolve(path: &Path) -> Result<PathBuf> {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let mut out = PathBuf::new();
     let mut pending: Vec<std::ffi::OsString> =

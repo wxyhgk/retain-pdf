@@ -28,6 +28,6 @@ mod wire;
 
 pub use backend::Call;
 pub use error::{Error, Result};
-pub use retainpdf_normalize::py;
+pub use retainpdf_py as py;
 pub use run::{run, run_summarize, Env};
 pub use wire::{thinking_menu, Protocol, ThinkingMenu};

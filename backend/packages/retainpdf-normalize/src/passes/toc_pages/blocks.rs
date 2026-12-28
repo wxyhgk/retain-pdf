@@ -23,12 +23,13 @@ pub fn small_piece(role: &str, text: &str, bbox: Value) -> Value {
 
 /// 照原目录块复制一份，换上自己的框、文字和类别。
 fn small_block(
-    parent: &Value, block_id: &str, role: &str, bbox: &Bbox, line_boxes: &[Bbox], text: &str,
+    parent: &Value, block_id: &str, role: &str, bbox: &[f64], line_boxes: &[impl AsRef<[f64]>], text: &str,
 ) -> Result<(Value, Object)> {
-    let bbox = support::value(bbox);
-    let line = |(index, line): (usize, &Bbox)| {
-        let spans = array![small_piece(role, if index == 0 { text } else { "" }, support::value(line))];
-        object! { "bbox" => support::value(line), "bbox_precision" => "provider_layout", "spans" => spans }
+    let bbox = numbers(bbox);
+    let line = |(index, line): (usize, &_)| {
+        let line = numbers(AsRef::as_ref(line));
+        let spans = array![small_piece(role, if index == 0 { text } else { "" }, line.clone())];
+        object! { "bbox" => line, "bbox_precision" => "provider_layout", "spans" => spans }
     };
     let mut block = parent.clone();
     let fields = block.object_mut()?;
@@ -50,8 +51,12 @@ fn small_block(
     Ok((block, metadata))
 }
 
-fn optional(bbox: Option<Bbox>) -> Value {
-    bbox.map(|bbox| support::value(&bbox)).into()
+fn numbers(values: &[f64]) -> Value {
+    values.iter().copied().collect()
+}
+
+fn rounded(values: &[f64]) -> Vec<f64> {
+    values.iter().map(|value| py::round(*value, 2)).collect()
 }
 
 /// 一条目录：框从标题（有章号时从章号）起，一直到页码列前面。章号放进文字里一起重画：
@@ -74,12 +79,12 @@ pub fn entry_block(parent: &Value, entry: &TocEntry, block_id: &str, right_edge:
     metadata.insert("toc_entry_level", entry.level);
     metadata.insert("toc_entry_source_font_size", py::round(entry.font_size, 2));
     metadata.insert("toc_entry_line_count", entry.line_count);
-    metadata.insert("toc_entry_page_bbox", optional(entry.page_box.map(|bbox| support::rounded(&bbox, 2))));
+    metadata.insert("toc_entry_page_bbox", page_box(entry).map(|bbox| numbers(&rounded(bbox))));
     metadata.insert("toc_entry_title", entry.title_only.as_str());
     metadata.insert("toc_entry_title_lines", entry.title_lines.iter().map(|line| line.to_value()).collect::<Value>());
-    metadata.insert("toc_entry_number_bbox", optional(entry.number_box));
+    metadata.insert("toc_entry_number_bbox", entry.number_box.as_deref().map(numbers));
     metadata.insert("toc_entry_label", entry.label.as_str());
-    metadata.insert("toc_entry_label_bbox", optional(entry.label_box));
+    metadata.insert("toc_entry_label_bbox", entry.label_box.as_ref().map(support::value));
     metadata.insert("toc_split_parent_block_id", parent.text("block_id")?.as_ref());
     let region = support::floats(parent.child("bbox")?)?;
     let region: Vec<Value> = region.into_iter().map(|value| py::round(value, 2).into()).collect();
@@ -91,11 +96,16 @@ pub fn entry_block(parent: &Value, entry: &TocEntry, block_id: &str, right_edge:
     Ok(block)
 }
 
+/// 空的框当没有。
+fn page_box(entry: &TocEntry) -> Option<&[f64]> {
+    entry.page_box.as_deref().filter(|bbox| !bbox.is_empty())
+}
+
 /// 条目的页码小块：框是页码在原图上的位置，定译就是页码本身。
 pub fn page_label_block(parent: &Value, entry: &TocEntry, block_id: &str) -> Result<Option<Value>> {
-    let Some(bbox) = entry.page_box.filter(|_| !entry.page_label.is_empty()) else { return Ok(None) };
-    let (bbox, label) = (support::rounded(&bbox, 2), entry.page_label.as_str());
-    let (mut block, mut metadata) = small_block(parent, block_id, PAGE_LABEL_STRUCTURE_ROLE, &bbox, &[bbox], label)?;
+    let Some(bbox) = page_box(entry).filter(|_| !entry.page_label.is_empty()) else { return Ok(None) };
+    let (bbox, label) = (rounded(bbox), entry.page_label.as_str());
+    let (mut block, mut metadata) = small_block(parent, block_id, PAGE_LABEL_STRUCTURE_ROLE, &bbox, &[&bbox], label)?;
     metadata.retain(|key, _| !key.starts_with("toc_entry_"));
     let font_size = entry.page_font_size.filter(|size| *size != 0.0).unwrap_or(entry.font_size);
     metadata.insert("toc_page_label", label);

@@ -197,3 +197,10 @@ fn damaged_input_never_panics() {
         }
     }
 }
+
+/// `raw_decode`：读完一个值就停，返回停在哪个字节。
+#[test]
+fn prefix_stops_after_the_first_value() {
+    assert_eq!(parse_prefix("{\"码\": 1} tail").unwrap(), (object! { "码" => 1 }, 10));
+    assert!(parse_prefix("{\"a\": ").is_err());
+}
