@@ -42,7 +42,7 @@ fn with_disk_floor(mut state: crate::AppState, min_free: u64) -> crate::AppState
         state.db.clone(),
         crate::services::ingest::UploadServiceConfig {
             uploads_dir: config.uploads_dir.clone(),
-            python_bin: config.python_bin.clone(),
+            worker_command: config.worker_command.clone(),
             upload_max_bytes: config.upload_max_bytes,
             upload_max_pages: config.upload_max_pages,
             min_free_disk_bytes: min_free,

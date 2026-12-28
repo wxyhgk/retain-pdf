@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::capacity::{busy, UploadCapacity};
 use super::incoming::{remove_stale_incoming, IncomingFile, IncomingUpload};
-use super::pdf::{load_pdf_page_count, repair_pdf_with_pymupdf};
+use super::pdf::{load_pdf_page_count, repair_pdf};
 use super::staging::{prepare_upload, publish_upload, sanitize_upload_filename, UploadContent};
 use super::UploadError;
 use retainpdf_data::db::Db;
@@ -19,7 +19,7 @@ pub struct UploadedPdfInput {
 
 pub struct UploadServiceConfig {
     pub uploads_dir: PathBuf,
-    pub python_bin: String,
+    pub worker_command: String,
     pub upload_max_bytes: u64,
     pub upload_max_pages: u32,
     /// 上传目录所在磁盘至少留多少空间（字节）；0 是不查。
@@ -132,7 +132,7 @@ impl UploadService {
         owner: retainpdf_accounts::Principal,
     ) -> Result<UploadRecord, UploadError> {
         let uploads_dir = &self.inner.config.uploads_dir;
-        let python_bin = &self.inner.config.python_bin;
+        let worker_command = &self.inner.config.worker_command;
         let upload_max_bytes = self.inner.config.upload_max_bytes;
         let upload_max_pages = self.inner.config.upload_max_pages;
         let safe_filename = validate_upload_filename(&filename)?;
@@ -158,7 +158,7 @@ impl UploadService {
         let permit = capacity.acquire(&capacity.parse).await?;
         let db = self.inner.db.clone();
         let uploads_dir = uploads_dir.to_path_buf();
-        let python_bin = python_bin.to_string();
+        let worker_command = worker_command.to_string();
         // The admitted worker owns the permit and directory even if the HTTP
         // caller disconnects. Never release capacity while a parser is still alive.
         tokio::spawn(async move {
@@ -182,7 +182,7 @@ impl UploadService {
                 tokio::task::spawn_blocking(move || {
                     let _repair = repair;
                     let mut prepared = prepared;
-                    repair_pdf_with_pymupdf(&prepared.path, &python_bin).map_err(|error| match error {
+                    repair_pdf(&prepared.path, &worker_command).map_err(|error| match error {
                         UploadError::BadRequest(_) if prepared.no_pages => UploadError::no_usable_pages(),
                         other => other,
                     })?;

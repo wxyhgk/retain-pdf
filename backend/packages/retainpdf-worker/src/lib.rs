@@ -4,6 +4,7 @@
 //! 标准输出每行 `label: value`，由 `retainpdf-runner` 的 `stdout_parser` 读。
 #![forbid(unsafe_code)]
 
+mod files;
 mod render;
 mod translate;
 
@@ -14,35 +15,46 @@ use retainpdf_ocr::SystemClock;
 use retainpdf_ocr_model::SmallOcr;
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::failure::{report_failure, Worker};
+use std::ffi::OsString;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
-/// 命令行是 worker 子命令（`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
-/// `translate-only`、`render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
+type Command = fn(&[OsString]) -> Option<ExitCode>;
+
+/// 命令行是 worker 子命令就跑它，返回退出码；不是就返回 `None`，照常当服务起。
+///
+/// 阶段：`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`，`translate-only`、`render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
+/// 按需生成文件的几个见 `files.rs`。
 pub fn run_if_requested() -> Option<ExitCode> {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let stage: fn(&Path, Option<&Path>) -> bool = match args.first()?.to_str()? {
-        "normalize-ocr" => |spec, _| normalize_ocr(spec),
-        "provider-ocr" => |spec, _| provider_ocr(spec),
-        "translate-only" => |spec, python| translate::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok(),
-        "prewarm-domain" => |spec, _| translate::prewarm(spec),
-        "render-only" => |spec, python| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok(),
+    run(std::env::args_os().skip(1).collect())
+}
+
+/// 同上，参数由调用方给（不含程序名）。
+pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
+    let command: Command = match args.first()?.to_str()? {
+        "normalize-ocr" => |args| stage(args, |spec, _| normalize_ocr(spec)),
+        "provider-ocr" => |args| stage(args, |spec, _| provider_ocr(spec)),
+        "translate-only" => |args| stage(args, |spec, python| translate::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
+        "prewarm-domain" => |args| stage(args, |spec, _| translate::prewarm(spec)),
+        "render-only" => |args| stage(args, |spec, python| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
+        "layout-docx" => files::layout_docx,
+        "page-image" => files::page_image,
+        "repair-pdf" => files::repair_pdf,
         _ => return None,
     };
-    let (spec, python) = match &args[1..] {
-        [flag, spec] if flag == "--spec" => (spec, None),
-        [flag, spec, other, python] if flag == "--spec" && other == "--python" => (spec, Some(PathBuf::from(python))),
-        _ => return Some(usage()),
-    };
+    let name = args[0].to_string_lossy().into_owned();
     // 嵌套很深的坏文件要的栈比主线程多
-    let spec = Path::new(spec).to_owned();
-    let done = std::thread::Builder::new().stack_size(64 << 20).spawn(move || stage(&spec, python.as_deref())).map(|thread| thread.join());
+    let done = std::thread::Builder::new().stack_size(64 << 20).spawn(move || command(&args[1..])).map(|thread| thread.join());
     Some(match done {
-        Ok(Ok(true)) => ExitCode::SUCCESS,
-        // 出错、崩溃的原因已经打印了；崩溃没有归类的那一行，后端按退出码和标准错误归类
-        Ok(_) => ExitCode::FAILURE,
+        Ok(Ok(Some(code))) => code,
+        Ok(Ok(None)) => {
+            eprintln!("{name}: wrong arguments");
+            ExitCode::from(2)
+        }
+        // 崩溃的原因已经打印了，没有归类的那一行；后端按退出码和标准错误归类
+        Ok(Err(_)) => ExitCode::FAILURE,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::FAILURE
@@ -50,9 +62,14 @@ pub fn run_if_requested() -> Option<ExitCode> {
     })
 }
 
-fn usage() -> ExitCode {
-    eprintln!("usage: <program> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <file> [--python <program>]");
-    ExitCode::from(2)
+/// 阶段的参数都在 spec 文件里。出错的原因由阶段自己打印，返回假。
+fn stage(args: &[OsString], run: fn(&Path, Option<&Path>) -> bool) -> Option<ExitCode> {
+    let (spec, python) = match args {
+        [flag, spec] if flag == "--spec" => (spec, None),
+        [flag, spec, other, python] if flag == "--spec" && other == "--python" => (spec, Some(Path::new(python))),
+        _ => return None,
+    };
+    Some(if run(Path::new(spec), python) { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
 fn say(line: &str) {

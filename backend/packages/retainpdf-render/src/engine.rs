@@ -88,11 +88,7 @@ impl Engine {
         if !missing.is_empty() {
             return Err(Failure::new("engine_dependencies_missing", format!("排版引擎缺运行时依赖 {}：在 {} 下运行 npm ci --omit=dev", missing.join(", "), dir.display())));
         }
-        let (node, is_electron) = match env("RETAINPDF_NODE_BIN") {
-            Some(node) if Path::new(&node).is_file() => (node.into(), true),
-            Some(node) => return Err(Failure::new("node_not_found", format!("RETAINPDF_NODE_BIN 指向的文件不存在：{node}"))),
-            None => (node_in_path().ok_or_else(|| Failure::new("node_not_found", "找不到 node（排版引擎要 22.8 以上）；打包环境用 RETAINPDF_NODE_BIN 指定"))?, false),
-        };
+        let (node, is_electron) = find_node()?;
         let mut engine = Self { version: version(&dir), dir, node, is_electron, node_version: String::new(), fonts: font_dirs() };
         engine.node_version = engine.ask_node_version()?;
         Ok(engine)
@@ -214,10 +210,24 @@ fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
 /// 思源宋体常规体。
 pub const REGULAR_FONT: &str = "SourceHanSerifSC-Regular.otf";
 
+/// 它的字体文件；不起引擎也能找。
+pub fn regular_font() -> Option<PathBuf> {
+    font_dirs().iter().find_map(|dir| find_file(dir, REGULAR_FONT))
+}
+
 const FIT: &str = "rpr-fit.js";
 
 fn script(dir: &Path, name: &str) -> PathBuf {
     dir.join("engine/bin").join(name)
+}
+
+/// Node 在哪，是不是桌面端拿 Electron 顶的（那样要带 `ELECTRON_RUN_AS_NODE`）。
+pub fn find_node() -> Result<(PathBuf, bool), Failure> {
+    match env("RETAINPDF_NODE_BIN") {
+        Some(node) if Path::new(&node).is_file() => Ok((node.into(), true)),
+        Some(node) => Err(Failure::new("node_not_found", format!("RETAINPDF_NODE_BIN 指向的文件不存在：{node}"))),
+        None => node_in_path().map(|node| (node, false)).ok_or_else(|| Failure::new("node_not_found", "找不到 node（要 22.8 以上）；打包环境用 RETAINPDF_NODE_BIN 指定")),
+    }
 }
 
 fn node_in_path() -> Option<PathBuf> {
