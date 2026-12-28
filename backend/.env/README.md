@@ -1,8 +1,8 @@
 # 本地密钥
 
-这个目录只放本机开发时使用的密钥文件。
+这个目录只放本机开发时使用的密钥文件（后端源码运行时的默认位置）。
 
-当前约定：
+当前约定（`RETAIN_PDF_ENV_DIR` 可以指到别处；以前放在 `backend/pipeline/.env/` 的照旧认）：
 
 - `mineru.env`
   文件中写入 `RETAIN_MINERU_API_TOKEN=...`（旧名 `MINERU_API_TOKEN` 照旧认）
