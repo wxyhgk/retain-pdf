@@ -708,7 +708,7 @@ impl Frame {
 }
 
 #[inline]
-fn to_rgb(y: u8, cb: u8, cr: u8) -> [u8; 3] {
+pub(crate) fn to_rgb(y: u8, cb: u8, cr: u8) -> [u8; 3] {
     let (y, cb, cr) = (i32::from(y), i32::from(cb) - 128, i32::from(cr) - 128);
     let half = 1 << 15;
     [

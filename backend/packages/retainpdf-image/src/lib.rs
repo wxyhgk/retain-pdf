@@ -6,6 +6,7 @@
 pub mod fax;
 pub mod jbig2;
 pub mod jpeg;
+pub mod jpx;
 mod mq;
 pub mod png;
 

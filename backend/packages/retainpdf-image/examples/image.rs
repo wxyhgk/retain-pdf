@@ -22,6 +22,10 @@ fn run(command: &str, data: &[u8]) -> Result<(String, Vec<u8>)> {
             let jpeg = jpeg::decode(data, None)?.to_cmyk();
             (format!("{:?} {} {}", jpeg.color, jpeg.adobe, jpeg.complete), raw(&jpeg.image))
         }
+        "jpx" => {
+            let jpx = jpx::decode(data)?;
+            (format!("{:?} {}", jpx.color, jpx.complete), raw(&jpx.image))
+        }
         _ => match command.split_once(':') {
             Some(("jbig2", globals)) => {
                 let globals = if globals.is_empty() { Vec::new() } else { fs::read(globals).unwrap() };
