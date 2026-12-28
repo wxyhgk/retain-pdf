@@ -1632,6 +1632,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-ask-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-normalize",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-cli"
 version = "0.1.0"
 dependencies = [
@@ -1902,6 +1911,7 @@ dependencies = [
  "once_cell",
  "reqwest",
  "retainpdf-api-base",
+ "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
  "retainpdf-proc",

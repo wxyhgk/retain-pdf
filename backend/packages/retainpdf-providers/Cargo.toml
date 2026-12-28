@@ -6,6 +6,7 @@ description = "服务商：凭据库、模型调用、服务商连通性和额�
 
 [dependencies]
 retainpdf-api-base = { path = "../retainpdf-api-base" }
+retainpdf-ask-agent = { path = "../retainpdf-ask-agent" }
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
 retainpdf-proc = { path = "../retainpdf-proc" }

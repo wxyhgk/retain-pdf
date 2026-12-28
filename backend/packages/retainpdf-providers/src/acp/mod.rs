@@ -14,6 +14,7 @@
 //!
 //! 自带的有两个（2026-11-26）：`retainpdf`（Python `retainpdf_ask_agent`）和 `retainpdf-pi`（pi-acp + pi + 我们的扩展，
 //! 见 [`pi`]，方案 docs/ops/planning/reader-ask/20261126-RetainPDF加pi.md）。两个都用设置里的模型，握手参数一样。
+mod ask_http;
 mod bridge;
 mod control;
 mod gate;
@@ -32,6 +33,7 @@ use axum::http::HeaderMap;
 use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
+pub use ask_http::AskHttp;
 pub use bridge::{run_bridge, run_bridge_with_asks, AgentProcess, BridgeOut, SessionDefaults, CLOSE_AGENT_ENDED};
 pub use control::{
     attach_control_session, ControlKeep, ControlRegistration, ControlSession, ControlSessions, PermissionAnswer, PermissionAsk,

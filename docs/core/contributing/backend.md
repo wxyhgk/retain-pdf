@@ -29,6 +29,7 @@
 | `backend/packages/retainpdf-image` | `retainpdf-image` | `retainpdf_image` | |
 | `backend/packages/retainpdf-font` | `retainpdf-font` | `retainpdf_font` | |
 | `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
+| `backend/packages/retainpdf-ask-agent` | `retainpdf-ask-agent` | `retainpdf_ask_agent` | |
 | `backend/jobs` | `retainpdf-runnerd` | | `retain-jobsd` |
 | `backend/cli` | `retainpdf-cli` | | `retainpdf` |
 | `backend/relay` | `retainpdf-relay` | `retainpdf_relay` | `retainpdf-relay` |
