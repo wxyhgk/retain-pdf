@@ -64,7 +64,7 @@
 - `retainpdf-pipeline translate-from-ocr --spec <job_root>/specs/book.spec.json`
   provider/normalize 后继续翻译和渲染的入口之一（顶层垫片已删除，只有包内入口和 console 子命令）。
 - `retainpdf-pipeline diagnose-failure ...`
-  失败诊断入口（Rust 在任务失败后也会调）。
+  失败诊断入口；后端 2026-12-28 起用自己的同名子命令，不调这个。
 - `backend/pipeline/devtools/tests/document_schema/regression_check.py`
   长期回归工具，不是主流程入口。
 

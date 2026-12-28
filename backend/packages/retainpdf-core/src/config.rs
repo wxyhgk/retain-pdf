@@ -167,7 +167,7 @@ pub struct JobSnapshotRuntimeConfig<'a> {
 
 #[derive(Clone, Copy, Debug)]
 pub struct FailureAiDiagnosisRuntimeConfig<'a> {
-    pub pipeline_command: &'a str,
+    pub worker_command: &'a str,
     pub project_root: &'a Path,
     pub data_root: &'a Path,
     pub output_root: &'a Path,
@@ -221,7 +221,7 @@ impl AppConfig {
 
     pub fn failure_ai_diagnosis_runtime(&self) -> FailureAiDiagnosisRuntimeConfig<'_> {
         FailureAiDiagnosisRuntimeConfig {
-            pipeline_command: &self.pipeline_command,
+            worker_command: &self.worker_command,
             project_root: &self.project_root,
             data_root: &self.data_root,
             output_root: &self.output_root,

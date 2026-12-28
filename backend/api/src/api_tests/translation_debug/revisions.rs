@@ -1,7 +1,6 @@
 //! 单块译文修订写回:PATCH translation/items/:item_id 与 GET .../revisions。
 //!
-//! 写回走真实的 `retainpdf-pipeline translation-revise`(校验必须是翻译时同一套
-//! Python 代码,mock 掉就什么也没测)。渲染不真跑:只断言重渲染任务被原地提交,
+//! 写回走真实的 `translation-revise` 子命令(mock 掉就什么也没测)。渲染不真跑:只断言重渲染任务被原地提交,
 //! 再用渲染侧的读取函数(按 checkpoint page_hash 校验)确认写回后的产物读得出来。
 
 use std::fs;
@@ -29,46 +28,7 @@ pub(super) fn pipeline_source_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../pipeline")
 }
 
-/// 修订写回的代码在翻译包里(`retainpdf_translation`),同样要钉到这棵源码树,
-/// 否则 worktree 里测的是主检出的旧代码。底座包(`retainpdf_base`,原子写在那里)也一样。
-pub(super) fn python_path() -> String {
-    let backend = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    format!(
-        "{}:{}:{}",
-        pipeline_source_root().display(),
-        backend.join("translation").display(),
-        backend.join("base").display()
-    )
-}
-
-/// 指向本 crate 同一棵源码树的 `retainpdf-pipeline`。共享 venv 是 editable 安装,
-/// 在 worktree 里会解析到主检出的代码;用 PYTHONPATH 钉住,测的才是这次改动。
-fn pipeline_wrapper(root: &Path) -> String {
-    let wrapper = root.join("retainpdf-pipeline-under-test");
-    fs::write(
-        &wrapper,
-        format!(
-            "#!/bin/sh\nPYTHONPATH='{}' exec '{}' -m retainpdf_pipeline.entrypoints.console \"$@\"\n",
-            python_path(),
-            project_venv_bin("python").display(),
-        ),
-    )
-    .expect("write pipeline wrapper");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).expect("chmod wrapper");
-    }
-    wrapper.to_string_lossy().into_owned()
-}
-
-pub(super) fn state_with_pipeline(name: &str) -> crate::AppState {
-    let base = test_state(name);
-    let command = pipeline_wrapper(&base.config.data_root);
-    state_with_pipeline_command(base, command)
-}
-
-/// 用指定的 `pipeline_command` 重建状态(测试要换成会拖慢、会卡住的假子命令)。
+/// 用指定的 `pipeline_command` 重建状态(测试要换成假子命令)。
 pub(super) fn state_with_pipeline_command(base: crate::AppState, command: String) -> crate::AppState {
     let config = AppConfig {
         pipeline_command: command,
@@ -289,7 +249,7 @@ pub(super) fn render_loader_text(translated: &Path, item_id: &str) -> String {
 
 #[tokio::test]
 async fn revision_writes_back_and_keeps_page_hash_and_checkpoint_consistent() {
-    let state = state_with_pipeline("translation-revision-commit");
+    let state = test_state("translation-revision-commit");
     let translated = seed_committed_job(&state, "job-revision-commit", JobStatusKind::Succeeded);
 
     let (status, payload) = patch_item(
@@ -340,7 +300,7 @@ async fn revision_writes_back_and_keeps_page_hash_and_checkpoint_consistent() {
 
 #[tokio::test]
 async fn revision_rejected_by_validation_is_400_and_writes_nothing() {
-    let state = state_with_pipeline("translation-revision-rejected");
+    let state = test_state("translation-revision-rejected");
     let translated = seed_committed_job(&state, "job-revision-rejected", JobStatusKind::Succeeded);
     let before = fs::read(translated.join("page-001-deepseek.json")).expect("page");
 
@@ -367,7 +327,7 @@ async fn revision_rejected_by_validation_is_400_and_writes_nothing() {
 
 #[tokio::test]
 async fn revision_is_refused_with_409_while_the_job_runs() {
-    let state = state_with_pipeline("translation-revision-409");
+    let state = test_state("translation-revision-409");
     let translated = seed_committed_job(&state, "job-revision-409", JobStatusKind::Running);
 
     let (status, payload) = patch_item(
@@ -386,7 +346,7 @@ async fn revision_is_refused_with_409_while_the_job_runs() {
 
 #[tokio::test]
 async fn stale_expected_generation_is_409_with_current_generation() {
-    let state = state_with_pipeline("translation-revision-stale");
+    let state = test_state("translation-revision-stale");
     seed_committed_job(&state, "job-revision-stale", JobStatusKind::Succeeded);
 
     let (status, payload) = patch_item(
@@ -405,7 +365,7 @@ async fn stale_expected_generation_is_409_with_current_generation() {
 /// 带读到的旧译文写回（agent 用）：对得上照常写；期间被改过就 409 `text_mismatch`，带当前译文，不写。2026-11-25 起。
 #[tokio::test]
 async fn stale_expected_text_is_409_with_current_text() {
-    let state = state_with_pipeline("translation-revision-expected-text");
+    let state = test_state("translation-revision-expected-text");
     let translated = seed_committed_job(&state, "job-revision-expected-text", JobStatusKind::Succeeded);
 
     let (status, payload) = patch_item(
@@ -434,7 +394,7 @@ async fn stale_expected_text_is_409_with_current_text() {
 
 #[tokio::test]
 async fn revision_request_shape_is_strict() {
-    let state = state_with_pipeline("translation-revision-400");
+    let state = test_state("translation-revision-400");
     seed_committed_job(&state, "job-revision-400", JobStatusKind::Succeeded);
 
     for body in [
@@ -478,7 +438,7 @@ async fn revision_request_shape_is_strict() {
 
 #[tokio::test]
 async fn revision_history_lists_only_this_items_revisions_in_order() {
-    let state = state_with_pipeline("translation-revision-history");
+    let state = test_state("translation-revision-history");
     seed_committed_job(&state, "job-revision-history", JobStatusKind::Succeeded);
 
     let (status, payload) = get_revisions(&state, "job-revision-history", ITEM_ID).await;
@@ -520,7 +480,7 @@ async fn revision_history_lists_only_this_items_revisions_in_order() {
 
 #[tokio::test]
 async fn rerender_reuses_in_place_render_retry_and_render_reads_the_revision() {
-    let state = state_with_pipeline("translation-revision-rerender");
+    let state = test_state("translation-revision-rerender");
     let translated = seed_committed_job(&state, "job-revision-rerender", JobStatusKind::Succeeded);
     let prewarm = state
         .config
@@ -569,7 +529,7 @@ async fn get_list(state: &crate::AppState, job_id: &str, query: &str) -> Value {
 /// 列表不能停在翻译结束时写的索引上:PATCH 之后 `translated_preview` 和 `?q=` 都要是新译文。
 #[tokio::test]
 async fn translation_list_reflects_a_revision_even_when_a_stale_index_file_exists() {
-    let state = state_with_pipeline("translation-revision-list");
+    let state = test_state("translation-revision-list");
     let job_id = "job-revision-list";
     seed_committed_job(&state, job_id, JobStatusKind::Succeeded);
     // 翻译阶段结束时写的索引:修订不会更新它。
@@ -633,7 +593,7 @@ async fn get_item(state: &crate::AppState, job_id: &str, item_id: &str) -> (Stat
 /// 返回的 item_id 是条目里实际存的写法，修订日志也记这个写法。
 #[tokio::test]
 async fn reader_block_ids_reach_the_stored_translation_item() {
-    let state = state_with_pipeline("translation-revision-reader-id");
+    let state = test_state("translation-revision-reader-id");
     let translated = seed_committed_job(&state, "job-revision-reader-id", JobStatusKind::Succeeded);
 
     for alias in ["p001-b0001", "p001-b1", ITEM_ID] {
