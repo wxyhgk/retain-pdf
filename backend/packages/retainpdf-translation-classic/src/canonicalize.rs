@@ -33,8 +33,8 @@ pub fn canonicalize(item: &Value, payload: &Value) -> Result<Value> {
     if let Some(repaired) = drop_repeated(source, &text)? {
         text = repaired;
     }
-    // 给命令名加的反引号，排出来就是两个多余的符号
-    if text.contains('`') && !source.contains('`') {
+    // 给命令名加的反引号，排出来就是两个多余的符号；代码块的留着，后面要靠它认出没剥开的外壳
+    if text.contains('`') && !text.contains("```") && !source.contains('`') {
         text = text.replace('`', "");
     }
     // 去重以后可能就空了，后面几步对空串都没有动作
@@ -194,4 +194,21 @@ fn reject(item: &Value, translated: &str, issues: Vec<Issue>) -> error::Result<(
         return Err(Rejection::new(&*issue.item_id, reason).with_texts(unit_source_text(item)?, translated).into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stray_backticks_go_but_code_fences_stay() {
+        let item = retainpdf_json::object! { "item_id" => "a", "source_text" => "Run git status first." };
+        let text = |translated: &str| {
+            let payload = retainpdf_json::object! { "decision" => "translate", "translated_text" => translated };
+            canonicalize(&item, &payload).unwrap().text("translated_text").unwrap().to_string()
+        };
+        assert_eq!(text("先运行 `git status`。"), "先运行 git status。");
+        let fenced = "```json\n{\"answer\": \"先运行\"}\n```";
+        assert_eq!(text(fenced), fenced);
+    }
 }

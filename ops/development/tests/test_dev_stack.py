@@ -24,7 +24,6 @@ def make_paths(tmp_path: Path) -> object:
     paths = dev_stack.RepoPaths.from_script(script)
     for path in (
         paths.venv_python,
-        paths.pipeline_command,
         paths.rust_api,
         paths.jobsd,
     ):
@@ -36,7 +35,7 @@ def make_paths(tmp_path: Path) -> object:
 
 
 def test_make_paths_never_escapes_tmp_path(tmp_path: Path) -> None:
-    """夹具往 venv_python / pipeline_command 写 "stub"，所以它们**必须**在 tmp_path 里。
+    """夹具往 venv_python 写 "stub"，所以它们**必须**在 tmp_path 里。
 
     真发生过：`RepoPaths.from_script` 一度在不传 environ 时读 `os.environ`，于是
     shell 里 export 过 UV_PROJECT_ENVIRONMENT 的人跑这个文件，stub 被写进真的 venv。
@@ -59,7 +58,6 @@ def test_make_paths_never_escapes_tmp_path(tmp_path: Path) -> None:
 
     written = (
         paths.venv_python,
-        paths.pipeline_command,
         paths.rust_api,
         paths.jobsd,
     )
@@ -137,7 +135,6 @@ def test_runtime_env_uses_absolute_commands_and_rust_supervision(tmp_path: Path)
     # RetainPDF 自己的 AI 服务 2026-11-03 删了：开发栈不再起它
     assert not any(key.startswith(("RUST_API_AI_", "RETAIN_AI_")) for key in env)
     assert env["PYTHON_BIN"] == str(paths.venv_python)
-    assert env["RUST_API_PIPELINE_COMMAND"] == str(paths.pipeline_command)
     assert "RUST_API_PYTHON_ENTRYPOINT_MODE" not in env
     assert env["RUST_API_PROJECT_ROOT"] == str(paths.product)
     assert env["RUST_API_SCRIPTS_DIR"] == str(paths.pipeline)

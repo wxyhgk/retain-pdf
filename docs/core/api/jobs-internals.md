@@ -104,8 +104,8 @@
 
 ### 重翻
 
-跑 `retainpdf-pipeline translation-replay`（2026-12-27 以前是 `devtools/` 里的脚本，安装包不带 `devtools/`，安装版一点就报错）：按当前策略重算这条，还该翻译就 `translate_batch([item])`，从不写回任务目录。跨块的段落用存下来的整段原文翻，不用单页重拼的（跨页时会少半段）。
-进程 `kill_on_drop`，300 秒超时。`candidate` 的判定规则和脚本自己的 `--commit`（`_commit_replay_result`）一致；跨块的段落多一个 `unit`，切法和 `scope="unit"` 写回时是同一个函数（`split_unit_translation`）。
+后端程序带 `translation-replay` 子命令起自己（2026-12-29 起是 Rust，`retainpdf-translate` 的 `replay.rs`）：按当前策略重算这条，还该翻译就用普通翻译引擎翻这一块（任务本来用 agent 翻的也一样），从不写回任务目录。请求的日志也在标准输出，结果是最后一行。跨块的段落用存下来的整段原文翻，不用单页重拼的（跨页时会少半段）。
+进程 `kill_on_drop`，300 秒超时。`candidate` 的判定规则和 `devtools/replay_translation_item.py --commit` 一致；跨块的段落多一个 `unit`，切法和 `scope="unit"` 写回时是同一个函数（`split_unit_translation`）。
 
 ### 改写（`PATCH`）的提交协议
 

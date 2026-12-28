@@ -54,51 +54,6 @@ fn warn_ignored_python_entrypoint_mode_env() {
     }
 }
 
-pub fn pipeline_command_is_available(command: &str) -> bool {
-    let command = command.trim();
-    if command.is_empty() {
-        return false;
-    }
-    let command_path = Path::new(command);
-    if command_path.components().count() > 1 {
-        return is_executable_file(command_path);
-    }
-    std::env::var_os("PATH")
-        .map(|path| {
-            std::env::split_paths(&path).any(|directory| {
-                let candidate = directory.join(command);
-                if is_executable_file(&candidate) {
-                    return true;
-                }
-                #[cfg(windows)]
-                {
-                    return ["exe", "cmd", "bat"].iter().any(|extension| {
-                        is_executable_file(&directory.join(format!("{command}.{extension}")))
-                    });
-                }
-                #[cfg(not(windows))]
-                false
-            })
-        })
-        .unwrap_or(false)
-}
-
-fn is_executable_file(path: &Path) -> bool {
-    let Ok(metadata) = path.metadata() else {
-        return false;
-    };
-    if !metadata.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    true
-}
-
 #[derive(Clone, Debug)]
 pub struct AppConfig {
     pub project_root: PathBuf,
@@ -113,7 +68,6 @@ pub struct AppConfig {
     pub python_bin: String,
     /// 跑阶段 worker 的程序：默认是正在跑的这个（`RUST_API_WORKER_COMMAND` 可以换）。
     pub worker_command: String,
-    pub pipeline_command: String,
     pub bind_host: String,
     pub port: u16,
     pub simple_port: u16,
@@ -302,8 +256,6 @@ impl AppConfig {
             eprintln!("{warning}");
         }
         let jobs_service = JobsServiceConfig::from_env();
-        let pipeline_command = env_vars::env_optional_string("RUST_API_PIPELINE_COMMAND")
-            .unwrap_or_else(|| "retainpdf-pipeline".to_string());
         let worker_command = match env_vars::env_optional_string("RUST_API_WORKER_COMMAND") {
             Some(command) => command,
             None => std::env::current_exe().context("locate the running program")?.to_string_lossy().into_owned(),
@@ -320,7 +272,6 @@ impl AppConfig {
             output_root: paths.output_root,
             python_bin: server.python_bin,
             worker_command,
-            pipeline_command,
             bind_host: server.bind_host,
             port: server.port,
             shutdown_grace_secs: server.shutdown_grace_secs,

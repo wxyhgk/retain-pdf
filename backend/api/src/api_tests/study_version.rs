@@ -7,10 +7,10 @@ use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
 use super::job_view_contract::{assert_contract_view, assert_exact_object_keys, contract};
-use super::jobs_common::read_json;
+use super::jobs_common::{read_json, test_state};
 use super::jobs_retry::common::hold_job_drivers;
 use super::library_documents_contract::assert_request_fields_match;
-use super::merged_reading::{seed_document, seed_range_job, state_with_real_pipeline};
+use super::merged_reading::{seed_document, seed_range_job};
 use crate::app::build_app;
 use crate::models::api::PatchStudySettingsInput;
 use crate::models::domain::JobStatusKind;
@@ -66,7 +66,7 @@ fn finish(state: &crate::AppState, job_id: &str) {
 
 #[tokio::test]
 async fn a_study_version_is_its_own_version_and_changes_nothing_else() {
-    let mut state = state_with_real_pipeline("study-version");
+    let mut state = test_state("study-version");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1"]);
     let app = build_app(state.clone());
@@ -144,7 +144,7 @@ async fn a_study_version_is_its_own_version_and_changes_nothing_else() {
 /// 失败过的版本：后来重做好了就是 succeeded；还有页没翻出来的照旧是 failed。
 #[tokio::test]
 async fn a_version_that_failed_once_and_was_made_again_is_succeeded() {
-    let mut state = state_with_real_pipeline("study-version-retried");
+    let mut state = test_state("study-version-retried");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
@@ -188,7 +188,7 @@ async fn a_version_that_failed_once_and_was_made_again_is_succeeded() {
 /// 一个版本分几个任务翻：有一个失败、它那几页还没有译文，版本就是 failed；别的任务翻好了不能盖过去。
 #[tokio::test]
 async fn a_version_missing_the_failed_pages_stays_failed() {
-    let state = state_with_real_pipeline("version-missing-pages");
+    let state = test_state("version-missing-pages");
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     let version = state.db.create_translation_version(&document_id, None, "translate").unwrap();
     for (job_id, created_at, page) in
@@ -214,7 +214,7 @@ async fn a_version_missing_the_failed_pages_stays_failed() {
 /// 从别的设备同步来的书：译文在，没有译文版本（版本不同步）。
 #[tokio::test]
 async fn a_translation_without_a_version_gets_one_first() {
-    let mut state = state_with_real_pipeline("study-unversioned");
+    let mut state = test_state("study-unversioned");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
@@ -227,7 +227,7 @@ async fn a_translation_without_a_version_gets_one_first() {
 
 #[tokio::test]
 async fn study_is_refused_outside_render_and_in_retry_overrides() {
-    let mut state = state_with_real_pipeline("study-refused");
+    let mut state = test_state("study-refused");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-book", "2026-11-01T00:00:00", &[1], &["OLD 1"]);
@@ -287,7 +287,7 @@ fn set_status(state: &crate::AppState, job_id: &str, status: JobStatusKind) {
 
 #[tokio::test]
 async fn a_finished_translation_gets_a_study_version_that_follows_it() {
-    let mut state = state_with_real_pipeline("study-auto");
+    let mut state = test_state("study-auto");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     let first = state.db.create_translation_version(&document_id, None, "translate").unwrap();
@@ -334,7 +334,7 @@ async fn a_finished_translation_gets_a_study_version_that_follows_it() {
 
 #[tokio::test]
 async fn an_automatic_study_version_uses_the_level_the_user_chose_last() {
-    let mut state = state_with_real_pipeline("study-auto-level");
+    let mut state = test_state("study-auto-level");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1"]);
     let version = state.db.create_translation_version(&document_id, None, "translate").unwrap();
@@ -355,7 +355,7 @@ async fn an_automatic_study_version_uses_the_level_the_user_chose_last() {
 
 #[tokio::test]
 async fn an_automatic_study_version_is_only_made_when_wanted() {
-    let mut state = state_with_real_pipeline("study-auto-wanted");
+    let mut state = test_state("study-auto-wanted");
     hold_job_drivers(&mut state);
     let document_id = seed_document(&state, &["SRC 1"]);
     let old = state.db.create_translation_version(&document_id, None, "translate").unwrap();
@@ -387,7 +387,7 @@ async fn an_automatic_study_version_is_only_made_when_wanted() {
 
 #[tokio::test]
 async fn the_user_can_turn_the_automatic_study_version_off_and_on() {
-    let mut state = state_with_real_pipeline("study-auto-switch");
+    let mut state = test_state("study-auto-switch");
     hold_job_drivers(&mut state);
     let contract = contract("library-documents.v1.schema.json");
     assert_request_fields_match::<PatchStudySettingsInput>(&contract, "PatchStudySettingsInput");

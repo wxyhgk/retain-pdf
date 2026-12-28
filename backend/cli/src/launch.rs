@@ -40,7 +40,6 @@ pub struct Layout {
     pub python_home: Option<PathBuf>,
     /// 自带 Python 的 site-packages、lib-dynload（安装包）。
     pub python_paths: Vec<PathBuf>,
-    pub pipeline_command: Option<PathBuf>,
     pub scripts_dir: PathBuf,
     pub typst: Option<PathBuf>,
     pub fonts_dir: Option<PathBuf>,
@@ -149,12 +148,6 @@ impl Layout {
                 python_paths.extend(python_lib_dirs(&home.join("lib"), "lib-dynload"));
             }
         }
-        let pipeline_command = [
-            bin.join(exe_name("retainpdf-pipeline")),
-            python_root.join(if cfg!(windows) { "Scripts" } else { "bin" }).join(exe_name("retainpdf-pipeline")),
-        ]
-        .into_iter()
-        .find(|path| path.is_file());
         // macOS：Resources/backend → Contents/MacOS/RetainPDF；Windows、Linux：安装目录下的 RetainPDF(.exe)
         let electron = if cfg!(target_os = "macos") {
             root.parent().and_then(Path::parent).map(|contents| contents.join("MacOS").join("RetainPDF"))
@@ -170,7 +163,6 @@ impl Layout {
             python,
             python_home,
             python_paths,
-            pipeline_command,
             scripts_dir: root.join("pipeline"),
             typst: existing(root.join("typst").join("bin").join(exe_name("typst"))),
             fonts_dir: existing(root.join("fonts")),
@@ -203,7 +195,6 @@ impl Layout {
             python,
             python_home: None,
             python_paths: Vec::new(),
-            pipeline_command: existing(venv_bin.join(exe_name("retainpdf-pipeline"))),
             scripts_dir: backend.join("pipeline"),
             typst: None,
             fonts_dir: None,
@@ -261,10 +252,6 @@ pub fn backend_env(layout: &Layout, options: &ServeOptions, settings: &BackendSe
         ("RUST_API_WRITE_RUNTIME_FILE".into(), "1".into()),
         ("TYPST_PACKAGE_CACHE_PATH".into(), path_str(&options.data_dir.join("typst-package-cache"))),
     ];
-    // 没找到就不给，后端用 PATH 上的 retainpdf-pipeline（RUST_API_PYTHON_ENTRYPOINT_MODE 已退役，不再给）
-    if let Some(command) = &layout.pipeline_command {
-        env.push(("RUST_API_PIPELINE_COMMAND".into(), path_str(command)));
-    }
     let separator = if cfg!(windows) { ";" } else { ":" };
     let mut python_path = vec![path_str(&layout.scripts_dir)];
     python_path.extend(layout.python_paths.iter().map(|path| path_str(path)));
@@ -360,7 +347,6 @@ mod tests {
             "Contents/Resources/backend/bin/rust_api",
             "Contents/Resources/backend/bin/retain-jobsd",
             "Contents/Resources/backend/bin/retainpdf",
-            "Contents/Resources/backend/bin/retainpdf-pipeline",
             "Contents/Resources/backend/pipeline/",
             "Contents/Resources/backend/python/bin/python3",
             "Contents/Resources/backend/python/lib/python3.11/site-packages/",
@@ -372,7 +358,6 @@ mod tests {
         let layout = Layout::detect(&backend.join("bin/retainpdf"), None).unwrap();
         assert_eq!(layout.kind, LayoutKind::Packaged);
         assert_eq!(layout.backend_root, backend);
-        assert_eq!(layout.pipeline_command, Some(backend.join("bin/retainpdf-pipeline")));
         assert_eq!(layout.python, backend.join("python/bin/python3"));
         assert_eq!(layout.python_home, Some(backend.join("python")), "不是 venv 也没有框架：PYTHONHOME 是它自己");
         assert_eq!(layout.python_paths, vec![backend.join("python/lib/python3.11/site-packages")]);
@@ -387,7 +372,6 @@ mod tests {
         assert_eq!(get(&env, "RUST_API_PORT"), Some("41000"));
         assert_eq!(get(&env, "RUST_API_DATA_ROOT"), Some(data.to_str().unwrap()));
         assert_eq!(get(&env, "RUST_API_ROOT"), Some(data.join("rust_api").to_str().unwrap()));
-        assert_eq!(get(&env, "RUST_API_PIPELINE_COMMAND"), Some(backend.join("bin/retainpdf-pipeline").to_str().unwrap()));
         assert_eq!(get(&env, "RUST_API_WRITE_RUNTIME_FILE"), Some("1"));
         assert_eq!(get(&env, "RUST_API_MAX_RUNNING_JOBS"), Some("3"));
         assert_eq!(get(&env, "RETAIN_PDF_TYPST_FONT_FAMILY"), Some("Source Han Serif SC"));
@@ -415,7 +399,6 @@ mod tests {
             assert_eq!(layout.rust_api, root.join("target/debug/rust_api"));
             let env = backend_env(&layout, &options(&root.join("data")), &BackendSettings::default(), &[]);
             assert_eq!(get(&env, "RETAIN_PDF_SERVICES_ROOT"), Some(root.join("backend").to_str().unwrap()));
-            assert_eq!(get(&env, "RUST_API_PIPELINE_COMMAND"), None, "假的 venv 里没有 retainpdf-pipeline");
         }
         assert!(Layout::detect(&root.join("target/debug/retainpdf"), Some(&root.join("nope"))).is_err());
         let _ = std::fs::remove_dir_all(root);

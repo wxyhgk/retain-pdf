@@ -3,7 +3,7 @@
 `pipeline/` 是还没换成 Rust 的那部分流水线：普通翻译引擎的 worker 外壳、OCR 规范化的 Python 版（回填、测试用）和测试工具。
 排版（译文 PDF）2026-12-28 起只有 Rust 的 `backend/packages/retainpdf-render`，Python 和 Typst 那一套删了。
 
-**生产上由 Rust 用 `python -m retainpdf_pipeline.<阶段>` 拉起；安装后的 `retainpdf-pipeline` 命令给辅助任务和本地人工用。**
+**生产上各阶段由 Rust 用 `python -m retainpdf_pipeline.<阶段>` 拉起；安装后的 `retainpdf-pipeline` 命令只给本地人工用。**
 以前的 script-mode（`entrypoints/run_*.py` 脚本）已经退役，脚本也删了。Rust 具体调哪些模块，见
 [PIPELINE_DIRECTORY_MAP.md](./PIPELINE_DIRECTORY_MAP.md)。
 
@@ -259,9 +259,8 @@ uv lock --check
 retainpdf-pipeline translate-only --spec /path/to/translation.spec.json
 ```
 
-Rust 拉起阶段 worker 固定用 `<python> -m retainpdf_pipeline.<阶段模块>`；辅助任务（书库合并、衍生产物、
-改译文、失败诊断）调 `retainpdf-pipeline <子命令>`，命令名默认 `retainpdf-pipeline`，可用环境变量
-`RUST_API_PIPELINE_COMMAND` 指到别处。`RUST_API_PYTHON_ENTRYPOINT_MODE` 已退役，设了只告警、不切换入口。
+后端不再调 `retainpdf-pipeline`：阶段和辅助任务都是后端程序自己的子命令，做不了的才转给 `<python> -m retainpdf_pipeline.<阶段模块>`。
+`RUST_API_PIPELINE_COMMAND` 2026-12-29 起没有用了；`RUST_API_PYTHON_ENTRYPOINT_MODE` 已退役，设了只告警、不切换入口。
 
 兼容说明：
 

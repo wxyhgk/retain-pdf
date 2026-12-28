@@ -22,10 +22,10 @@ pub(super) const ITEM_ID: &str = "p001-b001";
 pub(super) const ORIGINAL_TEXT: &str = "谐振子是分子振动的模型体系。";
 pub(super) const REVISED_TEXT: &str = "谐振子是描述分子振动的模型体系。";
 
-/// 用指定的 `pipeline_command` 重建状态(测试要换成假子命令)。
-pub(super) fn state_with_pipeline_command(base: crate::AppState, command: String) -> crate::AppState {
+/// 用指定的 `worker_command` 重建状态(测试要换成假子命令)。
+pub(super) fn state_with_worker_command(base: crate::AppState, command: String) -> crate::AppState {
     let config = AppConfig {
-        pipeline_command: command,
+        worker_command: command,
         ..(*base.config).clone()
     };
     build_state(Arc::new(config)).expect("build state")

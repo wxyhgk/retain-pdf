@@ -319,7 +319,7 @@ def test_whole_scope_on_a_single_block_is_the_same_as_item(tmp_path):
 
 
 def test_replay_of_a_paragraph_across_pages_translates_all_of_it_and_gives_each_block_its_share(tmp_path, monkeypatch):
-    from retainpdf_pipeline.entrypoints import replay_translation_item as replay_module
+    from devtools import replay_translation_item as replay_module
 
     translated = _build_job(tmp_path)
     _write_replay_spec(tmp_path)
@@ -349,19 +349,6 @@ def test_replay_of_a_paragraph_across_pages_translates_all_of_it_and_gives_each_
     assert {key: items[key]["translated_text"] for key in ("p001-b003", "p002-b001")} == {
         member["item_id"]: member["translated_text"] for member in unit["members"]
     }
-
-
-def test_the_backend_replay_command_ships_inside_the_package():
-    """安装包只带 ``retainpdf_pipeline``：后端要调的子命令不能落在 devtools/。"""
-    import inspect
-
-    from devtools import replay_translation_item as devtools_entry
-    from retainpdf_pipeline.entrypoints import replay_translation_item as packaged
-
-    assert "translation-replay" in console.COMMANDS
-    assert devtools_entry is packaged
-    assert "import devtools" not in inspect.getsource(packaged)
-    assert "from devtools" not in inspect.getsource(packaged)
 
 
 @pytest.mark.parametrize(("text", "kind"), [

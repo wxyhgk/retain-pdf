@@ -305,9 +305,9 @@ async fn book_collection_search_and_delete_views_match_published_schema() {
 /// 有译文的书：阅读入口给出那个任务，翻译覆盖里的段和任务记录对着契约核对。
 #[tokio::test]
 async fn reading_and_coverage_of_a_translated_book_match_published_schema() {
-    use super::merged_reading::{seed_document, seed_range_job, state_with_real_pipeline};
+    use super::merged_reading::{seed_document, seed_range_job};
 
-    let state = state_with_real_pipeline("library-documents-contract-coverage");
+    let state = test_state("library-documents-contract-coverage");
     let contract = contract(CONTRACT);
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     seed_range_job(&state, &document_id, "job-contract-whole", "2026-10-01T00:00:00", &[1, 2], &["ZH 1", "ZH 2"]);

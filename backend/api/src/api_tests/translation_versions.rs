@@ -6,8 +6,8 @@ use axum::http::{Request, StatusCode};
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use super::jobs_common::read_json;
-use super::merged_reading::{pdf_texts, request, seed_document, seed_range_job, state_with_real_pipeline};
+use super::jobs_common::{read_json, test_state};
+use super::merged_reading::{pdf_texts, request, seed_document, seed_range_job};
 use crate::app::build_app;
 
 async fn send(app: &axum::Router, method: &str, uri: &str, body: Value) -> axum::response::Response {
@@ -51,7 +51,7 @@ fn assert_versions_view(value: &Value, path: &str) {
 
 #[tokio::test]
 async fn versions_can_be_listed_switched_renamed_and_hidden() {
-    let state = state_with_real_pipeline("translation-versions");
+    let state = test_state("translation-versions");
     let document_id = seed_document(&state, &["SRC 1", "SRC 2", "SRC 3"]);
     // 第一版整本；第二版只重翻第 2 页（其余页沿用第一版）；第三版又整本翻了一遍
     seed_range_job(&state, &document_id, "job-whole", "2026-11-01T00:00:00", &[1, 2, 3], &["OLD 1", "OLD 2", "OLD 3"]);

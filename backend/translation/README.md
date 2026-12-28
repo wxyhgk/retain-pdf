@@ -132,7 +132,7 @@ Translation 阶段的正式输入和输出固定为：
    - `translation_diagnostics.json` 看全局统计
    - `translation_debug_index.json` 看 item 级索引
 2. 再看单 item
-   - `backend/pipeline/devtools/replay_translation_item.py`（实现在 `retainpdf_pipeline/entrypoints/`，后端走 `retainpdf-pipeline translation-replay`）
+   - `backend/pipeline/devtools/replay_translation_item.py`（后端不走它，用自己的 `translation-replay` 子命令，见 `backend/packages/retainpdf-translate`）
 3. 需要批量回归时再接 promptfoo
    - `backend/pipeline/devtools/promptfoo/`
    - 先用 `scan_drift.py` 找 saved vs replay 漂移项，再用 `capture_case.py` 固化成 case artifact

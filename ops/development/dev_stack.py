@@ -37,7 +37,6 @@ class RepoPaths:
     api: Path
     pipeline: Path
     venv_python: Path
-    pipeline_command: Path
     target_debug: Path
     rust_api: Path
     jobsd: Path
@@ -67,8 +66,8 @@ class RepoPaths:
         # **不读 os.environ**，只认显式传进来的那份。
         #
         # 读全局会咬人：`tests/test_dev_stack.py` 的 make_paths 造一个 tmp 下的假
-        # script，期望所有路径都落在 tmp_path 里，然后往 venv_python 和
-        # pipeline_command 写 "stub"。第一版这里写的是 `environ or os.environ`，
+        # script，期望所有路径都落在 tmp_path 里，然后往 venv_python 写 "stub"。
+        # 第一版这里写的是 `environ or os.environ`，
         # 于是 shell 里 export 过 UV_PROJECT_ENVIRONMENT 的人跑这个测试，stub 会被
         # 写进**真的 venv** —— 而 `bin/python` 是指向 uv 托管解释器的符号链接，
         # 写穿之后那个解释器本体也成了 "stub"，所有项目一起坏。（真发生过。）
@@ -84,7 +83,6 @@ class RepoPaths:
             api=services / "api",
             pipeline=services / "pipeline",
             venv_python=venv_bin / ("python.exe" if os.name == "nt" else "python"),
-            pipeline_command=venv_bin / f"retainpdf-pipeline{executable_suffix}",
             target_debug=target_debug,
             rust_api=target_debug / f"rust_api{executable_suffix}",
             jobsd=target_debug / f"retain-jobsd{executable_suffix}",
@@ -235,7 +233,6 @@ def prepare(paths: RepoPaths, options: Options, environ: Mapping[str, str]) -> N
 def validate_artifacts(paths: RepoPaths) -> None:
     required = (
         paths.venv_python,
-        paths.pipeline_command,
         paths.rust_api,
         paths.jobsd,
     )
@@ -352,7 +349,6 @@ def build_runtime_env(
             "RUST_API_ROOT": str(paths.api),
             "RUST_API_DATA_ROOT": str(options.data_root),
             "RUST_API_SCRIPTS_DIR": str(paths.pipeline),
-            "RUST_API_PIPELINE_COMMAND": str(paths.pipeline_command),
             "RUST_API_BIND_HOST": options.host,
             "RUST_API_PORT": str(options.port),
             "RUST_API_SIMPLE_PORT": str(options.simple_port),

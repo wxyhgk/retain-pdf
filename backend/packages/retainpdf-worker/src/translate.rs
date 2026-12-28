@@ -33,19 +33,31 @@ pub fn prewarm(path: &Path) -> bool {
     true
 }
 
+/// `translation-replay --job-root <目录> --item-id <块号>`；请求的日志也在标准输出，结果是最后一行。
+pub fn replay(args: &[OsString]) -> Option<ExitCode> {
+    let (job_root, item_id) = one_item(args)?;
+    let done = retainpdf_translate::replay(job_root, item_id, Arc::new(ModelHttp::default()));
+    Some(answer(done.map_err(|error| format!("{}: {error}", error.kind()))))
+}
+
+/// `--job-root <目录> --item-id <块号>`
+fn one_item(args: &[OsString]) -> Option<(&Path, &str)> {
+    let [root, job_root, item, item_id] = args else { return None };
+    (root == "--job-root" && item == "--item-id").then_some((Path::new(job_root), item_id.to_str()?))
+}
+
 /// `translation-revise --job-root <目录> --item-id <块号>`，要改成什么从标准输入读。
 ///
 /// 收到停止信号就把写了一半的退回去再退出；来不及退就被杀的，下一次改的时候收拾。
 pub fn revise(args: &[OsString]) -> Option<ExitCode> {
-    let [root, job_root, item, item_id] = args else { return None };
-    let item_id = item_id.to_str().filter(|_| root == "--job-root" && item == "--item-id")?;
+    let (job_root, item_id) = one_item(args)?;
     let run = || -> Result<Value, String> {
         let stopped = Arc::new(AtomicBool::new(false));
         let stop = stopped.clone();
         on_terminate(move || stop.store(true, Ordering::SeqCst)).map_err(|error| format!("cannot listen for SIGTERM: {error}"))?;
         let mut request = String::new();
         std::io::stdin().read_to_string(&mut request).map_err(|error| format!("cannot read the request: {error}"))?;
-        retainpdf_translate::revise(Path::new(job_root), item_id, &request, &|| stopped.load(Ordering::SeqCst))
+        retainpdf_translate::revise(job_root, item_id, &request, &|| stopped.load(Ordering::SeqCst))
             .map_err(|error| format!("{}: {error}", error.kind))
     };
     Some(answer(run()))

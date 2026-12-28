@@ -19,4 +19,5 @@ retainpdf-toc-agent = { path = "../retainpdf-toc-agent" }
 retainpdf-translation-agent-engine = { path = "../retainpdf-translation-agent-engine" }
 retainpdf-translation-classic = { path = "../retainpdf-translation-classic" }
 retainpdf-translation-core = { path = "../retainpdf-translation-core" }
+retainpdf-translation-services = { path = "../retainpdf-translation-services" }
 retainpdf-translation-workflow = { path = "../retainpdf-translation-workflow" }

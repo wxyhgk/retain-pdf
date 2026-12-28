@@ -56,6 +56,20 @@ impl Translator<'_> {
         failed(items, &Ending::transport(&path, "batch_transport_timeout_budget_exceeded", "BATCH_TRANSPORT_ERROR"))
     }
 
+    /// 单独翻一块，不是翻一本书里的一批：没有「最后再来」，要放到最后的（网络不通、译文一直不合格）就当没翻成。
+    pub fn translate_alone(&self, item: &Value, cx: &ControlContext, label: &str) -> Result<Value> {
+        let mut cx = cx.for_item(item)?.into_owned();
+        cx.request_label = label.into();
+        let id = item.text("item_id")?;
+        let (mut cached, left) = self.cached(vec![with_protected_terms(item, &cx.glossary)?], &cx, label)?;
+        let Some(item) = left.first() else { return Ok(cached.remove(&id).unwrap_or_default()) };
+        // 术语换成占位符以后，还命中哪几条要重新算
+        let cx = &*cx.for_item(item)?;
+        let payload = self.single(item, cx, &format!("{label} item 1/1 {id}"), true)?;
+        self.store(item, &payload, cx)?;
+        Ok(payload)
+    }
+
     fn batch_or_singles(&self, items: &[Value], cx: &ControlContext, label: &str) -> Result<Object> {
         let cx = &*cx.for_batch(items)?;
         let items = items.iter().map(|item| with_protected_terms(item, &cx.glossary));

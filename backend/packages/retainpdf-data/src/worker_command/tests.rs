@@ -36,7 +36,6 @@ fn test_config() -> Arc<AppConfig> {
         output_root,
         python_bin: "python".to_string(),
         worker_command: "retainpdf-worker".to_string(),
-        pipeline_command: "retainpdf-pipeline".to_string(),
         bind_host: "127.0.0.1".to_string(),
         port: 41000,
         simple_port: 41001,

@@ -150,7 +150,7 @@ export interface TranslationReplayView {
      */
     candidate: TranslationReplayCandidate | null;
     /**
-     * What retainpdf-pipeline translation-replay printed, with secrets redacted. Today: job_root, job_id, item_id, page_idx, page_path, source_preview, saved_item, policy_before, policy_after, replay_result (null when the item is not translated or the model call failed), replay_error ({type, message} when the model call failed, else null; a failed model call is still 200), unit. A devtools payload, not a stable schema.
+     * What the translation-replay subcommand printed, with secrets redacted. Today: job_root, job_id, item_id, page_idx, page_path, source_preview, saved_item, policy_before, policy_after, replay_result (null when the item is not translated or the model call failed), replay_error ({type, message} when the model call failed, else null; a failed model call is still 200), unit. A devtools payload, not a stable schema.
      */
     payload: {
         [k: string]: any;

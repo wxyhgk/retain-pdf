@@ -9,12 +9,13 @@
 //! - `tables`：正文翻完再翻表格；
 //! - `prewarm`：OCR 期间先认领域，只是预热缓存。
 //!
-//! 另外两样由后端按需叫：`revise` 改一块译文，`diagnose` 让模型看看任务为什么失败。
+//! 另外几样由后端按需叫：`replay` 重翻一块看看，`revise` 改一块译文，`diagnose` 让模型看看任务为什么失败。
 #![forbid(unsafe_code)]
 
 mod chat;
 mod diagnose;
 mod prewarm;
+mod replay;
 mod revise;
 mod screenshot;
 mod spec;
@@ -28,6 +29,7 @@ mod toc_upgrade;
 
 pub use diagnose::diagnose_failure;
 pub use prewarm::prewarm_domain;
+pub use replay::replay;
 pub use revise::revise;
 pub use spec::Spec;
 pub use stage::run;
