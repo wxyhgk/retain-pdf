@@ -90,7 +90,7 @@ pub fn write_back(book: &mut Pages, results: &Results, marks: &Marks) -> Result<
 }
 
 /// 脚注标记换回原来的写法。表里没有的（模型把 `13, 33` 写成 `13,33`）写成上标公式，不能把标记露在译文里。
-fn restore_marks(text: &str, tables: &[&HashMap<String, String>]) -> Result<String> {
+pub fn restore_marks(text: &str, tables: &[&HashMap<String, String>]) -> Result<String> {
     Ok(regex!(r"\{\{fn:([^{}]+)\}\}").sub_with(text, 0, |found| {
         let number = found.group(1).unwrap_or_default();
         let known = tables.iter().find_map(|table| table.get(number));

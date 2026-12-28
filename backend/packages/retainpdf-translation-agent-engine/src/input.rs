@@ -112,7 +112,7 @@ fn place(item: &Value, size: Option<&[f64; 2]>, label: &str) -> Result<String> {
 ///
 /// OCR 把引用角标写成公式 `$ ^{48-50} $`，换成脚注标记 `{{fn:48-50}}`：受保护，丢了查得出。只认正整数、列表、范围；
 /// 负数是单位的指数，紧跟在数字、单位后面的是乘方，都留着当公式。
-fn agent_text(source: &str, class: &str) -> Result<(String, HashMap<String, String>)> {
+pub fn agent_text(source: &str, class: &str) -> Result<(String, HashMap<String, String>)> {
     let text = escape_currency(source);
     let mut marks = HashMap::new();
     if matches!(class, "display_formula" | "formula_number") {
