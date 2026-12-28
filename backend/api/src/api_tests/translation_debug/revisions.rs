@@ -28,10 +28,10 @@ pub(super) fn pipeline_source_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../pipeline")
 }
 
-/// 用指定的 `pipeline_command` 重建状态(测试要换成假子命令)。
-pub(super) fn state_with_pipeline_command(base: crate::AppState, command: String) -> crate::AppState {
+/// 用指定的 `worker_command` 重建状态(测试要换成假子命令)。
+pub(super) fn state_with_worker_command(base: crate::AppState, command: String) -> crate::AppState {
     let config = AppConfig {
-        pipeline_command: command,
+        worker_command: command,
         ..(*base.config).clone()
     };
     build_state(Arc::new(config)).expect("build state")

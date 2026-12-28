@@ -65,12 +65,6 @@ def run_revise_translation_item() -> int:
     return main()
 
 
-def run_replay_translation_item() -> int:
-    from retainpdf_pipeline.entrypoints.replay_translation_item import main
-
-    return main()
-
-
 def run_diagnose_failure() -> int:
     from retainpdf_pipeline.entrypoints.diagnose_failure_with_ai import main
 
@@ -90,10 +84,6 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "translation-revise": (
         run_revise_translation_item,
         "validate and write back one translated item (stdin JSON request)",
-    ),
-    "translation-replay": (
-        run_replay_translation_item,
-        "translate one item again and print the candidate (writes nothing without --commit)",
     ),
     "diagnose-failure": (
         run_diagnose_failure,

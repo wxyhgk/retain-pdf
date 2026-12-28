@@ -33,8 +33,8 @@ pub fn canonicalize(item: &Value, payload: &Value) -> Result<Value> {
     if let Some(repaired) = drop_repeated(source, &text)? {
         text = repaired;
     }
-    // 给命令名加的反引号，排出来就是两个多余的符号
-    if text.contains('`') && !source.contains('`') {
+    // 给命令名加的反引号，排出来就是两个多余的符号；代码块的留着，后面要靠它认出没剥开的外壳
+    if text.contains('`') && !text.contains("```") && !source.contains('`') {
         text = text.replace('`', "");
     }
     // 去重以后可能就空了，后面几步对空串都没有动作

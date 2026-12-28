@@ -4,19 +4,20 @@ use serde_json::json;
 
 use crate::models::{CreateJobInput, JobArtifacts, JobSnapshot};
 
-use super::revisions::state_with_pipeline_command;
+use super::revisions::state_with_worker_command;
 
 pub(super) const JOB_ID: &str = "job-translation-debug";
 pub(super) const ITEM_ID: &str = "p001-b001";
 
-/// 假的 `retainpdf-pipeline`：只认 `translation-replay`，回一段带密钥的输出（测脱敏）。
+/// 假的后端程序：只认 `translation-replay`，先打一行日志，再回一段带密钥的输出（测脱敏）。
 fn fake_replay_command(dir: &std::path::Path) -> String {
-    let command = dir.join("fake-retainpdf-pipeline");
+    let command = dir.join("fake-retainpdf-worker");
     fs::write(
         &command,
         r#"#!/bin/sh
 [ "$1" = "translation-replay" ] || { echo "unexpected subcommand: $1" >&2; exit 2; }
-cat <<'JSON'
+echo 'replay p001-b001: requesting'
+tr -d '\n' <<'JSON'
 {"api_key": "sk-debug-secret", "message": "replay sk-debug-secret", "item_id": "p001-b001", "replay_error": null,
  "replay_result": {"decision": "translate", "translated_text": "前半后半"},
  "unit": {"translated_text": "前半后半", "members": [
@@ -24,7 +25,7 @@ cat <<'JSON'
 JSON
 "#,
     )
-    .expect("write fake pipeline command");
+    .expect("write fake worker command");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -33,7 +34,7 @@ JSON
     command.to_string_lossy().into_owned()
 }
 
-/// 种一个有译文的任务，返回换上假 `retainpdf-pipeline` 的状态。
+/// 种一个有译文的任务，返回换上假 worker 的状态。
 pub(super) fn seed_translation_debug_job(state: crate::AppState) -> crate::AppState {
     let job_root = state.config.output_root.join(JOB_ID);
     let artifacts_dir = job_root.join("artifacts");
@@ -71,7 +72,7 @@ pub(super) fn seed_translation_debug_job(state: crate::AppState) -> crate::AppSt
         .expect("manifest json"),
     )
     .expect("write manifest");
-    let state = state_with_pipeline_command(state, fake_replay_command(&job_root));
+    let state = state_with_worker_command(state, fake_replay_command(&job_root));
 
     let mut input = CreateJobInput::default();
     input.translation.api_key = "sk-debug-secret".to_string();

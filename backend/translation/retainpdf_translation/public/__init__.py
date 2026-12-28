@@ -50,7 +50,7 @@ _EXPORTS = {
     "load_translation_manifest": ("retainpdf_translation.core.payload", "load_translation_manifest"),
     "load_translation_manifest_file": ("retainpdf_translation.core.payload", "load_translation_manifest_file"),
     "load_translations": ("retainpdf_translation.core.payload", "load_translations"),
-    # 重翻一条（``retainpdf-pipeline translation-replay``）
+    # 重翻一条（``devtools/replay_translation_item.py``）
     "translate_batch": ("retainpdf_translation.llm", "translate_batch"),
     "build_translation_policy_config": ("retainpdf_translation.services.policy", "build_translation_policy_config"),
     "apply_translation_policies": ("retainpdf_translation.services.policy.flow", "apply_translation_policies"),

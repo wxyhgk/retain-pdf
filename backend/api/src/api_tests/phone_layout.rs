@@ -9,9 +9,9 @@ use axum::http::{Request, StatusCode};
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use super::jobs_common::read_json;
+use super::jobs_common::{read_json, test_state};
 use super::jobs_retry::common::hold_job_drivers;
-use super::merged_reading::{seed_document, seed_range_job, state_with_real_pipeline};
+use super::merged_reading::{seed_document, seed_range_job};
 use crate::app::{build_app, build_jobs_facade_from_state};
 use crate::error::AppError;
 use crate::models::domain::{JobArtifacts, JobStatusKind, WorkflowKind};
@@ -60,7 +60,7 @@ fn write_vault(data_root: &Path) {
 
 /// 凭据库写好了、driver 不真跑，书还没放。
 pub(super) fn state_with_a_vault(name: &str) -> AppState {
-    let mut state = state_with_real_pipeline(name);
+    let mut state = test_state(name);
     hold_job_drivers(&mut state);
     write_vault(&state.config.data_root);
     state

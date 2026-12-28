@@ -175,3 +175,25 @@ fn the_classic_engine_translates_a_whole_job_too() {
     assert_eq!(model.sent.lock().unwrap().len(), 0, "断点里都有了");
     assert!(job.run("other", &model).unwrap_err().contains("unknown translation engine 'other'"));
 }
+
+#[test]
+fn a_block_is_translated_again_without_touching_the_job() {
+    let (job, model) = (Job::new("zinc"), Arc::new(Model::default()));
+    job.run("legacy", &model).unwrap();
+    let saved = std::fs::read(job.0.join("translated/page-002.json")).unwrap();
+    let id = job.read("translated/page-002.json")[0]["item_id"].as_str().unwrap().to_owned();
+    let replay = |id: &str, refuses| crate::replay(&job.0, id, Arc::new(Model { refuses, ..Model::default() }));
+
+    // Key 不对写在结果里，不算命令失败
+    let refused = replay(&id, true).unwrap();
+    assert_eq!(refused["replay_error"]["type"].as_str(), Some("HTTPError"), "{:?}", refused["replay_error"]);
+    assert!(refused["replay_result"].is_null() && refused["unit"].is_null());
+
+    let done = replay(&id, false).unwrap();
+    assert!(done["replay_error"].is_null(), "{:?}", done["replay_error"]);
+    assert!(done["replay_result"]["translated_text"].as_str().unwrap().contains("这是译文"));
+    assert_eq!((done["page_idx"].as_i64(), done["policy_after"]["should_translate"].as_bool()), (Some(1), Some(true)));
+    assert_eq!(std::fs::read(job.0.join("translated/page-002.json")).unwrap(), saved);
+
+    assert!(replay("没有这块", false).unwrap_err().to_string().contains("translation item not found: 没有这块"));
+}
