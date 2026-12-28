@@ -96,7 +96,7 @@ fn drop_repeated_headings(blocks: &mut [Value]) -> Result<()> {
     let mut headings = Vec::new();
     for block in blocks.iter() {
         let (label, bbox) = of(block);
-        let title = squeeze(&block["block_content"].as_str().unwrap_or_default());
+        let title = squeeze(block["block_content"].as_str().unwrap_or_default());
         if is_heading(&label) && !title.is_empty() {
             headings.push((title, bbox));
         }

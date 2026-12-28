@@ -1,8 +1,8 @@
 //! 归一化报告：摘要，以及文档定稿以后把报告重新算一遍。
-use super::defaults::{count_pages_and_blocks, dict_field, int_field};
+use super::defaults::{count_blocks, dict_field, int_field};
 use super::validator::build_validation_report;
-use crate::py::{int_or, len_or_zero, list, or_empty, truthy, type_name, Error, Py, Result};
-use retainpdf_json::{object, parse_bytes, Value};
+use crate::py::{int_or, len_or_zero, list, or_empty, read_json, truthy, type_name, Error, Py, Result};
+use retainpdf_json::{object, Value};
 use std::path::Path;
 
 /// 没有这个文件就是空的。
@@ -10,7 +10,7 @@ pub fn load_normalization_report(path: &Path) -> Result<Value> {
     if !path.exists() {
         return Ok(object! {});
     }
-    Ok(parse_bytes(&std::fs::read(path)?)?)
+    read_json(path)
 }
 
 /// 补默认值的次数加起来。
@@ -67,10 +67,11 @@ pub fn build_normalization_summary(report: &Value) -> Result<Value> {
 /// 文档缩放到 PDF 坐标、改完以后，按最后的样子重新校验，更新报告。
 pub fn refresh_report_for_final_document(report: &Value, document: &Value) -> Result<Value> {
     let mut refreshed = Value::from(crate::py::dict(report)?);
-    let (pages_seen, blocks_seen) = count_pages_and_blocks(document)?;
+    let pages = document.field("pages")?;
+    let pages_seen = len_or_zero(pages)?;
     let mut defaults = dict_field(report, "defaults")?;
     defaults.insert("pages_seen", pages_seen);
-    defaults.insert("blocks_seen", blocks_seen);
+    defaults.insert("blocks_seen", count_blocks(pages)?);
     refreshed.set("defaults", defaults)?;
     let mut validation = build_validation_report(document)?;
     validation.set("coordinate_space", "pdf_point")?;

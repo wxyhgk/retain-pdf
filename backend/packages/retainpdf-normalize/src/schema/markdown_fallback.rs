@@ -3,8 +3,8 @@ use super::consumer_reader::{
     block_asset_ids, block_kind, block_layout_role, block_reading_order, block_structure_role, block_sub_type,
     block_text, ensure_normalized_document, pages, plain_int,
 };
-use crate::py::{less, lines, strip, type_name, Error, Py, Result};
-use retainpdf_json::{parse_bytes, Object, Value};
+use crate::py::{less, lines, read_json, str_repr, strip, type_name, Error, Py, Result};
+use retainpdf_json::{Object, Value};
 use retainpdf_regex::{regex, Flags};
 use std::collections::HashMap;
 use std::io::{ErrorKind, Write};
@@ -50,7 +50,7 @@ pub fn materialize_document_markdown_fallback(normalized_json: &Path, job_root: 
     if full_md.exists() {
         return Ok(Some(full_md));
     }
-    let document = parse_bytes(&std::fs::read(normalized_json)?)?;
+    let document = read_json(normalized_json)?;
     ensure_normalized_document(&document)?;
     let uris = materialize_assets(&document, job_root)?;
     let markdown = render_document_markdown(&document, Some(&uris))?;
@@ -187,13 +187,13 @@ fn materialize_assets(document: &Value, job_root: &Path) -> Result<AssetUris> {
         let external = ["http://", "https://", "data:"].iter().any(|prefix| lowered.starts_with(prefix));
         let mut target_uri = None;
         if !external && !markdown_uri.starts_with("images/") {
-            if let (Some(source), Some(relative)) = (asset_source_path(&uri, job_root), safe_relative_path(id, &uri)) {
+            if let (Some(source), Some(relative)) = (asset_source_path(&uri, job_root)?, safe_relative_path(id, &uri)) {
                 if source.is_file() {
                     let target = job_root.join("md").join("images").join(&relative);
                     if let Some(parent) = target.parent() {
                         std::fs::create_dir_all(parent)?;
                     }
-                    if !target.exists() && resolve(&source) != resolve(&target) {
+                    if !target.exists() && resolve(&source)? != resolve(&target)? {
                         copy_with_times(&source, &target)?;
                     }
                     target_uri = Some(format!("images/{relative}"));
@@ -233,16 +233,16 @@ fn relative_uri(uri: &str) -> String {
 }
 
 /// 图片文件在哪。相对路径只认任务目录里面的。
-fn asset_source_path(uri: &str, job_root: &Path) -> Option<PathBuf> {
+fn asset_source_path(uri: &str, job_root: &Path) -> Result<Option<PathBuf>> {
     let normalized = forward_slashes(uri);
     if normalized.starts_with('/') {
-        return Some(normalized.into());
+        return Ok(Some(normalized.into()));
     }
     if normalized.starts_with("images/") {
-        return Some(job_root.join("md").join(normalized));
+        return Ok(Some(job_root.join("md").join(normalized)));
     }
-    let resolved = resolve(&job_root.join(normalized));
-    resolved.starts_with(resolve(job_root)).then_some(resolved)
+    let resolved = resolve(&job_root.join(normalized))?;
+    Ok(resolved.starts_with(resolve(job_root)?).then_some(resolved))
 }
 
 /// `md/images/` 下面的相对路径，去掉 `.`、`..`；编号不能用就用文件名。
@@ -255,8 +255,8 @@ fn safe_relative_path(asset_id: &str, uri: &str) -> Option<String> {
     uri.split('/').rfind(|part| !matches!(*part, "" | ".")).map(str::to_owned)
 }
 
-/// `Path.resolve()`：解开符号链接和 `..`，不存在的部分照写。
-fn resolve(path: &Path) -> PathBuf {
+/// `Path.resolve()`：解开符号链接和 `..`，不存在的部分照写；链接绕圈报错。
+fn resolve(path: &Path) -> Result<PathBuf> {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let mut out = PathBuf::new();
     let mut pending: Vec<std::ffi::OsString> =
@@ -269,14 +269,17 @@ fn resolve(path: &Path) -> PathBuf {
         }
         let next = out.join(&part);
         match std::fs::read_link(&next) {
-            Ok(target) if links < 40 => {
+            Ok(target) => {
                 links += 1;
+                if links > 40 {
+                    return Err(Error::runtime(format!("Symlink loop from {}", str_repr(&next.to_string_lossy()))));
+                }
                 pending.extend(
                     target.components().rev().filter(|part| *part != Component::CurDir).map(|part| part.as_os_str().to_owned()),
                 );
             }
-            _ => out = next,
+            Err(_) => out = next,
         }
     }
-    out
+    Ok(out)
 }

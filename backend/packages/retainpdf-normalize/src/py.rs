@@ -44,8 +44,68 @@ impl From<retainpdf_json::Error> for Error {
 
 impl From<std::io::Error> for Error {
     fn from(error: std::io::Error) -> Self {
-        Self::new("OSError", error.to_string())
+        Self::new(os_error_kind(&error), os_error_text(&error))
     }
+}
+
+fn os_error_kind(error: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind::*;
+    match error.kind() {
+        NotFound => "FileNotFoundError",
+        PermissionDenied => "PermissionError",
+        IsADirectory => "IsADirectoryError",
+        _ => "OSError",
+    }
+}
+
+/// `[Errno 2] No such file or directory`
+fn os_error_text(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match error.raw_os_error() {
+        Some(code) => format!("[Errno {code}] {}", text.split(" (os error").next().unwrap_or_default()),
+        None => text,
+    }
+}
+
+/// `str(Path(…))`：去掉多余的斜杠和 `.`。
+pub fn path_text(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy();
+    let root = match text.len() - text.trim_start_matches('/').len() {
+        0 => "",
+        2 => "//",
+        _ => "/",
+    };
+    let parts: Vec<&str> = text.split('/').filter(|part| !matches!(*part, "" | ".")).collect();
+    match (root, parts.is_empty()) {
+        ("", true) => ".".into(),
+        _ => format!("{root}{}", parts.join("/")),
+    }
+}
+
+/// 读一个 JSON 文件；打不开时的说法和 `open()` 一样。
+pub fn read_json(path: &std::path::Path) -> Result<Value> {
+    let bytes = std::fs::read(path).map_err(|error| {
+        let path = str_repr(&path_text(path));
+        Error::new(os_error_kind(&error), format!("{}: {path}", os_error_text(&error)))
+    })?;
+    let text = std::str::from_utf8(&bytes).map_err(|error| decode_error(&bytes, error))?;
+    Ok(retainpdf_json::parse(text)?)
+}
+
+/// `UnicodeDecodeError` 的说法。
+fn decode_error(bytes: &[u8], error: std::str::Utf8Error) -> Error {
+    let start = error.valid_up_to();
+    let width = error.error_len().unwrap_or(bytes.len() - start);
+    let place = match width {
+        1 => format!("byte 0x{:02x} in position {start}", bytes[start]),
+        _ => format!("bytes in position {start}-{}", start + width - 1),
+    };
+    let reason = match (error.error_len(), bytes[start]) {
+        (None, _) => "unexpected end of data",
+        (_, 0x80..=0xC1 | 0xF5..) => "invalid start byte",
+        _ => "invalid continuation byte",
+    };
+    Error::new("UnicodeDecodeError", format!("'utf-8' codec can't decode {place}: {reason}"))
 }
 
 impl Error {
@@ -481,7 +541,8 @@ pub fn int(value: &Value) -> Result<Value> {
             });
             plain
                 .map(|plain| integer(&plain))
-                .ok_or_else(|| Error::value(format!("invalid literal for int() with base 10: {}", str_repr(text))))
+                // CPython 只写 `repr` 的前 200 个字。
+                .ok_or_else(|| Error::value(format!("invalid literal for int() with base 10: {}", prefix(&str_repr(text), 200))))
         }
         other => Err(Error::type_error(format!(
             "int() argument must be a string, a bytes-like object or a real number, not '{}'",

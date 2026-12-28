@@ -154,7 +154,8 @@ pub fn apply_document_defaults(document: &mut Value) -> Result<Value> {
         fill(page, "page_index", &mut pages, |_| Ok(page_index.into()))?;
         each_mut(page, "blocks", |order, block| apply_block_defaults(block, page_index, order, &mut blocks))
     })?;
-    let (pages_seen, blocks_seen) = count_pages_and_blocks(document)?;
+    let all_pages = document.field("pages")?;
+    let (pages_seen, blocks_seen) = (len_or_zero(all_pages)?, count_blocks(all_pages)?);
     Ok(object! {
         "pages_seen" => pages_seen,
         "blocks_seen" => blocks_seen,
@@ -164,14 +165,8 @@ pub fn apply_document_defaults(document: &mut Value) -> Result<Value> {
     })
 }
 
-pub(crate) fn count_pages_and_blocks(document: &Value) -> Result<(usize, usize)> {
-    let pages = document.field("pages")?;
-    let pages_seen = len_or_zero(pages)?;
-    let mut blocks_seen = 0;
-    for page in items_or_empty(pages)?.iter() {
-        blocks_seen += len_or_zero(page.field("blocks")?)?;
-    }
-    Ok((pages_seen, blocks_seen))
+pub(crate) fn count_blocks(pages: &Value) -> Result<usize> {
+    items_or_empty(pages)?.iter().try_fold(0, |count, page| Ok(count + len_or_zero(page.field("blocks")?)?))
 }
 
 /// `dict(x.get(key, {}) or {})`

@@ -6,8 +6,8 @@ use crate::passes::formula_numbers::attach_formula_numbers;
 use crate::passes::page_bounds::clamp_page_overflow;
 use crate::passes::repeated_text::record_repeated_text;
 use crate::providers::{Source, PROVIDERS};
-use crate::py::{truthy, Error, Py, Result};
-use retainpdf_json::{object, parse_bytes, Value};
+use crate::py::{path_text, read_json, truthy, Error, Py, Result};
+use retainpdf_json::{object, Value};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug)]
@@ -51,7 +51,7 @@ fn undetected() -> Error {
 
 /// 读文件再转。返回（文档，报告）。
 pub fn adapt_path(options: &AdaptOptions) -> Result<(Value, Value)> {
-    adapt_payload(&parse_bytes(&std::fs::read(options.source_json_path)?)?, options)
+    adapt_payload(&read_json(options.source_json_path)?, options)
 }
 
 /// 返回（文档，报告）。
@@ -115,19 +115,4 @@ fn build(payload: &Value, provider: &str, options: &AdaptOptions) -> Result<(Val
         report.set("provider_signals", signals)?;
     }
     Ok((document, report))
-}
-
-/// `str(Path(…))`：去掉多余的斜杠和 `.`。
-fn path_text(path: &Path) -> String {
-    let text = path.to_string_lossy();
-    let root = match text.len() - text.trim_start_matches('/').len() {
-        0 => "",
-        2 => "//",
-        _ => "/",
-    };
-    let parts: Vec<&str> = text.split('/').filter(|part| !matches!(*part, "" | ".")).collect();
-    match (root, parts.is_empty()) {
-        ("", true) => ".".into(),
-        _ => format!("{root}{}", parts.join("/")),
-    }
 }
