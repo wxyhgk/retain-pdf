@@ -15,7 +15,6 @@ use retainpdf_translation_core::value::first_text;
 use retainpdf_translation_core::{ItemsByPage, Pages};
 use std::collections::{HashMap, HashSet};
 
-const MAX_ITEMS: usize = 64;
 const MAX_ITEMS_ENV: &str = "RETAIN_TRANSLATION_FINAL_RECOVERY_MAX_ITEMS";
 
 /// 一次补译的请求。
@@ -36,6 +35,8 @@ pub struct FinalRecovery<'a> {
     pub ask: &'a AskModel<'a>,
     /// 译成什么语言，写进提示词，如「简体中文」。
     pub target_language: &'a str,
+    /// 最多补几块，见 [`max_items`]。
+    pub max_items: usize,
     pub workers: usize,
     /// 每补完一块：（补完几块，一共几块，块号）。
     pub on_progress: &'a mut dyn FnMut(usize, usize, &str),
@@ -78,7 +79,7 @@ struct Candidate {
 }
 
 pub fn recover_untranslated(book: &mut Pages, recovery: FinalRecovery) -> Result<RecoverySummary> {
-    let FinalRecovery { ask, target_language, workers, on_progress } = recovery;
+    let FinalRecovery { ask, target_language, max_items, workers, on_progress } = recovery;
     // 顺带把每块的单元字段算好。
     pending_translation_items(&mut flat(book), &HashSet::new())?;
     let mut summary = RecoverySummary { blocking_before: blocking_untranslated_items(book)?.len(), ..Default::default() };
@@ -123,9 +124,8 @@ pub fn recover_untranslated(book: &mut Pages, recovery: FinalRecovery) -> Result
                 candidates.push(Candidate { members: by_key.remove(&key).unwrap_or_default(), is_group });
             }
         }
-        let limit = max_items();
-        summary.skipped = candidates.len().saturating_sub(limit);
-        candidates.truncate(limit);
+        summary.skipped = candidates.len().saturating_sub(max_items);
+        candidates.truncate(max_items);
     }
 
     let mut results = Vec::new();
@@ -170,12 +170,12 @@ pub fn recover_untranslated(book: &mut Pages, recovery: FinalRecovery) -> Result
     Ok(summary)
 }
 
-/// 最多补几块，环境变量可以改。
-fn max_items() -> usize {
+/// 最多补几块：环境变量定了就照它的，不然用 `default`。
+pub fn max_items(default: usize) -> usize {
     let value = std::env::var(MAX_ITEMS_ENV).unwrap_or_default();
     match retainpdf_py::int(&strip(&value).into()).ok().and_then(|count| count.as_i64()) {
         Some(count) => count.max(0) as usize,
-        None => MAX_ITEMS,
+        None => default,
     }
 }
 

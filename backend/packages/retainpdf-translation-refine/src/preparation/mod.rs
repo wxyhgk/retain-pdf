@@ -39,7 +39,7 @@ use std::time::SystemTime;
 pub const TERM_BASE_FILE_NAME: &str = "term-base.v1.json";
 pub const STYLE_GUIDE_FILE_NAME: &str = "style-guide.v1.json";
 
-static SCHEMAS: LazyLock<Value> = LazyLock::new(|| parse(include_str!("../../assets/schemas.json")).expect("schemas.json 写坏了"));
+pub(crate) static SCHEMAS: LazyLock<Value> = LazyLock::new(|| parse(include_str!("../../assets/schemas.json")).expect("schemas.json 写坏了"));
 
 /// 普通引擎的 [`retainpdf_translation_workflow::engine::Engine::prepare`] 直接调它。
 pub fn prepare(plan: &Plan, mode: &str) -> Result<Preparation> {

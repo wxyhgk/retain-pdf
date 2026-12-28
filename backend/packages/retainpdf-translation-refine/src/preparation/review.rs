@@ -54,7 +54,7 @@ pub fn run(book: &Book, base: &mut Value) -> Result<()> {
         request(book, batch, at + 1, batches.len())
             .map_err(|error| log!("term-review: batch {} failed: {}: {error}", at + 1, error.kind()))
             .ok()
-    }, |_| Ok::<_, Error>(()))?;
+    }, |_, _| Ok::<_, Error>(()))?;
     let failed: Vec<_> = answers.iter().enumerate().filter(|(_, answer)| answer.is_none()).map(|(at, _)| Value::from(at + 1)).collect();
     let batch_count = batches.len();
     let mut terms = terms.to_vec();

@@ -387,7 +387,7 @@ mod tests {
         let changes = change(&mut base, "Oscillator", "简谐振子", "", "ed-1").unwrap();
         assert_eq!(changes[0], object! { "source" => "oscillator", "from" => "谐振子", "to" => "简谐振子" });
         assert_eq!(base["terms"][0]["conflict_candidates"], array![object! { "target" => "谐振子", "votes" => 0 }]);
-        let replaced = replace_target("Two oscillators.", "简谐振子与谐振子", &changes[0]).unwrap();
+        let replaced = replace_target("An oscillator.", "简谐振子与谐振子", &changes[0]).unwrap();
         assert_eq!(replaced.as_deref(), Some("简谐振子与简谐振子"));
     }
 }

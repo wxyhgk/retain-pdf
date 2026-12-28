@@ -85,7 +85,7 @@ pub fn run(book: &Book, batches: &[&[Segment]]) -> Result<Vec<Batch>> {
             report(state.1)?;
         }
         Ok(terms)
-    }, |_| Ok::<_, Error>(()))?;
+    }, |_, _| Ok::<_, Error>(()))?;
     for (batch, terms) in results.iter_mut().filter(|batch| !batch.is_reused).zip(answers) {
         batch.terms = terms?;
     }

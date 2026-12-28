@@ -155,7 +155,11 @@ impl Chat<'_> {
         &self, phase: &str, batches: &[[Value; 2]], workers: usize, mut done: impl FnMut(usize) -> Result<()>,
     ) -> Result<Vec<Result<String>>> {
         if workers > 1 && batches.len() > 1 {
-            return in_parallel(batches, workers, |_, messages| self.request(phase, messages), done);
+            let mut count = 0;
+            return in_parallel(batches, workers, |_, messages| self.request(phase, messages), |_, _| {
+                count += 1;
+                done(count)
+            });
         }
         let mut answers = Vec::with_capacity(batches.len());
         for messages in batches {

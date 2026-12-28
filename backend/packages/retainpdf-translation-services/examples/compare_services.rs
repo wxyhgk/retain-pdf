@@ -11,7 +11,7 @@ use retainpdf_translation_services::continuation::{
     annotate_continuations, review_continuations, ContinuationReview, ContinuationSummary, Decisions, PairBatch,
 };
 use retainpdf_translation_services::context::annotate_context_windows;
-use retainpdf_translation_services::finalization::{recover_untranslated, FinalRecovery, RecoveryRequest};
+use retainpdf_translation_services::finalization::{max_items, recover_untranslated, FinalRecovery, RecoveryRequest};
 use retainpdf_translation_services::glossary_usage::{summarize_glossary_usage, GlossarySource};
 use retainpdf_translation_services::qa;
 use retainpdf_translation_services::review_report::build_translation_review;
@@ -183,6 +183,7 @@ fn recover(book: &Value) -> Value {
     let recovery = FinalRecovery {
         ask: &ask,
         target_language: "简体中文",
+        max_items: max_items(64),
         workers: 1,
         on_progress: &mut |done, total, id| progress.push(array![done as i64, total as i64, id]),
     };

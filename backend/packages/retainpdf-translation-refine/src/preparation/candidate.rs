@@ -114,7 +114,7 @@ mod tests {
         for source in ["harmonic oscillator", "DFT", "the Born rule", "Schrödinger equation", "p-value"] {
             assert!(is_term(source).unwrap(), "{source}");
         }
-        for source in ["x", "f(x", "f (x)", "the model", "Alpha", "Fig. 3", "Eq (2)", "E=mc", "1234a", "a b c d e f g", "[math] b", ""] {
+        for source in ["x", "f(x", "f (x)", "the model", "Alpha", "Fig. 3", "Eq (2)", "E=mc", "1234a", "b c d e f g h", "[math] b", ""] {
             assert!(!is_term(source).unwrap(), "{source}");
         }
     }

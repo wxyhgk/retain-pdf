@@ -31,15 +31,16 @@ pub(crate) fn request_digest(prompt_version: &str, model: &str, messages: &[Valu
     sha256_json(&object! { "prompt_version" => prompt_version, "model" => model, "messages" => messages.to_vec() })
 }
 
-/// 几个线程一起做，结果按原来的次序；一件没做成不影响别的。每做完一件在调用方的线程里报一声做完了几件。
+/// 几个线程一起做，结果按原来的次序；一件没做成不影响别的。每做完一件在调用方的线程里叫一次 `done(第几件, 结果)`。
 pub(crate) fn in_parallel<T: Sync, R: Send, E>(
-    jobs: &[T], workers: usize, work: impl Fn(usize, &T) -> R + Sync, mut done: impl FnMut(usize) -> std::result::Result<(), E>,
+    jobs: &[T], workers: usize, work: impl Fn(usize, &T) -> R + Sync, mut done: impl FnMut(usize, &R) -> std::result::Result<(), E>,
 ) -> std::result::Result<Vec<R>, E> {
     let mut results: Vec<_> = jobs.iter().map(|_| None).collect();
     if workers <= 1 || jobs.len() <= 1 {
         for (at, job) in jobs.iter().enumerate() {
-            results[at] = Some(work(at, job));
-            done(at + 1)?;
+            let result = work(at, job);
+            done(at, &result)?;
+            results[at] = Some(result);
         }
     } else {
         let next = AtomicUsize::new(0);
@@ -56,9 +57,9 @@ pub(crate) fn in_parallel<T: Sync, R: Send, E>(
                 });
             }
             drop(sender);
-            for (count, (at, result)) in answers.iter().enumerate() {
+            for (at, result) in answers.iter() {
+                done(at, &result)?;
                 results[at] = Some(result);
-                done(count + 1)?;
             }
             Ok(())
         })?;
