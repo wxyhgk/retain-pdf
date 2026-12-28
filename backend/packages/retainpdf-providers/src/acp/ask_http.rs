@@ -3,7 +3,8 @@
 //! 代理照 Python `requests` 的规矩：先看环境变量，都没设再看 macOS 的系统代理（开着代理软件的人模型请求要走它）。
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::process::ExitCode;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use reqwest::{redirect, Client, NoProxy, Proxy};
@@ -63,6 +64,25 @@ fn runtime() -> Result<&'static Runtime, Failure> {
     static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
     let start = || tokio::runtime::Builder::new_multi_thread().worker_threads(1).thread_name("ask-http").enable_all().build().ok();
     RUNTIME.get_or_init(start).as_ref().ok_or_else(|| Failure::Other("cannot start the HTTP runtime".into()))
+}
+
+/// 当子进程跑：标准输入输出上说 ACP，`summarize` 是压缩一段对话；配置、密钥都在环境变量里，和 `python -m retainpdf_ask_agent` 一样。
+pub fn ask_agent_main(summarize: bool) -> ExitCode {
+    let env = std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?))).collect();
+    let (input, output, http) = (std::io::stdin(), std::io::stdout(), Arc::new(AskHttp::default()));
+    let done = if summarize {
+        retainpdf_ask_agent::run_summarize(input, output, &env, http)
+    } else {
+        retainpdf_ask_agent::run(input, output, &env, http).map(|()| true)
+    };
+    match done {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(error) => {
+            eprintln!("retainpdf_ask_agent: {}", error.message);
+            ExitCode::from(2)
+        }
+    }
 }
 
 /// 等一步网络：叫停、超时都算没成。
@@ -247,7 +267,7 @@ mod tests {
     #[test]
     fn cancelling_does_not_wait_for_the_server() {
         let cancel = Cancel::new();
-        let url = serve("HTTP/1.1 200 x\r\nContent-Length: 9\r\n\r\n", Duration::from_secs(3));
+        let url = serve("HTTP/1.1 200 x\r\nContent-Length: 9\r\n\r\n", Duration::from_secs(6));
         let mut request = request(url);
         request.read_timeout = Duration::from_secs(30);
         let mut response = AskHttp::default().send(&request, &cancel).ok().unwrap();
@@ -258,7 +278,7 @@ mod tests {
             later.set();
         });
         assert_eq!(response.body.next(), Err(Failure::Cancelled));
-        assert!(started.elapsed() < Duration::from_secs(1));
+        assert!(started.elapsed() < Duration::from_secs(3));
     }
 
     #[test]

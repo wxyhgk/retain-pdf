@@ -9,3 +9,6 @@ description = "阅读页提问的自带 agent：ACP 服务端、读书和记忆�
 retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-normalize = { path = "../retainpdf-normalize" }
 retainpdf-regex = { path = "../retainpdf-regex" }
+
+[dev-dependencies]
+retainpdf-flate = { path = "../retainpdf-flate" }

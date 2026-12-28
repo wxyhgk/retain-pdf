@@ -192,8 +192,11 @@ pub(crate) fn merge_system(messages: &[Value]) -> Vec<Value> {
     out
 }
 
+/// 谁说的、内容。
+type Turn<'a> = (&'static str, &'a Value);
+
 /// system 的几段文字，和其余的消息。
-fn split_system(messages: &[Value]) -> Result<(Vec<String>, Vec<(&'static str, &Value)>)> {
+fn split_system(messages: &[Value]) -> Result<(Vec<String>, Vec<Turn<'_>>)> {
     let (mut system, mut turns) = (Vec::new(), Vec::new());
     for message in messages.iter().filter(|message| message.as_object().is_some()) {
         let role = message.text("role")?;

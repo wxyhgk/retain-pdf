@@ -39,6 +39,10 @@
 `retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
 
+`retainpdf-ask-agent` 是阅读页提问的自带 agent 的 Rust 版（ACP 服务端、读书和记忆的工具、三种协议的流式模型请求），不带第三方包；发请求的真实现是
+`retainpdf-providers` 的 `acp/ask_http.rs`。后端现在起的还是 Python 版 `backend/ask-agent`，两边要一样：改了任一边跑 `cargo test -p retainpdf-ask-agent`，
+再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的对一遍；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
+
 `backend/relay`（2026-11-27 新建）是按页卖翻译的中转服务，单独部署在海外服务器上，不进桌面安装包，不依赖 rust_api 和其他包；说明见 [`backend/relay/README.md`](../../../backend/relay/README.md)。
 
 Python 的翻译 agent 包 `retainpdf-translation-agent`（`backend/translation-agent`，2026-10-29 新建）：一次翻一整页、逐块校验、

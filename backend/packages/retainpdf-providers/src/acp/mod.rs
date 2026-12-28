@@ -33,7 +33,7 @@ use axum::http::HeaderMap;
 use retainpdf_api_base::error::AppError;
 use serde::{Deserialize, Serialize};
 
-pub use ask_http::AskHttp;
+pub use ask_http::{ask_agent_main, AskHttp};
 pub use bridge::{run_bridge, run_bridge_with_asks, AgentProcess, BridgeOut, SessionDefaults, CLOSE_AGENT_ENDED};
 pub use control::{
     attach_control_session, ControlKeep, ControlRegistration, ControlSession, ControlSessions, PermissionAnswer, PermissionAsk,

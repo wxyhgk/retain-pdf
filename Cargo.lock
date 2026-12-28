@@ -1635,6 +1635,7 @@ dependencies = [
 name = "retainpdf-ask-agent"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-flate",
  "retainpdf-json",
  "retainpdf-normalize",
  "retainpdf-regex",

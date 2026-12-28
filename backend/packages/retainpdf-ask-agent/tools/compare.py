@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
@@ -50,12 +51,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/v1/") and not self.path.startswith("/api/v1/models"):
             state["backend_seen"].append(seen)
             reply = state["backend"](self.command, self.path, body)
+            state["backend_replies"].append([self.command, self.path, body, *reply[:3], len(reply) > 3 and reply[3]])
         else:
             state["model_seen"].append(seen)
             routes = state["routes"]
             route = next((routes[key] for key in routes if self.path.startswith(key)), None)
             if route is None and self.command == "GET":
                 route = 404, "text/plain", b"no such route"
+            state["route_replies"].append([self.command, self.path, body, *route[:3], False]) if route is not None else None
             reply = route if route is not None else (state["model"].pop(0) if state["model"] else (500, "text/plain", b"script is over"))
         self.reply(*reply)
 
@@ -154,7 +157,11 @@ def turn(text="", thought="", calls=(), usage=(40, 5), stop=None):
     return {"text": text, "thought": thought, "calls": list(calls), "usage": usage, "stop": stop}
 
 
-def pieces(text, size=3):
+PIECE = 3
+
+
+def pieces(text, size=1):
+    size *= PIECE
     return [text[i:i + size] for i in range(0, len(text), size)]
 
 
@@ -167,7 +174,7 @@ def events(protocol, turn):
         out += [("", {"choices": [{"delta": {"content": part}}]}) for part in pieces(turn["text"])]
         for index, (key, name, arguments) in enumerate(turn["calls"]):
             out.append(("", {"choices": [{"delta": {"tool_calls": [{"index": index, "id": key, "type": "function", "function": {"name": name, "arguments": ""}}]}}]}))
-            out += [("", {"choices": [{"delta": {"tool_calls": [{"index": index, "function": {"arguments": part}}]}}]}) for part in pieces(arguments, 5)]
+            out += [("", {"choices": [{"delta": {"tool_calls": [{"index": index, "function": {"arguments": part}}]}}]}) for part in pieces(arguments, 2)]
         out.append(("", {"choices": [{"delta": {}, "finish_reason": turn["stop"] or ("tool_calls" if turn["calls"] else "stop")}]}))
         if turn["usage"]:
             out.append(("", {"choices": [], "usage": {"prompt_tokens": given, "completion_tokens": produced, "prompt_tokens_details": {"cached_tokens": 7},
@@ -181,7 +188,7 @@ def events(protocol, turn):
         if turn["text"]:
             blocks.append(({"type": "text", "text": "", "citations": None}, [{"type": "text_delta", "text": p} for p in pieces(turn["text"])]))
         for key, name, arguments in turn["calls"]:
-            blocks.append(({"type": "tool_use", "id": key, "name": name, "input": {}}, [{"type": "input_json_delta", "partial_json": p} for p in pieces(arguments, 5)]))
+            blocks.append(({"type": "tool_use", "id": key, "name": name, "input": {}}, [{"type": "input_json_delta", "partial_json": p} for p in pieces(arguments, 2)]))
         for index, (block, deltas) in enumerate(blocks):
             out.append(("content_block_start", {"type": "content_block_start", "index": index, "content_block": block}))
             out += [("content_block_delta", {"type": "content_block_delta", "index": index, "delta": delta}) for delta in deltas]
@@ -234,7 +241,7 @@ class Side:
         self.scenario = scenario
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.state = {"model": list(scenario.get("model", [])), "routes": scenario.get("routes", {}), "backend": scenario.get("backend") or backend(),
-                             "model_seen": [], "backend_seen": []}
+                             "model_seen": [], "backend_seen": [], "backend_replies": [], "route_replies": []}
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.host = f"127.0.0.1:{self.server.server_address[1]}"
         self.folder = Path(tempfile.mkdtemp(prefix="ask-"))
@@ -486,7 +493,7 @@ def scenarios(fuzz):
         {"raw": b"\n  \nnot json\n[1]\n3\n{}\n{\"method\": 3, \"id\": 1}\n"}, {"raw": "{\"id\": \"字\", \"method\": \"nope/字\"}\r\n{\"method\": \"nope\"}\n".encode()},
         {"raw": b'{"id": 1.5, "method": "initialize", "params": null}\n{"id": [1, {"a": null}], "method": "session/new", "params": [1]}\n{"id": null, "method": "x"}\n'}, NEW,
         ask(prompt=[]), ask(prompt=[{"type": "text", "text": ""}]), ask(prompt=["x", {"type": "nope"}, None]), {"rpc": "session/prompt", "params": {"sessionId": "zz", "prompt": []}},
-        {"rpc": "session/prompt", "params": {"sessionId": 5}}, {"rpc": "session/cancel", "params": {"sessionId": "zz"}}, {"rpc": "session/cancel", "params": {"sessionId": "zz"}, "notify": True},
+        {"rpc": "session/prompt", "params": {"sessionId": 5}}, {"rpc": "session/cancel", "params": {"sessionId": "zz"}, "no_wait": True}, {"rpc": "session/cancel", "params": {"sessionId": "zz"}, "notify": True},
         {"rpc": "authenticate"}, ask(prompt=[{"type": "text", "text": "看图"}, {"type": "image", "data": "QUJD", "mimeType": "image/png"}, {"type": "image", "data": "QUJD"}, {"type": "image", "uri": "http://x/y.png"},
                                                 {"type": "resource", "resource": {"uri": "file:///a.txt", "text": "附件"}}, {"type": "resource", "resource": {"uri": "file:///b", "blob": "QUJD", "mimeType": "image/png"}},
                                                 {"type": "resource_link", "uri": "file:///c", "name": "c"}, {"type": "audio", "data": "x"}]),
@@ -573,6 +580,55 @@ def differences(name, scenario):
     return name, out
 
 
+# 回放用的场景：不靠时机，也不起真的检查器
+RECORDED = (r"(plain|junk|odd-text|stop-(length|refusal|pause)|event-.*|http-(401|402|500-list|503-text|obj)|drop|400s|400-then-ok|choose|loop-(book|control|openui)|place-(book|control)-\d+"
+            r"|fuzz-(1|4)|think-(auto|max)-(fake|claude|gpt).*|kind|ok|side|chars|chars-odd|bad|bad2|blank|list|model-401|model-nothing)$|^(probe-anthropic|backend|env|odd-input|long-history|two-sessions)|^host-[1-5]?\d-|^openui-no-prompt")
+NOT_RECORDED = r"^(env-(dns|refused.*|bad-window|port-ollama|bad-url|dead-backend|bad-backend))$|-regions-drop|-control-drop|backend-.*-image-huge|^openui-(?!no-prompt)"
+
+
+def record(path, fuzz):
+    """Python 版的结果存成一份，`tests/replay.rs` 照着它回放（没有 Python 也能测）。"""
+    global PIECE
+    PIECE = 25
+    chosen = {name: one for name, one in scenarios(fuzz).items() if re.search(RECORDED, name) and not re.search(NOT_RECORDED, name)}
+    out = {}
+
+    def text(content):
+        raw = content if isinstance(content, bytes) else b"".join(part for part in content if part)
+        try:
+            return raw.decode()
+        except UnicodeDecodeError:
+            return {"latin1": raw.decode("latin-1")}
+
+    def one(item):
+        name, scenario = item
+        side = Side([sys.executable, "-m", "retainpdf_ask_agent"], scenario)
+        result = side.run()
+        state = side.server.state
+        replies = {repr(one[:3]): one for one in state["backend_replies"] + state["route_replies"]}
+        steps = [{**step, "raw": step["raw"].decode()} if "raw" in step else step for step in scenario["steps"] if "sleep" not in step]
+        env = {key: value.replace(str(REPO), "$REPO") for key, value in scenario.get("env", {}).items() if value is not None and "proxy" not in key.lower()}
+        for key in ("model", "backend"):
+            seen = [[method, path, " ".join(f"{name}={value}" for name, value in headers if name != "accept"), body.decode()] for method, path, headers, body in state[f"{key}_seen"]]
+            result[f"{key} requests"] = json.loads(side.plain(json.dumps(sorted(seen) if key == "backend" else seen, ensure_ascii=False).encode()))
+        return name, {"args": scenario.get("args", []), "env": env, "unset": [key for key, value in scenario.get("env", {}).items() if value is None], "steps": steps, "files": scenario.get("files", {}),
+                      "model": [[reply[0], reply[1], text(reply[2]), len(reply) > 3 and reply[3] == "drop"] for reply in scenario.get("model", [])[:len(state["model_seen"])]],
+                      "replies": [[one[0], one[1], text(one[2]), one[3], one[4], text(one[5]), one[6] == "drop"] for one in replies.values()], "python": result}
+
+    with ThreadPoolExecutor(5) as pool:
+        out = dict(pool.map(one, chosen.items()))
+    # 书、页图这些回应各场景都一样，只存一份，场景里写序号
+    shared = []
+    for scenario in out.values():
+        for index, reply in enumerate(scenario["replies"]):
+            if reply not in shared:
+                shared.append(reply)
+            scenario["replies"][index] = shared.index(reply)
+    whole = {"replies": shared, "scenarios": out}
+    Path(path).write_bytes(zlib.compress(json.dumps(json.loads(json.dumps(whole)), ensure_ascii=False).encode(), 9))
+    print(f"存了 {len(out)} 个场景")
+
+
 def show(key, python, rust):
     if isinstance(python, list) and isinstance(rust, list):
         for index in range(max(len(python), len(rust))):
@@ -589,7 +645,10 @@ def main():
     parser.add_argument("--only", default="")
     parser.add_argument("--fuzz", type=int, default=40)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--record", default="")
     options = parser.parse_args()
+    if options.record:
+        return record(options.record, 40)
     chosen = {name: one for name, one in scenarios(options.fuzz).items() if re.search(options.only, name)}
     failed = 0
     with ThreadPoolExecutor(options.jobs) as pool:

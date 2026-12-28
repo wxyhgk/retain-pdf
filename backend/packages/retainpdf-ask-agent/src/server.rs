@@ -116,6 +116,8 @@ impl Budget {
     }
 }
 
+pub type Remember = Box<dyn Fn(&str) + Send + Sync>;
+
 /// 开服务端要的东西；没有的那几样就没有对应的工具、选项。
 #[derive(Default)]
 pub struct Setup {
@@ -127,7 +129,7 @@ pub struct Setup {
     pub memory: Option<MemoryTools>,
     pub thinking: Option<ThinkingOptions>,
     /// 用户改了思考档位时叫一声，记下来下次默认它。
-    pub remember_thinking: Option<Box<dyn Fn(&str) + Send + Sync>>,
+    pub remember_thinking: Option<Remember>,
 }
 
 struct Session {
