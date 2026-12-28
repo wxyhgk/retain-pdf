@@ -1,7 +1,6 @@
 //! 整个阶段：读说明，起对应的一家，登记产物。标准输出每行 `label: value`，由 `retainpdf-runner` 的 `stdout_parser` 读。
 use crate::config::Providers;
 use crate::http::Http;
-use crate::log::Log;
 use crate::spec::{Dirs, Spec, SCHEMA};
 use crate::{glm, local_command, normalize, paddle, runtime, Clock, Done, Job, LoadModel, Result};
 use retainpdf_json::{object, Object, Value};
@@ -16,6 +15,7 @@ use retainpdf_stage_base::contracts::{
 use retainpdf_stage_base::events::{Event, EventWriter, Events};
 use retainpdf_stage_base::failure::{report_failure, Worker};
 use retainpdf_stage_base::io::{save_json, Layout};
+use retainpdf_stage_base::log::Log;
 use retainpdf_stage_base::secrets::{get_secret, resolve_credential_ref};
 use std::path::Path;
 
@@ -46,7 +46,7 @@ fn work(
     let dirs = Dirs::new(&spec.job_root);
     copy_source(&mut spec, &dirs)?;
     dirs.check()?;
-    *log = Log::open(&dirs.logs)?;
+    *log = Log::open(&dirs.logs, "provider-pipeline")?;
     let writer = EventWriter::new(&spec.job_id, &dirs.logs, &spec.provider, log.clone())?;
     let events_path = writer.path();
     let events = Events::from(writer);

@@ -154,7 +154,7 @@ impl Arguments<'_> {
     }
 }
 
-/// 和自带 agent 的 `tool_title`（`backend/ask-agent` 的 `tools.py`、`pi-agent` 的 `book.ts`）一样的话。
+/// 和自带 agent 的 `tool_title`（`retainpdf-ask-agent`、`pi-agent` 的 `book.ts`）一样的话。
 fn describe(name: &str, arguments: &Arguments<'_>) -> Option<(String, &'static str)> {
     let pages = |key: &str| -> Option<String> {
         let numbers = arguments.numbers(key);

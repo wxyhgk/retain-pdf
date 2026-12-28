@@ -1,9 +1,9 @@
 """Python 版和 Rust 版对着同一个本机假服务（模型 + 后端）跑同样的场景，比标准输出、发出去的请求、退出码、落盘的文件。
 
     cargo build -p retainpdf-providers --example ask_agent
-    PYTHONPATH=<backend/ask-agent、base、translation、math、pipeline 的绝对路径> python tools/compare.py [--only 名字] [--fuzz 200]
+    PYTHONPATH=<删掉 Python 版以前的仓库>/backend/{ask-agent,base,translation,math,pipeline} python tools/compare.py [--only 名字] [--fuzz 200]
 
-会话编号、耗时每次不同，抹平了再比；书在后台取，所以后端请求不比先后。Python 版删掉以后这个脚本一起删。
+会话编号、耗时每次不同，抹平了再比；书在后台取，所以后端请求不比先后。Python 版已删，取 cff2f6e22 以前（含）的提交对。
 """
 from __future__ import annotations
 

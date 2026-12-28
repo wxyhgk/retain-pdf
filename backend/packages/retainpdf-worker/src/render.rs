@@ -1,5 +1,6 @@
-//! 渲染：学习版先换好英文词，再排版，最后重算翻译质量报告。手机版、精修、Typst 路线还只有 Python 版会做，整个交给它。
+//! 渲染：学习版先换好英文词，再排版，最后重算翻译质量报告；手机版交给 `retainpdf-layout-agent`。精修、Typst 路线还只有 Python 版会做，整个交给它。
 use crate::{failed, say};
+use retainpdf_layout_agent as layout;
 use retainpdf_render::stage::{self, Spec, Stop};
 use retainpdf_stage_base::events::{EventWriter, Events, StdoutSink};
 use retainpdf_stage_base::failure::Worker;
@@ -7,6 +8,7 @@ use retainpdf_stage_base::paths::JobDir;
 use retainpdf_translation_services::qa::refresh_after_render;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
 const WORKER: Worker<'static> = Worker { default_stage: "rendering", provider: "rendering", ocr_vendor: "" };
 
@@ -18,6 +20,18 @@ fn python(program: &Path, spec: &Path) -> Result<(), String> {
         Ok(status) => Err(format!("render worker (python) failed: {status}")),
         Err(error) => Err(format!("cannot start {}: {error}", program.display())),
     }
+}
+
+/// 要做手机版就做，返回做成没有；普通渲染是 `None`。没成时原因已经打到标准错误。
+pub fn phone(path: &Path) -> Option<bool> {
+    let done = layout::Spec::load(path).and_then(|spec| {
+        let Some(spec) = spec else { return Ok(None) };
+        Ok(Some(layout::run(&spec, Arc::new(retainpdf_http::ModelHttp::default()), &WORKER)))
+    });
+    done.unwrap_or_else(|error| {
+        eprintln!("{}", failed(error, &WORKER));
+        Some(false)
+    })
 }
 
 pub fn run(path: &Path, fallback: Option<&Path>) -> Result<(), String> {

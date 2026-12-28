@@ -8,6 +8,7 @@ description = "阶段 worker：后端程序带着子命令再起一份自己，�
 [dependencies]
 retainpdf-http = { path = "../retainpdf-http" }
 retainpdf-image = { path = "../retainpdf-image" }
+retainpdf-layout-agent = { path = "../retainpdf-layout-agent" }
 retainpdf-normalize = { path = "../retainpdf-normalize" }
 retainpdf-ocr = { path = "../retainpdf-ocr" }
 retainpdf-ocr-model = { path = "../retainpdf-ocr-model" }

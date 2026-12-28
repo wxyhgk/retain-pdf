@@ -1,4 +1,4 @@
-//! 手机版做成以后的结果摘要（`phone-layout.v1.json`，Python `runtime/pipeline/phone_layout.py` 写的）里，后端要用的几样。
+//! 手机版做成以后的结果摘要（`phone-layout.v1.json`，`retainpdf-layout-agent` 写的）里，后端要用的几样。
 
 use std::path::Path;
 
