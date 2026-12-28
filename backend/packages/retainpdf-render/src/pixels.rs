@@ -5,6 +5,7 @@ use retainpdf_pdf::{Document, Picturing, Ref, Result};
 use retainpdf_py::round;
 
 use crate::rect::Rect;
+use crate::picturing;
 
 const SCALE: f64 = 2.0;
 /// 和底色任一通道差过这么多算墨迹。
@@ -41,7 +42,7 @@ fn is_ink(color: Rgb, background: Rgb) -> bool {
 
 impl Pixels {
     pub fn of(document: &Document, page: Ref) -> Result<Self> {
-        document.picture(page, &Picturing { scale: SCALE, ..Picturing::default() }).map(Self)
+        document.picture(page, &Picturing { scale: SCALE, ..picturing() }).map(Self)
     }
 
     fn at(&self, x: usize, y: usize) -> Rgb {

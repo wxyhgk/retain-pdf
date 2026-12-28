@@ -9,6 +9,7 @@ use retainpdf_regex::regex;
 
 use crate::rect::Rect;
 use crate::tokens::{tokenize, Kind};
+use crate::picturing;
 
 /// 译文文件里的一块，和量它要用的东西。
 pub struct Item<'a> {
@@ -40,7 +41,7 @@ fn letters(text: &str) -> usize {
     text.chars().filter(|char| !is_space(*char)).count()
 }
 
-fn median(mut values: Vec<f64>) -> Option<f64> {
+pub(crate) fn median(mut values: Vec<f64>) -> Option<f64> {
     values.sort_by(f64::total_cmp);
     let middle = values.len() / 2;
     match values.len() {
@@ -163,7 +164,7 @@ fn token_width(kind: Kind, text: &str) -> Result<f64> {
 }
 
 /// 公式里看得见的字：样式命令不算，别的命令算一个字。
-fn visible_formula(formula: &str) -> Result<String> {
+pub(crate) fn visible_formula(formula: &str) -> Result<String> {
     let text = aggressively_simplify_formula_for_latex_math(formula)?;
     let style = regex!(r"\\(?:left|right|mathrm|mathbf|mathit|mathsf|mathtt|text|operatorname|displaystyle|textstyle|scriptstyle|scriptscriptstyle)\b");
     let text = regex!(r"\\[A-Za-z]+").sub("x", &style.sub("", &text)?)?;
@@ -215,7 +216,7 @@ pub fn indents(document: &Document, page: Ref, items: &[Item<'_>], text: &TextPa
     }
     looks.truncate(MAX_LOOKS);
     // 画不出来就当没有缩进，不耽误排版
-    let Ok(picture) = document.picture(page, &Picturing { scale: LOOK_SCALE, ..Picturing::default() }) else { return Ok(found) };
+    let Ok(picture) = document.picture(page, &Picturing { scale: LOOK_SCALE, ..picturing() }) else { return Ok(found) };
     for (index, bbox, least) in looks {
         let lefts: Vec<f64> = ink_lefts(&picture, &bbox).into_iter().map(|left| left as f64 / LOOK_SCALE).collect();
         found[index] = accepted(&lefts, least, size);

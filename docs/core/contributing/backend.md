@@ -79,6 +79,7 @@ pi 用它的提示词，两边要一样：改了任一边跑 `cargo test -p reta
 `retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`render-only`，后面跟 `--spec <文件>`；渲染另带 `--python <程序>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
 阶段的实现在各自的包里（归一化是 `retainpdf-normalize`，OCR 是 `retainpdf-ocr`，渲染是 `retainpdf-render`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
+它还带几个按需生成文件的子命令：`layout-docx`（导出 Word）、`page-image`（封面、页预览）、`repair-pdf`（上传时修坏文件），在它的 `files.rs`。
 画 PDF 页面时没内嵌的标准字体由 `retainpdf-standard-fonts` 代替（自带约 340 KB 字体），画给人或模型看的图都要把它填进 `Picturing::substitute`，不填字会缺。
 `retainpdf-ocr` 不用第三方包，发请求经过它的 `http::Http` 接口；用 reqwest 的实现单独在 `retainpdf-http`，超时、跳转、报错的名字都照 Python 的 `requests`。
 别人给的地址（OCR 回复里的图片）下载前过 `retainpdf-net-guard`：只连公网和用户配置的那台服务商主机，跳转、域名解析以后都查；`retainpdf-http`、`retainpdf-runner` 都用它。

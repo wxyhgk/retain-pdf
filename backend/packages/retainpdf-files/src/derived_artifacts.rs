@@ -15,23 +15,13 @@ pub(crate) use freshness::cached_output_is_fresh;
 
 #[derive(Clone, Copy)]
 pub struct DerivedArtifactDeps<'a> {
-    pub python_bin: &'a str,
-    pub pipeline_command: &'a str,
+    /// 带子命令起它（`retainpdf-worker`）。
+    pub worker_command: &'a str,
 }
 
 impl<'a> DerivedArtifactDeps<'a> {
-    pub fn new(python_bin: &'a str) -> Self {
-        Self {
-            python_bin,
-            pipeline_command: "retainpdf-pipeline",
-        }
-    }
-
-    pub fn with_pipeline_command(python_bin: &'a str, pipeline_command: &'a str) -> Self {
-        Self {
-            python_bin,
-            pipeline_command,
-        }
+    pub fn new(worker_command: &'a str) -> Self {
+        Self { worker_command }
     }
 }
 

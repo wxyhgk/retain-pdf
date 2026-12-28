@@ -16,3 +16,4 @@ retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }
 retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-standard-fonts = { path = "../retainpdf-standard-fonts" }

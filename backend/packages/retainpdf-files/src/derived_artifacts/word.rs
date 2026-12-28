@@ -40,7 +40,7 @@ impl Default for LayoutDocxOptions {
 /// 没有」。当时 data/jobs 下还躺着 5 份缓存，最早的是 9 月 18 日的。
 ///
 /// 版本进了文件名，所以加一之后旧产物不会被命中（也不会被删，磁盘上多占一份）。
-const RENDERER_VERSION: u32 = 2;
+const RENDERER_VERSION: u32 = 3;
 
 impl LayoutDocxOptions {
     /// 缓存键的一部分：换了 DPI 或导出器版本就是另一份产物，不能命中上一份。
@@ -57,10 +57,9 @@ impl LayoutDocxOptions {
 /// 这份 docx 由哪些文件决定（新鲜度的输入）。
 ///
 /// - 源 PDF：背景图。
-/// - 译文 PDF（在的时候）：收敛后的字号和行距是从它里面读回来的（见 Python 侧
-///   `typography_readback`），它一重渲染这份 docx 就过期了。不在的时候导出走 `html_fit`。
-/// - `job_root/translated/` 的 manifest 和断点：正文是 Python 从这里的 manifest 和页文件读的
-///   （`word/job_io.py`）。手改译文只原子换掉页文件和断点（generation 加一），PDF 都不动（S34，
+/// - 译文 PDF（在的时候）：收敛后的字号和行距是从它里面读回来的（`retainpdf-render`
+///   的 `word.rs`），它一重渲染这份 docx 就过期了。不在的时候从原文字号往下找装得下的。
+/// - `job_root/translated/` 的 manifest 和断点：正文从这里的 manifest 和页文件读。手改译文只原子换掉页文件和断点（generation 加一），PDF 都不动（S34，
 ///   2026-11-26 以前只看两个 PDF，改了译文下载的还是旧 Word）。断点每次提交都换，取它的戳就够，
 ///   不用一页页取页文件的戳。没有断点的老任务，戳记成「不在」，和以前一样只跟着 manifest 变。
 fn layout_docx_inputs(job_root: &Path, source_pdf: &Path, translated_pdf: Option<&Path>) -> Vec<PathBuf> {
@@ -72,7 +71,7 @@ fn layout_docx_inputs(job_root: &Path, source_pdf: &Path, translated_pdf: Option
     inputs
 }
 
-/// 和 Python `word/job_io.py` 读的目录一致（`job_root / "translated"`）。
+/// 和 `retainpdf-render` 的 `word.rs` 读的目录一致（`job_root/translated`）。
 const TRANSLATED_DIR_NAME: &str = "translated";
 
 pub fn ensure_layout_docx(
@@ -98,7 +97,7 @@ pub fn ensure_layout_docx(
             BUILD_TIMEOUT,
             &inputs,
             |temporary| {
-                let mut command = std::process::Command::new(deps.pipeline_command);
+                let mut command = std::process::Command::new(deps.worker_command);
                 command
                     .arg("layout-docx")
                     .arg("--job-root")
@@ -107,7 +106,7 @@ pub fn ensure_layout_docx(
                     .arg(temporary)
                     .arg("--dpi")
                     .arg(options.dpi.to_string())
-                    // 把已经解析好的路径传过去，别让 Python 靠 job_root 再猜一遍。
+                    // 把已经解析好的路径传过去，别让它靠 job_root 再猜一遍。
                     // translate-only 的任务自己的 source/ 是空的，源 PDF 在上游 OCR
                     // 任务目录里——这边 resolve_source_pdf 找得到，那边按 job_root 找
                     // 不到，表现是整条导出 500 而报错里看不出原因。

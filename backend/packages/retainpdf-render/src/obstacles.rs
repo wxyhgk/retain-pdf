@@ -9,6 +9,7 @@ use retainpdf_pdf::{Document, Drawing, Picturing, Ref, Result, ShapeKind};
 
 use crate::analysis::page_rect;
 use crate::rect::Rect;
+use crate::picturing;
 
 /// 最大的一张图盖住这么多页面就是扫描页：题框、表格线都在像素里，得从画出来的图里找。
 const RASTER_COVERAGE: f64 = 0.5;
@@ -163,7 +164,7 @@ fn solid(bbox: &Rect, origin: &str) -> Value {
 
 /// 把页面画小了找墨迹。整格落在 `known` 里的不算；跨在边上的留着，题框线、表格线就在那种格子里。
 fn ink(document: &Document, page: Ref, scale: f64, known: &[Rect]) -> Result<Vec<Value>> {
-    let picture = document.picture(page, &Picturing { scale, ..Picturing::default() })?;
+    let picture = document.picture(page, &Picturing { scale, ..picturing() })?;
     let whole = page_rect(document, page);
     let origin = if scale == RASTER_SCALE { "raster-ink" } else { "dense-ink" };
     Ok(ink_boxes(&picture, whole.width(), whole.height(), known).iter().map(|bbox| solid(bbox, origin)).collect())
