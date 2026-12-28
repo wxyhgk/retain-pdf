@@ -21,6 +21,35 @@ pub fn pdf(pages: usize) -> Vec<u8> {
         format!("<</Type/Pages/Count {pages}/Kids[{}]>>", kids.join(" ")),
     ];
     objects.extend((0..pages).map(|page| format!("<</Type/Page/Parent 2 0 R/MediaBox[0 0 {} 300]>>", 200 + page)));
+    build(&objects)
+}
+
+/// 每页一段内容流的书，字体 `/F` 是 Helvetica、`/M` 是 Courier，页宽同上。
+pub fn drawn(pages: &[String]) -> Vec<u8> {
+    let kids: Vec<_> = (0..pages.len()).map(|page| format!("{} 0 R", 5 + page * 2)).collect();
+    let font = |name: &str| format!("<</Type/Font/Subtype/Type1/BaseFont/{name}/Encoding/WinAnsiEncoding>>");
+    let mut objects = vec![
+        "<</Type/Catalog/Pages 2 0 R>>".to_owned(),
+        format!("<</Type/Pages/Count {}/Kids[{}]>>", pages.len(), kids.join(" ")),
+        font("Helvetica"),
+        font("Courier"),
+    ];
+    for (page, content) in pages.iter().enumerate() {
+        let (width, stream) = (200 + page, 6 + page * 2);
+        objects.push(format!(
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 {width} 300]/Resources<</Font<</F 3 0 R/M 4 0 R>>>>/Contents {stream} 0 R>>"
+        ));
+        objects.push(format!("<</Length {}>>\nstream\n{content}\nendstream", content.len()));
+    }
+    build(&objects)
+}
+
+/// 一行字：字体、字号、位置。
+pub fn line(font: &str, size: f64, at: (f64, f64), text: &str) -> String {
+    format!("BT /{font} {size} Tf {} {} Td ({text}) Tj ET ", at.0, at.1)
+}
+
+fn build(objects: &[String]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (index, object) in objects.iter().enumerate() {
@@ -175,8 +204,11 @@ impl Task {
 
     /// 原文写在任务目录外面，像用户上传的；末尾带上测试名，每个测试的都不一样。
     pub fn source(&self, pages: usize) -> PathBuf {
+        self.save(pdf(pages))
+    }
+
+    pub fn save(&self, mut data: Vec<u8>) -> PathBuf {
         let path = self.base.join("book.pdf");
-        let mut data = pdf(pages);
         data.extend(format!("%{}\n", self.name).bytes());
         std::fs::write(&path, data).unwrap();
         path

@@ -109,7 +109,7 @@ impl OcrStreamWriter {
             let message = format!("ready pages {ready:?} out of range for a {page_count}-page stream document");
             return Err(Error::value(message));
         }
-        save_json_atomic(&document_path(&self.ocr_dir), document, Layout::Indent(2), true)?;
+        save_json_atomic(&document_path(&self.ocr_dir), document, Layout::Compact, true)?;
         self.write_manifest(&ready, is_done, None, None)
     }
 

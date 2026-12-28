@@ -2,10 +2,12 @@
 //!
 //! 只收拿得准的页：单栏、横排、西文，只有正文、标题、列表和等宽字体的代码。
 //! 有图、表、公式、扫描、读不出的字，一律返回 `None`，照旧送识别。
+use crate::Job;
 use retainpdf_json::{object, Value};
 use retainpdf_regex::regex;
 use retainpdf_pdf::{Document, Line, PdfFont, Ref, Shape, ShapeKind, Span};
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
@@ -27,6 +29,8 @@ const MANY_STROKES: usize = 40;
 const SCALE: f64 = 3.0;
 /// 一本书至少这么多页拿得准才用：零星几页省不了多少，数学教材这类漏掉公式的风险却大。
 const WORTH: f64 = 0.5;
+/// 一片连不用识别的在内，最多是每片页数的这么多倍。
+const PACKED: usize = 10;
 
 /// 同一条基线上的字。
 #[derive(Debug, Clone)]
@@ -396,6 +400,39 @@ fn blocks(rows: &[Row]) -> Vec<Block> {
 }
 
 impl Digital {
+    /// `RETAIN_OCR_TEXT_LAYER=0` 关掉，每页都送识别。
+    pub(crate) fn of(job: &Job, document: &Document) -> Self {
+        if crate::env("RETAIN_OCR_TEXT_LAYER").trim() == "0" {
+            return Self { pages: Vec::new(), sizes: Vec::new() };
+        }
+        let digital = Self::read(document);
+        if digital.count() > 0 {
+            job.log.say(&format!("text-layer: {} of {} pages read from the PDF itself, not sent to OCR", digital.count(), digital.pages.len()));
+        }
+        digital
+    }
+
+    pub fn has(&self, page: usize) -> bool {
+        self.pages.get(page).is_some_and(Option::is_some)
+    }
+
+    /// 切片：每片最多 `size` 页要识别，连同夹在中间不用识别的。
+    pub(crate) fn pack(&self, total: usize, size: usize) -> Vec<Range<usize>> {
+        let (mut ranges, mut start, mut hard) = (Vec::new(), 0, 0);
+        for page in 0..total {
+            let is_hard = !self.has(page);
+            if (is_hard && hard == size) || page - start >= size.max(1) * PACKED {
+                ranges.push(start..page);
+                (start, hard) = (page, 0);
+            }
+            hard += usize::from(is_hard);
+        }
+        if start < total {
+            ranges.push(start..total);
+        }
+        ranges
+    }
+
     /// 扫一遍全书的文字层；页眉、页脚要看过别的页才认得出来。
     pub fn read(document: &Document) -> Self {
         let ids = document.page_ids().unwrap_or_default();
@@ -463,5 +500,24 @@ impl Digital {
             });
         }
         Some((layout.into(), object! { "width" => pixel(width), "height" => pixel(height) }, markdown.join("\n\n")))
+    }
+
+    /// 第 `page` 页，Paddle 的写法：`layoutParsingResults` 里的一页，和页面大小。
+    pub(crate) fn paddle_page(&self, page: usize) -> Option<(Value, Value)> {
+        let (layout, meta, markdown) = self.page(page)?;
+        let block = |(at, block): (usize, &Value)| {
+            let content = block["content"].as_str().unwrap_or_default();
+            object! {
+                "block_label" => block["native_label"].clone(), "block_bbox" => block["bbox_2d"].clone(),
+                "block_content" => content.strip_prefix("## ").unwrap_or(content),
+                "block_id" => at as i64, "block_order" => at as i64 + 1,
+            }
+        };
+        let blocks: Value = layout.as_array().unwrap_or_default().iter().enumerate().map(block).collect();
+        let page = object! {
+            "prunedResult" => object! { "width" => meta["width"].clone(), "height" => meta["height"].clone(), "parsing_res_list" => blocks },
+            "markdown" => object! { "text" => markdown, "images" => object! {} },
+        };
+        Some((page, meta))
     }
 }

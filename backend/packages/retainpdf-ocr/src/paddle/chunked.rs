@@ -3,9 +3,10 @@
 //!
 //! 每片的结果存在 `ocr/paddle_raw_chunks/`，按原文的 sha256 和每片几页认，重跑不再花钱。
 use super::{api, finish};
+use crate::digital::Digital;
 use crate::encode::file_sha256;
 use crate::glm::fail_stream;
-use crate::pages::{chunk_ranges, open, source_pdf, subset};
+use crate::pages::{open, source_pdf, subset, Pace};
 use crate::{env_float, env_int, normalize, runtime, Done, Job, Result};
 use retainpdf_json::{array, object, Object, Value};
 use retainpdf_normalize::passes::pdf::Pdf;
@@ -125,27 +126,64 @@ fn progress(job: &Job, done: usize, total: usize) -> Result<()> {
     })?)
 }
 
-/// 切片，认出已经有结果的。
-fn prepare(source: &Path, pdf: &SourcePdf, raw_dir: &Path, size: usize) -> Result<Vec<Chunk>> {
+/// 识别回来的页和本机读的页，按页的先后拼成一片。
+fn with_digital(digital: &Digital, pages: Range<usize>, recognized: Option<&Value>) -> Value {
+    let list = |value: &Value| value.as_array().unwrap_or_default().to_vec().into_iter();
+    let part = |keys: &[&str]| recognized.map_or(Value::Null, |payload| keys.iter().fold(payload, |value, key| &value[*key]).clone());
+    let (mut layouts, mut infos) = (list(&part(&["layoutParsingResults"])), list(&part(&["dataInfo", "pages"])));
+    let (mut layout, mut metas) = (Vec::new(), Vec::new());
+    for page in pages {
+        match digital.paddle_page(page) {
+            Some((page, meta)) => {
+                layout.push(page);
+                metas.push(meta);
+            }
+            None => {
+                layout.extend(layouts.next());
+                metas.extend(infos.next());
+            }
+        }
+    }
+    let is_complete = metas.len() == layout.len() && recognized.is_none_or(|payload| payload["_meta"].get("dataInfoComplete").is_none_or(truthy));
+    let mut info = part(&["dataInfo"]).as_object().cloned().unwrap_or_default();
+    info.insert("type", "pdf");
+    info.insert("numPages", layout.len());
+    info.insert("pages", metas);
+    object! {
+        "layoutParsingResults" => layout,
+        "dataInfo" => info,
+        "_meta" => object! { "source" => "paddle_jsonl", "dataInfoComplete" => is_complete },
+    }
+}
+
+/// 切片，认出已经有结果的；一页都不用识别的片直接做完。
+fn prepare(source: &Path, pdf: &SourcePdf, digital: &Digital, raw_dir: &Path, size: usize) -> Result<Vec<Chunk>> {
     let manifest_path = raw_dir.join("chunks.json");
     let manifest = object! { "source_sha256" => file_sha256(source)?, "chunk_pages" => size };
     let old = read_json(&manifest_path).unwrap_or_default();
     let is_same = ["source_sha256", "chunk_pages"].iter().all(|key| old[*key] == manifest[*key]);
     save_json(&manifest_path, &manifest, Layout::Indent(2))?;
     let mut chunks = Vec::new();
-    for (index, pages) in chunk_ranges(pdf.page_count(), size).into_iter().enumerate() {
+    for (index, pages) in digital.pack(pdf.page_count(), size).into_iter().enumerate() {
         let path = raw_dir.join(format!("chunk-{index:03}.pdf"));
-        atomic_write_bytes(&path, &subset(pdf.document(), &pages.clone().collect::<Vec<_>>())?, false)?;
+        let hard: Vec<usize> = pages.clone().filter(|page| !digital.has(*page)).collect();
         let result = raw_dir.join(format!("chunk-{index:03}-{}-{}.json", pages.start + 1, pages.end));
         let payload = Some(&result).filter(|_| is_same).and_then(|path| read_json(path).ok());
-        let payload = payload.filter(|payload| is_complete(payload, pages.len()));
+        let mut payload = payload.filter(|payload| is_complete(payload, pages.len()));
+        if hard.is_empty() {
+            payload = Some(with_digital(digital, pages.clone(), None));
+        } else {
+            atomic_write_bytes(&path, &subset(pdf.document(), &hard)?, false)?;
+        }
         chunks.push(Chunk { pages, pdf: path, result, jobs: vec![], submits: 0, hedged: false, progressed: false, payload });
     }
     Ok(chunks)
 }
 
 /// 交、查、下载，直到每片都有结果。每多做完一片就调一次 `publish`。
-fn fetch(job: &Job, model: &str, chunks: &mut [Chunk], mut publish: impl FnMut(&[Chunk]) -> Result<()>) -> Result<()> {
+fn fetch(
+    job: &Job, model: &str, digital: &Digital, chunks: &mut [Chunk], mut publish: impl FnMut(&[Chunk]) -> Result<()>,
+) -> Result<()> {
     let workers = env_float("RETAIN_PADDLE_CHUNK_WORKERS", 4.0).max(1.0) as usize;
     let hedge = env_float("RETAIN_PADDLE_HEDGE_SECONDS", 15.0);
     let hedge_text = float_repr(hedge);
@@ -157,7 +195,8 @@ fn fetch(job: &Job, model: &str, chunks: &mut [Chunk], mut publish: impl FnMut(&
         "paddle-chunks: pages={total} chunks={count} cached={cached} workers={workers} hedge_after={hedge_text}s"
     ));
     progress(job, done, total)?;
-    if cached > 0 {
+    let mut pace = Pace::default();
+    if cached > 0 && pace.is_due(done, total) {
         publish(chunks)?;
     }
     let is_open = |chunk: &Chunk| chunk.payload.is_none();
@@ -183,16 +222,20 @@ fn fetch(job: &Job, model: &str, chunks: &mut [Chunk], mut publish: impl FnMut(&
                         let url = data.child("resultUrl")?.trimmed("jsonUrl")?;
                         let payload = if url.is_empty() { Value::Null } else { api::download(job, &url)? };
                         let (name, pages) = (chunk.name(), chunk.pages.len());
-                        if !is_complete(&payload, pages) {
-                            return Err(runtime(format!("Paddle 第 {name} 页的结果页数不对（应为 {pages} 页）")));
+                        let sent = chunk.pages.clone().filter(|page| !digital.has(*page)).count();
+                        if !is_complete(&payload, sent) {
+                            return Err(runtime(format!("Paddle 第 {name} 页的结果页数不对（应为 {sent} 页）")));
                         }
+                        let payload = if sent < pages { with_digital(digital, chunk.pages.clone(), Some(&payload)) } else { payload };
                         save_json(&chunk.result, &payload, Layout::Compact)?;
                         chunk.payload = Some(payload);
                         chunk.jobs.clear();
                         done += pages;
                         job.log.say(&format!("paddle-chunks: chunk {name} done job={id}"));
                         progress(job, done, total)?;
-                        publish(chunks)?;
+                        if pace.is_due(done, total) {
+                            publish(chunks)?;
+                        }
                     }
                     "failed" => {
                         chunk.jobs.retain(|(other, _)| *other != id);
@@ -236,6 +279,7 @@ pub fn run(job: &Job, model: &str) -> Result<Done> {
     let pdf = open(&source_pdf)?;
     let result = job.dirs.ocr.join("result.json");
     let sizes = (0..pdf.page_count()).map(|page| pdf.page_size(page)).collect::<retainpdf_py::Result<Vec<_>>>()?;
+    let digital = Digital::of(job, pdf.document());
     let mut stream = OcrStreamWriter::new(&job.dirs.ocr, "paddle", sizes.len())?;
     // 0 是不切，整份一个任务
     let size = match usize::try_from(env_int("RETAIN_PADDLE_CHUNK_PAGES", 10)).unwrap_or(0) {
@@ -243,8 +287,8 @@ pub fn run(job: &Job, model: &str) -> Result<Done> {
         size => size,
     };
     let mut work = || -> Result<()> {
-        let mut chunks = prepare(&source_pdf, &pdf, &job.dirs.ocr.join("paddle_raw_chunks"), size)?;
-        fetch(job, model, &mut chunks, |chunks| {
+        let mut chunks = prepare(&source_pdf, &pdf, &digital, &job.dirs.ocr.join("paddle_raw_chunks"), size)?;
+        fetch(job, model, &digital, &mut chunks, |chunks| {
             let filled = chunks.iter().map(|chunk| {
                 chunk.payload.clone().unwrap_or_else(|| placeholder(&sizes[chunk.pages.clone()]))
             });
