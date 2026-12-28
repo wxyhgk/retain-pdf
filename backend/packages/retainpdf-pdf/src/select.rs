@@ -3,6 +3,7 @@ use crate::document::Document;
 use crate::graft::Graft;
 use crate::object::{Dict, Object, Stream};
 use crate::{Error, Result};
+use retainpdf_image::Image;
 
 impl Document {
     /// 取这些页（从 0 数，按给的顺序）成一份新文档。标注、链接留着，指到没取的页的链接失效；书签、命名目标不带（书签另外用 `copy_outline`）。
@@ -48,17 +49,34 @@ impl Document {
 
     /// 一页的 PDF，整页就是这张 RGB 的 JPEG（`pixels` 是它的宽、高）。
     pub fn from_jpeg(jpeg: Vec<u8>, pixels: (usize, usize), width: f64, height: f64) -> Result<Self> {
+        Self::from_picture(jpeg, pixels, "DeviceRGB", Some("DCTDecode"), width, height)
+    }
+
+    /// 一页的 PDF，整页就是这张图；透明的地方垫白。
+    pub fn from_image(image: &Image, width: f64, height: f64) -> Result<Self> {
+        let over_white = |p: &[u8]| [0, 1, 2].map(|i| (255 - (255 - u32::from(p[i])) * u32::from(p[3]) / 255) as u8);
+        let (space, data) = match image.channels {
+            1 => ("DeviceGray", image.data.clone()),
+            4 => ("DeviceRGB", image.data.chunks_exact(4).flat_map(over_white).collect()),
+            _ => ("DeviceRGB", image.data.clone()),
+        };
+        Self::from_picture(data, (image.width, image.height), space, None, width, height)
+    }
+
+    fn from_picture(data: Vec<u8>, pixels: (usize, usize), space: &str, filter: Option<&str>, width: f64, height: f64) -> Result<Self> {
         let mut out = Self::new();
         let Some(Object::Ref(tree)) = out.root()?.get("Pages").cloned() else { return Err(Error::new("no page tree")) };
-        let image = Dict::new()
+        let mut image = Dict::new()
             .with("Type", Object::name("XObject"))
             .with("Subtype", Object::name("Image"))
             .with("Width", Object::Int(pixels.0 as i64))
             .with("Height", Object::Int(pixels.1 as i64))
-            .with("ColorSpace", Object::name("DeviceRGB"))
-            .with("BitsPerComponent", Object::Int(8))
-            .with("Filter", Object::name("DCTDecode"));
-        let image = out.add(Object::Stream(Stream { dict: image, data: jpeg.into() }));
+            .with("ColorSpace", Object::name(space))
+            .with("BitsPerComponent", Object::Int(8));
+        if let Some(filter) = filter {
+            image.set("Filter", Object::name(filter));
+        }
+        let image = out.add(Object::Stream(Stream { dict: image, data: data.into() }));
         let content = format!("q {} 0 0 {} 0 0 cm /Im Do Q", crate::write::number(width), crate::write::number(height));
         let content = out.add(Object::Stream(Stream { dict: Dict::new(), data: content.into_bytes().into() }));
         let images = Dict::new().with("Im", Object::Ref(image));

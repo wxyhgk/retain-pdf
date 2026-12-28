@@ -249,7 +249,7 @@ fn version(dir: &Path) -> String {
 // ── 字体目录 ────────────────────────────────────────────────────────────────
 
 /// 先是 `RETAIN_PDF_FONTS_DIR` 写的，再是安装包、仓库里带的，再是后端首次启动下好的，最后是 `RETAIN_PDF_TYPST_FONT_DIRS`。
-fn font_dirs() -> Vec<PathBuf> {
+pub fn font_dirs() -> Vec<PathBuf> {
     let listed = |name: &str| -> Vec<PathBuf> {
         let raw = env(name).unwrap_or_default();
         let is_end = |char: char| matches!(char, ',' | ';') || char == ':' && cfg!(not(windows));
@@ -258,7 +258,7 @@ fn font_dirs() -> Vec<PathBuf> {
     let root = root_dir();
     let bundled = ["resources/fonts", "fonts", "services/fonts", "infra/fonts"].map(|dir| root.join(dir)).into_iter().find(|dir| dir.is_dir());
     let mut dirs: Vec<PathBuf> = Vec::new();
-    let all = listed("RETAIN_PDF_FONTS_DIR").into_iter().chain([bundled.unwrap_or_else(|| root.join("fonts"))]).chain(downloaded_fonts()).chain(listed("RETAIN_PDF_TYPST_FONT_DIRS"));
+    let all = listed("RETAIN_PDF_FONTS_DIR").into_iter().chain([bundled.unwrap_or_else(|| root.join("fonts"))]).chain(downloaded("fonts").map(|(dir, _)| dir)).chain(listed("RETAIN_PDF_TYPST_FONT_DIRS"));
     for dir in all {
         if !dirs.contains(&dir) {
             dirs.push(dir);
@@ -267,16 +267,18 @@ fn font_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// 后端下好、核对过的字体：`<数据目录>/runtime-assets/current.json` 里记着在哪。
-fn downloaded_fonts() -> Option<PathBuf> {
+/// 后端下好、核对过的资源（`fonts`、`typst`）在哪，和 `<数据目录>/runtime-assets/current.json` 里它那一条。
+pub fn downloaded(name: &str) -> Option<(PathBuf, Value)> {
     let root = env("RETAIN_PDF_RUNTIME_ASSETS_DIR").map(|dir| expand_home(&dir)).or_else(|| {
         let data = env("RUST_API_DATA_ROOT").or_else(|| env("RETAIN_PDF_DATA_ROOT"))?;
         Some(expand_home(&data).join("runtime-assets"))
     })?;
     let current = parse(&std::fs::read_to_string(root.join("current.json")).ok()?).ok()?;
-    let dir = current["assets"]["fonts"]["dir"].as_str()?.trim();
+    let entry = &current["assets"][name];
+    let dir = entry["dir"].as_str()?.trim();
     let is_inside = !dir.is_empty() && Path::new(dir).components().all(|part| matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir));
-    Some(root.join(dir)).filter(|dir| is_inside && dir.is_dir())
+    let dir = Some(root.join(dir)).filter(|dir| is_inside && dir.is_dir())?;
+    Some((dir, entry.clone()))
 }
 
 // ── 子进程 ──────────────────────────────────────────────────────────────────

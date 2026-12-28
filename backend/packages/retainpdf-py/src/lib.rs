@@ -612,6 +612,17 @@ pub fn round(value: f64, digits: usize) -> f64 {
     }
 }
 
+/// `f"{x:g}"`：六位有效数字，去掉末尾的 0；很大、很小的用科学记数法。
+pub fn general(value: f64) -> String {
+    let scientific = format!("{value:.5e}");
+    let trim = |text: &str| if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text.to_owned() };
+    match scientific.split_once('e').and_then(|(digits, power)| Some((digits, power.parse::<i32>().ok()?))) {
+        Some((_, power @ -4..=5)) => trim(&format!("{value:.*}", (5 - power) as usize)),
+        Some((digits, power)) => format!("{}e{}{:02}", trim(digits), if power < 0 { '-' } else { '+' }, power.abs()),
+        None => float_repr(value),
+    }
+}
+
 // ── 比较 ────────────────────────────────────────────────────────────────────
 
 fn compare_numbers(a: &Value, b: &Value) -> Option<Ordering> {
@@ -854,4 +865,15 @@ pub fn is_digits(text: &str) -> bool {
                     | '\u{10a40}'..='\u{10a43}' | '\u{10e60}'..='\u{10e68}' | '\u{11052}'..='\u{1105a}'
                     | '\u{1f100}'..='\u{1f10a}')
         })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn general_is_like_python() {
+        let cases = [(0.0, "0"), (20.0, "20"), (595.276, "595.276"), (1.0 / 3.0, "0.333333"), (0.0001, "0.0001"), (0.00001234567, "1.23457e-05"), (999999.5, "1e+06"), (123456.7, "123457"), (-2.50, "-2.5")];
+        for (value, text) in cases {
+            assert_eq!(super::general(value), text);
+        }
+    }
 }
