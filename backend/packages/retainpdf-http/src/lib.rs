@@ -1,5 +1,12 @@
-//! 阶段 worker 的 HTTP 客户端。行为照 Python 的 `requests`：不走系统代理、跳转怎么跟、超时怎么算、出错叫什么。
+//! 真的去发 HTTP 请求的两个客户端。
+//!
+//! - [`Client`]：识别用。行为照 Python 的 `requests`：不走系统代理、跳转怎么跟、超时怎么算、出错叫什么；
+//! - [`ModelHttp`]：问模型用，流式地收，随时能叫停。
 #![forbid(unsafe_code)]
+
+mod model;
+
+pub use model::ModelHttp;
 
 use futures_util::stream;
 use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION};
