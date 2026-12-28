@@ -1,7 +1,7 @@
-// 记忆和前文（extension/memory.ts，2026-11-26 第二期）：和 Python 版 retainpdf_ask_agent/memory.py 同一套工具说明、同一批请求。
+// 记忆和前文（extension/memory.ts，2026-11-26 第二期）：和自带 agent 的 memory.rs 同一套工具说明、同一批请求。
 // 后端是假的 HttpCall；接线（钩子、额度）用假的 pi 对象。
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ import {
 } from "../extension/memory.ts";
 import type { HttpCall } from "../extension/memory.ts";
 
-const ASK_AGENT = join(dirname(fileURLToPath(import.meta.url)), "../../ask-agent");
+const ASK_AGENT = join(dirname(fileURLToPath(import.meta.url)), "../../packages/retainpdf-ask-agent");
 
 type Call = { method: string; path: string; body: any };
 
@@ -60,20 +60,12 @@ function fakePi() {
   };
 }
 
-test("the tool descriptions and the disabled note are word for word the Python ones", (t) => {
-  const python = spawnSync("python3", ["-c", [
-    "import json",
-    "from retainpdf_ask_agent.memory import TOOL_SPECS, DISABLED_NOTE, SUMMARY_HEADING",
-    "print(json.dumps({'specs': TOOL_SPECS, 'note': DISABLED_NOTE, 'heading': SUMMARY_HEADING}, ensure_ascii=False))",
-  ].join("\n")], { env: { ...process.env, PYTHONPATH: ASK_AGENT }, encoding: "utf8" });
-  if (python.error || python.status !== 0) {
-    t.skip(`python3 not usable: ${python.error ?? python.stderr}`);
-    return;
-  }
-  const expected = JSON.parse(python.stdout);
-  assert.deepEqual(MEMORY_TOOL_SPECS.map(({ name, description, parameters }) => ({ name, description, parameters })), expected.specs);
-  assert.equal(DISABLED_NOTE, expected.note);
-  assert.equal(SUMMARY_HEADING, expected.heading);
+test("the tool descriptions and the disabled note are word for word our own agent's", () => {
+  const specs = JSON.parse(readFileSync(join(ASK_AGENT, "assets/tools.json"), "utf8")).memory;
+  assert.deepEqual(MEMORY_TOOL_SPECS.map(({ name, description, parameters }) => ({ name, description, parameters })), specs);
+  const rust = readFileSync(join(ASK_AGENT, "src/memory.rs"), "utf8");
+  assert.ok(rust.includes(`"${DISABLED_NOTE.replace("{}", "{action}")}"`));
+  assert.ok(rust.includes(`"${SUMMARY_HEADING}\\n{summary}"`));
 });
 
 test("remember posts an agent memory with where it came from; book memories need the book", async () => {

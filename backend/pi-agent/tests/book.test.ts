@@ -1,4 +1,4 @@
-// 读书的工具（book.ts）：和 Python 版 backend/ask-agent/tests/test_tools.py 同一套书、同一批断言，两边改要一起改。
+// 读书的工具（book.ts）：和自带 agent（backend/packages/retainpdf-ask-agent）一样的行为，两边改要一起改。
 // 后端是假的（换掉 httpGet，或一个本机 HTTP 服务）。跑法：node --test backend/pi-agent/tests/
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -200,7 +200,7 @@ test("real http sends the key and reports a backend that is down", async () => {
   assert.equal(makeBookTools({ jobId: "job-1", baseUrl: "ftp://x", apiKey: "k" }), null);
 });
 
-test("in control mode the prefetched text numbers sentences and says how to cite (same as the Python version)", async () => {
+test("in control mode the prefetched text numbers sentences and says how to cite (same as our own agent)", async () => {
   const items: Item[] = [
     item("p002-b0001", 2, "𝑥 waves interfere. Particles do not.", "波会干涉。粒子不会。"),
     item("p002-b0003", 2, "a = b. C = d.", null, { subType: "display_formula" }),
@@ -217,8 +217,7 @@ test("in control mode the prefetched text numbers sentences and says how to cite
   assert.ok(page!.text.includes("原文：⟨1⟩𝑥 waves interfere. ⟨2⟩Particles do not."), page!.text);
   assert.ok(page!.text.includes("原文：a = b. C = d."), "公式整块引");
   assert.ok(page!.text.endsWith(`${CITE_HINT}\n【上下文到此为止】`));
-  const python = readFileSync(new URL("../../ask-agent/retainpdf_ask_agent/tools.py", import.meta.url), "utf8");
-  const quoted = [...python.matchAll(/CITE_HINT = \(([\s\S]*?)\)\n/g)][0][1];
-  assert.equal(CITE_HINT, [...quoted.matchAll(/"([^"]*)"/g)].map((part) => part[1]).join(""), "和 Python 版一字一样");
+  const rust = readFileSync(new URL("../../packages/retainpdf-ask-agent/src/tools.rs", import.meta.url), "utf8");
+  assert.equal(CITE_HINT, rust.match(/CITE_HINT: &str = "([^"]*)"/)![1].replace(/\\\n\s*/g, ""), "和自带 agent 一字一样");
   assert.equal(numberSentences("Short.", [[0, 3], [4, 99]]), "Short.");
 });

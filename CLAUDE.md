@@ -67,21 +67,18 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   接线 `retainpdf_translation_agent_engine` 依赖翻译包，它的测试在翻译测试里（`test_agent_flow.py`、`test_agent_openai.py`），跑翻译测试。
 - 改了表格 agent 包 `backend/table-agent/`：跑 `python -m pytest backend/table-agent/tests`（核心只许用标准库、提示词一字不改都钉着；
   接线和底座取 JSON 的结果一致也在里面），再跑翻译测试（表格翻译阶段 `tables_stage.py` 的测试在那里）。
-- 改了阅读页提问的自带 agent `backend/packages/retainpdf-ask-agent/`（2026-12-28 起后端起的是它，不带第三方包）：跑 `cargo test -p retainpdf-ask-agent`，
-  再按 `tools/compare.py` 开头写的和 Python 版对一遍。Python 版只剩重排 agent 用它的模型请求层、pi 用它的提示词，删掉之前两边一起改。
-- 改了它的 Python 版 `backend/ask-agent/`：跑 `python -m pytest backend/ask-agent/tests`（核心只许用标准库、系统提示词钉着；
-  三种协议的流式解析用假 HTTP，入口用本机假模型服务真起子进程）。后端的 ACP 桥（`retainpdf-providers` 的 `acp`）另跑 `cargo test -p retainpdf-providers acp`。
-- 改了「RetainPDF + pi」`backend/pi-agent/`（pi 扩展、包装脚本）：跑 `node --test backend/pi-agent/tests/`（读书工具和 Python 版 `tools.py`
-  同一套断言；`pi-acp.test.ts` 真起 pi-acp + 包装脚本 + pi、模型和后端是假的，本机没装 pi 就跳过，换 pi 版本用 `RETAIN_PI_TEST_PI=<pi>`），
-  再跑 `cargo test -p retainpdf-providers acp`（桥起它的那段在 `acp/pi.rs`）。改了 `backend/ask-agent` 的 `tools.py`、提示词，pi 扩展照搬的那份也跟着改、跑它。
+- 改了阅读页提问的自带 agent `backend/packages/retainpdf-ask-agent/`（不带第三方包）：跑 `cargo test -p retainpdf-ask-agent`，
+  再按 `tools/compare.py` 开头写的和 Python 版对一遍（Python 版 2026-12-28 删了，取删掉以前的提交）。后端的 ACP 桥（`retainpdf-providers` 的 `acp`）另跑 `cargo test -p retainpdf-providers acp`。
+- 改了「RetainPDF + pi」`backend/pi-agent/`（pi 扩展、包装脚本）：跑 `node --test backend/pi-agent/tests/`（提示词、工具说明和自带 agent
+  一字一样，测试钉着；`pi-acp.test.ts` 真起 pi-acp + 包装脚本 + pi、模型和后端是假的，本机没装 pi 就跳过，换 pi 版本用 `RETAIN_PI_TEST_PI=<pi>`），
+  再跑 `cargo test -p retainpdf-providers acp`（桥起它的那段在 `acp/pi.rs`）。改了 `retainpdf-ask-agent` 的 `tools.rs`、`memory.rs`、`assets/`，pi 扩展照搬的那份也跟着改、跑它。
 - 改了阅读页提问的互动块（OpenUI）：检查器包 `backend/openui-check/` 先 `npm ci --ignore-scripts --prefix backend/openui-check`
-  （`--ignore-scripts` 不能省：lang-core 的 postinstall 是安装统计）再 `npm test --prefix backend/openui-check`；三处工具（Python
-  `backend/ask-agent/retainpdf_ask_agent/openui.py`、pi `backend/pi-agent/extension/openui.ts`、`retainpdf mcp` 的 `backend/cli/src/cmd/mcp_openui.rs`）
-  回给模型的话一字一样，改一处三处都改，跑 ask-agent、pi-agent 的测试和 `cargo test -p retainpdf-cli mcp`、`cargo test -p retainpdf-providers acp`。
+  （`--ignore-scripts` 不能省：lang-core 的 postinstall 是安装统计）再 `npm test --prefix backend/openui-check`；三处工具（自带 agent
+  `retainpdf-ask-agent` 的 `openui.rs`、pi `backend/pi-agent/extension/openui.ts`、`retainpdf mcp` 的 `backend/cli/src/cmd/mcp_openui.rs`）
+  回给模型的话一字一样，改一处三处都改，跑 pi-agent 的测试和 `cargo test -p retainpdf-ask-agent`、`cargo test -p retainpdf-cli mcp`、`cargo test -p retainpdf-providers acp`。
   没装检查器的依赖时真起检查器的几条会跳过。`contracts/openui/` 的两个文件是前端生成的，后端不改。
-- 改了重排 agent 包 `backend/layout-agent/`：跑 `python -m pytest backend/layout-agent/tests`（要本机有 typst，没有会跳过；模型是假的，不花钱。
-  核心只用标准库、工具就五样都钉着）。它用提问 agent 的模型请求层 `backend/ask-agent/retainpdf_ask_agent_engine/stream.py`，改那个文件两边的测试都跑。
-  渲染 worker 的手机版用这个包，再跑 `backend/pipeline/devtools/tests/pipeline`（假模型真起 worker）。
+- 改了重排 agent、手机版 `backend/packages/retainpdf-layout-agent/`：跑 `cargo test -p retainpdf-layout-agent -p retainpdf-worker`（真编译，本机没有 typst 会跳过几条；模型是假的，不花钱），
+  再跑 `cargo test -p retainpdf-api phone_layout`（假模型真起 worker 走完整条接口）。它用提问 agent 的模型请求层（`retainpdf-ask-agent` 的 `stream.rs`），改那个文件两边的测试都跑。
 - 改了目录 agent 包 `backend/toc-agent/`：跑 `python -m pytest backend/toc-agent/tests`（核心只许用标准库、提示词和版本号钉着），
   再跑翻译测试（定译接进翻译 `test_fixed_translations.py`、开关 `test_translation_toc_entries.py` 在那里）。
 - 跑不了的检查，在回复和合并说明里写明没跑、为什么。

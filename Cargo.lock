@@ -1855,6 +1855,23 @@ name = "retainpdf-json"
 version = "0.1.0"
 
 [[package]]
+name = "retainpdf-layout-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-ask-agent",
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-render",
+ "retainpdf-stage-base",
+]
+
+[[package]]
 name = "retainpdf-library"
 version = "0.1.0"
 dependencies = [
@@ -2286,6 +2303,7 @@ dependencies = [
  "retainpdf-http",
  "retainpdf-image",
  "retainpdf-json",
+ "retainpdf-layout-agent",
  "retainpdf-normalize",
  "retainpdf-ocr",
  "retainpdf-ocr-model",

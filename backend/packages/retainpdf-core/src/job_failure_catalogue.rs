@@ -132,7 +132,7 @@ const CATALOGUE: &[(&str, FailureRecovery)] = &[
     }),
 
     // —— 手机版（2026-12-26，render.phone）：调模型排的，重做一次就重新花钱，没有可以接着跑的阶段 ——
-    // Python 产生（runtime/pipeline/phone_layout.py）。
+    // 渲染 worker 产生（retainpdf-layout-agent 的 phone.rs）。
     ("phone_layout_model_no_vision", FailureRecovery {
         resume_from: None,
         hint: "这个模型看不了图，做不了手机版。换一个能看图的模型，再从书里做一次。",

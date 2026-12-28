@@ -300,7 +300,7 @@ pub(crate) fn write_render_stage_spec(
             "terms": study.terms,
         });
     }
-    // 手机版：有它渲染 worker 就不做普通渲染，把这几页交给重排 agent（`runtime/pipeline/phone_layout.py`）。
+    // 手机版：有它渲染 worker 就不做普通渲染，把这几页交给重排 agent（`retainpdf-layout-agent`）。
     if let Some(phone) = &request.render.phone {
         payload["params"]["phone"] = json!(phone);
     }
