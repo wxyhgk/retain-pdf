@@ -17,12 +17,17 @@ use symbol::Symbols;
 /// 能花的工夫：解一个像素、读一个数、贴一个字节都要扣。几百字节的坏文件能要求反复解上亿像素，靠它停下来。
 pub(crate) struct Fuel(Cell<u64>);
 
-/// 够解一张 10 亿像素的图。单元测试没开优化，坏数据又多，调小。
-const FUEL: u64 = if cfg!(test) { 1 << 21 } else { 1 << 30 };
+/// 起步给这么多，知道页面大小后再按像素加。单元测试没开优化，坏数据又多，调小。
+const FUEL: u64 = if cfg!(test) { 1 << 21 } else { 1 << 27 };
+const MAX_FUEL: u64 = FUEL << 3;
 
 impl Fuel {
     fn new() -> Self {
         Self(Cell::new(FUEL))
+    }
+
+    fn add(&self, pixels: usize) {
+        self.0.set((self.0.get() + pixels as u64 * 8).min(MAX_FUEL));
     }
 
     fn burn(&self, amount: usize) -> Result<()> {
@@ -276,6 +281,7 @@ impl Decoder {
                 let fill = if flags & 4 != 0 { 0xff } else { 0 };
                 let mut bitmap = Bitmap::new(width, if open { 1 } else { height })?;
                 bitmap.data.fill(fill);
+                self.fuel.add(bitmap.data.len() * 8);
                 self.page = Some(Page { bitmap, open, fill });
             }
             50 => {
@@ -297,6 +303,7 @@ impl Decoder {
                 let size = page.bitmap.stride().checked_mul(height).filter(|s| *s <= crate::MAX_BYTES).ok_or(Error::TooLarge)?;
                 page.bitmap.data.resize(size, page.fill);
                 page.bitmap.height = height;
+                self.fuel.add(size);
             }
             _ => {}
         }

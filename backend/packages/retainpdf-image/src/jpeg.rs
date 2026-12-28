@@ -408,6 +408,10 @@ impl Decoder {
             plan.push((index, dc, ac));
         }
         self.scans += 1;
+        // 渐进式一般十来遍；几个字节就能要求再扫一遍整图，不能没完没了。
+        if self.scans > 256 {
+            return Err(Error::Invalid("扫描太多"));
+        }
 
         let single = count == 1;
         let (units_x, units_y) = if single {
@@ -773,8 +777,46 @@ mod tests {
         assert_eq!((cmyk.color, cmyk.image.data[3]), (Color::Cmyk, k));
     }
 
+    /// 按公式算的 26×19 小图，libjpeg 的 `cjpeg -progressive -sample 2x1 -restart 1` 压的。
+    const PROGRESSIVE: &str = "\
+        ffd8ffe000104a46494600010100000100010000ffdb0043000302020302020303030304030304050805050404050a070706080c0a0c\
+        0c0b0a0b0b0d0e12100d0e110e0b0b1016101113141515150c0f171816141812141514ffdb00430103040405040509050509140d0b0d\
+        1414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414ffc20011\
+        080013001a03012100021101031101ffc400160001010100000000000000000000000000060705ffc400150101010000000000000000\
+        0000000000000304ffdd00040002ffda000c0301000210031000000189be61a1b8ba3fffd09dbe6177bf6c7fffd114f98688f6a93fff\
+        c4001d100002020203010000000000000000000001030204000513142324ffdd00040004ffda0008010100010502d3572a6d7ae656f8\
+        79b1221157ffd05405a86be0215f529ea64b5ec64bffd1d08f640fbda3103c3fffc40016110101010000000000000000000000000000\
+        0201ffdd00040002ffda0008010301013f01a53fffd0a53fffd1a6bfffc40017110101010100000000000000000000000000020131ff\
+        da0008010201013f0184bfffd084bfffd186f1ffc4002210000103030403010000000000000000000100021103212212133172415281\
+        82ffdd00040004ffda0008010100063f02978d023975907812c9197854f6f38f5ba602e6820712bfffd00da593a656c9b5488847771d\
+        5c22e6b65aeb85ffd1fca1d82a5f553ea17fffc4001e10000202020301010000000000000000000111003121415171f081f1ffda0008\
+        010100013f217ae55423621ceb741409e66a2e7a2b8817e504801054ffd0c3b4c0963ef72dda58766b35b94dab935d771ff4318c833f\
+        ffd10be3c2206bf22074f141d1f84fffdd00040002ffda000c0301000200030000001025ffd0e7ffd129ffc400151101010000000000\
+        0000000000000000000031ffda0008010301013f1069ffd069ffd169ffc4001811000301010000000000000000000000000001411131\
+        ffda0008010201013f108383ffd081b11fffd181b10fffc4001e10010100020203010100000000000000000111002131415191e1a1c1\
+        ffdd00040004ffda0008010100013f1064ac142512b3707d6116c972429d211be238dff61dd2ed2c7d60d04f400222e91cffd055e15a\
+        9022d8391ef053c4eced623b477de5dfd972f69c39f3940e32d4518b4d3de7ffd1e0ee587177c734eac38bbe4cffd9\
+        ";
+
+    fn progressive() -> Vec<u8> {
+        (0..PROGRESSIVE.len() / 2).map(|i| u8::from_str_radix(&PROGRESSIVE[2 * i..2 * i + 2], 16).unwrap()).collect()
+    }
+
+    #[test]
+    fn progressive_matches_libjpeg() {
+        let jpeg = decode(&progressive(), None).unwrap();
+        assert_eq!((jpeg.image.width, jpeg.image.height, jpeg.color, jpeg.complete), (26, 19, Color::Rgb, true));
+        // libjpeg 解出来的像素的 Adler-32。
+        let sum = jpeg.image.data.iter().fold((1u32, 0u32), |(a, b), v| {
+            let a = (a + u32::from(*v)) % 65521;
+            (a, (b + a) % 65521)
+        });
+        assert_eq!(sum.1 << 16 | sum.0, 1278000264);
+    }
+
     #[test]
     fn bad_input() {
+        mutate(&progressive(), 6000, 12, |data| drop(decode(data, None)));
         assert!(decode(b"", None).is_err());
         assert!(decode(&[0xff, 0xd8, 0xff, 0xd9], None).is_err());
         for (channels, subsample) in [(1, false), (3, true), (4, false)] {
