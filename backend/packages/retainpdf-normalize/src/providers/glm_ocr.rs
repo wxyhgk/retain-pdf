@@ -20,7 +20,7 @@ pub(super) fn detect(payload: &Value) -> Result<bool> {
 }
 
 /// 没有文字、要从原文裁图的块。
-fn is_image(label: &str) -> bool {
+pub fn is_image(label: &str) -> bool {
     matches!(label, "image" | "chart" | "header_image" | "footer_image" | "seal")
 }
 
@@ -44,7 +44,7 @@ fn bbox(block: &Value) -> Value {
 }
 
 /// 图片名里写着框，Paddle 那边按它把图片对回块。
-fn image_key(label: &str, bbox: &Value) -> Result<String> {
+pub fn image_key(label: &str, bbox: &Value) -> Result<String> {
     let mut key = format!("imgs/img_in_{label}_box");
     for side in bbox.as_array().unwrap_or_default() {
         let side = int(&Value::Float(float(side)?.round_ties_even()))?;

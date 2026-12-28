@@ -33,6 +33,16 @@ impl SourcePdf {
         Ok(Self { document, pages })
     }
 
+    pub fn document(&self) -> &Document {
+        &self.document
+    }
+
+    /// 把一页画成 RGB 图；`clip` 是左上角原点的页面坐标。
+    pub fn render(&self, page: usize, scale: f64, clip: Option<[f64; 4]>) -> Result<Image> {
+        let options = Picturing { scale, clip, ..Picturing::default() };
+        self.document.picture(self.page(page)?, &options).map_err(error)
+    }
+
     fn page(&self, index: usize) -> Result<Ref> {
         self.pages.get(index).copied().ok_or_else(|| Error::value("page not in document"))
     }
@@ -89,8 +99,7 @@ impl Pdf for SourcePdf {
     }
 
     fn render_gray(&self, page: usize, zoom: f64) -> Result<Image> {
-        let options = Picturing { scale: zoom, ..Picturing::default() };
-        let picture = self.document.picture(self.page(page)?, &options).map_err(error)?;
+        let picture = self.render(page, zoom, None)?;
         let gray = |rgb: &[u8]| {
             ((u32::from(rgb[0]) * 77 + u32::from(rgb[1]) * 150 + u32::from(rgb[2]) * 29 + 128) >> 8) as u8
         };
