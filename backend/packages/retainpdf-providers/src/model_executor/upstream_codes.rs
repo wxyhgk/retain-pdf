@@ -330,8 +330,12 @@ pub(super) fn classify(
             return quota(code);
         }
     }
-    if status == 429 && provider == Provider::Anthropic && !has_retry_after {
-        // 文档：限流的 429 带 retry-after，消费封顶的不带
+    if status == 429
+        && provider == Provider::Anthropic
+        && !has_retry_after
+        && !lowered.contains("concurrent requests")
+    {
+        // 文档：限流的 429 带 retry-after，消费封顶的不带。同时在跑的请求太多也不带，那是等一等就好的
         return quota("429_without_retry_after");
     }
     if status == 404 {
@@ -398,6 +402,8 @@ mod tests {
             None,
             "只认官方地址的 retry-after 规则"
         );
+        let crowded = r#"{"type":"error","error":{"type":"rate_limit_error","message":"Number of concurrent requests across all models has exceeded your organization's limit."}}"#;
+        assert_eq!(kind(429, crowded, false, "api.anthropic.com"), None);
         let ramp = r#"{"type":"error","error":{"type":"rate_limit_error","message":"x","details":{"error_code":"ramp_limit_exceeded"}}}"#;
         assert_eq!(kind(429, ramp, false, "api.anthropic.com"), None);
         let credit = r#"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#;

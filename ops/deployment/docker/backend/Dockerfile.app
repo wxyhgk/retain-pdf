@@ -52,6 +52,7 @@ COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wi
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
+COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf-translation-classic
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
 COPY backend/packages/retainpdf-translation-refine ./backend/packages/retainpdf-translation-refine
@@ -118,6 +119,7 @@ COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wi
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
+COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf-translation-classic
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
 COPY backend/packages/retainpdf-translation-refine ./backend/packages/retainpdf-translation-refine

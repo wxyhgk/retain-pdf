@@ -114,7 +114,7 @@ impl TestDirs {
     }
 }
 
-/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、精修这些真 worker 也是这么交的）；
+/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（排版的退路真 worker 也是这么交的）；
 /// 手机版、画页面图、修 PDF、改译文是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
 /// 改译文的结果在标准输出，测试程序自己打的那几行滤掉。
 pub(crate) fn worker_script(root: &Path) -> String {

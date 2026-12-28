@@ -264,6 +264,18 @@ impl Error {
         self.is_connection() || TRANSPORT_PHRASES.iter().any(|phrase| text.contains(phrase)) || (self.is_request() && !self.is_http())
     }
 
+    /// 网络的错、限流、5xx，值得再发一次。和 [`Error::is_transient`] 不全一样：证书的错这里也重试。
+    pub fn is_transport(&self) -> bool {
+        if self.is_value() || self.is_non_retryable() {
+            return false;
+        }
+        let text = self.info.message.to_lowercase();
+        self.is_connection()
+            || text.contains("overloaded")
+            || TRANSPORT_PHRASES.iter().any(|phrase| text.contains(phrase))
+            || if self.is_http() { matches!(self.http_status(), Some(408 | 429 | 500 | 502..=504 | 529)) } else { self.is_request() }
+    }
+
     /// 服务商要求等几秒；没说、说得不是整数的不算。
     pub fn retry_after(&self) -> Option<f64> {
         let header = self.info.response.as_ref()?.header("Retry-After");
