@@ -1,6 +1,7 @@
 //! 开翻前对全书每一块做的决定：翻不翻，哪几块连成一段。
-use crate::pages::PagePaths;
+use crate::pages::{save_all, PagePaths};
 use retainpdf_py::Result;
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::log;
 use retainpdf_translation_core::orchestration::{
     annotate_abstract_translation_groups, annotate_payload_layout_zones, finalize_orchestration_metadata,
@@ -11,7 +12,6 @@ use retainpdf_translation_services::continuation::{
     annotate_continuations, review_continuations, ContinuationReview, ContinuationSummary, Decisions,
 };
 use retainpdf_translation_services::policy::{apply_translation_policies, PolicyConfig};
-use retainpdf_translation_services::results::save_pages;
 
 /// 复核的请求小、一批多对，再多路没有好处。
 const REVIEW_WORKERS: usize = 8;
@@ -51,12 +51,7 @@ pub fn join_continuations(book: &mut Pages, paths: &PagePaths) -> Result<()> {
 /// 拿不准的问模型，连上了就落盘；返回连上几块。
 pub fn review_and_save(
     book: &mut Pages, paths: &PagePaths, known: &mut Decisions, review: ContinuationReview,
-) -> Result<usize> {
+) -> Result<usize, Box<ErrorInfo>> {
     let workers = review.workers.clamp(1, REVIEW_WORKERS);
     review_continuations(book, known, ContinuationReview { workers, ..review }, |book| save_all(book, paths))
-}
-
-fn save_all(book: &mut Pages, paths: &PagePaths) -> Result<()> {
-    let pages: Vec<_> = book.keys().copied().collect();
-    save_pages(book, paths, pages)
 }

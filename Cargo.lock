@@ -2193,6 +2193,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-translation-refine"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+ "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
+]
+
+[[package]]
 name = "retainpdf-translation-services"
 version = "0.1.0"
 dependencies = [
@@ -2211,6 +2228,8 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-blocks",
  "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",

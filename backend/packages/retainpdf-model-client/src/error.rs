@@ -54,6 +54,18 @@ impl From<ErrorInfo> for Error {
     }
 }
 
+impl From<Box<ErrorInfo>> for Error {
+    fn from(info: Box<ErrorInfo>) -> Self {
+        (*info).into()
+    }
+}
+
+impl From<Error> for Box<ErrorInfo> {
+    fn from(error: Error) -> Self {
+        error.info
+    }
+}
+
 fn reject(response: &Response) -> Option<Rejection> {
     classify_rejection(response.status?, &response.body, &response.url, |name| response.header(name).to_owned())
 }
