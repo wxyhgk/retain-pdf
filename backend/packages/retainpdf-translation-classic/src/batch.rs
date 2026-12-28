@@ -205,6 +205,12 @@ impl Translator<'_> {
                 Ok(payload) => _ = left.result.insert(item.text("item_id")?, payload),
                 Err(Error::Deferred(Deferred { is_validation: true, .. })) => left.validation.push(item.clone()),
                 Err(Error::Deferred(_)) => left.transport.push(item.clone()),
+                // 怎么问回答都不能用：只算这一块没翻成，不停下整本
+                Err(error) if error.is_value() => {
+                    log!("{label}: item failed without blocking batch: {}", error.described());
+                    let path = ["block_level", "failed"];
+                    left.result.insert(item.text("item_id")?, exception(&path, "item_exception", "validation", &error).failed(item)?);
+                }
                 Err(error) => return Err(error),
             }
         }
