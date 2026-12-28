@@ -227,6 +227,11 @@ impl Document {
         out
     }
 
+    /// 一页的内容流解开以后有多大，不算表单里的。
+    pub fn content_size(&self, page: Ref) -> usize {
+        self.page_content(page).len()
+    }
+
     /// 顺时针转多少度：0、90、180、270。
     pub fn rotation(&self, page: Ref) -> i64 {
         self.inherited(page, "Rotate").as_int().unwrap_or(0).rem_euclid(360) / 90 * 90

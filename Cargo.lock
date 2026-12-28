@@ -1963,6 +1963,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-render"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-pdf",
+ "retainpdf-py",
+]
+
+[[package]]
 name = "retainpdf-runner"
 version = "0.1.0"
 dependencies = [

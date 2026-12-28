@@ -26,6 +26,7 @@
 | `backend/packages/retainpdf-flate` | `retainpdf-flate` | `retainpdf_flate` | |
 | `backend/packages/retainpdf-json` | `retainpdf-json` | `retainpdf_json` | |
 | `backend/packages/retainpdf-regex` | `retainpdf-regex` | `retainpdf_regex` | |
+| `backend/packages/retainpdf-render` | `retainpdf-render` | `retainpdf_render` | |
 | `backend/packages/retainpdf-py` | `retainpdf-py` | `retainpdf_py` | |
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
