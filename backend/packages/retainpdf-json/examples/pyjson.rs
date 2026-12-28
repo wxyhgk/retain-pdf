@@ -2,7 +2,7 @@
 //! `pyjson bench <文件>`：报读、写、释放各用多久。其余从标准输入读：
 //! - `floats`：一串小端 f64，每个写一行。
 //! - `numbers`：每行一个数，读出来的 f64 按小端写回。
-//! - `docs`：一条是「风格 1 字节 + 长度 4 字节 + 内容」，回「成败 1 字节 + 长度 4 字节 + 结果或报错」。
+//! - `docs`：一条是「风格 1 字节 + 长度 4 字节 + 内容」，回「成败 1 字节 + 长度 8 字节 + 结果或报错」。
 use retainpdf_json::{parse, parse_bytes, to_string, to_writer, Style};
 use std::io::{self, Read, Write};
 use std::time::Instant;
@@ -33,7 +33,7 @@ fn main() -> io::Result<()> {
                 Err(error) => (0, error.to_string()),
             };
             out.write_all(&[ok])?;
-            out.write_all(&(text.len() as u32).to_le_bytes())?;
+            out.write_all(&(text.len() as u64).to_le_bytes())?;
             out.write_all(text.as_bytes())?;
         }
         return out.flush();
