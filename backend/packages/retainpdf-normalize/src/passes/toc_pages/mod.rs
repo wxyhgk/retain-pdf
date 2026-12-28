@@ -107,6 +107,10 @@ fn read_page(blocks: &[Value], pdf: &dyn Pdf, page: usize) -> Result<(HashMap<us
             continue;
         }
         let text = text.get()?;
+        let raw = block.field("bbox")?;
+        if !text.touches(raw)? {
+            continue;
+        }
         let region = four_or_zero(block, "bbox")?;
         let Some(mut result) = split_toc_page(text, &region)? else { continue };
         let others: Vec<usize> = (0..blocks.len()).filter(|at| *at != index && !absorbed.contains(at)).collect();
