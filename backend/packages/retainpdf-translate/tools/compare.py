@@ -5,6 +5,8 @@
 
 选项：`openai`、`responses`（默认 Anthropic）、`tables`、`symbols`（造几条符号表）、`other`（文档放在别的任务里，要补拆目录）、`stream`（跟着 OCR）、
 `resume`（停在半路再接着跑）、`cross`（同上，接着跑的换成另一版）、`reviewer`、`glossary`、`classic`（普通引擎，看转交）、`bad`（假模型多出错）、`fast`（多路并发，只比产物有没有）。
+
+目录和领域识别同时跑时，Python 版两个线程打印的行偶尔粘在一起（文字和换行分两次写），标准输出会报不一样；加 `--full` 看整行。
 """
 from __future__ import annotations
 
@@ -328,6 +330,7 @@ def main() -> int:
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--show", type=int, default=6)
+    parser.add_argument("--full", action="store_true", help="标准输出不一样的行整行打出来")
     parser.add_argument("jobs", nargs="+")
     args = parser.parse_args()
     failures = 0
@@ -371,7 +374,7 @@ def main() -> int:
                     a, b = loosen({"": a})[""], loosen({"": b})[""]
                 if a != b:
                     only = [x for x in a if x not in b], [x for x in b if x not in a]
-                    problems.append(f"标准输出 第 {leg + 1} 次 {len(a)}/{len(b)} 行\n      " + "\n      ".join([f"py   {x[:260]}" for x in only[0][:5]] + [f"rust {x[:260]}" for x in only[1][:5]]))
+                    problems.append(f"标准输出 第 {leg + 1} 次 {len(a)}/{len(b)} 行\n      " + "\n      ".join([f"py   {x if args.full else x[:260]}" for x in only[0][:5]] + [f"rust {x if args.full else x[:260]}" for x in only[1][:5]]))
         failures += bool(problems)
         seconds = [round(sum(leg[3] for leg in legs), 1) for legs in (py_legs, rust_legs)]
         print(f"{one}: {'不一样' if problems else '一样'} 退出码 {codes} 请求 {len(py_sent)}/{len(rust_sent)} 文件 {len(py_files)}/{len(rust_files)} 用时 {seconds}", flush=True)
