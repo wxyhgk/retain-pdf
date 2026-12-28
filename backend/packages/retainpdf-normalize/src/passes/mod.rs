@@ -18,5 +18,4 @@ pub mod toc;
 pub mod toc_pages;
 pub mod toc_scan_lines;
 pub mod toc_upgrade;
-pub mod unicode;
-mod unicode_tables;
+pub use retainpdf_py::unicode;

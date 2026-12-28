@@ -1843,11 +1843,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-math"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-normalize"
 version = "0.1.0"
 dependencies = [
  "retainpdf-image",
  "retainpdf-json",
+ "retainpdf-py",
  "retainpdf-regex",
 ]
 
@@ -1919,6 +1929,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-py"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-regex"
 version = "0.1.0"
 
@@ -1981,6 +1999,15 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "retainpdf-stage-base"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
 ]
 
 [[package]]

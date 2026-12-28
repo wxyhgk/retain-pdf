@@ -1,5 +1,5 @@
 //! `str.isalpha()` 和 `unicodedata.normalize`，数据和 Python 3.11 一样（Unicode 14），第一次用到时解开。
-use super::unicode_tables as tables;
+use crate::unicode_tables as tables;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
