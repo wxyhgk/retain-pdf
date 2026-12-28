@@ -46,7 +46,7 @@ fn value_string_first(item: &Value, keys: &[&str]) -> Option<String> {
     None
 }
 
-/// 学习版的英文词（Python `study/build.py` 写的 `study_words`，位置按 Unicode 字符数）。`text` 是给前端的这一块译文。
+/// 学习版的英文词（`retainpdf-study` 写的 `study_words`，位置按 Unicode 字符数）。`text` 是给前端的这一块译文。
 /// 位置上对不上那个词的不给：译文后来被手改过，或者前后空白被去掉过、挪了位置（按去掉的空白补回来再对一次）。
 pub(super) fn study_words_from_item(item: &Value, text: &str) -> Vec<ReaderStudyWordView> {
     let Some(words) = item.get("study_words").and_then(Value::as_array) else {

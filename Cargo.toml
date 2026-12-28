@@ -44,6 +44,8 @@ members = [
   "backend/packages/retainpdf-table-agent",
   "backend/packages/retainpdf-ocr-model",
   "backend/packages/retainpdf-worker",
+  "backend/packages/retainpdf-xz",
+  "backend/packages/retainpdf-study",
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
   "backend/packages/retainpdf-pdf",
@@ -74,4 +76,8 @@ opt-level = 2
 [profile.dev.package.retainpdf-ocr]
 opt-level = 2
 [profile.dev.package.retainpdf-ocr-model]
+opt-level = 2
+[profile.dev.package.retainpdf-xz]
+opt-level = 2
+[profile.dev.package.retainpdf-study]
 opt-level = 2

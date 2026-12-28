@@ -1,0 +1,14 @@
+[package]
+name = "retainpdf-study"
+version = "0.1.0"
+edition = "2021"
+description = "学习版：把翻好的中文译文按词典换进一部分英文词"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-translation-core = { path = "../retainpdf-translation-core" }
+retainpdf-xz = { path = "../retainpdf-xz" }

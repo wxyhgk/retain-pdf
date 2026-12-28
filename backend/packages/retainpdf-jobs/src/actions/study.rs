@@ -1,5 +1,5 @@
 //! 学习版（英语学习，2026-12-25）：从一个翻好的任务建一个渲染任务，渲染前按词典把一部分中文词换成英文。
-//! 不调模型、不花钱。换词在渲染进程里做（Python `retainpdf_pipeline/study`）。
+//! 不调模型、不花钱。换词在渲染进程里做（`retainpdf-study`）。
 
 use retainpdf_api_base::error::AppError;
 use retainpdf_api_base::job_loading::load_job_or_404;

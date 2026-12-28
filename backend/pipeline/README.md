@@ -9,7 +9,7 @@
 安装后的唯一 Python 命名空间是 `retainpdf_pipeline`。源码树顶层分成两部分：
 
 - `retainpdf_pipeline/`
-  包本体：三个阶段 `ocr/`、`translate/`、`render/`，学习版换词 `study/`（渲染前跑），以及 `runtime/`、`services/`、`foundation/`、`entrypoints/`。
+  包本体：三个阶段 `ocr/`、`translate/`、`render/`，以及 `runtime/`、`services/`、`foundation/`、`entrypoints/`。
 - `devtools/`
   测试、架构检查、实验、迁移、示例、诊断脚本。
 
@@ -128,7 +128,7 @@ AI 服务一起删了，产品里只留 Studio 的 AI。
   翻译 JSON 到 PDF（含 `render_stage.py`、`translation_loader.py`、`render_inputs.py` 阶段门面）。
 - `retainpdf_pipeline/runtime/pipeline`
   `render_only_pipeline.py`：Python 渲染进程的入口（渲染前 refine、渲染后刷新质检）；生产上主路线是 Rust（`retainpdf-render`），
-  它不会的才转到这里，`--refresh-qa` 只重算质检；
+  它不会的才转到这里；
   `book_pipeline.py`：本地 `book` 串联。生产编排在 Rust 侧。
 - `retainpdf_pipeline/entrypoints`
   `retainpdf-pipeline` 命令的分发和只属于命令行的入口。

@@ -58,6 +58,8 @@ COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
+COPY backend/packages/retainpdf-xz ./backend/packages/retainpdf-xz
+COPY backend/packages/retainpdf-study ./backend/packages/retainpdf-study
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
 COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
@@ -118,6 +120,8 @@ COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
+COPY backend/packages/retainpdf-xz ./backend/packages/retainpdf-xz
+COPY backend/packages/retainpdf-study ./backend/packages/retainpdf-study
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
 COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf

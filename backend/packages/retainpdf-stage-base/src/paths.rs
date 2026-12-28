@@ -87,6 +87,13 @@ pub fn glm_ocr_chunk_cache_dir() -> PathBuf {
     output_dir().join("_glm_ocr_chunk_cache")
 }
 
+/// 学习版译文目录里的换词统计，也靠它认出这是学习版。
+pub const STUDY_REPORT_FILE_NAME: &str = "study.v1.json";
+
+pub fn is_study_translations_dir(dir: &Path) -> bool {
+    dir.join(STUDY_REPORT_FILE_NAME).is_file()
+}
+
 /// 任务目录里的子目录。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JobDir {

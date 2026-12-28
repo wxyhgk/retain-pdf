@@ -13,7 +13,7 @@
 | `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份和 `provider-case` 已删；`normalize-ocr` 的 Python 版还给回填脚本、测试用 |
 | `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份等重排 agent、pi 不再用它的模型请求层和提示词再删 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
-| `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版、手机版、refine、Typst 退路和渲染后的译文质检还转给 Python；翻译时提前做渲染准备的辅助进程去掉了 |
+| `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检也是 Rust。手机版、refine、Typst 退路还转给 Python；翻译时提前做渲染准备的辅助进程去掉了 |
 | `layout-docx`；封面、页预览、上传时修坏文件（原来是后端里夹带的 Python 脚本） | 已换（2026-12-28，`retainpdf-render` 的 `word.rs`；后端程序的 `layout-docx`、`page-image`、`repair-pdf` 子命令） |
 | `book` | 未开始 |
 
@@ -34,6 +34,8 @@
 - 渲染整个阶段：40 个真实任务（80 页以内）各跑一遍，退出码、事件、产物种类全部一致，558 → 240 秒。剩下的差别看过都是 Rust 更对：
   首行缩进（公式多的行 Python 会认错，5 处里 4 处 Rust 对，另 1 处改了）、有一份目录页的链接（Python 擦字时丢掉一半）、
   有一份表格能配上的格子（Python 只配上一半）；另有零星抗锯齿像素。
+- 学习版换词：110 个真实任务、约 5.1 万处换词，译文目录逐字节一致；4 个真实学习版任务从换词到出 PDF 整个跑过。
+- 渲染后的译文质检：97 个真实任务的报告全部一致，416 → 76 秒。
 - 公式处理 1178 万次调用、失败归类 20 万次，和 Python 版零差别。
 - 提问 agent：两边接同一个假模型、假后端，828 个场景只有 4 个不同（GBK 报错正文、上下文长度写错时的退出码两类），
   另有 750 段随机工具对话、250 个真实服务商域名场景、90 个请求体零差别；真模型试过 haiku、qwen。

@@ -1,0 +1,8 @@
+[package]
+name = "retainpdf-xz"
+version = "0.1.0"
+edition = "2021"
+description = "自己写的 xz（LZMA2）解压，读编译进程序的数据文件"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
