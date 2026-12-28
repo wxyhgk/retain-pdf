@@ -9,7 +9,7 @@
 | `side-by-side-pdf`、`watermark-pdf`、`merge-translated-pdf` | 已换（2026-12-28，`retainpdf-pdf`） |
 | `merge-translated-artifacts` | 已换（2026-12-28，`retainpdf-library` 的 `merge/artifacts.rs`，用 `retainpdf-json`） |
 | `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`）。Python 那份 `provider-ocr` 还在用，等它换完一起删 |
-| `provider-ocr` | 下一步 |
+| `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份只剩 `provider-case`（不在生产上跑）在用 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
 | `render-only`、`layout-docx`、`book`、`provider-case` | 未开始 |
 

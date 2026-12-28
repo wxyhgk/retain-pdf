@@ -650,13 +650,7 @@ fn ocr_command_uses_provider_ocr_command() {
     )
     .expect("build OCR command");
 
-    assert_eq!(cmd.first().map(String::as_str), Some("python"));
-    assert_eq!(cmd.get(1).map(String::as_str), Some("-m"));
-    assert_eq!(
-        cmd.get(2).map(String::as_str),
-        Some("retainpdf_pipeline.ocr")
-    );
-    assert_eq!(cmd.get(3).map(String::as_str), Some("provider-ocr"));
+    assert_eq!(cmd[..3], ["retainpdf-worker", "provider-ocr", "--spec"]);
     assert!(contains(&cmd, "--spec"));
     let spec_path = arg_value(&cmd, "--spec").expect("provider spec path");
     let spec_json =

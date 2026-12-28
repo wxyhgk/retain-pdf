@@ -40,6 +40,8 @@ COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
+COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
+COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
@@ -83,6 +85,8 @@ COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
+COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
+COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font

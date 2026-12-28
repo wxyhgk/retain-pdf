@@ -19,8 +19,8 @@ pub fn build_ocr_command(
     Ok(build_provider_ocr_entrypoint(config, &spec_path))
 }
 
-/// OCR 和翻译并行时的 OCR 命令：spec 里 `ocr.stream_pages = true`，Python 那边能按片的服务商（Paddle）按片并行提交、
-/// 做完一片公布一片（`paddle_chunked.py`）；GLM-OCR 本来就一片片公布。
+/// OCR 和翻译并行时的 OCR 命令：spec 里 `ocr.stream_pages = true`，`retainpdf-ocr` 里能按片的服务商（Paddle）按片并行提交、
+/// 做完一片公布一片（`paddle/chunked.rs`）；GLM-OCR 本来就一片片公布。
 pub fn build_streaming_ocr_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     upload_path: Option<&Path>,

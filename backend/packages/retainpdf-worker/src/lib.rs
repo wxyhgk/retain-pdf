@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-/// 命令行是 worker 子命令（`<程序> normalize-ocr --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
+/// 命令行是 worker 子命令（`<程序> normalize-ocr|provider-ocr --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
 pub fn run_if_requested() -> Option<ExitCode> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let stage: fn(&Path) -> bool = match args.first()?.to_str()? {

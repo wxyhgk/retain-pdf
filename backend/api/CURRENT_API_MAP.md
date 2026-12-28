@@ -57,8 +57,8 @@
 代码主入口（`retainpdf-pipeline` console-mode 为主）：
 
 - `retainpdf-pipeline provider-case --spec <job_root>/specs/provider.spec.json`
-- `retainpdf-pipeline provider-ocr --spec <job_root>/specs/provider.spec.json`
-- `retainpdf-pipeline normalize-ocr --spec <job_root>/specs/normalize.spec.json`
+- `<后端程序> provider-ocr --spec <job_root>/specs/provider.spec.json`（Rust，`retainpdf-ocr`）
+- `<后端程序> normalize-ocr --spec <job_root>/specs/normalize.spec.json`（Rust，`retainpdf-normalize`）
 - `retainpdf-pipeline translate-only --spec <job_root>/specs/translate.spec.json`
 - `retainpdf-pipeline render-only --spec <job_root>/specs/render.spec.json`
 
