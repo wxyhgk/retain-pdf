@@ -173,7 +173,7 @@ pub fn watermark(input: &Path, stamp: &[u8], output: &Path) -> Result<usize> {
             seen.width - (height * 1.2).max(10.0) - stamp_view.width * scale,
             (height * 0.9).max(8.0),
         ];
-        stamper.stamp(&mut document, page, form, then(then(stamp_view.matrix, place), invert(seen.matrix)));
+        stamper.stamp(&mut document, page, form, then(then(stamp_view.matrix, place), invert(seen.matrix)), None);
     }
     document.save(output)?;
     Ok(pages.len())
@@ -193,8 +193,8 @@ impl Stamper {
         Self { opening, endings: HashMap::new(), tables: HashMap::new() }
     }
 
-    /// `matrix`：表单坐标 → 页面坐标。
-    fn stamp(&mut self, document: &mut Document, page: Ref, form: Ref, matrix: Matrix) {
+    /// `matrix`：表单坐标 → 页面坐标。只露出 `clip`（页面坐标）里的部分。
+    fn stamp(&mut self, document: &mut Document, page: Ref, form: Ref, matrix: Matrix, clip: Option<[f64; 4]>) {
         let shared = match document.get(page).as_dict().and_then(|d| d.get("Resources")) {
             Some(Object::Ref(id)) => Some((*id, form)),
             _ => None,
@@ -215,7 +215,8 @@ impl Stamper {
             }
         };
         let streams: Vec<Object> = content_streams(document, page).iter().map(|(item, _)| (*item).clone()).collect();
-        let ending = format!("{} q {} cm /{name} Do Q", "Q ".repeat(1 + open_states(document, page)).trim_end(), operands(matrix));
+        let clip = clip.map_or(String::new(), |[x0, y0, x1, y1]| format!("{} re W n ", [x0, y0, x1 - x0, y1 - y0].map(|v| number((v * 1e3).round() / 1e3)).join(" ")));
+        let ending = format!("{} q {clip}{} cm /{name} Do Q", "Q ".repeat(1 + open_states(document, page)).trim_end(), operands(matrix));
         let ending = *self.endings.entry(ending).or_insert_with_key(|ending| {
             document.add(Object::Stream(flate_stream(Dict::new(), format!("\n{ending}").as_bytes())))
         });
@@ -243,10 +244,56 @@ pub fn overlay(document: &mut Document, over: &Document, pages: &[usize]) -> Res
         let middle = |below: f64, above: f64| ((below - above) / 2.0 * 1e3).round() / 1e3;
         let center = [1.0, 0.0, 0.0, 1.0, middle(below.width, above.width), middle(below.height, above.height)];
         let form = page_as_form(document, over, sheet, &mut graft)?;
-        stamper.stamp(document, page, form, then(then(above.matrix, center), invert(below.matrix)));
+        stamper.stamp(document, page, form, then(then(above.matrix, center), invert(below.matrix)), None);
     }
     document.version = document.version.max(over.version);
     Ok(())
+}
+
+/// 原件的一块盖回译文里。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Region {
+    /// 盖到第几页、来自原件第几页。
+    pub page: usize,
+    pub source_page: usize,
+    /// 看到的坐标，左上角是原点；两边在同一个位置。
+    pub bbox: [f64; 4],
+}
+
+/// 把原件的这些块盖到最上面，返回盖了几块；没有这一页、框在页面外的跳过。
+pub fn restore_regions(document: &mut Document, source: &Document, regions: &[Region]) -> Result<usize> {
+    let (pages, originals) = (document.separate_pages()?, source.page_ids()?);
+    let mut graft = Graft::default();
+    let mut stamper = Stamper::new(document);
+    let mut forms: HashMap<usize, Ref> = HashMap::new();
+    let mut restored = 0;
+    for region in regions {
+        let (Some(&page), Some(&original)) = (pages.get(region.page), originals.get(region.source_page)) else { continue };
+        let (seen, above) = (view(document, page), view(source, original));
+        let [x0, y0, x1, y1] = region.bbox;
+        let (x0, y0, x1, y1) = (x0.max(0.0), y0.max(0.0), x1.min(seen.width), y1.min(seen.height));
+        if x0 >= x1 || y0 >= y1 {
+            continue;
+        }
+        let form = match forms.get(&region.source_page) {
+            Some(form) => *form,
+            None => {
+                let form = page_as_form(document, source, original, &mut graft)?;
+                forms.insert(region.source_page, form);
+                form
+            }
+        };
+        let back = invert(seen.matrix);
+        let corner = |x: f64, y: f64| (x * back[0] + y * back[2] + back[4], x * back[1] + y * back[3] + back[5]);
+        let (a, b) = (corner(x0, seen.height - y0), corner(x1, seen.height - y1));
+        let clip = [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)];
+        // 两页的左上角对齐
+        let shift = [1.0, 0.0, 0.0, 1.0, 0.0, seen.height - above.height];
+        stamper.stamp(document, page, form, then(then(above.matrix, shift), back), Some(clip));
+        restored += 1;
+    }
+    document.version = document.version.max(source.version);
+    Ok(restored)
 }
 
 /// 这一页的资源表加上水印，和水印在里面叫什么。

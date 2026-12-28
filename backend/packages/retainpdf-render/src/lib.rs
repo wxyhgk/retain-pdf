@@ -3,6 +3,7 @@
 //! - `analysis`：每一页是文字页、扫描件还是画满线条的。
 //! - `cleanup`：原文的字擦哪些地方、哪些地方不许动、哪些页不擦。
 //! - `colors`：译文块的底色和字色。
+//! - `formulas`：排完以后查有没有没排成的公式。
 //! - `links`：原文的链接挪到译文里对应的字上。
 //! - `obstacles`：原页上译文不该压到的线条、图片、墨迹，交给排版引擎。
 //! - `rect`：矩形的交、并、切开。
@@ -12,7 +13,9 @@
 pub mod analysis;
 pub mod cleanup;
 pub mod colors;
+pub mod formulas;
 pub mod links;
 pub mod obstacles;
 mod place;
 pub mod rect;
+pub mod toc;
