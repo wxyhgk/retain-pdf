@@ -198,7 +198,7 @@ fn asks_alone_for_the_block_missing_from_a_batch() {
             return (200, chinese(question));
         }
         let done = blocks.iter().filter(|block| !block.contains("plum"));
-        let done = done.map(|block| format!("<<<ITEM item_id={}>>>\n{}\n<<<END>>>\n", block.split([' ', '>']).next().unwrap(), chinese(block)));
+        let done = done.map(|block| format!("<<<ITEM item_id={}>>>\n`{}`\n<<<END>>>\n", block.split([' ', '>']).next().unwrap(), chinese(block)));
         (200, done.collect())
     });
     assert_eq!(statuses(&finished.unwrap()), ["translated"; 3]);

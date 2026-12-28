@@ -206,6 +206,11 @@ pub fn is_misplaced(item: &Value, payload: &Value) -> Result<bool> {
     let (wanted, got) = (names_in(source)?, names_in(&translated)?);
     let (source, translated) = (source.to_lowercase(), translated.to_lowercase());
     let has_lost_all = wanted.len() >= 2 && !wanted.iter().any(|name| translated.contains(name));
+    // 「此段与 p070-b000 为同一句，已并入上一块」这种话，说的是块号
+    let block_id = regex!(r"\bp\d{3,}-b\d{3,}\b", Flags::NONE);
+    if block_id.search(&translated)?.is_some() && block_id.search(&source)?.is_none() {
+        return Ok(true);
+    }
     let is_foreign = got.iter().any(|name| name.contains('_') && !source.contains(name));
     Ok(has_lost_all || is_foreign || (cjk_count(&source) == 0 && size(&translated) > size(&source) + 12))
 }
@@ -265,6 +270,7 @@ mod tests {
         assert!(is_misplaced("Default handling.", "◦可选开关，指定使用工具内部图样集，这是默认设置。只有在保存图样时才起作用。"));
         assert!(!is_misplaced(context, "上下文：dft -edt, patterns -scan, patterns -scan_diagnosis"));
         assert!(!is_misplaced("Use '‑stuck 0' or ‑rise to simulate it.", "使用“-stuck 0”或 -rise 进行仿真。"));
+        assert!(is_misplaced("beginning of the test, if one exists, or through the end.", "（此段与 p070-b002 为同一句，已合并。）"));
         assert!(!is_misplaced("Error", "错误（Error）"));
         assert!(!is_misplaced("where $x_1$ is the state of the system", "其中 $x_1$ 是系统的状态"));
     }

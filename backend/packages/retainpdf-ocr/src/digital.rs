@@ -82,8 +82,12 @@ fn is_bullet(text: &str) -> bool {
     mark || (number.len() < text.len() && (number.len() <= 3 && !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) || number.len() == 1 && number.chars().all(|c| c.is_ascii_alphabetic())))
 }
 
-/// 开头是圆点或编号。
+/// 开头是圆点或编号。圆点后面不一定有空格。
 fn starts_item(text: &str) -> bool {
+    let text = text.trim();
+    if text.starts_with(['•', '◦', '▪', '■', '●', '○']) && text.chars().nth(1).is_some() {
+        return true;
+    }
     text.split_whitespace().next().is_some_and(is_bullet) && text.split_whitespace().nth(1).is_some()
 }
 
@@ -547,5 +551,16 @@ impl Digital {
             "markdown" => object! { "text" => markdown, "images" => object! {} },
         };
         Some((page, meta))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::starts_item;
+
+    #[test]
+    fn a_bullet_starts_an_item_with_or_without_a_space() {
+        assert!(["• one", "◦0, 1, or Z", "1. one", "a) one", "- one"].iter().all(|text| starts_item(text)));
+        assert!(["•", "one", "-edt is a switch", "1.5 volts"].iter().all(|text| !starts_item(text)));
     }
 }

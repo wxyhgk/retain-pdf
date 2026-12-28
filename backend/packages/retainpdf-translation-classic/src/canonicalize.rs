@@ -33,6 +33,10 @@ pub fn canonicalize(item: &Value, payload: &Value) -> Result<Value> {
     if let Some(repaired) = drop_repeated(source, &text)? {
         text = repaired;
     }
+    // 给命令名加的反引号，排出来就是两个多余的符号
+    if text.contains('`') && !source.contains('`') {
+        text = text.replace('`', "");
+    }
     // 去重以后可能就空了，后面几步对空串都没有动作
     text = translate_leading_where(drop_echo(source, text))?;
     if text == source && !text.is_empty() && !must_translate(item)? {
@@ -41,7 +45,19 @@ pub fn canonicalize(item: &Value, payload: &Value) -> Result<Value> {
     if !text.is_empty() && is_direct_math(item)? {
         text = normalize_direct_typst_translation(&text);
     }
-    Ok(rebuilt(payload, &restore_bracket_citations(source, &text)?))
+    Ok(rebuilt(payload, &restore_bullet(source, restore_bracket_citations(source, &text)?)))
+}
+
+/// 列表项开头的圆点，模型有时漏掉。
+fn restore_bullet(source: &str, translated: String) -> String {
+    const BULLETS: [char; 6] = ['•', '◦', '▪', '■', '●', '○'];
+    match source.chars().next().filter(|mark| BULLETS.contains(mark)) {
+        // 换了一种圆点、写成横线的不动
+        Some(mark) if !translated.is_empty() && !translated.starts_with(BULLETS) && !translated.starts_with(['·', '-', '–', '—', '$', '°']) => {
+            format!("{mark} {translated}")
+        }
+        _ => translated,
+    }
 }
 
 /// 接口往对话里塞的提醒，模型有时照抄进译文；没闭合的从标签起到结尾都算。
