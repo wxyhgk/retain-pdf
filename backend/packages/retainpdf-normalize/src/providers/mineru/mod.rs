@@ -8,7 +8,7 @@ mod text;
 
 use super::common::{assign_continuation, BlockAt};
 use super::Source;
-use crate::py::{item, items_or_empty, len, str, str_or_empty, strip, truthy, Py, Result};
+use crate::py::{item, items_or_empty, len_or_zero, str, str_or_empty, strip, truthy, Py, Result};
 use crate::schema::version::{DOCUMENT_SCHEMA_NAME, DOCUMENT_SCHEMA_VERSION};
 use cross_page::restore_cross_page_spans;
 use projection::{is_known_label, TAXONOMY_PROFILE};
@@ -75,7 +75,7 @@ impl Page {
 
 fn read_page(page: &Value, index: usize) -> Result<(Value, usize)> {
     let size = page.field("page_size")?;
-    let size_len = if truthy(size) { len(size)? } else { 0 };
+    let size_len = len_or_zero(size)?;
     let side = |at: usize| if at < size_len { item(size, at) } else { Ok(Value::Int(0)) };
     let (width, height) = (side(0)?, side(1)?);
     let mut out = Page { index, blocks: Vec::new(), containers: 0 };

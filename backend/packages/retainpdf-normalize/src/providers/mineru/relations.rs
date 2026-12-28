@@ -9,6 +9,8 @@ pub(super) fn attach_group(records: &mut [Value], group_type: &str) -> Result<()
     let is_target = |record: &Value| matches!(kind(record).as_deref(), Some("image" | "table" | "code"));
     let Some(index) = records.iter().position(is_target) else { return Ok(()) };
     let mut target = records[index].take();
+    // 没有图注也写上类别。
+    content_mut(&mut target, "unknown")?;
     for related in records.iter_mut().filter(|related| !related.is_null()) {
         attach(&mut target, related, group_type)?;
     }

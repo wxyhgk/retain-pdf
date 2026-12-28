@@ -149,9 +149,12 @@ impl Py for Value {
     }
 
     fn object_mut(&mut self) -> Result<&mut Object> {
-        let name = type_name(self);
-        self.as_object_mut()
-            .ok_or_else(|| Error::type_error(format!("'{name}' object does not support item assignment")))
+        let message = match self {
+            Value::Object(object) => return Ok(object),
+            Value::Array(_) => "list indices must be integers or slices, not str".into(),
+            other => format!("'{}' object does not support item assignment", type_name(other)),
+        };
+        Err(Error::type_error(message))
     }
 
     fn set(&mut self, key: &str, value: impl Into<Value>) -> Result<()> {
@@ -213,6 +216,15 @@ pub fn len(value: &Value) -> Result<usize> {
         Value::Array(items) => Ok(items.len()),
         Value::Object(object) => Ok(object.len()),
         other => Err(Error::type_error(format!("object of type '{}' has no len()", type_name(other)))),
+    }
+}
+
+/// `len(x or [])`
+pub fn len_or_zero(value: &Value) -> Result<usize> {
+    if truthy(value) {
+        len(value)
+    } else {
+        Ok(0)
     }
 }
 

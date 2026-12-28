@@ -1,5 +1,5 @@
 //! 缺了的字段补默认值，并记下每个字段补了几次。
-use crate::py::{dict, eq, int, int_or, is_int, is_number, items_or_empty, len, list, truthy, type_name, Error, Py, Result};
+use crate::py::{dict, eq, int, int_or, is_int, is_number, items_or_empty, len, len_or_zero, list, truthy, type_name, Error, Py, Result};
 use retainpdf_json::{array, object, Object, Value};
 
 pub(crate) fn zero_bbox() -> Value {
@@ -60,7 +60,7 @@ impl Counter {
 
 /// 没有这个键就补上，并记一次。
 fn fill(target: &mut Value, key: &str, counter: &mut Counter, value: impl FnOnce(&Value) -> Result<Value>) -> Result<()> {
-    if holder(target)?.contains_key(key) {
+    if has_key(target, key)? {
         return Ok(());
     }
     let value = value(target)?;
@@ -69,11 +69,14 @@ fn fill(target: &mut Value, key: &str, counter: &mut Counter, value: impl FnOnce
     Ok(())
 }
 
-/// `key in x` 对不能找东西的类型报错。
-fn holder(value: &Value) -> Result<&Object> {
-    value
-        .as_object()
-        .ok_or_else(|| Error::type_error(format!("argument of type '{}' is not iterable", type_name(value))))
+/// `key in x`：列表找元素，字符串找子串。
+fn has_key(value: &Value, key: &str) -> Result<bool> {
+    match value {
+        Value::Object(object) => Ok(object.contains_key(key)),
+        Value::Array(items) => Ok(items.iter().any(|item| item.as_str() == Some(key))),
+        Value::String(text) => Ok(text.contains(key)),
+        other => Err(Error::type_error(format!("argument of type '{}' is not iterable", type_name(other)))),
+    }
 }
 
 /// 四个数就用它，不然全零。
@@ -163,11 +166,10 @@ pub fn apply_document_defaults(document: &mut Value) -> Result<Value> {
 
 pub(crate) fn count_pages_and_blocks(document: &Value) -> Result<(usize, usize)> {
     let pages = document.field("pages")?;
-    let pages_seen = if truthy(pages) { len(pages)? } else { 0 };
+    let pages_seen = len_or_zero(pages)?;
     let mut blocks_seen = 0;
     for page in items_or_empty(pages)?.iter() {
-        let blocks = page.field("blocks")?;
-        blocks_seen += if truthy(blocks) { len(blocks)? } else { 0 };
+        blocks_seen += len_or_zero(page.field("blocks")?)?;
     }
     Ok((pages_seen, blocks_seen))
 }

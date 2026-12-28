@@ -33,11 +33,8 @@ pub fn blocks(page: &Value) -> Result<Cow<'_, [Value]>> {
 }
 
 pub fn raw_block_type(block: &Value) -> Result<String> {
-    let source = block.child("source")?;
-    let label = match block.child("provenance")?.find("raw_label")? {
-        Some(label) => label,
-        None => source.field("raw_type")?,
-    };
+    let raw_type = block.child("source")?.field("raw_type")?;
+    let label = block.child("provenance")?.find("raw_label")?.unwrap_or(raw_type);
     Ok(if truthy(label) { str(label).into_owned() } else { "unknown".into() })
 }
 

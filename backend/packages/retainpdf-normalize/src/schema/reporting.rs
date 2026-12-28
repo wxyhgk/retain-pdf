@@ -1,7 +1,7 @@
 //! 归一化报告：摘要，以及文档定稿以后把报告重新算一遍。
 use super::defaults::{count_pages_and_blocks, dict_field, int_field};
 use super::validator::build_validation_report;
-use crate::py::{int_or, len, list, or_empty, truthy, type_name, Error, Py, Result};
+use crate::py::{int_or, len_or_zero, list, or_empty, truthy, type_name, Error, Py, Result};
 use retainpdf_json::{object, parse_bytes, Value};
 use std::path::Path;
 
@@ -31,7 +31,6 @@ pub fn build_normalization_summary(report: &Value) -> Result<Value> {
     let block_defaults = defaults.child("block_defaults")?;
     let flag = |source: &Value, key: &str| source.field(key).map(truthy);
     let count = |key: &str| int_field(validation, key);
-    let attempts = detection.field("attempts")?;
     Ok(object! {
         "provider" => data.text("provider")?.into_owned(),
         "detected_provider" => data.text("detected_provider")?.into_owned(),
@@ -61,7 +60,7 @@ pub fn build_normalization_summary(report: &Value) -> Result<Value> {
         "coordinate_space" => validation.text("coordinate_space")?.into_owned(),
         "geometry_bbox_consistent" => flag(validation, "geometry_bbox_consistent")?,
         "detection_matched" => flag(detection, "matched")?,
-        "detection_attempts" => if truthy(attempts) { len(attempts)? } else { 0 },
+        "detection_attempts" => len_or_zero(detection.field("attempts")?)?,
     })
 }
 
