@@ -15,8 +15,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FRONTEND_ROOT = path.resolve(__dirname, "..");
 const REPO_ROOT = path.resolve(FRONTEND_ROOT, "../..");
-// 和后端找密钥文件的地方一样（retainpdf-stage-base 的 secrets.rs）；目录不在就当没有。
-const ENV_DIR = process.env.RETAIN_PDF_ENV_DIR || path.join(REPO_ROOT, "backend/pipeline/.env");
+// 和后端找密钥文件的先后一样（retainpdf-stage-base 的 secrets.rs）：先 backend/.env，再认旧位置；目录不在就当没有。
+const ENV_DIRS = process.env.RETAIN_PDF_ENV_DIR
+  ? [process.env.RETAIN_PDF_ENV_DIR]
+  : ["backend/.env", "backend/pipeline/.env"].map((dir) => path.join(REPO_ROOT, dir));
 const DEFAULT_API_BASE = "http://127.0.0.1:41000";
 const DEFAULT_EXPECTED_LABELS = [
   "第 1/4 步 · OCR 解析",
@@ -35,8 +37,8 @@ Options:
   --x-api-key <key>          X-API-Key header, default from frontend/web/runtime-config.local.js
   --workflow <name>          book | translate | ocr, default book
   --ocr-provider <name>      paddle | mineru | local, default paddle
-  --ocr-token <token>        OCR provider token, default from env or $RETAIN_PDF_ENV_DIR/<provider>.env
-  --model-api-key <key>      Translation API key, default from env or $RETAIN_PDF_ENV_DIR/deepseek.env
+  --ocr-token <token>        OCR provider token, default from env or backend/.env/<provider>.env
+  --model-api-key <key>      Translation API key, default from env or backend/.env/deepseek.env
   --model <name>             Default deepseek-flash
   --base-url <url>           Default https://api.deepseek.com/v1
   --page-ranges <ranges>     Optional page ranges, e.g. 1-3
@@ -152,11 +154,11 @@ function envFileCandidatesForKey(key) {
     case "xApiKey":
       return [];
     case "paddleToken":
-      return [path.join(ENV_DIR, "paddle.env")];
+      return ENV_DIRS.map((dir) => path.join(dir, "paddle.env"));
     case "mineruToken":
-      return [path.join(ENV_DIR, "mineru.env")];
+      return ENV_DIRS.map((dir) => path.join(dir, "mineru.env"));
     case "deepseekApiKey":
-      return [path.join(ENV_DIR, "deepseek.env")];
+      return ENV_DIRS.map((dir) => path.join(dir, "deepseek.env"));
     default:
       return [];
   }
