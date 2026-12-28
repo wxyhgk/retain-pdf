@@ -108,7 +108,6 @@ _EXPORTS = {
     "apply_revised_member_text": ("retainpdf_translation.core.payload.parts.apply", "apply_revised_member_text"),
     "apply_revised_unit_text": ("retainpdf_translation.core.payload.parts.apply", "apply_revised_unit_text"),
     "join_unit_text": ("retainpdf_translation.core.payload.parts.apply", "join_unit_text"),
-    # 渲染前精修、表格翻译属于普通翻译引擎，2026-11-20 起从 retainpdf_translation_classic.public 取
     "is_credential_rejection": ("retainpdf_translation.llm.shared.upstream_resilience", "is_credential_rejection"),
     "credential_rejected_error": ("retainpdf_translation.llm.shared.upstream_resilience", "credential_rejected_error"),
 }

@@ -9,7 +9,7 @@ use retainpdf_translation_core::artifacts::{DispatchGate, RequestJournal, RunDia
 use retainpdf_translation_core::payload::load_translations;
 use retainpdf_translation_core::terms::glossary_from_values;
 use retainpdf_translation_core::Pages;
-use retainpdf_translation_refine::{preparation, refine, repair};
+use retainpdf_translation_refine::{preparation, repair};
 use retainpdf_translation_services::policy::PolicyConfig;
 use retainpdf_translation_workflow::engine::{self, Endpoint, Glossary, Plan, Shared};
 use retainpdf_translation_workflow::pages::PagePaths;
@@ -85,9 +85,6 @@ fn run(case: &Value, port: &str) -> Result<Value> {
     let events = Events::from(EventWriter::new("job", &root.join("logs"), "", |_: &Value| Ok(()))?);
     let client = Client::new(Arc::new(Fake(port.into())), Settings::from_env()).with_clock(Arc::new(NoWait(Instant::now())));
     let client = Arc::new(client.with_events(events.clone()));
-    if case["op"].as_str() == Some("refine") {
-        return Ok(refine::run(&client, &events, &root, &translated, &refine::Config::read(&case["config"])).into());
-    }
     let entries = glossary_from_values(case["glossary"].as_array().unwrap_or_default());
     let request = engine::Request {
         document: root.join("document.json"),

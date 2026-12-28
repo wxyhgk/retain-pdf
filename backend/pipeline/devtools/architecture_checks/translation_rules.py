@@ -33,8 +33,6 @@ TRANSLATION_ALLOWED_ROOT_DIRS = {
 TRANSLATION_ALLOWED_ROOT_FILES = {
     "__init__.py",
     "prompt_loader.py",
-    # 普通翻译包（retainpdf_translation_classic）给流水线的门面：渲染前精修、表格翻译
-    "public.py",
 }
 TRANSLATION_SHELL_ALLOWED_DIRS = {
     "entrypoints",
@@ -73,7 +71,6 @@ TRANSLATION_WORKFLOW_ALLOWED_FILES = {
     "engines.py",
     # 普通翻译引擎的译前准备（术语预扫、审定、风格指南），执行计划经 engines.py 调（2026-11-20 拆包）
     "preparation_step.py",
-    "editorial.py",
     # 跟着 OCR 流式翻译的整书流程（OCR 和翻译并行，2026-10-31），和 book_flow.py 同一层
     "streaming_flow.py",
     "execution.py",
@@ -83,7 +80,6 @@ TRANSLATION_WORKFLOW_ALLOWED_FILES = {
     "page_range.py",
     "pages.py",
     "recovery.py",
-    "refine.py",
     "revision.py",
     "stages.py",
     "translation_workflow.py",
@@ -218,10 +214,6 @@ TRANSLATION_LAYER_IMPORT_RULES: dict[str, tuple[str, ...]] = {
         "retainpdf_translation.services.terms",
         # 翻译收尾生成确定性 QA 报告（translation_qa.v1.json），只读 payload、只写报告。
         "retainpdf_translation.services.quality.qa",
-        # 译后精修（workflow/refine.py）：挑错 / 定点修改的纯逻辑，写回仍走 workflow/revision.py。
-        "retainpdf_translation.services.refine",
-        # 编辑部（workflow/editorial.py）：台账、主编规则框、整块重写的纯逻辑；写回同样走 revision.py。
-        "retainpdf_translation.services.editorial",
     ),
     "llm": (
         "retainpdf_translation.llm",

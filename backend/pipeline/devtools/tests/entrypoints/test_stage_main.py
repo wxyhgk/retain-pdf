@@ -52,7 +52,7 @@ def test_ocr_normalize_help_passthrough() -> None:
 
 def test_render_stage_main_runs_runtime_orchestrator() -> None:
     # Rust 起渲染阶段用的是 `python -m retainpdf_pipeline.render`。它必须和
-    # `retainpdf-pipeline render-only` 走同一个 runtime 编排（渲染前精修、渲染后重算 QA），
+    # `retainpdf-pipeline render-only` 走同一个 runtime 编排（手机版、渲染后重算 QA），
     # 直接调 render.workflow.render_only 会把这两步静默跳过。
     import importlib
 

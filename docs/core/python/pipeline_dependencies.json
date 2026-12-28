@@ -152,7 +152,6 @@
       "devtools/tests/translation/test_translation_prompt_protocols.py",
       "devtools/tests/translation/test_translation_qa.py",
       "devtools/tests/translation/test_translation_quality_checks.py",
-      "devtools/tests/translation/test_translation_refine.py",
       "devtools/tests/translation/test_translation_request_rejections.py",
       "devtools/tests/translation/test_translation_revision.py",
       "devtools/tests/translation/test_translation_route_selection.py",
@@ -723,7 +722,6 @@
         "devtools/tests/translation/test_translation_publication_consistency.py",
         "devtools/tests/translation/test_translation_qa.py",
         "devtools/tests/translation/test_translation_quota_codes.py",
-        "devtools/tests/translation/test_translation_refine.py",
         "devtools/tests/translation/test_translation_request_rejections.py",
         "devtools/tests/translation/test_translation_revision.py",
         "devtools/tests/translation/test_translation_validation_protocols.py",
@@ -820,7 +818,6 @@
         "retainpdf_pipeline/runtime/pipeline/book_pipeline.py",
         "retainpdf_pipeline/runtime/pipeline/pdf_links.py",
         "retainpdf_pipeline/runtime/pipeline/phone_layout.py",
-        "retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py",
         "retainpdf_pipeline/services/pipeline_shared/summary.py",
         "retainpdf_pipeline/translate/entrypoints/domain_prewarm.py",
         "retainpdf_pipeline/translate/entrypoints/from_ocr_pipeline.py",
@@ -855,9 +852,7 @@
         "devtools/tests/translation/test_streaming_translation.py",
         "devtools/tests/translation/test_toc_upgrade_stage.py",
         "devtools/tests/translation/test_translation_cache.py",
-        "devtools/tests/translation/test_translation_editorial.py",
         "devtools/tests/translation/test_translation_preparation.py",
-        "devtools/tests/translation/test_translation_refine.py",
         "devtools/tests/translation/test_upstream_wait_events.py"
       ],
       "runtime_required": true,
@@ -1125,7 +1120,6 @@
         "devtools/tests/translation/test_translation_diagnostics_history.py",
         "devtools/tests/translation/test_translation_diagnostics_io.py",
         "devtools/tests/translation/test_translation_direct_typst_fast_paths.py",
-        "devtools/tests/translation/test_translation_editorial.py",
         "devtools/tests/translation/test_translation_fast_path_misc.py",
         "devtools/tests/translation/test_translation_flush_heartbeat.py",
         "devtools/tests/translation/test_translation_flush_state.py",
@@ -1148,7 +1142,6 @@
         "devtools/tests/translation/test_translation_quality_checks.py",
         "devtools/tests/translation/test_translation_quota_codes.py",
         "devtools/tests/translation/test_translation_reference_policy.py",
-        "devtools/tests/translation/test_translation_refine.py",
         "devtools/tests/translation/test_translation_repair_agent.py",
         "devtools/tests/translation/test_translation_repair_runner.py",
         "devtools/tests/translation/test_translation_request_journal.py",
@@ -1219,9 +1212,7 @@
     {
       "import_name": "retainpdf_translation_classic",
       "package_name": "retainpdf_translation_classic",
-      "runtime_files": [
-        "retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py"
-      ],
+      "runtime_files": [],
       "devtool_files": [
         "devtools/inspect_translation_repair_candidates.py",
         "devtools/job_debug_runner.py",
@@ -1299,7 +1290,6 @@
         "devtools/tests/translation/test_translation_context_and_schema.py",
         "devtools/tests/translation/test_translation_context_model.py",
         "devtools/tests/translation/test_translation_direct_typst_fast_paths.py",
-        "devtools/tests/translation/test_translation_editorial.py",
         "devtools/tests/translation/test_translation_empty_fallbacks.py",
         "devtools/tests/translation/test_translation_fast_path_misc.py",
         "devtools/tests/translation/test_translation_flush_heartbeat.py",
@@ -1308,7 +1298,6 @@
         "devtools/tests/translation/test_translation_preparation.py",
         "devtools/tests/translation/test_translation_prompt_protocols.py",
         "devtools/tests/translation/test_translation_quality_checks.py",
-        "devtools/tests/translation/test_translation_refine.py",
         "devtools/tests/translation/test_translation_repair_agent.py",
         "devtools/tests/translation/test_translation_result_cache_policy.py",
         "devtools/tests/translation/test_translation_route_selection.py",
@@ -1318,7 +1307,7 @@
         "devtools/tests/translation/test_user_instructions.py",
         "devtools/tests/translation/test_validation_boundaries.py"
       ],
-      "runtime_required": true,
+      "runtime_required": false,
       "devtool_required": true
     },
     {

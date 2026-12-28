@@ -63,7 +63,7 @@ Regenerate with:
 | `retainpdf_translation` | `retainpdf_translation` | yes | yes | `retainpdf_pipeline/entrypoints/diagnose_failure_with_ai.py`, `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/entrypoints/revise_translation_item.py` |
 | `retainpdf_translation_agent` | `retainpdf_translation_agent` | yes | yes | `devtools/agent_lab/__main__.py`, `devtools/agent_lab/metrics.py`, `devtools/agent_lab/pages.py` |
 | `retainpdf_translation_agent_engine` | `retainpdf_translation_agent_engine` | no | yes | `devtools/tests/translation/test_agent_flow.py`, `devtools/tests/translation/test_agent_openai.py`, `devtools/tests/translation/test_fixed_translations.py` |
-| `retainpdf_translation_classic` | `retainpdf_translation_classic` | yes | yes | `retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py` |
+| `retainpdf_translation_classic` | `retainpdf_translation_classic` | yes | yes | `devtools/inspect_translation_repair_candidates.py`, `devtools/job_debug_runner.py`, `devtools/translation_repair_runner.py` |
 | `urllib3` | `urllib3` | no | yes | `devtools/tests/translation/test_translation_shutdown_drain.py` |
 
 ## Dependency Sources

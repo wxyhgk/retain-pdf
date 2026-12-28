@@ -5,8 +5,8 @@ process with ``--spec``.
 
 Must dispatch to ``runtime.pipeline.render_only_pipeline`` (the same worker as
 ``retainpdf-pipeline render-only``), not straight to ``render.workflow.render_only``:
-the runtime layer is what runs refine before rendering and refreshes the translation
-QA afterwards. Calling the bare render worker silently skips both.
+the runtime layer is what makes the phone layout and refreshes the translation QA
+afterwards. Calling the bare render worker silently skips both.
 """
 
 from retainpdf_pipeline.foundation.shared.structured_errors import run_imported_main

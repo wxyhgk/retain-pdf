@@ -54,7 +54,7 @@
 翻译命令多带 `--python <程序>`：普通引擎（`params.engine` 不是 `agent`）还只有 Python 版，Rust 看 spec 就知道，整个进程换成
 `python -m retainpdf_pipeline.translate --spec …`，停止信号和退出码照旧是它的。
 
-渲染命令多带 `--python <程序>`：手机版、refine、别的引擎和字体还只有 Python 版会做，Rust 看 spec 就知道，整个交给
+渲染命令多带 `--python <程序>`：手机版、别的引擎和字体还只有 Python 版会做，Rust 看 spec 就知道，整个交给
 `python -m retainpdf_pipeline.render --spec …`；rpr_fit 引擎自己没排成（没装 Node、超时）也交给它，它再退回 Typst。
 学习版先从来源任务的译文生成换好英文词的译文目录（`retainpdf-study`），生成不了任务就失败。渲染成功后重算译文质检（学习版不算），
 算不出来只记一行日志。Python 进程和 worker 在同一个进程组，取消时一起停。

@@ -383,11 +383,10 @@ def test_other_renders_never_reach_the_phone_layout(spec, monkeypatch) -> None:
     order: list[str] = []
     monkeypatch.setattr(sys, "argv", ["worker", "--spec", str(path)])
     monkeypatch.setattr(phone_layout, "run_phone_layout", lambda _spec: order.append("phone"))
-    for name, label in (("refine_translation_for_render_spec", "refine"),
-                        ("render_only_main", "render"), ("refresh_translation_qa_for_render_spec", "qa")):
+    for name, label in (("render_only_main", "render"), ("refresh_translation_qa_for_render_spec", "qa")):
         monkeypatch.setattr(render_only_pipeline, name, lambda *_args, label=label: order.append(label))
     render_only_pipeline.main()
-    assert order == ["refine", "render", "qa"]
+    assert order == ["render", "qa"]
 
     order.clear()
     spec()

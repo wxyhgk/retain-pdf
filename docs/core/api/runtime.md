@@ -15,7 +15,7 @@
   OCR 服务商的传输（提交、上传、轮询、下载压缩包）、任务编排、对外暴露资源。读写 PDF 用自己写的 `retainpdf-pdf`。
 - 流式 OCR（`provider-ocr`）、归一化（`normalize-ocr`）、渲染（`render-only`）是 Rust：后端程序带着子命令再起一份自己（`retainpdf-worker`），
   一个阶段一个进程，由阶段 spec 文件驱动。双栏对照、水印、整本合并也在 Rust 里做。
-  渲染里学习版、手机版、refine 和排版引擎没排成时的退路还在 Python，Rust worker 自己转交；渲染后的译文质检也还由 Python 算。
+  渲染里手机版和排版引擎没排成时的退路还在 Python，Rust worker 自己转交。渲染前的精修（含编辑部流程）是 `retainpdf-translation-refine`。
 - 翻译（`translate-only`）的 agent 引擎也是 Rust，连同领域识别、目录、表格；普通引擎还是 Python worker，由 Rust worker 看 spec 转交。
 - Python 的阶段用 `python -m retainpdf_pipeline.<stage>` 启动（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已废弃、忽略），参数一律是
   `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr|translate-only|render-only`，
@@ -28,7 +28,7 @@
 1. `normalize.stage.v1`：OCR 原始结果 → `ocr/normalized/document.v1.json`
 2. `translate.stage.v1`：`document.v1.json` → `translated/`
 3. `render.stage.v1`：译文 + 原文 PDF → `rendered/*.pdf`。`params.refine` 总是写全：
-   `{"mode": "off|review_only|review_and_fix", "trigger": "auto|manual", "start_page": null|int, "end_page": null|int, "max_items": int, "max_tokens": int, "reviewer_model": str, "reviewer_base_url": str, "reviewer_credential_ref": "" | "env:RETAIN_REVIEWER_API_KEY"}`。
+   `{"mode": "off|review_only|review_and_fix|editorial", "trigger": "auto|manual", "start_page": null|int, "end_page": null|int, "max_items": int, "max_tokens": int, "reviewer_model": str, "reviewer_base_url": str, "reviewer_credential_ref": "" | "env:RETAIN_REVIEWER_API_KEY"}`。
    `mode != off` 时 worker 在渲染前精修已提交的译文。模式由 Rust 定：`retry-stage stage=refine` 的一次性覆盖
    （`specs/refine-override.json`）→ 覆盖值、`trigger=manual`；紧跟翻译的那次渲染（Book、带 `render_after_translation` 的 Translate，
    含它的续跑）→ 任务的 `translation.refine`、`trigger=auto`；其余渲染（单纯重渲染、重跑）→ `off`。页码从 1 起、含两端。
