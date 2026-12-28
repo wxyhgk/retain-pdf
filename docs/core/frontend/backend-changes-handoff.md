@@ -86,8 +86,19 @@
 **三、测试**：`src/main/python-runtime.test.mjs`、`src/main/pipeline-command.test.mjs` 删；`src/main/backend-env.test.mjs:13-30、40-47、70-71`、
 `src/main/desktop-plugins.test.mjs:68-74` 去掉 Python 的入参和断言。
 
+**前端这边做完了（2026-12-29，分支 `feat/desktop-drop-python`，草稿 PR，先不合）**：上面一、二、三都改了，`requirements-desktop-*.txt` 也删了。
+比上表多删的：`prepare-app.mjs` 的 `RETAIN_PDF_SKIP_BUNDLED_RUNTIME_VERIFICATION`、`RETAIN_PDF_BUNDLE_MAC_PYTHON`，`report-package-size.mjs` 的 `app/backend/pipeline`。
+后端补上下面这一半以前，`Tests` 和打包会红。
+
 **四、前端改完以后后端跟着改（要同一次合进去，不然打包会红）**
 
+- `.github/scripts/sync_backend_python_requirements.py`：去掉三个桌面目标，不然 `--check` 会因为文件不在而红。
+- `.github/scripts/linux_package_smoke.sh:26`：还在安装包里找 `backend/python/bin/python3`。
+- `.github/workflows/build-desktop-packages.yml:637、1159`：检查 `.deb` 里的 Python 那段、`RETAIN_PDF_BUNDLE_MAC_PYTHON`；
+  `.github/workflows/desktop-frontend-sync.yml:84` 的 `RETAIN_PDF_SKIP_BUNDLED_RUNTIME_VERIFICATION`。这两个环境变量已经没人读。
+- 现在就红的两条测试：`.github/scripts/tests/test_desktop_package_size_contracts.py` 的 `test_prepare_app_copies_only_canonical_pipeline_runtime`、
+  `test_prepare_app_prunes_non_runtime_python_payloads`（钉着已经删掉的拷贝和裁剪）。改了 workflow 以后，`test_desktop_release_build_contracts.py`、
+  `test_check_linux_glibc_baseline.py`、`test_relocate_linux_python_runpath.py` 里讲 Python 的几条也要跟着改。
 - `.github/workflows/build-desktop-packages.yml`：三个平台的「Assemble bundled Python runtime」和 python-build-standalone 那几步去掉。
 - `.github/scripts/validate_desktop_bundle.py:227-232`：现在要求 `pythonBundled` 为真、导入检查有结果，还会跑 `retainpdf-pipeline`；改成要求包里没有 `backend/python`。
 - 只给这件事用的 `ops/release/desktop_python_bundle.py`、`desktop_python_check.py`、`.github/scripts/relocate_linux_python_runpath.py`、

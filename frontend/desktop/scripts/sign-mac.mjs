@@ -3,8 +3,8 @@
 // 为什么不让 electron-builder 打包时顺手签：桌面打包和测试是并行跑的，打包那一步不许碰任何密钥
 // （test_release_quality_gates），签名放到测试过了以后的单独 job。electron-builder 的 --prepackaged
 // 只打 dmg / zip、不签名，所以这里直接用它内部用的两个库：
-// - @electron/osx-sign：遍历 .app，包里每个二进制都签（Python.framework、site-packages 的 .so、
-//   rust_api / retain-jobsd / retainpdf、typst、rendering-engine 的原生模块），hardened runtime + 时间戳，
+// - @electron/osx-sign：遍历 .app，包里每个二进制都签（Electron 的各个 Framework、
+//   rust_api / retain-jobsd / retainpdf、typst），hardened runtime + 时间戳，
 //   entitlements 用 build/entitlements.mac.plist（App 和子程序共用）；
 // - @electron/notarize：用 App Store Connect API key 交 notarytool 公证，过了自动 staple。
 //

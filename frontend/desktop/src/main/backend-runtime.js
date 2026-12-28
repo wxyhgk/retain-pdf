@@ -1,10 +1,8 @@
 const fs = require("fs");
 const path = require("path");
-const { createPythonRuntime } = require("./python-runtime");
 
 function createBackendRuntime(app, options = {}) {
   const appRoot = options.appRoot || process.cwd();
-  const pythonRuntime = createPythonRuntime({ isPackaged: app.isPackaged });
 
   function resolveBackendRoot() {
     if (app.isPackaged) {
@@ -33,7 +31,6 @@ function createBackendRuntime(app, options = {}) {
   }
 
   return {
-    ...pythonRuntime,
     resolveBackendBinary,
     resolveBackendRoot,
     resolveTypstBinary,

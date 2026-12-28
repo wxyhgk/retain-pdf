@@ -65,13 +65,8 @@ function boot(scenario = {}) {
     appRoot: "/fake/desktop",
     appendDesktopLog: () => {},
     backendRuntime: {
-      bundledPythonImportPaths: () => [],
-      preparePythonRuntime: async (runtime) => runtime,
       resolveBackendBinary: () => "/fake/backend/bin/rust_api",
       resolveBackendRoot: () => "/fake/backend",
-      resolveBundledPythonHome: () => "",
-      resolvePipelineCommand: () => "/fake/backend/pipeline/run",
-      resolvePythonRuntime: () => ({ command: "python3", bundledHome: "" }),
       resolveTypstBinary: () => "/fake/typst",
     },
     backendStartupDiagnostics: {
