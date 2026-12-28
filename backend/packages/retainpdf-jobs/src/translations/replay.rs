@@ -20,7 +20,7 @@ fn replay_command(
     item_id: &str,
     job_id: &str,
 ) -> Command {
-    let mut command = Command::new(deps.pipeline_command);
+    let mut command = Command::new(deps.worker_command);
     command
         .arg("translation-replay")
         .arg("--job-root")
@@ -28,7 +28,6 @@ fn replay_command(
         .arg("--item-id")
         .arg(item_id)
         .current_dir(deps.project_root)
-        .env("PYTHONUNBUFFERED", "1")
         .envs(usage_ledger_env(deps.output_root, job_id))
         // 超时或客户端断开时 future 被丢弃,进程跟着被杀,不留在后台调模型。
         .kill_on_drop(true);
@@ -41,7 +40,7 @@ pub(crate) async fn replay_translation_item(
     item_id: &str,
 ) -> Result<TranslationReplayView, AppError> {
     // 和 PATCH 一样先挡坏编号(400),再确认条目存在(404):条目编号会直接做 argv,
-    // 条目不存在时 Python 只会抛 RuntimeError,对外成了 500。
+    // 条目不存在时子进程只会报错退出,对外成了 500。
     validate_item_id(item_id)?;
     let item_id = load_translation_debug_item_view(deps.data_root, job, item_id)?.item_id;
     let item_id = item_id.as_str();
@@ -87,8 +86,11 @@ pub(crate) async fn replay_translation_item(
             }
         )));
     }
-    let payload: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|err| {
-        let stdout_excerpt = redact_text(String::from_utf8_lossy(&output.stdout).trim(), &secrets);
+    // 请求的日志也在标准输出,结果是最后一行
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let result = stdout.trim().lines().last().unwrap_or("");
+    let payload: serde_json::Value = serde_json::from_str(result).map_err(|err| {
+        let stdout_excerpt = redact_text(result, &secrets);
         let stderr_excerpt = redact_text(String::from_utf8_lossy(&output.stderr).trim(), &secrets);
         let stdout_excerpt = if stdout_excerpt.is_empty() {
             "<empty>".to_string()
@@ -121,7 +123,6 @@ mod tests {
     fn replay_command_carries_the_usage_ledger_env() {
         let deps = ReplayDeps::new(
             Path::new("/app"),
-            "retainpdf-pipeline",
             "rust_api",
             Path::new("/data"),
             Path::new("/data/jobs"),
@@ -132,7 +133,7 @@ mod tests {
             "p001-b001",
             "job-replay",
         );
-        assert_eq!(command.as_std().get_program(), "retainpdf-pipeline");
+        assert_eq!(command.as_std().get_program(), "rust_api");
         assert_eq!(command.as_std().get_args().next(), Some(std::ffi::OsStr::new("translation-replay")));
         let envs: std::collections::HashMap<_, _> = command
             .as_std()

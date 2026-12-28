@@ -30,7 +30,7 @@ Regenerate with:
 ## External Commands
 
 - `typst`
-  refs: `devtools/architecture_checks/translation_field_writers.py`, `devtools/architecture_checks/translation_source_readers.py`, `devtools/build_watermark_stamp.py`, `devtools/job_debug_runner.py`, `devtools/tests/conftest.py`, `devtools/tests/document_schema/test_stage_spec_common.py`
+  refs: `devtools/architecture_checks/translation_field_writers.py`, `devtools/architecture_checks/translation_source_readers.py`, `devtools/build_watermark_stamp.py`, `devtools/job_debug_runner.py`, `devtools/replay_translation_item.py`, `devtools/tests/conftest.py`
 
 ## Package Map
 
@@ -42,13 +42,13 @@ Regenerate with:
 | `pytest` | `pytest` | no | yes | `devtools/tests/agent_lab/test_agent_lab.py`, `devtools/tests/agent_lab/test_sample_conference.py`, `devtools/tests/agent_lab/test_sample_essay.py` |
 | `rapidocr` | `rapidocr` | yes | no | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py` |
 | `requests` | `requests` | yes | yes | `devtools/tools/mineru_api_example.py` |
-| `retainpdf_base` | `retainpdf_base` | yes | yes | `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/foundation/shared/job_dirs.py`, `retainpdf_pipeline/foundation/shared/structured_errors.py` |
+| `retainpdf_base` | `retainpdf_base` | yes | yes | `retainpdf_pipeline/foundation/shared/job_dirs.py`, `retainpdf_pipeline/foundation/shared/structured_errors.py`, `retainpdf_pipeline/ocr/document_schema/normalize_pipeline.py` |
 | `retainpdf_math` | `retainpdf_math` | no | yes | `devtools/tests/test_latex_command_registry.py`, `devtools/tests/test_latex_source_repair.py`, `devtools/tests/translation/test_direct_typst_normalize.py` |
 | `retainpdf_table_agent` | `retainpdf_table_agent` | yes | no | `retainpdf_pipeline/translate/tables_stage.py` |
 | `retainpdf_table_agent_engine` | `retainpdf_table_agent_engine` | yes | no | `retainpdf_pipeline/translate/tables_stage.py` |
 | `retainpdf_toc_agent` | `retainpdf_toc_agent` | no | yes | `devtools/tests/translation/test_toc_context_stage.py`, `devtools/tests/translation/test_translation_toc_entries.py` |
 | `retainpdf_toc_agent_engine` | `retainpdf_toc_agent_engine` | yes | no | `retainpdf_pipeline/translate/toc_context_stage.py`, `retainpdf_pipeline/translate/toc_stage.py` |
-| `retainpdf_translation` | `retainpdf_translation` | yes | yes | `retainpdf_pipeline/entrypoints/diagnose_failure_with_ai.py`, `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/entrypoints/revise_translation_item.py` |
+| `retainpdf_translation` | `retainpdf_translation` | yes | yes | `retainpdf_pipeline/entrypoints/diagnose_failure_with_ai.py`, `retainpdf_pipeline/entrypoints/revise_translation_item.py`, `retainpdf_pipeline/translate/entrypoints/domain_prewarm.py` |
 | `retainpdf_translation_agent` | `retainpdf_translation_agent` | yes | yes | `devtools/agent_lab/__main__.py`, `devtools/agent_lab/metrics.py`, `devtools/agent_lab/pages.py` |
 | `retainpdf_translation_agent_engine` | `retainpdf_translation_agent_engine` | no | yes | `devtools/tests/translation/test_agent_flow.py`, `devtools/tests/translation/test_agent_openai.py`, `devtools/tests/translation/test_fixed_translations.py` |
 | `retainpdf_translation_classic` | `retainpdf_translation_classic` | yes | yes | `devtools/inspect_translation_repair_candidates.py`, `devtools/job_debug_runner.py`, `devtools/translation_repair_runner.py` |

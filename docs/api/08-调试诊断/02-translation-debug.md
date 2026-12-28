@@ -182,11 +182,11 @@ Replay 是一次即时调试调用：
 - 不进入队列。
 - 不修改原任务状态。
 - 没有请求体（带了也忽略）。
-- 后端同步调用 `retainpdf-pipeline translation-replay`：按现在的策略重算这条，还该翻译就重新 `translate_batch([item])`。
+- 后端起自己的 `translation-replay` 子命令，等它做完：按现在的策略重算这条，还该翻译就重翻这一块。
 - 可使用当前 job 的翻译 API key。
 - 只重算、不写回；要写回用 `PATCH /jobs/{job_id}/translations/{item_id}`。
 - 条目编号不合法返回 400；条目不存在返回 404；合并阅读的虚拟任务（`merged-…`）返回 409 `TRANSLATION_REVISION_CONFLICT` / `read_only_job`（去重翻源任务）。
-- 超过 300 秒返回 500，Python 进程随请求一起被杀；请求断开也会杀进程。
+- 超过 300 秒返回 500，子进程随请求一起被杀；请求断开也会杀进程。
 
 返回 `TranslationReplayView`：
 
@@ -206,7 +206,7 @@ Replay 是一次即时调试调用：
 
 - `candidate`（2026-11-12 加）是给客户端的稳定字段：`{translated_text, decision, unit}` 或 `null`。`translated_text` 已经是 `PATCH` 要的写法，
   「重翻 → 用户认可 → `PATCH` 写回（`source: "user"`）」不用读 `payload`。`decision: "keep_origin"` 表示模型判断这块该保留原文，别写回。
-  模型调用失败（看 `payload.replay_error`）、这条不翻译、模型返回空译文时是 `null`。模型调用失败仍是 `200`。
+  模型调用失败（看 `payload.replay_error`）、这条不翻译、模型返回空译文时是 `null`。模型调用失败仍是 `200`。网络一直不通、译文一直不合格也记在 `replay_error` 里（2026-12-29 起，以前返回空的 `replay_result`，不说原因）。
 - `candidate.unit`（2026-12-27 加）：这条是跨块段落（跨栏、跨页）的一块时有值，`{translated_text, item_ids}`。这种段落整段一起重翻，`candidate.translated_text`
   只是这一块分到的那一份，`unit.translated_text` 是整段，`item_ids` 是各块。要写回就写整段：`PATCH` 带 `translated_text: unit.translated_text`、`scope: "unit"`；
   只写这一块的话，另一块还是旧译文，接缝处可能重一点或少一点。只有一块的段落、`keep_origin` 时是 `null`。

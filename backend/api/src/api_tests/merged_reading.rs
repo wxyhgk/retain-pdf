@@ -1,10 +1,9 @@
 //! 端到端：一本书的多次范围翻译 → `/documents/:id/reading` 给出合并结果的虚拟任务 id →
-//! 阅读器调用的读接口都认它，写接口都拒绝它。调用真正的 `retainpdf-pipeline`。
+//! 阅读器调用的读接口都认它，写接口都拒绝它。
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -12,8 +11,7 @@ use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
 use super::jobs_common::{read_json, test_state};
-use crate::app::{build_app, build_state};
-use crate::config::AppConfig;
+use crate::app::build_app;
 use crate::db::documents::sha256_hex;
 use crate::models::domain::{
     now_iso, CreateJobInput, JobArtifacts, JobSnapshot, JobStatusKind, UploadRecord, WorkflowKind,
@@ -48,15 +46,6 @@ pub(super) fn pdf_texts(bytes: &[u8]) -> String {
         .unwrap();
     let _ = fs::remove_file(&file);
     String::from_utf8(output.stdout).unwrap().trim().to_string()
-}
-
-pub(super) fn state_with_real_pipeline(name: &str) -> crate::AppState {
-    let base = test_state(name);
-    let config = AppConfig {
-        pipeline_command: venv_bin("retainpdf-pipeline").to_string_lossy().into_owned(),
-        ..(*base.config).clone()
-    };
-    build_state(Arc::new(config)).expect("build state")
 }
 
 pub(super) fn seed_document(state: &crate::AppState, pages: &[&str]) -> String {
@@ -182,7 +171,7 @@ async fn reading(app: &axum::Router, document_id: &str) -> Value {
 
 #[tokio::test]
 async fn two_range_translations_open_as_one_full_length_book() {
-    let state = state_with_real_pipeline("merged-reading");
+    let state = test_state("merged-reading");
     let data_root = state.config.data_root.clone();
     let document_id = seed_document(&state, &["SRC 1", "SRC 2", "SRC 3", "SRC 4"]);
     // 第 1 页一次，第 3-4 页一次 —— 两个任务各自的「第 1 页」都叫 p001。
@@ -267,7 +256,7 @@ async fn two_range_translations_open_as_one_full_length_book() {
 
 #[tokio::test]
 async fn a_newer_range_translation_takes_over_its_pages() {
-    let state = state_with_real_pipeline("merged-reading-newer");
+    let state = test_state("merged-reading-newer");
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     seed_range_job(&state, &document_id, "job-whole", "2026-10-01T00:00:00", &[1, 2], &["OLD 1", "OLD 2"]);
     seed_range_job(&state, &document_id, "job-redo", "2026-10-02T00:00:00", &[2], &["NEW 2"]);
@@ -280,7 +269,7 @@ async fn a_newer_range_translation_takes_over_its_pages() {
 
 #[tokio::test]
 async fn one_job_covering_the_whole_book_is_opened_directly() {
-    let state = state_with_real_pipeline("merged-reading-single");
+    let state = test_state("merged-reading-single");
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     seed_range_job(&state, &document_id, "job-whole", "2026-10-01T00:00:00", &[1, 2], &["ZH 1", "ZH 2"]);
     let app = build_app(state);
@@ -290,7 +279,7 @@ async fn one_job_covering_the_whole_book_is_opened_directly() {
 
 #[tokio::test]
 async fn a_book_with_no_translation_has_nothing_to_open() {
-    let state = state_with_real_pipeline("merged-reading-none");
+    let state = test_state("merged-reading-none");
     let document_id = seed_document(&state, &["SRC 1"]);
     let app = build_app(state);
     let view = reading(&app, &document_id).await;
@@ -308,7 +297,7 @@ async fn an_unknown_merged_id_is_not_found() {
 
 #[tokio::test]
 async fn translation_coverage_reports_pages_per_job_without_building_a_merge() {
-    let state = state_with_real_pipeline("merged-reading-coverage");
+    let state = test_state("merged-reading-coverage");
     let data_root = state.config.data_root.clone();
     let document_id = seed_document(&state, &["SRC 1", "SRC 2", "SRC 3", "SRC 4"]);
     seed_range_job(&state, &document_id, "job-whole", "2026-10-01T00:00:00", &[1, 2, 3], &["A1", "A2", "A3"]);
@@ -345,7 +334,7 @@ async fn translation_coverage_reports_pages_per_job_without_building_a_merge() {
 /// `merged_reading_expired`，和「任务被删了」分得开；重新问一次阅读入口就能接着读。
 #[tokio::test]
 async fn a_cleaned_up_merged_reading_says_so_and_reopening_works() {
-    let state = state_with_real_pipeline("merged-reading-expired");
+    let state = test_state("merged-reading-expired");
     let data_root = state.config.data_root.clone();
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     seed_range_job(&state, &document_id, "job-a", "2026-10-01T00:00:00", &[1], &["ZH 1"]);
@@ -374,7 +363,7 @@ async fn a_cleaned_up_merged_reading_says_so_and_reopening_works() {
 /// PDF：老数据没记页数（0）时，覆盖说「0 页、什么都没翻」，阅读器却照常打开整本合并。
 #[tokio::test]
 async fn coverage_and_reading_count_the_book_the_same_way() {
-    let state = state_with_real_pipeline("merged-reading-page-count");
+    let state = test_state("merged-reading-page-count");
     let document_id = seed_document(&state, &["SRC 1", "SRC 2", "SRC 3"]);
     seed_range_job(&state, &document_id, "job-a", "2026-10-01T00:00:00", &[1], &["ZH 1"]);
     let conn = rusqlite::Connection::open(&state.config.jobs_db_path).unwrap();

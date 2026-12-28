@@ -15,7 +15,7 @@
 | `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份已删，pi 改读 Rust 包的提示词 |
 | `translate-only`、领域预热 | 已换（2026-12-28，`retainpdf-translate`；后端程序的 `translate-only`、`prewarm-domain` 子命令），只有实验开关 `RETAINPDF_TOC_CONTEXT` 还转给 Python |
 | `translation-revise`、`diagnose-failure` | 已换（2026-12-28，`retainpdf-translate` 的 `revise.rs`、`diagnose.rs`；后端程序的同名子命令）。失败诊断拿不到 Key，实际没启用，Python 版一直这样：后端给 `RETAIN_TRANSLATION_API_KEY`，它读 `DEEPSEEK_API_KEY`；接上要花用户的钱，等用户定 |
-| `translation-replay` | 未开始 |
+| `translation-replay` | 已换（2026-12-29，`retainpdf-translate` 的 `replay.rs`；后端程序的同名子命令）。Python 版挪到 `devtools/`，只给 promptfoo 用；后端不再调 `retainpdf-pipeline` |
 | `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检、手机版（`retainpdf-layout-agent`）、渲染前的精修和编辑部（`retainpdf-translation-refine`，Python 的已删）也是 Rust。旧的 Typst 排版路线 2026-12-28 整条删了，引擎排不了任务就失败，不退回 Python；翻译时提前做渲染准备的辅助进程去掉了 |
 | `layout-docx`；封面、页预览、上传时修坏文件（原来是后端里夹带的 Python 脚本） | 已换（2026-12-28，`retainpdf-render` 的 `word.rs`；后端程序的 `layout-docx`、`page-image`、`repair-pdf` 子命令） |
 | `book`、`translate-from-ocr`（本地一个进程串到底） | 已删（2026-12-28，跟 Python 排版一起；整条链路由后端任务跑） |

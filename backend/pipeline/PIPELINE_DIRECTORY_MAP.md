@@ -25,9 +25,9 @@ OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 
 渲染       <后端程序> render-only（Rust，`backend/packages/retainpdf-render`；渲染前的精修、渲染后的译文质检、手机版也是 Rust）
 ```
 
-辅助任务走安装后的命令 `retainpdf-pipeline <子命令>`（命令名可用 `RUST_API_PIPELINE_COMMAND` 改）：
-`translation-replay`（重翻一条，默认不写回）。`translation-revise`（改一条译文）、`diagnose-failure`（失败诊断）
-2026-12-28 起后端用自己的同名子命令，这里的只给命令行和对照用。对照 PDF、盖水印、书库合并、导出 Word 2026-12-28 起由后端自己做，没有子命令了。
+辅助任务也是后端程序自己的子命令：`translation-replay`（重翻一条，不写回，2026-12-29 起）、`translation-revise`（改一条译文）、
+`diagnose-failure`（失败诊断）。`retainpdf-pipeline` 里还留着后两个的 Python 版，只给命令行和对照用；重翻的 Python 版在
+[`devtools/replay_translation_item.py`](./devtools/replay_translation_item.py)，给 promptfoo 用。对照 PDF、盖水印、书库合并、导出 Word 2026-12-28 起由后端自己做，没有子命令了。
 `RUST_API_PYTHON_ENTRYPOINT_MODE` 已退役，设了也只告警。
 
 ## 只在本地用的入口
@@ -55,7 +55,7 @@ OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 
 ### `retainpdf_pipeline/entrypoints/`
 
 - 作用：
-  `retainpdf-pipeline` 命令的分发（`console.py`）和几个只属于命令行的入口（`revise_translation_item.py`、`replay_translation_item.py`、
+  `retainpdf-pipeline` 命令的分发（`console.py`）和几个只属于命令行的入口（`revise_translation_item.py`、
   `diagnose_failure_with_ai.py`）。
 - 不该做的事：
   不自己拼服务商流程，不直接碰翻译、渲染的深层实现。

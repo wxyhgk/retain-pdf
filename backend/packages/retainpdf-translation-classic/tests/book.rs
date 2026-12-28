@@ -1,10 +1,10 @@
 //! 用假模型整本翻一遍。和 Python 版的对照在 `tools/compare.py`。
 use retainpdf_json::{array, object, parse, to_string, Object, Value};
-use retainpdf_model_client::{Client, Clock, ExecutorRoute, Result, Settings};
+use retainpdf_model_client::{Client, Clock, ControlContext, ExecutorRoute, Result, Settings};
 use retainpdf_net::{Body, Cancel, Failure, Http, Request as HttpRequest, Response};
 use retainpdf_stage_base::events::Events;
 use retainpdf_stage_base::ocr_stream::OcrStreamWriter;
-use retainpdf_translation_classic::Classic;
+use retainpdf_translation_classic::{translate_item, Classic};
 use retainpdf_translation_workflow::engine::{Endpoint, Glossary, Request, Shared};
 use retainpdf_translation_workflow::execute::{execute, Finished};
 use std::path::{Path, PathBuf};
@@ -269,4 +269,26 @@ fn a_hopeless_block_is_not_asked_again_every_round() {
     let short = asked_while_following("follow-short", &["pear", "apple", "plum"]);
     let long = asked_while_following("follow-long", &["pear", "apple", "plum", "olive", "cherry", "walnut", "almond"]);
     assert_eq!(short, long);
+}
+
+#[test]
+fn one_block_alone_says_why_it_failed_and_is_not_asked_again() {
+    let job = Job::new("alone", &[APPLE]);
+    let end = job.request(1).translator;
+    let item = object! { "item_id" => "p001-b001", "source_text" => APPLE, "protected_source_text" => APPLE, "math_mode" => "direct_typst" };
+    let ask = |status: u16| {
+        let answer = move |question: &str, _: usize| (status, chinese(question));
+        let model = Arc::new(Model { answer: Box::new(answer), asked: Mutex::default() });
+        let client = Client::new(model.clone(), Settings::default()).with_clock(Arc::new(NoWait));
+        let done = translate_item(&client, &end, &ControlContext::default(), &item, "again");
+        let asked = model.asked.lock().unwrap().len();
+        (done, asked)
+    };
+    let (failed, _) = ask(502);
+    let failed = failed.unwrap_err();
+    assert_eq!(failed.kind(), "DeferredTransportRetry");
+    assert!(failed.to_string().contains("502"), "{failed}");
+    let (done, asked) = ask(200);
+    assert_eq!((done.unwrap()["translated_text"].as_str().unwrap(), asked), (&*chinese("apple"), 1));
+    assert_eq!(ask(200).1, 0, "缓存里有了");
 }

@@ -1,6 +1,6 @@
 //! 普通翻译引擎：把待翻的块分批问模型，翻坏的换几种问法抢救，整本翻，或者跟着 OCR 边识别边翻。
 //!
-//! 对外只有 [`Classic`]，交给 `retainpdf_translation_workflow::execute::execute` 用。译前准备、翻完以后的修补在
+//! 翻一本书用 [`Classic`]，交给 `retainpdf_translation_workflow::execute::execute`；单独翻一块用 [`translate_item`]。译前准备、翻完以后的修补在
 //! `retainpdf-translation-refine` 里，这里只管什么时候叫它。
 //!
 //! 一批块怎么走：`book` 分批、写回、报进度 → `batch` 查缓存、并着问、拆单块 → `single`（公式换成占位符的）或
@@ -26,21 +26,43 @@ mod single;
 
 use ask::Translator;
 use retainpdf_json::Value;
-use retainpdf_model_client::{check_credential, ControlContext, Result, TailQueue};
+use retainpdf_model_client::{check_credential, Client, ControlContext, Result, TailQueue};
 use retainpdf_py::{str_or_empty, truthy};
 use retainpdf_stage_base::events::Event;
 use retainpdf_stage_base::ocr_stream::OcrStreamState;
 use retainpdf_stage_base::{log, paths::translation_unit_cache_dir};
+use retainpdf_translation_core::artifacts::{RunDiagnostics, RunSettings};
 use retainpdf_translation_core::ocr::load_ocr_json;
 use retainpdf_translation_core::payload::{load_translations, pending_translation_items, Pending};
 use retainpdf_translation_core::Pages;
 use retainpdf_translation_refine::{preparation, repair};
 use retainpdf_translation_services::continuation::{is_joinable, Decisions};
 use retainpdf_translation_workflow::checkpoint::{Changes, Phase};
-use retainpdf_translation_workflow::engine::{Engine, Plan, Preparation, Run, Translated, LEGACY};
+use retainpdf_translation_workflow::engine::{Endpoint, Engine, Plan, Preparation, Run, Translated, LEGACY};
 use retainpdf_translation_workflow::pages::{load_pages, page_summaries, save_all, PagePaths};
 use std::collections::HashSet;
 use std::time::Instant;
+
+/// 单独翻一块，不读也不写任务目录，译文缓存照用。没翻成就报错。
+pub fn translate_item(client: &Client, endpoint: &Endpoint, cx: &ControlContext, item: &Value, label: &str) -> Result<Value> {
+    let settings = RunSettings {
+        provider_family: String::new(),
+        model: endpoint.model.clone(),
+        base_url: endpoint.base_url.clone(),
+        workers: 1,
+        batch_size: 1,
+        classify_batch_size: 0,
+    };
+    let to = Translator {
+        client,
+        endpoint,
+        run: &RunDiagnostics::new(settings, None),
+        cache: cache::Cache::new(translation_unit_cache_dir(), endpoint, &cx.mode)?,
+        memory_mode: "off",
+        tail: TailQueue::default(),
+    };
+    Ok(to.translate_alone(item, cx, label)?)
+}
 
 /// 普通翻译引擎。
 pub struct Classic;

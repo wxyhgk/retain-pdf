@@ -175,7 +175,6 @@ pub(crate) fn build_jobs_facade_with_launcher(
     );
     let replay = ReplayDeps::new(
         &state.config.project_root,
-        &state.config.pipeline_command,
         &state.config.worker_command,
         &state.config.data_root,
         &state.config.output_root,

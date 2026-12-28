@@ -87,7 +87,6 @@ impl TestDirs {
             output_root: self.output_root.clone(),
             python_bin: "python3".to_string(),
             worker_command: worker_script(&self.root),
-            pipeline_command: "retainpdf-pipeline".to_string(),
             bind_host: "127.0.0.1".to_string(),
             port: 41000,
             simple_port: 42000,

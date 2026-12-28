@@ -27,7 +27,7 @@ type Command = fn(&[OsString]) -> Option<ExitCode>;
 /// 命令行是 worker 子命令就跑它，返回退出码；不是就返回 `None`，照常当服务起。
 ///
 /// 阶段：`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`，`translate-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
-/// 按需生成文件的几个见 `files.rs`，改一块译文、失败诊断见 `translate.rs`。
+/// 按需生成文件的几个见 `files.rs`，重翻一块、改一块译文、失败诊断见 `translate.rs`。
 pub fn run_if_requested() -> Option<ExitCode> {
     run(std::env::args_os().skip(1).collect())
 }
@@ -47,6 +47,7 @@ pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
         "layout-docx" => files::layout_docx,
         "page-image" => files::page_image,
         "repair-pdf" => files::repair_pdf,
+        "translation-replay" => translate::replay,
         "translation-revise" => translate::revise,
         "diagnose-failure" => translate::diagnose,
         _ => return None,

@@ -2209,6 +2209,7 @@ dependencies = [
  "retainpdf-translation-agent-engine",
  "retainpdf-translation-classic",
  "retainpdf-translation-core",
+ "retainpdf-translation-services",
  "retainpdf-translation-workflow",
 ]
 

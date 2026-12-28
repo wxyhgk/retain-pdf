@@ -9,8 +9,8 @@ use axum::http::{Request, StatusCode};
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use super::jobs_common::read_json;
-use super::merged_reading::{seed_document, seed_range_job, state_with_real_pipeline};
+use super::jobs_common::{read_json, test_state};
+use super::merged_reading::{seed_document, seed_range_job};
 use crate::app::build_app;
 
 async fn call(app: &axum::Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
@@ -60,7 +60,7 @@ fn meta(dir: &Path) -> Value {
 
 #[tokio::test]
 async fn merged_reading_anchors_point_back_at_the_job_that_has_the_page() {
-    let state = state_with_real_pipeline("book-folder-merged");
+    let state = test_state("book-folder-merged");
     let books = state.config.data_root.join("books");
     let document_id = seed_document(&state, &["SRC 1", "SRC 2", "SRC 3", "SRC 4"]);
     seed_range_job(&state, &document_id, "job-a", "2026-10-01T00:00:00", &[1], &["ZH 1"]);
@@ -100,7 +100,7 @@ async fn merged_reading_anchors_point_back_at_the_job_that_has_the_page() {
 
 #[tokio::test]
 async fn a_book_without_translation_exports_its_source_text() {
-    let state = state_with_real_pipeline("book-folder-source-only");
+    let state = test_state("book-folder-source-only");
     let data_root = state.config.data_root.clone();
     let document_id = seed_document(&state, &["SRC 1", "SRC 2"]);
     seed_range_job(&state, &document_id, "job-ocr", "2026-10-01T00:00:00", &[1, 2], &["ZH 1", "ZH 2"]);
@@ -123,7 +123,7 @@ async fn a_book_without_translation_exports_its_source_text() {
 
 #[tokio::test]
 async fn renamed_deleted_and_unknown_books_are_handled() {
-    let state = state_with_real_pipeline("book-folder-lifecycle");
+    let state = test_state("book-folder-lifecycle");
     let books = state.config.data_root.join("books");
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-x", "2026-10-01T00:00:00", &[1], &["ZH 1"]);
@@ -155,7 +155,7 @@ async fn renamed_deleted_and_unknown_books_are_handled() {
 
 #[tokio::test]
 async fn a_book_with_nothing_recognised_is_only_listed() {
-    let state = state_with_real_pipeline("book-folder-empty");
+    let state = test_state("book-folder-empty");
     let books = state.config.data_root.join("books");
     seed_document(&state, &["SRC 1"]);
     let app = build_app(state);
@@ -195,7 +195,7 @@ fn revise_page_text(state: &crate::AppState, job_id: &str, local_page: u32, text
 
 #[tokio::test]
 async fn refresh_does_nothing_to_disk_until_the_folder_was_exported_once() {
-    let state = state_with_real_pipeline("book-folder-refresh-off");
+    let state = test_state("book-folder-refresh-off");
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-x", "2026-10-01T00:00:00", &[1], &["ZH 1"]);
     let mut refresher = refresher(&state);
@@ -212,7 +212,7 @@ async fn refresh_does_nothing_to_disk_until_the_folder_was_exported_once() {
 
 #[tokio::test]
 async fn refresh_rewrites_a_changed_book_and_leaves_the_rest_alone() {
-    let state = state_with_real_pipeline("book-folder-refresh");
+    let state = test_state("book-folder-refresh");
     let books = state.config.data_root.join("books");
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-x", "2026-10-01T00:00:00", &[1], &["ZH 1"]);
@@ -257,7 +257,7 @@ async fn refresh_rewrites_a_changed_book_and_leaves_the_rest_alone() {
 
 #[tokio::test]
 async fn refresh_follows_a_translation_version_switch() {
-    let state = state_with_real_pipeline("book-folder-refresh-version");
+    let state = test_state("book-folder-refresh-version");
     let books = state.config.data_root.join("books");
     let document_id = seed_document(&state, &["SRC 1"]);
     seed_range_job(&state, &document_id, "job-old", "2026-10-01T00:00:00", &[1], &["OLD 1"]);

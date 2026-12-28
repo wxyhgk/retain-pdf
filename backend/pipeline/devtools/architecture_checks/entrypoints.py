@@ -24,10 +24,6 @@ ENTRYPOINT_IMPORT_ALLOWLIST: dict[Path, tuple[str, ...]] = {
     Path("diagnose_failure_with_ai.py"): (
         "from retainpdf_translation.public import",
     ),
-    Path("replay_translation_item.py"): (
-        "from retainpdf_base.credentials import",
-        "from retainpdf_translation.public import",
-    ),
     Path("revise_translation_item.py"): (
         "from retainpdf_translation.public import",
     ),
