@@ -21,7 +21,7 @@ pub const DEFAULT_RENDER_ENGINE: &str = "rpr_fit";
 pub const RENDER_ENGINES: &[&str] = &["typst", "rpr", "rpr_fit"];
 
 /// 学习版（英语学习，2026-12-25）的难度，从低到高：用这一档和更难的词。
-/// 与 Python `study/dictionary.py` 的 `LEVELS`、`DEFAULT_LEVEL` 一致。
+/// 与 `retainpdf-study` 的 `LEVELS` 一致。
 pub const STUDY_LEVELS: &[&str] = &["cet4", "cet6", "ielts"];
 pub const DEFAULT_STUDY_LEVEL: &str = "cet6";
 /// 学习版的译文版本在 `translation_versions.origin` 里的写法。

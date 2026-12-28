@@ -1,7 +1,7 @@
 //! 发一次对话请求：重试、限流退避、换掉服务商不认的字段、记账、写请求日志。
 use crate::clock::{Clock, SystemClock};
 use crate::connections::Connections;
-use crate::error::{Error, Result, TRANSPORT_PHRASES};
+use crate::error::{review_retry_delay, Error, Result, REVIEW_MAX_RETRIES, TRANSPORT_PHRASES};
 use crate::executor::{ExecutorRoute, Unit};
 use crate::plan::{check_request, Plan};
 use crate::rejection::Incomplete;
@@ -73,12 +73,13 @@ impl Default for Call<'_> {
 pub struct Client {
     pub connections: Connections,
     pub settings: Settings,
-    pub(crate) http: Arc<dyn Http>,
-    pub(crate) clock: Arc<dyn Clock>,
-    pub(crate) events: Events,
-    pub(crate) cancel: Cancel,
+    /// 不走 [`Client::request`]、自己发请求的（翻译 agent 直连 Anthropic）也用这几样。
+    pub http: Arc<dyn Http>,
+    pub clock: Arc<dyn Clock>,
+    pub events: Events,
+    pub cancel: Cancel,
+    pub ledger: Ledger,
     pub(crate) executor: Option<ExecutorRoute>,
-    ledger: Ledger,
     /// OpenCode 靠它把一次运行的请求归到一起。
     pub(crate) session: String,
 }
@@ -203,6 +204,32 @@ impl Client {
                 attempt += 1;
             }
         }
+    }
+
+    /// 审校、判断类的请求在 [`Client::request`] 之外再多试两次：断线、限流、5xx 才重试，Key、余额这类马上报错。
+    /// 走执行器时只发一次，重试归它管。`what` 写进日志。
+    pub fn retry_review<T>(&self, label: &str, what: &str, mut run: impl FnMut() -> Result<T>) -> Result<T> {
+        let max_retries = if self.uses_executor() { 0 } else { REVIEW_MAX_RETRIES };
+        for retry in 0.. {
+            let error = match run() {
+                Err(error) if error.is_non_retryable() => return Err(error.described()),
+                Err(error) if retry < max_retries && error.is_transient() => error,
+                result => return result,
+            };
+            let delay = error.retry_after().unwrap_or_else(|| review_retry_delay(retry, self.clock.random()));
+            if !label.is_empty() {
+                let (attempt, limit) = (retry + 1, max_retries + 1);
+                say(&format!(
+                    "{label}: {what} transient failure attempt {attempt}/{limit}, retrying in {delay:.2}s: {}: {error}",
+                    error.kind()
+                ));
+            }
+            self.clock.sleep(Duration::from_secs_f64(delay), &self.cancel);
+            if self.cancel.is_set() {
+                break;
+            }
+        }
+        Err(cancelled())
     }
 
     fn log(&self, call: &Call, text: impl FnOnce() -> String) {

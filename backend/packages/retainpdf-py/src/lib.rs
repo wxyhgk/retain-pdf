@@ -19,7 +19,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::sync::LazyLock;
 
-pub type Result<T> = std::result::Result<T, Error>;
+pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// 一个 Python 异常。`Display` 只写文字，和 `str(exc)` 一样。
 #[derive(Clone, Debug, PartialEq, Eq)]

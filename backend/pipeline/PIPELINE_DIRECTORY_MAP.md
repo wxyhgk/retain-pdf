@@ -17,14 +17,14 @@
 OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 Paddle、Paddle 官方 CLI、命令型 OCR（Rust，retainpdf-ocr）
            其余由 Rust 自己提交、轮询、下载（MinerU、Paddle 官方 HTTP）
 规范化     <后端程序> normalize-ocr --spec …    （Rust，retainpdf-normalize；Python 版在 ocr/document_schema/，回填和测试用）
-领域预热   python -m retainpdf_pipeline.translate.entrypoints.domain_prewarm
-翻译       python -m retainpdf_pipeline.translate
+领域预热   <后端程序> prewarm-domain（agent 引擎）；普通引擎是 python -m retainpdf_pipeline.translate.entrypoints.domain_prewarm
+翻译       <后端程序> translate-only（Rust，retainpdf-translate）；普通引擎转给
+           python -m retainpdf_pipeline.translate
              -> translate/entrypoints/translate_only_pipeline.py
                 -> translate/translation_stage.py -> retainpdf_translation
 渲染       rust_api render-only（Rust，`backend/packages/retainpdf-render`）；只有它不会的才转给
-           python -m retainpdf_pipeline.render               学习版、手机版、refine、别的引擎，和 rpr_fit 没排成时的退路；
-                                                             带 --refresh-qa 时只重算译文质检
-             -> runtime/pipeline/render_only_pipeline.py      学习版先换词，渲染前跑 refine、渲染后刷新译文质检
+           python -m retainpdf_pipeline.render               手机版、refine、别的引擎，和 rpr_fit 没排成时的退路；
+             -> runtime/pipeline/render_only_pipeline.py      渲染前跑 refine、渲染后刷新译文质检
                 -> render/workflow/render_only.py -> render/render_stage.py
 ```
 
@@ -75,7 +75,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 
 - 作用：
   - [`render_only_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py)：
-    生产渲染进程的入口，学习版先换词，渲染前跑 refine、渲染后刷新译文质检。
+    生产渲染进程的入口，渲染前跑 refine、渲染后刷新译文质检。
   - [`book_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/book_pipeline.py)：
     本地 `book` 命令在一个进程里串翻译和渲染；生产不走这里。
 - 不该做的事：
@@ -112,7 +112,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 ### `retainpdf_pipeline/translate/`（翻译 worker 外壳）
 
 - 作用：
-  Rust 用 `python -m retainpdf_pipeline.translate` 启动的翻译 worker 外壳：读 stage spec、建任务目录、写事件和 stdout 标签。
+  普通引擎的任务由 Rust 用 `python -m retainpdf_pipeline.translate` 启动的翻译 worker 外壳（agent 引擎是 Rust 的 `retainpdf-translate`）：读 stage spec、建任务目录、写事件和 stdout 标签。
   把 `document.v1.json` 变成翻译产物的逻辑在翻译包。
 - 进入条件：
   改 worker 的 spec 读取、stdout 协议、任务目录时进这里；改翻译策略、LLM 调度、续句、payload 落盘、诊断去翻译包。

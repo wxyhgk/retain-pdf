@@ -13,5 +13,5 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 retainpdf-net = { path = "../retainpdf-net" }
 retainpdf-net-guard = { path = "../retainpdf-net-guard" }
 retainpdf-ocr = { path = "../retainpdf-ocr" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
 url = "2"

@@ -163,6 +163,16 @@ impl Device<'_> for Runs {
 }
 
 impl TextPage {
+    /// 每行的字后面跟一个换行。
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        for line in self.blocks.iter().flat_map(|block| &block.lines) {
+            out.extend(line.spans.iter().flat_map(|span| &span.chars).map(|ch| ch.c));
+            out.push('\n');
+        }
+        out
+    }
+
     /// 按空白切成词，带着在第几块、第几行。
     pub fn words(&self) -> Vec<Word> {
         let mut words = Vec::new();

@@ -15,3 +15,8 @@ retainpdf-ocr-model = { path = "../retainpdf-ocr-model" }
 retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-render = { path = "../retainpdf-render" }
 retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-study = { path = "../retainpdf-study" }
+retainpdf-translation-services = { path = "../retainpdf-translation-services" }
+retainpdf-translate = { path = "../retainpdf-translate" }
+retainpdf-translation-core = { path = "../retainpdf-translation-core" }
+retainpdf-translation-workflow = { path = "../retainpdf-translation-workflow" }

@@ -47,14 +47,17 @@
 - `translate.stage.v1`
 - `render.stage.v1`
 
-归一化、渲染由后端程序自己跑：`rust_api normalize-ocr|render-only --spec …`（Rust，`retainpdf-worker`）；翻译的正式安装入口为
-`retainpdf-pipeline translate-only`。
+三个阶段都由后端程序自己跑：`rust_api normalize-ocr|translate-only|render-only --spec …`（Rust，`retainpdf-worker`）。
 脚本入口仅作为未安装包环境的兼容回退；`process_contract` 同时识别两种命令形态，
 因此成功产物校验不会因为启动方式变化而被绕过。
 
-渲染命令多带 `--python <程序>`：学习版、手机版、refine、别的引擎和字体还只有 Python 版会做，Rust 看 spec 就知道，整个交给
+翻译命令多带 `--python <程序>`：普通引擎（`params.engine` 不是 `agent`）还只有 Python 版，Rust 看 spec 就知道，整个进程换成
+`python -m retainpdf_pipeline.translate --spec …`，停止信号和退出码照旧是它的。
+
+渲染命令多带 `--python <程序>`：手机版、refine、别的引擎和字体还只有 Python 版会做，Rust 看 spec 就知道，整个交给
 `python -m retainpdf_pipeline.render --spec …`；rpr_fit 引擎自己没排成（没装 Node、超时）也交给它，它再退回 Typst。
-渲染成功后再用同一个模块带 `--refresh-qa` 重算译文质检，算不出来只记一行日志。这些进程和 worker 在同一个进程组，取消时一起停。
+学习版先从来源任务的译文生成换好英文词的译文目录（`retainpdf-study`），生成不了任务就失败。渲染成功后重算译文质检（学习版不算），
+算不出来只记一行日志。Python 进程和 worker 在同一个进程组，取消时一起停。
 
 2026-12-28 以前翻译时还有一个辅助进程提前做渲染准备（`render_prepare.stage.v1`），渲染换成 Rust 后准备只要几秒，去掉了。
 旧任务的缓存 `artifacts/render_prepare/` 照旧按 `RUST_API_DERIVED_CACHE_RETENTION_DAYS` 回收。

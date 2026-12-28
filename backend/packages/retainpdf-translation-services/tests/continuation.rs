@@ -1,5 +1,6 @@
 //! 接续：规则连上的、问模型的、问到一半出错的。和 Python 版的对照在 `tools/compare_services.py`。
 use retainpdf_json::{object, Value};
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::payload::flat;
 use retainpdf_translation_core::Pages;
 use retainpdf_translation_services::continuation::{
@@ -28,7 +29,7 @@ fn groups(book: &Pages) -> Vec<&str> {
 /// 每一批里的几对，答案都一样。
 fn ask(
     book: &mut Pages, known: &mut Decisions, workers: usize, answer: &(dyn Fn(&PairBatch) -> Result<bool> + Sync),
-) -> Result<usize> {
+) -> Result<usize, Box<ErrorInfo>> {
     let ask = |batch: &PairBatch| {
         let joins = answer(batch)?;
         let user = retainpdf_json::parse(&batch.messages()[1]).unwrap();

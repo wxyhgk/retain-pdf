@@ -40,11 +40,16 @@ members = [
   "backend/packages/retainpdf-translation-core",
   "backend/packages/retainpdf-translation-services",
   "backend/packages/retainpdf-translation-workflow",
+  "backend/packages/retainpdf-translation-refine",
   "backend/packages/retainpdf-translation-agent",
+  "backend/packages/retainpdf-translation-agent-engine",
+  "backend/packages/retainpdf-translate",
   "backend/packages/retainpdf-toc-agent",
   "backend/packages/retainpdf-table-agent",
   "backend/packages/retainpdf-ocr-model",
   "backend/packages/retainpdf-worker",
+  "backend/packages/retainpdf-xz",
+  "backend/packages/retainpdf-study",
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
   "backend/packages/retainpdf-pdf",
@@ -75,4 +80,8 @@ opt-level = 2
 [profile.dev.package.retainpdf-ocr]
 opt-level = 2
 [profile.dev.package.retainpdf-ocr-model]
+opt-level = 2
+[profile.dev.package.retainpdf-xz]
+opt-level = 2
+[profile.dev.package.retainpdf-study]
 opt-level = 2

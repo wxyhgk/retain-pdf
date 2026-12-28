@@ -6,6 +6,7 @@ use retainpdf_json::{Object, Value};
 use retainpdf_py::unicode::{casefold, is_alpha};
 use retainpdf_py::{or_empty, squeeze, str, str_or_empty, strip, words, Py, Result};
 use retainpdf_regex::regex;
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::log;
 use retainpdf_translation_core::terms::{GlossaryEntry, Level, MatchMode};
 use std::collections::HashSet;
@@ -14,7 +15,7 @@ use std::collections::HashSet;
 const TERM_MAX_WORDS: usize = 8;
 
 /// 算好的结果 `{块号: 译文}`，去掉空的。失败了只打日志：照常翻，不会比没有它差。
-pub fn or_none(computed: Result<Object>) -> Object {
+pub fn or_none(computed: Result<Object, Box<ErrorInfo>>) -> Object {
     let fixed = computed.unwrap_or_else(|error| {
         let line = format!("fixed translations: failed, translating normally ({}: {})", error.kind, error.message);
         log!("{}", line.chars().take(500).collect::<String>());

@@ -54,6 +54,18 @@ impl From<ErrorInfo> for Error {
     }
 }
 
+impl From<Box<ErrorInfo>> for Error {
+    fn from(info: Box<ErrorInfo>) -> Self {
+        (*info).into()
+    }
+}
+
+impl From<Error> for Box<ErrorInfo> {
+    fn from(error: Error) -> Self {
+        error.info
+    }
+}
+
 fn reject(response: &Response) -> Option<Rejection> {
     classify_rejection(response.status?, &response.body, &response.url, |name| response.header(name).to_owned())
 }
@@ -169,7 +181,7 @@ impl Error {
     }
 
     /// 连不上、断了、超时。
-    pub(crate) fn is_connection(&self) -> bool {
+    pub fn is_connection(&self) -> bool {
         matches!(self.kind(), "ConnectionError" | "SSLError" | "ProxyError" | "ConnectTimeout" | "ReadTimeout" | "Timeout")
     }
 
@@ -326,7 +338,7 @@ impl Error {
     }
 
     /// 凭据被拒后整份停下时抛的。说明放最前：失败摘录只取前面一段。
-    fn credential_rejected(&self) -> Self {
+    pub fn credential_rejected(&self) -> Self {
         let status = status_text(self);
         let what = self.rejection().map(Rejection::describe).unwrap_or_default();
         let head = match self.rejection().map(|rejection| rejection.kind) {

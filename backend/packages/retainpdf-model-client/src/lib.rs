@@ -31,7 +31,10 @@ pub use clock::{Clock, SystemClock};
 pub use connections::{Connection, Connections, Profile};
 pub use control::{normalize_preparation_mode, ControlContext, GlossaryMode, Limits, Retry, TermScope, Timeouts};
 pub use domain::{infer_domain_context, Infer};
-pub use error::{check_credential, review_retry_delay, Error, Result, CONTENT_REJECTED_REASON, REVIEW_MAX_RETRIES};
+pub use error::{
+    check_credential, review_retry_delay, Error, Result, CONTENT_REJECTED_REASON, REGION_FAILURE_SUGGESTION, REGION_FAILURE_SUMMARY,
+    REVIEW_MAX_RETRIES,
+};
 pub use executor::{ExecutorRoute, Translated, Unit};
 pub use rejection::{classify_for_agent, Incomplete, IncompleteKind, Rejection, RejectionKind};
 pub use settings::Settings;

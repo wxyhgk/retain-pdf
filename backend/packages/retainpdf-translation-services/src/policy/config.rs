@@ -2,6 +2,7 @@
 use retainpdf_blocks::items::extract_text_items;
 use retainpdf_json::{Object, Value};
 use retainpdf_py::{strip, Result};
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::user_instructions::user_instructions_text;
 use retainpdf_translation_core::value::text;
 use retainpdf_translation_core::{ocr::page_count, prompts};
@@ -120,13 +121,13 @@ impl PolicyConfig {
 /// 整本书的策略。`infer_domain` 拿开头两页的文字去问模型，返回领域；问不出来只打一行日志，照常翻。
 /// 只有 `sci` 模式、手里有原文 PDF 时才问。
 pub fn build_book_policy(
-    mut config: PolicyConfig, data: &Value, has_source_pdf: bool, infer_domain: impl FnOnce(&str) -> Result<Object>,
+    mut config: PolicyConfig, data: &Value, has_source_pdf: bool, infer_domain: impl FnOnce(&str) -> Result<Object, Box<ErrorInfo>>,
 ) -> Result<PolicyConfig> {
     config.infers_domain = config.mode == "sci" && has_source_pdf;
     if config.infers_domain {
         let preview = ocr_preview_text(data)?;
         config.domain_context = infer_domain(&preview).unwrap_or_else(|error| {
-            retainpdf_stage_base::log!("sci domain inference skipped: {}: {error}", error.kind);
+            retainpdf_stage_base::log!("sci domain inference skipped: {}: {}", error.kind, error.message);
             let empty = ["domain", "summary", "translation_guidance"].map(|key| (key, ""));
             empty.into_iter().chain([("preview_text", preview.as_str())]).collect()
         });

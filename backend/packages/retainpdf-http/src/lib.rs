@@ -1,4 +1,4 @@
-//! 真的去发 HTTP 请求的两个客户端。
+//! 真的去发 HTTP 请求的两个客户端，和阶段 worker 收停止信号（都要用 tokio）。
 //!
 //! - [`Client`]：识别用。行为照 Python 的 `requests`：不走系统代理、跳转怎么跟、超时怎么算、出错叫什么；
 //! - [`ModelHttp`]：问模型用，流式地收，随时能叫停。
@@ -160,6 +160,28 @@ async fn idle(activity: &Activity, timeout: Duration) -> Step {
         }
         tokio::time::sleep(timeout - quiet).await;
     }
+}
+
+/// 第一次收到 SIGTERM 时在另一个线程里叫 `run`；以后再来的不理，进程什么时候退由它定。Windows 上没有这个信号。
+#[cfg(unix)]
+pub fn on_terminate(run: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let mut terminate = {
+        let _inside = runtime.enter();
+        signal(SignalKind::terminate())?
+    };
+    std::thread::Builder::new().name("terminate".into()).spawn(move || {
+        if runtime.block_on(terminate.recv()).is_some() {
+            run();
+        }
+    })?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub fn on_terminate(_run: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+    Ok(())
 }
 
 fn send_error(error: &reqwest::Error) -> &'static str {

@@ -2162,6 +2162,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-study"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+ "retainpdf-xz",
+]
+
+[[package]]
 name = "retainpdf-table-agent"
 version = "0.1.0"
 dependencies = [
@@ -2180,12 +2192,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-translate"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-normalize",
+ "retainpdf-py",
+ "retainpdf-stage-base",
+ "retainpdf-table-agent",
+ "retainpdf-toc-agent",
+ "retainpdf-translation-agent-engine",
+ "retainpdf-translation-core",
+ "retainpdf-translation-workflow",
+]
+
+[[package]]
 name = "retainpdf-translation-agent"
 version = "0.1.0"
 dependencies = [
  "retainpdf-json",
  "retainpdf-py",
  "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-translation-agent-engine"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-agent",
+ "retainpdf-translation-core",
+ "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
 ]
 
 [[package]]
@@ -2198,6 +2248,23 @@ dependencies = [
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",
+]
+
+[[package]]
+name = "retainpdf-translation-refine"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+ "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
 ]
 
 [[package]]
@@ -2219,6 +2286,9 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-blocks",
  "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",
@@ -2239,7 +2309,16 @@ dependencies = [
  "retainpdf-pdf",
  "retainpdf-render",
  "retainpdf-stage-base",
+ "retainpdf-study",
+ "retainpdf-translate",
+ "retainpdf-translation-core",
+ "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
 ]
+
+[[package]]
+name = "retainpdf-xz"
+version = "0.1.0"
 
 [[package]]
 name = "ring"
