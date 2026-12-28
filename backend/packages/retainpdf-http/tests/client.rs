@@ -6,8 +6,10 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
+type Answer = Box<dyn Fn(&mut TcpStream) + Send>;
+
 /// 一个连接一个回应；收到的请求原样交回来。
-fn serve(answers: Vec<Box<dyn Fn(&mut TcpStream) + Send>>) -> (String, Receiver<String>) {
+fn serve(answers: Vec<Answer>) -> (String, Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (sender, received) = channel();

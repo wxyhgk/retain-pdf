@@ -7,7 +7,6 @@ use reqwest::{Method, Url};
 use retainpdf_net_guard::Guarded;
 use retainpdf_ocr::http::{Broken, Http, Reach, Reply, Request};
 use std::error::Error;
-use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -145,16 +144,14 @@ fn keeps_credentials(old: &Url, new: &Url) -> bool {
 }
 
 /// 等到 `timeout` 这么久没有收发，返回停在哪一步。
-fn idle(activity: &Activity, timeout: Duration) -> impl Future<Output = Step> + '_ {
-    async move {
-        loop {
-            let (last, step) = *activity.lock().unwrap_or_else(PoisonError::into_inner);
-            let quiet = last.elapsed();
-            if quiet >= timeout {
-                return step;
-            }
-            tokio::time::sleep(timeout - quiet).await;
+async fn idle(activity: &Activity, timeout: Duration) -> Step {
+    loop {
+        let (last, step) = *activity.lock().unwrap_or_else(PoisonError::into_inner);
+        let quiet = last.elapsed();
+        if quiet >= timeout {
+            return step;
         }
+        tokio::time::sleep(timeout - quiet).await;
     }
 }
 

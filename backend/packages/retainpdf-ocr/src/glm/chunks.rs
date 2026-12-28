@@ -227,7 +227,7 @@ impl<'a> Chunks<'a> {
                     sum_usage(&mut usage, &single["usage"]);
                     layouts.push(single["layout_details"][0].clone());
                     metas.push(single["data_info"]["pages"][0].clone());
-                    markdown.push(shift_placeholders(&str_or_empty(&single["md_results"]), offset, |bbox| Ok(bbox))?);
+                    markdown.push(shift_placeholders(&str_or_empty(&single["md_results"]), offset, Ok)?);
                     continue;
                 }
             };
