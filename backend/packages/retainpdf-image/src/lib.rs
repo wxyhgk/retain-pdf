@@ -9,6 +9,7 @@ pub mod jpeg;
 pub mod jpx;
 mod mq;
 pub mod png;
+pub mod resize;
 
 use std::fmt;
 
