@@ -35,7 +35,7 @@ def read_number(data: str) -> str:
             page.insert_text((40, 110), digit * 4, fontsize=96)
             samples[digit] = list(cells(page.get_pixmap(alpha=False)))
     picture = cells(fitz.Pixmap(base64.b64decode(data)))
-    return "".join(min(samples, key=lambda digit: sum(a != b for a, b in zip(samples[digit][index], cell)))
+    return "".join(min(samples, key=lambda digit: sum(abs(a - b) for a, b in zip(samples[digit][index], cell)))
                    for index, cell in enumerate(picture))
 
 
