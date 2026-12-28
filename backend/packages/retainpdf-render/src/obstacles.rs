@@ -32,6 +32,20 @@ pub struct PageBlocks {
     pub obstacles: Vec<Rect>,
 }
 
+impl PageBlocks {
+    /// 识别结果 `document.v1` 里的一页。
+    pub fn of(page: &Value) -> Self {
+        let mut blocks = Self::default();
+        for block in page["blocks"].as_array().unwrap_or_default() {
+            let side: Vec<f64> = block["bbox"].as_array().unwrap_or_default().iter().filter_map(Value::as_f64).collect();
+            let [x0, y0, x1, y1] = side[..] else { continue };
+            let list = if block["type"].as_str() == Some("text") { &mut blocks.texts } else { &mut blocks.obstacles };
+            list.push(Rect::new(x0, y0, x1, y1));
+        }
+        blocks
+    }
+}
+
 pub fn scan(document: &Document, page: Ref, blocks: &PageBlocks) -> Result<Value> {
     let (shapes, drawings) = document.drawings(page)?;
     let whole = page_rect(document, page);

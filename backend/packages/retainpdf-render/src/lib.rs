@@ -14,6 +14,7 @@
 
 pub mod analysis;
 pub mod base;
+pub mod book;
 pub mod cleanup;
 pub mod colors;
 pub mod engine;

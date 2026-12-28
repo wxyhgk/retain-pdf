@@ -1,5 +1,6 @@
 use retainpdf_json::{parse, Value};
 use retainpdf_pdf::Document;
+use retainpdf_render::page::Page;
 use retainpdf_render::payload::payload;
 
 /// 一页 300×400，正文 10 点，第一行缩进 20 点。
@@ -17,7 +18,7 @@ fn document() -> Document {
 
 fn made(items: &str) -> (Vec<Value>, Value) {
     let items = parse(items).unwrap().as_array().unwrap().to_vec();
-    let made = payload(&document(), &[(0, items)]).unwrap();
+    let made = payload(&document(), &[Page::new(0, items).unwrap()]).unwrap();
     (made.translations.into_iter().map(Value::from).collect(), made.profile)
 }
 
