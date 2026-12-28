@@ -1969,6 +1969,7 @@ dependencies = [
  "retainpdf-json",
  "retainpdf-pdf",
  "retainpdf-py",
+ "retainpdf-regex",
 ]
 
 [[package]]

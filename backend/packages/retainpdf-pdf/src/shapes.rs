@@ -88,7 +88,7 @@ impl Shapes {
 
 impl Device<'_> for Shapes {
     fn glyph(&mut self, glyph: &ShownGlyph<'_>) {
-        if !self.text.as_ref().is_some_and(|(object, mode, _)| (*object, *mode) == (glyph.object, glyph.mode)) {
+        if self.text.as_ref().is_none_or(|(object, mode, _)| (*object, *mode) != (glyph.object, glyph.mode)) {
             self.flush();
             self.text = Some((glyph.object, glyph.mode, EMPTY));
         }

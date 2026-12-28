@@ -26,6 +26,7 @@ mod function;
 mod graft;
 mod interpret;
 mod lexer;
+mod links;
 mod merge;
 mod object;
 mod outline;
@@ -41,6 +42,7 @@ mod tidy;
 mod write;
 
 pub use document::Document;
+pub use links::{Link, MovedLink};
 pub use merge::{merge_pages, PageSource};
 pub use object::{Bytes, Dict, Object, Ref, Stream};
 pub use fonts::PdfFont;

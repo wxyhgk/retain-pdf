@@ -6,6 +6,7 @@
 use retainpdf_pdf::{Document, Ref, Shape, ShapeKind, StripAreas};
 
 use crate::analysis::{has_background_image, page_rect, shape_rect};
+use crate::place::Placement;
 use crate::rect::{tidy, Rect};
 
 /// 内容流有这么大（解开以后）就不改写了，太慢。
@@ -58,28 +59,6 @@ impl PagePlan {
     pub fn areas(&self) -> StripAreas {
         let plain = |rects: &[Rect]| rects.iter().map(|rect| [rect.x0, rect.y0, rect.x1, rect.y1]).collect();
         StripAreas { remove: plain(&self.remove), keep: plain(&self.keep) }
-    }
-}
-
-/// OCR 的框 → PDF 坐标。
-struct Placement {
-    x: f64,
-    y: f64,
-}
-
-impl Placement {
-    fn of(document: &Document, page: Ref) -> Self {
-        let [x0, y0, _, y1] = document.visible_box(page);
-        match document.rotation(page) {
-            0 => Self { x: x0, y: y1 },
-            // 转过的页一直只按裁剪框的高度翻，不管原点偏移
-            _ => Self { x: 0.0, y: y1 - y0 },
-        }
-    }
-
-    fn place(&self, rect: &Rect) -> Rect {
-        let single = |value: f64| f64::from(value as f32);
-        Rect::new(single(rect.x0 + self.x), single(self.y - rect.y1), single(rect.x1 + self.x), single(self.y - rect.y0))
     }
 }
 

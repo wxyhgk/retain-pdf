@@ -8,6 +8,7 @@ description = "把译文排回 PDF：去原文的字、准备底稿、交给排�
 [dependencies]
 retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
 
 [dev-dependencies]
 retainpdf-json = { path = "../retainpdf-json" }
