@@ -1,5 +1,5 @@
 //! 对照用：`pdf copy|side|mark|merge 参数… 输出`。merge 的计划：每页一行，`-` 或者 `页号<TAB>文件`。
-use retainpdf_pdf::{merge_pages, side_by_side, watermark, Document, PageSource, Picturing};
+use retainpdf_pdf::{merge_pages, side_by_side, watermark, Document, PageSource, Picturing, StripAreas};
 use std::path::Path;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -52,6 +52,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let page = document.page_ids()?[args[2].parse::<usize>()?];
             let image = document.picture(page, &Picturing { scale: args[3].parse()?, ..Picturing::default() })?;
             std::fs::write(path(4), retainpdf_image::png::encode(&image))?;
+        }
+        // strip 文件 计划 输出：计划每行 `页号<TAB>r|k<TAB>x0,y0,x1,y1`（删 / 留，PDF 坐标）
+        "strip" => {
+            let mut document = Document::open(path(1))?;
+            let pages = document.page_ids()?;
+            let mut plan = std::collections::BTreeMap::new();
+            for line in std::fs::read_to_string(path(2))?.lines() {
+                let parts: Vec<_> = line.split('\t').collect();
+                let rect: Vec<f64> = parts[2].split(',').map(|side| side.parse().unwrap()).collect();
+                let areas = plan.entry(parts[0].parse::<usize>()?).or_insert(StripAreas { remove: vec![], keep: vec![] });
+                if parts[1] == "r" { &mut areas.remove } else { &mut areas.keep }.push(rect.try_into().unwrap());
+            }
+            for (page, areas) in plan {
+                let done = document.strip_text(pages[page], &areas, true);
+                println!("{page}\t{}\t{}", done.removed, done.forms);
+            }
+            document.save(path(3))?;
         }
         "mark" => println!("{}", watermark(path(1), &std::fs::read(path(2))?, path(3))?),
         _ => {
