@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 PACKAGES = [
-    "pipeline/retainpdf_pipeline", "translation", "translation-classic", "translation-agent", "ask-agent",
+    "pipeline/retainpdf_pipeline", "translation", "translation-classic", "translation-agent",
     "toc-agent", "table-agent", "base", "math",
 ]
 FUNCS = {"compile", "match", "fullmatch", "search", "sub", "subn", "split", "findall", "finditer"}

@@ -11,7 +11,7 @@
 | `merge-translated-artifacts` | 已换（2026-12-28，`retainpdf-library` 的 `merge/artifacts.rs`，用 `retainpdf-json`） |
 | `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`） |
 | `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份和 `provider-case` 已删；`normalize-ocr` 的 Python 版还给回填脚本、测试用 |
-| `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份等 pi 不再用它的提示词再删 |
+| `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份已删，pi 改读 Rust 包的提示词 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
 | `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。手机版也已换（2026-12-28，`retainpdf-layout-agent`）。学习版、refine、Typst 退路和渲染后的译文质检还转给 Python；翻译时提前做渲染准备的辅助进程去掉了 |
 | `layout-docx`；封面、页预览、上传时修坏文件（原来是后端里夹带的 Python 脚本） | 已换（2026-12-28，`retainpdf-render` 的 `word.rs`；后端程序的 `layout-docx`、`page-image`、`repair-pdf` 子命令） |

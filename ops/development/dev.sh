@@ -62,7 +62,7 @@ load_env() {
   export RUST_API_KEYS
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
   use_macos_sdk
-  export PYTHONPATH="$REPO/backend/base:$REPO/backend/math:$REPO/backend/pipeline:$REPO/backend/translation:$REPO/backend/translation-agent:$REPO/backend/translation-classic:$REPO/backend/table-agent:$REPO/backend/toc-agent:$REPO/backend/ask-agent"
+  export PYTHONPATH="$REPO/backend/base:$REPO/backend/math:$REPO/backend/pipeline:$REPO/backend/translation:$REPO/backend/translation-agent:$REPO/backend/translation-classic:$REPO/backend/table-agent:$REPO/backend/toc-agent"
   # 扫描件认公式编号的小模型：用虚拟环境里 rapidocr 包自带的文件，没装就跳过那一步
   local ocr_models
   ocr_models="$(ls -d "$REPO"/backend/.venv/lib/python*/site-packages/rapidocr/models 2>/dev/null | head -1 || true)"

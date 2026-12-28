@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PI_AGENT = resolve(HERE, "..");
-const PROMPTS = resolve(PI_AGENT, "../ask-agent/retainpdf_ask_agent/prompts");
+const PROMPTS = resolve(PI_AGENT, "../packages/retainpdf-ask-agent/assets");
 const OPENUI = resolve(PI_AGENT, "../../contracts/openui");
 const OPENUI_INTRO = JSON.parse(readFileSync(join(OPENUI, "ask-openui-prompt.v1.json"), "utf8")).intro.trim();
 const SECRET = "synthetic-model-key-0123456789";
@@ -181,7 +181,7 @@ test("pi-acp + wrapper + pi + extension: locked down and reads the book", { skip
     const systemText = typeof system.content === "string" ? system.content : JSON.stringify(system.content);
     assert.ok(systemText.startsWith(readFileSync(join(PROMPTS, "ask_system.txt"), "utf8").trim().slice(0, 40)), systemText.slice(0, 200));
     assert.ok(systemText.includes("read_pages 一次读几页"), "ask_tools.txt is appended");
-    // 互动块的 L0 接在 ask_system 后面、ask_tools 前面（和 Python 版一样）
+    // 互动块的 L0 接在 ask_system 后面、ask_tools 前面（和自带 agent 一样）
     const introAt = systemText.indexOf(OPENUI_INTRO.slice(0, 30));
     assert.ok(introAt > 0 && introAt < systemText.indexOf("read_pages 一次读几页"), "the OpenUI intro sits between ask_system and ask_tools");
     assert.ok(systemText.includes("用户正在读的书共 2 页"), "the book overview is in the system prompt");

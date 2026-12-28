@@ -31,8 +31,8 @@ const PI_ACP_ID: &str = "pi-acp";
 /// 相对 `backend/`。
 const PI_WRAPPER: &str = "pi-agent/bin/retainpdf-pi";
 const PI_EXTENSION: &str = "pi-agent/extension/index.ts";
-/// 提示词沿用 Python 自带 agent 的那两份，不另抄一份。
-const ASK_PROMPTS_DIR: &str = "ask-agent/retainpdf_ask_agent/prompts";
+/// 提示词沿用自带 agent 的，不另抄一份。
+const ASK_PROMPTS_DIR: &str = "packages/retainpdf-ask-agent/assets";
 const ASK_PROMPT_FILES: [&str; 3] = ["ask_system.txt", "ask_tools.txt", "ask_memory.txt"];
 /// models.json 里的服务商名（`--model retainpdf/<模型>`）。
 pub(super) const PI_PROVIDER: &str = "retainpdf";
@@ -45,12 +45,12 @@ pub(super) const PI_TOOLS: [&str; 11] = [
 ];
 /// 没被连接结束时删掉的私有配置目录，多久以后扫掉。
 const STALE_CONNECTION_AGE: Duration = Duration::from_secs(2 * 24 * 3600);
-/// 和 Python 版 `__main__.py` 一样估上下文窗口。
+/// 和自带 agent 一样估上下文窗口。
 const ANTHROPIC_CONTEXT_WINDOW: u64 = 200_000;
 const FALLBACK_CONTEXT_WINDOW: u64 = 128_000;
 const MAX_OUTPUT_TOKENS: u64 = 16_384;
 const ANTHROPIC_DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
-/// 和 Python 版一样：OpenAI 协议没填地址时用 DeepSeek 的（`retainpdf_ask_agent_engine` 的 DEFAULT_BASE_URL）。
+/// 和自带 agent 一样：OpenAI 协议没填地址时用 DeepSeek 的。
 const OPENAI_DEFAULT_BASE_URL: &str = "https://api.deepseek.com/v1";
 
 /// 包装脚本、提示词目录（都在仓库的 `backend/` 下）。
@@ -79,7 +79,7 @@ fn pi_files(config: &AcpConfig) -> Result<PiFiles, String> {
     }
     let prompts_dir = backend.join(ASK_PROMPTS_DIR);
     if ASK_PROMPT_FILES.iter().any(|name| !prompts_dir.join(name).is_file()) {
-        return Err("没找到自带 agent 的提示词（backend/ask-agent/…/prompts），这个安装包没带".into());
+        return Err("没找到自带 agent 的提示词（backend/packages/retainpdf-ask-agent/assets），这个安装包没带".into());
     }
     Ok(PiFiles { wrapper, prompts_dir })
 }

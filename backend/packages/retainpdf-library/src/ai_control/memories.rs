@@ -1,4 +1,4 @@
-//! 记忆（AI 控制树的 `/memories` 那几个节点，2026-11-29）：照搬自带 agent 的 `backend/ask-agent/retainpdf_ask_agent/memory.py`
+//! 记忆（AI 控制树的 `/memories` 那几个节点，2026-11-29）：照搬自带 agent 的 `retainpdf-ask-agent` 的 `memory.rs`
 //! （pi 的 `backend/pi-agent/extension/memory.ts` 是它的拷贝）——参数检查、给模型的字都一样，只是不经 HTTP，直接调记忆的服务。
 //!
 //! 和 Python 那份的两处不同：书层记在**这次会话绑定的书**（桥握手时定的，模型改不了），不按这一问的出处换书；

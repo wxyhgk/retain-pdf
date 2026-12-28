@@ -1,6 +1,6 @@
 /**
  * AI 控制树（2026-11-29 第二期，只用 Node 自带的东西）：桥给了控制会话令牌（`RETAINPDF_CONTROL_SESSION`），读书、记忆的工具都转给后端
- * `/ai/control/*`（书由桥定），和 Python 版 `backend/ask-agent/retainpdf_ask_agent/control.py` 一样。
+ * `/ai/control/*`（书由桥定），和自带 agent `backend/packages/retainpdf-ask-agent/src/control.rs` 一样。
  *
  * pi 在加载扩展时就要注册工具、那时取不了后端，所以四个控制工具的定义写在这里（`CONTROL_TOOL_SPECS`），读书、记忆的快捷方式照旧是
  * `book.ts`、`memory.ts` 里的那几条；`tests/control.test.ts` 拿后端生成的快照

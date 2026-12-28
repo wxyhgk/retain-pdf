@@ -4,7 +4,6 @@ version = "2026.12.26"
 description = "RetainPDF backend Python workspace"
 requires-python = ">=3.11,<3.12"
 dependencies = [
-  "retainpdf-ask-agent",
   "retainpdf-base",
   "retainpdf-math",
   # scan-ocr：扫描件的公式编号截图识别（rapidocr + onnxruntime），Docker、CI、开发环境都装
@@ -19,7 +18,6 @@ dependencies = [
 
 [project.optional-dependencies]
 test = [
-  "retainpdf-ask-agent[test]",
   "retainpdf-base[test]",
   "retainpdf-math[test]",
   "retainpdf-pipeline[test]",
@@ -31,7 +29,6 @@ test = [
 ]
 
 [tool.uv.sources]
-retainpdf-ask-agent = { workspace = true }
 retainpdf-base = { workspace = true }
 retainpdf-math = { workspace = true }
 retainpdf-pipeline = { workspace = true }
@@ -43,7 +40,6 @@ retainpdf-translation-classic = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-  "ask-agent",
   "base",
   "math",
   "pipeline",
