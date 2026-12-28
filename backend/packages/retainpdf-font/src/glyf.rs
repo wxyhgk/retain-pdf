@@ -135,6 +135,9 @@ pub(crate) fn components_at(data: &[u8], mut at: usize) -> Option<Vec<Component>
             _ => ([1.0, 0.0, 0.0, 1.0], 0),
         };
         at += size;
+        if out.len() >= MAX_COMPONENTS {
+            return None;
+        }
         out.push(Component { flags, glyph, at: start, args, scale });
         if flags & MORE_COMPONENTS == 0 {
             return Some(out);

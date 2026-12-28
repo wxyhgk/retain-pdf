@@ -78,7 +78,7 @@ pub(crate) fn encode(version: &Tag, mut tables: Vec<(Tag, Vec<u8>)>) -> Option<V
     let mut out = b"wOF2".to_vec();
     out.extend_from_slice(version);
     out.extend_from_slice(&(length as u32).to_be_bytes());
-    out.extend_from_slice(&(tables.len() as u32) .rotate_left(16).to_be_bytes());
+    out.extend_from_slice(&(tables.len() as u32).rotate_left(16).to_be_bytes());
     for value in [total, packed.len(), 0x10000, 0, 0, 0, 0, 0] {
         out.extend_from_slice(&(value as u32).to_be_bytes());
     }
@@ -252,13 +252,16 @@ pub fn decode(data: &[u8]) -> Option<Vec<u8>> {
     let packed = u32(data, 20)? as usize;
     let mut input = Reader { data, at: 48 };
     let mut entries: Vec<(Tag, usize, Option<usize>)> = Vec::new();
-    for _ in 0..u16(data, 12)? {
+    for _ in 0..u16(data, 12)?.min(512) {
         let flags = input.uint(1)?;
         let name = match KNOWN.chunks(4).nth(flags & 63) {
             Some(name) => name,
             None => input.take(4)?,
         };
         let tag = [name[0], name[1], name[2], name[3]];
+        if entries.iter().any(|e| e.0 == tag) {
+            return None;
+        }
         let length = input.base128()?;
         let plain = if matches!(&tag, b"glyf" | b"loca") { 3 } else { 0 };
         let changed = if flags >> 6 == plain { None } else { Some(input.base128()?) };

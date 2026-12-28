@@ -17,6 +17,9 @@ pub enum Format {
     Cff,
 }
 
+/// 一次子集最多处理多少字节、多少个点。
+const MAX_WORK: usize = 1 << 27;
+
 /// 要留什么。默认是最小的一份：没有排版表、没有提示、字形重新编号。
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SubsetOptions {
@@ -190,8 +193,10 @@ impl Font {
     fn subset_glyf(&self, list: &[Option<u16>], map: &GlyphMap, hints: bool) -> (Vec<u8>, Vec<u8>, bool) {
         let mut glyf = Vec::new();
         let mut offsets = vec![0];
+        let mut work = 0;
         for glyph in list {
-            if let Some(data) = glyph.and_then(|g| rewrite_glyph(self.glyf().data(g.into()), map, hints)) {
+            // 坏字体能让几万个字形都指着同一大块数据：总量到顶就不再收
+            if let Some(data) = glyph.filter(|_| work < MAX_WORK).and_then(|g| rewrite_glyph(self.glyf().data(g.into()), map, hints, &mut work)) {
                 glyf.extend(data);
                 glyf.resize(glyf.len().next_multiple_of(2), 0);
             }
@@ -260,6 +265,7 @@ impl Font {
         if kept.is_empty() {
             kept = records.iter().filter(|r| r.3 <= 6).collect();
         }
+        kept.truncate(256);
         let mut strings: Vec<u8> = Vec::new();
         let mut out = [0, kept.len() as u16, 6 + 12 * kept.len() as u16].iter().flat_map(|v: &u16| v.to_be_bytes()).collect::<Vec<u8>>();
         for (platform, encoding, language, id, text) in kept.iter().copied() {
@@ -320,10 +326,12 @@ fn plain_os2(hhea: &[u8]) -> Vec<u8> {
 }
 
 /// 一个字形的新数据：部件改号，去掉末尾的填充，可选去掉指令。坏的、空的回 `None`。
-fn rewrite_glyph(data: &[u8], map: &GlyphMap, hints: bool) -> Option<Vec<u8>> {
+fn rewrite_glyph(data: &[u8], map: &GlyphMap, hints: bool, work: &mut usize) -> Option<Vec<u8>> {
     let contours = i16(data, 0)?;
     if contours >= 0 {
-        let (instructions, end) = simple_points(data, contours as usize, &mut Vec::new())?;
+        let mut points = Vec::new();
+        let (instructions, end) = simple_points(data, contours as usize, &mut points)?;
+        *work += end + points.len();
         if contours == 0 {
             return None;
         }
@@ -336,6 +344,7 @@ fn rewrite_glyph(data: &[u8], map: &GlyphMap, hints: bool) -> Option<Vec<u8>> {
     let parts = components(data)?;
     let mut end = components_end(&parts);
     let mut out = data.get(..end)?.to_vec();
+    *work += end;
     let instructions = parts.iter().any(|p| p.flags & HAVE_INSTRUCTIONS != 0);
     for part in &parts {
         out[part.at..part.at + 2].copy_from_slice(&map.get(part.glyph)?.to_be_bytes());

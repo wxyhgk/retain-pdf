@@ -46,7 +46,7 @@ impl Sfnt {
             return None;
         }
         let mut tables: Vec<(Tag, Range<usize>)> = Vec::new();
-        for i in 0..usize::from(u16(data, start + 4)?) {
+        for i in 0..usize::from(u16(data, start + 4)?).min(512) {
             let Some(record) = slice(data, start + 12 + i * 16, 16) else { break };
             let tag = [record[0], record[1], record[2], record[3]];
             let (at, length) = (u32(record, 8)? as usize, u32(record, 12)? as usize);

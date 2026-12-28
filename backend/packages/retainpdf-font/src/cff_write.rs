@@ -170,9 +170,11 @@ pub(crate) fn subset(cff: &Cff, all: &[u8], name: &str, plan: &Plan<'_>) -> Opti
     // 坏掉的字形画不出来，当空的
     let mut programs = Vec::new();
     let mut counts = HashMap::new();
+    let mut steps = 0;
     for glyph in plan.glyphs {
+        // 总量到顶的坏字体，后面的字形当空的
         let glyph = glyph.map(usize::from);
-        let machine = glyph.and_then(|g| cff.run(all, g, Some(plan.hints)));
+        let machine = glyph.filter(|_| steps < 1 << 27).and_then(|g| cff.run(all, g, Some(plan.hints), &mut steps));
         let written = machine.as_ref().and_then(|m| m.width);
         let code = machine.and_then(|m| m.flat).map_or(vec![14], |f| f.code);
         let width = glyph.map_or(0.0, |g| cff.width(g, written));

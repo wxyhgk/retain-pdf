@@ -15,6 +15,8 @@ mod outline;
 mod read;
 mod sfnt;
 mod subset;
+#[cfg(test)]
+mod tests;
 mod type1;
 mod type2;
 mod woff2;

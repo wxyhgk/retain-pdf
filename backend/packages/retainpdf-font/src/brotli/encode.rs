@@ -190,17 +190,26 @@ fn symbol_costs(counts: &[u32]) -> Vec<f32> {
 
 /// 一张直方图大约要多少位：内容加上码表本身。
 fn cost(counts: &[u32]) -> f32 {
-    let total = counts.iter().sum::<u32>();
+    cost_of(counts.iter().copied())
+}
+
+/// 两张并成一张要多少位。
+fn joined_cost(a: &[u32], b: &[u32]) -> f32 {
+    cost_of(a.iter().zip(b).map(|(a, b)| a + b))
+}
+
+fn cost_of(counts: impl Iterator<Item = u32> + Clone) -> f32 {
+    let total = counts.clone().sum::<u32>();
     let log_total = log2(total.max(1) as f32);
     let (mut bits, mut used, mut zeros) = (0.0, 0, 0u32);
     let mut lengths = [0u32; 18];
-    for count in counts {
-        if *count == 0 {
+    for count in counts.clone() {
+        if count == 0 {
             zeros += 1;
             continue;
         }
-        let length = log_total - log2(*count as f32);
-        bits += *count as f32 * length;
+        let length = log_total - log2(count as f32);
+        bits += count as f32 * length;
         used += 1;
         lengths[(length + 0.5).min(15.0) as usize] += 1;
         while zeros > 0 {
@@ -212,7 +221,7 @@ fn cost(counts: &[u32]) -> f32 {
     }
     if used <= 4 {
         // 简单码表：码长只能是整数
-        let mut all: Vec<u32> = counts.iter().copied().filter(|n| *n > 0).collect();
+        let mut all: Vec<u32> = counts.filter(|n| *n > 0).collect();
         all.sort_unstable();
         return match all[..] {
             [] | [_] => 12.0,
@@ -263,10 +272,7 @@ fn cluster(groups: Vec<(Vec<u32>, Vec<usize>)>, limit: usize, size: usize) -> (V
 }
 
 fn merge(groups: &mut Vec<Group>, limit: usize) {
-    let gain = |a: &Group, b: &Group| {
-        let cost = cost(&joined(&a.counts, &b.counts));
-        a.cost + b.cost - cost
-    };
+    let gain = |a: &Group, b: &Group| a.cost + b.cost - joined_cost(&a.counts, &b.counts);
     // 每组记住和它后面哪一组并最划算
     let best = |groups: &[Group], i: usize| {
         (i + 1..groups.len()).map(|j| (gain(&groups[i], &groups[j]), j)).fold((-FAR, i), |a, b| if b.0 > a.0 { b } else { a })
@@ -335,7 +341,7 @@ fn split(symbols: &[u16], alphabet: usize, chunk: usize) -> Split {
             (counts, cost)
         })
         .collect();
-    let gain = |a: &(Vec<u32>, f32), b: &(Vec<u32>, f32)| a.1 + b.1 + SWITCH - cost(&joined(&a.0, &b.0));
+    let gain = |a: &(Vec<u32>, f32), b: &(Vec<u32>, f32)| a.1 + b.1 + SWITCH - joined_cost(&a.0, &b.0);
     let mut gains: Vec<f32> = parts.windows(2).map(|w| gain(&w[0], &w[1])).collect();
     while let Some((i, best)) = gains.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)) {
         if *best <= 0.0 && parts.len() <= 256 {
