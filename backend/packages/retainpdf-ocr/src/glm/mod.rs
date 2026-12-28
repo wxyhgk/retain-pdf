@@ -6,6 +6,7 @@ mod chunks;
 mod repair;
 mod result;
 
+use crate::digital::Digital;
 use crate::{env_int, normalize, pages, Done, Job, Result};
 use chunks::Chunks;
 use result::Merged;
@@ -80,10 +81,11 @@ pub(crate) fn run(job: &Job) -> Result<Done> {
     let chunk_pages = env_int("RETAIN_GLM_OCR_CHUNK_PAGES", 10).clamp(1, MAX_PAGES) as usize;
     let workers = env_int("RETAIN_GLM_OCR_WORKERS", 1).clamp(1, 4) as usize;
     let result = job.dirs.ocr.join("glm_ocr_result.json");
+    let digital = Digital::of(job, pdf.document());
     let mut stream = OcrStreamWriter::new(&job.dirs.ocr, PROVIDER, pdf.page_count())?;
     let mut merged = Merged::new(chunk_pages);
     let mut work = || -> Result<()> {
-        let chunks = Chunks::new(job, &source_pdf, &pdf, chunk_pages, workers, &shared_cache())?;
+        let chunks = Chunks::new(job, &source_pdf, &pdf, &digital, chunk_pages, workers, &shared_cache())?;
         chunks.request(|fresh| {
             merged.extend(fresh)?;
             merged.repair(job, &pdf)?;
@@ -97,7 +99,7 @@ pub(crate) fn run(job: &Job) -> Result<Done> {
         let payload = merged.payload();
         save_json(&result, &payload, Layout::Indent(2))?;
         let (document, report) = normalize::glm_ocr(job, &payload, &result, &pdf)?;
-        save_json_atomic(&job.dirs.document(), &document, Layout::Indent(2), true)?;
+        save_json_atomic(&job.dirs.document(), &document, Layout::Compact, true)?;
         save_json_atomic(&job.dirs.report(), &report, Layout::Indent(2), true)?;
         Ok(stream.publish(&document, true, None)?)
     };
