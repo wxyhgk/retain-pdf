@@ -198,6 +198,31 @@ fn an_automatic_refine_runs_once_and_a_manual_one_always_runs() {
     assert_eq!(model.asked(), ["review"]);
 }
 
+#[test]
+fn a_book_translated_again_is_refined_again() {
+    let auto = r#"{"mode": "review_and_fix", "trigger": "auto"}"#;
+    let edits = r#"[{"op": "replace", "find": "289 K", "replace": "298 K"}]"#;
+    let model = Model::new([("fix", vec![fix("p001-b002", edits)])]);
+    let job = Job::new();
+    job.run(&model, auto);
+    // 精修自己改过译文，不算重翻；报告坏了、没记是哪份译文的，也不算。
+    assert_eq!(job.revisions().len(), 1);
+    assert!(job.try_run(&model, auto).is_none());
+    let report = text(&job.report());
+    for broken in ["{", "[]", r#"{"translation": null}"#] {
+        job.write("artifacts/refine_report.v1.json", broken);
+        assert!(job.try_run(&model, auto).is_none(), "{broken}");
+    }
+    job.write("artifacts/refine_report.v1.json", &report);
+
+    let path = job.translated().join("translation-checkpoint.v1.json");
+    let checkpoint = fs::read_to_string(&path).unwrap();
+    fs::write(&path, checkpoint.replace(r#""fingerprint": "c""#, r#""fingerprint": "d""#)).unwrap();
+    let report = job.run(&model, auto);
+    assert_eq!(report["translation"]["before"]["fingerprint"].as_str(), Some("d"));
+    assert!(job.try_run(&model, auto).is_none());
+}
+
 // ── 停下、出错 ──────────────────────────────────────────────────────────────
 
 #[test]
