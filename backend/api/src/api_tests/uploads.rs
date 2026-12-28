@@ -76,7 +76,7 @@ async fn upload_route_uses_the_injected_processing_budget() {
         state.db.clone(),
         crate::services::ingest::UploadServiceConfig {
             uploads_dir: state.config.uploads_dir.clone(),
-            python_bin: "/never-start-python".into(),
+            worker_command: "/never-start-worker".into(),
             upload_max_bytes: 0,
             upload_max_pages: 0,
             min_free_disk_bytes: 0,
@@ -196,7 +196,7 @@ async fn upload_route_repair_unavailable_preserves_safe_error_and_cleanup() {
         state.db.clone(),
         crate::services::ingest::UploadServiceConfig {
             uploads_dir: uploads_dir.clone(),
-            python_bin: "/synthetic-private-missing-python".into(),
+            worker_command: "/synthetic-private-missing-worker".into(),
             upload_max_bytes: 0,
             upload_max_pages: 0,
             min_free_disk_bytes: 0,

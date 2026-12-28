@@ -205,7 +205,7 @@ def test_dockerignore_excludes_local_credentials_and_runtime_overrides(
 def test_backend_image_ships_the_word_document_builder():
     """后端镜像里必须有 node 和 retainpdf2doc。
 
-    保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，Python 流水线起子进程调它。
+    保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，后端起子进程调它。
     镜像里没有 Node 运行时或没有那份构建产物的话，导出必然失败——而且失败在前端会
     表现成"下载到一份打开什么都没有的空白文档"（保存对话框先建了文件）。
 
@@ -216,7 +216,7 @@ def test_backend_image_ships_the_word_document_builder():
     assert "/usr/local/bin/node" in dockerfile, "运行时镜像里没有 node"
     assert "retainpdf2doc/dist" in dockerfile, "没有把构建产物拷进运行时镜像"
     assert "RETAINPDF2DOC_CLI=" in dockerfile, (
-        "没有设 RETAINPDF2DOC_CLI——镜像里没有仓库布局，流水线按相对路径找不到 CLI"
+        "没有设 RETAINPDF2DOC_CLI——镜像里没有仓库布局，后端按相对路径找不到 CLI"
     )
 
 

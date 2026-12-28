@@ -44,3 +44,9 @@ pub mod toc_replace;
 pub mod tokens;
 pub mod translations;
 pub mod typography;
+pub mod word;
+
+/// 画页面的参数：没内嵌的标准字体用自带的代替，不填字会缺。
+pub fn picturing() -> retainpdf_pdf::Picturing<'static> {
+    retainpdf_pdf::Picturing { substitute: &retainpdf_standard_fonts::substitute, ..Default::default() }
+}

@@ -97,7 +97,6 @@ RUNPATH 写死成 `/opt/hostedtoolcache/...`，用户机器上会载到系统里
 测试额外包：
 
 - `pytest`
-- `python-docx`（Word export 测试）
 
 非 Python 二进制依赖：
 

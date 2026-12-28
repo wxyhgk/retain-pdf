@@ -1,24 +1,6 @@
 use super::*;
 
 #[test]
-fn uses_the_installed_pipeline_command_with_the_layout_docx_subcommand() {
-    // Rust 这边起的是**装好的** `retainpdf-pipeline`,不是仓库里的源码。导出代码
-    // 原来住在 `devtools/`(不在发布包里),从这条路径根本 import 不到。
-    let deps =
-        DerivedArtifactDeps::with_pipeline_command("python3", "/opt/retainpdf/bin/retainpdf-pipeline");
-    let mut command = std::process::Command::new(deps.pipeline_command);
-    command.arg("layout-docx");
-    assert_eq!(
-        command.get_program(),
-        "/opt/retainpdf/bin/retainpdf-pipeline"
-    );
-    assert_eq!(
-        command.get_args().collect::<Vec<_>>(),
-        vec![std::ffi::OsStr::new("layout-docx")]
-    );
-}
-
-#[test]
 fn different_dpi_is_a_different_artifact() {
     // 背景位图的清晰度直接决定文件大小。两个 DPI 共用一个缓存键的话,先请求的那个
     // 会被后面的人拿到——拿到的是一份和自己要的不一样的文档。
@@ -51,7 +33,7 @@ fn the_renderer_version_is_part_of_the_cache_key() {
 }
 
 /// 手改译文只原子改写 `translated/` 里的页文件和断点（`revision.py`），`rerender` 默认关：两个 PDF 都不变。
-/// 正文却是 Python 从 `translated/` 的 manifest 和页文件读的（`word/job_io.py`），新鲜度以前只看两个 PDF，
+/// 正文却是从 `translated/` 的 manifest 和页文件读的，新鲜度以前只看两个 PDF，
 /// 改了译文下载的 Word 还是旧的；只翻译、没有译文 PDF 的任务永远不更新（S34、A-R1）。
 #[test]
 fn revising_the_translation_by_hand_makes_the_cached_docx_stale() {
