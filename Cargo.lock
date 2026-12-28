@@ -1846,6 +1846,7 @@ dependencies = [
 name = "retainpdf-normalize"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-image",
  "retainpdf-json",
  "retainpdf-regex",
 ]
