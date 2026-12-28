@@ -3,7 +3,7 @@ import { useState as O, useRef as q, useEffect as $, memo as fe, useMemo as H, u
 import { Button as C, Input as ge } from "@retainpdf/ui";
 import { preloadNoteEditor as ke } from "@retainpdf/notes";
 import { R as Ne } from "./ReaderPanelShell-BtjqCMQJ.js";
-import { P as G, N as ve, q as be, v as Ce, A as we, w as Ie, x as xe, y as Te, z as Ae, B as Ee, C as Le, D as ye, E as Re, F as Se, G as Be, u as oe, H as Me, I as De, J as Oe, K as qe, L as $e, M as je, O as ne, S as ze } from "./ReaderApp-BVAwr_07.js";
+import { P as G, N as ve, q as be, v as Ce, A as we, w as Ie, x as xe, y as Te, z as Ae, B as Ee, C as Le, D as ye, E as Re, F as Se, G as Be, u as oe, H as Me, I as De, J as Oe, K as qe, L as $e, M as je, O as ne, S as ze } from "./ReaderApp-Bmdp5wCj.js";
 import { ImportantOnIcon as ae, SMALL_ICON as Fe, AskIcon as Ve, ITEM_ICON as y, EditIcon as _e, ImportantIcon as Je, CopyIcon as X, DeleteIcon as Ue, DoneIcon as re, DownloadIcon as Ge, PinnedIcon as He, PinIcon as Ke } from "@retainpdf/icons";
 async function Y(n) {
   var o, r;
@@ -343,4 +343,4 @@ function lt({ open: n, onClose: e }) {
 export {
   ft as ReaderAnnotationsPanel
 };
-//# sourceMappingURL=AnnotationsPanel-3fejkMFU.js.map
+//# sourceMappingURL=AnnotationsPanel-C8NxON4D.js.map

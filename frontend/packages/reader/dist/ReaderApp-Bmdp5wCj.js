@@ -657,7 +657,7 @@ async function jm(e, t = fetch) {
   const n = new URL(e, (a = globalThis.location) == null ? void 0 : a.href), r = await (await t(n.href)).json(), o = (r.fonts || []).flatMap((i) => i.family && i.url ? [{ family: i.family, weight: Fe(i.weight) || 400, url: new URL(i.url, n).href }] : []), s = await (await t(new URL(r.layout || "layout.json", n).href)).json();
   return Um(s, o);
 }
-const qm = /* @__PURE__ */ new Set(["no_translated_pdf", "not_engine_route", "unsupported_render", "merged_reading", "not_kept", "backfill_queued", "job_active"]), Wm = /* @__PURE__ */ new Set(["backfill_queued", "job_active"]);
+const qm = /* @__PURE__ */ new Set(["no_translated_pdf", "not_engine_route", "merged_reading", "not_kept", "backfill_queued", "job_active"]), Wm = /* @__PURE__ */ new Set(["backfill_queued", "job_active"]);
 function Km(e) {
   const t = `${e || ""}`.trim();
   return qm.has(t) ? t : "not_kept";
@@ -8258,7 +8258,7 @@ function fk({ saved: e, onShow: t, onDone: n }) {
     e.error
   ] }) }, e.serial) : null;
 }
-const hk = pn(() => import("./ReaderAskPanel-CVvisMTs.js"));
+const hk = pn(() => import("./ReaderAskPanel-D87EOYJI.js"));
 function mk({
   port: e,
   notes: t,
@@ -8808,7 +8808,7 @@ function ya(e) {
   const t = _(!1);
   return e && (t.current = !0), t.current;
 }
-const Nk = pn(() => import("./AnnotationsPanel-3fejkMFU.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), bd = { id: gt, label: "笔记", short: "笔记", Icon: ar, needsJob: !1, outside: !0, width: 340 };
+const Nk = pn(() => import("./AnnotationsPanel-C8NxON4D.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), bd = { id: gt, label: "笔记", short: "笔记", Icon: ar, needsJob: !1, outside: !0, width: 340 };
 function Ik() {
   const e = je(), t = e.activePanel === bd.id;
   if (!ya(t)) return null;
@@ -9359,8 +9359,7 @@ const tS = [
   { value: "source", label: "画原文", hint: "原文页上按 OCR 的框用 HTML 重画原文" }
 ], lc = {
   no_translated_pdf: "还没有译文 PDF（或正在重新渲染）",
-  not_engine_route: "这次的译文是 Typst 排的，没有版面",
-  unsupported_render: "这本书的排版设置引擎排不了（双栏对照、字体不是思源宋体）",
+  not_engine_route: "这次的译文是以前的排版方式排的，没有版面",
   merged_reading: "合并阅读的书没有版面",
   not_kept: "版面没留下来（以前排的书）",
   no_fonts: "版面还没有字体（以前排的书）",
@@ -9773,7 +9772,7 @@ function yS() {
   const n = sS(t), r = K(() => gS(t, n), [t, n]);
   return ot(r), null;
 }
-const bS = { id: "ink", title: "画笔", Component: yS }, wS = pn(() => import("./ReaderMarkdownPanel-BmewAsGs.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ad = { id: "markdown", label: "Markdown", short: "MD", Icon: Nh, needsJob: !0 };
+const bS = { id: "ink", title: "画笔", Component: yS }, wS = pn(() => import("./ReaderMarkdownPanel-BpJj_7xG.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ad = { id: "markdown", label: "Markdown", short: "MD", Icon: Nh, needsJob: !0 };
 function vS() {
   const e = je(), t = e.activePanel === Ad.id;
   if (!ya(t)) return null;
@@ -10124,7 +10123,7 @@ function WS(e) {
     o.current += 1;
   }, []), K(() => ({ marks: n, show: a, clear: s }), [n, a, s]);
 }
-const KS = pn(() => import("./QuizCard-Ck2rUET3.js")), VS = pn(() => import("./QuizReview-Bc-Fwk0F.js")), XS = "(max-width: 899px)";
+const KS = pn(() => import("./QuizCard--nd5ORr5.js")), VS = pn(() => import("./QuizReview-BYUu9b2b.js")), XS = "(max-width: 899px)";
 function YS() {
   try {
     const e = tt();
@@ -11229,7 +11228,7 @@ function yE(e, t, { put: n, teachBlocked: r }) {
 const bE = () => {
   var e;
   return ((e = globalThis.matchMedia) == null ? void 0 : e.call(globalThis, "(max-width: 899px)").matches) ?? !1;
-}, wE = pn(() => import("./ReaderWhiteboardPanel-B_u5jYr2.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), $s = { id: "whiteboard", label: "白板", short: "白板", Icon: $l, needsJob: !1 };
+}, wE = pn(() => import("./ReaderWhiteboardPanel-D7XbryuW.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), $s = { id: "whiteboard", label: "白板", short: "白板", Icon: $l, needsJob: !1 };
 function vE() {
   const e = je(), t = e.activePanel === $s.id, n = ya(t), { resetKey: r, regions: o, metadata: s, hoveredItemId: a, pdfDocuments: i, translatedPane: c, openPanel: l } = e, u = K(() => fE(), [r]), d = K(() => {
     try {
@@ -17626,7 +17625,7 @@ function wN({ book: e }) {
       things: B.desk.spots().map(({ x: me, y: ee, w: pe, h: le }) => ({ left: me - pe / 2, right: me + pe / 2, top: ee - le / 2, bottom: ee + le / 2 }))
     }), se = () => B == null ? void 0 : B.setBackground(getComputedStyle(te).backgroundColor), ue = new MutationObserver(se);
     (async () => {
-      const [{ BookStage: me }, ee] = await Promise.all([import("./book-stage-CjESrs5t.js"), bN(n, t)]);
+      const [{ BookStage: me }, ee] = await Promise.all([import("./book-stage-BPM5NvE9.js"), bN(n, t)]);
       if (W) return;
       B = U.current = new me({
         canvas: te,
@@ -18376,4 +18375,4 @@ export {
   Vu as y,
   ms as z
 };
-//# sourceMappingURL=ReaderApp-BVAwr_07.js.map
+//# sourceMappingURL=ReaderApp-Bmdp5wCj.js.map
