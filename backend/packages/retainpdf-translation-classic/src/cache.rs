@@ -33,7 +33,7 @@ impl Cache {
         let mut fixed: Object = [
             ("cache_key_version", "translation-unit-cache-v2"),
             ("model", strip(&endpoint.model)),
-            ("base_url", &openai_base(&endpoint.base_url)),
+            ("base_url", openai_base(&endpoint.base_url)),
             ("mode", mode),
         ]
         .into_iter()

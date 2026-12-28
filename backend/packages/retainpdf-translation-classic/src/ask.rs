@@ -81,7 +81,7 @@ impl Translator<'_> {
         }
         let items = std::slice::from_ref(item);
         let result = self.client.translate_unit(None, items, |_, unit| {
-            Ok(Translated::All([("", run(unit)?)].into_iter().collect()))
+            Ok(Translated::All([("", run(unit).map_err(to_executor)?)].into_iter().collect()))
         })?;
         match result {
             Translated::All(mut result) | Translated::Part(mut result, _) => Ok(result.remove("").unwrap_or_default()),
@@ -114,13 +114,16 @@ impl Translator<'_> {
 
     /// 一次问几块；有不能要的，报 [`Reason::PartialBatch`]，带上能要的。
     pub fn batch(&self, items: &[Value], guidance: &str, cx: &ControlContext, how: How) -> Result<Object> {
+        if !self.client.uses_executor() {
+            return self.batch_once(items, guidance, cx, how, None);
+        }
         let result = self.client.translate_unit(None, items, |items, unit| {
             match self.batch_once(items, guidance, cx, how, unit) {
                 Err(Error::Rejected(rejection)) if matches!(rejection.reason, Reason::PartialBatch { .. }) => {
                     let Reason::PartialBatch { result, retry_items } = rejection.reason else { unreachable!() };
                     Ok(Translated::Part(result, retry_items))
                 }
-                other => Ok(Translated::All(other?)),
+                other => Ok(Translated::All(other.map_err(to_executor)?)),
             }
         });
         match result? {
@@ -174,6 +177,11 @@ impl Translator<'_> {
         }
         Err(Rejection::new(id, Reason::PartialBatch { result: accepted, retry_items }).into())
     }
+}
+
+/// 执行器只认 `ValueError` 是回答有问题、可以再问一次。
+fn to_executor(error: Error) -> retainpdf_model_client::Error {
+    if error.is_value() { retainpdf_model_client::Error::value(error.to_string()) } else { error.into() }
 }
 
 /// 该有的块一个不少、一个不多。

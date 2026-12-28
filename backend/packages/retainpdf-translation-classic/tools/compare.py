@@ -255,6 +255,7 @@ def collect(folder, seen, log):
             shown = json.dumps(steady(json.loads(shown)), ensure_ascii=False)
         if "checkpoint" in name:
             # 多久落一次盘看时间，两边落的次数不一样
+            shown = re.sub(r"\"changed_item_ids\": \[[^]]*\]", "这次变了哪些", shown)
             shown = re.sub(r"generation(-|\": )\d+", "第几次", shown)
         for digest, label in known.items():
             shown = shown.replace(digest, label)
@@ -285,12 +286,18 @@ def difference(a, b):
     return [f"  P …{a[max(0, at - 160):at + 160]}", f"  R …{b[max(0, at - 160):at + 160]}"]
 
 
+def rounds(ocr):
+    """翻了几轮；每轮开头整理一次续段。"""
+    return sum(file.read_text().count('"message": "初始连续段整理完成"') for file in Path(ocr).parent.glob("logs/*.jsonl"))
+
+
 def feed(server, document, ocr, done):
     """边 OCR 边翻：等上一轮问完了再公布下一段，页不按次序到。"""
     from retainpdf_base.ocr_stream import OcrStreamWriter
 
     whole = json.loads(Path(document).read_text())
     pages = whole["pages"]
+    # 翻译提前停了也要公布完，第二遍从整份接着翻
     order = random.Random(document).sample(range(len(pages)), len(pages))
     writer = OcrStreamWriter(Path(ocr), provider="fake", total_pages=len(pages))
     ready = []
@@ -299,9 +306,8 @@ def feed(server, document, ocr, done):
         shown = [page if at in ready else {**page, "blocks": []} for at, page in enumerate(pages)]
         writer.publish({**whole, "pages": shown}, ready_page_indices=sorted(ready), done=len(ready) == len(pages))
         server.last = time.monotonic()
-        while time.monotonic() - server.last < 2.5:
-            if done.wait(0.1):
-                return
+        while not done.is_set() and (time.monotonic() - server.last < 2.5 or rounds(ocr) <= start // 2):
+            time.sleep(0.1)
 
 
 GLOSSARY = [{"source": "energy", "target": "能量"}, {"source": "density", "target": "密度", "level": "strict"}, {"source": "DFT", "target": "DFT", "level": "preserve"}]
@@ -313,14 +319,18 @@ def scenarios(folder, args):
             continue
         for seed in range(args.seeds):
             dice = random.Random(f"{file.name}/{seed}")
+            is_executor = dice.random() < args.executor
+            rate = dice.choice([0, 0.15, 0.4, 0.8])
             yield f"{file.stem}-{seed}", {
-                "document": str(file), "ocr_dir": "", "model": "fake-model", "workers": dice.choice([1, 3, 6, 6, 20, 20]),
+                "document": str(file), "ocr_dir": "", "model": "fake-model", 
+                # 走执行器时有一块不行就整份停下，几路一起跑就看谁先谁后了
+                "workers": 1 if is_executor and (rate or seed % 2) else dice.choice([1, 3, 6, 6, 20, 20]),
                 "batch_size": dice.choice([1, 1, 4, 8]), "mode": dice.choice(["fast", "sci"]),
                 "math_mode": ["direct_typst", "placeholder"][seed % 2], "rules": dice.choice(["", "人名不译。"]),
                 "context_mode": dice.choice(["needed", "off", "all"]), "memory_mode": dice.choice(["matched", "broad", "off"]),
                 "glossary": GLOSSARY if dice.random() < 0.5 else [],
-                "follow": dice.random() < args.follow, "executor": dice.random() < args.executor,
-            }, dice.choice([0, 0.15, 0.4, 0.8]), {
+                "follow": dice.random() < args.follow, "executor": is_executor,
+            }, rate, {
                 "RETAIN_TRANSLATION_LIVE_MEMORY_UPDATES": dice.choice(["", "1"]),
                 "RETAIN_TRANSLATION_OPTIMIZATION": dice.choice(["baseline", "page_local_v1"]),
             }
@@ -369,10 +379,13 @@ def main():
                           "RETAIN_MODEL_CAPABILITY": "ab" * 32, "RETAIN_MODEL_CONNECTION_FINGERPRINT": "ab" * 32}
             done = threading.Event()
             if config["follow"] and not again:
-                threading.Thread(target=feed, args=(server, config["document"], job / "ocr", done), daemon=True).start()
+                feeder = threading.Thread(target=feed, args=(server, config["document"], job / "ocr", done), daemon=True)
+                feeder.start()
             ran = subprocess.run([*command, str(folder / "config.json"), str(folder / "result.json")], capture_output=True, text=True,
                                  env={**clean, **env, "OUTPUT_ROOT": str(folder / "out"), "PYTHONUNBUFFERED": "1"}, timeout=900)
             done.set()
+            if config["follow"] and not again:
+                feeder.join()
             (folder / "log.txt").write_text(ran.stdout + "\n=== stderr\n" + ran.stderr)
             if ran.returncode:
                 print(f"{title} {side} 退出 {ran.returncode}\n{ran.stderr[-1500:]}")

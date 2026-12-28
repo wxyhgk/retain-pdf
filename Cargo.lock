@@ -2136,6 +2136,8 @@ dependencies = [
  "retainpdf-math",
  "retainpdf-model-client",
  "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-providers",
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",
