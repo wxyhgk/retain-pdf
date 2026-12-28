@@ -41,6 +41,9 @@ COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
+COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
+COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
+COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
@@ -86,6 +89,9 @@ COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
+COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
+COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
+COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
