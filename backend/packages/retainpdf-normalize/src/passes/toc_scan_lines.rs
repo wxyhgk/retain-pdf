@@ -3,7 +3,7 @@ use super::formula_number_ocr::{grow, render_page};
 use super::ocr_model::{detect, recognize, Loader};
 use super::pdf::{Pdf, TextBlock};
 use super::support::{self, max, min, Bbox};
-use crate::py::{self, Error, Result};
+use crate::py::{self, Result};
 
 /// 检测框比字大一圈，换回 PDF 的点时四边各收进框高的这么多。
 const INSET_RATIO: f64 = 0.15;
@@ -48,10 +48,9 @@ pub fn detect_scan_lines(pdf: &dyn Pdf, page: usize, region: &Bbox, load: &Loade
         Ok(rendered) => rendered,
         Err(error) => return Ok((Vec::new(), format!("render_failed: {}", error.kind))),
     };
-    let failed = |message: String| Error::runtime(message);
     let [x0, y0, x1, y1] = region.map(|value| value * zoom);
     let area = [max(0.0, x0), max(0.0, y0), min(image.width as f64, x1), min(image.height as f64, y1)];
-    let boxes = detect(model, &image, &area).map_err(failed)?;
+    let boxes = detect(model, &image, &area)?;
     let layer = if boxes.is_empty() { Vec::new() } else { pdf.text(page, None)? };
     let mut lines = Vec::new();
     for own in support::sort_by_floats(boxes, |b| [(b[1] + b[3]) / 2.0, b[0]]) {
@@ -60,7 +59,7 @@ pub fn detect_scan_lines(pdf: &dyn Pdf, page: usize, region: &Bbox, load: &Loade
         let bbox = bbox.map(|value| py::round(value / zoom, 2));
         let (mut text, mut text_source) = (layer_text(&layer, &bbox), "ocr_layer");
         if text.is_empty() {
-            let (read, score) = recognize(model, &image, &grow(&own, RECOGNIZE_PAD_PX, &image)).map_err(failed)?;
+            let (read, score) = recognize(model, &image, &grow(&own, RECOGNIZE_PAD_PX, &image))?;
             text_source = "rapidocr";
             if !(score < MIN_TEXT_SCORE) {
                 text = py::squeeze(&read);

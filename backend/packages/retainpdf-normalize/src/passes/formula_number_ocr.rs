@@ -91,7 +91,7 @@ enum Found {
 
 const NO_TEXT: Found = Found::Nothing("no_text");
 
-fn read_side(model: &dyn OcrModel, image: &Image, side: Side, formula: &Bbox) -> std::result::Result<Found, String> {
+fn read_side(model: &dyn OcrModel, image: &Image, side: Side, formula: &Bbox) -> Result<Found> {
     let Some(region) = strip(side, formula, image) else { return Ok(NO_TEXT) };
     let boxes = detect(model, image, &region)?;
     let closer = |a: &Bbox, b: &Bbox| match side {
@@ -105,7 +105,7 @@ fn read_side(model: &dyn OcrModel, image: &Image, side: Side, formula: &Bbox) ->
     }
     let own = boxes[nearest];
     let (text, score) = recognize(model, image, &grow(&own, CROP_PAD_PX, image))?;
-    let number = if score >= MIN_TEXT_SCORE { parse_ocr_number(&text).map_err(|error| error.message)? } else { None };
+    let number = if score >= MIN_TEXT_SCORE { parse_ocr_number(&text)? } else { None };
     Ok(number.map_or(Found::Nothing("not_a_number"), |number| Found::Number(own, number)))
 }
 

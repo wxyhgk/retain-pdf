@@ -330,3 +330,23 @@ fn boxes_are_scaled_to_the_pdf_page() {
     assert_eq!((page["width"].as_f64(), page["height"].as_f64()), (Some(600.0), Some(800.0)));
     assert!(retainpdf_normalize::py::eq(&page["blocks"][0]["bbox"], &json("[150, 150, 450, 190]")));
 }
+
+#[test]
+fn a_draft_with_odd_boxes_is_written_back_as_python_does() {
+    let pdf = chapters();
+    let mut document = toc_document([50, 80, 380, 180]);
+    split_toc_blocks_with_text_layer(&mut document, &pdf).unwrap();
+    let (drafts, _) = context_drafts(&document, &pdf, None).unwrap();
+    let rebuild = |edit: &dyn Fn(&mut Value)| {
+        let (mut document, mut draft) = (document.clone(), drafts[0].clone());
+        edit(&mut draft);
+        let record = object! { "effect" => "rebuild", "draft" => draft };
+        apply_toc_context(&mut document, &[record]).map(|_| document)
+    };
+    // 章号的框、整块的框不是四个数照样能写回；标题的框不行。
+    let document = rebuild(&|draft| *at(draft, "fragments/0/bbox") = array![60, 90, 70]).unwrap();
+    assert!(retainpdf_normalize::py::eq(&blocks(&document, 0)[1]["metadata"]["toc_entry_number_bbox"], &array![60, 90, 70]));
+    rebuild(&|draft| *at(draft, "region") = array![50, 80, 380]).unwrap();
+    let error = rebuild(&|draft| *at(draft, "fragments/1/bbox") = array![60, 90, 70]).unwrap_err();
+    assert_eq!((error.kind, error.message.as_str()), ("ValueError", "not enough values to unpack (expected 4, got 3)"));
+}

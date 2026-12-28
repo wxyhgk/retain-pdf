@@ -42,9 +42,10 @@ pub struct TocEntry {
     pub number_x0: Option<f64>,
     /// 标题每一行的框。
     pub line_boxes: Vec<Bbox>,
-    pub page_box: Option<Bbox>,
+    /// 拆出来的都是四个数；agent 改过的草稿里写了几个就是几个，下面的章号框也是。
+    pub page_box: Option<Vec<f64>>,
     pub page_font_size: Option<f64>,
-    pub number_box: Option<Bbox>,
+    pub number_box: Option<Vec<f64>>,
     /// 标签列（「Chapter 1」），没有就空着。
     pub label: String,
     pub label_box: Option<Bbox>,
@@ -150,7 +151,7 @@ fn flush(pending: &mut Vec<Pending>, page: Option<(&Page, usize)>, entries: &mut
     if let Some(number) = pending.iter().find_map(|line| line.number.as_ref()) {
         entry.number = number.text.clone();
         entry.number_x0 = Some(number.span.x0);
-        entry.number_box = Some(rounded_box(&number.span));
+        entry.number_box = Some(rounded_box(&number.span).to_vec());
     }
     for (index, line) in pending.iter().enumerate() {
         if let Some(number) = &line.number {
@@ -177,7 +178,7 @@ fn flush(pending: &mut Vec<Pending>, page: Option<(&Page, usize)>, entries: &mut
     }
     if let Some((page, line)) = page {
         entry.page_label = page.label.clone();
-        entry.page_box = Some(page.span.bbox());
+        entry.page_box = Some(page.span.bbox().to_vec());
         entry.page_font_size = Some(page.span.size);
         entry.fragments.push((line, Role::Page, page.span.clone()));
     }
