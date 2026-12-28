@@ -34,7 +34,7 @@ fn config(root: &Path) -> AcpConfig {
         multi_user: false,
         listens_on_loopback: true,
         data_root: root.to_path_buf(),
-        python_bin: "/usr/bin/python3".into(),
+        worker_command: "/opt/rust_api".into(),
         agent_keys: HashSet::from(["agent-b".to_string(), "agent-a".to_string()]),
         api_keys: HashSet::from(["main-key".to_string()]),
         backend_url: "http://127.0.0.1:41000".into(),
@@ -163,8 +163,8 @@ fn builtin_agent_gets_the_model_config_and_key_through_its_environment() {
         conversation_id: String::new(),
     };
     let (process, _) = prepare_agent(&server, "retainpdf", &HeaderMap::new(), &query, None).unwrap();
-    assert_eq!(process.program, PathBuf::from("/usr/bin/python3"));
-    assert_eq!(process.args, vec!["-m", "retainpdf_ask_agent"]);
+    assert_eq!(process.program, PathBuf::from("/opt/rust_api"));
+    assert_eq!(process.args, vec!["ask-agent"]);
     let env: std::collections::HashMap<_, _> = process.env.into_iter().collect();
     assert_eq!(env[ASK_ENV_MODEL], "claude-haiku-5-5");
     assert_eq!(env[ASK_ENV_API_PROTOCOL], "anthropic");

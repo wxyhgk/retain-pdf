@@ -58,11 +58,11 @@
 
 - `retainpdf-pipeline provider-case --spec <job_root>/specs/provider.spec.json`
 - `retainpdf-pipeline provider-ocr --spec <job_root>/specs/provider.spec.json`
-- `retainpdf-pipeline normalize-ocr --spec <job_root>/specs/normalize.spec.json`
+- `rust_api normalize-ocr --spec <job_root>/specs/normalize.spec.json`（Rust，不是 Python：后端程序带子命令再起一份自己，见 `retainpdf-worker`）
 - `retainpdf-pipeline translate-only --spec <job_root>/specs/translate.spec.json`
 - `retainpdf-pipeline render-only --spec <job_root>/specs/render.spec.json`
 
-Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；`backend/pipeline/retainpdf_pipeline/entrypoints/run_*.py` 只留给手工运行。
+其余几个 Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；`backend/pipeline/retainpdf_pipeline/entrypoints/run_*.py` 只留给手工运行。
 
 ## 2. 当前正式 workflow
 
@@ -235,11 +235,11 @@ Rust 根据 workflow 选择运行计划：
 - [`../packages/retainpdf-runner/src/job_runner/process_runner/execution.rs`](../packages/retainpdf-runner/src/job_runner/process_runner/execution.rs)
 - [`../packages/retainpdf-runner/src/job_runner/worker_process.rs`](../packages/retainpdf-runner/src/job_runner/worker_process.rs)
 
-### 第七步：Python stage worker 执行
+### 第七步：stage worker 执行
 
 当前生产主链使用这些 stage worker：
 
-- `retainpdf-pipeline normalize-ocr --spec specs/normalize.spec.json`
+- `<后端程序> normalize-ocr --spec specs/normalize.spec.json`（Rust）
 - `retainpdf-pipeline translate-only --spec specs/translate.spec.json`
 - `retainpdf-pipeline render-only --spec specs/render.spec.json`
 

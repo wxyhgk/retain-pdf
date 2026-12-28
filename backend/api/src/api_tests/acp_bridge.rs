@@ -19,7 +19,7 @@ use super::jobs_common::read_json;
 fn echo_python(dir: &std::path::Path) -> String {
     use std::os::unix::fs::PermissionsExt;
     let path = dir.join("fake-python");
-    // 参数是 `-m retainpdf_ask_agent`：不管它，把收到的每行原样回去
+    // 参数是 `ask-agent`：不管它，把收到的每行原样回去
     std::fs::write(&path, "#!/bin/sh\nexec cat\n").unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path.to_string_lossy().into_owned()
@@ -42,7 +42,7 @@ fn state(name: &str) -> (crate::AppState, std::path::PathBuf) {
     let mut config = dirs.config();
     let root = config.data_root.clone();
     std::fs::create_dir_all(root.join("books")).unwrap();
-    config.python_bin = echo_python(&root);
+    config.worker_command = echo_python(&root);
     write_vault(&root);
     (build_state(Arc::new(config)).expect("build state"), root)
 }
@@ -137,7 +137,7 @@ async fn builtin_agent_bridge_relays_and_fills_in_session_new() {
 }
 
 /// 自带 agent 读书（2026-11-25）：握手带 `job_id`，桥核过任务在不在，把书、后端地址、读书用的密钥经环境变量交给 agent。
-/// 假的 Python 先把这几个环境变量写成一行 JSON，再回声。
+/// 假的 agent 先把这几个环境变量写成一行 JSON，再回声。
 #[cfg(unix)]
 #[tokio::test]
 async fn builtin_agent_handshake_with_a_book() {
@@ -153,7 +153,7 @@ async fn builtin_agent_handshake_with_a_book() {
     .unwrap();
     std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut config = (*state.config).clone();
-    config.python_bin = python.to_string_lossy().into_owned();
+    config.worker_command = python.to_string_lossy().into_owned();
     config.port = 41999;
     let state = build_state(Arc::new(config)).expect("build state");
     // 后端自己发的 AI 专用密钥（2026-12-01）：没配 RUST_API_AGENT_KEYS 时交给 agent 的是它，不是主密钥
@@ -209,7 +209,7 @@ async fn builtin_agent_handshake_with_a_book() {
 }
 
 /// AI 控制树（2026-11-29）：桥每接一条连接登记一个控制会话，令牌经 `RETAINPDF_CONTROL_SESSION` 交给 agent；拿它调 `/ai/control/*`
-/// 读的就是握手的书，连接断了作废。假的 Python 先把令牌写成一行，再回声。
+/// 读的就是握手的书，连接断了作废。假的 agent 先把令牌写成一行，再回声。
 #[cfg(unix)]
 #[tokio::test]
 async fn every_connection_gets_a_control_session_bound_to_its_book() {
@@ -221,7 +221,7 @@ async fn every_connection_gets_a_control_session_bound_to_its_book() {
     std::fs::write(&python, "#!/bin/sh\nprintf '{\"token\":\"%s\"}\\n' \"$RETAINPDF_CONTROL_SESSION\"\nexec cat\n").unwrap();
     std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut config = (*state.config).clone();
-    config.python_bin = python.to_string_lossy().into_owned();
+    config.worker_command = python.to_string_lossy().into_owned();
     let state = build_state(Arc::new(config)).expect("build state");
     let job = JobSnapshot::new("job-control-book".to_string(), CreateJobInput::default(), vec!["python".into()]);
     state.db.save_job(&job).expect("save job");

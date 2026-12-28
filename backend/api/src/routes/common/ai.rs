@@ -22,7 +22,7 @@ pub fn acp_config(config: &AppConfig, issued_agent_key: &IssuedAgentKey) -> AcpC
         multi_user: config.accounts.mode.is_multi(),
         listens_on_loopback: config.listens_on_loopback(),
         data_root: config.data_root.clone(),
-        python_bin: config.python_bin.clone(),
+        worker_command: config.worker_command.clone(),
         // 交给 agent 的钥匙：配了 RUST_API_AGENT_KEYS 用它，没配用后端自己发的那把（2026-12-01）
         agent_keys: if config.agent_keys.is_empty() {
             issued_agent_key.current().into_iter().collect()
