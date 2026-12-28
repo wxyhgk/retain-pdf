@@ -1,8 +1,7 @@
 /**
- * 和 Python 侧的契约。
+ * 和 `retainpdf-render` 的契约。
  *
- * 排版规格由 `retainpdf_pipeline` 算（`build_render_page_specs` 那几千行逻辑搬不动，
- * 也不该搬），这边只负责把规格变成 Word 文档。所以这个文件定义的是那条缝。
+ * 排版规格由它的 `word.rs` 算，这边只负责把规格变成 Word 文档。所以这个文件定义的是那条缝。
  *
  * 校验写得啰嗦是有原因的:上一版 Python 导出在参数对不上时只会让子进程非零退出，
  * 调用方看到的是一句 "failed to build layout-docx"，看不出哪里错了。这里每一条都

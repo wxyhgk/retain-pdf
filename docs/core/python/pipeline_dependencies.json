@@ -22,7 +22,6 @@
   ],
   "test_only_python_packages": [
     "certifi",
-    "docx",
     "pytest",
     "retainpdf_toc_agent",
     "retainpdf_translation_agent_engine",
@@ -98,7 +97,6 @@
       "devtools/tests/rendering/test_typst_short_body_fit.py",
       "devtools/tests/rendering/test_typst_source_fit.py",
       "devtools/tests/rendering/test_typst_structured_lines.py",
-      "devtools/tests/rendering/test_word_export.py",
       "devtools/tests/rendering_support/fake_rpr_engine.py",
       "devtools/tests/test_external_tools.py",
       "devtools/tests/test_font_config.py",
@@ -233,7 +231,6 @@
       "retainpdf_pipeline/render/output/typst/shared.py",
       "retainpdf_pipeline/render/output/typst/source_builder.py",
       "retainpdf_pipeline/render/output/typst/source_pages.py",
-      "retainpdf_pipeline/render/output/word/html_fit.py",
       "retainpdf_pipeline/render/policy/__init__.py",
       "retainpdf_pipeline/render/policy/cleanup_policy.py",
       "retainpdf_pipeline/render/prepare/routes.py",
@@ -314,17 +311,6 @@
       "devtool_required": false
     },
     {
-      "import_name": "docx",
-      "package_name": "docx",
-      "runtime_files": [],
-      "devtool_files": [],
-      "test_files": [
-        "devtools/tests/rendering/test_word_export.py"
-      ],
-      "runtime_required": false,
-      "devtool_required": false
-    },
-    {
       "import_name": "fitz",
       "package_name": "PyMuPDF",
       "runtime_files": [
@@ -372,11 +358,6 @@
         "retainpdf_pipeline/render/output/typst/overlay_prepare.py",
         "retainpdf_pipeline/render/output/typst/overlay_runtime.py",
         "retainpdf_pipeline/render/output/typst/source_page_overlay.py",
-        "retainpdf_pipeline/render/output/watermark/__init__.py",
-        "retainpdf_pipeline/render/output/word/backgrounds.py",
-        "retainpdf_pipeline/render/output/word/exporter.py",
-        "retainpdf_pipeline/render/output/word/html_fit.py",
-        "retainpdf_pipeline/render/output/word/typography_readback.py",
         "retainpdf_pipeline/render/pdf_structure_profile/sampler.py",
         "retainpdf_pipeline/render/policy/cleanup_policy.py",
         "retainpdf_pipeline/render/policy/formula_guard.py",
@@ -663,9 +644,6 @@
         "devtools/tests/rendering/test_typst_markdown_cleanup.py",
         "devtools/tests/rendering/test_typst_pikepdf_source_cleanup.py",
         "devtools/tests/rendering/test_typst_runtime_failure_policy.py",
-        "devtools/tests/rendering/test_word_export.py",
-        "devtools/tests/rendering/test_word_fit_verification.py",
-        "devtools/tests/rendering/test_word_html_fit.py",
         "devtools/tests/study/test_study_build.py",
         "devtools/tests/study/test_study_words.py",
         "devtools/tests/test_external_tools.py",
@@ -827,7 +805,6 @@
         "retainpdf_pipeline/render/output/typst/sanitize.py",
         "retainpdf_pipeline/render/output/typst/shared.py",
         "retainpdf_pipeline/render/output/typst/source_pages.py",
-        "retainpdf_pipeline/render/output/word/backgrounds.py",
         "retainpdf_pipeline/render/pdf_structure_profile/io.py",
         "retainpdf_pipeline/render/prepare/store.py",
         "retainpdf_pipeline/render/render_stage.py",

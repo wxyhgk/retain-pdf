@@ -66,7 +66,7 @@ fn ensure_book_image_at_path(
     if cached_output_is_fresh(output_path, &[source_pdf])? {
         return Ok(output_path.to_path_buf());
     }
-    render_book_image(deps.python_bin, source_pdf, output_path, kind.width_px(), RENDER_TIMEOUT)?;
+    render_book_image(deps.worker_command, source_pdf, output_path, kind.width_px(), RENDER_TIMEOUT)?;
     Ok(output_path.to_path_buf())
 }
 
@@ -74,7 +74,7 @@ fn ensure_book_image_at_path(
 /// 源 PDF 变了（译文重渲染、原地重跑覆盖了 `translated.pdf`），就重新渲染，
 /// 不能把旧页图当成新的发出去（按生成前记下的源 PDF 戳比，见 `freshness.rs`）。
 ///
-/// 页码超出 PDF 页数：渲染脚本以 [`PAGE_OUT_OF_RANGE_EXIT`] 退出，这里变成 404。
+/// 页码超出 PDF 页数：`page-image` 子命令以 [`PAGE_OUT_OF_RANGE_EXIT`] 退出，这里变成 404。
 /// 渲染超过 [`RENDER_TIMEOUT`]：整个进程组被杀，返回 500 `page-preview builder timed out`。
 pub fn ensure_page_preview(
     deps: DerivedArtifactDeps<'_>,
@@ -100,7 +100,7 @@ fn ensure_page_preview_within(
         return Ok(output_path.to_path_buf());
     }
     render_pdf_page_preview(
-        deps.python_bin,
+        deps.worker_command,
         source_pdf,
         output_path,
         page_index,
@@ -111,58 +111,40 @@ fn ensure_page_preview_within(
     Ok(output_path.to_path_buf())
 }
 
-/// 页预览、封面渲染一页的时限。正常几百毫秒到几秒；超过它多半是 fitz 被某个 PDF 卡死了。
+/// 页预览、封面渲染一页的时限。正常几百毫秒到几秒；超过它多半是被某个 PDF 卡死了。
 ///
 /// 必须有：文件出口共用 `DownloadGeneration` 的 2 个名额，请求断开也不会取消已经在跑的渲染。
 /// 以前没有时限，卡死两次就占满名额，之后所有文件请求（连 translated.pdf 的下载）都排队，
 /// 只能重启。对照 PDF 120 秒、Word 600 秒是整本书的活，这里只渲染一页，远小于它们。
 const RENDER_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// 渲染脚本发现页码超出 PDF 页数时的退出码，和别的失败区分开：客户端写错页码是 404，不是 500。
+/// `page-image` 子命令发现页码超出 PDF 页数时的退出码，和别的失败区分开：客户端写错页码是 404，不是 500。
 const PAGE_OUT_OF_RANGE_EXIT: i32 = 3;
 
 /// 封面、缩略图：源 PDF 首页。和页预览一样走 `build_with_command`：带时限、超时杀进程组、
 /// 先写临时文件再换名（以前直接写目标文件，渲染中途被杀会留下半截 JPG，之后一直命中）。
 fn render_book_image(
-    python_bin: &str,
+    worker_command: &str,
     source_pdf: &Path,
     output_path: &Path,
     width_px: u32,
     timeout: Duration,
 ) -> Result<(), AppError> {
-    // 输出是 Rust 给的临时文件（扩展名 `.tmp`），格式要写明，不能让 fitz 按扩展名猜。
-    let script = r#"
-import sys
-from pathlib import Path
-import fitz
-
-source = Path(sys.argv[1])
-output = Path(sys.argv[2])
-width_px = int(sys.argv[3])
-
-with fitz.open(source) as doc:
-    if doc.page_count < 1:
-        raise RuntimeError("source pdf has no pages")
-    page = doc[0]
-    scale = width_px / max(float(page.rect.width), 1.0)
-    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-    pix.save(output, output="jpg")
-"#;
     // 记下生成前的原文戳，下一次按它判断新不新鲜（原文换了版本就重新渲染）。
     build_with_command(output_path, "book-image", timeout, &[source_pdf], |temporary| {
-        let mut command = Command::new(python_bin);
-        command
-            .arg("-c")
-            .arg(script)
-            .arg(source_pdf)
-            .arg(temporary)
-            .arg(width_px.to_string());
-        command
+        page_image(worker_command, source_pdf, temporary, [0, width_px, 0, 95])
     })
 }
 
+/// `page-image` 子命令：后面依次是第几页（从 0 数）、宽、dpi（0 就按宽）、JPEG 质量。
+fn page_image(worker_command: &str, source_pdf: &Path, output: &Path, numbers: [u32; 4]) -> Command {
+    let mut command = Command::new(worker_command);
+    command.arg("page-image").arg(source_pdf).arg(output).args(numbers.map(|number| number.to_string()));
+    command
+}
+
 fn render_pdf_page_preview(
-    python_bin: &str,
+    worker_command: &str,
     source_pdf: &Path,
     output_path: &Path,
     page_index: u32,
@@ -170,48 +152,12 @@ fn render_pdf_page_preview(
     dpi: u32,
     timeout: Duration,
 ) -> Result<(), AppError> {
-    // 输出是 Rust 给的临时文件，Rust 负责换名（重新渲染旧缓存时，别的请求不会读到写了
-    // 一半的图）；格式要写明，不能让 fitz 按扩展名 `.tmp` 猜。
-    let script = r#"
-import sys
-from pathlib import Path
-import fitz
-
-source = Path(sys.argv[1])
-output = Path(sys.argv[2])
-page_index = int(sys.argv[3])
-width_px = int(sys.argv[4])
-dpi = int(sys.argv[5])
-
-with fitz.open(source) as doc:
-    if page_index < 0 or page_index >= doc.page_count:
-        print(f"page out of range: {page_index + 1}/{doc.page_count}", file=sys.stderr)
-        sys.exit(3)
-    page = doc[page_index]
-    if dpi > 0:
-        scale = dpi / 72.0
-    else:
-        scale = width_px / max(float(page.rect.width), 1.0)
-    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-    pix.save(output, output="jpg", jpg_quality=82)
-"#;
     build_with_command_and_exit_check(
         output_path,
         "page-preview",
         timeout,
         &[source_pdf],
-        |temporary| {
-            let mut command = Command::new(python_bin);
-            command
-                .arg("-c")
-                .arg(script)
-                .arg(source_pdf)
-                .arg(temporary)
-                .arg(page_index.to_string())
-                .arg(width_px.to_string())
-                .arg(dpi.to_string());
-            command
-        },
+        |temporary| page_image(worker_command, source_pdf, temporary, [page_index, width_px, dpi, 82]),
         |status| {
             (status.code() == Some(PAGE_OUT_OF_RANGE_EXIT)).then(|| {
                 AppError::not_found(format!("no such file: pages/{}.jpg", page_index + 1))
@@ -227,7 +173,7 @@ mod tests {
 
     use super::*;
 
-    /// 写一个假 python 脚本，先带 `--warm` 跑一次再交出去。macOS 上刚写出来的脚本第一次执行可能要等
+    /// 写一个假 worker 脚本，先带 `--warm` 跑一次再交出去。macOS 上刚写出来的脚本第一次执行可能要等
     /// 很久（看着像系统对新可执行文件的检查）：并发跑测试时 5 秒内脚本第一行都没跑到，先跑过一次就不再等。
     /// 不预热的话卡死渲染那条会在第一行之前就撞上时限、一个孙进程都没记下（2026-10-22、10-23 合并前
     /// 检查两次红在这里，计时放宽到 5 秒照样红；预热后 12 份测试程序同时跑也不红）。
@@ -251,11 +197,11 @@ mod tests {
         path
     }
 
-    /// 假 python：`python -c <脚本> <源> <输出> …`，按 `$exit` 退出，退出 0 时往输出里写 `new`。
-    fn fake_python(dir: &Path, exit_code: i32) -> PathBuf {
+    /// 假 worker：`<程序> page-image <源> <输出> …`，按 `$exit` 退出，退出 0 时往输出里写 `new`。
+    fn fake_worker(dir: &Path, exit_code: i32) -> PathBuf {
         fake_script(
-            dir.join(format!("fake-python-{exit_code}.sh")),
-            &format!("if [ {exit_code} -eq 0 ]; then printf new > \"$4\"; fi\nexit {exit_code}\n"),
+            dir.join(format!("fake-worker-{exit_code}.sh")),
+            &format!("if [ {exit_code} -eq 0 ]; then printf new > \"$3\"; fi\nexit {exit_code}\n"),
         )
     }
 
@@ -290,8 +236,8 @@ mod tests {
         let now = SystemTime::now();
         set_mtime(&case.source, now);
         set_mtime(&case.cached, now - Duration::from_secs(60));
-        let python = fake_python(&case.dir, 0);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = fake_worker(&case.dir, 0);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let path = ensure_page_preview(deps, &case.cached, &case.source, 0, 1200, 0).unwrap();
         assert_eq!(std::fs::read(path).unwrap(), b"new", "译文重渲染以后不能再发旧页图");
     }
@@ -302,8 +248,8 @@ mod tests {
         let now = SystemTime::now();
         set_mtime(&case.source, now - Duration::from_secs(60));
         set_mtime(&case.cached, now);
-        let python = fake_python(&case.dir, 1);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = fake_worker(&case.dir, 1);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let path = ensure_page_preview(deps, &case.cached, &case.source, 0, 1200, 0).unwrap();
         assert_eq!(std::fs::read(path).unwrap(), b"old");
     }
@@ -312,38 +258,38 @@ mod tests {
     fn page_beyond_the_pdf_is_not_found_not_an_internal_error() {
         let case = case("range");
         std::fs::remove_file(&case.cached).unwrap();
-        let python = fake_python(&case.dir, PAGE_OUT_OF_RANGE_EXIT);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = fake_worker(&case.dir, PAGE_OUT_OF_RANGE_EXIT);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let error = ensure_page_preview(deps, &case.cached, &case.source, 8, 1200, 0).unwrap_err();
         assert!(matches!(&error, AppError::NotFound(message) if message == "no such file: pages/9.jpg"), "{error:?}");
-        let python = fake_python(&case.dir, 1);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = fake_worker(&case.dir, 1);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let error = ensure_page_preview(deps, &case.cached, &case.source, 0, 1200, 0).unwrap_err();
         assert!(matches!(error, AppError::Internal(_)), "别的渲染失败仍然是内部错误");
     }
 
-    /// 卡死的假 python：起一个 `sleep` 当孙进程，自己等着它。pid 记在 `sleep-<sh 的 pid>.pid`。
-    fn hanging_python(dir: &Path) -> PathBuf {
+    /// 卡死的假 worker：起一个 `sleep` 当孙进程，自己等着它。pid 记在 `sleep-<sh 的 pid>.pid`。
+    fn hanging_worker(dir: &Path) -> PathBuf {
         fake_script(
-            dir.join("hanging-python.sh"),
+            dir.join("hanging-worker.sh"),
             &format!("sleep 20 &\necho $! > \"{}/sleep-$$.pid\"\nwait\n", dir.display()),
         )
     }
 
-    /// 记次数的假 python：第 n 次渲染往输出里写 `render-n`。`replace_source_first` 时第一次渲染
+    /// 记次数的假 worker：第 n 次渲染往输出里写 `render-n`。`replace_source_first` 时第一次渲染
     /// 中途把源 PDF 换掉（读完源以后、写出页图以前，原地重渲染写完了新的 translated.pdf）。
-    fn counting_python(dir: &Path, replace_source_first: bool) -> PathBuf {
-        let path = dir.join("counting-python.sh");
+    fn counting_worker(dir: &Path, replace_source_first: bool) -> PathBuf {
+        let path = dir.join("counting-worker.sh");
         let count = dir.join("count");
         let replace = if replace_source_first {
-            "if [ \"$n\" -eq 1 ]; then printf rerendered-pdf > \"$3.new\"; mv \"$3.new\" \"$3\"; fi\n"
+            "if [ \"$n\" -eq 1 ]; then printf rerendered-pdf > \"$2.new\"; mv \"$2.new\" \"$2\"; fi\n"
         } else {
             ""
         };
         fake_script(
             path,
             &format!(
-                "n=$(cat \"{count}\" 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > \"{count}\"\n{replace}printf \"render-$n\" > \"$4\"\n",
+                "n=$(cat \"{count}\" 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > \"{count}\"\n{replace}printf \"render-$n\" > \"$3\"\n",
                 count = count.display(),
             ),
         )
@@ -376,8 +322,8 @@ mod tests {
     /// 起好 `sleep` 就被杀了，测不到孙进程。
     const SHORT_TIMEOUT: Duration = Duration::from_secs(2);
 
-    /// 文件出口共用 `DownloadGeneration` 的 2 个名额。以前页预览的渲染进程没有超时，一个让
-    /// fitz 卡死的 PDF 打两次预览，名额就永远被占着，之后所有文件请求（连 translated.pdf
+    /// 文件出口共用 `DownloadGeneration` 的 2 个名额。以前页预览的渲染进程没有超时，一个卡死渲染的
+    /// PDF 打两次预览，名额就永远被占着，之后所有文件请求（连 translated.pdf
     /// 的下载）都排队，只能重启。
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_hung_page_render_is_killed_and_frees_its_generation_slot() {
@@ -387,14 +333,14 @@ mod tests {
 
         let case = case("hung");
         std::fs::remove_file(&case.cached).unwrap();
-        let hung = hanging_python(&case.dir);
-        let ok = fake_python(&case.dir, 0);
+        let hung = hanging_worker(&case.dir);
+        let ok = fake_worker(&case.dir, 0);
         let generation = Arc::new(DownloadGeneration::default());
-        let render = |python: PathBuf, page: u32, timeout: Duration| {
+        let render = |worker: PathBuf, page: u32, timeout: Duration| {
             let dir = case.dir.clone();
             let source = case.source.clone();
             move || {
-                let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+                let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
                 let output = dir.join(format!("preview-p{page}.jpg"));
                 ensure_page_preview_within(deps, &output, &source, page, 1200, 0, timeout)
                     .map(|path| FileDownload::new(path, "image/jpeg", None))
@@ -433,7 +379,7 @@ mod tests {
     #[test]
     fn a_hung_cover_render_times_out_and_is_killed() {
         let case = case("hung-cover");
-        let hung = hanging_python(&case.dir);
+        let hung = hanging_worker(&case.dir);
         let cover = case.dir.join("cover.jpg");
         let started = std::time::Instant::now();
         let error = render_book_image(hung.to_str().unwrap(), &case.source, &cover, 360, SHORT_TIMEOUT)
@@ -454,8 +400,8 @@ mod tests {
         // 渲染读的是旧 PDF；换名出来的页图比新 PDF 还晚，以前按修改时间就一直被当成新鲜的。
         let case = case("raced");
         std::fs::remove_file(&case.cached).unwrap();
-        let python = counting_python(&case.dir, true);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = counting_worker(&case.dir, true);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let first = ensure_page_preview(deps, &case.cached, &case.source, 0, 1200, 0).unwrap();
         assert_eq!(std::fs::read(&first).unwrap(), b"render-1", "这一次按请求时的 PDF 出图");
         let second = ensure_page_preview(deps, &case.cached, &case.source, 0, 1200, 0).unwrap();
@@ -474,8 +420,8 @@ mod tests {
         let now = SystemTime::now();
         set_mtime(&cover, now - Duration::from_secs(60));
         set_mtime(&case.source, now);
-        let python = fake_python(&case.dir, 0);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = fake_worker(&case.dir, 0);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let path = ensure_book_image_at_path(deps, &case.source, &cover, BookImageKind::Cover).unwrap();
         assert_eq!(std::fs::read(path).unwrap(), b"new", "原文比封面新，封面要重新渲染");
     }
@@ -484,8 +430,8 @@ mod tests {
     fn a_cover_follows_the_committed_source_version_and_is_reused_while_it_stays() {
         let case = case("cover-version");
         let cover = case.dir.join("thumbnail.jpg");
-        let python = counting_python(&case.dir, false);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = counting_worker(&case.dir, false);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         let kind = BookImageKind::Thumbnail;
         ensure_book_image_at_path(deps, &case.source, &cover, kind).unwrap();
         ensure_book_image_at_path(deps, &case.source, &cover, kind).unwrap();
@@ -508,8 +454,8 @@ mod tests {
         // 以前的 `>=` 判成新鲜。
         let case = case("same-tick");
         std::fs::remove_file(&case.cached).unwrap();
-        let python = counting_python(&case.dir, false);
-        let deps = DerivedArtifactDeps::new(python.to_str().unwrap());
+        let worker = counting_worker(&case.dir, false);
+        let deps = DerivedArtifactDeps::new(worker.to_str().unwrap());
         ensure_page_preview(deps, &case.cached, &case.source, 0, 1200, 0).unwrap();
         let cached_modified = std::fs::metadata(&case.cached).unwrap().modified().unwrap();
         std::fs::write(&case.source, b"%PDF-rerendered").unwrap();

@@ -7,6 +7,7 @@ use retainpdf_pdf::{Document, Picturing, Ref, Result};
 
 use crate::analysis::page_rect;
 use crate::rect::Rect;
+use crate::picturing;
 
 /// 0 到 1 的红绿蓝。
 pub type Color = [f64; 3];
@@ -58,7 +59,7 @@ pub fn sample_colors(document: &Document, page: Ref, samples: &[Sample]) -> Resu
         return Ok(vec![Colors { background: WHITE, text: BLACK }; samples.len()]);
     }
     let whole = page_rect(document, page);
-    let pixels = Pixels { image: document.picture(page, &Picturing::default())?, page: whole };
+    let pixels = Pixels { image: document.picture(page, &picturing())?, page: whole };
     let glyphs: Vec<(Rect, Pixel)> = document.glyph_colors(page)?.into_iter().map(|([x0, y0, x1, y1], color)| (Rect::new(x0, y0, x1, y1), color)).collect();
     let one = |sample: &Sample| -> Result<Colors> {
         if !wanted(sample) {
@@ -257,7 +258,7 @@ fn title_color(document: &Document, page: Ref, bbox: &Rect, background: Color) -
         return Ok(None);
     }
     let clip = [bbox.x0, bbox.y0, bbox.x1, bbox.y1];
-    let image = document.picture(page, &Picturing { scale: TITLE_SCALE, clip: Some(clip), ..Picturing::default() })?;
+    let image = document.picture(page, &Picturing { scale: TITLE_SCALE, clip: Some(clip), ..picturing() })?;
     let (width, height) = (image.width, image.height);
     let background = to_pixel(background);
     let pixels: Vec<Pixel> = image.data.chunks_exact(image.channels).map(|pixel| [pixel[0], pixel[1], pixel[2]]).collect();

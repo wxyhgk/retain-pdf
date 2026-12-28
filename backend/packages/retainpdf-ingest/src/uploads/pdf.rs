@@ -27,22 +27,12 @@ fn keep_page_tree_objects(id: ObjectId, object: &mut Object) -> Option<(ObjectId
     }
 }
 
-pub(super) fn repair_pdf_with_pymupdf(path: &Path, python_bin: &str) -> Result<(), UploadError> {
+/// 数不出页数的多半是交叉引用坏了：重新扫一遍对象、整份写出来换掉原来的。单独起一个进程（`retainpdf-worker` 的
+/// `repair-pdf`）：带时限，坏文件弄崩了也碰不到后端。
+pub(super) fn repair_pdf(path: &Path, worker_command: &str) -> Result<(), UploadError> {
     let repaired_path = path.with_extension("repairing.pdf");
-    let script = r#"
-import pathlib
-import sys
-
-import fitz
-
-source = pathlib.Path(sys.argv[1])
-target = pathlib.Path(sys.argv[2])
-doc = fitz.open(source)
-doc.save(target, garbage=4, deflate=True)
-doc.close()
-"#;
-    let mut command = Command::new(python_bin);
-    command.arg("-c").arg(script).arg(path).arg(&repaired_path);
+    let mut command = Command::new(worker_command);
+    command.arg("repair-pdf").arg(path).arg(&repaired_path);
     run_repair_command(&mut command, REPAIR_TIMEOUT)?;
     std::fs::rename(&repaired_path, path)
         .map_err(|_| UploadError::internal("Failed to install repaired PDF"))
@@ -52,7 +42,7 @@ pub(super) fn run_repair_command(
     command: &mut Command,
     timeout: Duration,
 ) -> Result<(), UploadError> {
-    // Neither buffer unbounded output nor expose Python stderr/paths to clients.
+    // Neither buffer unbounded output nor expose the stderr/paths to clients.
     let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())

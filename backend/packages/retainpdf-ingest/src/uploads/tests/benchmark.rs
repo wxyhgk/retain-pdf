@@ -20,7 +20,7 @@ async fn benchmark_upload_capacity() {
             let service = make_service(
                 db,
                 uploads.clone(),
-                "unused-python",
+                "unused-worker",
                 UploadProcessingConfig {
                     parse_workers: workers,
                     repair_workers: 1,
