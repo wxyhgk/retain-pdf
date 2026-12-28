@@ -1,4 +1,4 @@
-//! 和 Python 对照用（`tools/compare.py` 调它）：标准输入每行一个用例文件，模型的回答照用例里录好的给，结果写到用例旁边的 `.out`。
+//! 照用例里录好的回答翻一本书，`tests/runs.rs` 用它的函数。直接运行时标准输入每行一个用例文件，结果写到用例旁边的 `.out`。
 use retainpdf_json::{array, object, parse, to_string, Object, Style, Value};
 use retainpdf_py::{self as py, hash::sha256_hex, Py};
 use retainpdf_translation_agent::*;

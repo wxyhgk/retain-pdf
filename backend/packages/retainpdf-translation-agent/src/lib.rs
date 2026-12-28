@@ -1,5 +1,4 @@
-//! 翻译 agent 的核心，和 Python 包 `retainpdf_translation_agent` 行为一样：发的请求、收不收模型的回答、
-//! 落盘的断点和请求缓存逐字节相同，旧任务接着跑得下去。
+//! 翻译 agent 的核心，怎么翻见这个包的 README。落盘的断点和请求缓存是以前 Python 版的格式，旧任务接着跑得下去。
 //!
 //! 接线这样用：
 //!
@@ -12,7 +11,7 @@
 //! 调模型是一个闭包：收 Anthropic Messages 的请求体，交回回答的 JSON。直连 Anthropic 用 [`http::Messages`]，
 //! 走 OpenAI 协议的由接线换算。
 //!
-//! 有意和 Python 不一样的：正则走到步数上限当没配上（Python 会一直转）。
+//! 正则走到步数上限当没配上。
 #![forbid(unsafe_code)]
 
 mod agent;

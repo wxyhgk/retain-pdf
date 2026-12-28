@@ -9,7 +9,6 @@ members = [
     "retainpdf-math",
     "retainpdf-pipeline",
     "retainpdf-translation",
-    "retainpdf-translation-agent",
     "retainpdf-translation-classic",
 ]
 
@@ -412,7 +411,6 @@ dependencies = [
     { name = "retainpdf-math" },
     { name = "retainpdf-pipeline", extra = ["scan-ocr"] },
     { name = "retainpdf-translation" },
-    { name = "retainpdf-translation-agent" },
     { name = "retainpdf-translation-classic" },
 ]
 
@@ -422,7 +420,6 @@ test = [
     { name = "retainpdf-math", extra = ["test"] },
     { name = "retainpdf-pipeline", extra = ["test"] },
     { name = "retainpdf-translation", extra = ["test"] },
-    { name = "retainpdf-translation-agent", extra = ["test"] },
     { name = "retainpdf-translation-classic", extra = ["test"] },
 ]
 
@@ -436,8 +433,6 @@ requires-dist = [
     { name = "retainpdf-pipeline", extras = ["test"], marker = "extra == 'test'", editable = "pipeline" },
     { name = "retainpdf-translation", editable = "translation" },
     { name = "retainpdf-translation", extras = ["test"], marker = "extra == 'test'", editable = "translation" },
-    { name = "retainpdf-translation-agent", editable = "translation-agent" },
-    { name = "retainpdf-translation-agent", extras = ["test"], marker = "extra == 'test'", editable = "translation-agent" },
     { name = "retainpdf-translation-classic", editable = "translation-classic" },
     { name = "retainpdf-translation-classic", extras = ["test"], marker = "extra == 'test'", editable = "translation-classic" },
 ]
@@ -532,28 +527,6 @@ requires-dist = [
     { name = "urllib3", specifier = "==2.5.0" },
 ]
 provides-extras = ["test"]
-
-[[package]]
-name = "retainpdf-translation-agent"
-version = "4.2.6"
-source = { editable = "translation-agent" }
-
-[package.optional-dependencies]
-engine = [
-    { name = "requests" },
-    { name = "retainpdf-translation" },
-]
-test = [
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pytest", marker = "extra == 'test'", specifier = "==9.0.3" },
-    { name = "requests", marker = "extra == 'engine'", specifier = "==2.32.5" },
-    { name = "retainpdf-translation", marker = "extra == 'engine'", editable = "translation" },
-]
-provides-extras = ["engine", "test"]
 
 [[package]]
 name = "retainpdf-translation-classic"

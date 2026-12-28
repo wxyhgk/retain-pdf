@@ -9,7 +9,6 @@ mod book;
 mod http;
 mod memory;
 mod pieces;
-mod prompts;
 mod review;
 
 fn block(id: &str, class: &str, text: &str) -> BlockInput {
