@@ -1,13 +1,11 @@
 //! 用假模型整本翻一遍。和 Python 版的对照在 `tools/compare.py`。
 use retainpdf_json::{array, object, parse, to_string, Object, Value};
-use retainpdf_model_client::{Client, Clock, ControlContext, ExecutorRoute, Result, Settings};
+use retainpdf_model_client::{Client, Clock, ExecutorRoute, Result, Settings};
 use retainpdf_net::{Body, Cancel, Failure, Http, Request as HttpRequest, Response};
 use retainpdf_stage_base::events::Events;
-use retainpdf_translation_classic::{Classic, Refine};
-use retainpdf_translation_core::Pages;
-use retainpdf_translation_workflow::engine::{Endpoint, Glossary, Plan, Preparation, Request, Shared};
+use retainpdf_translation_classic::Classic;
+use retainpdf_translation_workflow::engine::{Endpoint, Glossary, Request, Shared};
 use retainpdf_translation_workflow::execute::{execute, Finished};
-use retainpdf_translation_workflow::pages::PagePaths;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -66,26 +64,6 @@ impl Clock for NoWait {
 
     fn random(&self) -> f64 {
         0.0
-    }
-}
-
-struct Nothing;
-
-impl Refine for Nothing {
-    fn prepare(&self, _: &Plan, _: &str) -> Result<Preparation> {
-        Ok(Preparation::default())
-    }
-
-    fn rebuild_garbled(&self, _: &Plan, _: &mut Pages, _: &PagePaths) -> Result<()> {
-        Ok(())
-    }
-
-    fn repair(&self, _: &Plan, _: &ControlContext, _: &mut Pages, _: &PagePaths) -> Result<()> {
-        Ok(())
-    }
-
-    fn recover(&self, _: &Plan, _: &ControlContext, _: &mut Pages, _: &PagePaths) -> Result<()> {
-        Ok(())
     }
 }
 
@@ -159,7 +137,7 @@ impl Job {
         let client = Client::new(model.clone(), Settings::default()).with_clock(Arc::new(NoWait)).with_executor(route);
         let (client, gate, events) = (Arc::new(client), Arc::default(), Events::none());
         let shared = Shared { client: &client, events: &events, sink: &|_: &Value| Ok(()), gate: &gate };
-        let finished = execute(self.request(batch_size), &Classic { refine: &Nothing }, shared, None);
+        let finished = execute(self.request(batch_size), &Classic, shared, None);
         let asked = model.asked.lock().unwrap().clone();
         (finished, asked)
     }
@@ -191,16 +169,12 @@ fn waits_out_the_limit_and_asks_nothing_the_second_time() {
 }
 
 #[test]
-fn keeps_what_was_done_when_a_block_never_comes_out() {
+fn keeps_the_original_when_a_block_never_comes_out() {
     let job = Job::new("hopeless", &[APPLE, PEAR]);
-    let (finished, _) = job.translate(1, None, |question, _| (200, if question.contains("pear") { "{\"translated_text\": \"梨".into() } else { chinese(question) }));
-    let error = finished.err().unwrap().to_string();
-    assert!(error.contains("unresolved_translation_count=1"), "{error}");
+    let (finished, asked) = job.translate(1, None, |question, _| (200, if question.contains("pear") { "{\"translated_text\": \"梨".into() } else { chinese(question) }));
+    assert_eq!(statuses(&finished.unwrap()), ["translated", "failed"]);
     assert!(job.saved().contains("苹果树"));
-    // 接着翻只问没翻成的
-    let (finished, asked) = job.translate(1, None, |question, _| (200, chinese(question)));
-    assert_eq!(statuses(&finished.unwrap()), ["translated"; 2]);
-    assert!(!asked.is_empty() && asked.iter().all(|question| question.contains("pear")));
+    assert_eq!(asked.iter().filter(|question| question.contains("apple")).count(), 1, "只重问没翻成的");
 }
 
 #[test]

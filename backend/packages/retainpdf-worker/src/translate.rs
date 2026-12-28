@@ -1,4 +1,4 @@
-//! 翻译。普通翻译引擎还只有 Python 版，整个交给它。
+//! 翻译。还做不了的整个交给 Python 版。
 use crate::failed;
 use retainpdf_http::{on_terminate, ModelHttp};
 use retainpdf_stage_base::failure::{report_failure, Worker};
@@ -61,7 +61,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_classic_engine_goes_to_python_whole() {
+    fn what_it_cannot_do_goes_to_python_whole() {
         let command = command(Path::new("/venv/python"), Path::new("/job/translate.spec.json"));
         assert_eq!(command.get_program(), "/venv/python");
         let args: Vec<_> = command.get_args().collect();

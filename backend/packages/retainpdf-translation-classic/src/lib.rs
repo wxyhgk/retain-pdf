@@ -1,7 +1,7 @@
 //! 普通翻译引擎：把待翻的块分批问模型，翻坏的换几种问法抢救，整本翻，或者跟着 OCR 边识别边翻。
 //!
-//! 对外只有 [`Classic`]，交给 `retainpdf_translation_workflow::execute::execute` 用。译前准备、翻完以后的修补不在这个包里，
-//! 从 [`Refine`] 传进来。
+//! 对外只有 [`Classic`]，交给 `retainpdf_translation_workflow::execute::execute` 用。译前准备、翻完以后的修补在
+//! `retainpdf-translation-refine` 里，这里只管什么时候叫它。
 //!
 //! 一批块怎么走：`book` 分批、写回、报进度 → `batch` 查缓存、并着问、拆单块 → `single`（公式换成占位符的）或
 //! `direct`（公式由模型自己写的）→ `ask` 发请求、读回答。
@@ -34,6 +34,7 @@ use retainpdf_stage_base::{log, paths::translation_unit_cache_dir};
 use retainpdf_translation_core::ocr::load_ocr_json;
 use retainpdf_translation_core::payload::load_translations;
 use retainpdf_translation_core::Pages;
+use retainpdf_translation_refine::{preparation, repair};
 use retainpdf_translation_services::continuation::{is_joinable, Decisions};
 use retainpdf_translation_workflow::checkpoint::{Changes, Phase};
 use retainpdf_translation_workflow::engine::{Engine, Plan, Preparation, Run, Translated, LEGACY};
@@ -41,24 +42,10 @@ use retainpdf_translation_workflow::pages::{load_pages, page_summaries, save_all
 use std::collections::HashSet;
 use std::time::Instant;
 
-/// 翻译前后的几步，归审校那个包。改了哪些页自己落盘；断点由这边更新。
-pub trait Refine: Sync {
-    /// 译前准备：全书术语、风格指南。
-    fn prepare(&self, plan: &Plan, mode: &str) -> Result<Preparation>;
-    /// 重译原文是乱码的段落。
-    fn rebuild_garbled(&self, plan: &Plan, book: &mut Pages, paths: &PagePaths) -> Result<()>;
-    /// 修查出问题的译文。
-    fn repair(&self, plan: &Plan, cx: &ControlContext, book: &mut Pages, paths: &PagePaths) -> Result<()>;
-    /// 补翻还没译成的。
-    fn recover(&self, plan: &Plan, cx: &ControlContext, book: &mut Pages, paths: &PagePaths) -> Result<()>;
-}
-
 /// 普通翻译引擎。
-pub struct Classic<'a> {
-    pub refine: &'a dyn Refine,
-}
+pub struct Classic;
 
-impl Engine for Classic<'_> {
+impl Engine for Classic {
     fn name(&self) -> &'static str {
         LEGACY
     }
@@ -72,7 +59,7 @@ impl Engine for Classic<'_> {
     }
 
     fn prepare(&self, plan: &Plan, mode: &str) -> Result<Preparation> {
-        self.refine.prepare(plan, mode)
+        preparation::prepare(plan, mode)
     }
 
     fn translate(&self, run: &mut Run) -> Result<Translated> {
@@ -94,31 +81,29 @@ impl Engine for Classic<'_> {
                 (paths, book)
             }
         };
-        self.finish(run, &mut book, &paths)
+        finish(run, &mut book, &paths)
     }
 }
 
-impl Classic<'_> {
-    /// 翻完以后修补，每步提交一次断点。
-    fn finish(&self, run: &mut Run, book: &mut Pages, paths: &PagePaths) -> Result<Translated> {
-        let (plan, cx, end) = (run.plan, run.context, &run.plan.request.translator);
-        // Key 被拒了的话，修和补也都会被拒
-        check_credential(&plan.diagnostics, &end.base_url, &end.api_key, &end.model)?;
-        let mut commit = |phase, book: &mut Pages| run.checkpoint.update(phase, book, paths, Changes::Detected);
-        commit(Phase::Repairing, book)?;
-        self.refine.rebuild_garbled(plan, book, paths)?;
-        commit(Phase::Repairing, book)?;
-        self.refine.repair(plan, cx, book, paths)?;
-        commit(Phase::Repairing, book)?;
-        self.refine.recover(plan, cx, book, paths)?;
-        commit(Phase::Validating, book)?;
-        let mut pages = Pages::new();
-        for page in book.keys() {
-            pages.insert(*page, load_translations(&paths[page], true)?);
-        }
-        let summaries = page_summaries(&pages, paths)?;
-        Ok(Translated { pages, summaries })
+/// 翻完以后修补，每步提交一次断点。
+fn finish(run: &mut Run, book: &mut Pages, paths: &PagePaths) -> Result<Translated> {
+    let (plan, cx, end) = (run.plan, run.context, &run.plan.request.translator);
+    // Key 被拒了的话，修和补也都会被拒
+    check_credential(&plan.diagnostics, &end.base_url, &end.api_key, &end.model)?;
+    let mut commit = |phase, book: &mut Pages| run.checkpoint.update(phase, book, paths, Changes::Detected);
+    commit(Phase::Repairing, book)?;
+    repair::rebuild_garbled(plan, book, paths)?;
+    commit(Phase::Repairing, book)?;
+    repair::repair_flawed(plan, book, paths, cx)?;
+    commit(Phase::Repairing, book)?;
+    repair::recover_untranslated(plan, book, paths, cx)?;
+    commit(Phase::Validating, book)?;
+    let mut pages = Pages::new();
+    for page in book.keys() {
+        pages.insert(*page, load_translations(&paths[page], true)?);
     }
+    let summaries = page_summaries(&pages, paths)?;
+    Ok(Translated { pages, summaries })
 }
 
 /// 跟着 OCR 翻：每公布一批页翻一轮。

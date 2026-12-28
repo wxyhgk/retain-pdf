@@ -211,10 +211,7 @@ def run_python(config, result):
     from retainpdf_base.events import PipelineEventWriter, pipeline_event_writer_scope
     from retainpdf_translation.services.terms import normalize_glossary_entries
     from retainpdf_translation.workflow.execution import TranslationExecutionRequest, execute_translation_request
-    from retainpdf_translation_classic.workflow import book_flow
 
-    for name in ("run_garbled_reconstruction_stage", "run_agent_repair_stage", "run_final_untranslated_recovery_stage"):
-        setattr(book_flow, name, lambda **_: None)
     entries = normalize_glossary_entries(it["glossary"])
     request = TranslationExecutionRequest(
         source_json_path=Path(it["document"] or "."), output_dir=Path(it["output_dir"]), api_key="test-key", batch_size=it["batch_size"],

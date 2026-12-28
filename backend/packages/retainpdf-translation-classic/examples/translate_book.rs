@@ -1,22 +1,20 @@
 //! 照参数文件翻一本书，`tools/compare.py` 拿它和 Python 版对。请求只该往本机的假服务发。
 use retainpdf_json::{object, to_string, Object, Style, Value};
-use retainpdf_model_client::{Client, Clock, ControlContext, ExecutorRoute, Result, Settings};
+use retainpdf_model_client::{Client, Clock, ExecutorRoute, Result, Settings};
 use retainpdf_net::{Cancel, Failure, Http, Request as HttpRequest, Response};
-use retainpdf_providers::AskHttp;
+use retainpdf_http::ModelHttp;
 use retainpdf_py::{read_json, str_or_empty};
 use retainpdf_stage_base::events::{EventWriter, Events};
-use retainpdf_translation_classic::{Classic, Refine};
+use retainpdf_translation_classic::Classic;
 use retainpdf_translation_core::terms::glossary_from_values;
-use retainpdf_translation_core::Pages;
-use retainpdf_translation_workflow::engine::{Endpoint, Glossary, Plan, Preparation, Request, Shared};
+use retainpdf_translation_workflow::engine::{Endpoint, Glossary, Request, Shared};
 use retainpdf_translation_workflow::execute::{execute, Finished};
-use retainpdf_translation_workflow::pages::PagePaths;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// 最多等一秒。
-struct Impatient(AskHttp);
+struct Impatient(ModelHttp);
 
 impl Http for Impatient {
     fn send(&self, request: &HttpRequest, cancel: &Cancel) -> std::result::Result<Response, Failure> {
@@ -40,27 +38,6 @@ impl Clock for Hurried {
 
     fn random(&self) -> f64 {
         0.37
-    }
-}
-
-/// 别的包的几步，两边都不做。
-struct Nothing;
-
-impl Refine for Nothing {
-    fn prepare(&self, _: &Plan, _: &str) -> Result<Preparation> {
-        Ok(Preparation::default())
-    }
-
-    fn rebuild_garbled(&self, _: &Plan, _: &mut Pages, _: &PagePaths) -> Result<()> {
-        Ok(())
-    }
-
-    fn repair(&self, _: &Plan, _: &ControlContext, _: &mut Pages, _: &PagePaths) -> Result<()> {
-        Ok(())
-    }
-
-    fn recover(&self, _: &Plan, _: &ControlContext, _: &mut Pages, _: &PagePaths) -> Result<()> {
-        Ok(())
     }
 }
 
@@ -93,14 +70,14 @@ fn run(it: &Value) -> Result<Object> {
         invocation: Object::new(),
     };
     let events = Events::from(EventWriter::new("job", &PathBuf::from(text("logs_dir")), "", |_: &Value| Ok(()))?);
-    let client = Client::new(Arc::new(Impatient(AskHttp::default())), Settings::from_env())
+    let client = Client::new(Arc::new(Impatient(ModelHttp::default())), Settings::from_env())
         .with_clock(Arc::new(Hurried(Instant::now())))
         .with_events(events.clone())
         .with_executor(ExecutorRoute::from_env()?);
     let (client, gate) = (Arc::new(client), Arc::default());
     let shared = Shared { client: &client, events: &events, sink: &|_: &Value| Ok(()), gate: &gate };
     let Finished { diagnostics, total_items, translated_items, review, glossary, .. } =
-        execute(request, &Classic { refine: &Nothing }, shared, None)?;
+        execute(request, &Classic, shared, None)?;
     let result = object! {
         "diagnostics" => diagnostics.build_summary(), "total" => total_items, "translated" => translated_items,
         "review" => review, "glossary" => glossary,

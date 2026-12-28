@@ -1143,22 +1143,13 @@ fn domain_prewarm_command_writes_a_spec_with_the_translation_model_and_no_key() 
     )
     .expect("build domain prewarm command");
 
-    assert_eq!(
-        cmd.get(2).map(String::as_str),
-        Some("retainpdf_pipeline.translate.entrypoints.domain_prewarm")
-    );
+    assert_eq!(cmd[..2], ["retainpdf-worker", "prewarm-domain"]);
     assert!(arg_value(&cmd, "--spec")
         .expect("spec flag")
         .ends_with("domain-prewarm.spec.json"));
     let spec = read_spec_from_command(&cmd);
     assert_eq!(spec["schema_version"], "domain_prewarm.stage.v1");
     assert_eq!(spec["inputs"]["source_pdf"], "/tmp/upload.pdf");
-    let mut agent = request.clone();
-    agent.translation.engine = "agent".into();
-    let prewarm = WorkerStageCommand::DomainPrewarm { source_pdf_path: Path::new("/tmp/upload.pdf") };
-    let cmd = build_worker_stage_command(&config.worker_command_runtime(), &agent, &job_paths, prewarm)
-        .expect("build domain prewarm command");
-    assert_eq!(cmd[..2], ["retainpdf-worker", "prewarm-domain"], "和翻译用同一个版本");
     // 共享缓存按（模型, 预览文本）取：模型参数必须和翻译阶段的 spec 同源，否则预热的结果翻译阶段命中不了
     let translate = read_spec_from_command(
         &build_worker_stage_command(

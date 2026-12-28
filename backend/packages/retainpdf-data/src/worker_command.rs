@@ -1,5 +1,3 @@
-#[path = "worker_command/command_builder.rs"]
-mod command_builder;
 #[path = "worker_command/entrypoints.rs"]
 mod entrypoints;
 #[path = "worker_command/legacy_ocr.rs"]
