@@ -2,8 +2,8 @@
 //!
 //! Rust 只管「谁能写、什么时候能写」(鉴权在路由层,任务在跑的 409 在 facade);
 //! 校验、改页文件、推进 checkpoint、追加 `translated/revisions.v1.jsonl` 全部交给
-//! `retainpdf-pipeline translation-revise`——校验必须和翻译时是同一套 Python 代码,
-//! 这里不重写一遍。
+//! 后端程序的 `translation-revise` 子命令(`retainpdf-translate`),校验和翻译时是同一套。
+//! 单独一个进程:卡住了能停掉,写到一半的由它自己退回。
 
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
@@ -25,18 +25,18 @@ use crate::translations::item::load_translation_debug_item_view;
 use crate::{stored_path, StoredFile};
 
 pub(crate) const TRANSLATION_REVISIONS_FILE_NAME: &str = "revisions.v1.jsonl";
-/// 与 Python 侧 MAX_REVISION_TEXT_CHARS 一致;这里先挡一道,免得大请求白起一个进程。
+/// 与 `retainpdf-translation-workflow` 的 MAX_TEXT_CHARS 一致;这里先挡一道,免得大请求白起一个进程。
 const MAX_REVISION_TEXT_CHARS: usize = 20_000;
 const MAX_REVISION_REASON_CHARS: usize = 2_000;
 /// 写回只读写本任务的几十个页文件,正常是亚秒级;超时说明进程卡住了。
 const REVISION_TIMEOUT: Duration = Duration::from_secs(120);
-/// 超时后先发 SIGTERM,让 Python 的处理函数把这一次写回原样回滚;宽限期过了才 SIGKILL。
-/// SIGKILL 之后留下的半截状态由 Python 侧的意图记录在下一次进来时恢复。
+/// 超时后先发 SIGTERM,让它把这一次写回原样回滚;宽限期过了才 SIGKILL。
+/// SIGKILL 之后留下的半截状态由意图记录在下一次进来时恢复。
 const REVISION_TERM_GRACE_SECS: u64 = 5;
 /// 重翻一条要调一次模型,比写回慢得多;超时说明进程或上游卡住了,进程随请求一起被杀。
 pub(super) const REPLAY_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Python 子命令的成功结果(committed / unchanged)。
+/// 子命令的成功结果(committed / unchanged)。
 pub(crate) struct RevisionOutcome {
     pub(crate) changed: bool,
     pub(crate) generation: u64,
@@ -124,7 +124,7 @@ pub(crate) async fn revise_translation_item(
         "scope": request.scope.as_str(),
     });
     let process = ReviseProcess {
-        program: deps.pipeline_command.to_string(),
+        program: deps.worker_command.to_string(),
         project_root: deps.project_root.to_path_buf(),
         job_root: job_root.clone(),
         item_id: item_id.to_string(),
@@ -134,7 +134,7 @@ pub(crate) async fn revise_translation_item(
     let secrets = sensitive_values(&job.request_payload);
     if !output.status.success() {
         let stderr = redact_text(String::from_utf8_lossy(&output.stderr).trim(), &secrets);
-        // 只留尾部:Python 的 traceback 最有用的是最后几行。
+        // 只留尾部:出错的原因在最后几行。
         let skip = stderr.chars().count().saturating_sub(600);
         let excerpt: String = stderr.chars().skip(skip).collect();
         return Err(AppError::internal(format!(
@@ -190,12 +190,11 @@ async fn run_revise_process(
         .arg("--item-id")
         .arg(&process.item_id)
         .current_dir(&process.project_root)
-        .env("PYTHONUNBUFFERED", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         // 不靠 drop 杀进程:任务被取消(运行时关闭)时让它自己写完,
-        // 写不完的半截状态由 Python 侧的意图记录恢复。
+        // 写不完的半截状态由意图记录恢复。
         .kill_on_drop(false);
     // 自成进程组,超时才能连子孙一起 SIGTERM/SIGKILL。
     retainpdf_proc::configure_child_process(&mut command);

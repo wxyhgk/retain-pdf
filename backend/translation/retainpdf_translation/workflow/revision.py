@@ -595,7 +595,7 @@ def preview_translation_revision(
 ) -> RevisionPreview:
     """不落盘地预演一次修订：与 ``revise_translation_item`` 同一段代码、同一套校验。
 
-    精修（refine）用它在写回前跑「该块 QA 不新增违规」这类额外检查；校验不过同样抛
+    精修用它在写回前跑「该块 QA 不新增违规」这类额外检查（精修现在是 Rust 版）；校验不过同样抛
     ``RevisionOutcome``。``payloads`` 不会被修改。
     """
 

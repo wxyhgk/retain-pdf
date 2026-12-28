@@ -51,8 +51,6 @@
   逐页 payload 的读取、页面策略和续句复核、页码范围。
 - `translation_workflow.py`
   只剩每页译文的文件名约定（`page_translation_path`）。
-- `refine.py`、`editorial.py`
-  渲染前在已提交译文之上的精修（挑错 → 定点修改）和多轮编辑部修订。
 - `revision.py`
   单块译文修订写回：校验 → 原子改写页 payload → 推进 checkpoint → 追加修订记录。
 - `recovery.py`

@@ -64,7 +64,7 @@
 - `retainpdf-pipeline translate-from-ocr --spec <job_root>/specs/book.spec.json`
   provider/normalize 后继续翻译和渲染的入口之一（顶层垫片已删除，只有包内入口和 console 子命令）。
 - `retainpdf-pipeline diagnose-failure ...`
-  失败诊断入口（Rust 在任务失败后也会调）。
+  失败诊断入口；后端 2026-12-28 起用自己的同名子命令，不调这个。
 - `backend/pipeline/devtools/tests/document_schema/regression_check.py`
   长期回归工具，不是主流程入口。
 
@@ -127,7 +127,7 @@ AI 服务一起删了，产品里只留 Studio 的 AI。
 - `retainpdf_pipeline/render`
   翻译 JSON 到 PDF（含 `render_stage.py`、`translation_loader.py`、`render_inputs.py` 阶段门面）。
 - `retainpdf_pipeline/runtime/pipeline`
-  `render_only_pipeline.py`：Python 渲染进程的入口（渲染前 refine、渲染后刷新质检）；生产上主路线是 Rust（`retainpdf-render`），
+  `render_only_pipeline.py`：Python 渲染进程的入口（渲染后刷新质检）；生产上主路线是 Rust（`retainpdf-render`），
   它不会的才转到这里；
   `book_pipeline.py`：本地 `book` 串联。生产编排在 Rust 侧。
 - `retainpdf_pipeline/entrypoints`

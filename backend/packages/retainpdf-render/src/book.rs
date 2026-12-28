@@ -23,7 +23,11 @@ use crate::rect::Rect;
 use crate::toc;
 
 /// 引擎（Node）一个字符串最多约 5 亿字，留点余量。
-const MAX_DRAWINGS: usize = 400_000_000;
+const MAX_INPUT: usize = 400_000_000;
+/// 引擎读识别结果里每一块的这几样，别的不给它：六千多页的书整份有 570 MB，它读不了。
+const BLOCK_KEYS: [&str; 7] = ["block_id", "type", "sub_type", "bbox", "text", "lines", "metadata"];
+/// `metadata` 里它只看这个。
+const COLUMN: &str = "provider_column_index_guess";
 
 pub struct Book<'a> {
     pub source: &'a Document,
@@ -31,9 +35,8 @@ pub struct Book<'a> {
     pub base: &'a Document,
     /// 要输出的页，按页号排好；没有译文的页原样留着，不然对照阅读会左右错开。
     pub pages: &'a [Page],
-    /// 归一化的识别结果和它在哪。
+    /// 归一化的识别结果。
     pub ocr: &'a Value,
-    pub ocr_path: &'a Path,
     pub font: &'a str,
     /// 写进报告的渲染模式；`overlay` 保留原件所有的页，别的只输出 `pages` 里的。
     pub mode: &'a str,
@@ -62,6 +65,25 @@ fn write(path: &Path, value: &Value) -> Result<usize, Failure> {
     let text = to_string(value, &Style { separators: Style::COMPACT, ..Style::utf8(None) });
     std::fs::write(path, &text).map_err(|error| broken(format!("{}: {error}", path.display())))?;
     Ok(text.len())
+}
+
+/// 识别结果里要排的那几页。
+fn for_engine(ocr: &Value, printed: &[usize]) -> Value {
+    let is_printed = |page: &&Value| page["page_index"].as_i64().and_then(|index| usize::try_from(index).ok()).is_some_and(|index| printed.binary_search(&index).is_ok());
+    object! { "pages" => ocr["pages"].as_array().unwrap_or_default().iter().filter(is_printed).cloned().collect::<Value>() }
+}
+
+/// 去掉这一页里引擎不看的。
+fn drop_unread(page: &mut Value) {
+    if let Some(page) = page.as_object_mut() {
+        page.retain(|key, _| key != "metadata");
+    }
+    for block in page.get_mut("blocks").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        block.retain(|key, _| BLOCK_KEYS.contains(&key));
+        if let Some(metadata) = block.get_mut("metadata").and_then(Value::as_object_mut) {
+            metadata.retain(|key, _| key == COLUMN);
+        }
+    }
 }
 
 fn since(started: Instant) -> f64 {
@@ -195,31 +217,22 @@ impl Book<'_> {
             let pages: Value = wanted.iter().map(|(index, _)| *index).filter(|index| drawings.get(&index.to_string()).is_some_and(|page| retainpdf_py::truthy(&page[key]))).map(|index| Value::from(index as i64)).collect();
             diagnostics.insert(name, pages);
         }
-        let size = write(&self.work_dir.join("drawings.json"), &drawings.into())?;
-        if size > MAX_DRAWINGS {
-            return Err(Failure::new("drawings_too_large", format!("障碍物数据 {} MB，超过引擎能读的上限（{} MB）", size / 1_000_000, MAX_DRAWINGS / 1_000_000)));
-        }
+        self.write_part("drawings.json", "障碍物数据", &drawings.into())?;
         write(&self.work_dir.join("visual-profile.json"), profile)?;
 
         let mut entries = toc::Entries::default();
         for page in self.pages {
             page.items.iter().for_each(|item| entries.add(page.index as i64, item));
         }
-        let mut ocr_path = std::path::absolute(self.ocr_path).map_err(broken)?;
-        let mut moved = 0;
-        if !entries.is_empty() {
-            let mut adjusted = self.ocr.clone();
-            moved = toc::keep_last_lines(&mut adjusted, &entries);
-            if moved > 0 {
-                ocr_path = self.work_dir.join("document.toc-layout.json");
-                write(&ocr_path, &adjusted)?;
-            }
-        }
+        let mut document = for_engine(self.ocr, printed);
+        let moved = if entries.is_empty() { 0 } else { toc::keep_last_lines(&mut document, &entries) };
+        document.get_mut("pages").and_then(Value::as_array_mut).into_iter().flatten().for_each(drop_unread);
+        self.write_part("document.json", "识别结果", &document)?;
         diagnostics.insert("rpr_fit_toc_last_line_entries", moved as i64);
         let input = object! {
             "schema" => "rpr_fit_input_v1",
             "font" => object! { "family" => self.font },
-            "document_path" => ocr_path.display().to_string(),
+            "document_path" => "document.json",
             "translations_path" => "translations.json",
             "visual_profile_path" => "visual-profile.json",
             "drawings_path" => "drawings.json",
@@ -228,6 +241,14 @@ impl Book<'_> {
         let path = self.work_dir.join("rpr-fit-input.json");
         write(&path, &input)?;
         Ok(path)
+    }
+
+    /// 太大的在这里报错，说清是哪一份；让引擎去读只会得到一句「字符串太长」。
+    fn write_part(&self, name: &str, what: &str, value: &Value) -> Result<(), Failure> {
+        match write(&self.work_dir.join(name), value)? {
+            size if size > MAX_INPUT => Err(Failure::new("engine_input_too_large", format!("{what} {} MB，超过引擎能读的上限（{} MB），请分页段排版", size / 1_000_000, MAX_INPUT / 1_000_000))),
+            _ => Ok(()),
+        }
     }
 
     /// 把引擎排的译文层叠到底稿上。
@@ -280,5 +301,31 @@ fn keep_source(translations: &mut [Object], failed: &BTreeMap<String, Reasons>) 
         if is_failed(item) {
             item.insert("translated_text", "");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_engine_gets_only_the_pages_and_fields_it_reads() {
+        let page = |index: i64| {
+            object! {
+                "page_index" => index, "width" => 600, "height" => 800, "metadata" => object! { "raw" => "很大" },
+                "blocks" => Value::from(vec![object! {
+                    "block_id" => "p001-b001", "type" => "text", "bbox" => Value::from(vec![Value::from(1); 4]), "text" => "a", "lines" => Value::from(Vec::<Value>::new()),
+                    "metadata" => object! { COLUMN => "left", "raw" => "很大" }, "provenance" => "很大", "segments" => "很大"
+                }])
+            }
+        };
+        let ocr = object! { "derived" => "很大", "pages" => Value::from(vec![page(0), page(1), page(2)]) };
+        let mut given = for_engine(&ocr, &[0, 2]);
+        given.get_mut("pages").and_then(Value::as_array_mut).into_iter().flatten().for_each(drop_unread);
+        let text = to_string(&given, &Style::utf8(None));
+        assert!(!text.contains("很大"), "{text}");
+        assert_eq!(given["pages"].as_array().unwrap().len(), 2);
+        let block = &given["pages"][1]["blocks"][0];
+        assert_eq!((block["text"].as_str(), block["metadata"][COLUMN].as_str()), (Some("a"), Some("left")));
     }
 }

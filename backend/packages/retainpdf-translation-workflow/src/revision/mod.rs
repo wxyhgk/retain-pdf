@@ -90,7 +90,9 @@ fn conflict(reason: &'static str, message: impl Into<String>) -> Failure {
 }
 
 /// 改一次，返回结果；和已有的一样时是 `unchanged`，什么都不写。
-pub fn revise_translation_item(job_root: &Path, request: &Request) -> Outcome<Value> {
+///
+/// 写盘的每一步都问一下 `is_stopped`（收到了停止信号），是就全部退回、报错。
+pub fn revise_translation_item(job_root: &Path, request: &Request, is_stopped: &dyn Fn() -> bool) -> Outcome<Value> {
     let request = checked(request)?;
     let job_root = resolve(job_root);
     let store = Store::acquire(&job_root.join("translated")).map_err(|error| match error.kind {
@@ -174,7 +176,7 @@ pub fn revise_translation_item(job_root: &Path, request: &Request) -> Outcome<Va
         record_translation_diagnostics(item, "manual_revision", &updates.into_iter().collect())?;
     }
     let (validation, pages) = (prepared.validation, prepared.pages);
-    let (generation, record) = publication.commit(&store, pages, records)?;
+    let (generation, record) = publication.commit(&store, pages, records, is_stopped)?;
     Ok(object! {
         "outcome" => "committed",
         "changed" => true,

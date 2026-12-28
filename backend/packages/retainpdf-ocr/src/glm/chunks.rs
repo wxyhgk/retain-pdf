@@ -3,8 +3,9 @@
 use super::api::{self, is_server_error, MODEL};
 use super::result::{shift_placeholders, sum_usage};
 use super::{progress, side};
+use crate::digital::Digital;
 use crate::encode::file_sha256;
-use crate::pages::{chunk_ranges, subset};
+use crate::pages::{chunk_ranges, subset, Pace};
 use crate::{runtime, Error, Job, Result};
 use retainpdf_image::jpeg;
 use retainpdf_json::{array, object, Object, Value};
@@ -29,6 +30,7 @@ const EMPTY_CHUNKS_TO_STOP: usize = 2;
 pub struct Chunks<'a> {
     job: &'a Job<'a>,
     pdf: &'a SourcePdf,
+    digital: &'a Digital,
     raw_dir: PathBuf,
     shared_dir: PathBuf,
     ranges: Vec<Range<usize>>,
@@ -67,11 +69,13 @@ pub fn rounded(value: f64) -> Result<Value> {
 
 impl<'a> Chunks<'a> {
     pub fn new(
-        job: &'a Job, source: &Path, pdf: &'a SourcePdf, chunk_pages: usize, workers: usize, cache: &Path,
+        job: &'a Job, source: &Path, pdf: &'a SourcePdf, digital: &'a Digital, chunk_pages: usize, workers: usize, cache: &Path,
     ) -> Result<Self> {
         let raw_dir = job.dirs.ocr.join("glm_ocr_raw");
         let hash = file_sha256(source)?;
-        let shared_dir = cache.join(&hash).join(format!("{MODEL}-p{chunk_pages}"));
+        let sent_whole = cache.join(&hash).join(format!("{MODEL}-p{chunk_pages}"));
+        // 有几页是本机读的，另存一处；以前整片识别过的照样能用
+        let shared_dir = if digital.count() > 0 { cache.join(&hash).join(format!("{MODEL}-p{chunk_pages}-text1")) } else { sent_whole.clone() };
         let manifest_path = raw_dir.join("chunks.json");
         let manifest = object! { "source_sha256" => hash, "chunk_pages" => chunk_pages };
         let old = read_json(&manifest_path).unwrap_or_default();
@@ -83,7 +87,7 @@ impl<'a> Chunks<'a> {
             let own = file(&raw_dir, index, pages);
             if let Some(payload) = Some(&own).filter(|_| is_same).and_then(|own| read(own, pages.len())) {
                 cached.insert(index, payload);
-            } else if let Some(payload) = read(&file(&shared_dir, index, pages), pages.len()) {
+            } else if let Some(payload) = [&sent_whole, &shared_dir].into_iter().find_map(|dir| read(&file(dir, index, pages), pages.len())) {
                 shared += 1;
                 save_json(&own, &payload, Layout::Indent(2))?;
                 cached.insert(index, payload);
@@ -94,7 +98,7 @@ impl<'a> Chunks<'a> {
         job.log.say(&format!(
             "glm-ocr: pages={pages} chunks={count} cached={had} shared={shared} todo={todo} workers={workers}"
         ));
-        Ok(Self { job, pdf, raw_dir, shared_dir, ranges, cached, workers, last_failure: Mutex::default() })
+        Ok(Self { job, pdf, digital, raw_dir, shared_dir, ranges, cached, workers, last_failure: Mutex::default() })
     }
 
     /// 前面连着做完的片变多了，就把新的几片交给 `publish`。
@@ -107,14 +111,14 @@ impl<'a> Chunks<'a> {
             progress(self.job, &message, Some((done, total)), object! { "progress_unit" => "page" })
         };
         let todo: Vec<_> = (0..self.ranges.len()).filter(|index| !results.contains_key(index)).collect();
-        let mut published = 0;
+        let (mut published, mut fresh, mut pace) = (0, Vec::new(), Pace::default());
         let mut publish_ready = |results: &mut BTreeMap<usize, Value>| {
-            let mut fresh = Vec::new();
             while let Some(payload) = results.remove(&published) {
                 fresh.push(payload);
                 published += 1;
             }
-            if fresh.is_empty() { Ok(()) } else { publish(fresh) }
+            let ready = self.ranges.get(..published).map_or(0, |ranges| ranges.iter().map(Range::len).sum());
+            if fresh.is_empty() || !pace.is_due(ready, total) { Ok(()) } else { publish(std::mem::take(&mut fresh)) }
         };
         report(done)?;
         publish_ready(&mut results)?;
@@ -193,7 +197,9 @@ impl<'a> Chunks<'a> {
         let usage = if payload["usage"].as_object().is_some() { &payload["usage"] } else { &Value::Null };
         let request_label = &format!("ocr glm-ocr pages {start}-{end}");
         let call = Call { model: MODEL, base_url: &api::url(), protocol: "glm_ocr", request_label };
-        Ledger::from_env().record(usage, &call)?;
+        if !pages.clone().all(|page| self.digital.has(page)) {
+            Ledger::from_env().record(usage, &call)?;
+        }
         if !is_complete(&payload, pages.len()) {
             return Err(runtime(format!("GLM-OCR 第 {start}-{end} 页的结果页数不对（应为 {} 页）", pages.len())));
         }
@@ -207,9 +213,45 @@ impl<'a> Chunks<'a> {
         Ok(payload)
     }
 
+    /// 认这几页：本机读得了的直接填，其余连着的一段发一次。
     fn parse(&self, pages: Range<usize>) -> Result<Value> {
-        let count = pages.len();
-        api::parse(self.job, &subset(self.pdf.document(), &pages.collect::<Vec<_>>())?, count)
+        let send = |pages: Range<usize>| {
+            let count = pages.len();
+            api::parse(self.job, &subset(self.pdf.document(), &pages.collect::<Vec<_>>())?, count)
+        };
+        if !pages.clone().any(|page| self.digital.has(page)) {
+            return send(pages);
+        }
+        let (mut layouts, mut metas, mut markdown) = (Vec::new(), Vec::new(), Vec::new());
+        let mut usage = Object::new();
+        let mut at = pages.start;
+        while at < pages.end {
+            if let Some((layout, meta, text)) = self.digital.page(at) {
+                layouts.push(layout);
+                metas.push(meta);
+                markdown.push(text);
+                at += 1;
+                continue;
+            }
+            let end = (at..pages.end).find(|page| self.digital.has(*page)).unwrap_or(pages.end);
+            let part = send(at..end)?;
+            if !is_complete(&part, end - at) {
+                return Err(runtime(format!("GLM-OCR 第 {}-{end} 页的结果页数不对（应为 {} 页）", at + 1, end - at)));
+            }
+            sum_usage(&mut usage, &part["usage"]);
+            layouts.extend_from_slice(part["layout_details"].as_array().unwrap_or_default());
+            metas.extend_from_slice(part["data_info"]["pages"].as_array().unwrap_or_default());
+            markdown.push(shift_placeholders(&str_or_empty(&part["md_results"]), at - pages.start, Ok)?);
+            at = end;
+        }
+        markdown.retain(|text| !strip(text).is_empty());
+        Ok(object! {
+            "model" => MODEL,
+            "data_info" => object! { "num_pages" => metas.len(), "pages" => metas },
+            "layout_details" => layouts,
+            "md_results" => markdown.join("\n\n"),
+            "usage" => usage,
+        })
     }
 
     /// 整片一直 5xx：多半是其中一页。逐页再试；单页还不行就左右两半各认一次再拼回去；两半也不行这页留空，别的页照常。

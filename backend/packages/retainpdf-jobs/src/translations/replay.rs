@@ -122,6 +122,7 @@ mod tests {
         let deps = ReplayDeps::new(
             Path::new("/app"),
             "retainpdf-pipeline",
+            "rust_api",
             Path::new("/data"),
             Path::new("/data/jobs"),
         );

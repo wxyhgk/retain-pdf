@@ -23,7 +23,7 @@ pub const TRANSLATION_MEMORY_MODES: &[&str] = &["matched", "broad", "off"];
 pub const TRANSLATION_PREPARATION_MODES: &[&str] = &["off", "artifacts_only", "terms", "terms+style", "editorial"];
 /// 精修（挑错 + 定点修改）开关。在渲染阶段、真正渲染之前运行：
 /// `review_only` 只挑错出报告，`review_and_fix` 再对 critical/major 做定点修改，
-/// `editorial` 是编辑部模式（主编分流、局部改或整块重写、多轮、台账，见 workflow/editorial.py）。
+/// `editorial` 是编辑部模式（主编分流、局部改或整块重写、多轮、台账，见 retainpdf-translation-refine 的 `editorial`）。
 /// 默认 `off`：渲染阶段的行为与没有这个字段时完全一致。
 pub const TRANSLATION_REFINE_MODES: &[&str] = &["off", "review_only", "review_and_fix", "editorial"];
 /// 模型接口协议。权威来源是 Python 的 `model_wire.PROTOCOLS`。
@@ -44,7 +44,7 @@ pub const TRANSLATION_TABLE_MODES: &[&str] = &["keep", "translate"];
 /// `agent`（默认）：目录 agent 和普通翻译同步跑，整本目录一次翻完、译名对到正文标题，作为定译交给引擎；
 /// `translate`：目录条目和别的块一样交给普通翻译。
 pub const TRANSLATION_TOC_MODES: &[&str] = &["translate", "agent"];
-/// 精修的成本上限默认值（0 = 不限）。Python 侧读 render.spec.json 的 `params.refine`。
+/// 精修的成本上限默认值（0 = 不限）。渲染 worker 读 render.spec.json 的 `params.refine`。
 ///
 /// 默认审全书、不设上限：选了「精翻」就该整本精修，只审开头几百块等于没说清楚就打了折。
 /// 调用方要控制花费时自己给上限；碰到上限时报告里写明停在哪一页，可以从那一页接着精修。

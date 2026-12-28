@@ -1,6 +1,6 @@
 # 翻译编辑部：多 agent 编排（设计草案）
 
-状态：设计已定（2026-10-09），未开工。替换「精翻」档现在的直线流水线；「普通」「统一术语」两档不变。
+状态：第一、二期已完成，第三期未做。替换「精翻」档现在的直线流水线；「普通」「统一术语」两档不变。
 
 ## 为什么要改
 
@@ -109,14 +109,16 @@
 
 ## 和现有代码的关系
 
+精修和编辑部的主循环 2026-12-28 换成了 Rust（`backend/packages/retainpdf-translation-refine`，下面的 `src/…` 都在它里面），由渲染 worker 在渲染前调。
+
 | 现有 | 在编辑部里 |
 |---|---|
 | 术语预扫 `services/preparation/term_prescan.py`、风格指南 `style_guide.py` | 术语专员的工具；预扫之后新增审定一步 |
 | 翻译执行 `workflow/execution*.py`、批次调度 | 译者的工具（按节调用） |
 | 确定性检查 `services/quality/qa/` | 质检 |
-| 挑错 `services/refine/review.py` | 审校的核心 |
-| 定点修改 `services/refine/fix.py` / `edits.py`、规则修正 | 修订的工具 |
-| 修订写回 `workflow/revision.py` | 所有改译文的唯一入口 |
+| 挑错 `src/refine/review.rs` | 审校的核心 |
+| 定点修改 `src/refine/fix.rs` / `edits.rs`、规则修正 | 修订的工具 |
+| 修订写回 `workflow/revision.py`（Rust 版 `retainpdf-translation-workflow` 的 `revision`） | 所有改译文的唯一入口 |
 | `services/agents/`（术语匹配、程序审校、翻译中修复） | 并入各角色的工具 |
 | 排版报告 `fit_report.v1.json` | 排版 agent 的输入 |
 | 终端 agent（fx）、书籍详情 | 读台账展示进度，处理「待人看」 |
@@ -147,7 +149,7 @@
 
 - 档位：`preparation=editorial`（术语专员审定）+ `refine=editorial`（编辑部主循环），原有档位不变。参数说明见 `docs/api/04-翻译/01-翻译参数.md`。
 - 术语专员：`retainpdf_translation/services/preparation/term_review.py`。预扫之后按批审定，类别决定用法（专业术语锁定、文献保留原文、人名机构不强制、通用词剔除），括注只给标了 annotate 的专业术语；质检同口径。翻译中向术语专员提问（`term.query`）留到第二期。
-- 主循环：`retainpdf_translation/workflow/editorial.py`，纯逻辑在 `retainpdf_translation/services/editorial/`（台账、主编规则框、整块重写）。译者就是现有的全书翻译；审校复用精修的挑错；修订的局部改复用精修的定点修改，整块重写是新的；质检复用确定性 QA。
+- 主循环：`src/editorial/mod.rs`，台账、主编的规则框、术语裁决和巡检在同目录的 `ledger.rs`、`chief.rs`、`terms.rs`。译者就是现有的全书翻译；审校复用精修的挑错；修订的局部改复用精修的定点修改，整块重写是新的；质检复用确定性 QA。
 - 第一期的简化：
   - 争议由规则裁决（一律按术语库），改术语库的申请留到第二期；
   - 各批按顺序跑，没有多节并行；

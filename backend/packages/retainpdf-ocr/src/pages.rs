@@ -79,3 +79,21 @@ pub(crate) fn source_pdf(job: &Job) -> Result<PathBuf> {
     atomic_write_bytes(&target, &subset(pdf.document(), &selected)?, false)?;
     Ok(target)
 }
+
+/// 隔多久公布一次：每次都要把整份文档重写一遍，翻译也要从头再看一遍，页一多就全花在这上面。
+/// 新做完的不到已公布的四分之一就先攒着，总的活只是几倍，不是平方。
+#[derive(Default)]
+pub(crate) struct Pace {
+    published: usize,
+}
+
+impl Pace {
+    pub fn is_due(&mut self, ready: usize, total: usize) -> bool {
+        let fresh = ready.saturating_sub(self.published);
+        let is_due = ready >= total || fresh >= (self.published / 4).max(1);
+        if is_due {
+            self.published = ready;
+        }
+        is_due
+    }
+}

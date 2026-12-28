@@ -2,8 +2,7 @@
 //! 文本和新 page_hash;失败、取消的任务同样如此;登记失败时写回不回滚,之后重发
 //! 同一请求或打开实时译文时自愈。
 //!
-//! 写回走真实的 `retainpdf-pipeline translation-revise`(同一棵源码树,见
-//! revisions.rs 的 wrapper)。
+//! 写回走真实的 `translation-revise` 子命令。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,7 +13,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use crate::api_tests::jobs_common::read_json;
+use crate::api_tests::jobs_common::{read_json, test_state};
 use crate::app::{build_app, build_jobs_facade_from_state};
 use crate::db::documents::sha256_hex;
 use crate::db::PipelineUnitCommit;
@@ -22,7 +21,7 @@ use crate::models::JobStatusKind;
 
 use super::revisions::{
     assert_keys_match, checkpoint, contract, patch_item, render_loader_text, seed_committed_job,
-    state_with_pipeline, ITEM_ID, ORIGINAL_TEXT, REVISED_TEXT,
+    ITEM_ID, ORIGINAL_TEXT, REVISED_TEXT,
 };
 
 const SECOND_ITEM_ID: &str = "p001-b002";
@@ -169,7 +168,7 @@ fn current_page_hash(translated: &Path) -> String {
 
 #[tokio::test]
 async fn revision_is_published_to_the_live_page_snapshot_and_commit_events() {
-    let state = state_with_pipeline("revision-publish-live");
+    let state = test_state("revision-publish-live");
     let job_id = "job-revision-publish-live";
     let translated = seed_live_job(&state, job_id, JobStatusKind::Succeeded);
     let before = live_page(&state, job_id).await;
@@ -234,7 +233,7 @@ async fn failed_and_canceled_jobs_show_the_revision_in_live_translation() {
         ("failed", JobStatusKind::Failed),
         ("canceled", JobStatusKind::Canceled),
     ] {
-        let state = state_with_pipeline(&format!("revision-publish-{name}"));
+        let state = test_state(&format!("revision-publish-{name}"));
         let job_id = format!("job-revision-publish-{name}");
         let translated = seed_live_job(&state, &job_id, status.clone());
 
@@ -257,7 +256,7 @@ async fn failed_and_canceled_jobs_show_the_revision_in_live_translation() {
 
 #[tokio::test]
 async fn consecutive_revisions_publish_each_page_version_in_order() {
-    let state = state_with_pipeline("revision-publish-consecutive");
+    let state = test_state("revision-publish-consecutive");
     let job_id = "job-revision-publish-consecutive";
     let translated = seed_live_job(&state, job_id, JobStatusKind::Succeeded);
     let events_before = commit_events(&state, job_id).len();
@@ -319,7 +318,7 @@ async fn consecutive_revisions_publish_each_page_version_in_order() {
 
 #[tokio::test]
 async fn concurrent_revisions_leave_the_live_view_on_the_final_file_state() {
-    let state = state_with_pipeline("revision-publish-concurrent");
+    let state = test_state("revision-publish-concurrent");
     let job_id = "job-revision-publish-concurrent";
     let translated = seed_live_job(&state, job_id, JobStatusKind::Succeeded);
 
@@ -363,7 +362,7 @@ async fn concurrent_revisions_leave_the_live_view_on_the_final_file_state() {
 
 #[tokio::test]
 async fn failed_registration_keeps_the_write_and_heals_on_resend() {
-    let state = state_with_pipeline("revision-publish-heal-resend");
+    let state = test_state("revision-publish-heal-resend");
     let job_id = "job-revision-publish-heal-resend";
     let translated = seed_live_job(&state, job_id, JobStatusKind::Succeeded);
     let original_hash = current_page_hash(&translated);
@@ -423,7 +422,7 @@ async fn failed_registration_keeps_the_write_and_heals_on_resend() {
 
 #[tokio::test]
 async fn failed_registration_heals_when_live_translation_is_opened() {
-    let state = state_with_pipeline("revision-publish-heal-read");
+    let state = test_state("revision-publish-heal-read");
     let job_id = "job-revision-publish-heal-read";
     let translated = seed_live_job(&state, job_id, JobStatusKind::Failed);
     db_connection(&state)
@@ -463,7 +462,7 @@ async fn failed_registration_heals_when_live_translation_is_opened() {
 
 #[tokio::test]
 async fn revision_then_rerender_keeps_the_published_text_and_blocks_further_writes() {
-    let state = state_with_pipeline("revision-publish-rerender");
+    let state = test_state("revision-publish-rerender");
     let job_id = "job-revision-publish-rerender";
     let translated = seed_live_job(&state, job_id, JobStatusKind::Succeeded);
 

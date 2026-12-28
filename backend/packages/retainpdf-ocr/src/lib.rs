@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+pub mod digital;
 mod encode;
 pub mod failures;
 pub mod glm;

@@ -114,8 +114,9 @@ impl TestDirs {
     }
 }
 
-/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（精修这些真 worker 也是这么交的）；
-/// 手机版、画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（排版的退路真 worker 也是这么交的）；
+/// 手机版、画页面图、修 PDF、改译文是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+/// 改译文的结果在标准输出，测试程序自己打的那几行滤掉。
 pub(crate) fn worker_script(root: &Path) -> String {
     let path = root.join("retainpdf-worker");
     let script = format!(
@@ -123,7 +124,8 @@ pub(crate) fn worker_script(root: &Path) -> String {
          what=\"$1\"; grep -q '\"job_pages\"' \"$3\" 2>/dev/null && what=phone\n\
          case \"$what\" in\n\
          translate-only|render-only) exec \"$5\" -m \"retainpdf_pipeline.${{1%-only}}\" --spec \"$3\" ;;\n\
-         phone|page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
+         phone|page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{0}' --exact test_support::config::worker_entry ;;\n\
+         translation-revise) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" '{0}' --exact test_support::config::worker_entry | sed -n 's/^[^{{]*{{/{{/p'; exit ;;\n\
          esac\nexit 127\n",
         std::env::current_exe().expect("test program").display()
     );

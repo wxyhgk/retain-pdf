@@ -31,7 +31,7 @@ fn job(name: &str) -> PathBuf {
 
 fn revise(root: &Path, text: &str) -> Result<Value, Failure> {
     let request = Request { item_id: "b1", translated_text: text, source: "user", scope: "item", ..Default::default() };
-    revise_translation_item(root, &request)
+    revise_translation_item(root, &request, &|| false)
 }
 
 fn text_on_disk(root: &Path) -> String {
@@ -54,6 +54,26 @@ fn a_revision_is_written_once_and_a_bad_one_is_not_written() {
     let Err(Failure::Refused(refusal)) = revise(&root, "") else { panic!("空译文不该收") };
     assert_eq!((refusal.outcome, refusal.reason), ("rejected", "validation_failed"));
     assert_eq!(text_on_disk(&root), "新译文");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// 在写盘的每一步停一次，盘上都和没改过一样。
+#[test]
+fn a_stopped_revision_is_undone() {
+    let root = job("stop");
+    let dir = root.join("translated");
+    let names = ["translation-checkpoint.v1.json", "page-001.json"];
+    let before = names.map(|name| fs::read(dir.join(name)).unwrap());
+    let request = Request { item_id: "b1", translated_text: "新译文", source: "user", scope: "item", ..Default::default() };
+    for step in 0..4 {
+        let asked = std::cell::Cell::new(0);
+        let is_stopped = || asked.replace(asked.get() + 1) == step;
+        let Err(Failure::Failed(_)) = revise_translation_item(&root, &request, &is_stopped) else { panic!("第 {step} 步没停") };
+        assert_eq!(names.map(|name| fs::read(dir.join(name)).unwrap()), before);
+        assert_eq!(log(&root), Vec::<String>::new());
+        assert!(!dir.join(".translation-revision-intent.v1.json").exists() && !dir.join(".translation-checkpoints/generation-4").exists());
+    }
+    assert_eq!(revise(&root, "新译文").unwrap()["generation"].as_i64(), Some(4));
     fs::remove_dir_all(root).unwrap();
 }
 

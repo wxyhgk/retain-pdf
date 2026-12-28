@@ -1,17 +1,16 @@
-"""和 Python 版对着同一个本机假模型服务跑同样的场景，比：发出的请求（整个请求体）、标准输出、阶段事件、任务目录里的每个文件、返回值。
+"""译前准备、收尾修复和 Python 版对着同一个本机假模型服务跑同样的场景，比：发出的请求（整个请求体）、标准输出、阶段事件、任务目录里的每个文件、返回值。
 
     cargo build --release -p retainpdf-translation-refine --example compare_refine
     PYTHONPATH=<backend 下 base、math、pipeline、translation、translation-classic 的绝对路径> \
-        python tools/compare_refine.py <data/jobs 目录> <临时目录> [--count 300] [--seed 1] [--only prepare|refine|editorial|repair] [--workers 6]
+        python tools/compare_refine.py <data/jobs 目录> <临时目录> [--count 300] [--seed 1] [--only prepare|repair] [--workers 6]
 
 任务文件只读，拷到临时目录再跑；不一致的只打印场景号和差在哪一小段，两边的结果留在临时目录里。
-Python 版删掉以后这个脚本一起删。
+精修和编辑部的 Python 版 2026-12-28 删了，不再对照，行为由 `tests/` 管；剩下的 Python 版删掉以后这个脚本一起删。
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
-import copy
 import hashlib
 import io
 import json
@@ -44,12 +43,11 @@ CHINESE = ["谐振子", "波函数", "哈密顿量", "能级", "热力学极限"
 
 def answer(rng, messages):
     """按请求的样子编一个回答，好的、坏的都有。同一个请求第几次问，回答都是定好的。"""
-    system, text = messages[0]["content"], messages[-1]["content"]
+    text = messages[-1]["content"]
     try:
         user = json.loads(text)
     except ValueError:
         user = {}
-    items = user.get("items") or []
     pick = lambda values, count: rng.sample(values, min(count, len(values)))
     if "segments" in user:
         terms = []
@@ -71,52 +69,6 @@ def answer(rng, messages):
         kinds = ["technical", "technical", "person", "organization", "publication", "common", "?"]
         return {"terms": [{"source": term["source"], "category": rng.choice(kinds), "target": rng.choice([*CHINESE, term["target"], "", "bad"]),
                            "annotate": rng.random() < 0.4} for term in user["terms"] if rng.random() < 0.9]}
-    if "terms" in user:
-        return {"decisions": [{"term_source": term["term_source"], "decision": rng.choice(["keep_original", "translate", "translate", "leave", "?"]),
-                               "target": rng.choice([*CHINESE, ""]), "reason": "“常用”译名"} for term in user["terms"] if rng.random() < 0.9]}
-    if "requests" in user:
-        return {"decisions": [{"term_source": it["term_source"], "decision": rng.choice(["keep", "change", "change", "escalate", "?"]),
-                               "target": rng.choice([*CHINESE, it["current_target"], "bad"]), "reason": "理由"} for it in user["requests"] if rng.random() < 0.9]}
-    if "style_notes" in user:
-        findings = []
-        for item in items:
-            shown = item["translation"]
-            for _ in range(rng.choice([0, 0, 1, 1, 2])):
-                at = rng.randrange(max(1, len(shown)))
-                span = shown[at : at + rng.randint(1, 8)]
-                source = item["source"][: rng.randint(0, 60)]
-                locked = [term for term in item.get("locked_terms") or [] if term["target"] and term["target"] in shown]
-                category = rng.choice(["mistranslation", "omission", "omission", "addition", "untranslated", "number_unit", "terminology", "style"])
-                if locked and rng.random() < 0.7:
-                    category, span = "terminology", rng.choice(locked)["target"]
-                findings.append({"item_id": rng.choice([item["item_id"]] * 9 + ["nope"]), "category": category,
-                                 "severity": rng.choice(["critical", "major", "major", "minor", "?"]), "target_span": rng.choice([span] * 6 + ["不存在的片段", ""]),
-                                 "source_span": source, "explanation": "这里  “错”了" + "。" * rng.randint(0, 3), "suggestion": rng.choice(["", "改成 " + rng.choice(CHINESE)])})
-        return rng.choice([{"findings": findings}] * 6 + [findings, {}])
-    if items and "allowed_actions" in items[0]:
-        return {"decisions": [{"item_id": it["item_id"], "action": rng.choice([*it["allowed_actions"], "patch", "rewrite", "keep", "怪"]),
-                               "reason": rng.choice(["", "值得改"]), "note": rng.choice(["", "小心数字"])} for it in items if rng.random() < 0.93]}
-    if items and "max_chars" in items[0] and "issues" in items[0]:
-        fixes = []
-        for item in items:
-            shown, edits = item["translation"], []
-            for _ in range(rng.choice([0, 1, 1, 1, 2, 7])):
-                at = rng.randrange(max(1, len(shown)))
-                find = shown[at : at + rng.randint(1, 10)]
-                new = rng.choice([rng.choice(CHINESE), "", "的", "译文" * 60, "word", "<f1-abc/>", find, "补上的一小段"])
-                edits.append(rng.choice([{"op": "replace", "find": find, "replace": new}] * 3 + [
-                    {"op": "insert_after", "anchor": find, "text": new}, {"op": "delete", "find": find}, "x", {"op": "replace", "find": "找不到", "replace": "x"}]))
-            found = re.findall(r"[\u4e00-\u9fff]{3,6}", shown)
-            if found and rng.random() < 0.5:
-                edits = [{"op": "replace", "find": rng.choice(found), "replace": rng.choice(["改好的", rng.choice(CHINESE)])}]
-            row = {"item_id": item["item_id"], "edits": edits, "note": rng.choice(["", "改好 了"])}
-            if "rewrites" in system and rng.random() < 0.85:
-                row["translation"] = altered(rng, shown)
-            fixes.append(row)
-        return {"fixes": fixes, "rewrites": fixes}
-    if items and "note" in items[0]:
-        return {"rewrites": [{"item_id": it["item_id"], "translation": altered(rng, it["translation"]), "note": rng.choice(["", "重写"])}
-                             for it in items if rng.random() < 0.95]}
     if "formula_hints" in user:
         return {"translated_text": rng.choice(["", "修好的一段中文，讲 α-Al2O3 的性质。", "修好的 word 与 @@P9@@。", "我们需要翻译这段。译文：修好的中文。", FORMULA])}
     if "current_translation" in user:
@@ -129,11 +81,6 @@ def answer(rng, messages):
         return rng.choice([fixed, fixed, {"result": fixed}, {"repair": fixed}])
     marks = "".join(re.findall(r"<[a-z]\d+-\w+/>|@@P\d+@@|\[\[FORMULA_\d+\]\]", text))
     return rng.choice(["补上的译文。" + marks] * 6 + [" ", "This is English again, nothing translated.", "占位符 <f9-abc/>", marks])
-
-
-def altered(rng, text):
-    at = rng.randrange(max(1, len(text)))
-    return rng.choice([text[:at] + rng.choice(CHINESE) + text[at:], text[:at] + text[at + 3 :], text, "短", text + "补充说明。" * rng.randint(1, 30)])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -155,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
         if luck < server.trouble:
             kind = rng.choice(server.troubles)
             if kind == "garbage":
-                content = "对不起，我不能。{" if rng.random() < 0.5 else '{"terms": 1, "findings": 3, "decisions": "x"}'
+                content = "对不起，我不能。{" if rng.random() < 0.5 else '{"terms": 1}'
             elif kind == "fence":
                 content = f"```json\n{content}\n```"
             elif kind == "cut":
@@ -187,8 +134,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def python(case, port):
     """每趟在新的子进程里跑：进度、限流、被拒的 Key 都记在模块里，会带到下一趟。"""
-    import retainpdf_translation_classic.workflow.refine  # noqa: F401  先在这里导入好，子进程里就不用再导
-    import retainpdf_translation_classic.workflow.phases.repair  # noqa: F401
+    import retainpdf_translation_classic.workflow.phases.repair  # noqa: F401  先在这里导入好，子进程里就不用再导
     import retainpdf_translation_classic.workflow.preparation_step  # noqa: F401
 
     ours, theirs = multiprocessing.get_context("fork").Pipe()
@@ -252,10 +198,7 @@ def python_run(case, root):
     from retainpdf_translation.services.policy import build_translation_policy_config
     from retainpdf_translation_classic.workflow.phases import repair
     from retainpdf_translation_classic.workflow.preparation_step import run_translation_preparation
-    from retainpdf_translation_classic.workflow.refine import run_refine_for_render
 
-    if case["op"] == "refine":
-        return run_refine_for_render(root, root / "translated", case["config"])
     glossary = normalize_glossary_entries(case["glossary"])
     api = {name: case[name] for name in ("api_key", "model", "base_url", "workers")}
     diagnostics = TranslationRunDiagnostics(
@@ -298,10 +241,7 @@ def rust(case, port):
 # ── 比 ──────────────────────────────────────────────────────────────────────
 
 SCRUB = [
-    (re.compile(r"\d{8}T\d{12}Z"), "时间"),
     (re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|\+00:00)?"), "时间"),
-    (re.compile(r"rev-[0-9a-f]{32}"), "修订"),
-    (re.compile(r"ed-\d{8}T\d{6}Z-[0-9a-f]{6}"), "运行"),
     (re.compile(r"(in|after) \d+\.\d\ds"), r"\1 秒"),
     (re.compile(r'"(elapsed_ms|duration_ms|\w*latency\w*|\w*_ms|\w*elapsed\w*)": ?[\d.]+'), r'"\1":0'),
 ]
@@ -315,8 +255,7 @@ def scrub(text):
 
 def snapshot(root):
     """目录里的文件；写着时间、随机编号的文件的哈希换成内容的。"""
-    # 老任务里原来就有的时间也一起抹掉，两边一样抹，不影响比。
-    files = {re.sub(r"\d{8}T\d{12}Z", "时间", path.relative_to(root).as_posix()): path.read_bytes().decode("utf-8", "replace") for path in sorted(root.rglob("*"))
+    files = {path.relative_to(root).as_posix(): path.read_bytes().decode("utf-8", "replace") for path in sorted(root.rglob("*"))
              if path.is_file() and path.name != ".translation-checkpoint.lock"}
     # 并发时哪一批先做完不一定，做完的批按编号排好再比。
     prescan = "translated/term-prescan.checkpoint.v1.json"
@@ -326,7 +265,7 @@ def snapshot(root):
         files[prescan] = json.dumps(payload, ensure_ascii=False, indent=2)
     known = {}
     out = {}
-    for name in sorted(files, key=lambda name: ("checkpoint.v1" in name, "editorial" in name or "artifacts" in name, name)):
+    for name in sorted(files, key=lambda name: ("checkpoint.v1" in name, name)):
         shown = files[name]
         for digest, label in known.items():
             shown = shown.replace(digest, label)
@@ -423,7 +362,7 @@ def setup(number, op, seed, jobs, folder):
     with_document = [entry for entry in jobs if (entry[0] / "ocr/normalized/document.v1.json").is_file()]
     job, names = rng.choice(with_document if op == "prepare" else jobs)
     case = {
-        "op": "refine" if op == "editorial" else op, "seed": rng.randrange(10**9), "root": str(base / "job"), "env": {"FAKE_KEY": "k-main", "FAKE_REVIEW_KEY": "k-review"},
+        "op": op, "seed": rng.randrange(10**9), "root": str(base / "job"), "env": {},
         "trouble": rng.choice([0, 0, 0.1, 0.3]), "refusal": rng.choice([400, 400, 401, 403]),
         "api_key": "k-main", "model": rng.choice(["fake-1", "deepseek-chat"]), "base_url": rng.choice(["https://api.fake.test/v1", "https://api.deepseek.com/v1"]),
         "workers": rng.choice([1, 1, 3, 8]),
@@ -448,16 +387,11 @@ def setup(number, op, seed, jobs, folder):
     pages = {}
     for name in kept:
         items = json.loads((job / "translated" / name).read_text())
-        if op == "repair":
-            if rng.random() < 0.6:
-                items = untranslate(rng, items, rng.choice([0.05, 0.3]))
-            for item in items:
-                if rng.random() < 0.15:
-                    spoil(rng, item)
-        elif rng.random() < 0.3:
-            for item in items:
-                if item.get("translated_text") and rng.random() < 0.15:
-                    spoil(rng, item)
+        if rng.random() < 0.6:
+            items = untranslate(rng, items, rng.choice([0.05, 0.3]))
+        for item in items:
+            if rng.random() < 0.15:
+                spoil(rng, item)
         if rng.random() < 0.15:
             items = regroup(rng, items)
         if rng.random() < 0.1:
@@ -465,65 +399,13 @@ def setup(number, op, seed, jobs, folder):
         pages[name] = items
         dump(template / "translated" / name, items)
     texts = [str(item.get("source_text") or "") for items in pages.values() if isinstance(items, list) for item in items if isinstance(item, dict)]
-    if op == "repair":
-        case.update(pages={str(int(name[5:-5]) - 1): name for name in kept}, glossary=glossary_for(rng, texts))
-        profile = rng.choice(["", "quality", " Strict ", "fast"])
-        case["env"].update(RETAIN_TRANSLATION_REPAIR_PROFILE=profile, RETAIN_TRANSLATION_GARBLED_RECONSTRUCTION=rng.choice(["", "1", "yes", "0"]),
-                           RETAIN_TRANSLATION_AGENT_REPAIR=rng.choice(["", "", "", "off"]), RETAIN_TRANSLATION_AGENT_REPAIR_LIMIT=rng.choice(["", "", "30", "x", "-2"]),
-                           RETAIN_TRANSLATION_GARBLED_MAX_CANDIDATES=rng.choice(["", "", "2", "x"]), RETAIN_TRANSLATION_FINAL_RECOVERY_MAX_ITEMS=rng.choice(["", "", "2", "x"]))
-        if rng.random() < 0.4:
-            case["env"]["DEEPSEEK_API_KEY"] = "k-deepseek"
-        return template, case, rng
-    source = job / "translated"
-    for name in ("translation-checkpoint.v1.json", "translation-manifest.json", "revisions.v1.jsonl", "term-base.v1.json", "style-guide.v1.json"):
-        if (source / name).is_file() and rng.random() < 0.95:
-            shutil.copyfile(source / name, template / "translated" / name)
-    # 只拷了几页，清单、断点也只留这几页；偶尔不改，就是对不上的。
-    manifest, checkpoint = (template / "translated" / name for name in ("translation-manifest.json", "translation-checkpoint.v1.json"))
-    if manifest.is_file() and rng.random() < 0.95:
-        payload = json.loads(manifest.read_text())
-        payload["pages"] = [page for page in payload["pages"] if page["path"] in kept]
-        dump(manifest, payload)
-    if checkpoint.is_file() and rng.random() < 0.95:
-        payload = json.loads(checkpoint.read_text())
-        payload["pages"] = [page for page in payload["pages"] if page["path"] in kept]
-        for page in payload["pages"]:
-            page["page_hash"] = hashlib.sha256((template / "translated" / page["path"]).read_bytes()).hexdigest()
-        dump(checkpoint, payload)
-    if rng.random() < 0.6:
-        words = [word for word in re.findall(r"[A-Za-z]{4,}(?: [a-z]{4,})?", " ".join(texts)[:30000])] or ["word"]
-        # 译法从译文里取，审校说要改它时才算和术语库打架。
-        used = []
-        for items in pages.values():
-            for item in items if isinstance(items, list) else []:
-                word = re.findall(r"[A-Za-z]{5,}", str(item.get("source_text") or "")) if isinstance(item, dict) else []
-                shown = re.findall(r"[\u4e00-\u9fff]{2,4}", str(item.get("protected_translated_text") or "")) if word else []
-                if shown:
-                    used.append((rng.choice(word), rng.choice(shown)))
-        pair = lambda: rng.choice(used) if used and rng.random() < 0.7 else (rng.choice(words), rng.choice([*CHINESE, "word"]))
-        terms = [{**dict(zip(("source", "target"), pair())), "frequency": 3, "origin": rng.choice(["extracted", "extracted", "user_glossary"]),
-                  "level": "preferred", "treatment": rng.choice(["lock", "lock", "free", "drop"]), "category": "technical", "annotate": rng.random() < 0.3,
-                  "conflict_candidates": [{"target": rng.choice(CHINESE), "votes": 1}]} for _ in range(rng.randint(1, 25))]
-        dump(template / "translated/term-base.v1.json", {"schema": "term_base_v1", "schema_version": 1, "terms": terms})
-    for name in ("translation_qa.v1.json", "fit_report.v1.json"):
-        if (job / "artifacts" / name).is_file() and rng.random() < 0.7:
-            (template / "artifacts").mkdir(exist_ok=True)
-            shutil.copyfile(job / "artifacts" / name, template / "artifacts" / name)
-    if (job / "specs/translate.spec.json").is_file():
-        spec = json.loads((job / "specs/translate.spec.json").read_text())
-        spec.setdefault("params", {})["glossary_entries"] = glossary_for(rng, texts)
-        dump(template / "specs/translate.spec.json", spec)
-    config = {
-        "mode": "editorial" if op == "editorial" else rng.choice(["review_only"] * 3 + ["review_and_fix"] * 14 + ["off", "?"]),
-        "trigger": rng.choice(["manual", "manual", "auto"]), "model": case["model"], "base_url": case["base_url"],
-        "credential_ref": rng.choice(["env:FAKE_KEY"] * 50 + ["", "env:", "file:x"]), "api_protocol": "", "thinking": rng.choice(["", "off"]),
-        "max_items": rng.choice([0, 0, 0, 5, "x"]), "max_tokens": 0 if op == "editorial" else rng.choice([0, 0, 0, 9000]),
-    }
-    if rng.random() < 0.3:
-        config.update(reviewer_model="fake-review", reviewer_base_url=rng.choice(["", "https://review.fake.test/v1"]), reviewer_credential_ref=rng.choice(["", "env:FAKE_REVIEW_KEY"]))
-    if rng.random() < 0.2:
-        config.update(start_page=start + 1, end_page=start + 2)
-    case["config"] = config
+    case.update(pages={str(int(name[5:-5]) - 1): name for name in kept}, glossary=glossary_for(rng, texts))
+    profile = rng.choice(["", "quality", " Strict ", "fast"])
+    case["env"].update(RETAIN_TRANSLATION_REPAIR_PROFILE=profile, RETAIN_TRANSLATION_GARBLED_RECONSTRUCTION=rng.choice(["", "1", "yes", "0"]),
+                       RETAIN_TRANSLATION_AGENT_REPAIR=rng.choice(["", "", "", "off"]), RETAIN_TRANSLATION_AGENT_REPAIR_LIMIT=rng.choice(["", "", "30", "x", "-2"]),
+                       RETAIN_TRANSLATION_GARBLED_MAX_CANDIDATES=rng.choice(["", "", "2", "x"]), RETAIN_TRANSLATION_FINAL_RECOVERY_MAX_ITEMS=rng.choice(["", "", "2", "x"]))
+    if rng.random() < 0.4:
+        case["env"]["DEEPSEEK_API_KEY"] = "k-deepseek"
     return template, case, rng
 
 
@@ -556,24 +438,15 @@ def spoil(rng, item):
                                            "degradation_reason": rng.choice(["english_residue_repeated", "typst_math_repaired", "x"]), "route_path": ["block_level", "failed"]}
 
 
-def interrupt(cut, op, root):
-    """像是上次跑到一半断了：台账截短、报告没写；译前准备删掉一份产物。"""
+def interrupt(cut, root):
+    """像是上次译前准备跑到一半断了：删掉一份产物。"""
     rng = random.Random(cut)
-    if op == "prepare":
-        for name in ("term-base.v1.json", "style-guide.v1.json"):
-            if rng.random() < 0.5:
-                (root / "translated" / name).unlink(missing_ok=True)
-        path = root / "translated/term-prescan.checkpoint.v1.json"
-        if path.is_file() and rng.random() < 0.3:
-            path.write_text(path.read_text()[: rng.randrange(60)])
-        return
-    if rng.random() < 0.8:
-        (root / "artifacts/refine_report.v1.json").unlink(missing_ok=True)
-    path = root / "artifacts/editorial/ledger.jsonl"
-    if path.is_file():
-        lines = path.read_text().splitlines(keepends=True)
-        kept = lines[: rng.randint(1, len(lines))]
-        path.write_text("".join(kept) + ("" if rng.random() < 0.7 else '{"kind": "iss'))
+    for name in ("term-base.v1.json", "style-guide.v1.json"):
+        if rng.random() < 0.5:
+            (root / "translated" / name).unlink(missing_ok=True)
+    path = root / "translated/term-prescan.checkpoint.v1.json"
+    if path.is_file() and rng.random() < 0.3:
+        path.write_text(path.read_text()[: rng.randrange(60)])
 
 
 def compare_one(args):
@@ -587,7 +460,7 @@ def compare_one(args):
     template, case, rng = setup(number, op, seed, jobs, folder)
     root = Path(case["root"])
     # 并发时，限流的等待、Key 被拒以后哪几个还没发，都看谁先谁后；只在一个一个来的场景里试。
-    is_serial = op == "refine" or case["workers"] == 1 and (op == "prepare" or case["env"].get("RETAIN_TRANSLATION_AGENT_REPAIR") == "off")
+    is_serial = case["workers"] == 1 and (op == "prepare" or case["env"].get("RETAIN_TRANSLATION_AGENT_REPAIR") == "off")
     case["troubles"] = ["500", "400", "garbage", "fence", "cut", "empty", *(["429", "refused"] if is_serial else [])]
     runs = 1 if op == "repair" else rng.choice([1, 2, 2])
     cut = rng.randrange(10**9)
@@ -598,7 +471,7 @@ def compare_one(args):
         results = []
         for at in range(runs):
             if at:
-                interrupt(cut, op, root)
+                interrupt(cut, root)
             here = {**case, "seed": case["seed"] + at, "trouble": case["trouble"] if at == 0 else 0}
             results.append(one_side(run, here, server))
         sides.append(results)
@@ -624,8 +497,8 @@ def main():
     parser.add_argument("--case", type=int)
     parser.add_argument("--workers", type=int, default=6)
     options = parser.parse_args()
-    jobs, kinds = job_list(options.jobs), ["prepare", "refine", "editorial", "repair"]
-    work = [(at, options.only or kinds[at % 4], options.seed, jobs, options.folder) for at in range(options.count)]
+    jobs, kinds = job_list(options.jobs), ["prepare", "repair"]
+    work = [(at, options.only or kinds[at % 2], options.seed, jobs, options.folder) for at in range(options.count)]
     if options.case is not None:
         work = [work_item for work_item in work if work_item[0] == options.case]
     totals, bad = {}, 0
