@@ -3,17 +3,21 @@
 用法：PYTHONPATH=<仓库>/backend/{base,math,pipeline,translation} python tools/compare_services.py <compare_services 可执行文件> <data/jobs 目录> <临时目录>
 只读任务文件；不一致的只打印函数组和差在哪一小段。
 """
-import json
 import sys
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "retainpdf-translation-core/tools"))
 
 import compare  # noqa: E402
-from compare import mutate, regroup, run, scramble, untranslate  # noqa: E402,F401
+from compare import mutate, run, scramble  # noqa: E402
 
 from retainpdf_translation.llm.result_payload import normalize_decision  # noqa: E402
 from retainpdf_translation.llm.validation import english_residue, protocol_shell, quality, self_correction  # noqa: E402
+from retainpdf_translation.llm import domain_context  # noqa: E402
+from retainpdf_translation.services.policy import build_book_translation_policy_config, build_translation_policy_config, extract_ocr_preview_text  # noqa: E402
+from retainpdf_translation.services.policy.flow import apply_translation_policies  # noqa: E402
+from retainpdf_translation.services.policy.verdict import translation_policy_verdict  # noqa: E402
 
 LEAKS = ["Wait — \"x\" should not be translated as 甲. Correct it.\n", "\n等等，这里译错了，改正：\n", "\n等等，都行。\n", "这段原文是OCR损坏的俄文，我需要按字面翻译。\n",
          "（译者注：原文“x”疑为“y”之误，按语义译出）", "\nHmm, let me fix\n", "\n更正：乙\n", "上述译文有误", "请提供原文。", "I'll use 甲", "根据规则", "以下为正确译文：如下：",
@@ -39,8 +43,33 @@ def leaks(source, translated):
             run(lambda: issues(quality.review_placeholders("x", source, translated)))]
 
 
+def policies(page, skip_titles):
+    config = build_translation_policy_config(mode="sci", skip_title_translation=skip_titles)
+    done = run(lambda: apply_translation_policies(
+        payload=page, mode="sci", classify_batch_size=1, workers=1, api_key="", model="", base_url="", skip_title_translation=skip_titles, page_idx=0,
+        sci_cutoff_page_idx=None, sci_cutoff_block_idx=None, policy_config=config) and None)
+    return [done, page]
+
+
+def config(options, data, domain):
+    def infer(**_kwargs):
+        if domain is None:
+            raise RuntimeError("x")
+        return domain
+
+    with mock.patch.object(domain_context, "infer_domain_context", infer):
+        made = build_book_translation_policy_config(
+            data=data, mode=options["mode"], math_mode=options["math_mode"], skip_title_translation=False, source_pdf_path=Path("x"), api_key="", model="", base_url="",
+            output_dir=Path("x"), rule_profile_name=options["rule"], custom_rules_text=options["custom"])
+    return [vars(made), run(lambda: made.domain_guidance), made.rule_guidance, run(lambda: made.document_domain_guidance), run(extract_ocr_preview_text, data)]
+
+
+def reason(item):
+    return translation_policy_verdict(item).reason or None
+
+
 def expected(folder, name, *args):
-    return {"review": review, "leaks": leaks}[name](*args)
+    return {"review": review, "leaks": leaks, "policies": policies, "config": config, "verdict": lambda item: run(reason, item)}[name](*args)
 
 
 # ── 造输入 ──────────────────────────────────────────────────────────────────
@@ -60,8 +89,28 @@ def leak(rng, text):
     return text[:at] + rng.choice(LEAKS) + text[at:]
 
 
+def odd_source(rng, text):
+    """命令、名单、报文、结构化条目。"""
+    tokens = ["-lockup on", "tap_i/tap_x", "set_edt_pins", "$spec", "{a b}", "SETUP>", "%", "read_file", "output", "\"the of\"", "a.b_c", "x=1;", "volt/meter", "the"]
+    return rng.choice([
+        " ".join(rng.choice(tokens) for _ in range(rng.randint(1, 30))), text[:60] + " " + " ".join(rng.choice(tokens) for _ in range(rng.randint(1, 8))),
+        "Authors: " + " ".join(f"{rng.choice(['Alice', 'Bob', '1.', '$^{1,2}$', 'Li,', 'Wang,'])}" for _ in range(rng.randint(100, 400))),
+        " ".join(rng.choice(["0A", "ff", "3", "len"]) for _ in range(rng.randint(20, 300))), "• Name: x • Type: <int> - Default: 3", "Mode: true", "Note: this is", "x: [1, 2]", "ab", "A1", text])
+
+
+def policy_page(rng, page, keys):
+    page = [dict(item) for item in page]
+    for item in page:
+        if rng.random() < 0.3:
+            item.update(rng.choice([
+                {"classification_label": rng.choice(["skip_title", "skip_model_keep_origin", "skip_no_prose", "code", "translate", "x"]), "final_status": rng.choice(["kept_origin", ""]), "should_translate": rng.random() < 0.5},
+                {"mixed_original_protected_source_text": "orig <f1-abc/>"}, {"source_text": odd_source(rng, "x y")}, {"translation_style_hint": "a\nb\n\na"},
+                {"block_class": rng.choice(["image", "table", "code", "formula", "unknown"]), "raw_block_type": rng.choice(["image_body", "chart", "", "text", "Table"]), "policy_translate": rng.choice([None, False, True])}]))
+    return rng.choice([page, mutate(rng, page, keys)])
+
+
 def build(root, rng, count):
-    books, _ = compare.load(root, rng, 40)
+    books, documents = compare.load(root, rng, 40)
     pages = [items for book in books for items in book.values()]
     items = [item for page in pages for item in page if item.get("source_text")]
     keys = sorted({key for item in items[:3000] for key in item} | {"translation_group_id", "continuation_group", "translation_unit_member_ids"})
@@ -83,7 +132,14 @@ def build(root, rng, count):
         glossary = compare.glossary_entries(rng, source) if rng.random() < 0.3 else []
         requests.append(["review", item, answer, glossary if isinstance(glossary, list) else []])
         requests.append(["review", mutate(rng, item, keys), mutate(rng, answer, ["decision", "translated_text", "translation_diagnostics", "_internal_reason"]), []])
+        requests += [["verdict", item], ["verdict", mutate(rng, {**item, "source_text": rng.choice([source, odd_source(rng, source)])}, keys)]]
+        page = rng.choice(pages)
+        requests += [["policies", page, rng.random() < 0.3], ["policies", policy_page(rng, page, keys), rng.random() < 0.3]]
         requests += [["leaks", source, leak(rng, translated)], ["leaks", scramble(rng, source), leak(rng, leak(rng, text))]]
+    for document, _ in documents[: count // 4]:
+        domain = rng.choice([None, {}, {"summary": " 物理 ", "translation_guidance": "", "domain": "x"}, {"summary": None, "translation_guidance": " g\n"}, {"summary": 3}])
+        options = {"mode": rng.choice(["sci", "sci", "fast", ""]), "math_mode": rng.choice(["", " placeholder ", "direct_typst"]), "rule": rng.choice(["", "general", "Software-Manual", " computational_chemistry", "zz"]), "custom": rng.choice(["", " 用“甲”\n第二行 "])}
+        requests.append(["config", options, document, domain])
     return requests
 
 
