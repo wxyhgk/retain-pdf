@@ -6,7 +6,7 @@ use retainpdf_regex::{regex, Flags};
 use retainpdf_stage_base::log;
 use retainpdf_translation_core::payload::{protect_glossary_terms, protected_map_from_formula_map};
 use retainpdf_translation_core::placeholders::{formula_token, placeholder, placeholder_sequence};
-use retainpdf_translation_core::glossary::GlossaryEntry;
+use retainpdf_translation_core::terms::GlossaryEntry;
 use retainpdf_translation_services::validation::{is_direct_math, unit_source_text, Reason};
 use std::collections::HashMap;
 
