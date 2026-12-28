@@ -13,14 +13,19 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod base;
 pub mod cleanup;
 pub mod colors;
+pub mod engine;
 pub mod engine_text;
+pub mod fit_report;
 pub mod formulas;
 pub mod item_text;
 pub mod links;
 pub mod measure;
 pub mod obstacles;
+pub mod page;
+mod parallel;
 pub mod payload;
 mod place;
 pub mod rect;

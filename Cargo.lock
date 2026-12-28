@@ -1982,6 +1982,7 @@ dependencies = [
  "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
+ "retainpdf-stage-base",
 ]
 
 [[package]]

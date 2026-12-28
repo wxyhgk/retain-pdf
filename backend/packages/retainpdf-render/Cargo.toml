@@ -13,3 +13,4 @@ retainpdf-math = { path = "../retainpdf-math" }
 retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
