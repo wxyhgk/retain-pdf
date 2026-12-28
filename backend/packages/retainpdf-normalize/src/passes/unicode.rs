@@ -1,0 +1,174 @@
+//! `str.isalpha()` 和 `unicodedata.normalize`，数据和 Python 3.11 一样（Unicode 14），第一次用到时解开。
+use super::unicode_tables as tables;
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+fn varints(data: &'static [u8]) -> impl Iterator<Item = u32> {
+    let mut data = data.iter();
+    std::iter::from_fn(move || {
+        let (mut value, mut shift) = (0, 0);
+        loop {
+            let byte = u32::from(*data.next()?);
+            value |= (byte & 127) << shift;
+            shift += 7;
+            if byte < 128 {
+                return Some(value);
+            }
+        }
+    })
+}
+
+fn zigzag(value: u32) -> i32 {
+    (value >> 1) as i32 ^ -((value & 1) as i32)
+}
+
+/// `char.isalpha()`
+pub fn is_alpha(char: char) -> bool {
+    static EDGES: LazyLock<Vec<u32>> = LazyLock::new(|| {
+        varints(&tables::ALPHA)
+            .scan(0, |at, step| {
+                *at += step;
+                Some(*at)
+            })
+            .collect()
+    });
+    if char.is_ascii() {
+        return char.is_ascii_alphabetic();
+    }
+    EDGES.partition_point(|edge| *edge <= u32::from(char)) % 2 == 1
+}
+
+struct Data {
+    /// （第一个字，最后一个字，组合类），从小到大。
+    combining: Vec<(u32, u32, u8)>,
+    /// 字 → （是不是兼容分解，分解成什么）
+    decomposition: HashMap<char, (bool, Box<[char]>)>,
+    composition: HashMap<(char, char), char>,
+}
+
+static DATA: LazyLock<Data> = LazyLock::new(|| {
+    let (mut combining, mut end) = (Vec::new(), 0);
+    let mut data = varints(&tables::COMBINING);
+    while let (Some(gap), Some(count), Some(kind)) = (data.next(), data.next(), data.next()) {
+        let first = end + gap;
+        end = first + count - 1;
+        combining.push((first, end, kind as u8));
+    }
+    let (mut decomposition, mut composition) = (HashMap::new(), HashMap::new());
+    let (mut code, mut before) = (0, Vec::<u32>::new());
+    let mut data = varints(&tables::DECOMPOSITION);
+    while let (Some(gap), Some(shape)) = (data.next(), data.next()) {
+        code += gap;
+        let mut parts: Vec<u32> = Vec::new();
+        for index in 0..(shape >> 2) as usize {
+            let old = before.get(index).or(parts.last()).copied().unwrap_or(0);
+            parts.push(old.wrapping_add_signed(zigzag(data.next().unwrap_or(0))));
+        }
+        let chars: Box<[char]> = parts.iter().filter_map(|part| char::from_u32(*part)).collect();
+        if let Some(whole) = char::from_u32(code) {
+            if let (true, [first, second]) = (shape & 2 != 0, &*chars) {
+                composition.insert((*first, *second), whole);
+            }
+            decomposition.insert(whole, (shape & 1 != 0, chars));
+        }
+        before = parts;
+    }
+    Data { combining, decomposition, composition }
+});
+
+impl Data {
+    fn class(&self, char: char) -> u8 {
+        let code = u32::from(char);
+        match self.combining.get(self.combining.partition_point(|(_, last, _)| *last < code)) {
+            Some((first, _, kind)) if *first <= code => *kind,
+            _ => 0,
+        }
+    }
+
+    fn decompose(&self, char: char, compat: bool, out: &mut Vec<char>) {
+        if let Some((is_compat, parts)) = self.decomposition.get(&char) {
+            if compat || !is_compat {
+                parts.iter().for_each(|part| self.decompose(*part, compat, out));
+                return;
+            }
+        }
+        match hangul::split(char) {
+            Some(parts) => out.extend(parts.into_iter().flatten()),
+            None => out.push(char),
+        }
+    }
+
+    fn compose(&self, first: char, second: char) -> Option<char> {
+        self.composition.get(&(first, second)).copied().or_else(|| hangul::join(first, second))
+    }
+}
+
+/// 谚文音节按公式拆合。
+mod hangul {
+    const S: u32 = 0xAC00;
+    const L: u32 = 0x1100;
+    const V: u32 = 0x1161;
+    const T: u32 = 0x11A7;
+
+    pub fn split(char: char) -> Option<[Option<char>; 3]> {
+        let index = u32::from(char).checked_sub(S).filter(|index| *index < 11172)?;
+        let tail = (index % 28 > 0).then(|| char::from_u32(T + index % 28)).flatten();
+        Some([char::from_u32(L + index / 588), char::from_u32(V + index % 588 / 28), tail])
+    }
+
+    pub fn join(first: char, second: char) -> Option<char> {
+        let (first, second) = (u32::from(first), u32::from(second));
+        if (L..L + 19).contains(&first) && (V..V + 21).contains(&second) {
+            return char::from_u32(S + ((first - L) * 21 + second - V) * 28);
+        }
+        let open = (S..S + 11172).contains(&first) && (first - S).is_multiple_of(28);
+        (open && (T + 1..T + 28).contains(&second)).then(|| char::from_u32(first + second - T)).flatten()
+    }
+}
+
+/// `unicodedata.normalize("NFC", text)`
+pub fn nfc(text: &str) -> Cow<'_, str> {
+    normalize(text, false)
+}
+
+/// `unicodedata.normalize("NFKC", text)`
+pub fn nfkc(text: &str) -> Cow<'_, str> {
+    normalize(text, true)
+}
+
+fn normalize(text: &str, compat: bool) -> Cow<'_, str> {
+    // U+00A0 以下没有能分解的；U+0300 以下没有组合字符。
+    if text.chars().all(|char| char < '\u{a0}' || !compat && char < '\u{300}') {
+        return Cow::Borrowed(text);
+    }
+    let data = &*DATA;
+    let mut chars = Vec::with_capacity(text.len());
+    text.chars().for_each(|char| data.decompose(char, compat, &mut chars));
+    let classes: Vec<u8> = chars.iter().map(|char| data.class(*char)).collect();
+    let mut order: Vec<usize> = (0..chars.len()).collect();
+    for run in order.chunk_by_mut(|a, b| classes[*a] != 0 && classes[*b] != 0) {
+        run.sort_by_key(|index| classes[*index]);
+    }
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    // 正在往上合的起始字在哪、它后面留下的最后一个字的组合类。
+    let (mut starter, mut last) = (None::<usize>, 0);
+    for index in order {
+        let (char, class) = (chars[index], classes[index]);
+        if let Some(at) = starter {
+            let blocked = out.len() > at + 1 && last >= class;
+            if !blocked {
+                if let Some(joined) = data.compose(out[at], char) {
+                    out[at] = joined;
+                    continue;
+                }
+            }
+        }
+        if class == 0 {
+            starter = Some(out.len());
+        }
+        last = class;
+        out.push(char);
+    }
+    Cow::Owned(out.into_iter().collect())
+}
