@@ -11,6 +11,8 @@ retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
 retainpdf-files = { path = "../retainpdf-files" }
 retainpdf-jobs = { path = "../retainpdf-jobs" }
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-providers = { path = "../retainpdf-providers" }
 axum = "0.7"
 fastrand = "2"

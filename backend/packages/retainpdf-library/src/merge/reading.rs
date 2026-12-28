@@ -22,7 +22,6 @@ use retainpdf_data::db::Db;
 use retainpdf_api_base::error::AppError;
 use retainpdf_api_base::job_loading::{contributing_jobs, MergedTranslation, ReadingSidecar, VirtualJobId, SIDECAR};
 use retainpdf_core::models::domain::JobSnapshot;
-use retainpdf_files::DerivedArtifactDeps;
 use retainpdf_core::storage_paths::{resolve_data_path, to_relative_data_path};
 
 use super::build::{ensure_merged_translation, JobInputs};
@@ -120,7 +119,6 @@ pub(crate) fn select_sources(sources: Vec<MergeSource>, selection: &ReadingSelec
 pub(crate) fn resolve_reading_target(
     db: &Db,
     data_root: &Path,
-    deps: DerivedArtifactDeps<'_>,
     document_id: &str,
     source_pdf: &Path,
     recorded_page_count: u32,
@@ -144,7 +142,7 @@ pub(crate) fn resolve_reading_target(
         .iter()
         .map(|source| (source.ranked.rank.job_id.clone(), source.inputs.clone()))
         .collect();
-    let merged = ensure_merged_translation(deps, data_root, document_id, source_pdf, &plan, &inputs)?;
+    let merged = ensure_merged_translation(data_root, document_id, source_pdf, &plan, &inputs)?;
     write_sidecar_once(&merged, data_root, document_id, &sources, &plan, page_count, source_pdf)?;
     let fingerprint = merged
         .root
@@ -159,7 +157,7 @@ pub(crate) fn resolve_reading_target(
 /// 每个文档页取自哪个任务的第几个 OCR 本地页（都从 1 起）；没有任务覆盖的页是 `None`。
 ///
 /// 和 [`resolve_reading_target`] 用同一份合并计划。合并目录里的页号、`item_id` 前缀已经改成了文档页号
-/// （`merge_translated_artifacts.py`），书文件夹导出要把它们换回「真正有这一页的任务」的本地页号：改译文、
+/// （`merge/artifacts.rs`），书文件夹导出要把它们换回「真正有这一页的任务」的本地页号：改译文、
 /// 全文检索的跳转都按那个任务找。
 pub(crate) fn page_owners(
     db: &Db,

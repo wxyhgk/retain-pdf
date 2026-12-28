@@ -24,7 +24,7 @@
 //!
 //! - `job` 是**真正有这一块的任务**，`p012-b0034` 是这块在那个任务里的 `item_id`，页号是那个任务自己的本地页号
 //!   （和全文索引 `blocks_fts` 同一规则）。改译文、全文检索的跳转都按这个任务找。
-//! - 合并阅读的虚拟任务（`merged-…`）把 `item_id` 的页号前缀改成了文档页号（`merge_translated_artifacts.py`），
+//! - 合并阅读的虚拟任务（`merged-…`）把 `item_id` 的页号前缀改成了文档页号（`merge/artifacts.rs`），
 //!   而且它是只读的；这里按合并计划（[`crate::merge::reading::page_owners`]）把它换回源任务和源任务的本地页号。
 //! - `page` 是整本书的页号，给人看。
 //! - 不写译文的代次：代次是整个任务共用的，改一块就全变，写进锚点等于改一处重写整本。
@@ -56,7 +56,6 @@ use retainpdf_api_base::error::AppError;
 use retainpdf_core::models::api::DocumentRecord;
 use retainpdf_core::models::domain::now_iso;
 use retainpdf_data::db::{Db, DocumentChangeStamp};
-use retainpdf_files::DerivedArtifactDeps;
 
 use crate::media::document_source;
 use crate::merge::reading::{page_owners, ReadingTarget};
@@ -78,8 +77,6 @@ const FORMAT_VERSION: u32 = 1;
 pub(crate) struct OwnedDeps {
     pub(crate) db: Db,
     pub(crate) data_root: PathBuf,
-    pub(crate) python_bin: String,
-    pub(crate) pipeline_command: String,
 }
 
 /// 同一时间只有一个在写 `books/`（导出接口、后台对账）：开始时要清上次没收尾的临时目录，并发会删掉别人正在写的。
@@ -102,8 +99,6 @@ pub async fn export_book_folder(
     let owned = OwnedDeps {
         db: deps.db.clone(),
         data_root: deps.data_root.to_path_buf(),
-        python_bin: deps.python_bin.to_string(),
-        pipeline_command: deps.pipeline_command.to_string(),
     };
     tokio::task::spawn_blocking(move || export(&owned, &input))
         .await
@@ -235,14 +230,13 @@ fn export_document(
     };
 
     // 读哪份：和阅读入口一样。原文 PDF 不在了就读不了译文，只能补原文。
-    let artifact_deps = DerivedArtifactDeps::with_pipeline_command(&owned.python_bin, &owned.pipeline_command);
     let reading = match document_source(db, data_root, document_id) {
         Ok(_) => {
             // 用户在看学习版时，给 AI 的还是它的来源译文（整段中文）；别的情况和阅读入口一样
             let text_version = db.document_text_translation_version(document_id)?;
             let instead_of_study = (text_version != db.document_current_translation_version(document_id)?)
                 .then(|| text_version.unwrap_or_else(|| "auto".to_string()));
-            Some(current_reading(db, data_root, artifact_deps, document_id, instead_of_study.as_deref())?)
+            Some(current_reading(db, data_root, document_id, instead_of_study.as_deref())?)
         }
         Err(_) => None,
     };

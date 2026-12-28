@@ -20,6 +20,12 @@ members = [
   "backend/packages/retainpdf-data",
   "backend/packages/retainpdf-runner",
   "backend/packages/retainpdf-proc",
+  "backend/packages/retainpdf-flate",
+  "backend/packages/retainpdf-json",
+  "backend/packages/retainpdf-regex",
+  "backend/packages/retainpdf-image",
+  "backend/packages/retainpdf-font",
+  "backend/packages/retainpdf-pdf",
 ]
 
 # 调试构建里第三方库（serde_json、sha2、图像 / PDF 处理……）也开优化：开发栈跑的是调试构建，

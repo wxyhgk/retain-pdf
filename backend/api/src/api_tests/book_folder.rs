@@ -174,8 +174,6 @@ fn refresher(state: &crate::AppState) -> crate::services::library::LibraryRefres
     crate::services::library::LibraryRefresher::new(crate::services::library::LibraryRefreshDeps {
         db: (*state.db).clone(),
         data_root: state.config.data_root.clone(),
-        python_bin: state.config.python_bin.clone(),
-        pipeline_command: state.config.pipeline_command.clone(),
     })
 }
 

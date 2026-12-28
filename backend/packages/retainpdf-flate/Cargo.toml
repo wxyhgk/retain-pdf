@@ -1,0 +1,8 @@
+[package]
+name = "retainpdf-flate"
+version = "0.1.0"
+edition = "2021"
+description = "自己写的 Deflate 压缩和解压"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]

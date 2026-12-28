@@ -1,0 +1,54 @@
+//! 自己写的 PDF 引擎，零第三方依赖、全是安全 Rust（2026-12-28 用户定：「不用网上的任何包，做到极致的体积」）。
+//!
+//! 分层，只往下依赖：
+//! - `object`、`lexer`：对象和语法；
+//! - `filters`、`crypt`：流过滤器、解密（压缩在 `retainpdf-flate`）；
+//! - `document`：打开（交叉引用、对象流、损坏修复）、页面树；`write`：写出；
+//! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
+//! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）。
+//!
+//! 输入是用户给的任意文件：解析不许 panic，嵌套、解压大小都有上限。
+#![forbid(unsafe_code)]
+
+mod crypt;
+mod crypt_tables;
+mod dedupe;
+mod document;
+mod filters;
+mod graft;
+mod lexer;
+mod merge;
+mod object;
+mod place;
+mod write;
+
+pub use document::Document;
+pub use merge::{merge_pages, PageSource};
+pub use object::{Bytes, Dict, Object, Ref, Stream};
+pub use place::{side_by_side, watermark};
+
+/// 出错原因，给人看的一句话。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error(pub String);
+
+impl Error {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self(error.to_string())
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;

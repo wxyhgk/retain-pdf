@@ -325,8 +325,8 @@ def test_max_pages_limits_the_export(tiny_job: Path, tmp_path: Path):
 def test_the_console_subcommand_runs_end_to_end(tiny_job: Path, tmp_path: Path):
     """走 `retainpdf-pipeline layout-docx` 这条真实路径。
 
-    Rust 那边起的就是这个——`derived_artifacts` 用 `deps.pipeline_command` 拼命令行，
-    和 `side-by-side-pdf` 同一套。直接调函数测不出「子命令没注册」「参数名对不上」
+    Rust 那边起的就是这个——`derived_artifacts` 用 `deps.pipeline_command` 拼命令行。
+    直接调函数测不出「子命令没注册」「参数名对不上」
     这两类错，而它们恰好是接 API 时最容易犯的。
     """
     out = tmp_path / "console.docx"

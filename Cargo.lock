@@ -1719,12 +1719,24 @@ dependencies = [
  "retainpdf-api-base",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-pdf",
  "retainpdf-proc",
  "serde",
  "serde_json",
  "tokio",
  "walkdir",
  "zip",
+]
+
+[[package]]
+name = "retainpdf-flate"
+version = "0.1.0"
+
+[[package]]
+name = "retainpdf-font"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-flate",
 ]
 
 [[package]]
@@ -1740,6 +1752,13 @@ dependencies = [
  "retainpdf-data",
  "rusqlite",
  "serde",
+]
+
+[[package]]
+name = "retainpdf-image"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-flate",
 ]
 
 [[package]]
@@ -1795,6 +1814,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-json"
+version = "0.1.0"
+
+[[package]]
 name = "retainpdf-library"
 version = "0.1.0"
 dependencies = [
@@ -1808,6 +1831,8 @@ dependencies = [
  "retainpdf-data",
  "retainpdf-files",
  "retainpdf-jobs",
+ "retainpdf-json",
+ "retainpdf-pdf",
  "retainpdf-providers",
  "rusqlite",
  "serde",
@@ -1815,6 +1840,13 @@ dependencies = [
  "sha2",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "retainpdf-pdf"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-flate",
 ]
 
 [[package]]
@@ -1874,6 +1906,10 @@ dependencies = [
  "url",
  "zip",
 ]
+
+[[package]]
+name = "retainpdf-regex"
+version = "0.1.0"
 
 [[package]]
 name = "retainpdf-relay"

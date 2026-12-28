@@ -33,7 +33,7 @@ pub use derived_artifacts::pdf::linearized_pdf_or_original;
 pub use derived_artifacts::preview::{
     ensure_book_image, ensure_document_book_image, ensure_page_preview, BookImageKind,
 };
-pub use derived_artifacts::side_by_side::{ensure_side_by_side_pdf, run_supervised};
+pub use derived_artifacts::side_by_side::{ensure_side_by_side_pdf, run_pdf_engine, run_supervised};
 pub use derived_artifacts::watermark::ensure_watermarked_pdf;
 pub use derived_artifacts::word::{ensure_layout_docx, LayoutDocxOptions};
 pub use download_generation::{DownloadGeneration, FileDownload};

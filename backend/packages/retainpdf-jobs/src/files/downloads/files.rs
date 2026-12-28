@@ -256,7 +256,7 @@ fn locate(deps: &DownloadJobsDeps<'_>, job: &JobSnapshot, file: &JobFile) -> Res
         JobFile::TranslatedPdf { watermark } => {
             let path = require_file(resolve_output_pdf(job, data_root), TRANSLATED_PDF)?;
             let (path, label) = if *watermark {
-                (ensure_watermarked_pdf(derived_artifact_deps(deps), data_root, job, &path, "output")?, "output-watermarked")
+                (ensure_watermarked_pdf(data_root, job, &path, "output")?, "output-watermarked")
             } else {
                 (path, "output")
             };
@@ -271,14 +271,13 @@ fn locate(deps: &DownloadJobsDeps<'_>, job: &JobSnapshot, file: &JobFile) -> Res
             let source_pdf = require_file(resolve_source_pdf(job, data_root), SOURCE_PDF)?;
             let translated_pdf = require_file(resolve_output_pdf(job, data_root), TRANSLATED_PDF)?;
             let output_pdf = ensure_side_by_side_pdf(
-                derived_artifact_deps(deps),
                 data_root,
                 job,
                 &source_pdf,
                 &translated_pdf,
             )?;
             let (output_pdf, label) = if *watermark {
-                (ensure_watermarked_pdf(derived_artifact_deps(deps), data_root, job, &output_pdf, "side-by-side")?, "side-by-side-watermarked")
+                (ensure_watermarked_pdf(data_root, job, &output_pdf, "side-by-side")?, "side-by-side-watermarked")
             } else {
                 (output_pdf, "side-by-side")
             };

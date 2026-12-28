@@ -2,10 +2,10 @@
 
     backend/.venv/bin/python backend/pipeline/devtools/build_watermark_stamp.py
 
-产出（`retainpdf_pipeline/render/output/watermark/`）：
-- `stamp.pdf`：一页纯矢量的水印，盖 PDF 用（`render/output/watermark/pdf.py`）。字样用 Typst 导出 SVG 时画成了路径，
+产出：
+- `backend/packages/retainpdf-files/assets/watermark.pdf`：一页纯矢量的水印，后端盖 PDF 用。字样用 Typst 导出 SVG 时画成了路径，
   所以水印里没有文字：复制、搜索、全文检索都不会混进 "RetainPDF"，运行时也不需要这个字体。
-- `stamp.png`：同一枚水印的透明底位图（8 倍），Word 导出用（Word 里浮动图片放矢量要另配位图，直接用位图）。
+- `retainpdf_pipeline/render/output/watermark/stamp.png`：同一枚水印的透明底位图（8 倍），Word 导出用（Word 里浮动图片放矢量要另配位图，直接用位图）。
 
 要本机装了 typst 和 Helvetica Neue（macOS 自带）；生成以后运行时都不需要。
 """
@@ -23,6 +23,7 @@ import fitz
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LOGO_SVG = REPO_ROOT / "resources" / "brand" / "RetainPDF-logo.svg"
 OUT_DIR = REPO_ROOT / "backend" / "pipeline" / "retainpdf_pipeline" / "render" / "output" / "watermark"
+STAMP_PDF = REPO_ROOT / "backend" / "packages" / "retainpdf-files" / "assets" / "watermark.pdf"
 
 COLOR = "#262626"
 OPACITY = 0.32  # 白底上是浅灰，压在图上也看得见、不抢正文
@@ -76,9 +77,9 @@ def build() -> None:
     if page.get_text().strip():
         raise SystemExit("水印里不该有文字（字样应当是路径）")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    stamp.save(OUT_DIR / "stamp.pdf", garbage=4, deflate=True, clean=True)
-    # 位图从存好的 stamp.pdf 重新打开再渲：存盘（garbage）以后原来的 page 对象失效，会按默认的信纸大小渲出一张几乎全透明的大图
-    with fitz.open(OUT_DIR / "stamp.pdf") as saved:
+    stamp.save(STAMP_PDF, garbage=4, deflate=True, clean=True)
+    # 位图从存好的 PDF 重新打开再渲：存盘（garbage）以后原来的 page 对象失效，会按默认的信纸大小渲出一张几乎全透明的大图
+    with fitz.open(STAMP_PDF) as saved:
         saved[0].get_pixmap(matrix=fitz.Matrix(PNG_SCALE, PNG_SCALE), alpha=True).save(OUT_DIR / "stamp.png")
     print(f"stamp {width:.1f}x{LOGO_HEIGHT:.1f}pt -> {OUT_DIR}")
 

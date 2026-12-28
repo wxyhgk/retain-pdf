@@ -6,9 +6,8 @@ use retainpdf_api_base::error::AppError;
 use retainpdf_core::models::domain::JobSnapshot;
 
 use super::freshness::{remember_inputs, InputStamps, Stamp};
-use super::{cached_output_is_fresh, job_artifacts_dir, DerivedArtifactDeps};
+use super::{cached_output_is_fresh, job_artifacts_dir};
 
-const BUILD_TIMEOUT: Duration = Duration::from_secs(120);
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 struct TemporaryOutput(PathBuf);
@@ -56,7 +55,6 @@ impl Drop for TemporaryOutput {
 }
 
 pub fn ensure_side_by_side_pdf(
-    deps: DerivedArtifactDeps<'_>,
     data_root: &Path,
     job: &JobSnapshot,
     source_pdf: &Path,
@@ -65,32 +63,56 @@ pub fn ensure_side_by_side_pdf(
     let output_dir = job_artifacts_dir(data_root, job)?;
     let output_pdf = output_dir.join(super::side_by_side_file_name(&job.job_id));
     if !cached_output_is_fresh(&output_pdf, &[source_pdf, translated_pdf])? {
-        build_side_by_side_pdf(deps, source_pdf, translated_pdf, &output_pdf)?;
+        build_in_process(&output_pdf, "side-by-side", &[source_pdf, translated_pdf], |temporary| {
+            retainpdf_pdf::side_by_side(source_pdf, translated_pdf, temporary)
+        })?;
     }
     Ok(output_pdf)
 }
 
-fn build_side_by_side_pdf(
-    deps: DerivedArtifactDeps<'_>,
-    source_pdf: &Path,
-    translated_pdf: &Path,
-    output_pdf: &Path,
+/// 用自己的 PDF 引擎在本进程里生成。写临时文件、记输入的戳、换名，和起子进程的那条路一样。
+pub(super) fn build_in_process(
+    output_path: &Path,
+    label: &str,
+    inputs: &[&Path],
+    build: impl FnOnce(&Path) -> retainpdf_pdf::Result<()>,
 ) -> Result<(), AppError> {
-    let inputs = [source_pdf, translated_pdf];
-    build_with_command(output_pdf, "side-by-side", BUILD_TIMEOUT, &inputs, |tmp_pdf| {
-        let mut command = side_by_side_command(deps);
-        command
-            .arg("--source-pdf")
-            .arg(source_pdf)
-            .arg("--translated-pdf")
-            .arg(translated_pdf)
-            .arg("--output-pdf")
-            .arg(tmp_pdf);
-        command
-    })
+    if let Some(parent) = output_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let input_stamps = InputStamps::capture(inputs);
+    let temporary = TemporaryOutput::create(output_path, label)?;
+    run_pdf_engine(label, || build(&temporary.0))?;
+    publish(temporary, output_path, input_stamps)
 }
 
-/// `label` 只用来给临时文件命名和给报错定位——几条派生链路（对照 PDF、Word、线性化、
+/// 跑一步 PDF 处理。输入是用户的文件：引擎万一 panic，只算这一步失败，不带走整个请求线程。
+pub fn run_pdf_engine<T>(label: &str, step: impl FnOnce() -> retainpdf_pdf::Result<T>) -> Result<T, AppError> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(step)) {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(error)) => Err(AppError::internal(format!("failed to build {label}: {error}"))),
+        Err(_) => Err(AppError::internal(format!("failed to build {label}: the PDF engine crashed"))),
+    }
+}
+
+/// 落盘、换成正式的名字，记下依赖的输入。
+fn publish(temporary: TemporaryOutput, output_path: &Path, input_stamps: InputStamps) -> Result<(), AppError> {
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&temporary.0)?;
+    file.sync_all()?;
+    drop(file);
+    // 换名不改 inode 和修改时间，所以产物的戳在临时文件上取。
+    let output_stamp = Stamp::of(&temporary.0);
+    std::fs::rename(&temporary.0, output_path)?;
+    if let (Some(output_stamp), false) = (output_stamp, input_stamps.is_empty()) {
+        remember_inputs(output_path, output_stamp, input_stamps);
+    }
+    Ok(())
+}
+
+/// `label` 只用来给临时文件命名和给报错定位——几条派生链路（Word、线性化、
 /// 页预览、封面）共用这段进程监管，失败信息里必须能看出是哪一条挂了。
 ///
 /// `inputs` 是产物依赖的文件。它们的戳在起子进程**之前**取、生成完记在产物旁边，
@@ -130,19 +152,7 @@ pub(super) fn build_with_command_and_exit_check(
     if !status.success() || !temporary.0.is_file() || std::fs::metadata(&temporary.0)?.len() == 0 {
         return Err(diagnostics.error(format!("failed to build {label}")));
     }
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&temporary.0)?;
-    file.sync_all()?;
-    drop(file);
-    // 换名不改 inode 和修改时间，所以产物的戳在临时文件上取。
-    let output_stamp = Stamp::of(&temporary.0);
-    std::fs::rename(&temporary.0, output_path)?;
-    if let (Some(output_stamp), false) = (output_stamp, input_stamps.is_empty()) {
-        remember_inputs(output_path, output_stamp, input_stamps);
-    }
-    Ok(())
+    publish(temporary, output_path, input_stamps)
 }
 
 /// 起子进程、轮询到退出或超时，stderr 落到 `anchor` 旁边的临时文件。
@@ -254,12 +264,6 @@ fn with_diagnostics(reason: String, diagnostics_path: &Path) -> String {
     }
     let elided = if skipped > 0 { "…" } else { "" };
     format!("{reason}: {elided}{tail}")
-}
-
-fn side_by_side_command(deps: DerivedArtifactDeps<'_>) -> std::process::Command {
-    let mut command = std::process::Command::new(deps.pipeline_command);
-    command.arg("side-by-side-pdf");
-    command
 }
 
 #[cfg(test)]

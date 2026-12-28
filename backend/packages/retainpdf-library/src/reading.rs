@@ -5,7 +5,6 @@
 //! LibraryDeps。都要跑子进程或读 PDF 页数，放进阻塞线程。
 
 use retainpdf_api_base::error::AppError;
-use retainpdf_files::DerivedArtifactDeps;
 use crate::merge::coverage::{translation_coverage, TranslationCoverageView};
 use crate::merge::page_count::book_page_count;
 use std::path::{Path, PathBuf};
@@ -26,8 +25,6 @@ use super::LibraryDeps;
 struct OwnedReadingDeps {
     db: retainpdf_data::db::Db,
     data_root: std::path::PathBuf,
-    python_bin: String,
-    pipeline_command: String,
 }
 
 impl OwnedReadingDeps {
@@ -35,8 +32,6 @@ impl OwnedReadingDeps {
         Self {
             db: deps.db.clone(),
             data_root: deps.data_root.to_path_buf(),
-            python_bin: deps.python_bin.to_string(),
-            pipeline_command: deps.pipeline_command.to_string(),
         }
     }
 }
@@ -54,8 +49,7 @@ pub async fn document_reading(
     let owned = OwnedReadingDeps::from(deps);
     let document_id = document_id.to_string();
     tokio::task::spawn_blocking(move || {
-        let artifact_deps = DerivedArtifactDeps::with_pipeline_command(&owned.python_bin, &owned.pipeline_command);
-        let current = current_reading(&owned.db, &owned.data_root, artifact_deps, &document_id, version.as_deref())?;
+        let current = current_reading(&owned.db, &owned.data_root, &document_id, version.as_deref())?;
         let mut view = current.target.view(&owned.data_root);
         view.version_id = current.version_id;
         Ok(view)
@@ -78,13 +72,12 @@ pub(crate) struct CurrentReading {
 pub(crate) fn current_reading(
     db: &Db,
     data_root: &Path,
-    artifact_deps: DerivedArtifactDeps<'_>,
     document_id: &str,
     version: Option<&str>,
 ) -> Result<CurrentReading, AppError> {
     let (document, source_pdf) = document_source(db, data_root, document_id)?;
     let read = |selection: &ReadingSelection| {
-        resolve_reading_target(db, data_root, artifact_deps, document_id, &source_pdf, document.page_count, selection)
+        resolve_reading_target(db, data_root, document_id, &source_pdf, document.page_count, selection)
     };
     let auto = || -> Result<(ReadingTarget, Option<String>, ReadingSelection), AppError> {
         let selection = auto_selection(db, document_id)?;
