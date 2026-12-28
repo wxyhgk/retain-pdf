@@ -1,16 +1,15 @@
-//! 自带提问 agent（`retainpdf-ask-agent`）发请求用的 HTTP。那边是普通线程，这里把 reqwest 转成阻塞的。
+//! 问模型用的 HTTP：提问 agent、翻译都用它。那边是普通线程，这里把 reqwest 转成阻塞的。
 //!
 //! 代理照 Python `requests` 的规矩：先看环境变量，都没设再看 macOS 的系统代理（开着代理软件的人模型请求要走它）。
 use std::collections::HashMap;
 use std::future::Future;
-use std::process::ExitCode;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use hyper::ext::ReasonPhrase;
 use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{redirect, Client, NoProxy, Proxy};
-use retainpdf_ask_agent::http::{Body, Cancel, Failure, Http, Request, Response};
+use retainpdf_net::{Body, Cancel, Failure, Http, Request, Response};
 use tokio::runtime::Runtime;
 
 /// 每隔多久看一眼叫停没有。
@@ -18,12 +17,18 @@ const CANCEL_POLL: Duration = Duration::from_millis(50);
 
 /// 只能在普通线程（或 `spawn_blocking`）里用。
 #[derive(Default)]
-pub struct AskHttp {
+pub struct ModelHttp {
     /// 连接超时是跟着 client 走的，按（走不走代理、超时）各留一个。
     clients: Mutex<HashMap<(bool, Duration), Client>>,
+    keeps_alive: bool,
 }
 
-impl AskHttp {
+impl ModelHttp {
+    /// 默认一次请求一条连接；这样的会接着用上一次的，请求多的时候省下握手。
+    pub fn keep_alive() -> Self {
+        Self { keeps_alive: true, ..Self::default() }
+    }
+
     fn client(&self, direct: bool, connect_timeout: Duration) -> Result<Client, Failure> {
         let mut clients = self.clients.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(client) = clients.get(&(direct, connect_timeout)) {
@@ -33,8 +38,12 @@ impl AskHttp {
             .connect_timeout(connect_timeout)
             .user_agent("RetainPDF/1.0")
             .redirect(redirect::Policy::custom(same_host))
-            // 和 Python 版一样一次请求一条连接，不会撞上对面已经关掉的旧连接
-            .pool_max_idle_per_host(0);
+            // 中转站的 HTTP/2 好坏不一，一条连接断了还会连累上面所有的请求
+            .http1_only();
+        if !self.keeps_alive {
+            // 不会撞上对面已经关掉的旧连接
+            builder = builder.pool_max_idle_per_host(0);
+        }
         if direct {
             builder = builder.no_proxy();
         } else {
@@ -64,33 +73,8 @@ fn same_host(attempt: redirect::Attempt<'_>) -> redirect::Action {
 
 fn runtime() -> Result<&'static Runtime, Failure> {
     static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
-    let start = || tokio::runtime::Builder::new_multi_thread().worker_threads(1).thread_name("ask-http").enable_all().build().ok();
+    let start = || tokio::runtime::Builder::new_multi_thread().worker_threads(1).thread_name("model-http").enable_all().build().ok();
     RUNTIME.get_or_init(start).as_ref().ok_or_else(|| Failure::Other("cannot start the HTTP runtime".into()))
-}
-
-/// 命令行是 `<后端程序> ask-agent [summarize]` 就当提问 agent 跑，返回退出码；不是就返回 `None`，照常当服务起。
-pub fn run_ask_agent_if_requested() -> Option<ExitCode> {
-    let mut args = std::env::args_os().skip(1);
-    (args.next()? == *super::BUILTIN_AGENT_COMMAND).then(|| ask_agent_main(args.next().is_some_and(|arg| arg == *"summarize")))
-}
-
-/// 当子进程跑：标准输入输出上说 ACP，`summarize` 是压缩一段对话；配置、密钥都在环境变量里，和 `python -m retainpdf_ask_agent` 一样。
-pub fn ask_agent_main(summarize: bool) -> ExitCode {
-    let env = std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?))).collect();
-    let (input, output, http) = (std::io::stdin(), std::io::stdout(), Arc::new(AskHttp::default()));
-    let done = if summarize {
-        retainpdf_ask_agent::run_summarize(input, output, &env, http)
-    } else {
-        retainpdf_ask_agent::run(input, output, &env, http).map(|()| true)
-    };
-    match done {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::FAILURE,
-        Err(error) => {
-            eprintln!("retainpdf_ask_agent: {}", error.message);
-            ExitCode::from(2)
-        }
-    }
 }
 
 /// 等一步网络：叫停、超时都算没成。
@@ -110,7 +94,7 @@ fn wait<T>(cancel: &Cancel, timeout: Duration, step: impl Future<Output = Result
     })
 }
 
-impl Http for AskHttp {
+impl Http for ModelHttp {
     fn send(&self, request: &Request, cancel: &Cancel) -> Result<Response, Failure> {
         let client = self.client(request.direct, request.connect_timeout)?;
         let method = request.method.parse().map_err(|_| Failure::Other(format!("bad method {}", request.method)))?;
@@ -258,14 +242,14 @@ mod tests {
     }
 
     fn failure(url: String, cancel: &Cancel) -> Failure {
-        AskHttp::default().send(&request(url), cancel).err().unwrap()
+        ModelHttp::default().send(&request(url), cancel).err().unwrap()
     }
 
     #[test]
     fn reads_the_body_and_reports_how_a_request_failed() {
         let second = Duration::from_secs(1);
         let url = serve("HTTP/1.1 503 x\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nhi", Duration::ZERO);
-        let mut response = AskHttp::default().send(&request(url), &Cancel::new()).ok().unwrap();
+        let mut response = ModelHttp::default().send(&request(url), &Cancel::new()).ok().unwrap();
         assert_eq!((response.status, response.header("Content-Type")), (503, "text/plain"));
         assert_eq!(response.body.next().unwrap().unwrap(), b"hi");
         assert_eq!(response.body.next().unwrap(), None);
@@ -280,12 +264,29 @@ mod tests {
     }
 
     #[test]
+    fn keep_alive_uses_the_same_connection_again() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", listener.local_addr().unwrap());
+        // 只接一条连接，第二次请求要走它才有回应
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            while stream.read(&mut [0; 4096]).is_ok_and(|count| count > 0) {
+                stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi").unwrap();
+            }
+        });
+        let http = ModelHttp::keep_alive();
+        for _ in 0..2 {
+            assert_eq!(http.send(&request(url.clone()), &Cancel::new()).ok().unwrap().read_all().unwrap(), b"hi");
+        }
+    }
+
+    #[test]
     fn cancelling_does_not_wait_for_the_server() {
         let cancel = Cancel::new();
         let url = serve("HTTP/1.1 200 x\r\nContent-Length: 9\r\n\r\n", Duration::from_secs(6));
         let mut request = request(url);
         request.read_timeout = Duration::from_secs(30);
-        let mut response = AskHttp::default().send(&request, &cancel).ok().unwrap();
+        let mut response = ModelHttp::default().send(&request, &cancel).ok().unwrap();
         let started = Instant::now();
         let later = cancel.clone();
         std::thread::spawn(move || {
