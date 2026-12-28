@@ -2018,6 +2018,7 @@ name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
  "retainpdf-normalize",
+ "retainpdf-stage-base",
 ]
 
 [[package]]

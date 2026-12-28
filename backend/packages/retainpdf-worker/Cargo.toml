@@ -7,3 +7,4 @@ description = "阶段 worker：后端程序带着子命令再起一份自己，�
 # 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
 [dependencies]
 retainpdf-normalize = { path = "../retainpdf-normalize" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
