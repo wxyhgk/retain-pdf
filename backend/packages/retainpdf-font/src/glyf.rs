@@ -1,8 +1,8 @@
 //! TrueType 轮廓（`glyf` / `loca`）。
 use crate::outline::{Matrix, Outline, Segment};
-use crate::read::{from, i16, slice, u16, u32, u8};
+use crate::read::{i16, u16, u32, u8};
 
-pub(crate) const MORE_COMPONENTS: u16 = 0x20;
+const MORE_COMPONENTS: u16 = 0x20;
 pub(crate) const HAVE_INSTRUCTIONS: u16 = 0x100;
 /// 组合字形套组合字形最多几层；一个字形最多展开多少个部件、多少个点。
 const MAX_DEPTH: usize = 16;
@@ -229,9 +229,4 @@ fn segments(points: &[Point]) -> Vec<Segment> {
         out.push(Segment::Close);
     }
     out
-}
-
-/// 数据里是不是真有东西可画（子集判断空字形用）。
-pub(crate) fn is_drawn(data: &[u8]) -> bool {
-    i16(data, 0).is_some_and(|contours| contours != 0) && !from(data, 10).is_empty() && slice(data, 0, 10).is_some()
 }

@@ -221,21 +221,20 @@ pub(crate) fn write(pairs: &[(u32, u16)], variants: &[(u32, u32, Option<u16>)]) 
 
 /// 装不下 64 KB 时回空的，由格式 12 顶上。
 fn format4(pairs: &[(u32, u16)]) -> Vec<u8> {
-    // （起，止，差值，字形表里的起点）：差值一样的连成一段；短的碎段并起来改用字形表，更省
-    let mut segments: Vec<(usize, usize)> = Vec::new();
+    // （第一对，最后一对，差值是否一样）：差值一样的连成一段；短的碎段并起来改用字形表，更省
+    let mut segments: Vec<(usize, usize, bool)> = Vec::new();
     for i in 0..pairs.len() {
         match segments.last_mut() {
             Some(s) if pairs[i].0 == pairs[i - 1].0 + 1 && pairs[i].1 == pairs[i - 1].1.wrapping_add(1) => s.1 = i,
-            _ => segments.push((i, i)),
+            _ => segments.push((i, i, true)),
         }
     }
-    let direct = |s: &(usize, usize)| pairs[s.1].1.wrapping_sub(pairs[s.0].1) as usize == s.1 - s.0;
-    let cost = |s: &(usize, usize)| if direct(s) { 8 } else { 8 + 2 * (s.1 - s.0 + 1) };
-    let mut merged: Vec<(usize, usize)> = Vec::new();
+    let cost = |s: &(usize, usize, bool)| if s.2 { 8 } else { 8 + 2 * (s.1 - s.0 + 1) };
+    let mut merged: Vec<(usize, usize, bool)> = Vec::new();
     for segment in segments {
         merged.push(segment);
         while let [.., a, b] = merged[..] {
-            let joined = (a.0, b.1);
+            let joined = (a.0, b.1, false);
             if pairs[b.0].0 != pairs[a.1].0 + 1 || 8 + 2 * (b.1 - a.0 + 1) > cost(&a) + cost(&b) {
                 break;
             }
@@ -250,7 +249,7 @@ fn format4(pairs: &[(u32, u16)]) -> Vec<u8> {
         let (start, glyph) = pairs[segment.0];
         columns[0].push(pairs[segment.1].0 as u16);
         columns[1].push(start as u16);
-        if direct(segment) {
+        if segment.2 {
             columns[2].push(glyph.wrapping_sub(start as u16));
             columns[3].push(0);
         } else {

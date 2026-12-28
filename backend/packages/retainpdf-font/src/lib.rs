@@ -5,18 +5,23 @@
 #![forbid(unsafe_code)]
 
 mod cff;
+mod cff_write;
 mod cmap;
 pub mod encoding;
 mod glyf;
+mod layout;
 mod outline;
 mod read;
 mod sfnt;
+mod subset;
 mod type1;
 mod type2;
+mod woff2;
 
 pub use cmap::Subtable;
 pub use outline::{Matrix, Outline, Segment};
 pub use sfnt::{face_count, Metrics, Tag};
+pub use subset::{Format, Subset, SubsetOptions};
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
