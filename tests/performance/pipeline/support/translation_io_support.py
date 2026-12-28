@@ -78,7 +78,7 @@ def run(root, *, timeout=30):
 
 
 def read_artifacts(root):
-    from retainpdf_pipeline.render.translation_loader import load_translated_pages
+    from devtools.tests.translated_pages import load_translated_pages
     output = Path(root) / "translated"
     pages = load_translated_pages(output)
     return pages, json.loads((output / "translation-manifest.json").read_text()), json.loads(

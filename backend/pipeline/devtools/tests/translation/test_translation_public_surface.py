@@ -14,7 +14,6 @@ def _probe_public_import_is_lazy() -> None:
 
     assert public.__all__
     assert "retainpdf_translation.workflow" not in sys.modules
-    assert not any(module_name.startswith("retainpdf_pipeline.render") for module_name in sys.modules)
 
 
 def test_translation_public_resolves_exports_on_demand() -> None:

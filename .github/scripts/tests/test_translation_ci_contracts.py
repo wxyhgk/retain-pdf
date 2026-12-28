@@ -1,4 +1,5 @@
 """Keep the daily offline gate and optional order check distinct from live evals."""
+import json
 import re
 from pathlib import Path
 
@@ -21,17 +22,7 @@ def test_daily_gate_runs_only_benchmarks_after_the_full_devtools_suite():
     assert f'python "{ENTRY}" --suite benchmarks' in workflow
     assert f'python "{ENTRY}"\n' not in workflow
     assert "pipeline/devtools/tests/translation/test_" not in workflow
-    # pipeline 测试拆成互补的两步：装 typst 前跑 not needs_typst，装 typst 后
-    # 只补 needs_typst。两步 -m 互为补集，合起来必须仍是全集。
-    pipeline_tests = '"$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests" -q'
-    assert pipeline_tests + ' -m "not needs_typst"' in workflow
-    assert pipeline_tests + " -m needs_typst\n" in workflow
-    # 只看 python-services 这一段：别的 job 也装 typst。
-    python_services = _job(workflow, "python-services")
-    hermetic = python_services.index(pipeline_tests + ' -m "not needs_typst"')
-    typst_setup = python_services.index(TYPST_SETUP)
-    integration = python_services.index(pipeline_tests + " -m needs_typst\n")
-    assert hermetic < typst_setup < integration
+    assert workflow.count('"$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests" -q') == 1
 
 
 def test_rust_tests_run_with_typst_installed():
@@ -49,14 +40,13 @@ def test_order_check_is_manual_and_never_starts_live_evaluation():
     for live_marker in ("secrets.", "promptfoo", "live_smoke", "--run", "translation-replay"):
         assert live_marker not in workflow
     assert "--locked --all-extras" in workflow
-    assert "uses: ./.github/actions/setup-test-typst" in workflow
 
 
-def test_formula_runtime_matches_repository_version():
+def test_ci_typst_matches_the_version_users_get():
+    """手机版用 typst 排，CI 装的和后端按需下载的是同一版。"""
     action = (ROOT / ".github/actions/setup-test-typst/action.yml").read_text()
-    sample = (ROOT / ".github/workflows/translate-sample-pdf.yml").read_text()
-    assert 'TYPST_VERSION: "0.15.1"' in sample
-    assert "/download/v0.15.1/" in action
+    assets = json.loads((ROOT / "backend/config/runtime_assets.json").read_text())
+    assert f"/download/v{assets['assets']['typst']['version']}/" in action
     assert "curl --fail" in action
     assert '"$GITHUB_ENV"' in action
     assert "TYPST_BIN=" in action

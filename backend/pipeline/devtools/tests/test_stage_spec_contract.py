@@ -1,7 +1,7 @@
 """让 devtools/check_stage_specs_contract.py 真的跑起来。
 
 这个检查器是 Rust/Python stage spec 的契约检查器，架构门禁
-（devtools/architecture_checks/entrypoints.py）要求它必须存在、必须覆盖五个
+（devtools/architecture_checks/entrypoints.py）要求它必须存在、必须覆盖每个
 loader、必须打成功标记——但在这个文件之前，全仓没有任何地方执行它。门禁只
 grep 了它的源码文本，检查器本身从来没被调用过一次。
 
@@ -16,9 +16,8 @@ source_pdf 真的存在），用 `--strict` 跑检查器——找不到 spec 就
 
 为什么选 pytest 而不是往 .github/workflows/tests.yml 里加一步：
 
-1. CI 的 python-services 已经跑两遍 `pytest backend/pipeline/devtools/tests`
-   （一遍装 typst 前的 hermetic 跑，一遍全量），新增用例自动进门禁，不用改
-   workflow，也不会漏掉那个 hermetic 跑。
+1. CI 的 python-services 已经跑 `pytest backend/pipeline/devtools/tests`，新增用例
+   自动进门禁，不用改 workflow。
 2. 检查器需要一份路径已重写、且 source 文件真实存在的 job 目录。shell 步骤做不到
    这件事，除非再写一个辅助脚本——那就等于把 fixture materialize 逻辑复制两份。
 3. 同一个文件里还能顺手把 key 集合和默认值的跨语言断言一起钉住，三条断言共用
@@ -51,10 +50,9 @@ RUST_DEFAULTS_RS = (
     REPO_ROOT / "backend" / "packages" / "retainpdf-core" / "src" / "models" / "defaults.rs"
 )
 
-# checker 支持的 stage（SPEC_LOADERS）里，fixture 实际带了这几份 spec；provider.spec.json 只有 Rust 读，检查器跳过。
+# checker 支持的 stage（SPEC_LOADERS）里，fixture 实际带了这几份 spec；provider、render 的只有 Rust 读，检查器跳过。
 FIXTURE_SPEC_NAMES = (
     "normalize.spec.json",
-    "render.spec.json",
     "translate.spec.json",
 )
 

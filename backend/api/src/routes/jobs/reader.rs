@@ -84,7 +84,7 @@ pub async fn get_reader_metadata(
 ///
 /// 旧书（引擎排的、版面没留下，`not_kept`）在这里登记自动补排（2026-11-28 用户定），回 `backfill_queued`：
 /// 后台一次补一本、原地重新渲染（`app/reader_layout_backfill.rs`），开跑后是 `job_active`，跑完清单就有版面。
-/// 每本在这个进程里只自动试一次；Typst 排的书不自动换引擎，留给 `generate`。
+/// 每本在这个进程里只自动试一次；以前用 Typst 排的书重排后样子会变，留给 `generate`。
 pub async fn get_reader_layout(
     State(state): State<AppState>,
     ApiPath(job_id): ApiPath<String>,

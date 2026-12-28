@@ -26,6 +26,7 @@ impl WorkerContract {
         if let Some(flag) = command.iter().position(|value| value == "-m") {
             let module = command.get(flag + 1).map(String::as_str);
             let worker = command.get(flag + 2).map(String::as_str);
+            // 渲染的 Python 版 2026-12-28 删了，旧任务记的命令里还有。
             let contract = match (module, worker) {
                 (Some("retainpdf_pipeline.translate"), _) => Some(WorkerContract::Translate),
                 (Some("retainpdf_pipeline.render"), _) => Some(WorkerContract::Render),

@@ -16,16 +16,17 @@ pub(super) fn translate_only_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    with_python(config, worker_command(config, "translate-only", spec_path))
+    let mut command = worker_command(config, "translate-only", spec_path);
+    command.extend(["--python".into(), config.python_bin.to_string()]);
+    command
 }
 
-/// 渲染是 Rust 的：`<后端程序> render-only --spec ... --python ...`（`retainpdf-worker`）。学习版、手机版、精修、
-/// Typst 路线它还做不了，用后面那个 Python 起 `retainpdf_pipeline.render`；渲染完重算翻译 QA 也用它。
+/// 渲染只有 Rust 版：`<后端程序> render-only --spec ...`（`retainpdf-worker`），学习版、手机版、精修也走它。
 pub(super) fn render_only_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    with_python(config, worker_command(config, "render-only", spec_path))
+    worker_command(config, "render-only", spec_path)
 }
 
 pub(super) fn domain_prewarm_command(
@@ -39,11 +40,6 @@ pub(super) fn domain_prewarm_command(
 fn worker_command(config: &WorkerCommandRuntimeConfig<'_>, stage: &str, spec_path: &Path) -> Vec<String> {
     let spec_path = spec_path.to_string_lossy().into_owned();
     vec![config.worker_command.to_string(), stage.into(), "--spec".into(), spec_path]
-}
-
-fn with_python(config: &WorkerCommandRuntimeConfig<'_>, mut command: Vec<String>) -> Vec<String> {
-    command.extend(["--python".into(), config.python_bin.to_string()]);
-    command
 }
 
 pub(super) fn normalize_ocr_command(

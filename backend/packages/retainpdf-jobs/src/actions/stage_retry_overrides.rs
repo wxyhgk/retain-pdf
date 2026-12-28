@@ -5,8 +5,7 @@ use retainpdf_core::models::domain::{CreateJobInput, ResolvedJobSpec, RENDER_ENG
 
 use crate::lifecycle::validation::validate_client_ocr_options;
 
-/// 重试 overrides 可以改 render.engine（例如同一任务换 rpr 引擎重渲染对比），
-/// 但非法值要和创建任务一样 400，不能写进 spec 再让 Python 静默回退。
+/// 重试 overrides 里的 render.engine，非法值和创建任务一样回 400。
 fn validate_render_engine_override(engine: &str) -> Result<(), AppError> {
     if RENDER_ENGINES.contains(&engine.trim().to_ascii_lowercase().as_str()) {
         return Ok(());

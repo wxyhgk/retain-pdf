@@ -11,14 +11,14 @@ def test_imported_modules_reports_import_and_from_modules(tmp_path: Path) -> Non
     source = tmp_path / "imports.py"
     source.write_text(
         "import os\n"
-        "import retainpdf_pipeline.render.source_cleanup as cleanup\n"
+        "import retainpdf_pipeline.ocr.tables as cleanup\n"
         "from retainpdf_translation.public import TranslationExecutionRequest\n",
         encoding="utf-8",
     )
 
     assert architecture_common.imported_modules(source) == [
         "os",
-        "retainpdf_pipeline.render.source_cleanup",
+        "retainpdf_pipeline.ocr.tables",
         "retainpdf_translation.public",
     ]
 
@@ -64,9 +64,8 @@ def test_pipeline_main_fails_and_reports_syntax_error(
     def check_noop(errors: list[str]) -> None:
         return None
 
-    monkeypatch.setattr(architecture_pipeline, "check_pipeline_provider_leaks", check_syntax_error)
+    monkeypatch.setattr(architecture_pipeline, "check_service_provider_raw_leaks", check_syntax_error)
     for name in (
-        "check_service_provider_raw_leaks",
         "check_document_semantic_boundaries",
         "check_entrypoint_stable_imports",
         "check_ocr_provider_boundaries",
@@ -75,9 +74,6 @@ def test_pipeline_main_fails_and_reports_syntax_error(
         "check_translation_pipeline_facade_boundary",
         "check_translation_public_surface_usage",
         "check_devtools_translation_internal_usage",
-        "check_render_pipeline_facade_boundary",
-        "check_rendering_internal_boundaries",
-        "check_translation_rendering_separation",
         "check_translation_internal_boundaries",
     ):
         monkeypatch.setattr(architecture_pipeline, name, check_noop)

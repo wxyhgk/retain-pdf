@@ -60,6 +60,8 @@ futures-util = "0.3"
 retainpdf-api-base = { path = "../packages/retainpdf-api-base", features = ["test-fixtures"] }
 retainpdf-ingest = { path = "../packages/retainpdf-ingest", features = ["test-fixtures"] }
 retainpdf-jobs = { path = "../packages/retainpdf-jobs", features = ["test-fixtures"] }
+# 改译文以后，渲染还读得了译文目录
+retainpdf-render = { path = "../packages/retainpdf-render" }
 flate2 = "1"
 tower = { version = "0.5", features = ["util"] }
 # 订阅任务的端到端测试在本机回环端口起真的中转服务（不调任何模型）

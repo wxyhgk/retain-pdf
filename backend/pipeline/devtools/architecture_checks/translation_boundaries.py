@@ -9,8 +9,6 @@ from devtools.architecture_checks.common import rel
 from devtools.architecture_checks.common import scan_py_files
 from devtools.architecture_checks.common import translation_mounts
 from devtools.architecture_checks.common import translation_relative
-from devtools.architecture_checks.translation_rules import FROM_OCR_ENTRYPOINT
-from devtools.architecture_checks.translation_rules import TRANSLATE_ONLY_ENTRYPOINT
 from devtools.architecture_checks.translation_rules import TRANSLATION_ALLOWED_ROOT_DIRS
 from devtools.architecture_checks.translation_rules import TRANSLATION_ALLOWED_ROOT_FILES
 from devtools.architecture_checks.translation_rules import TRANSLATION_LAYER_IMPORT_EXCEPTIONS
@@ -118,8 +116,6 @@ def check_translation_internal_boundaries(errors: list[str]) -> None:
     forbidden_public_eager_imports = (
         "from retainpdf_translation.",
         "import retainpdf_translation.",
-        "from retainpdf_pipeline.render",
-        "import retainpdf_pipeline.render",
     )
     for item in forbidden_public_eager_imports:
         if item in public_text:
@@ -128,29 +124,11 @@ def check_translation_internal_boundaries(errors: list[str]) -> None:
             )
             break
 
-    forbidden_runtime_imports = (
-        "from retainpdf_pipeline.runtime.pipeline",
-        "import retainpdf_pipeline.runtime.pipeline",
-    )
     for path in [*scan_py_files(SCRIPTS_ROOT), *scan_py_files(TRANSLATION_ROOT)]:
         for module in imported_modules(path):
             if module_allowed(module, TRANSLATION_REMOVED_COMPAT_IMPORTS):
                 errors.append(
-                    f"{rel(path)}: removed translation compat import '{module}'; use the real core/entrypoints/llm path"
-                )
-                break
-
-    for path in scan_py_files(TRANSLATION_ROOT):
-        if path in {TRANSLATE_ONLY_ENTRYPOINT, FROM_OCR_ENTRYPOINT}:
-            continue
-        if translation_layer_for(path) == "workflow":
-            continue
-        text = read_text(path)
-        rel_path = rel(path)
-        for item in forbidden_runtime_imports:
-            if item in text:
-                errors.append(
-                    f"{rel_path}: translation internals must not import retainpdf_pipeline.runtime.pipeline directly"
+                    f"{rel(path)}: '{module}' was removed; use the real core/entrypoints/llm path"
                 )
                 break
 
@@ -170,16 +148,12 @@ def check_translation_internal_boundaries(errors: list[str]) -> None:
             # 靠读代码根本看不出来。
             "from retainpdf_translation_classic.llm.shared.orchestration",
             "import retainpdf_translation_classic.llm.shared.orchestration",
-            "from retainpdf_pipeline.render",
-            "import retainpdf_pipeline.render",
-            "from retainpdf_pipeline.runtime.pipeline",
-            "import retainpdf_pipeline.runtime.pipeline",
         )
         for item in forbidden:
             if item in text:
                 errors.append(
                     f"{rel_path}: provider modules must stay transport-only and must not import "
-                    f"orchestration/workflow/policy/render/runtime (found {item!r}); "
+                    f"orchestration/workflow/policy (found {item!r}); "
                     f"编排层依赖 provider,不能倒过来 —— 哪怕 import 写在函数体内不会报错"
                 )
                 break
@@ -200,8 +174,6 @@ def check_translation_internal_boundaries(errors: list[str]) -> None:
             "import retainpdf_translation.services.results",
             "from retainpdf_translation_classic.services.memory",
             "import retainpdf_translation_classic.services.memory",
-            "from retainpdf_pipeline.runtime.pipeline",
-            "import retainpdf_pipeline.runtime.pipeline",
         )
         for item in forbidden:
             if item in text:

@@ -6,6 +6,7 @@ import pytest
 
 
 from devtools.architecture_checks import stage_contract_duplicates as gate
+from devtools.architecture_checks.common import BACKEND_ROOT
 
 
 def _synthetic_package(
@@ -407,21 +408,12 @@ def test_self_guard_rejects_a_required_symbol_that_stopped_being_compared(
 # ---- 真实仓库 ---------------------------------------------------------------
 
 
-def test_real_repository_still_covers_the_translation_record_schema() -> None:
-    """判据的落点必须是真在比对 88 字段那张表,而不是「扫到了但没比」。"""
-    copy_path = gate.DUPLICATE_SCAN_ROOT / "render" / "workflow" / "translation_records.py"
-    source_path = gate.resolve_module_path(
-        "retainpdf_translation.core.payload.template_records"
-    )
+def test_real_repository_still_compares_the_translation_vocabulary() -> None:
+    """判据的落点必须是真在比对,而不是「扫到了但没比」。"""
+    ((copy_path, source_module), names), = gate.REQUIRED_COMPARISONS.items()
+    source_path = gate.resolve_module_path(source_module)
     assert source_path is not None
-
-    modules = gate.duplicate_source_modules(copy_path)
-    assert modules is not None
-    assert "retainpdf_translation.core.payload.template_records" in modules
-
-    copy_symbols = gate.contract_symbols(copy_path)
-    source_symbols = gate.contract_symbols(source_path)
-    kind, keys = copy_symbols["build_translation_record"]
-    assert kind == "dict-keys"
-    assert len(keys) >= 50
-    assert keys == source_symbols["build_translation_record"][1]
+    copy = gate.contract_symbols(BACKEND_ROOT / copy_path)
+    source = gate.contract_symbols(source_path)
+    for name in names:
+        assert copy[name][1] and copy[name] == source[name]

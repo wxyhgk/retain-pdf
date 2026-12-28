@@ -11,16 +11,13 @@ def test_rejects_direct_legacy_compat_import_outside_boundary(
     monkeypatch,
 ) -> None:
     translation_root = tmp_path / "translation"
-    rendering_root = tmp_path / "rendering"
     translation_root.mkdir()
-    rendering_root.mkdir()
-    (rendering_root / "layout.py").write_text(
+    (translation_root / "layout.py").write_text(
         "from retainpdf_pipeline.ocr.document_schema.legacy_compat import resolve_legacy_block_class\n",
         encoding="utf-8",
     )
 
     monkeypatch.setattr(document_semantics, "TRANSLATION_ROOT", translation_root)
-    monkeypatch.setattr(document_semantics, "RENDERING_ROOT", rendering_root)
     monkeypatch.setattr(document_semantics, "PACKAGE_ROOT", tmp_path / "empty-package")
     monkeypatch.setattr(document_semantics, "LEGACY_COMPAT_IMPORTERS", set())
 
@@ -37,16 +34,13 @@ def test_rejects_decision_diff_import_from_production_package(
 ) -> None:
     package_root = tmp_path / "retainpdf_pipeline"
     translation_root = package_root / "translate"
-    rendering_root = package_root / "render"
     translation_root.mkdir(parents=True)
-    rendering_root.mkdir(parents=True)
     (package_root / "runtime.py").write_text(
         "from retainpdf_pipeline.ocr.document_schema.decision_diff import audit_document\n",
         encoding="utf-8",
     )
 
     monkeypatch.setattr(document_semantics, "TRANSLATION_ROOT", translation_root)
-    monkeypatch.setattr(document_semantics, "RENDERING_ROOT", rendering_root)
     monkeypatch.setattr(document_semantics, "PACKAGE_ROOT", package_root)
 
     errors: list[str] = []
@@ -61,9 +55,7 @@ def test_rejects_direct_legacy_field_read_from_consumer(
     monkeypatch,
 ) -> None:
     translation_root = tmp_path / "translation"
-    rendering_root = tmp_path / "rendering"
     translation_root.mkdir()
-    rendering_root.mkdir()
     (translation_root / "policy.py").write_text(
         "def classify(item):\n"
         "    return item.get('raw_block_type') or item['normalized_sub_type']\n",
@@ -71,7 +63,6 @@ def test_rejects_direct_legacy_field_read_from_consumer(
     )
 
     monkeypatch.setattr(document_semantics, "TRANSLATION_ROOT", translation_root)
-    monkeypatch.setattr(document_semantics, "RENDERING_ROOT", rendering_root)
     monkeypatch.setattr(document_semantics, "PACKAGE_ROOT", tmp_path / "empty-package")
     monkeypatch.setattr(document_semantics, "LEGACY_FIELD_READERS", set())
 

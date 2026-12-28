@@ -21,7 +21,7 @@
 - OCR 上传、服务商处理、规范化报 `display_stage=ocr`；服务商的页进度用 `stage=ocr_processing`、`progress.unit=page`。
 - 翻译批次报 `display_stage=translation`、`stage=translating`、`progress.unit=batch`；`continuation_review`、`page_policies`、
   `domain_inference`、`garbled_repair` 这些页级小阶段用 `progress.unit=page`。
-- 渲染页进度报 `display_stage=render`、`stage=rendering`、`progress.unit=page`；Typst 编译、叠加、保存拿不到页进度时可以用 `step`。
+- 渲染页进度报 `display_stage=render`、`stage=rendering`、`progress.unit=page`；叠加、保存拿不到页进度时可以用 `step`。
 
 ## status 和 stage
 

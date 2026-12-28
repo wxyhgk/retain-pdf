@@ -205,10 +205,9 @@ Rust 根据 workflow 选择运行计划：
 渲染策略也在 `render` 中集中配置。当前默认：
 
 - `render.source_cleanup_strategy = "pikepdf_text_strip"`
-- 含义：默认先用 pikepdf 按 bbox 删除原 PDF content-stream text-op，再由 Typst 翻译块自带背景色做视觉覆盖
-- 可选值：`typst_fill | pikepdf_text_strip | bbox_text_strip | legacy | redact_restore_formulas`
-- `pikepdf_text_strip` 表示渲染前用 pikepdf 做路径级 content-stream text-op 删除，再由 Typst 背景块做视觉覆盖；`bbox_text_strip`、`legacy`、`redact_restore_formulas` 当前都是兼容别名，行为等同 `pikepdf_text_strip`
-- `render.engine = "rpr_fit"`（默认）| `"rpr"` | `"typst"`：`rpr_fit` / `rpr` 走自研排版引擎 retain-pdf-rendering，引擎直接写 PDF（`rpr_fit` 字号由引擎按测量决定，`rpr` 用 retain-pdf 的字号规则），`typst` 是原 Typst 路线；`dual` 模式、非思源宋体字体、Node 不可用（需 ≥ 22.8）、引擎依赖缺失或引擎失败时自动回退 `typst`，回退原因记进 `pipeline_summary` 的 warning 与 `fit_report.reason`。写进 `render.spec.json.params.engine` 与 `provider.spec.json.render.engine`；原地重渲染 / 精修沿用任务的值，retry-stage `overrides.render.engine` 可切换
+- 含义：按译文要盖住的框从原 PDF 的内容流里删掉文字，再叠上译文
+- 可选值：`pikepdf_text_strip | bbox_text_strip | legacy | redact_restore_formulas`，做法都一样
+- `render.engine = "rpr_fit"`（默认）：自研排版引擎，字号由引擎按测量决定，直接写 PDF，公式走 MathJax。`"rpr"`、`"typst"` 是旧任务里的值，照收、同样用 `rpr_fit`（旧的 Typst 路线 2026-12-28 去掉）。引擎用不了（Node 要 ≥ 22.8、依赖没装）是 `render_engine_unavailable`，没排成是 `render_engine_failed`，不再退回别的引擎
 
 ### 第五步：job_runner 进入运行时主链
 
@@ -341,7 +340,7 @@ Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs
 - 翻译批次进度：`display_stage=translation`, `stage=translating`, `progress.unit=batch`
 - 翻译页级子阶段：`continuation_review`, `page_policies`, `domain_inference`, `garbled_repair`, `progress.unit=page`
 - 渲染页进度：`display_stage=render`, `stage=rendering`, `progress.unit=page`
-- Typst compile / overlay / saving：无法按页汇报时使用 `progress.unit=step`
+- 引擎排版 / 合并 / 保存：无法按页汇报时使用 `progress.unit=step`
 
 当前正式失败口径已经是：
 

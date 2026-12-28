@@ -7,7 +7,6 @@ import fitz
 from retainpdf_pipeline.ocr.document_schema.adapters import adapt_payload_to_document_v1
 from retainpdf_pipeline.ocr.document_schema.providers import PROVIDER_GENERIC_FLAT_OCR
 from retainpdf_pipeline.ocr.document_schema.toc_pages import split_toc_blocks_with_text_layer
-from retainpdf_pipeline.render.workflow.source_page_records import extract_text_items as render_extract_text_items
 from retainpdf_translation.core.ocr.json_extractor import extract_text_items
 
 ROWS = [("1", "Analyzing the Audience", "1"), ("", "Analyze who your audience is", "3"),
@@ -50,17 +49,16 @@ def _split_document(*, translate: bool = True):
 
 def test_toc_entries_are_translated_one_by_one():
     document = _split_document()
-    for extract in (extract_text_items, render_extract_text_items):
-        items = extract(document, 0)
-        # 每条后面跟它的页码小块（定译就是页码本身，不发请求；排版时在原处重画）
-        assert [item.text for item in items] == [
-            "1 Analyzing the Audience", "1", "Analyze who your audience is", "3", "References", "13",
-            "2 Balancing Precision", "15",
-        ]
-        assert [item.item_id for item in items] == [f"p001-b{index:03d}" for index in range(8)]
-        labels = [item for item in items if item.metadata.get("structure_role") == "toc_page_label" or getattr(item, "structure_role", "") == "toc_page_label"]
-        assert [item.metadata["fixed_translation"] for item in labels] == ["1", "3", "13", "15"]
-        assert {item.metadata["fixed_translation_source"] for item in labels} == {"toc_page_label"}
+    items = extract_text_items(document, 0)
+    # 每条后面跟它的页码小块（定译就是页码本身，不发请求；排版时在原处重画）
+    assert [item.text for item in items] == [
+        "1 Analyzing the Audience", "1", "Analyze who your audience is", "3", "References", "13",
+        "2 Balancing Precision", "15",
+    ]
+    assert [item.item_id for item in items] == [f"p001-b{index:03d}" for index in range(8)]
+    labels = [item for item in items if item.metadata.get("structure_role") == "toc_page_label" or getattr(item, "structure_role", "") == "toc_page_label"]
+    assert [item.metadata["fixed_translation"] for item in labels] == ["1", "3", "13", "15"]
+    assert {item.metadata["fixed_translation_source"] for item in labels} == {"toc_page_label"}
 
 
 def test_page_labels_get_their_fixed_translation_without_a_model_request():

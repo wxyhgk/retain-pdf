@@ -32,7 +32,6 @@ permissions:
 env:
   DESKTOP_ROOT: frontend/desktop
   TYPST_VERSION: "0.15.1"
-  CMARKER_VERSION: "0.1.10"
   MITEX_VERSION: "0.2.7"
   # Linux 安装包能装的最旧系统：包里每个 ELF 要的 glibc 都不许超过它（#162 之后）。
   # 2.28 = Debian 10 / RHEL 8 / Ubuntu 18.10 一代；Electron 44 自己要 2.25，manylinux_2_28 的轮子正好 2.28。
@@ -141,7 +140,6 @@ jobs:
         run: |
           $bundleRoot = Join-Path $PWD "$env:DESKTOP_ROOT/src/runtime/shared/typst-packages/preview"
           $packages = @(
-            @{ Name = "cmarker"; Version = "${{ env.CMARKER_VERSION }}" },
             @{ Name = "mitex"; Version = "${{ env.MITEX_VERSION }}" }
           )
           if (Test-Path (Join-Path $PWD "$env:DESKTOP_ROOT/src/runtime/shared/typst-packages")) {
@@ -405,7 +403,7 @@ jobs:
           bundle_root="$PWD/$DESKTOP_ROOT/src/runtime/shared/typst-packages/preview"
           rm -rf "$PWD/$DESKTOP_ROOT/src/runtime/shared/typst-packages"
           mkdir -p "$bundle_root"
-          for spec in "cmarker:${{ env.CMARKER_VERSION }}" "mitex:${{ env.MITEX_VERSION }}"; do
+          for spec in "mitex:${{ env.MITEX_VERSION }}"; do
             name="${spec%%:*}"
             version="${spec##*:}"
             url="https://packages.typst.org/preview/${name}-${version}.tar.gz"
@@ -767,7 +765,7 @@ jobs:
           bundle_root="$PWD/$DESKTOP_ROOT/src/runtime/shared/typst-packages/preview"
           rm -rf "$PWD/$DESKTOP_ROOT/src/runtime/shared/typst-packages"
           mkdir -p "$bundle_root"
-          for spec in "cmarker:${{ env.CMARKER_VERSION }}" "mitex:${{ env.MITEX_VERSION }}"; do
+          for spec in "mitex:${{ env.MITEX_VERSION }}"; do
             name="${spec%%:*}"
             version="${spec##*:}"
             url="https://packages.typst.org/preview/${name}-${version}.tar.gz"

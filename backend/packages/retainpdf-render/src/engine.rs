@@ -32,6 +32,11 @@ impl Failure {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self { code, message: message.into() }
     }
+
+    /// 是这台机器的事（引擎没装齐、Node 起不来），原样再排还是一样。
+    pub fn is_unavailable(&self) -> bool {
+        self.code.starts_with("node_") || matches!(self.code, "engine_not_installed" | "engine_dependencies_missing" | "engine_not_runnable")
+    }
 }
 
 impl std::fmt::Display for Failure {
@@ -175,6 +180,10 @@ impl Engine {
         match out.code {
             Some(0) => {}
             None if out.is_timeout => return Err(Failure::new("engine_timeout", format!("排版引擎超时（{seconds} 秒）"))),
+            // 桌面版的字体是按需下载的，没下好引擎只会报一句找不到字体。
+            _ if self.body_font().is_none() => {
+                return Err(Failure::new("fonts_missing", "没有思源宋体，多半是还没下载好：检查网络后重新渲染，会自动再下一次"));
+            }
             code => {
                 let code = code.map_or_else(|| "被中断".to_owned(), |code| format!("退出码 {code}"));
                 return Err(Failure::new("engine_error", format!("排版引擎失败（{code}）：{}", reason(&out.stderr))));

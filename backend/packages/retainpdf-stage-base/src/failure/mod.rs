@@ -215,6 +215,9 @@ impl Facts<'_> {
             "phone_layout_interrupted" => {
                 return verdict("phone_layout_interrupted", "手机版上次做到一半断了", true);
             }
+            // 引擎的原话也一样。
+            "render_engine_unavailable" => return verdict("render_engine_unavailable", "排版引擎用不了", false),
+            "render_engine_failed" => return verdict("render_engine_failed", "排版引擎没排成", true),
             _ => {}
         }
         // 本机环境类的证据是错误类型本身，比后面按文字、状态码猜的可靠。

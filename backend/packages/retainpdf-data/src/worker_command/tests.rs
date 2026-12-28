@@ -297,7 +297,7 @@ fn translate_only_command_uses_translation_stage_command() {
 }
 
 /// 渲染配置带上 OCR 归一化文档的准确位置：译文被复制进新任务、OCR 文档还在原任务时，渲染端不再按
-/// 「译文目录的上一级 ocr/normalized/」推算（会落到新任务下空的 ocr/，rpr_fit 找不到文档回退 Typst）。
+/// 「译文目录的上一级 ocr/normalized/」推算（会落到新任务下空的 ocr/，引擎找不到文档就排不成）。
 #[test]
 fn render_spec_carries_the_normalized_document_when_known() {
     let config = test_config();
@@ -390,7 +390,7 @@ fn render_only_command_uses_render_stage_command_and_artifacts() {
     );
 
     assert_eq!(cmd[..2], ["retainpdf-worker", "render-only"]);
-    assert_eq!(arg_value(&cmd, "--python"), Some("python"), "做不了的交给它");
+    assert!(!contains(&cmd, "--python"), "没有 Python 版可退");
     assert!(contains(&cmd, "--spec"));
     assert!(!contains(&cmd, "--mode"));
     assert!(!contains(&cmd, "--batch-size"));

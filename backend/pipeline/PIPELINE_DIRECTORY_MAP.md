@@ -22,14 +22,8 @@ OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 
            python -m retainpdf_pipeline.translate
              -> translate/entrypoints/translate_only_pipeline.py
                 -> translate/translation_stage.py -> retainpdf_translation
-渲染       rust_api render-only（Rust，`backend/packages/retainpdf-render`）；只有它不会的才转给
-           python -m retainpdf_pipeline.render               手机版、refine、别的引擎，和 rpr_fit 没排成时的退路；
-             -> runtime/pipeline/render_only_pipeline.py      渲染前跑 refine、渲染后刷新译文质检
-                -> render/workflow/render_only.py -> render/render_stage.py
+渲染       <后端程序> render-only（Rust，`backend/packages/retainpdf-render`；渲染前的精修、渲染后的译文质检、手机版也是 Rust）
 ```
-
-渲染一定要经过 `runtime/pipeline/render_only_pipeline.py`：直接调 `render/workflow/render_only.py` 会悄悄跳过
-refine 和质检（`render/__main__.py` 的说明）。
 
 辅助任务走安装后的命令 `retainpdf-pipeline <子命令>`（命令名可用 `RUST_API_PIPELINE_COMMAND` 改）：
 `translation-replay`（重翻一条，默认不写回）。`translation-revise`（改一条译文）、`diagnose-failure`（失败诊断）
@@ -38,11 +32,9 @@ refine 和质检（`render/__main__.py` 的说明）。
 
 ## 只在本地用的入口
 
-`retainpdf-pipeline` 的这几个子命令 Rust 不调，只给人工本地跑：
+`retainpdf-pipeline` 的这两个子命令 Rust 不调，只给人工本地跑：
 
-- `book` / `translate-from-ocr`：`translate/entrypoints/from_ocr_pipeline.py` -> `runtime/pipeline/book_pipeline.py`，
-  在一个进程里串起 normalized OCR -> 翻译 -> 渲染。
-- `normalize-ocr`、`translate-only`、`render-only`：和上面生产阶段同一套实现，方便单独跑一段。
+- `normalize-ocr`、`translate-only`：和上面生产阶段同一套契约，方便单独跑一段。单独渲染用 `rust_api render-only --spec …`。
 
 子命令的分发在 [`retainpdf_pipeline/entrypoints/console.py`](./retainpdf_pipeline/entrypoints/console.py)。
 
@@ -56,10 +48,7 @@ refine 和质检（`render/__main__.py` 的说明）。
   [`retainpdf_pipeline/ocr/document_schema/`](./retainpdf_pipeline/ocr/document_schema)
 - 改翻译主链：独立包 [`backend/translation/`](../translation/README.md)；
   流水线里的 [`retainpdf_pipeline/translate/`](./retainpdf_pipeline/translate) 只是 worker 外壳
-- 改渲染主链：
-  [`retainpdf_pipeline/render/`](./retainpdf_pipeline/render)
-- 改渲染前后的 refine、质检：
-  [`retainpdf_pipeline/runtime/pipeline/`](./retainpdf_pipeline/runtime/pipeline)
+- 改渲染：[`backend/packages/retainpdf-render`](../packages/retainpdf-render)（Rust）；进程入口、渲染前后的精修和质检在 `retainpdf-worker` 的 `render.rs`
 
 ## 顶层目录地图
 
@@ -70,16 +59,6 @@ refine 和质检（`render/__main__.py` 的说明）。
   `diagnose_failure_with_ai.py`）。
 - 不该做的事：
   不自己拼服务商流程，不直接碰翻译、渲染的深层实现。
-
-### `retainpdf_pipeline/runtime/pipeline/`
-
-- 作用：
-  - [`render_only_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py)：
-    生产渲染进程的入口，渲染前跑 refine、渲染后刷新译文质检。
-  - [`book_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/book_pipeline.py)：
-    本地 `book` 命令在一个进程里串翻译和渲染；生产不走这里。
-- 不该做的事：
-  不理解服务商原始 JSON，不吸收翻译策略细节，不实现 PDF 底层渲染。
 
 ### `retainpdf_pipeline/ocr/document_schema/`
 
@@ -125,45 +104,13 @@ refine 和质检（`render/__main__.py` 的说明）。
     翻译 worker 包装入口。
   - [`entrypoints/domain_prewarm.py`](./retainpdf_pipeline/translate/entrypoints/domain_prewarm.py)
     领域预热进程入口。
-  - [`entrypoints/from_ocr_pipeline.py`](./retainpdf_pipeline/translate/entrypoints/from_ocr_pipeline.py)
-    本地 `book` / `translate-from-ocr` 命令的入口。
-
-### `retainpdf_pipeline/render/`
-
-- 作用：
-  把翻译产物和源 PDF 变成最终 PDF。
-- 进入条件：
-  改 overlay、Typst、背景修复、压缩、render-only 协议时进这里。目录说明见
-  [`render/README.md`](./retainpdf_pipeline/render/README.md)。
-- 关键文件：
-  - [`__main__.py`](./retainpdf_pipeline/render/__main__.py)
-    `python -m retainpdf_pipeline.render` 进程入口（转到 `runtime/pipeline/render_only_pipeline.py`）。
-  - [`render_stage.py`](./retainpdf_pipeline/render/render_stage.py)
-    渲染阶段门面。
-  - [`translation_loader.py`](./retainpdf_pipeline/render/translation_loader.py)
-    读取 `translation-manifest.json` 和逐页 payload。
-  - [`render_inputs.py`](./retainpdf_pipeline/render/render_inputs.py)
-    render-only 输入协议收口。
-  - [`workflow/render_only.py`](./retainpdf_pipeline/render/workflow/render_only.py)
-    渲染 worker 本体。
-  - [`workflow/prepare_stage.py`](./retainpdf_pipeline/render/workflow/prepare_stage.py)
-    渲染准备进程入口。
-  - [`output/typst/`](./retainpdf_pipeline/render/output/typst)
-    Typst 输出主链。
-
-### `retainpdf_pipeline/services/pipeline_shared/`
-
-- 作用：
-  只有依赖 OCR 规范化报告的 pipeline summary（`summary.py`）。stdout 标签、事件、JSON IO
-  在底座包 [`backend/base`](../base/README.md)（`retainpdf_base`），流水线和翻译都从那里拿。
-  `retainpdf_pipeline/services/` 下只有这一个子目录。
 
 ### `retainpdf_pipeline/foundation/`
 
 - 作用：
-  配置（`config/`）、共享工具（`shared/`：任务目录、stage spec、结构化错误等）。
+  共享工具（`shared/`：任务目录、stage spec、结构化错误等）。
 - 进入条件：
-  改跨阶段共享的配置或 stage spec 协议时进这里。
+  改 stage spec 协议时进这里。
 
 ### `devtools/`
 
@@ -185,13 +132,13 @@ refine 和质检（`render/__main__.py` 的说明）。
 - “这是翻译结果不对吗？”
   先看翻译包 `backend/translation/retainpdf_translation/`；worker 外壳在 `retainpdf_pipeline/translate/`
 - “这是 PDF 渲染不对吗？”
-  先看 `retainpdf_pipeline/render/`
+  先看 `backend/packages/retainpdf-render`（Rust）和排版引擎 `backend/rendering-engine`
 
 ## 三条边界红线
 
-- 编排（Rust `job_runner`、本地 `runtime/pipeline/book_pipeline.py`）不理解服务商原始 JSON，也不直接 import 服务商私有实现。
-- `translate/`、`render/` 和翻译包不消费服务商原始结构，只消费 `document.v1.json` 和翻译产物这些交接物。
-- `ocr/`、`translate/`、`render/` 三个阶段之间不互相 import；共享的读写契约照抄一份，由
+- 编排（Rust `job_runner`）不理解服务商原始 JSON，也不直接 import 服务商私有实现。
+- `translate/` 和翻译包不消费服务商原始结构，只消费 `document.v1.json` 和翻译产物这些交接物。
+- `ocr/`、`translate/` 之间不互相 import；共享的读写契约照抄一份，由
   `devtools/architecture_checks/stage_contract_duplicates.py` 盯着不分叉。
 
 ## 新人阅读顺序
@@ -200,6 +147,4 @@ refine 和质检（`render/__main__.py` 的说明）。
    整体目录、阶段契约和产物。
 2. 这份地图
    知道改哪里。
-3. [`retainpdf_pipeline/runtime/pipeline/README.md`](./retainpdf_pipeline/runtime/pipeline/README.md)
-   渲染进程的前后处理和本地串联。
-4. 再按模块进入 `ocr/document_schema/`、`render/` 的 README，以及翻译包的 README。
+3. 再按模块进入 `ocr/document_schema/` 的 README，以及翻译包的 README。

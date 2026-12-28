@@ -168,7 +168,7 @@ pub struct ReaderMetadataView {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct ReaderLayoutView {
     pub available: bool,
-    /// `no_translated_pdf` | `not_engine_route` | `unsupported_render` | `merged_reading` | `not_kept`；有版面时 null。
+    /// `no_translated_pdf` | `not_engine_route` | `merged_reading` | `not_kept`；有版面时 null。
     pub reason: Option<String>,
     /// 版面格式，现在是 `rpr_layout_v1`。
     pub schema: Option<String>,

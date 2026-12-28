@@ -100,7 +100,7 @@ RUNPATH 写死成 `/opt/hostedtoolcache/...`，用户机器上会载到系统里
 
 非 Python 二进制依赖：
 
-- `typst`：必需
+- `typst`：只有手机版排版要
 - `gs`：可选压缩路径依赖
 
 ## 为什么这样做

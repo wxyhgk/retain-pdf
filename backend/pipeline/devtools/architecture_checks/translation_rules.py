@@ -7,7 +7,6 @@ from devtools.architecture_checks.common import SCRIPTS_ROOT
 from devtools.architecture_checks.common import TRANSLATION_PACKAGE_ROOT
 from devtools.architecture_checks.common import translation_relative
 
-PIPELINE_ROOT = PACKAGE_ROOT / "runtime" / "pipeline"
 DOCUMENT_SCHEMA_ROOT = PACKAGE_ROOT / "ocr" / "document_schema"
 # 翻译库本体：独立包 retainpdf-translation（backend/translation/retainpdf_translation）。
 # 只许依赖自己、底座包 retainpdf_base 和公式包 retainpdf_math，不许 import 流水线。
@@ -15,12 +14,10 @@ TRANSLATION_ROOT = TRANSLATION_PACKAGE_ROOT
 # 流水线里的翻译 worker 外壳：Rust 用 `python -m retainpdf_pipeline.translate` 启动，
 # 外壳读 stage spec、建任务目录，再调翻译包的 public 门面。
 TRANSLATION_SHELL_ROOT = PACKAGE_ROOT / "translate"
-RENDERING_ROOT = PACKAGE_ROOT / "render"
 DEVTOOLS_ROOT = SCRIPTS_ROOT / "devtools"
 TRANSLATION_STAGE_PIPELINE = TRANSLATION_SHELL_ROOT / "translation_stage.py"
 
 TRANSLATE_ONLY_ENTRYPOINT = TRANSLATION_SHELL_ROOT / "entrypoints" / "translate_only_pipeline.py"
-FROM_OCR_ENTRYPOINT = TRANSLATION_SHELL_ROOT / "entrypoints" / "from_ocr_pipeline.py"
 TRANSLATION_ALLOWED_ROOT_DIRS = {
     "artifacts",
     "core",
@@ -375,14 +372,14 @@ TRANSLATION_LAYER_FROZEN_IMPORTS: dict[Path, frozenset[str]] = {
         "retainpdf_translation.services.quality",
     }),
 }
-# 以前 workflow/execution_runner.py 能启动渲染预热（retainpdf_pipeline.render.source.prewarm），
-# 那处 import 早已不在；翻译拆成独立包以后也不可能再 import 渲染（流水线依赖翻译包，反过来成环）。
-TRANSLATION_RENDERING_IMPORT_EXCEPTIONS: dict[Path, tuple[str, ...]] = {}
 TRANSLATION_SHARED_COMPAT_IMPORTS = (
     "retainpdf_translation.core.item_reader",
     "retainpdf_translation.services.context.session_context",
 )
 TRANSLATION_REMOVED_COMPAT_IMPORTS = (
+    # Python 版的渲染和它的编排 2026-12-28 删了
+    "retainpdf_pipeline.render",
+    "retainpdf_pipeline.runtime",
     "retainpdf_pipeline.translate.from_ocr_pipeline",
     "retainpdf_pipeline.translate.translate_only_pipeline",
     "retainpdf_pipeline.translate.item_reader",

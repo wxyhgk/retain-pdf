@@ -2,83 +2,31 @@
 
 这份文档描述 `backend/pipeline/retainpdf_pipeline` 的长期维护边界。目标不是减少文件数量，而是保证代码增长后仍能定位、测试和修改。
 
+排版（译文 PDF）不在 Python：2026-12-28 起只有 Rust 的 `backend/packages/retainpdf-render`，`render/`、`runtime/`、`services/` 都删了。
+
 ## 总体分层
 
 ```text
 entrypoints
-  -> runtime/pipeline
-    -> services/*
-      -> foundation
+  -> ocr / translate
+    -> foundation、backend/base（retainpdf_base）
 ```
-
-职责：
 
 - `entrypoints/`
   命令行入口，只解析参数并调用稳定服务入口。
-- `runtime/pipeline/`
-  阶段编排层，负责 OCR、翻译、渲染的顺序、阶段 spec、事件和产物交接。
-- `services/`
-  具体能力层，包含 OCR provider、document schema、translation、rendering 等业务能力。
+- `ocr/document_schema`、`ocr/mineru_provider`
+  原始 OCR 结果变成 `document.v1`（生产用 Rust 的 `retainpdf-normalize`，这份给回填和测试）。
+- `translate/`
+  普通翻译引擎的 worker 外壳，翻译本身在 `backend/translation`。
 - `foundation/`
-  配置、共享基础工具和跨服务底层能力。
-
-## 稳定子系统
-
-```text
-ocr/document_schema
-ocr/ocr_provider
-ocr/mineru_provider
-translate
-render
-services/pipeline_shared
-backend/base（retainpdf_base：阶段事件、stdout 标签、JSON IO、路径、密钥）
-runtime/pipeline
-```
+  任务目录、阶段 spec、结构化错误。
+- `backend/base`
+  阶段事件、stdout 标签、JSON IO、路径、密钥。
 
 核心规则：
 
 - OCR provider raw payload 必须先进入 `document_schema`，产出 `document.v1`。
 - 翻译主链只消费 `document.v1` 和 translation stage spec。
-- 渲染主链只消费源 PDF、translation manifest、逐页翻译 payload 和 render stage spec。
-- `runtime/pipeline` 只负责编排，不吸收 provider、LLM、Typst、redaction 的细节。
-
-## 渲染层边界
-
-```text
-render/workflow
-  -> document / analysis
-  -> source
-  -> layout
-  -> output
-```
-
-职责：
-
-- `workflow/`
-  串联渲染模式，选择 overlay、dual、background typst 等路径。
-- `analysis/`
-  页面画像、页面分类和页面渲染路线决策。
-- `document/`
-  页码映射、目录/书签复制和文档级辅助。
-- `source/background/`
-  生成 cleaned background PDF。
-- `source/cleanup/`
-  直接操作 PDF page，负责删除或覆盖原文区域。
-- `layout/`
-  把 translated items 转成 `RenderBlock` / page specs。
-- `output/typst/`
-  生成 Typst source，编译 overlay PDF，执行 overlay merge。
-- `source/compression/`
-  PDF 压缩。
-- `layout/model/`
-  渲染公共数据模型。
-
-禁止方向：
-
-- `output/typst` 不 import `source/cleanup`。
-- `layout` 不 import `output/typst`、`source/cleanup`、`source/prepare`。
-- `source/cleanup` 不 import `output/typst` 或高层 layout 逻辑。
-- `runtime/pipeline` 不直接 import `render.output.typst`、`render.source.cleanup`、`render.layout`。
 
 ## 翻译层边界
 
@@ -109,7 +57,6 @@ retainpdf_translation/workflow
 禁止方向：
 
 - `translate/translation_stage.py` 不直接 import `policy`、`llm`、`diagnostics` 内部细节。
-- `translation` 不 import `render`。
 - `translation` 不消费 provider raw JSON。
 
 ## OCR 边界
@@ -122,7 +69,7 @@ ocr_provider / mineru
 
 禁止方向：
 
-- `translation` 和 `rendering` 不 import `ocr.mineru_provider`。
+- `translation` 不 import `ocr.mineru_provider`。
 
 ## 公共入口
 
@@ -130,8 +77,6 @@ ocr_provider / mineru
 
 - `ocr.document_schema.normalize_pipeline`
 - `translate.workflow`
-- `render.workflow.execute_render_plan`
-- `runtime.pipeline.book_pipeline`
 
 如果新增入口，必须同时更新：
 

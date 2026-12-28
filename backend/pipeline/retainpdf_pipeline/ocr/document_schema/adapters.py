@@ -22,7 +22,6 @@ Detector = Callable[[dict], bool]
 
 
 def _load_json(path: Path) -> dict:
-    # Stream-read; avoid services.pipeline_shared (circular via package __init__).
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
 

@@ -10,7 +10,6 @@ import tempfile
 from pathlib import Path
 
 
-CMARKER_VERSION = "0.1.10"
 MITEX_VERSION = "0.2.7"
 OUTPUT_LIMIT = 2_000
 
@@ -167,8 +166,7 @@ def validate_typst_bundle(backend_root: Path, payload: dict[str, object]) -> Non
 
     run_checked([str(typst_bin), "--version"], env=env, cwd=backend_root)
 
-    source = f"""#import "@preview/cmarker:{CMARKER_VERSION}"
-#import "@preview/mitex:{MITEX_VERSION}": mitex
+    source = f"""#import "@preview/mitex:{MITEX_VERSION}": mitex
 #set text(font: "Source Han Serif SC", lang: "zh")
 
 = RetainPDF Typst smoke
@@ -177,7 +175,7 @@ def validate_typst_bundle(backend_root: Path, payload: dict[str, object]) -> Non
 
 内置数学公式：$ integral_0^1 x^2 dif x = 1/3 $
 
-#cmarker.render("**Markdown** package smoke with math: $E = mc^2 + \\\\frac{{a}}{{b}}$", math: mitex)
+#mitex(`E = mc^2 + \\frac{{a}}{{b}}`)
 """
 
     with tempfile.TemporaryDirectory(prefix="retainpdf-typst-smoke-") as tmp:

@@ -1598,6 +1598,7 @@ dependencies = [
  "retainpdf-proc",
  "retainpdf-providers",
  "retainpdf-relay",
+ "retainpdf-render",
  "retainpdf-runner",
  "retainpdf-worker",
  "rusqlite",

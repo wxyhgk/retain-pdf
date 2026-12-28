@@ -11,12 +11,11 @@ from pathlib import Path
 import fitz
 import pytest
 
-from retainpdf_pipeline.render.output.toc_replace.text import resolve_font_file
 from retainpdf_pipeline.ocr.document_schema.symbol_pages import ENTRY_STRUCTURE_ROLE
 from retainpdf_pipeline.ocr.document_schema.symbol_pages import split_symbol_blocks_with_text_layer
 
 REPO = Path(__file__).resolve().parents[5]
-FONT_FILE = resolve_font_file([REPO / "resources" / "fonts"])
+FONT_FILE = next((REPO / "resources" / "fonts").rglob("SourceHanSerifSC-Regular.otf"), None)
 pytestmark = pytest.mark.skipif(FONT_FILE is None, reason="resources/fonts 里没有思源宋体（希腊字母要用）")
 SIZE = 10.0
 LEAD = 14.0
