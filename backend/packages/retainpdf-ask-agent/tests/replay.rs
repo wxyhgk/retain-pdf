@@ -55,7 +55,7 @@ impl Http for Recorded {
         let bare = regex!(r"^http://[^/]+").sub("", &path).unwrap();
         let backend = bare.starts_with("/api/v1/") && !bare.starts_with("/api/v1/models");
         let mut headers: Vec<(String, &str)> = request.headers.iter().map(|(name, value)| (name.to_lowercase(), &**value)).collect();
-        headers.retain(|(name, _)| HEADERS.contains(&&**name));
+        headers.retain(|(name, _)| HEADERS.contains(&name.as_ref()));
         if login.is_some() {
             headers.retain(|(name, _)| name != "authorization");
             headers.push(("authorization".into(), "Basic dXNlcjpwdw=="));
@@ -124,12 +124,25 @@ fn plain(text: &str, folder: &str, sessions: &[String]) -> String {
     regex!(r#""((?:elapsed_|first_token_)?ms|at)": ?[\d.]+"#).sub(r#""\1":0"#, &text).unwrap()
 }
 
+fn node() -> Option<std::path::PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|folder| folder.join("node")).find(|node| node.is_file())
+}
+
+/// 这几段真的起了互动块检查器；没装 Node 或检查器的依赖（CI 的 Rust 任务）就跳过。
+const NEEDS_CHECKER: [&str; 1] = ["openai_responses-fuzz-4"];
+
+fn has_checker() -> bool {
+    let modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../openui-check/node_modules");
+    node().is_some() && modules.is_dir()
+}
+
 fn replay(name: &str, scenario: &Value, shared: &[Value]) -> Value {
     let folder = std::env::temp_dir().join(format!("ask-replay-{}-{}", std::process::id(), name.replace(['/', ':'], "_")));
     std::fs::create_dir_all(&folder).unwrap();
     let dir = folder.to_str().unwrap().to_owned();
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_str().unwrap();
-    let fill = |text: &str| text.replace("$HOST", HOST).replace("$DIR", &dir).replace("$REPO", repo);
+    let node = node().map_or_else(|| "/没有/node".into(), |node| node.to_str().unwrap().to_owned());
+    let fill = |text: &str| text.replace("$HOST", HOST).replace("$DIR", &dir).replace("$REPO", repo).replace("$NODE", &node);
     for (file, content) in scenario["files"].as_object().unwrap().iter() {
         std::fs::write(folder.join(file), fill(text(content))).unwrap();
     }
@@ -215,6 +228,10 @@ fn matches_the_python_original() {
     assert!(scenarios.len() > 300);
     let mut wrong = Vec::new();
     for (name, scenario) in scenarios.iter() {
+        if NEEDS_CHECKER.contains(&name.as_ref()) && !has_checker() {
+            eprintln!("跳过 {name}：没装检查器的依赖");
+            continue;
+        }
         let ours = replay(name, scenario, shared);
         for key in ["stdout", "model requests", "backend requests", "exit", "files"] {
             let (ours, theirs) = (&ours[key], &scenario["python"][key]);
