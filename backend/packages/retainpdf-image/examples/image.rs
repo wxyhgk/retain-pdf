@@ -18,7 +18,17 @@ fn run(command: &str, data: &[u8]) -> Result<(String, Vec<u8>)> {
     Ok(match command {
         "png" => (String::new(), raw(&png::decode(data)?)),
         "topng" => (String::new(), png::encode(&read_raw(data))),
-        _ => return Err(Error::Unsupported("命令")),
+        "jpeg" => {
+            let jpeg = jpeg::decode(data, None)?.to_cmyk();
+            (format!("{:?} {} {}", jpeg.color, jpeg.adobe, jpeg.complete), raw(&jpeg.image))
+        }
+        _ => match command.split_once(':') {
+            Some(("tojpeg", quality)) => {
+                let quality = quality.parse::<i32>().unwrap();
+                (String::new(), jpeg::encode(&read_raw(data), quality.unsigned_abs() as u8, quality > 0)?)
+            }
+            _ => return Err(Error::Unsupported("命令")),
+        },
     })
 }
 
