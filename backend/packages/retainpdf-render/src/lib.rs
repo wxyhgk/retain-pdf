@@ -4,6 +4,7 @@
 //! - `cleanup`：原文的字擦哪些地方、哪些地方不许动、哪些页不擦。
 //! - `colors`：译文块的底色和字色。
 //! - `item_text`：一块译文到底排什么字；`engine_text`：转成引擎要的写法（`tokens` 切开公式和字，`typography` 管中文排版）。
+//! - `payload`：排版引擎的输入；`measure` 量原文字号、首行缩进。
 //! - `formulas`：排完以后查有没有没排成的公式。
 //! - `links`：原文的链接挪到译文里对应的字上。
 //! - `obstacles`：原页上译文不该压到的线条、图片、墨迹，交给排版引擎。
@@ -18,7 +19,9 @@ pub mod engine_text;
 pub mod formulas;
 pub mod item_text;
 pub mod links;
+pub mod measure;
 pub mod obstacles;
+pub mod payload;
 mod place;
 pub mod rect;
 pub mod toc;

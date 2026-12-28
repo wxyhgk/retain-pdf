@@ -213,7 +213,8 @@ fn panel(pixels: &[Pixel]) -> Option<Color> {
     }
     let same: Vec<Pixel> = pixels.iter().copied().filter(|pixel| pixel.map(|part| part / 8) == key).collect();
     let fill = median(&same);
-    (fill.into_iter().fold(0.0, f64::max) < NONWHITE).then_some(fill)
+    // 纯黄、纯红有一个分量是满的，也不是白
+    fill.iter().any(|part| *part < NONWHITE).then_some(fill)
 }
 
 #[derive(Default)]

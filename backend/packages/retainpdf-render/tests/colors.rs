@@ -23,6 +23,8 @@ fn a_dark_panel_gets_white_text() {
     let panel = "0 0 0.4 rg 10 150 120 60 re f";
     assert_eq!(colors(panel, BOX, true, false), Colors { background: [0.0, 0.0, 0.4], text: WHITE });
     assert_eq!(colors(panel, BOX, false, false), Colors { background: WHITE, text: BLACK }, "没要就不取");
+    // 黄色有两个分量是满的，也是色块
+    assert_eq!(colors("1 1 0 rg 10 150 120 60 re f", BOX, true, false), Colors { background: [1.0, 1.0, 0.0], text: BLACK });
 }
 
 #[test]
