@@ -1633,6 +1633,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-blocks"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-cli"
 version = "0.1.0"
 dependencies = [
