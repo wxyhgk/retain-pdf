@@ -1,0 +1,45 @@
+{
+  "name": "submit_rewrite",
+  "description": "交回这一页改过的块（整块译文）；不用改就是空列表。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "blocks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "block_id": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "fluency",
+                "meaning"
+              ]
+            },
+            "translation": {
+              "type": "string"
+            },
+            "changes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "block_id",
+            "category",
+            "translation",
+            "changes"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "blocks"
+    ],
+    "additionalProperties": false
+  },
+  "strict": true
+}

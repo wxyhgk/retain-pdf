@@ -1,4 +1,4 @@
-//! `str.isalpha()` 和 `unicodedata.normalize`，数据和 Python 3.11 一样（Unicode 14），第一次用到时解开。
+//! `str.isalpha()`、`str.casefold()` 和 `unicodedata.normalize`，数据和 Python 3.11 一样（Unicode 14），第一次用到时解开。
 use crate::unicode_tables as tables;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -37,6 +37,30 @@ pub fn is_alpha(char: char) -> bool {
         return char.is_ascii_alphabetic();
     }
     EDGES.partition_point(|edge| *edge <= u32::from(char)) % 2 == 1
+}
+
+/// `text.casefold()`
+pub fn casefold(text: &str) -> String {
+    /// 和逐字小写不一样的字，每一项是「字」接「折成什么」。
+    static FOLDS: LazyLock<HashMap<char, &'static str>> = LazyLock::new(|| {
+        let item = |item: &'static str| item.chars().next().map(|char| (char, &item[char.len_utf8()..]));
+        include_str!("casefold.txt").split_ascii_whitespace().filter_map(item).collect()
+    });
+    let mut out = String::with_capacity(text.len());
+    for char in text.chars() {
+        match char {
+            '\0'..='\x7f' => out.push(char.to_ascii_lowercase()),
+            // 切罗基文折成大写
+            '\u{13a0}'..='\u{13f5}' => out.push(char),
+            '\u{13f8}'..='\u{13fd}' => out.extend(char::from_u32(char as u32 - 8)),
+            '\u{ab70}'..='\u{abbf}' => out.extend(char::from_u32(char as u32 - 0xab70 + 0x13a0)),
+            _ => match FOLDS.get(&char) {
+                Some(fold) => out.push_str(fold),
+                None => out.extend(char.to_lowercase()),
+            },
+        }
+    }
+    out
 }
 
 struct Data {
@@ -137,24 +161,37 @@ pub fn nfkc(text: &str) -> Cow<'_, str> {
     normalize(text, true)
 }
 
+/// `unicodedata.normalize("NFKD", text)`
+pub fn nfkd(text: &str) -> String {
+    decomposed(text, true).into_iter().map(|(char, _)| char).collect()
+}
+
+/// `unicodedata.combining(char)`
+pub fn combining(char: char) -> u8 {
+    DATA.class(char)
+}
+
+/// 拆开、按组合类排好的字，带上组合类。
+fn decomposed(text: &str, compat: bool) -> Vec<(char, u8)> {
+    let data = &*DATA;
+    let mut chars = Vec::with_capacity(text.len());
+    text.chars().for_each(|char| data.decompose(char, compat, &mut chars));
+    let mut out: Vec<(char, u8)> = chars.into_iter().map(|char| (char, data.class(char))).collect();
+    out.chunk_by_mut(|a, b| a.1 != 0 && b.1 != 0).for_each(|run| run.sort_by_key(|(_, class)| *class));
+    out
+}
+
 fn normalize(text: &str, compat: bool) -> Cow<'_, str> {
     // U+00A0 以下没有能分解的；U+0300 以下没有组合字符。
     if text.chars().all(|char| char < '\u{a0}' || !compat && char < '\u{300}') {
         return Cow::Borrowed(text);
     }
     let data = &*DATA;
-    let mut chars = Vec::with_capacity(text.len());
-    text.chars().for_each(|char| data.decompose(char, compat, &mut chars));
-    let classes: Vec<u8> = chars.iter().map(|char| data.class(*char)).collect();
-    let mut order: Vec<usize> = (0..chars.len()).collect();
-    for run in order.chunk_by_mut(|a, b| classes[*a] != 0 && classes[*b] != 0) {
-        run.sort_by_key(|index| classes[*index]);
-    }
+    let chars = decomposed(text, compat);
     let mut out: Vec<char> = Vec::with_capacity(chars.len());
     // 正在往上合的起始字在哪、它后面留下的最后一个字的组合类。
     let (mut starter, mut last) = (None::<usize>, 0);
-    for index in order {
-        let (char, class) = (chars[index], classes[index]);
+    for (char, class) in chars {
         if let Some(at) = starter {
             let blocked = out.len() > at + 1 && last >= class;
             if !blocked {
