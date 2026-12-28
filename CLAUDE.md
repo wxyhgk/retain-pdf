@@ -62,6 +62,10 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   不用倒着再跑（2026-10-30 定，以前整套倒序再跑一遍）。
   翻译的测试在 `backend/pipeline/devtools/tests/translation`，翻译包自己的冒烟测试在 `backend/translation/tests`。
   它会连带跑 `tests/performance/pipeline/tests`；提示词快照有 sha256 守卫，改提示词只重录受影响的用例。
+- 改了 Rust 的翻译（`backend/packages/` 下的 `retainpdf-translat*`、`retainpdf-blocks`、`-math`、`-stage-base`、`-model-*`、`-toc-agent`、`-table-agent`、`-providers`）：
+  跑改到的包和 `cargo test -p retainpdf-translate`。照 Python 版录下的用例在各包 `tests/*.jsonl`，有意改了行为才重写，看 diff 只该有预期的：
+  `UPDATE_FLOWS=1 … -p retainpdf-translation-classic --test flows`、`UPDATE_RUNS=1 … -p retainpdf-translation-agent --test runs`、
+  `UPDATE_REQUESTS=1 … -p retainpdf-providers --test model_requests`；`python_cases.jsonl` 改那一行。来历见 `docs/ops/planning/backend-to-rust/20261229-Python翻译测试对照.md`。
 - 改了翻译 agent 包 `backend/translation-agent/`：跑 `python -m pytest backend/translation-agent/tests`，以及测试系统的
   `backend/pipeline/devtools/tests/agent_lab`（它调这个包）。核心 `retainpdf_translation_agent` 只许用标准库，测试里钉着；
   接线 `retainpdf_translation_agent_engine` 依赖翻译包，它的测试在翻译测试里（`test_agent_flow.py`、`test_agent_openai.py`），跑翻译测试。
