@@ -3,7 +3,9 @@
 用法：PYTHONPATH=<仓库>/backend/{base,math,pipeline,translation} python tools/compare_services.py <compare_services 可执行文件> <data/jobs 目录> <临时目录>
 只读任务文件；不一致的只打印函数组和差在哪一小段。
 """
+import json
 import sys
+import threading
 from pathlib import Path
 from unittest import mock
 
@@ -15,6 +17,9 @@ from compare import mutate, run, scramble  # noqa: E402
 from retainpdf_translation.llm.result_payload import normalize_decision  # noqa: E402
 from retainpdf_translation.llm.validation import english_residue, protocol_shell, quality, self_correction  # noqa: E402
 from retainpdf_translation.llm import domain_context  # noqa: E402
+from retainpdf_translation.core.orchestration.abstract_groups import annotate_abstract_translation_groups  # noqa: E402
+from retainpdf_translation.services import continuation as continuations  # noqa: E402
+from retainpdf_translation.services.continuation import orchestrator  # noqa: E402
 from retainpdf_translation.services.policy import build_book_translation_policy_config, build_translation_policy_config, extract_ocr_preview_text  # noqa: E402
 from retainpdf_translation.services.policy.flow import apply_translation_policies  # noqa: E402
 from retainpdf_translation.services.policy.verdict import translation_policy_verdict  # noqa: E402
@@ -64,12 +69,42 @@ def config(options, data, domain):
     return [vars(made), run(lambda: made.domain_guidance), made.rule_guidance, run(lambda: made.document_domain_guidance), run(extract_ocr_preview_text, data)]
 
 
+def continuation(book, known, workers, fails):
+    book = {page: items for page, items in book}
+    out, asked, progress, saved, lock = [], [], [], [], threading.Lock()
+    known = {(a, b): joins for a, b, joins in known}
+
+    def ask(messages, *, request_label, **_):
+        with lock:
+            asked.append([request_label, messages[0]["content"], messages[1]["content"]])
+        if fails and " 2/" in request_label:
+            raise RuntimeError("boom")
+        kind = lambda pair: (len(pair["prev_text"]) + len(pair["next_text"])) % 5
+        pairs = [pair for pair in json.loads(messages[1]["content"])["pairs"] if kind(pair) < 4]
+        return json.dumps({"decisions": [{"pair_id": pair["pair_id"], "decision": "join" if kind(pair) < 2 else "break"} for pair in pairs]})
+
+    def whole():
+        orchestrator.annotate_layout_zones_by_page(book)
+        flat = [item for items in book.values() for item in items]
+        annotate_abstract_translation_groups(flat)
+        out.append(run(continuations.annotate_continuation_context_global, book))
+        summary = continuations.summarize_continuation_decisions(flat)
+        out.append([summary[key] for key in ("joined_items", "provider_joined_items", "rule_joined_items", "candidate_break_items")])
+        done = run(lambda: orchestrator.review_candidate_continuation_pairs(
+            page_payloads=book, translation_paths={}, api_key="", model="", base_url="", workers=workers, save_pages_fn=lambda *_: saved.append(1), request_chat_content_fn=ask,
+            progress_callback=lambda *done: progress.append(list(done)), review_memo=known))
+        out.append([done, sorted(asked), progress, len(saved), [[*key, joins] for key, joins in sorted(known.items())]])
+
+    done = run(whole)
+    return [done, out, [[page, items] for page, items in book.items()]]
+
+
 def reason(item):
     return translation_policy_verdict(item).reason or None
 
 
 def expected(folder, name, *args):
-    return {"review": review, "leaks": leaks, "policies": policies, "config": config, "verdict": lambda item: run(reason, item)}[name](*args)
+    return {"continuation": continuation, "review": review, "leaks": leaks, "policies": policies, "config": config, "verdict": lambda item: run(reason, item)}[name](*args)
 
 
 # ── 造输入 ──────────────────────────────────────────────────────────────────
@@ -109,6 +144,28 @@ def policy_page(rng, page, keys):
     return rng.choice([page, mutate(rng, page, keys)])
 
 
+def cut_book(rng, book):
+    """几页，正文在页边上断开，换栏、标 OCR 接续组。"""
+    pages = sorted(book)
+    at = rng.randrange(len(pages))
+    pages = pages[at : at + rng.randint(1, 40)]
+    book = [[page, [dict(item) for item in book[page]]] for page in pages if rng.random() < 0.97]
+    change = rng.choice([0, 0.02, 0.2])
+    for page, items in book:
+        for item in items:
+            for key in [key for key in item if key.startswith(("continuation_", "translation_unit", "group_"))]:
+                item.pop(key)
+            if rng.random() >= change:
+                continue
+            text = str(item.get("protected_source_text") or "")
+            item.update(rng.choice([
+                {"protected_source_text": text.rstrip(".") + rng.choice([" of", "-", ",", " is", ":", "!"])}, {"protected_source_text": rng.choice(["and ", "2.1 The ", "Table 3 shows ", "Figure 3. ", "图 3 ", "• ", "ABCDEF ", "x@y.com ", "$"]) + text},
+                {"bbox": rng.choice([[], [1, 2, 3], [rng.randint(0, 600) for _ in range(4)]])}, {"layout_mode": rng.choice(["double", "single", ""]), "layout_zone": rng.choice(["left_column", "right_column", "full_width", "single_column", ""])},
+                {"ocr_continuation_source": "provider", "ocr_continuation_scope": rng.choice(["intra_page", "cross_page"]), "ocr_continuation_group_id": rng.choice(["g1", "g2"]), "ocr_continuation_reading_order": rng.choice([rng.randint(0, 99), -1, None, True])},
+                {"block_kind": rng.choice(["image", "table", "text"])}, {"continuation_group": "cg-9"}, {"provider_body_repair_applied": True}]))
+    return book
+
+
 def build(root, rng, count):
     books, documents = compare.load(root, rng, 40)
     pages = [items for book in books for items in book.values()]
@@ -136,6 +193,11 @@ def build(root, rng, count):
         page = rng.choice(pages)
         requests += [["policies", page, rng.random() < 0.3], ["policies", policy_page(rng, page, keys), rng.random() < 0.3]]
         requests += [["leaks", source, leak(rng, translated)], ["leaks", scramble(rng, source), leak(rng, leak(rng, text))]]
+    for _ in range(count):
+        book = cut_book(rng, rng.choice(books))
+        ids = [item["item_id"] for _, items in book for item in items]
+        known = [[*pair, rng.random() < 0.5] for pair in zip(ids, ids[1:]) if rng.random() < rng.choice([0, 0.3])]
+        requests.append(["continuation", book, known, rng.choice([1, 3]), rng.random() < 0.1])
     for document, _ in documents[: count // 4]:
         domain = rng.choice([None, {}, {"summary": " 物理 ", "translation_guidance": "", "domain": "x"}, {"summary": None, "translation_guidance": " g\n"}, {"summary": 3}])
         options = {"mode": rng.choice(["sci", "sci", "fast", ""]), "math_mode": rng.choice(["", " placeholder ", "direct_typst"]), "rule": rng.choice(["", "general", "Software-Manual", " computational_chemistry", "zz"]), "custom": rng.choice(["", " 用“甲”\n第二行 "])}

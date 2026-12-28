@@ -2,11 +2,18 @@
 //! 第一个命令行参数是放临时文件的目录。
 use retainpdf_json::{array, object, to_string, Style, Value};
 use retainpdf_py::{Error, Py, Result};
+use retainpdf_translation_core::orchestration::{annotate_abstract_translation_groups, annotate_payload_layout_zones};
+use retainpdf_translation_core::payload::flat;
 use retainpdf_translation_core::terms::glossary_from_values;
+use retainpdf_translation_core::Pages;
+use retainpdf_translation_services::continuation::{
+    annotate_continuations, review_continuations, ContinuationReview, ContinuationSummary, Decisions, PairBatch,
+};
 use retainpdf_translation_services::policy::{self, PolicyConfig};
 use retainpdf_translation_services::validation::{self, Issue, Reviewer};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
+use std::sync::Mutex;
 
 fn result<T: Into<Value>>(value: Result<T>) -> Value {
     value.map_or_else(|Error { kind, message }| object! { "error" => array![kind, message] }, Into::into)
@@ -62,9 +69,64 @@ fn config(options: &Value, data: &Value, domain: &Value) -> Value {
     ]
 }
 
+fn pages(value: &Value) -> Pages {
+    list(value).into_iter().map(|page| (page[0].as_i64().expect("页码"), list(&page[1]))).collect()
+}
+
+fn unpages(book: Pages) -> Value {
+    book.into_iter().map(|(page, items)| array![page, items]).collect()
+}
+
+/// 假模型：按两边原文的长短答连、不连、不答。
+fn continuation(book: &Value, known: &Value, workers: usize, fails: bool) -> Value {
+    let mut book = pages(book);
+    let mut out = Vec::new();
+    let done = (|| {
+        for items in book.values_mut() {
+            annotate_payload_layout_zones(items)?;
+        }
+        annotate_abstract_translation_groups(&mut flat(&mut book))?;
+        out.push(result(annotate_continuations(&mut flat(&mut book)).map(|count| count as i64)));
+        let summary = ContinuationSummary::of(book.values().flatten())?;
+        out.push(array![summary.joined() as i64, summary.provider_joined as i64, summary.rule_joined as i64, summary.candidates as i64]);
+        let mut known: Decisions = list(known).iter().map(|d| ((text(&d[0]).into(), text(&d[1]).into()), d[2] == true.into())).collect();
+        let asked = Mutex::new(Vec::new());
+        let ask = |batch: &PairBatch| {
+            let [system, user] = batch.messages();
+            asked.lock().expect("没坏").push(array![batch.label.as_str(), system, user.as_str()]);
+            if fails && batch.label.contains(" 2/") {
+                return Err(Error::runtime("boom"));
+            }
+            let user = retainpdf_json::parse(&user).expect("是 JSON");
+            let length = |pair: &Value, key: &str| text(&pair[key]).chars().count();
+            let kind = |pair: &Value| (length(pair, "prev_text") + length(pair, "next_text")) % 5;
+            let answers = list(&user["pairs"]).into_iter().filter(|pair| kind(pair) < 4);
+            Ok(answers.map(|pair| (text(&pair["pair_id"]).to_owned(), kind(&pair) < 2)).collect())
+        };
+        let (mut progress, mut saved) = (Vec::new(), 0);
+        let review = ContinuationReview {
+            ask: &ask,
+            workers,
+            on_progress: &mut |done, total| progress.push(array![done as i64, total as i64]),
+            on_decided: &mut |_, _| Ok(()),
+        };
+        let reviewed = review_continuations(&mut book, &mut known, review, |_| {
+            saved += 1;
+            Ok(())
+        });
+        let mut asked = asked.into_inner().expect("没坏");
+        asked.sort_by_key(|asked| asked[0].as_str().map(str::to_owned));
+        let known: Value = known.iter().map(|((a, b), joins)| array![a.as_str(), b.as_str(), *joins]).collect();
+        out.push(array![result(reviewed.map(|count| count as i64)), asked, progress, saved, known]);
+        Ok(Value::Null)
+    })();
+    array![result(done), out, unpages(book)]
+}
+
 fn call(_dir: &Path, d: &Value) -> Value {
     let (a, b, c) = (&d[1], &d[2], &d[3]);
     match text(&d[0]) {
+        "continuation" => continuation(a, b, c.as_i64().expect("几个") as usize, d[4] == true.into()),
         "review" => review(a, b, c),
         "leaks" => leaks(text(a), text(b)),
         "policies" => policies(a, b.as_bool() == Some(true)),

@@ -247,7 +247,9 @@ fn revise(dir: &Path, case: &Value) -> Value {
         let is_done = std::sync::atomic::AtomicBool::new(intent.exists());
         let done = std::thread::scope(|scope| {
             scope.spawn(|| {
-                while !is_done.load(std::sync::atomic::Ordering::Relaxed) && fs::hard_link(&intent, &kept).is_err() {}
+                while !is_done.load(std::sync::atomic::Ordering::Relaxed) && fs::hard_link(&intent, &kept).is_err() {
+                    std::hint::spin_loop();
+                }
             });
             let done = outcome(revise_translation_item(root, &request));
             is_done.store(true, std::sync::atomic::Ordering::Relaxed);
