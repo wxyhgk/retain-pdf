@@ -1,0 +1,228 @@
+//! 按原文长什么样，决定走哪条路、翻不成时能不能退回原文。
+use retainpdf_blocks::Block;
+use retainpdf_json::Value;
+use retainpdf_model_client::Limits;
+use retainpdf_py::{squeeze, strip, truthy, unicode, Py, Result};
+use retainpdf_regex::{regex, Flags};
+use retainpdf_translation_core::item::{is_group_unit_id, source_text};
+use retainpdf_translation_core::placeholders::{placeholder_sequence, strip_placeholders};
+use retainpdf_translation_core::text_rules::{
+    looks_like_code_literal, looks_like_hard_nontranslatable_metadata, looks_like_url_fragment,
+};
+use retainpdf_translation_services::validation::{must_translate, unit_source_text};
+use std::collections::HashSet;
+
+use crate::canonicalize::is_kept;
+use crate::outcome::protected_source;
+use crate::placeholders::{formula_count, has_formulas};
+
+fn is_cjk(char: char) -> bool {
+    matches!(char, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
+}
+
+pub fn cjk_count(text: &str) -> usize {
+    text.chars().filter(|char| is_cjk(*char)).count()
+}
+
+fn english_words(text: &str) -> Result<Vec<Vec<&str>>> {
+    Ok(regex!(r"[A-Za-z]+(?:[-'][A-Za-z]+)?", Flags::NONE).findall(text)?)
+}
+
+fn size(text: &str) -> usize {
+    text.chars().count()
+}
+
+/// 接续组，或者组里的一块。
+pub fn is_continued(item: &Value) -> Result<bool> {
+    Ok(is_group_unit_id(&item.text("item_id")?)
+        || is_group_unit_id(&item.text("translation_unit_id")?)
+        || !item.trimmed("continuation_group")?.is_empty())
+}
+
+pub fn is_long(item: &Value) -> Result<bool> {
+    Ok(size(&squeeze(&source_text(item)?)) >= 800)
+}
+
+/// 回了空译文时，原文只是个很短的标记，留着就行。
+pub fn keeps_when_empty(item: &Value) -> Result<bool> {
+    if looks_like_hard_nontranslatable_metadata(item)? {
+        return Ok(true);
+    }
+    let text = squeeze(protected_source(item)?);
+    if text.is_empty() || size(&text) > 4 || !text.chars().filter(|char| *char != ' ').all(unicode::is_alnum) {
+        return Ok(false);
+    }
+    let block = Block::of(item)?;
+    Ok(block.is_caption_like() || (block.policy_translate() == Some(false) && item.label("layout_zone")? == "non_flow"))
+}
+
+/// 正文本来就是中文。
+pub fn is_cjk_body(item: &Value) -> Result<bool> {
+    let block = Block::of(item)?;
+    if block.kind() != "text" || !block.is_bodylike() {
+        return Ok(false);
+    }
+    let text = squeeze(unit_source_text(item)?);
+    let cjk = cjk_count(&text);
+    let latin = text.chars().filter(char::is_ascii_alphabetic).count();
+    Ok(size(&text) >= 16 && cjk >= 10.max(latin * 2).max(english_words(&text)?.len() * 2))
+}
+
+pub fn keeps_on_shell(item: &Value) -> Result<bool> {
+    Ok(is_cjk_body(item)? || is_continued(item)? || !must_translate(item)?)
+}
+
+/// 查不过但看着是中文，接续组就收下，好过整段没译文。
+pub fn is_acceptable(item: &Value, translated: &str) -> Result<bool> {
+    let text = strip(translated);
+    let cjk = cjk_count(text);
+    if cjk < 8 || (text.starts_with('{') && text.contains("translated_text")) {
+        return Ok(false);
+    }
+    let source_words = english_words(protected_source(item)?)?.len();
+    let words = english_words(text)?.len();
+    Ok(!(words as f64 >= (source_words as f64 * 0.7).max(16.0) && cjk < words))
+}
+
+/// 占位符多，先用带标签的写法。
+pub fn prefers_tags(item: &Value) -> Result<bool> {
+    Ok(has_formulas(item)? && !is_continued(item)? && placeholder_sequence(protected_source(item)?)?.len() >= 8)
+}
+
+/// 普通正文，没有公式，几块并在一起问也不容易出错。
+pub fn is_batchable(item: &Value, limits: &Limits) -> Result<bool> {
+    let block = Block::of(item)?;
+    if is_continued(item)? || block.kind() != "text" || !block.is_bodylike() || !must_translate(item)? {
+        return Ok(false);
+    }
+    for key in ["formula_map", "translation_unit_formula_map", "group_formula_map"] {
+        if truthy(item.field(key)?) {
+            return Ok(false);
+        }
+    }
+    let source = protected_source(item)?;
+    Ok(!strip(source).is_empty()
+        && !has_formulas(item)?
+        && placeholder_sequence(source)?.len() <= limits.batch_max_placeholders
+        && (limits.batch_min_chars..=limits.batch_max_chars).contains(&size(&squeeze(&strip_placeholders(source)?))))
+}
+
+/// 公式太多、要先拆小的块。
+pub fn is_heavy(item: &Value) -> Result<bool> {
+    let source = protected_source(item)?;
+    let (count, chars) = (formula_count(source)?, size(source));
+    Ok(count >= Limits::default().formula_segments && (count >= 24 || (chars >= 1200 && count as f64 / chars as f64 >= 0.016)))
+}
+
+// ── 拆句子 ──────────────────────────────────────────────────────────────────
+
+pub fn sentences(text: &str) -> Result<Vec<String>> {
+    let parts = regex!(r"(?<=[.!?;:])\s+", Flags::NONE).split(text, 0)?;
+    Ok(parts.into_iter().flatten().map(strip).filter(|part| !part.is_empty()).map(String::from).collect())
+}
+
+/// 没有句号可拆时按词数拆；行内公式算一个词，不从中间断开。
+pub fn chunks(text: &str, words: usize) -> Result<Vec<String>> {
+    let token = regex!(r"(?<!\\)\$(?:\\.|[^$\\\n])+(?<!\\)\$|\S+", Flags::NONE);
+    let tokens: Vec<&str> = if text.contains('$') {
+        token.findall(text)?.into_iter().map(|found| found[0]).collect()
+    } else {
+        retainpdf_py::words(text).collect()
+    };
+    if tokens.len() <= words {
+        return Ok([strip(text)].into_iter().filter(|text| !text.is_empty()).map(String::from).collect());
+    }
+    Ok(tokens.chunks(words).map(|chunk| strip(&chunk.join(" ")).into()).collect())
+}
+
+/// 句子攒成段，`is_full` 说再放一句会不会超。
+pub fn pack(sentences: Vec<String>, is_full: impl Fn(&[String], &str) -> Result<bool>) -> Result<Vec<String>> {
+    let (mut packed, mut current) = (Vec::new(), Vec::new());
+    for sentence in sentences {
+        if !current.is_empty() && is_full(&current, &sentence)? {
+            packed.push(current.join(" "));
+            current.clear();
+        }
+        current.push(sentence);
+    }
+    if !current.is_empty() {
+        packed.push(current.join(" "));
+    }
+    Ok(packed)
+}
+
+// ── 要带着提示重翻的 ────────────────────────────────────────────────────────
+
+/// 模型把原文原样交回、被当成保留原文，可原文里明明有要翻的英文。
+pub fn is_echo(item: &Value, payload: &Value) -> Result<bool> {
+    let block = Block::of(item)?;
+    if !is_kept(payload) || block.kind() != "text" || block.is_reference_entry_or_legacy()? {
+        return Ok(false);
+    }
+    let source = strip_placeholders(unit_source_text(item)?)?;
+    let source = regex!(r"\$[^$]*\$", Flags::NONE).sub(" ", &source)?;
+    let source = strip(&source);
+    if source.is_empty() || looks_like_code_literal(source)? || looks_like_url_fragment(source)? {
+        return Ok(false);
+    }
+    // DFT、NMR 这类缩写不算英文单词
+    Ok(regex!(r"\b(?:[A-Za-z][a-z]{2,}|[A-Z]{4,})\b", Flags::NONE).search(source)?.is_some())
+}
+
+/// 译文像是漏了后半段时，后半段里没出现的引用；没漏是空的。
+///
+/// 译文比原文短本来就正常，光看长度抓不到，所以看引用：最后一个译到的引用之后，原文还剩一大截，
+/// 里面的引用一个都没出现。
+pub fn lost_citations(item: &Value, payload: &Value) -> Result<Vec<String>> {
+    let source = unit_source_text(item)?;
+    let translated = payload.text("translated_text")?;
+    let (chars, limit) = (size(source), size(source) as f64 * 0.35);
+    if is_kept(payload) || Block::of(item)?.kind() != "text" || chars < 600 || translated.is_empty() || size(&translated) as f64 > limit {
+        return Ok(Vec::new());
+    }
+    let present = numbers_in(&translated)?;
+    let digits = regex!(r"\d+", Flags::NONE);
+    let (mut tail, mut missing) = (0, Vec::new());
+    for found in regex!(r"\[\s*(\d{1,4}(?:\s*[,，、\-‐-—−]\s*\d{1,4})*)\s*\]", Flags::NONE).finditer(source) {
+        let found = found?;
+        if digits.findall(found.group(1).unwrap_or(""))?.iter().any(|number| present.contains(number[0])) {
+            tail = found.end();
+            missing.clear();
+        } else {
+            missing.push(found.as_str().to_owned());
+        }
+    }
+    let is_lost = missing.iter().collect::<HashSet<_>>().len() >= 2 && size(&source[tail..]) as f64 >= chars as f64 * 0.2;
+    Ok(if is_lost { missing } else { Vec::new() })
+}
+
+/// 译文里出现过的编号，什么写法都算；区间里的也算。
+fn numbers_in(text: &str) -> Result<HashSet<String>> {
+    let plain = unicode::nfkc(text);
+    let mut numbers: HashSet<String> =
+        regex!(r"\d+", Flags::NONE).findall(&plain)?.into_iter().map(|found| found[0].into()).collect();
+    let value = |text: &str| text.chars().filter_map(retainpdf_py::digit).fold(0i64, |value, digit| value * 10 + i64::from(digit));
+    for range in regex!(r"(\d{1,4})\s*[\-‐-—−~]\s*(\d{1,4})", Flags::NONE).findall(&plain)? {
+        let (first, last) = (value(range[0]), value(range[1]));
+        if (1..=50).contains(&(last - first)) {
+            numbers.extend((first..=last).map(|number| number.to_string()));
+        }
+    }
+    Ok(numbers)
+}
+
+/// 风格提示里多加一句，重翻用。
+pub fn with_hint(item: &Value, hint: &str) -> Result<Value> {
+    let mut item = item.clone();
+    let old = item.trimmed("translation_style_hint")?.to_string();
+    item.set("translation_style_hint", if old.is_empty() { hint.into() } else { format!("{old}\n{hint}") })?;
+    Ok(item)
+}
+
+/// 整块换成另一段原文，去翻其中一截。
+pub fn with_source(item: &Value, source: &str) -> Result<Value> {
+    let mut item = item.clone();
+    item.set("translation_unit_protected_source_text", source)?;
+    item.set("protected_source_text", source)?;
+    Ok(item)
+}

@@ -8,7 +8,7 @@ use retainpdf_model_client::{Client, Error, ExecutorRoute, Result, Settings, DEF
 use retainpdf_model_wire::openai_base;
 use retainpdf_net::Http;
 use retainpdf_normalize::schema::reporting::{build_normalization_summary, load_normalization_report};
-use retainpdf_py::{len_or_zero, path_text, read_json, truthy, Py};
+use retainpdf_py::{len_or_zero, path_text, read_json, str_repr, truthy, Py};
 use retainpdf_stage_base::contracts::{self as label, PIPELINE_SUMMARY_FILE_NAME};
 use retainpdf_stage_base::events::{Event, EventWriter, Events, StdoutSink};
 use retainpdf_stage_base::io::{save_json, Layout};
@@ -17,8 +17,9 @@ use retainpdf_stage_base::paths::JobDir;
 use retainpdf_stage_base::secrets::resolve_credential_ref;
 use retainpdf_stage_base::usage::Ledger;
 use retainpdf_translation_agent_engine::AgentEngine;
+use retainpdf_translation_classic::Classic;
 use retainpdf_translation_core::artifacts::{write_translation_debug_index, write_translation_diagnostics, DispatchGate};
-use retainpdf_translation_workflow::engine::Shared;
+use retainpdf_translation_workflow::engine::{Engine, Shared, LEGACY};
 use retainpdf_translation_workflow::execute::{execute, wait_for_whole_document, Finished, FixTranslations};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -70,8 +71,13 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>) -> Result
         skips_titles: request.skips_titles,
     };
     let fix = spec.translates_toc.then(|| -> FixTranslations { Box::new(move |document| toc::fix(document, &fixing)) });
+    let engine: &dyn Engine = match &*spec.engine {
+        LEGACY => &Classic,
+        "agent" => &AgentEngine,
+        other => return Err(Error::value(format!("unknown translation engine {} (expected one of legacy, agent)", str_repr(other)))),
+    };
     let shared = Shared { client: &client, events: &events, sink: &StdoutSink, gate };
-    let finished = execute(request, &AgentEngine, shared, fix)?;
+    let finished = execute(request, engine, shared, fix)?;
     if spec.translates_tables {
         let whole = spec.request.ocr_dir.as_deref().map(wait_for_whole_document).transpose()?;
         tables::translate(&Tables {

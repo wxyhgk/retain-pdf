@@ -22,7 +22,7 @@ pub struct Spec {
     pub(crate) translates_tables: bool,
     /// 目录、符号表一次翻完；不是的话照普通段落翻。
     pub(crate) translates_toc: bool,
-    engine: String,
+    pub(crate) engine: String,
     /// 翻译、审校各自的接口协议和思考深度。
     settings: [[String; 2]; 2],
 }
@@ -128,9 +128,6 @@ impl Spec {
 
     /// 这一版还做不了的，说明是什么。
     pub fn unsupported(&self) -> Option<String> {
-        if self.engine != "agent" {
-            return Some(format!("engine {:?}", self.engine));
-        }
         // 实验开关，默认关着；认上下文要在目录页截图上写行号，还没搬
         let context = std::env::var("RETAINPDF_TOC_CONTEXT").unwrap_or_default().trim().to_lowercase();
         (self.translates_toc && matches!(&*context, "rules" | "model")).then(|| "RETAINPDF_TOC_CONTEXT".into())

@@ -112,7 +112,7 @@ pub fn build_worker_stage_command(
         ),
         WorkerStageCommand::DomainPrewarm { source_pdf_path } => {
             let spec_path = write_domain_prewarm_stage_spec(request, job_paths, source_pdf_path)?;
-            Ok(build_domain_prewarm_entrypoint(config, &request.translation.engine, &spec_path))
+            Ok(build_domain_prewarm_entrypoint(config, &spec_path))
         }
     }
 }
