@@ -1,5 +1,5 @@
 //! 一块文字是连着排的，还是要保留原来的分行（目录、列表、一行一条的短句）。
-use crate::py::{digit, filled_lines, float, is_space, squeeze, strip, truthy, Py, Result};
+use crate::py::{digit, filled_lines, float, is_space, max, squeeze, strip, truthy, Py, Result};
 use retainpdf_json::Value;
 use retainpdf_regex::{regex, Flags};
 
@@ -59,15 +59,6 @@ fn line_bboxes(lines: &Value) -> Vec<[f64; 4]> {
         numbers.try_into().ok()
     };
     lines.as_array().unwrap_or_default().iter().filter_map(bbox).collect()
-}
-
-/// Python 的 `max(a, b)`：`b` 更大才换，所以有 NaN 时留前一个。
-fn max(a: f64, b: f64) -> f64 {
-    if b > a {
-        b
-    } else {
-        a
-    }
 }
 
 fn largest(values: impl Iterator<Item = f64>) -> f64 {

@@ -36,6 +36,18 @@ impl From<retainpdf_regex::Error> for Error {
     }
 }
 
+impl From<retainpdf_json::Error> for Error {
+    fn from(error: retainpdf_json::Error) -> Self {
+        Self::new("JSONDecodeError", error.to_string())
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::new("OSError", error.to_string())
+    }
+}
+
 impl Error {
     fn new(kind: &'static str, message: impl Into<String>) -> Self {
         Self { kind, message: message.into() }
@@ -59,6 +71,11 @@ impl Error {
 
     pub fn overflow(message: impl Into<String>) -> Self {
         Self::new("OverflowError", message)
+    }
+
+    /// `x[key]` 没有这个键；文字就是键的 `repr`。
+    pub fn key(message: impl Into<String>) -> Self {
+        Self::new("KeyError", message)
     }
 
     /// 文档没过校验。
@@ -95,6 +112,8 @@ pub trait Py {
     fn children(&self, key: &str) -> Result<Cow<'_, [Value]>>;
     /// `x.setdefault(...)`、`x[key] = ...` 之前用：不是 dict 就报错。
     fn object_mut(&mut self) -> Result<&mut Object>;
+    /// `x[key] = value`
+    fn set(&mut self, key: &str, value: impl Into<Value>) -> Result<()>;
 }
 
 impl Py for Value {
@@ -130,9 +149,17 @@ impl Py for Value {
     }
 
     fn object_mut(&mut self) -> Result<&mut Object> {
-        let name = type_name(self);
-        self.as_object_mut()
-            .ok_or_else(|| Error::type_error(format!("'{name}' object does not support item assignment")))
+        let message = match self {
+            Value::Object(object) => return Ok(object),
+            Value::Array(_) => "list indices must be integers or slices, not str".into(),
+            other => format!("'{}' object does not support item assignment", type_name(other)),
+        };
+        Err(Error::type_error(message))
+    }
+
+    fn set(&mut self, key: &str, value: impl Into<Value>) -> Result<()> {
+        self.object_mut()?.insert(key, value);
+        Ok(())
     }
 }
 
@@ -192,6 +219,15 @@ pub fn len(value: &Value) -> Result<usize> {
     }
 }
 
+/// `len(x or [])`
+pub fn len_or_zero(value: &Value) -> Result<usize> {
+    if truthy(value) {
+        len(value)
+    } else {
+        Ok(0)
+    }
+}
+
 /// `for item in x`：字符串给出每个字，dict 给出每个键。
 pub fn items(value: &Value) -> Result<Cow<'_, [Value]>> {
     match value {
@@ -240,6 +276,22 @@ pub fn dict(value: &Value) -> Result<Object> {
         out.insert(key, value.clone());
     }
     Ok(out)
+}
+
+/// `x[index] if index < len(x) else None`
+pub fn item(value: &Value, index: usize) -> Result<Value> {
+    if index >= len(value)? {
+        return Ok(Value::Null);
+    }
+    match value {
+        Value::Object(_) => Err(Error::key(index.to_string())),
+        other => Ok(items(other)?[index].clone()),
+    }
+}
+
+/// `{**a, **x}` 里的 x。
+pub fn mapping(value: &Value) -> Result<&Object> {
+    value.as_object().ok_or_else(|| Error::type_error(format!("'{}' object is not a mapping", type_name(value))))
 }
 
 pub fn unhashable(value: &Value) -> Error {
@@ -457,6 +509,24 @@ fn integer(text: &str) -> Value {
     Value::BigInt(format!("{sign}{digits}").into())
 }
 
+/// `max(a, b)`：b 更大才换，所以有 NaN 时留前一个。
+pub fn max(a: f64, b: f64) -> f64 {
+    if b > a {
+        b
+    } else {
+        a
+    }
+}
+
+/// `min(a, b)`
+pub fn min(a: f64, b: f64) -> f64 {
+    if b < a {
+        b
+    } else {
+        a
+    }
+}
+
 /// `round(x, digits)`：按这个 double 的精确值四舍六入、正好一半取偶。
 pub fn round(value: f64, digits: usize) -> f64 {
     if value.is_finite() {
@@ -531,15 +601,24 @@ pub fn eq(a: &Value, b: &Value) -> bool {
 
 /// `a < b`
 pub fn less(a: &Value, b: &Value) -> Result<bool> {
+    ordered(a, b, "<", Ordering::Less)
+}
+
+/// `a > b`
+pub fn greater(a: &Value, b: &Value) -> Result<bool> {
+    ordered(a, b, ">", Ordering::Greater)
+}
+
+fn ordered(a: &Value, b: &Value, sign: &str, wanted: Ordering) -> Result<bool> {
     match (a, b) {
-        (Value::String(a), Value::String(b)) => Ok(a < b),
+        (Value::String(a), Value::String(b)) => Ok(a.cmp(b) == wanted),
         (Value::Array(a), Value::Array(b)) => match a.iter().zip(b).find(|(a, b)| !eq(a, b)) {
-            Some((a, b)) => less(a, b),
-            None => Ok(a.len() < b.len()),
+            Some((a, b)) => ordered(a, b, sign, wanted),
+            None => Ok(a.len().cmp(&b.len()) == wanted),
         },
-        _ if is_number(a) && is_number(b) => Ok(compare_numbers(a, b) == Some(Ordering::Less)),
+        _ if is_number(a) && is_number(b) => Ok(compare_numbers(a, b) == Some(wanted)),
         _ => Err(Error::type_error(format!(
-            "'<' not supported between instances of '{}' and '{}'",
+            "'{sign}' not supported between instances of '{}' and '{}'",
             type_name(a),
             type_name(b)
         ))),
