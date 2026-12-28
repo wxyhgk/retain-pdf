@@ -241,7 +241,7 @@ impl Office<'_, '_> {
         for (key, value) in extra.as_object().into_iter().flat_map(Object::iter) {
             data.set(key, value.clone())?;
         }
-        Ok(self.ledger.append("issue.open", from, "chief", &[finding.item_id.clone()], data)?)
+        Ok(self.ledger.append("issue.open", from, "chief", std::slice::from_ref(&finding.item_id), data)?)
     }
 
     /// 按规则改的一处：问题单和结果一起记。
@@ -254,7 +254,7 @@ impl Office<'_, '_> {
             "revision_id" => record["revision_id"].clone(),
             "round" => 0,
         };
-        Ok(self.ledger.append("issue.resolve", "rules", "", &[finding.item_id.clone()], data)?)
+        Ok(self.ledger.append("issue.resolve", "rules", "", std::slice::from_ref(&finding.item_id), data)?)
     }
 
     // ── 审校 ────────────────────────────────────────────────────────────────
@@ -553,7 +553,7 @@ impl Office<'_, '_> {
             let id = decision.item_id.clone();
             let mut data = decision.to_json();
             data.set("round", round)?;
-            self.ledger.append("decision", "chief", "reviser", &[id.clone()], data)?;
+            self.ledger.append("decision", "chief", "reviser", std::slice::from_ref(&id), data)?;
             notes.insert(id.clone(), decision.note.clone());
             match decision.action {
                 Action::Patch => patches.push(id),

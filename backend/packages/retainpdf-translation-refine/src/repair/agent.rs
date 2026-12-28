@@ -316,6 +316,8 @@ fn read(answer: &str) -> Result<Repair> {
     let applied = answer.get("applied_issue_kinds").or_else(|| answer.get("applied_issues")).cloned().unwrap_or(array![]);
     let applied = applied.as_array().map_or_else(|| vec![applied.clone()], <[Value]>::to_vec);
     let applied = applied.iter().map(|kind| strip(&str(kind)).to_owned()).filter(|kind| !kind.is_empty()).collect();
+    // 写成 NaN 的当 1；`clamp` 会原样留着 NaN。
+    #[allow(clippy::manual_clamp)]
     let confidence = answer.get("confidence").and_then(|value| float(value).ok()).unwrap_or(0.0).min(1.0).max(0.0);
     Ok(Repair {
         text: strip(&text).to_owned(),
