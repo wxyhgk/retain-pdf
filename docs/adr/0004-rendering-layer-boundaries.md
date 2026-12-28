@@ -1,7 +1,6 @@
 # 0004 渲染层按 workflow/analysis/source/layout/output 分层
 
-> 当前状态：决策仍有效。原始重构发生在历史 `backend/scripts` 布局；当前实现与
-> 验证入口均位于 `backend/pipeline`，下方命令已更新为当前可执行路径。
+> 当前状态：已作废。这一套 Python 渲染层 2026-12-28 删了，现在是 `backend/packages/retainpdf-render`（Rust），下方路径和命令只作记录。
 
 ## 背景
 

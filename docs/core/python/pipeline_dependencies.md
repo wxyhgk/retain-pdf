@@ -8,13 +8,9 @@ Regenerate with:
 
 - `Pillow`
 - `PyMuPDF`
-- `brotli`
-- `fontTools`
-- `pikepdf`
 - `rapidocr`
 - `requests`
 - `retainpdf_base`
-- `retainpdf_math`
 - `retainpdf_table_agent`
 - `retainpdf_table_agent_engine`
 - `retainpdf_toc_agent_engine`
@@ -26,6 +22,7 @@ Regenerate with:
 
 - `certifi`
 - `pytest`
+- `retainpdf_math`
 - `retainpdf_toc_agent`
 - `retainpdf_translation_agent_engine`
 - `urllib3`
@@ -33,25 +30,20 @@ Regenerate with:
 ## External Commands
 
 - `typst`
-  refs: `devtools/analyze_render_item_composition.py`, `devtools/architecture_checks/rendering.py`, `devtools/architecture_checks/translation_field_writers.py`, `devtools/architecture_checks/translation_source_readers.py`, `devtools/benchmark_source_cleanup.py`, `devtools/build_watermark_stamp.py`
-- `gs`
-  refs: `retainpdf_pipeline/render/source/compression/ghostscript.py`, `retainpdf_pipeline/render/source/preparation/hidden_text_strip.py`
+  refs: `devtools/architecture_checks/translation_field_writers.py`, `devtools/architecture_checks/translation_source_readers.py`, `devtools/build_watermark_stamp.py`, `devtools/job_debug_runner.py`, `devtools/tests/conftest.py`, `devtools/tests/document_schema/test_stage_spec_common.py`
 
 ## Package Map
 
 | Import | Package | Runtime | Test | Example refs |
 | --- | --- | --- | --- | --- |
-| `PIL` | `Pillow` | yes | yes | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/ocr/document_schema/toc_scan_lines.py`, `retainpdf_pipeline/render/layout/inline_content/fallback/png_renderer.py` |
-| `brotli` | `brotli` | yes | no | `retainpdf_pipeline/render/output/rpr_fit/reader_layout.py` |
+| `PIL` | `Pillow` | yes | no | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/ocr/document_schema/toc_scan_lines.py` |
 | `certifi` | `certifi` | no | yes | `devtools/tests/translation/test_agent_flow.py` |
 | `fitz` | `PyMuPDF` | yes | yes | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/ocr/document_schema/pdf_geometry.py`, `retainpdf_pipeline/ocr/document_schema/pdf_text_recovery.py` |
-| `fontTools` | `fontTools` | yes | yes | `retainpdf_pipeline/foundation/config/fonts.py`, `retainpdf_pipeline/render/output/rpr_fit/reader_layout.py` |
-| `pikepdf` | `pikepdf` | yes | yes | `retainpdf_pipeline/render/document/link_relocation.py`, `retainpdf_pipeline/render/document/pikepdf_outline.py`, `retainpdf_pipeline/render/document/pikepdf_overlay.py` |
 | `pytest` | `pytest` | no | yes | `devtools/tests/agent_lab/test_agent_lab.py`, `devtools/tests/agent_lab/test_sample_conference.py`, `devtools/tests/agent_lab/test_sample_essay.py` |
 | `rapidocr` | `rapidocr` | yes | no | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py` |
 | `requests` | `requests` | yes | yes | `devtools/tools/mineru_api_example.py` |
-| `retainpdf_base` | `retainpdf_base` | yes | yes | `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/foundation/config/__init__.py`, `retainpdf_pipeline/foundation/shared/job_dirs.py` |
-| `retainpdf_math` | `retainpdf_math` | yes | yes | `retainpdf_pipeline/render/layout/inline_content/__init__.py`, `retainpdf_pipeline/render/layout/inline_content/core/inline_math.py`, `retainpdf_pipeline/render/layout/inline_content/core/markdown.py` |
+| `retainpdf_base` | `retainpdf_base` | yes | yes | `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/foundation/shared/job_dirs.py`, `retainpdf_pipeline/foundation/shared/structured_errors.py` |
+| `retainpdf_math` | `retainpdf_math` | no | yes | `devtools/tests/test_latex_command_registry.py`, `devtools/tests/test_latex_source_repair.py`, `devtools/tests/translation/test_direct_typst_normalize.py` |
 | `retainpdf_table_agent` | `retainpdf_table_agent` | yes | no | `retainpdf_pipeline/translate/tables_stage.py` |
 | `retainpdf_table_agent_engine` | `retainpdf_table_agent_engine` | yes | no | `retainpdf_pipeline/translate/tables_stage.py` |
 | `retainpdf_toc_agent` | `retainpdf_toc_agent` | no | yes | `devtools/tests/translation/test_toc_context_stage.py`, `devtools/tests/translation/test_translation_toc_entries.py` |

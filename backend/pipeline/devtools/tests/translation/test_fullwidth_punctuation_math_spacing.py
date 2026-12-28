@@ -1,12 +1,11 @@
 """全角标点和公式之间不留空格。
 
 31 本书、3512 个译文块里有 319 块是「， $dV/dl$」这样：给公式两边补空格时把全角逗号也当成
-了汉字。全角标点本身带留白，再加一个空格排出来就是一道明显的空隙。翻译时的规整和渲染时的
-兜底（旧缓存走它）两处都要守住，否则改了一边另一边又加回去。
+了汉字。全角标点本身带留白，再加一个空格排出来就是一道明显的空隙。这里守住翻译时的规整，
+渲染时的在 `retainpdf-render` 的 `engine_text.rs`。
 """
 import pytest
 
-from retainpdf_pipeline.render.layout.inline_content.core.inline_math import surround_inline_math_with_spaces
 from retainpdf_math.direct_typst import (
     is_fullwidth_punctuation,
     normalize_direct_typst_translation,
@@ -23,15 +22,13 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize("normalize", [normalize_direct_typst_translation, surround_inline_math_with_spaces])
 @pytest.mark.parametrize("source,expected", CASES)
-def test_no_space_between_fullwidth_punctuation_and_math(normalize, source, expected):
-    assert normalize(source) == expected
+def test_no_space_between_fullwidth_punctuation_and_math(source, expected):
+    assert normalize_direct_typst_translation(source) == expected
 
 
-@pytest.mark.parametrize("normalize", [normalize_direct_typst_translation, surround_inline_math_with_spaces])
-def test_ascii_context_unchanged(normalize):
-    assert normalize("a $x$ b") == "a $x$ b"
+def test_ascii_context_unchanged():
+    assert normalize_direct_typst_translation("a $x$ b") == "a $x$ b"
 
 
 def test_fullwidth_punctuation_detection():

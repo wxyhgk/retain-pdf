@@ -13,7 +13,6 @@ from devtools.architecture_checks.common import TRANSLATION_PACKAGE_ROOT
 
 
 TRANSLATION_ROOT = TRANSLATION_PACKAGE_ROOT
-RENDERING_ROOT = PACKAGE_ROOT / "render"
 
 LEGACY_COMPAT_MODULE = "retainpdf_pipeline.ocr.document_schema.legacy_compat"
 DECISION_DIFF_MODULE = "retainpdf_pipeline.ocr.document_schema.decision_diff"
@@ -21,7 +20,6 @@ DECISION_DIFF_MODULE = "retainpdf_pipeline.ocr.document_schema.decision_diff"
 LEGACY_COMPAT_IMPORTERS = {
     TRANSLATION_ROOT / "core" / "item_reader.py",
     TRANSLATION_ROOT / "core" / "ocr" / "json_extractor.py",
-    RENDERING_ROOT / "semantics" / "legacy_compat.py",
 }
 LEGACY_FIELD_NAMES = frozenset(
     {
@@ -42,12 +40,6 @@ LEGACY_FIELD_READERS = {
     # same boundaries, no new semantics.
     TRANSLATION_ROOT / "core" / "legacy_compat.py",
     TRANSLATION_ROOT / "core" / "ocr" / "normalized_reader.py",
-    RENDERING_ROOT / "semantics" / "legacy_compat.py",
-    RENDERING_ROOT / "source" / "prewarm_fingerprint.py",
-    RENDERING_ROOT / "semantics" / "document_reader.py",
-    RENDERING_ROOT / "semantics" / "legacy_aliases.py",
-    RENDERING_ROOT / "workflow" / "item_reader.py",
-    RENDERING_ROOT / "workflow" / "translation_records.py",
 }
 
 
@@ -87,21 +79,20 @@ def _legacy_field_reads(path: Path) -> set[str]:
 def check_document_semantic_boundaries(errors: list[str]) -> None:
     """Keep canonical document decisions separate from legacy projections."""
 
-    for root in (TRANSLATION_ROOT, RENDERING_ROOT):
-        for path in scan_py_files(root):
-            modules = imported_modules(path)
-            if path not in LEGACY_COMPAT_IMPORTERS and any(
-                module_allowed(module, (LEGACY_COMPAT_MODULE,)) for module in modules
-            ):
+    for path in scan_py_files(TRANSLATION_ROOT):
+        modules = imported_modules(path)
+        if path not in LEGACY_COMPAT_IMPORTERS and any(
+            module_allowed(module, (LEGACY_COMPAT_MODULE,)) for module in modules
+        ):
+            errors.append(
+                f"{display_path(path)}: legacy document fields may only be resolved at the translation compatibility boundary"
+            )
+        if path not in LEGACY_FIELD_READERS:
+            fields = sorted(_legacy_field_reads(path))
+            if fields:
                 errors.append(
-                    f"{display_path(path)}: legacy document fields may only be resolved at the translation/rendering compatibility boundary"
+                    f"{display_path(path)}: direct legacy document field reads are restricted to compatibility, persistence, provenance, and fingerprint boundaries: {', '.join(fields)}"
                 )
-            if path not in LEGACY_FIELD_READERS:
-                fields = sorted(_legacy_field_reads(path))
-                if fields:
-                    errors.append(
-                        f"{display_path(path)}: direct legacy document field reads are restricted to compatibility, persistence, provenance, and fingerprint boundaries: {', '.join(fields)}"
-                    )
 
     for path in [*scan_py_files(PACKAGE_ROOT), *scan_py_files(TRANSLATION_ROOT)]:
         if any(

@@ -114,16 +114,15 @@ impl TestDirs {
     }
 }
 
-/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、精修这些真 worker 也是这么交的）；
-/// 手机版、画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+/// 顶替后端程序的 worker 子命令：翻译照它的命令行交给 Python（普通引擎真 worker 也是这么交的）；
+/// 渲染、画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
 pub(crate) fn worker_script(root: &Path) -> String {
     let path = root.join("retainpdf-worker");
     let script = format!(
-        "#!/bin/sh\n# <程序> translate-only|render-only --spec <文件> --python <程序>\n\
-         what=\"$1\"; grep -q '\"job_pages\"' \"$3\" 2>/dev/null && what=phone\n\
-         case \"$what\" in\n\
-         translate-only|render-only) exec \"$5\" -m \"retainpdf_pipeline.${{1%-only}}\" --spec \"$3\" ;;\n\
-         phone|page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
+        "#!/bin/sh\n# <程序> translate-only --spec <文件> --python <程序>\n\
+         case \"$1\" in\n\
+         translate-only) exec \"$5\" -m retainpdf_pipeline.translate --spec \"$3\" ;;\n\
+         render-only|page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
          esac\nexit 127\n",
         std::env::current_exe().expect("test program").display()
     );

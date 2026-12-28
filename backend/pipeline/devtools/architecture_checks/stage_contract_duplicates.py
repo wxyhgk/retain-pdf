@@ -14,18 +14,16 @@ from devtools.architecture_checks.common import scan_py_files
 
 # 阶段契约副本(stage-contract duplicate)的反漂移门禁。
 #
-# 背景:ocr / translate / render 三个阶段之间禁止互相 import,阶段边界上共享的
-# 读写契约因此是**照抄一份文件**(见 render/README.md「阶段边界」、
-# docs/ops/planning/architecture_tasks.csv 的 DEC-001)。复制是有意设计,不要合并。
+# 背景:ocr / translate 两个阶段之间禁止互相 import,阶段边界上共享的
+# 读写契约因此是**照抄一份文件**(见 docs/ops/planning/architecture_tasks.csv 的 DEC-001)。复制是有意设计,不要合并。
 #
-# 但复制没有编译期约束:translate 往 build_translation_record 里加一个字段、
-# render 那份忘了加,两边照样能 import、照样能跑,只是 render 永远读不到这个新字段,
+# 但复制没有编译期约束:一边加一个字段、另一边忘了加,
+# 两边照样能 import、照样能跑,只是下游永远读不到这个新字段,
 # 而且不会有任何报错。本检查就是补上这个约束。
 #
 # 判据(为什么不是比文件全文):
 #   有些副本是**故意只抄一部分**的(ocr/document_schema/protected_formula_tokens.py
-#   的 "Duplicated formula-only subset of ...";render/semantics/document_reader.py
-#   的 "Only the subset consumed by rendering is carried here")。全文 diff 对这些
+#   的 "Duplicated formula-only subset of ...")。全文 diff 对这些
 #   副本必然误报,一旦误报就只能加豁免,豁免加多了门禁就名存实亡。
 #   真正会造成静默故障的不是「少抄了一个函数」(少抄了就 ImportError / AttributeError,
 #   会立刻炸),而是「两边都有的那个符号,字面量内容悄悄分叉了」——尤其是 dict 的键集合:
@@ -34,8 +32,7 @@ from devtools.architecture_checks.common import scan_py_files
 #   只在一边存在的符号被跳过(合法的部分复制),两边都有的符号则逐字比对。
 #
 # 比对的「字面量契约内容」分四类(见 _symbol_contract):
-#   dict-keys  函数体内/常量里所有 dict 字面量的字符串键集合(build_translation_record
-#              的 53 个键就靠这条盯住)
+#   dict-keys  函数体内/常量里所有 dict 字面量的字符串键集合
 #   members    tuple/list/set/frozenset 字面量的字符串成员集合(封闭词表,如 CONTENT_KINDS)
 #   value      标量常量(如 TRANSLATION_MANIFEST_FILE_NAME 这类文件名契约)
 #   regex      re.compile(...) 的 pattern 字符串
@@ -46,8 +43,8 @@ from devtools.architecture_checks.common import scan_py_files
 
 DUPLICATE_SCAN_ROOT = PACKAGE_ROOT
 PACKAGE_NAME = "retainpdf_pipeline"
-# 翻译拆成独立包 retainpdf-translation 以后，副本和源可能在两个包之间（渲染抄翻译的
-# payload 契约、翻译抄 document_schema 的词表），两个包都扫、两种模块名都认。
+# 翻译拆成独立包 retainpdf-translation 以后，副本和源可能在两个包之间（翻译抄 document_schema
+# 的词表），两个包都扫、两种模块名都认。
 TRANSLATION_SCAN_ROOT = TRANSLATION_PACKAGE_ROOT
 TRANSLATION_PACKAGE_NAME = "retainpdf_translation"
 
@@ -58,8 +55,6 @@ TRANSLATION_PACKAGE_NAME = "retainpdf_translation"
 #   "Duplicated formula-only subset of\nretainpdf_translation.core.payload.formula_protection"
 #   "Duplicated constants/helpers from:\n- retainpdf_pipeline.ocr.document_schema.version"
 # 统一按「Duplicated ... from / subset of」识别,再从该行起往后收模块名。
-# 注意 render/layout/protected_tokens.py 写的是 "duplicated under :mod:`...`"
-# (方向相反:它是 facade,说自己的实现被搬去了别处),不是副本,故不匹配。
 DUPLICATE_MARKER_RE = re.compile(r"Duplicated\b[^\n]*\b(?:from|subset of)\b")
 MODULE_REF_RE = re.compile(rf"(?:{PACKAGE_NAME}|{TRANSLATION_PACKAGE_NAME})(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 
@@ -75,41 +70,18 @@ CONTRACT_EXEMPT_NAMES = frozenset({"__all__"})
 #    且指定符号必须真的参与了比对。解析不到 = 报错。
 REQUIRED_COMPARISONS: dict[tuple[str, str], frozenset[str]] = {
     (
-        "retainpdf_pipeline/render/workflow/translation_records.py",
-        f"{TRANSLATION_PACKAGE_NAME}.core.payload.template_records",
-    ): frozenset(
-        {
-            "build_translation_record",
-            "contract_fields_from_item",
-            "ocr_continuation_fields",
-            "provider_layout_warning_fields",
-        }
-    ),
-    (
-        "retainpdf_pipeline/render/workflow/source_page_records.py",
-        f"{TRANSLATION_PACKAGE_NAME}.core.ocr.json_extractor",
-    ): frozenset({"_TRANSLATION_METADATA_BRIDGE_KEYS", "DERIVED_STRUCTURE_ROLE_MAP"}),
-    (
-        "retainpdf_pipeline/render/source/translation_manifest.py",
-        f"{TRANSLATION_PACKAGE_NAME}.core.payload.template_contract",
-    ): frozenset({"REQUIRED_CONTRACT_FIELDS"}),
-    (
-        "retainpdf_pipeline/render/semantics/vocabulary.py",
-        f"{PACKAGE_NAME}.ocr.document_schema.vocabulary",
-    ): frozenset({"BLOCK_CLASSES", "CONTENT_KINDS"}),
-    (
         "translation/retainpdf_translation/core/vocabulary.py",
         f"{PACKAGE_NAME}.ocr.document_schema.vocabulary",
     ): frozenset({"BLOCK_CLASSES", "CONTENT_KINDS"}),
 }
 
-# 2) 规模下限:整体解析量掉下来就报错。当前实测 29 个副本文件 / 33 条副本->源边 /
-#    132 个同名符号 / 584 条契约字符串;下限留出小幅正常增删空间,但挡住「解析崩了」
+# 2) 规模下限:整体解析量掉下来就报错。2026-12-28 删掉 Python 渲染后实测 9 个副本文件 / 10 条
+#    副本->源边 / 42 个同名符号 / 213 条契约字符串;下限留出小幅正常增删空间,但挡住「解析崩了」
 #    这种数量级坍缩。删副本导致低于下限时,请在这里同步下调并在 PR 里说明。
-MIN_MARKED_COPIES = 24
-MIN_RESOLVED_EDGES = 27
-MIN_COMPARED_SYMBOLS = 105
-MIN_COMPARED_CONTRACT_STRINGS = 460
+MIN_MARKED_COPIES = 8
+MIN_RESOLVED_EDGES = 9
+MIN_COMPARED_SYMBOLS = 36
+MIN_COMPARED_CONTRACT_STRINGS = 190
 
 
 def _prose_blocks(path: Path) -> list[list[str]]:
@@ -276,7 +248,7 @@ _KIND_LABEL = {
 }
 
 _WHY = (
-    "阶段解耦要求 render/translate/ocr 之间禁止互相 import,这里的一致性只能靠人手抄; "
+    "阶段解耦要求 translate/ocr 之间禁止互相 import,这里的一致性只能靠人手抄; "
     "一边加了字段另一边漏改不会报错,只会让下游永远读不到新字段。"
     "两份都要改,或先确认这处分叉确属有意的部分复制再调整门禁。"
 )

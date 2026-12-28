@@ -195,9 +195,7 @@ def main() -> int:
                     "assert Path(retainpdf_pipeline.__file__).resolve().is_relative_to(root); "
                     "assert Path(retainpdf_translation.__file__).resolve().is_relative_to(root); "
                     "from retainpdf_translation.prompt_loader import load_prompt; "
-                    "assert load_prompt('translation_system.txt'); "
-                    "from retainpdf_pipeline.foundation.config.fonts import BACKEND_FONTS_DIR; "
-                    "assert BACKEND_FONTS_DIR == Path.cwd().parent / 'resources' / 'fonts'"
+                    "assert load_prompt('translation_system.txt')"
                 ),
             ],
             cwd=backend,

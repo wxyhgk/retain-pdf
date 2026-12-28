@@ -5,19 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "retainpdf-pipeline"
 version = "2026.12.26"
-description = "RetainPDF OCR, translation, and rendering pipeline"
+description = "RetainPDF OCR and translation pipeline"
 requires-python = ">=3.11,<3.12"
 dependencies = [
   "Pillow==10.4.0",
   "PyMuPDF==1.26.5",
-  # 10.x 而不是 7.2.0：**7.2.0 的 macOS wheel 只有 x86_64**，Apple Silicon 上
-  # `uv sync --locked` 必须从源码编译，而那要 qpdf 头文件 —— 于是 dev_stack 起不来、
-  # test:api 跑不了。
-  #
-  # 代码本来就兼容：这个仓库实际装的一直是 10.13（建环境的人绕过了 lockfile），
-  # 而 devtools 全套 2236 条、Rust 全量 945 条、pikepdf 专项 66 条都在它上面绿。
-  # 用到的 API 面也只有 Pdf.open/new/save、Dictionary、Array、Name、String、
-  # Object、Page、Rectangle 和内容流解析，7→10 之间都没动过。
+  # 代码里已经不用（只有删掉的 Python 渲染用过）。桌面端启动和打包时检查自带的 Python 能不能 import 它，
+  # 前端去掉那两处检查以后这一行才能删（docs/core/frontend/backend-changes-handoff.md）。
   "pikepdf==10.13.0.post1",
   "requests==2.32.5",
   "retainpdf-base",
@@ -42,13 +36,6 @@ dependencies = [
 scan-ocr = [
   "onnxruntime==1.32.0",
   "rapidocr==3.10.0",
-]
-# 阅读页 HTML 页的字体（2026-11-28，render/output/rpr_fit/reader_layout.py）：rpr_fit 排完把版面用到的字按书切成子集、
-# 转 woff2（思源宋体整份 24 MB；有的后备字体 .otf 浏览器装不上）。做成 extra：没装时不切，清单的 fonts 是空的、
-# 阅读页退回本机字体，译文 PDF 照常。后端工作区（Docker、CI、开发环境）装上；桌面安装包的依赖清单另由前端接。
-reader-fonts = [
-  "brotli==1.2.1",
-  "fonttools==4.68.0",
 ]
 test = [
   "pytest==9.0.3",

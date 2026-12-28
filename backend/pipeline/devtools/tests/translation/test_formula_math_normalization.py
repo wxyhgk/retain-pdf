@@ -3,8 +3,6 @@ import pytest
 
 
 from retainpdf_math.normalize import normalize_formula_for_latex_math
-from retainpdf_pipeline.render.layout.inline_content.fallback.png_renderer import compile_formula_png
-from retainpdf_pipeline.render.layout.inline_content.fallback.png_renderer import convert_latexish_to_typst
 
 
 MATH_NORMALIZATION_CASES = [
@@ -88,20 +86,6 @@ def test_formula_normalizer_compacts_subscript_and_superscript_groups() -> None:
     assert normalize_formula_for_latex_math(r"m ^ \top") == r"m^\top"
 
 
-def test_typst_formula_converter_preserves_subscript_structure() -> None:
-    assert convert_latexish_to_typst(r"\mathrm{CaO}_2") == "CaO_(2)"
-    assert convert_latexish_to_typst(r"C_3N_4") == "C_(3)N_(4)"
-    assert convert_latexish_to_typst(r"x_{i,j}") == "x_(i , j)"
-    assert convert_latexish_to_typst(r"a-b") == "a-b"
-    assert convert_latexish_to_typst(r"i-Pr") == "i-Pr"
-    assert convert_latexish_to_typst(r"E_{g}^{dir}") == "E_(g)^(dir)"
-    assert convert_latexish_to_typst(r"\Delta G_{H^*}") == "Δ G_(H^(*))"
-    assert convert_latexish_to_typst(r"\alpha _ { t } ^ { \prime }") == "α_(t)^(prime)"
-    assert convert_latexish_to_typst(r"m^\top") == "m^⊤"
-    assert convert_latexish_to_typst(r"\frac { - \alpha _ { t } ^ { \prime } } { 1 - \alpha _ { t } }") == "frac(- α_(t)^(prime), 1 - α_(t))"
-    assert convert_latexish_to_typst(r"\mathbf { \Delta } _ { \mathbf { \mathcal { X } } _ { t } }") == "bold(Δ)_(bold(X)_(t))"
-
-
 def test_formula_normalizer_preserves_structural_commands() -> None:
     assert normalize_formula_for_latex_math(r"\frac { a _ { i } } { b ^ 2 }") == r"\frac { a_{i} } { b^2 }"
     assert normalize_formula_for_latex_math(r"\sqrt { x _ { i , j } }") == r"\sqrt { x_{i , j} }"
@@ -114,18 +98,3 @@ def test_formula_normalizer_preserves_structural_commands() -> None:
 )
 def test_formula_normalization_casebook_regressions(source: str, expected_normalized: str) -> None:
     assert normalize_formula_for_latex_math(source) == expected_normalized
-
-
-# 这条在本机常常「通过」，但那是假象：它靠 data/formula_cache 里上次带 typst
-# 跑出来的 PNG 命中缓存，compile_formula_png 在 `if not png_path.exists()` 就
-# 返回了，根本没解析二进制。干净 checkout（CI）上它会真去编译。
-@pytest.mark.needs_typst
-def test_typst_formula_compilation_handles_prime_and_mathcal_scripts() -> None:
-    for formula in (
-        r"\alpha _ { t } ^ { \prime }",
-        r"\frac { - \alpha _ { t } ^ { \prime } } { 1 - \alpha _ { t } }",
-        r"\mathbf { \Delta } _ { \mathbf { \mathcal { X } } _ { t } }",
-    ):
-        path, size = compile_formula_png(formula)
-        assert path.exists()
-        assert size[0] > 0 and size[1] > 0

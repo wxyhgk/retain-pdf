@@ -968,12 +968,6 @@ def test_post_render_refresh_respects_disable_switch(tmp_path: Path, monkeypatch
     assert not (job_root / "artifacts" / TRANSLATION_QA_FILE_NAME).exists()
 
 
-def test_render_only_wrapper_tolerates_unreadable_spec(tmp_path: Path) -> None:
-    from retainpdf_pipeline.runtime.pipeline.render_only_pipeline import refresh_translation_qa_for_render_spec
-
-    assert refresh_translation_qa_for_render_spec(tmp_path / "missing.spec.json") is None
-
-
 def test_the_derived_term_prefilter_never_drops_a_real_match() -> None:
     # 2026-11-02：派生术语一致性先用子串筛、筛过的才跑正则（708 页的书这一步 15 秒 → 5 秒）。筛子只许比正则宽。
     from retainpdf_translation.services.quality.qa import terms

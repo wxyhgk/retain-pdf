@@ -23,6 +23,8 @@
   {"failure_code": "source_pdf_missing", "producer": "both", "summary_zh": "源 PDF 缺失", "retryable": false, "issues": [], "note_zh": null},
   {"failure_code": "source_pdf_open_failed", "producer": "python", "summary_zh": "源 PDF 打开失败", "retryable": false, "issues": [], "note_zh": null},
   {"failure_code": "render_failed", "producer": "both", "summary_zh": "排版或编译阶段失败", "retryable": false, "issues": [24, 52, 60, 135], "note_zh": "渲染阶段的 FileNotFoundError 在 Python 里标可重试。#135 是 OCR worker import 期崩溃被 Rust 兜底误判成渲染失败；2026-11-23 起 Rust 兜底要求渲染阶段的证据，import 期崩溃归 runtime_environment_broken。"},
+  {"failure_code": "render_engine_failed", "producer": "rust", "summary_zh": "排版引擎没排成：<原因>", "retryable": true, "issues": [], "note_zh": "2026-12-28 起：以前退回 Typst 重排。引擎报错、超时、没产出或产出对不上；细分的原因写在 detail 末尾的括号里。"},
+  {"failure_code": "render_engine_unavailable", "producer": "rust", "summary_zh": "排版引擎用不了：<原因>", "retryable": false, "issues": [], "note_zh": "本机环境类（2026-12-28 起）：引擎没装、缺 npm 依赖、找不到 Node、Node 太旧或起不来。"},
   {"failure_code": "typst_dependency_download_failed", "producer": "both", "summary_zh": "Typst 渲染依赖下载失败", "retryable": true, "issues": [], "note_zh": null},
   {"failure_code": "typst_runtime_failed", "producer": "python", "summary_zh": "Typst 运行时启动失败", "retryable": false, "issues": [], "note_zh": null},
   {"failure_code": "process_exit_failed", "producer": "rust", "summary_zh": "Python worker 非零退出", "retryable": true, "issues": [], "note_zh": null},

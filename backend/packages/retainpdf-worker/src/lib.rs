@@ -11,7 +11,7 @@ mod translate;
 
 use retainpdf_http::Client;
 use retainpdf_normalize::passes::ocr_model::{OcrModel, Unavailable};
-use retainpdf_normalize::{py, stage};
+use retainpdf_normalize::stage;
 use retainpdf_ocr::SystemClock;
 use retainpdf_ocr_model::SmallOcr;
 use retainpdf_stage_base::error::ErrorInfo;
@@ -26,7 +26,7 @@ type Command = fn(&[OsString]) -> Option<ExitCode>;
 
 /// 命令行是 worker 子命令就跑它，返回退出码；不是就返回 `None`，照常当服务起。
 ///
-/// 阶段：`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`，`translate-only`、`render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
+/// 阶段：`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`，`translate-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
 /// 按需生成文件的几个见 `files.rs`。
 pub fn run_if_requested() -> Option<ExitCode> {
     run(std::env::args_os().skip(1).collect())
@@ -40,8 +40,8 @@ pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
         "translate-only" => |args| stage(args, |spec, python| translate::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
         "prewarm-domain" => |args| stage(args, |spec, _| translate::prewarm(spec)),
         "render-only" => |args| {
-            stage(args, |spec, python| {
-                render::phone(spec).unwrap_or_else(|| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok())
+            stage(args, |spec, _| {
+                render::phone(spec).unwrap_or_else(|| render::run(spec).map_err(|error| eprintln!("{error}")).is_ok())
             })
         },
         "layout-docx" => files::layout_docx,
@@ -84,8 +84,9 @@ fn say(line: &str) {
 }
 
 /// 出错时给后端的那一行归类说明（`structured failure json: …`），前面带上原话。
-fn failed(error: py::Error, worker: &Worker<'_>) -> String {
-    format!("{}: {error}\n{}", error.kind, report_failure(&ErrorInfo::from(error.clone()), worker))
+fn failed(error: impl Into<ErrorInfo>, worker: &Worker<'_>) -> String {
+    let error = error.into();
+    format!("{}: {}\n{}", error.kind, error.message, report_failure(&error, worker))
 }
 
 /// 扫描件认编号的小模型：有扫描页要认字才加载，成不成都只试一次。

@@ -22,11 +22,17 @@
 | Rust | 1.70+ | 编译根 Cargo workspace |
 | uv | 最新 | 创建 `backend/.venv`，由 `dev_stack.py` 调用 |
 | Python | 3.11（`backend/pyproject.toml` 要求 `>=3.11,<3.12`） | 运行 `retainpdf-pipeline` |
-| Typst | 0.15.1（与 CI 的 `.github/actions/setup-test-typst` 一致） | PDF 重排渲染 |
+| Typst | 0.15.1（与 CI 的 `.github/actions/setup-test-typst` 一致） | 只有手机版排版要用 |
 | Node.js | 22（与 CI 各 workflow 一致） | 仅当需要重新构建前端时才用到 |
 | lsof | — | `dev.sh down` / `status` 靠它按端口找进程 |
 
-Typst 需要落在 `PATH` 上，或用 `TYPST_BIN` 指定可执行文件；两者都没有时流水线会渲染失败。
+Typst 需要落在 `PATH` 上，或用 `TYPST_BIN` 指定可执行文件；两者都没有时手机版会失败，普通译文 PDF 不受影响。
+
+普通译文 PDF 用仓库里的排版引擎（Node 22.8 以上），先装它的依赖：
+
+```bash
+npm ci --omit=dev --ignore-scripts --prefix backend/rendering-engine
+```
 
 ## 三、启动
 
@@ -114,7 +120,8 @@ ops/development/dev.sh up --same-origin
 | `找不到 …runtime-config.local.js` | 见上面第三步；文件不存在或 `xApiKey` 为空时 `up` 会拒绝启动 |
 | `lsof: command not found` | `down` / `status` 依赖它；`apt install lsof` |
 | `required backend artifacts are missing` | 先让 `dev_stack.py` 跑完一次完整构建（不要用 `--fast`） |
-| 渲染阶段报找不到 typst | 把 typst 放进 `PATH`，或设 `TYPST_BIN` 指向可执行文件 |
+| 渲染失败 `render_engine_unavailable` | 装 Node 22.8 以上，跑上面那条 `npm ci … --prefix backend/rendering-engine` |
+| 手机版报找不到 typst | 把 typst 放进 `PATH`，或设 `TYPST_BIN` 指向可执行文件 |
 | 端口被占用 | `dev.sh` 的端口是固定的（40001 / 41000 / 41002 / 42000）；先 `down` |
 | 前端改动没生效 | `dist/` 是提交产物，改源码后要重建 bundle（`npm run verify` 会带上） |
 | 后端起来了但页面报错 | `dev.sh status` 看 `/health`；同源模式下再确认 `serve_same_origin.py` 在跑 |

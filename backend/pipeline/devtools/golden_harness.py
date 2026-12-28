@@ -2,8 +2,8 @@
 """离线黄金用例 harness：用固化 fixture 校验翻译/渲染不变量。
 
 默认只做结构化校验（零凭证、零重依赖），加 --render 时才调
-`retainpdf-pipeline render-only --spec <job_root>/specs/render.spec.json` 做真实渲染（需本地有 source PDF 或
-container 内已有）。
+`rust_api render-only --spec <job_root>/specs/render.spec.json` 做真实渲染（要有编译好的 rust_api、
+`backend/rendering-engine` 装好依赖，本地有 source PDF）。
 
 Fixture 目录约定（见 tests/fixtures/golden-jobs/chem-6ada81-10p/README.md）：
   specs/{normalize,provider,translate,render}.spec.json  # 占位符已替换为 {JOB_ROOT}
@@ -28,8 +28,12 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_ROOT.parent if BACKEND_ROOT.name == "backend" else BACKEND_ROOT
 PIPELINE_ROOT = Path(__file__).resolve().parents[1]
+if str(PIPELINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(PIPELINE_ROOT))
+
+from devtools.render_worker import render_command  # noqa: E402
+
 DEFAULT_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "golden-jobs" / "chem-6ada81-10p"
-RENDER_ENTRYPOINT_MODULE = "retainpdf_pipeline.render"
 
 
 def parse_args() -> argparse.Namespace:
@@ -38,7 +42,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--output-root", type=str, default="", help="Materialized job root parent (default: temp)")
     p.add_argument("--job-id", type=str, default="", help="Job id for materialized dir")
     p.add_argument("--keep", action="store_true", help="Keep materialized dir (default: temp auto-remove)")
-    p.add_argument("--render", action="store_true", help="Also run render-only (needs source PDF & typst)")
+    p.add_argument("--render", action="store_true", help="Also run render-only (needs source PDF & a built rust_api)")
     p.add_argument("--source-pdf", type=str, default="", help="Override source PDF for render (else try fixture companion or original job)")
     p.add_argument("--json", action="store_true", help="Only emit JSON report")
     return p.parse_args()
@@ -219,7 +223,7 @@ def _structural_checks(job_root: Path, fixture: Path) -> dict:
 
 
 def _run_render(job_root: Path) -> dict:
-    """调 retainpdf-pipeline render-only，返回结果或错误。"""
+    """调 rust_api render-only，返回结果或错误。"""
     source_pdf = _find_source_pdf(job_root, Path(), "")
     # 优先用 --source-pdf 已处理过的路径；这里重新找一次
     # 为可复现：若 source/ 下为空，尝试拷贝一个源 PDF 进去
@@ -259,9 +263,6 @@ def _run_render(job_root: Path) -> dict:
             },
             "params": {
                 "render_mode": "auto",
-                "compile_workers": 4,
-                "typst_font_family": "Source Han Serif SC",
-                "pdf_compress_dpi": 0,
                 "translated_pdf_name": "",
                 "start_page": 0,
                 "end_page": -1,
@@ -273,12 +274,8 @@ def _run_render(job_root: Path) -> dict:
         spec_path = job_root / "specs" / "render.golden.spec.json"
         spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    cmd = [sys.executable, "-m", RENDER_ENTRYPOINT_MODULE, "--spec", str(spec_path)]
-    env = dict(**{k: v for k, v in __import__("os").environ.items()})  # 传递现有 env
-    # 确保 pipeline 可 import
-    env["PYTHONPATH"] = str(PIPELINE_ROOT) + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env, cwd=str(PIPELINE_ROOT))
+        result = subprocess.run(render_command(spec_path), capture_output=True, text=True, timeout=120)
         ok = result.returncode == 0
         # 收集关键输出
         summary_p = job_root / "artifacts" / "pipeline_summary.json"

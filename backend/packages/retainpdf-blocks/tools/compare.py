@@ -1,5 +1,6 @@
 """逐块和两份 Python（翻译的 core、渲染的 render/semantics）对照，输出一个字节都不许差。
 
+渲染那份 2026-12-28 删了，仓库取删掉以前的提交。
 用法：PYTHONPATH=<仓库>/backend/{base,math,pipeline,translation} python tools/compare.py <compare_blocks 可执行文件> <data/jobs 目录> [--mutations N]
 只读这些文件；不一致的只打印函数组和差在哪，不打印正文。
 """

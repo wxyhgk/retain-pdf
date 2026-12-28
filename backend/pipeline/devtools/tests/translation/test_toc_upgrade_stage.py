@@ -15,7 +15,6 @@ from retainpdf_base.toc_upgrade import upgraded_document_for
 from retainpdf_pipeline.ocr.document_schema.toc_pages import split_toc_blocks_with_text_layer
 from retainpdf_pipeline.ocr.document_schema.toc_upgrade import toc_upgrade_needs
 from retainpdf_pipeline.ocr.document_schema.version import DOCUMENT_SCHEMA_FILE_NAME
-from retainpdf_pipeline.render.workflow.prepare_stage import document_path_for_render
 from retainpdf_pipeline.translate.toc_upgrade_stage import prepare_translation_document
 
 ROWS = [
@@ -132,17 +131,14 @@ def test_whole_toc_is_split_into_the_new_job_and_the_old_job_is_untouched(tmp_pa
 def test_render_picks_the_upgraded_document_only_when_the_marker_matches(tmp_path):
     source, pdf = _old_job(tmp_path)
     translated = _new_job(tmp_path)
-    # 补拆之前（渲染准备和翻译同时起）：照旧用 spec 给的原文档
-    assert document_path_for_render(translated, explicit=source) == source
+    # 补拆之前：没有标记，照旧用 spec 给的原文档
+    assert upgraded_document_for(translated.parent, source) is None
     used, _summary = prepare_translation_document(source_json_path=source, source_pdf_path=pdf, output_dir=translated)
-    assert document_path_for_render(translated, explicit=source) == used
-    # Rust 换了 spec 指着本任务的这份时直接用它；指着别的文档时不改
-    assert document_path_for_render(translated, explicit=used) == used
+    assert upgraded_document_for(translated.parent, source) == used
+    # 指着别的文档时不改
     other = tmp_path / "other.json"
     other.write_text("{}", encoding="utf-8")
-    assert document_path_for_render(translated, explicit=other) == other
-    # 没给 explicit 时照老约定推算，也落到这份
-    assert document_path_for_render(translated) == translated.parent / "ocr" / "normalized" / DOCUMENT_FILE_NAME
+    assert upgraded_document_for(translated.parent, other) is None
 
 
 def test_rerender_without_retranslation_keeps_the_original_document(tmp_path):
@@ -150,7 +146,6 @@ def test_rerender_without_retranslation_keeps_the_original_document(tmp_path):
     source, _pdf = _old_job(tmp_path)
     translated = _new_job(tmp_path)
     assert upgraded_document_for(translated.parent, source) is None
-    assert document_path_for_render(translated, explicit=source) == source
 
 
 def test_nothing_is_written_when_nothing_splits(tmp_path):

@@ -63,7 +63,7 @@
 
 `retainpdf-flate`、`json`、`regex`、`py`（Python 的字符串、数字、JSON 值语义）、`image`、`font`、`pdf` 是后端转 Rust 用的底层包（2026-12-28 新建）：不用任何第三方包，
 禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）是 `backend/math`、`backend/base` 的 Rust 版，翻译改成 Rust 时用；
-`retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）是翻译 `core` 和渲染 `render/semantics` 两份相同代码的唯一一份 Rust 版，两边都依赖它；
+`retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）是翻译包 `core` 里那份代码的 Rust 版，翻译和渲染都依赖它；
 `retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译包 `core`、`artifacts` 的 Rust 版，提示词编译时从 `backend/translation/retainpdf_translation/prompts` 嵌入，不另存一份；
 `retainpdf-translation-services`（译文校验、翻译策略、接续、写回结果、收尾补译、审查和质量报告）是翻译包 `services`、`llm/validation` 的 Rust 版，要问模型的地方留成闭包；
 `retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是 `workflow` 的 Rust 版，断点文件和 Python 版可以互相接着用；
@@ -84,7 +84,7 @@
 `retainpdf-http` 的 `ModelHttp`。后端起的就是它（`<后端程序> ask-agent`、`ask-agent summarize`），pi 也读它的提示词（`assets/`）。改了跑 `cargo test -p retainpdf-ask-agent`，
 再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的和 Python 版对一遍（Python 版已删，取删掉以前的提交）；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
 
-`retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`translate-only`、`prewarm-domain`、`render-only`，后面跟 `--spec <文件>`；翻译、渲染另带 `--python <程序>`）再起一份自己，
+`retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`translate-only`、`prewarm-domain`、`render-only`，后面跟 `--spec <文件>`；翻译另带 `--python <程序>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
 阶段的实现在各自的包里（归一化是 `retainpdf-normalize`，OCR 是 `retainpdf-ocr`，翻译是 `retainpdf-translate`，渲染是 `retainpdf-render`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
 它还带几个按需生成文件的子命令：`layout-docx`（导出 Word）、`page-image`（封面、页预览）、`repair-pdf`（上传时修坏文件），在它的 `files.rs`。

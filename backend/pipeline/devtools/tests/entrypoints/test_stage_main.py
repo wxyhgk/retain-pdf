@@ -38,29 +38,10 @@ def test_translate_help_passthrough() -> None:
     assert "--spec" in proc.stdout
 
 
-def test_render_help_passthrough() -> None:
-    proc = _run_stage("retainpdf_pipeline.render", "--help")
-    assert proc.returncode == 0
-    assert "--spec" in proc.stdout
-
-
 def test_ocr_normalize_help_passthrough() -> None:
     proc = _run_stage("retainpdf_pipeline.ocr", "normalize-ocr", "--help")
     assert proc.returncode == 0
     assert "--spec" in proc.stdout
-
-
-def test_render_stage_main_runs_runtime_orchestrator() -> None:
-    # Rust 起渲染阶段用的是 `python -m retainpdf_pipeline.render`。它必须和
-    # `retainpdf-pipeline render-only` 走同一个 runtime 编排（渲染后重算 QA），
-    # 直接调 render.workflow.render_only 会把这一步静默跳过。
-    import importlib
-
-    stage_main = importlib.import_module("retainpdf_pipeline.render.__main__")
-    from retainpdf_pipeline.runtime.pipeline import render_only_pipeline
-
-    # worker 模块在结构化失败的包装里面才 import，所以这里比的是模块名
-    assert stage_main.WORKER_MODULE == render_only_pipeline.__name__
 
 
 def _assert_import_crash_is_structured(proc: subprocess.CompletedProcess[str], stage: str) -> dict:
@@ -120,15 +101,9 @@ def test_ocr_worker_import_crash_emits_structured_failure(tmp_path: Path) -> Non
     _assert_import_crash_is_structured(proc, "normalization")
 
 
-def test_render_and_translate_import_crash_emit_structured_failure(tmp_path: Path) -> None:
+def test_translate_import_crash_emits_structured_failure(tmp_path: Path) -> None:
     proc = _run_with_broken_module(
-        tmp_path / "render",
-        "retainpdf_pipeline.runtime.pipeline.render_only_pipeline",
-        "retainpdf_pipeline.render",
-    )
-    _assert_import_crash_is_structured(proc, "rendering")
-    proc = _run_with_broken_module(
-        tmp_path / "translate",
+        tmp_path,
         "retainpdf_pipeline.translate.entrypoints.translate_only_pipeline",
         "retainpdf_pipeline.translate",
     )

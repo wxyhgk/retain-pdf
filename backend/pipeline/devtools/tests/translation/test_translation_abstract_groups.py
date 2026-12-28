@@ -1,7 +1,6 @@
 
 
 
-from retainpdf_pipeline.render.layout.payload.prepare import prepare_render_payloads_by_page
 from retainpdf_translation.core.orchestration.units import finalize_payload_orchestration_metadata
 from retainpdf_translation.core.payload.parts.apply import apply_translated_text_map
 from retainpdf_translation.core.payload.parts.units import pending_translation_items
@@ -84,37 +83,6 @@ def test_completed_legacy_abstract_slots_remain_independent() -> None:
     assert [item["translation_unit_kind"] for item in payload] == ["single", "single"]
     assert [item["translation_unit_id"] for item in payload] == ["p001-b015", "p001-b019"]
     assert [item["translated_text"] for item in payload] == ["已有的第一段摘要译文。", "已有的第二段摘要译文。"]
-
-
-def test_aggregate_abstract_translation_is_split_across_original_render_boxes() -> None:
-    payload = _two_slot_abstract()
-    original_bboxes = [list(item["bbox"]) for item in payload]
-    finalize_payload_orchestration_metadata(payload)
-    unit = pending_translation_items(payload)[0]
-    aggregate_translation = (
-        "摘要首先说明研究问题和应用背景，并介绍图旁窄栏中的核心定义。"
-        "随后在图下方的全宽区域报告系统比较结果，解释所观察现象的物理机制，"
-        "最后给出适用范围、主要结论以及使用该方法时需要注意的限制。"
-    )
-
-    apply_translated_text_map(
-        payload,
-        {
-            unit["item_id"]: {
-                "decision": "translate",
-                "translated_text": aggregate_translation,
-            }
-        },
-    )
-    prepared = prepare_render_payloads_by_page({0: payload})[0]
-
-    chunks = [str(item.get("render_protected_text", "") or "") for item in prepared]
-    assert all(chunks)
-    assert chunks[0] != aggregate_translation
-    assert chunks[1] != aggregate_translation
-    assert len(chunks[1]) > len(chunks[0])
-    assert all(item["translation_unit_protected_translated_text"] == aggregate_translation for item in payload)
-    assert [item["bbox"] for item in prepared] == original_bboxes
 
 
 def test_final_recovery_retries_aggregate_abstract_once_without_destroying_group() -> None:

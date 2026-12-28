@@ -1,5 +1,5 @@
-//! `/jobs/:id/reader/layout`：rpr_fit 排的版面清单和按页取（2026-11-28）。版面由渲染（Python
-//! `render/output/rpr_fit/reader_layout.py`）存在译文 PDF 旁边的 `reader-layout/`，这里照它的格式造一份。
+//! `/jobs/:id/reader/layout`：rpr_fit 排的版面清单和按页取（2026-11-28）。版面由渲染
+//! （`retainpdf-render` 的 `reader_layout.rs`）存在译文 PDF 旁边的 `reader-layout/`，这里照它的格式造一份。
 
 use std::fs;
 use std::io::Write;
@@ -233,8 +233,8 @@ async fn reader_layout_says_why_there_is_none_and_how_to_generate_it() {
     assert_eq!(data["generate"], Value::Null, "a running job gets its layout when it finishes");
 
     let data = read_json(get(&app, &view(&dual), None).await).await["data"].clone();
-    assert_eq!(data["reason"], "unsupported_render");
-    assert_eq!(data["generate"], Value::Null);
+    assert_eq!(data["reason"], "not_engine_route", "Typst made it; the engine can now");
+    assert_eq!(data["generate"]["body"]["overrides"]["render"]["engine"], "rpr_fit");
 
     let data = read_json(get(&app, &view(&no_pdf), None).await).await["data"].clone();
     assert_eq!(data["reason"], "no_translated_pdf");

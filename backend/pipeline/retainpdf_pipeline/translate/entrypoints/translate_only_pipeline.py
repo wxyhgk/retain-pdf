@@ -249,13 +249,7 @@ def main() -> None:
                 "translation review: errors recorded in translation_review.json; export continues because artifacts are diagnostic",
                 flush=True,
             )
-        # Stage decoupling: the translate stage no longer runs render
-        # prewarm (see retainpdf_pipeline.render.workflow.prewarm_entry).
-        # The render stage rebuilds prewarm synchronously from translation
-        # artifacts (render_only passes the prewarm manifest path and
-        # execute_render_plan falls back to sync build on cache miss), so
-        # translate-only only records that prewarm was skipped. Output
-        # semantics are unchanged; render may take longer on cache miss.
+        # 翻译阶段不做渲染预热，只照旧写下「没做」：旧的读者还看这个键。
         render_prewarm_summary = {
             "ready": False,
             "reason": "decoupled: render prewarm runs in the render stage",

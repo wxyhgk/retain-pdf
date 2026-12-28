@@ -57,8 +57,6 @@ document.v1.json
   自己发请求的任务），只读源 PDF 前两页的文本层，结果存进各任务共用的领域缓存，翻译阶段到时"shared cache hit"。
   选了页的任务不拉起（2026-11-26）：它读的是整份上传，翻译阶段读子 PDF，预览文本不同、缓存对不上。
   不改任务状态、不写事件流，失败或没等到都只是翻译阶段自己问；日志在 `logs/domain-prewarm.log`。
-- `retainpdf-pipeline translate-from-ocr --spec <job_root>/specs/book.spec.json`
-  provider/normalize 后继续翻译和渲染的入口之一（顶层垫片已删除，只有包内入口 `backend/pipeline/retainpdf_pipeline/translate/entrypoints/from_ocr_pipeline.py` 和 console 子命令，仅桌面兼容注脚）。
 - `backend/translation/retainpdf_translation/public`
   翻译包对外的门面；worker 外壳 `backend/pipeline/retainpdf_pipeline/translate/translation_stage.py` 通过这里进入翻译执行。
 

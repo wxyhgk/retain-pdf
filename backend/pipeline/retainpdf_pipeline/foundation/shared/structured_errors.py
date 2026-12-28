@@ -351,7 +351,7 @@ def _suggestion_for(*, failure_code: str, failure_category: str, provider: str) 
         "placeholder_unstable": "检查公式占位符保护链和当前批次输入，必要时缩小批次或切换保守模式。",
         "translation_protocol_shell": "检查翻译提示词与模型返回；该错误通常表示模型输出了 JSON/协议外壳而不是纯译文。",
         "typst_dependency_download_failed": "检查 Typst 依赖源网络连通性，必要时预热依赖或重试。",
-        "render_failed": "检查渲染输入、字体和 Typst 编译日志，修正渲染问题后重试。",
+        "render_failed": "检查渲染输入和字体，修正后重新渲染。",
         "json_decode_failed": "检查 OCR 原始结果是否完整有效，必要时重新拉取或重新生成。",
         "document_schema_validation_failed": "检查标准化输出是否满足 document.v1 契约，再重新执行后续阶段。",
         "source_pdf_missing": "检查任务工作目录和源 PDF 路径，确认文件存在且可访问。",

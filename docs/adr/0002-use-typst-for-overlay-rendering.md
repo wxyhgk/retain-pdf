@@ -1,5 +1,7 @@
 # 0002 使用 Typst 作为翻译文字叠加渲染引擎
 
+> 当前状态：已作废。2026-12-28 起译文 PDF 只用自研排版引擎（`backend/rendering-engine`，由 `retainpdf-render` 调），Typst 只剩手机版用。
+
 ## 背景
 
 RetainPDF 需要在原 PDF 上叠加翻译文本，同时尽量保留公式、图片、表格和页面视觉结构。纯 PyMuPDF 写字能力有限，复杂 markdown、公式和自动 fit 的表达力不足。

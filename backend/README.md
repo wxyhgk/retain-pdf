@@ -9,7 +9,7 @@ The workspace contains:
 - `api/`: Rust HTTP API.
 - `jobs/`: Rust job process entrypoint.
 - `packages/`: backend shared Rust crates.
-- `pipeline/`: Python OCR, translation, and rendering package.
+- `pipeline/`: Python OCR normalization and classic translation workers.
 - `config/`: backend-owned runtime configuration shared by Rust and Python.
 - `contracts/`: backend-local JSON contract mirror plus monorepo parity check.
 

@@ -3,8 +3,7 @@
 以前断点、页文件、manifest、memo、领域推断、规范化文档……各写一份，原子性不一、Windows 上都不重试（杀毒软件短暂占着
 文件就整个任务失败）。现在都调 `atomic_write` / `save_json_atomic` / `replace_file`，重试和清理临时文件只在那一处。
 
-下面的名单是还没收过来的：渲染里用 PDF 库把整份 PDF 存到临时路径再换上的几处（写法是库的 `save(path)`，不是往句柄里写），
-和只许用标准库的翻译 agent 核心包。名单只许减不许加；新代码要原子写就调底座包。
+下面的名单是还没收过来的：只许用标准库的翻译 agent 核心包。名单只许减不许加；新代码要原子写就调底座包。
 """
 
 from __future__ import annotations
@@ -15,15 +14,6 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[3]
 SINGLE_IMPLEMENTATION = "base/retainpdf_base/io.py"
 KNOWN_REMAINING = {
-    "pipeline/retainpdf_pipeline/render/document/link_relocation.py",
-    "pipeline/retainpdf_pipeline/render/document/pikepdf_pages.py",
-    "pipeline/retainpdf_pipeline/render/output/rpr_fit/formula_check.py",
-    "pipeline/retainpdf_pipeline/render/output/tables/overlay.py",
-    "pipeline/retainpdf_pipeline/render/prepare/text_strip.py",
-    "pipeline/retainpdf_pipeline/render/source/compression/ghostscript.py",
-    "pipeline/retainpdf_pipeline/render/source/compression/save_ops.py",
-    "pipeline/retainpdf_pipeline/render/source/render_source.py",
-    "pipeline/retainpdf_pipeline/render/source_cleanup/pdf/document.py",
     # 核心包只许用标准库（backend/translation-agent/tests 钉着），不能 import 底座包。
     "translation-agent/retainpdf_translation_agent/runner.py",
 }
