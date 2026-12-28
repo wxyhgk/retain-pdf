@@ -206,7 +206,9 @@ impl Canvas {
 
     /// 把另一张画布挪开整数个像素叠上来。
     pub fn stamp(&mut self, tile: &Canvas, dx: i32, dy: i32) {
-        let moved = Area { x0: tile.area.x0 + dx, y0: tile.area.y0 + dy, x1: tile.area.x1 + dx, y1: tile.area.y1 + dy };
+        let shift = |side: i32, by: i32| side.saturating_add(by);
+        let old = tile.area;
+        let moved = Area { x0: shift(old.x0, dx), y0: shift(old.y0, dy), x1: shift(old.x1, dx), y1: shift(old.y1, dy) };
         let area = moved.intersect(&self.area);
         if area.is_empty() {
             return;

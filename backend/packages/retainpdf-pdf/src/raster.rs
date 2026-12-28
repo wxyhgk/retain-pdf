@@ -203,7 +203,8 @@ pub(crate) fn fill(lines: &[Line], even_odd: bool, limit: &Area) -> Mask {
             // 取样线在 (k + 0.5) / ROWS
             let sample = |y: f64| (y * f64::from(ROWS) - 0.5).ceil().clamp(f64::from(first), f64::from(last)) as i32;
             let (top, bottom) = (sample(from.1), sample(to.1));
-            if top < bottom {
+            // 整条在右边界外的不影响看得见的部分
+            if top < bottom && from.0.min(to.0) < f64::from(area.x1) {
                 let slope = (to.0 - from.0) / (to.1 - from.1);
                 let y = (f64::from(top) + 0.5) / f64::from(ROWS);
                 let x = (from.0 + (y - from.1) * slope - f64::from(area.x0)) * COLUMNS;
@@ -224,6 +225,7 @@ pub(crate) fn fill(lines: &[Line], even_odd: bool, limit: &Area) -> Mask {
         let mut touched = false;
         for sample in row * ROWS..(row + 1) * ROWS {
             active.retain(|edge| edge.bottom > sample);
+            let sorted = active.len();
             while waiting.peek().is_some_and(|edge| edge.top <= sample) {
                 active.extend(waiting.next());
             }
@@ -231,6 +233,9 @@ pub(crate) fn fill(lines: &[Line], even_odd: bool, limit: &Area) -> Mask {
                 continue;
             }
             touched = true;
+            if active.len() - sorted > 16 {
+                active.sort_by(|left, right| left.x.total_cmp(&right.x));
+            }
             // 几乎总是排好的，插入排序最快
             for i in 1..active.len() {
                 let mut at = i;
@@ -240,8 +245,8 @@ pub(crate) fn fill(lines: &[Line], even_odd: bool, limit: &Area) -> Mask {
                 }
             }
             let (mut winding, mut from) = (0, 0.0);
+            let inside = |winding: i32| if even_odd { winding & 1 != 0 } else { winding != 0 };
             for edge in &mut active {
-                let inside = |winding: i32| if even_odd { winding & 1 != 0 } else { winding != 0 };
                 let before = inside(winding);
                 winding += edge.winding;
                 let x = edge.x.clamp(0.0, right);
@@ -251,6 +256,9 @@ pub(crate) fn fill(lines: &[Line], even_odd: bool, limit: &Area) -> Mask {
                     span(&mut cover, &mut part, (from + 0.5) as i32, (x + 0.5) as i32);
                 }
                 edge.x += edge.step;
+            }
+            if inside(winding) {
+                span(&mut cover, &mut part, (from + 0.5) as i32, right as i32);
             }
         }
         if touched {
