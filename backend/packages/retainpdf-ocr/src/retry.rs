@@ -1,5 +1,5 @@
 //! 发请求、退避重试。报错文字里只有方法、去掉查询串的地址、状态码：签名地址、响应体、Key 都不进日志。
-use crate::http::{Http, Reply, Request};
+use crate::http::{Reply, Request};
 use crate::{Error, Job, Result};
 use retainpdf_py::{is_digits, strip};
 use retainpdf_stage_base::error::{ErrorInfo, Response};
@@ -110,7 +110,7 @@ pub fn send(job: &Job, request: &Request, retry: &Retry) -> Result<Reply> {
             }
         }
         job.log.say(&format!(
-            "{label} request retry {attempt}/{attempts} method={} url={url} error={summary}; sleep={seconds:.2f}s",
+            "{label} request retry {attempt}/{attempts} method={} url={url} error={summary}; sleep={seconds:.2}s",
             request.method
         ));
         let code = last.as_ref().map(|last| error_code_from_body(&last.body)).unwrap_or_default();
@@ -124,7 +124,7 @@ pub fn send(job: &Job, request: &Request, retry: &Retry) -> Result<Reply> {
             source: if is_asked { "retry_after" } else { "backoff" },
         };
         let waiting = if retry.provider.is_empty() { None } else { Some(job.events.upstream_wait("ocr", &wait)?) };
-        job.sleep(Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX));
+        job.clock.sleep(Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX));
         drop(waiting);
         attempt += 1;
     }

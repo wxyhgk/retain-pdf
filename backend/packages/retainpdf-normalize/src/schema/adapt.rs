@@ -76,7 +76,8 @@ pub fn adapt_payload(payload: &Value, options: &AdaptOptions) -> Result<(Value, 
     Ok((document, report))
 }
 
-fn build(payload: &Value, provider: &str, options: &AdaptOptions) -> Result<(Value, Value)> {
+/// 已经知道是哪家的：不认、不核对，报告里也没有认的经过。
+pub fn build(payload: &Value, provider: &str, options: &AdaptOptions) -> Result<(Value, Value)> {
     let Some(adapter) = PROVIDERS.iter().find(|adapter| adapter.name == provider) else {
         return Err(Error::runtime(format!("Unsupported OCR provider adapter: {provider}")));
     };

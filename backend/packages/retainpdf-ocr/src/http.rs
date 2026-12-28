@@ -16,8 +16,6 @@ pub struct Request<'a> {
 #[derive(Clone, Debug, Default)]
 pub struct Reply {
     pub status: u16,
-    /// 状态行里的说明，`Not Found` 这种。
-    pub reason: String,
     /// 跳转之后的地址。
     pub url: String,
     pub headers: Vec<(String, String)>,

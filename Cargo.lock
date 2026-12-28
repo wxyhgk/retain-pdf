@@ -1756,6 +1756,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-http"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "reqwest",
+ "retainpdf-ocr",
+ "tokio",
+]
+
+[[package]]
 name = "retainpdf-image"
 version = "0.1.0"
 dependencies = [
@@ -1861,6 +1871,19 @@ dependencies = [
  "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-ocr"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-normalize",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
 ]
 
 [[package]]
@@ -2017,7 +2040,9 @@ dependencies = [
 name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-http",
  "retainpdf-normalize",
+ "retainpdf-ocr",
 ]
 
 [[package]]

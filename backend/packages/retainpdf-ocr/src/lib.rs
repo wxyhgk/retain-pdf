@@ -29,7 +29,7 @@ use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::events::Events;
 use spec::{Dirs, Spec};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub type Error = Box<ErrorInfo>;
 pub type Result<T> = std::result::Result<T, Error>;
@@ -59,15 +59,33 @@ pub struct Job<'a> {
     pub events: Events,
     pub log: Log,
     pub http: &'a dyn Http,
-    /// 怎么睡；测试里换成不睡的。
-    pub pause: &'a (dyn Fn(Duration) + Sync),
+    pub clock: &'a dyn Clock,
     /// 服务商的 Key、Token。只进请求头或子进程的环境变量。
     pub credential: String,
 }
 
-impl Job<'_> {
-    pub(crate) fn sleep(&self, time: Duration) {
-        (self.pause)(time);
+/// 看表和等；测试里换成不真等的。
+pub trait Clock: Sync {
+    /// 秒，只用来算隔了多久。
+    fn now(&self) -> f64;
+    fn sleep(&self, time: Duration);
+}
+
+pub struct SystemClock(Instant);
+
+impl Default for SystemClock {
+    fn default() -> Self {
+        Self(Instant::now())
+    }
+}
+
+impl Clock for SystemClock {
+    fn now(&self) -> f64 {
+        self.0.elapsed().as_secs_f64()
+    }
+
+    fn sleep(&self, time: Duration) {
+        std::thread::sleep(time);
     }
 }
 
