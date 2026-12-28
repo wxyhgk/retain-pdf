@@ -69,6 +69,11 @@ fn listed(draft: &Value, key: &str) -> Result<Vec<i64>> {
 }
 
 impl TableStructure {
+    /// 表格的框，归一化文档里写的那个。
+    pub fn bbox(&self) -> &Value {
+        &self.bbox
+    }
+
     /// 表格框里一行行的文字。
     pub fn line_texts(&self) -> Vec<String> {
         self.lines.iter().map(TextLine::text).collect()

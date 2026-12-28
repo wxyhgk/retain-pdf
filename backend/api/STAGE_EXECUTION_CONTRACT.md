@@ -47,10 +47,12 @@
 - `translate.stage.v1`
 - `render.stage.v1`
 
-归一化、渲染由后端程序自己跑：`rust_api normalize-ocr|render-only --spec …`（Rust，`retainpdf-worker`）；翻译的正式安装入口为
-`retainpdf-pipeline translate-only`。
+三个阶段都由后端程序自己跑：`rust_api normalize-ocr|translate-only|render-only --spec …`（Rust，`retainpdf-worker`）。
 脚本入口仅作为未安装包环境的兼容回退；`process_contract` 同时识别两种命令形态，
 因此成功产物校验不会因为启动方式变化而被绕过。
+
+翻译命令多带 `--python <程序>`：普通引擎（`params.engine` 不是 `agent`）还只有 Python 版，Rust 看 spec 就知道，整个进程换成
+`python -m retainpdf_pipeline.translate --spec …`，停止信号和退出码照旧是它的。
 
 渲染命令多带 `--python <程序>`：手机版、refine、别的引擎和字体还只有 Python 版会做，Rust 看 spec 就知道，整个交给
 `python -m retainpdf_pipeline.render --spec …`；rpr_fit 引擎自己没排成（没装 Node、超时）也交给它，它再退回 Typst。

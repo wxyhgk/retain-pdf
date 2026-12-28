@@ -10,6 +10,7 @@ retainpdf-blocks = { path = "../retainpdf-blocks" }
 retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-model-client = { path = "../retainpdf-model-client" }
 retainpdf-model-wire = { path = "../retainpdf-model-wire" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }
 retainpdf-stage-base = { path = "../retainpdf-stage-base" }

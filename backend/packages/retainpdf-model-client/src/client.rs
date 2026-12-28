@@ -73,12 +73,13 @@ impl Default for Call<'_> {
 pub struct Client {
     pub connections: Connections,
     pub settings: Settings,
-    pub(crate) http: Arc<dyn Http>,
-    pub(crate) clock: Arc<dyn Clock>,
-    pub(crate) events: Events,
-    pub(crate) cancel: Cancel,
+    /// 不走 [`Client::request`]、自己发请求的（翻译 agent 直连 Anthropic）也用这几样。
+    pub http: Arc<dyn Http>,
+    pub clock: Arc<dyn Clock>,
+    pub events: Events,
+    pub cancel: Cancel,
+    pub ledger: Ledger,
     pub(crate) executor: Option<ExecutorRoute>,
-    ledger: Ledger,
     /// OpenCode 靠它把一次运行的请求归到一起。
     pub(crate) session: String,
 }

@@ -2,7 +2,7 @@
 use retainpdf_json::{object, parse, to_string, Object, Style, Value};
 use retainpdf_model_client::*;
 use retainpdf_net::{Cancel, Failure, Http, Request, Response};
-use retainpdf_providers::AskHttp;
+use retainpdf_http::ModelHttp;
 use retainpdf_py::{str_or_empty, Py};
 use retainpdf_stage_base::events::{EventWriter, Events};
 use retainpdf_stage_base::usage::Ledger;
@@ -14,7 +14,7 @@ use std::time::Duration;
 
 /// 请求都改道到本机的假服务，原来的主机写在路径里。
 struct Detour {
-    http: AskHttp,
+    http: ModelHttp,
     /// `http://127.0.0.1:端口/场景`
     to: String,
 }
@@ -109,7 +109,7 @@ fn run_client(it: &Value, port: &str) -> Result<Value> {
     let dir = PathBuf::from(text(it, "dir"));
     let var = |name: &str| it["env"][name].as_str().map(str::to_owned);
     let clock = Arc::new(FakeClock::default());
-    let http = Detour { http: AskHttp::default(), to: format!("http://127.0.0.1:{port}/r-{}", text(it, "id")) };
+    let http = Detour { http: ModelHttp::default(), to: format!("http://127.0.0.1:{port}/r-{}", text(it, "id")) };
     let events = Events::from(EventWriter::new("job", &dir, "", |_: &Value| Ok(()))?);
     let client = Client::new(Arc::new(http), Settings::from_vars(var))
         .with_clock(clock.clone())

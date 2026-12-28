@@ -30,14 +30,15 @@ impl<F: Fn(&Value) -> Result<()> + Send + Sync> EventSink for F {
     }
 }
 
-/// 一条一行 JSON，写到标准输出。
+/// 一条一行 JSON，写到标准输出。写不出去（后端先退出、管道断了）就算了，事件文件里还有；
+/// 为它停下来的话，在途的付费请求回来也会记成失败。
 pub struct StdoutSink;
 
 impl EventSink for StdoutSink {
     fn publish(&self, record: &Value) -> Result<()> {
         let mut out = std::io::stdout().lock();
-        out.write_all((line(record) + "\n").as_bytes())?;
-        Ok(out.flush()?)
+        _ = out.write_all((line(record) + "\n").as_bytes()).and_then(|()| out.flush());
+        Ok(())
     }
 }
 
