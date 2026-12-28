@@ -184,7 +184,7 @@ def test_linux_build_checks_the_final_deb_against_the_baseline():
     step = step[: step.index("\n      - name:")]
     assert 'dpkg-deb -x "$deb"' in step
     assert 'check_linux_glibc_baseline.py --max "$LINUX_GLIBC_BASELINE"' in step
-    assert '--self-contained "$deb_python"' in step
+    assert '--self-contained "$deb_backend_bin"' in step
     assert job.index("npm run dist:linux") < job.index("- name: Check Linux glibc baseline") < job.index(
         "- name: Upload Linux package artifact"
     )

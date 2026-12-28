@@ -9,26 +9,19 @@ function buildBackendEnv(options = {}) {
     apiPort,
     backendRoot,
     bundledFontPath,
-    bundledPythonHome,
-    bundledPythonImportPaths = [],
     bundledTitleBoldFontPath,
     bundledTypstFontDir,
     dataRoot,
     desktopApiKey,
-    pythonRuntime,
     rustApiRoot,
-    scriptsDir,
     simplePort,
     typstBin,
     typstPackageCachePath,
     typstPackagePath,
   } = options;
-  const inheritHostPythonPath = options.inheritHostPythonPath === true;
   const jobsPort = options.jobsPort || 41002;
   const jobsMode = options.jobsMode || process.env.RUST_API_JOBS_MODE || "";
   const jobsSupervise = options.jobsSupervise ?? process.env.RUST_API_JOBS_SUPERVISE;
-  const pipelineCommand = options.pipelineCommand || "";
-  const entrypointMode = options.entrypointMode || "script";
   const env = {
     ...process.env,
     RUST_API_BIND_HOST: "127.0.0.1",
@@ -41,23 +34,11 @@ function buildBackendEnv(options = {}) {
     RUST_API_NORMAL_MAX_PAGES: "300",
     RUST_API_PROJECT_ROOT: backendRoot,
     RETAIN_OCR_PROVIDER_CONFIG: path.join(backendRoot, "config", "ocr_providers.json"),
-    RUST_API_SCRIPTS_DIR: scriptsDir,
-    RUST_API_PYTHON_ENTRYPOINT_MODE: entrypointMode,
-    ...(pipelineCommand ? { RUST_API_PIPELINE_COMMAND: pipelineCommand } : {}),
-    PYTHON_BIN: pythonRuntime.command,
-    PYTHONPATH: [
-      scriptsDir,
-      ...bundledPythonImportPaths,
-      inheritHostPythonPath ? process.env.PYTHONPATH || "" : "",
-    ].filter(Boolean).join(path.delimiter),
-    PYTHONUNBUFFERED: "1",
-    PYTHONUTF8: "1",
-    PYTHONDONTWRITEBYTECODE: "1",
     PDF_TRANSLATOR_TRUST_ENV_PROXY: "1",
-    // 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，Python 流水线会起它。
+    // 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，后端会起它。
     //
     // 装好的应用里没有仓库布局，所以必须显式告诉它 CLI 在哪；node 用 Electron 自己
-    // （配 ELECTRON_RUN_AS_NODE=1，Python 侧会带上），这样不用再往包里塞一个 node。
+    // （配 ELECTRON_RUN_AS_NODE=1，后端会带上），这样不用再往包里塞一个 node。
     RETAINPDF2DOC_CLI: path.join(backendRoot, "retainpdf2doc", "dist", "cli.mjs"),
     RETAINPDF_NODE_BIN: process.execPath,
     // rpr 排版引擎（render.engine = "rpr"）的位置；node 同样是上面的 Electron。
@@ -82,11 +63,6 @@ function buildBackendEnv(options = {}) {
   applyRetainpdfSettings(env, options.retainpdfSettings);
   if (fs.existsSync(typstPackagePath)) {
     env.TYPST_PACKAGE_PATH = typstPackagePath;
-  }
-  if (bundledPythonHome) {
-    env.PYTHONHOME = bundledPythonHome;
-  } else {
-    delete env.PYTHONHOME;
   }
   if (fs.existsSync(typstBin)) {
     env.TYPST_BIN = typstBin;

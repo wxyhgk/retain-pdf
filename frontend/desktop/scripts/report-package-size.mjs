@@ -50,10 +50,8 @@ const rows = [];
 for (const relativePath of [
   "app/frontend",
   "app/backend",
-  "app/backend/python",
   "app/backend/fonts",
   "app/backend/typst",
-  "app/backend/pipeline",
   "app/backend/bin",
 ]) {
   const target = path.join(desktopRoot, relativePath);

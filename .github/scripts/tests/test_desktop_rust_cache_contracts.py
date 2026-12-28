@@ -72,8 +72,8 @@ def test_warmup_builds_exactly_like_release(release_job, warm_job, shared_key, c
     assert warm["Setup Rust toolchain"] == release["Setup Rust toolchain"]
     # setup-python 会改 PATH / PKG_CONFIG_PATH 等，预热时同样装上，保持环境一致。
     assert (
-        warm["Setup Python runtime for desktop bundle"]
-        == release["Setup Python runtime for desktop bundle"]
+        warm["Setup Python for build scripts"]
+        == release["Setup Python for build scripts"]
     )
 
 

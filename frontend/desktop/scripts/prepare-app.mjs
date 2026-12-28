@@ -2,11 +2,7 @@ import fs from "fs";
 import path from "path";
 import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";
-import {
-  pruneBundledMacPythonRuntime,
-  pruneBundledPortablePythonRuntime,
-  removeDanglingSymlinks,
-} from "./runtime-prune.mjs";
+import { removeDanglingSymlinks } from "./runtime-prune.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,14 +14,11 @@ const infraRoot = path.join(repoRoot, "ops", "deployment");
 const servicesRoot = path.resolve(
   process.env.RETAIN_PDF_SERVICES_ROOT || path.join(repoRoot, "backend"),
 );
-const servicesPipelineRoot = path.join(servicesRoot, "pipeline");
 const servicesConfigRoot = path.join(servicesRoot, "config");
 const servicesFontsRoot = path.join(repoRoot, "resources", "fonts");
 const desktopSrcRoot = path.join(desktopRoot, "src");
 const desktopRuntimeRoot = path.join(desktopSrcRoot, "runtime");
 const targetPlatform = process.env.RETAIN_PDF_DESKTOP_PLATFORM || process.platform;
-const allowBundledMacPython = process.env.RETAIN_PDF_BUNDLE_MAC_PYTHON === "1";
-const skipBundledRuntimeVerification = process.env.RETAIN_PDF_SKIP_BUNDLED_RUNTIME_VERIFICATION === "1";
 const frontendOnly = process.argv.includes("--frontend-only");
 const appRoot = path.join(desktopRoot, "app");
 const outputFrontendRoot = path.join(appRoot, "frontend");
@@ -61,10 +54,6 @@ function resolveRuntimeCandidate(relativePath) {
   const platformRoot = resolvePlatformRuntimeDir();
   const desktopCandidate = path.join(platformRoot, relativePath);
   if (fs.existsSync(desktopCandidate)) {
-    return desktopCandidate;
-  }
-
-  if (targetPlatformName === "mac" && relativePath === "python" && allowBundledMacPython) {
     return desktopCandidate;
   }
 
@@ -122,54 +111,6 @@ function resolveSharedRuntimePaths(relativePath) {
   return [...new Set(candidates)];
 }
 
-function copyRuntimeTree(from, to, options = {}) {
-  const dereference = options.dereference === true;
-  fs.cpSync(from, to, {
-    recursive: true,
-    force: true,
-    dereference,
-  });
-}
-
-function rewriteAbsoluteSymlinksWithinRoot(root, sourceRoot) {
-  if (!fs.existsSync(root) || !fs.existsSync(sourceRoot)) {
-    return;
-  }
-  const normalizedRoot = path.resolve(root);
-  const normalizedSourceRoot = path.resolve(sourceRoot);
-
-  function visit(currentPath) {
-    const entries = fs.readdirSync(currentPath, { withFileTypes: true });
-    for (const entry of entries) {
-      const entryPath = path.join(currentPath, entry.name);
-      const stats = fs.lstatSync(entryPath);
-      if (stats.isSymbolicLink()) {
-        const target = fs.readlinkSync(entryPath);
-        if (!path.isAbsolute(target)) {
-          continue;
-        }
-        const normalizedTarget = path.normalize(target);
-        if (!normalizedTarget.startsWith(normalizedSourceRoot + path.sep)
-          && normalizedTarget !== normalizedSourceRoot) {
-          continue;
-        }
-        const suffix = path.relative(normalizedSourceRoot, normalizedTarget);
-        const replacementTarget = path.join(normalizedRoot, suffix);
-        const relativeTarget = path.relative(path.dirname(entryPath), replacementTarget) || ".";
-        fs.unlinkSync(entryPath);
-        fs.symlinkSync(relativeTarget, entryPath);
-        continue;
-      }
-      if (stats.isDirectory()) {
-        visit(entryPath);
-      }
-    }
-  }
-
-  visit(normalizedRoot);
-}
-
-const embeddedPythonRoot = resolveRuntimeCandidate("python");
 const bundledTypstRoot = resolveRuntimeCandidate("typst");
 const typstPackagesRoot = resolveSharedRuntimePath("typst-packages");
 
@@ -332,254 +273,6 @@ function resolveCliBinary() {
   return { path: match || candidates[1] || "", fileName };
 }
 
-function hasBundledPosixPython(root) {
-  return fs.existsSync(path.join(root, "bin", "python3"))
-    || fs.existsSync(path.join(root, "bin", "python"));
-}
-
-function resolveBundledPythonCommand(root) {
-  const candidates = targetPlatform === "win32"
-    ? [path.join(root, "python.exe")]
-    : [
-        path.join(root, "bin", "python3"),
-        path.join(root, "bin", "python"),
-      ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return "";
-}
-
-function bundledPythonSitePackages(root) {
-  if (!root || !fs.existsSync(root)) {
-    return [];
-  }
-  if (targetPlatform === "win32") {
-    const sitePackages = path.join(root, "Lib", "site-packages");
-    return fs.existsSync(sitePackages) ? [sitePackages] : [];
-  }
-  const libRoot = path.join(root, "lib");
-  if (!fs.existsSync(libRoot)) {
-    return [];
-  }
-  const matches = [];
-  for (const entry of fs.readdirSync(libRoot)) {
-    if (!/^python\d+\.\d+$/.test(entry)) {
-      continue;
-    }
-    const sitePackages = path.join(libRoot, entry, "site-packages");
-    if (fs.existsSync(sitePackages)) {
-      matches.push(sitePackages);
-    }
-  }
-  return matches;
-}
-
-function bundledPythonLibDynload(root) {
-  if (!root || !fs.existsSync(root) || targetPlatform !== "darwin") {
-    return [];
-  }
-  const pythonHome = resolveBundledPythonHome(root);
-  const libRoot = pythonHome ? path.join(pythonHome, "lib") : "";
-  if (!libRoot || !fs.existsSync(libRoot)) {
-    return [];
-  }
-  const matches = [];
-  for (const entry of fs.readdirSync(libRoot)) {
-    if (!/^python\d+\.\d+$/.test(entry)) {
-      continue;
-    }
-    const libDynload = path.join(libRoot, entry, "lib-dynload");
-    if (fs.existsSync(libDynload)) {
-      matches.push(libDynload);
-    }
-  }
-  return matches;
-}
-
-function bundledPythonImportPaths(root) {
-  return [
-    ...bundledPythonSitePackages(root),
-    ...bundledPythonLibDynload(root),
-  ];
-}
-
-function resolveBundledPythonHome(root) {
-  if (!root || !fs.existsSync(root)) {
-    return "";
-  }
-  if (targetPlatform === "darwin") {
-    const frameworkVersionsRoot = path.join(
-      root,
-      "Frameworks",
-      "Python.framework",
-      "Versions",
-    );
-    const frameworkHome = path.join(frameworkVersionsRoot, "Current");
-    if (fs.existsSync(frameworkHome)) {
-      return frameworkHome;
-    }
-    if (fs.existsSync(frameworkVersionsRoot)) {
-      const version = fs.readdirSync(frameworkVersionsRoot).find((entry) => /^\d+\.\d+$/.test(entry));
-      if (version) {
-        return path.join(frameworkVersionsRoot, version);
-      }
-    }
-  }
-  if (!fs.existsSync(path.join(root, "pyvenv.cfg"))) {
-    return root;
-  }
-  return "";
-}
-
-function pipelineWrapperFileName(platformName = targetPlatform) {
-  return platformName === "win32" ? "retainpdf-pipeline.cmd" : "retainpdf-pipeline";
-}
-
-function resolveBuiltPipelineCommand(backendRoot) {
-  const candidate = path.join(backendRoot, "bin", pipelineWrapperFileName());
-  return fs.existsSync(candidate) ? candidate : "";
-}
-
-function writePipelineConsoleWrapper(backendRoot) {
-  const binDir = path.join(backendRoot, "bin");
-  fs.mkdirSync(binDir, { recursive: true });
-  const wrapperPath = path.join(binDir, pipelineWrapperFileName());
-  if (targetPlatform === "win32") {
-    const content = [
-      "@echo off",
-      "set \"PIPELINE_HERE=%~dp0\"",
-      "\"%PIPELINE_HERE%..\\python\\python.exe\" -m retainpdf_pipeline.entrypoints.console %*",
-    ].join("\r\n") + "\r\n";
-    fs.writeFileSync(wrapperPath, content, "utf8");
-  } else {
-    const content = [
-      "#!/bin/sh",
-      "PIPELINE_HERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"",
-      "if [ -x \"$PIPELINE_HERE/../python/bin/python3\" ]; then",
-      "  PIPELINE_PY=\"$PIPELINE_HERE/../python/bin/python3\"",
-      "else",
-      "  PIPELINE_PY=\"$PIPELINE_HERE/../python/bin/python\"",
-      "fi",
-      "exec \"$PIPELINE_PY\" -m retainpdf_pipeline.entrypoints.console \"$@\"",
-    ].join("\n") + "\n";
-    fs.writeFileSync(wrapperPath, content, { mode: 0o755 });
-    fs.chmodSync(wrapperPath, 0o755);
-  }
-  return wrapperPath;
-}
-
-function probePipelineConsoleWrapper(backendRoot) {
-  const wrapperCommand = resolveBuiltPipelineCommand(backendRoot);
-  if (!wrapperCommand) {
-    console.warn(
-      "[prepare-app] pipeline console wrapper missing; skipping console probe (script fallback remains)",
-    );
-    return { ok: false, skipped: true, detail: "pipeline wrapper not found (legacy bundle?)" };
-  }
-  const isWindowsCmdWrapper = targetPlatform === "win32" && /\.cmd$/i.test(wrapperCommand);
-  const probe = isWindowsCmdWrapper
-    ? spawnSync("cmd.exe", ["/d", "/c", wrapperCommand, "--help"], {
-      encoding: "utf8",
-      timeout: 60000,
-    })
-    : spawnSync(wrapperCommand, ["--help"], {
-      encoding: "utf8",
-      timeout: 60000,
-    });
-  if (probe.status !== 0 || probe.error) {
-    const detail = [
-      probe.error ? String(probe.error.message || probe.error) : "",
-      probe.stdout || "",
-      probe.stderr || "",
-    ].filter(Boolean).join("\n").trim() || "unknown error";
-    console.warn(`[prepare-app] pipeline console probe failed (non-blocking): ${detail}`);
-    return { ok: false, skipped: false, detail };
-  }
-  return { ok: true, skipped: false, detail: (probe.stdout || "").trim().slice(0, 2000) };
-}
-
-function runDesktopPythonCheck(pythonCommand, env) {
-  const bundleScript = path.join(repoRoot, "ops", "release", "desktop_python_bundle.py");
-  const checkScript = path.join(repoRoot, "ops", "release", "desktop_python_check.py");
-  const checkEnv = { ...env, PYTHONIOENCODING: "utf-8", RETAIN_PDF_SERVICES_ROOT: servicesRoot };
-  // 工作区成员用安装包自带的 Python 读（3.11 自带 tomllib），和打包时装的是同一份名单。
-  const members = spawnSync(pythonCommand, [bundleScript, "members"], { env: checkEnv, encoding: "utf8" });
-  if (members.status !== 0) {
-    throw new Error(`Bundled Python workspace member listing failed: ${[members.stdout, members.stderr].join("\n").trim()}`);
-  }
-  const names = members.stdout.split(/\r?\n/).map((line) => line.split("\t")[0].trim()).filter(Boolean);
-  const check = spawnSync(pythonCommand, [checkScript, "--members", names.join(",")], {
-    env: checkEnv,
-    encoding: "utf8",
-    cwd: path.parse(repoRoot).root,
-  });
-  const output = [check.stdout, check.stderr].filter(Boolean).join("\n").trim();
-  if (check.status !== 0) {
-    throw new Error(`Bundled Python full check failed after pruning:\n${output || "unknown error"}`);
-  }
-  console.log(output);
-  return output.split(/\r?\n/).filter((line) => line.startsWith("desktop")).join("\n");
-}
-
-function verifyBundledPythonRuntime(root) {
-  const pythonCommand = resolveBundledPythonCommand(root);
-  if (!pythonCommand) {
-    throw new Error(`Bundled Python runtime missing executable under ${root}`);
-  }
-  const bundledPythonHome = resolveBundledPythonHome(root);
-  const env = {
-    ...process.env,
-    PYTHONUNBUFFERED: "1",
-    PYTHONUTF8: "1",
-    PYTHONDONTWRITEBYTECODE: "1",
-    PYTHONPATH: bundledPythonImportPaths(root).join(path.delimiter),
-  };
-  if (bundledPythonHome) {
-    env.PYTHONHOME = bundledPythonHome;
-  } else {
-    delete env.PYTHONHOME;
-  }
-  const probe = spawnSync(
-    pythonCommand,
-    [
-      "-c",
-      [
-        "import importlib, sys",
-        "print(f'python_prefix={sys.prefix} python_exec_prefix={sys.exec_prefix}')",
-        "for module_name in ['_socket', 'socket', 'ssl', 'fitz', 'requests', 'pikepdf', 'PIL', 'urllib3']:",
-        "    importlib.import_module(module_name)",
-        "print('python_bundle_import_check=ok')",
-      ].join("\n"),
-    ],
-    {
-      env,
-      encoding: "utf8",
-    },
-  );
-  if (probe.status !== 0) {
-    const detail = [probe.stdout, probe.stderr].filter(Boolean).join("\n").trim();
-    throw new Error(`Bundled Python runtime import check failed: ${detail || "unknown error"}`);
-  }
-  // 剪完以后、真正要发出去的这份目录上，再跑一遍完整检查（ops/release/desktop_python_check.py）：
-  // 工作区每个包、每个模块、翻译引擎入口、源码里 import 的第三方库。runtime-prune 删多了
-  // （比如删了某个运行时要用的标准库目录）在这里就会失败，而不是等用户跑任务才报。
-  const fullCheck = runDesktopPythonCheck(pythonCommand, env);
-  // Console entrypoint probe: wrapper --help. Warn-only so legacy bundles
-  // without the wrapper (or without the console entrypoint module) still pass.
-  const consoleProbe = probePipelineConsoleWrapper(path.dirname(root));
-  return {
-    pythonCommand,
-    pythonHome: bundledPythonHome,
-    sitePackages: bundledPythonSitePackages(root),
-    importPaths: bundledPythonImportPaths(root),
-    importCheck: [probe.stdout.trim() || "python_bundle_import_check=ok", fullCheck].join("\n"),
-    consoleProbe,
-  };
-}
-
 const rustApiBinary = resolveRustApiBinary();
 const jobsdBinary = resolveJobsdBinary();
 const cliBinary = resolveCliBinary();
@@ -730,7 +423,7 @@ desktopIndexHtml = desktopIndexHtml.replace('\n    <script src="./runtime-config
 fs.writeFileSync(desktopIndexPath, desktopIndexHtml, "utf8");
 
 if (!frontendOnly) {
-  // Word 导出（保留排版）由 retainpdf2doc 这个 Node 包生成，Python 流水线会起它。
+  // Word 导出（保留排版）由 retainpdf2doc 这个 Node 包生成，后端会起它。
   // 不打进来的话，装好的应用里 `dist/cli.mjs` 根本不存在——v4.2.5 的 Mac 应用就是
   // 这样导不出 Word 的。node 本体不用带:main.js 会把 Electron 自己指过去
   // （ELECTRON_RUN_AS_NODE=1）。
@@ -833,34 +526,7 @@ if (!frontendOnly) {
   // 和 rpr 引擎一样：.bin 是软链接，运行时用不到，签名遍历时可能撞断链。
   fs.rmSync(path.join(openuiCheckDst, "node_modules", ".bin"), { recursive: true, force: true });
 
-  // Keep the bundled layout aligned with main.js and RUST_API_SCRIPTS_DIR.
-  const pipelineScriptsRoot = servicesPipelineRoot;
-  if (!fs.existsSync(path.join(pipelineScriptsRoot, "pyproject.toml"))) {
-    throw new Error(`missing pipeline package at ${pipelineScriptsRoot}`);
-  }
-  const canonicalPipelineEntries = new Set([
-    "entrypoints",
-    "retainpdf_pipeline",
-    "pyproject.toml",
-  ]);
-  fs.cpSync(pipelineScriptsRoot, path.join(outputBackendRoot, "pipeline"), {
-    recursive: true,
-    force: true,
-    filter: (sourcePath) => {
-      const relativePath = path.relative(pipelineScriptsRoot, sourcePath);
-      if (!relativePath) {
-        return true;
-      }
-      const parts = relativePath.split(path.sep).filter(Boolean);
-      if (!canonicalPipelineEntries.has(parts[0])) {
-        return false;
-      }
-      if (parts.some((part) => part === "__pycache__" || part === "test" || part === "tests")) {
-        return false;
-      }
-      return !sourcePath.endsWith(".pyc") && !sourcePath.endsWith(".pyo");
-    },
-  });
+  // 供应商配置：后端和 retainpdf 命令行靠它认出这是安装包。
   if (!fs.existsSync(path.join(servicesConfigRoot, "ocr_providers.json"))) {
     throw new Error(`missing backend provider config at ${servicesConfigRoot}`);
   }
@@ -887,59 +553,6 @@ if (!frontendOnly && fs.existsSync(cliBinary.path)) {
   fs.cpSync(cliBinary.path, path.join(outputBackendRoot, "bin", cliBinary.fileName), {
     force: true,
   });
-}
-
-if (!frontendOnly && targetPlatform === "win32" && fs.existsSync(path.join(embeddedPythonRoot, "python.exe"))) {
-  const targetPythonRoot = path.join(outputBackendRoot, "python");
-  copyRuntimeTree(embeddedPythonRoot, targetPythonRoot);
-  pruneBundledPortablePythonRuntime(targetPythonRoot, "windows");
-}
-
-if (!frontendOnly && targetPlatform === "linux" && hasBundledPosixPython(embeddedPythonRoot)) {
-  const targetPythonRoot = path.join(outputBackendRoot, "python");
-  copyRuntimeTree(embeddedPythonRoot, targetPythonRoot);
-  pruneBundledPortablePythonRuntime(targetPythonRoot, "linux");
-}
-
-if (!frontendOnly && targetPlatform === "darwin" && hasBundledPosixPython(embeddedPythonRoot)) {
-  if (allowBundledMacPython) {
-    const targetPythonRoot = path.join(outputBackendRoot, "python");
-    copyRuntimeTree(embeddedPythonRoot, targetPythonRoot);
-    rewriteAbsoluteSymlinksWithinRoot(targetPythonRoot, embeddedPythonRoot);
-    pruneBundledMacPythonRuntime(targetPythonRoot);
-  } else {
-    console.warn(
-      "[prepare-app] skip bundling backend/python for darwin because RETAIN_PDF_BUNDLE_MAC_PYTHON!=1",
-    );
-  }
-}
-
-if (!frontendOnly) {
-  // Console-mode wrapper (backend/bin): Rust spawns this absolute path when
-  // RUST_API_PYTHON_ENTRYPOINT_MODE=console. Script-mode fallback (backend/pipeline
-  // sources copied below) is intentionally kept, so a missing wrapper only
-  // downgrades to script mode instead of breaking the bundle.
-  writePipelineConsoleWrapper(outputBackendRoot);
-}
-
-const outputPythonRoot = path.join(outputBackendRoot, "python");
-const pythonBundled = fs.existsSync(path.join(outputPythonRoot, "python.exe"))
-  || fs.existsSync(path.join(outputPythonRoot, "bin", "python3"))
-  || fs.existsSync(path.join(outputPythonRoot, "bin", "python"));
-const bundledPythonRequired = targetPlatform === "win32"
-  || targetPlatform === "linux"
-  || (targetPlatform === "darwin" && allowBundledMacPython);
-let bundledPythonDiagnostics = null;
-if (!frontendOnly && targetPlatform === "darwin" && allowBundledMacPython && !hasBundledPosixPython(embeddedPythonRoot)) {
-  throw new Error(
-    `Bundled macOS Python runtime is missing. Expected ${path.join(resolvePlatformRuntimeDir("mac"), "python")} to contain bin/python3.`,
-  );
-}
-if (!frontendOnly && bundledPythonRequired && !pythonBundled) {
-  throw new Error(`Bundled Python runtime is required for ${targetPlatform} packaging but was not copied to ${outputPythonRoot}`);
-}
-if (!frontendOnly && pythonBundled && !skipBundledRuntimeVerification) {
-  bundledPythonDiagnostics = verifyBundledPythonRuntime(outputPythonRoot);
 }
 
 if (!frontendOnly && fs.existsSync(bundledTypstRoot)) {
@@ -994,29 +607,10 @@ if (!frontendOnly) {
     jobsdBinaryName: jobsdBinary.fileName,
     cliBinaryBundled: fs.existsSync(path.join(outputBackendRoot, "bin", cliBinary.fileName)),
     cliBinaryName: cliBinary.fileName,
-    pipelineCommandBundled: Boolean(resolveBuiltPipelineCommand(outputBackendRoot)),
-    pipelineCommand: (() => {
-      const built = resolveBuiltPipelineCommand(outputBackendRoot);
-      return built ? path.relative(outputBackendRoot, built) : null;
-    })(),
-    pipelineConsoleProbe: bundledPythonDiagnostics && bundledPythonDiagnostics.consoleProbe
-      ? bundledPythonDiagnostics.consoleProbe
-      : null,
     providerConfigBundled: fs.existsSync(
       path.join(outputBackendRoot, "config", "ocr_providers.json"),
     ),
-    pythonBundled,
-    bundledPythonExecutable: bundledPythonDiagnostics ? path.relative(outputBackendRoot, bundledPythonDiagnostics.pythonCommand) : null,
-    bundledPythonHome: bundledPythonDiagnostics && bundledPythonDiagnostics.pythonHome
-      ? path.relative(outputBackendRoot, bundledPythonDiagnostics.pythonHome)
-      : null,
-    bundledPythonSitePackages: bundledPythonDiagnostics
-      ? bundledPythonDiagnostics.sitePackages.map((entry) => path.relative(outputBackendRoot, entry))
-      : [],
-    bundledPythonImportPaths: bundledPythonDiagnostics
-      ? bundledPythonDiagnostics.importPaths.map((entry) => path.relative(outputBackendRoot, entry))
-      : [],
-    bundledPythonImportCheck: bundledPythonDiagnostics ? bundledPythonDiagnostics.importCheck : null,
+    pythonBundled: false,
     typstBundled: fs.existsSync(path.join(outputBackendRoot, "typst")),
     typstPackagesBundled: fs.existsSync(path.join(outputBackendRoot, "typst-packages")),
     bundledFonts: fs.readdirSync(bundledFontsRoot).sort(),

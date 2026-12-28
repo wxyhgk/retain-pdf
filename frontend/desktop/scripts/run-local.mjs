@@ -10,13 +10,6 @@ const servicesRoot = path.join(repoRoot, "backend");
 const prepareOnly = process.argv.includes("--prepare-only");
 const refreshFrontend = process.argv.includes("--refresh-frontend");
 const executableSuffix = process.platform === "win32" ? ".exe" : "";
-const venvBin = process.platform === "win32"
-  ? path.join(servicesRoot, ".venv", "Scripts")
-  : path.join(servicesRoot, ".venv", "bin");
-const venvPython = path.join(
-  venvBin,
-  process.platform === "win32" ? "python.exe" : "python",
-);
 
 function run(command, args, options = {}) {
   console.log(`[desktop-local] ${command} ${args.join(" ")}`);
@@ -31,10 +24,6 @@ function run(command, args, options = {}) {
   if (result.status !== 0) {
     throw new Error(`${command} exited with status ${result.status}`);
   }
-}
-
-if (!fs.existsSync(venvPython)) {
-  run("uv", ["sync", "--project", servicesRoot, "--locked", "--all-extras"]);
 }
 
 const requiredBackendBinaries = ["rust_api", "retain-jobsd", "retainpdf"]
@@ -58,7 +47,6 @@ if (refreshFrontend) {
 
 const localEnv = {
   ...process.env,
-  PATH: `${venvBin}${path.delimiter}${process.env.PATH || ""}`,
   RETAIN_PDF_SERVICES_ROOT: servicesRoot,
 };
 run(process.execPath, [path.join(scriptDir, "prepare-app.mjs")], { env: localEnv });
