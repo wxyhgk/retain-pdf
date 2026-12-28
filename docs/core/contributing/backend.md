@@ -29,6 +29,7 @@
 | `backend/packages/retainpdf-py` | `retainpdf-py` | `retainpdf_py` | |
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
+| `backend/packages/retainpdf-blocks` | `retainpdf-blocks` | `retainpdf_blocks` | |
 | `backend/packages/retainpdf-image` | `retainpdf-image` | `retainpdf_image` | |
 | `backend/packages/retainpdf-font` | `retainpdf-font` | `retainpdf_font` | |
 | `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
@@ -40,6 +41,7 @@
 
 `retainpdf-flate`、`json`、`regex`、`py`（Python 的字符串、数字、JSON 值语义）、`image`、`font`、`pdf` 是后端转 Rust 用的底层包（2026-12-28 新建）：不用任何第三方包，
 禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）是 `backend/math`、`backend/base` 的 Rust 版，翻译改成 Rust 时用；
+`retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）是翻译 `core` 和渲染 `render/semantics` 两份相同代码的唯一一份 Rust 版，两边都依赖它；
 方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
 `retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
