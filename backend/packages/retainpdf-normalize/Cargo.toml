@@ -9,4 +9,5 @@ description = "把各家 OCR 的原始结果整理成统一的 document.v1"
 retainpdf-image = { path = "../retainpdf-image" }
 retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-pdf = { path = "../retainpdf-pdf" }
+retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }

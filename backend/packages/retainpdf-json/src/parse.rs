@@ -37,6 +37,15 @@ fn error_at(before: &str, message: &'static str) -> Error {
 
 /// 等于 `json.loads(文字)`。
 pub fn parse(text: &str) -> Result<Value, Error> {
+    run(text, Parser::document)
+}
+
+/// 等于 `JSONDecoder().raw_decode(文字)`：只读开头的一个值，后面还有别的不管。返回值和读到第几个字节。
+pub fn parse_prefix(text: &str) -> Result<(Value, usize), Error> {
+    run(text, |parser| Ok((parser.value()?, parser.pos)))
+}
+
+fn run<'a, T>(text: &'a str, read: impl FnOnce(&mut Parser<'a>) -> Result<T, Fail>) -> Result<T, Error> {
     let bytes = text.as_bytes();
     let mut parser = Parser {
         text,
@@ -50,7 +59,7 @@ pub fn parse(text: &str) -> Result<Value, Error> {
         keys: vec![None; 256],
         buffer: String::new(),
     };
-    parser.document().map_err(|(message, pos)| {
+    read(&mut parser).map_err(|(message, pos)| {
         // 出错的位置可能落在一个多字节字符中间，退回它的开头。
         let end = (0..=pos.min(text.len())).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
         error_at(&text[..end], message)

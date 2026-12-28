@@ -1,6 +1,6 @@
-"""从 Python 3.11 的字符数据（Unicode 14）生成 src/passes/unicode_tables.rs。
+"""从 Python 3.11 的字符数据（Unicode 14）生成 src/unicode_tables.rs。
 
-用法：<Python 3.11> tools/gen_unicode.py > src/passes/unicode_tables.rs
+用法：<Python 3.11> tools/gen_unicode.py > src/unicode_tables.rs
 全部是变长整数：每字节低 7 位是数据，最高位表示后面还有。
 """
 import sys

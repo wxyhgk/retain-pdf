@@ -5,6 +5,11 @@
 //! - `lower()` 用 Rust 自带的 Unicode 表，比 Python 3.11 的新；
 //! - `repr()` 里没分配的字符原样写（Python 写成 `\uXXXX`）；
 //! - `dict([[1, 2]])` 的键不是字符串时，按写成 JSON 以后的样子存。
+#![forbid(unsafe_code)]
+
+pub mod unicode;
+mod unicode_tables;
+
 use retainpdf_json::{to_string, Object, Style, Value};
 use retainpdf_regex::regex;
 use std::borrow::Cow;
@@ -54,6 +59,9 @@ fn os_error_kind(error: &std::io::Error) -> &'static str {
         NotFound => "FileNotFoundError",
         PermissionDenied => "PermissionError",
         IsADirectory => "IsADirectoryError",
+        AlreadyExists => "FileExistsError",
+        NotADirectory => "NotADirectoryError",
+        BrokenPipe => "BrokenPipeError",
         _ => "OSError",
     }
 }
@@ -84,10 +92,7 @@ pub fn path_text(path: &std::path::Path) -> String {
 
 /// 读一个 JSON 文件；打不开时的说法和 `open()` 一样。
 pub fn read_json(path: &std::path::Path) -> Result<Value> {
-    let bytes = std::fs::read(path).map_err(|error| {
-        let path = str_repr(&path_text(path));
-        Error::new(os_error_kind(&error), format!("{}: {path}", os_error_text(&error)))
-    })?;
+    let bytes = std::fs::read(path).map_err(|error| Error::os(&error, path))?;
     let text = std::str::from_utf8(&bytes).map_err(|error| decode_error(&bytes, error))?;
     Ok(retainpdf_json::parse(text)?)
 }
@@ -109,8 +114,13 @@ fn decode_error(bytes: &[u8], error: std::str::Utf8Error) -> Error {
 }
 
 impl Error {
-    fn new(kind: &'static str, message: impl Into<String>) -> Self {
+    pub fn new(kind: &'static str, message: impl Into<String>) -> Self {
         Self { kind, message: message.into() }
+    }
+
+    /// 带文件名的 `OSError`：`[Errno 2] No such file or directory: 'a.json'`
+    pub fn os(error: &std::io::Error, path: &std::path::Path) -> Self {
+        Self::new(os_error_kind(error), format!("{}: {}", os_error_text(error), str_repr(&path_text(path))))
     }
 
     pub fn runtime(message: impl Into<String>) -> Self {
