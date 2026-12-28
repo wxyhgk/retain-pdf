@@ -18,8 +18,8 @@ fn stays_behind(object: &Object) -> bool {
 }
 
 impl Graft {
-    /// 这个对象已经有对应的了，别的对象引用它时直接指过去。
-    pub fn known(&mut self, from: Ref, to: Ref) {
+    /// 来源的 `from` 就是 `target` 里的 `to`，指着它的引用照指，内容由调用方放。
+    pub fn place(&mut self, from: Ref, to: Ref) {
         self.moved.insert(from, to);
     }
 

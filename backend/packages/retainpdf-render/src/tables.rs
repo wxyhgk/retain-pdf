@@ -386,7 +386,7 @@ pub fn apply(document: &mut Document, tables: &[&Value], positions: &BTreeMap<us
             placements.push(placement);
         }
         if !pages.is_empty() {
-            let over = Document::open(&run.overlay).and_then(|over| over.pick_pages(&placements.iter().map(|placement| placement.sheet).collect::<Vec<_>>()));
+            let over = Document::open(&run.overlay).and_then(|over| over.select_pages(&placements.iter().map(|placement| placement.sheet).collect::<Vec<_>>()));
             overlay(document, &over.map_err(broken)?, &pages).map_err(broken)?;
         }
     }

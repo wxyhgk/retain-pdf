@@ -6,22 +6,26 @@
 
 mod render;
 
-use retainpdf_normalize::{passes::ocr_model::OcrModel, py, stage};
+use retainpdf_http::Client;
+use retainpdf_normalize::passes::ocr_model::{OcrModel, Unavailable};
+use retainpdf_normalize::{py, stage};
+use retainpdf_ocr::SystemClock;
 use retainpdf_ocr_model::SmallOcr;
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::failure::{report_failure, Worker};
-use std::cell::OnceCell;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::OnceLock;
 
-/// 命令行是 worker 子命令（`<程序> normalize-ocr --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
+/// 命令行是 worker 子命令（`<程序> normalize-ocr|provider-ocr|render-only --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
 /// `render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
 pub fn run_if_requested() -> Option<ExitCode> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let stage: fn(&Path, Option<&Path>) -> Result<(), String> = match args.first()?.to_str()? {
+    let stage: fn(&Path, Option<&Path>) -> bool = match args.first()?.to_str()? {
         "normalize-ocr" => |spec, _| normalize_ocr(spec),
-        "render-only" => render::run,
+        "provider-ocr" => |spec, _| provider_ocr(spec),
+        "render-only" => |spec, python| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok(),
         _ => return None,
     };
     let (spec, python) = match &args[1..] {
@@ -33,13 +37,9 @@ pub fn run_if_requested() -> Option<ExitCode> {
     let spec = Path::new(spec).to_owned();
     let done = std::thread::Builder::new().stack_size(64 << 20).spawn(move || stage(&spec, python.as_deref())).map(|thread| thread.join());
     Some(match done {
-        Ok(Ok(Ok(()))) => ExitCode::SUCCESS,
-        Ok(Ok(Err(error))) => {
-            eprintln!("{error}");
-            ExitCode::FAILURE
-        }
-        // 崩溃的原因已经由 panic 自己打印了；没有归类的那一行，后端按退出码和标准错误归类
-        Ok(Err(_)) => ExitCode::FAILURE,
+        Ok(Ok(true)) => ExitCode::SUCCESS,
+        // 出错、崩溃的原因已经打印了；崩溃没有归类的那一行，后端按退出码和标准错误归类
+        Ok(_) => ExitCode::FAILURE,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::FAILURE
@@ -48,7 +48,7 @@ pub fn run_if_requested() -> Option<ExitCode> {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("usage: <program> normalize-ocr|render-only --spec <file> [--python <program>]");
+    eprintln!("usage: <program> normalize-ocr|provider-ocr|render-only --spec <file> [--python <program>]");
     ExitCode::from(2)
 }
 
@@ -63,12 +63,32 @@ fn failed(error: py::Error, worker: &Worker<'_>) -> String {
     format!("{}: {error}\n{}", error.kind, report_failure(&ErrorInfo::from(error.clone()), worker))
 }
 
-fn normalize_ocr(spec: &Path) -> Result<(), String> {
+/// 扫描件认编号的小模型：有扫描页要认字才加载，成不成都只试一次。
+fn small_ocr() -> Result<&'static dyn OcrModel, Unavailable> {
+    static MODEL: OnceLock<Result<SmallOcr, Unavailable>> = OnceLock::new();
+    MODEL.get_or_init(SmallOcr::load).as_ref().map(|model| model as &dyn OcrModel).map_err(Clone::clone)
+}
+
+/// 跑成了返回真；没成时原因已经打到标准错误。
+fn normalize_ocr(spec: &Path) -> bool {
     let mut worker = Worker { default_stage: "normalization", provider: "ocr", ocr_vendor: "" };
-    let spec = stage::Spec::load(spec).map_err(|error| failed(error, &worker))?;
+    let spec = match stage::Spec::load(spec) {
+        Ok(spec) => spec,
+        Err(error) => {
+            eprintln!("{}", failed(error, &worker));
+            return false;
+        }
+    };
     worker.ocr_vendor = &spec.provider;
-    // 有扫描页要认字才加载，成不成都只试一次
-    let model = OnceCell::new();
-    let load = || model.get_or_init(SmallOcr::load).as_ref().map(|model| model as &dyn OcrModel).map_err(Clone::clone);
-    stage::run(&spec, &load, &say).map_err(|error| failed(error, &worker))
+    stage::run(&spec, &small_ocr, &say).map_err(|error| eprintln!("{}", failed(error, &worker))).is_ok()
+}
+
+fn provider_ocr(spec: &Path) -> bool {
+    match Client::new() {
+        Ok(client) => retainpdf_ocr::run(spec, &client, &SystemClock::default(), &small_ocr),
+        Err(error) => {
+            eprintln!("could not start the http client: {error}");
+            false
+        }
+    }
 }

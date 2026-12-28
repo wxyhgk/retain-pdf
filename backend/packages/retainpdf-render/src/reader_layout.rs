@@ -341,7 +341,7 @@ pub fn save(output_pdf: &Path, input: &Input<'_>, engine: &Engine) -> Result<Obj
     let printed: Vec<usize> = sheets.pages.keys().copied().filter(|index| *index < sheets.ids.len()).collect();
     let mut background_size = 0;
     if let Some(base) = input.base {
-        let mut background = base.pick_pages(&printed).map_err(text_of)?;
+        let mut background = base.select_pages(&printed).map_err(text_of)?;
         let regions = input.restored.iter().filter_map(|(page, rect)| {
             let position = printed.binary_search(page).ok()?;
             Some(Region { page: position, source_page: *page, bbox: [rect.x0, rect.y0, rect.x1, rect.y1] })

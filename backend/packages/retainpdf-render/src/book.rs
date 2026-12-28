@@ -239,7 +239,7 @@ impl Book<'_> {
         }
         let mut document = match self.mode {
             "overlay" => self.base.clone(),
-            _ => self.base.pick_pages(&self.pages.iter().map(|page| page.index).collect::<Vec<_>>()).map_err(broken)?,
+            _ => self.base.select_pages(&self.pages.iter().map(|page| page.index).collect::<Vec<_>>()).map_err(broken)?,
         };
         let targets: Vec<usize> = printed.iter().map(|page| positions[page]).collect();
         overlay(&mut document, &over, &targets).map_err(broken)?;

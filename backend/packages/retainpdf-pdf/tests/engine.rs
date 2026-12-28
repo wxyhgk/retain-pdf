@@ -382,7 +382,7 @@ fn picked_pages_keep_links_between_them_and_their_bookmarks() {
     root.set("Outlines", Object::Dict(Dict::new().with("First", Object::Ref(first))));
     root.set("Names", Object::Dict(Dict::new().with("Dests", Object::Dict(names))));
 
-    let mut picked = source.pick_pages(&[2, 0]).unwrap();
+    let mut picked = source.select_pages(&[2, 0]).unwrap();
     assert_eq!(texts(&picked), ["three", "one"]);
     let pages = picked.page_ids().unwrap();
     let dict = |document: &Document, id: Ref| document.get(id).as_dict().unwrap().clone();
@@ -402,4 +402,45 @@ fn picked_pages_keep_links_between_them_and_their_bookmarks() {
     let seen = [&chapter, &follow(&chapter, "First"), &last].map(|item| (words(item.get("Title")), id_of(target(&Object::Dict(item.clone())))));
     assert_eq!(seen, [("1".into(), Some(pages[0])), ("1.1".into(), Some(pages[0])), ("2".into(), Some(pages[1]))]);
     assert_eq!(top.get("Count").and_then(Object::as_int), Some(3));
+}
+
+#[test]
+fn selected_pages_make_the_same_bytes_and_keep_their_links() {
+    let mut document = book(&["one", "two", "three", "four"], None);
+    let pages = document.page_ids().unwrap();
+    // 尺寸写在页面树上，搬走以后要落到页上
+    for page in &pages {
+        page_mut(&mut document, *page).remove("MediaBox");
+    }
+    let Some(Object::Ref(tree)) = root_mut(&mut document).get("Pages").cloned() else { panic!() };
+    page_mut(&mut document, tree).set("MediaBox", Object::numbers(&[0.0, 0.0, 300.0, 400.0]));
+    let link = |to: Ref| {
+        Object::Dict(Dict::new().with("Subtype", Object::name("Link")).with("Dest", Object::Array(vec![Object::Ref(to)])))
+    };
+    page_mut(&mut document, pages[1]).set("Annots", Object::Array(vec![link(pages[3]), link(pages[0])]));
+
+    let bytes = document.select_pages(&[1, 3]).unwrap().to_bytes();
+    assert_eq!(bytes, document.select_pages(&[1, 3]).unwrap().to_bytes());
+    let cut = Document::parse(bytes).unwrap();
+    assert_eq!(texts(&cut), ["two", "four"]);
+    let kept = cut.page_ids().unwrap();
+    assert_eq!(cut.page_size(kept[1]), (300.0, 400.0));
+    let annotations = cut.get(kept[0]).as_dict().unwrap().get("Annots").unwrap().as_array().unwrap();
+    let target = |at: usize| annotations[at].as_dict().unwrap().get("Dest").unwrap().as_array().unwrap()[0].clone();
+    assert!(matches!(target(0), Object::Ref(id) if id == kept[1]));
+    assert!(target(1).is_null());
+    assert!(document.select_pages(&[4]).is_err());
+}
+
+#[test]
+fn a_picture_fills_its_own_page() {
+    let image = retainpdf_image::Image { width: 40, height: 20, channels: 3, data: [200, 30, 30].repeat(800) };
+    let jpeg = retainpdf_image::jpeg::encode(&image, 85, true).unwrap();
+    let document = Document::from_jpeg(jpeg, (40, 20), 100.0, 50.0).unwrap();
+    let document = Document::parse(document.to_bytes()).unwrap();
+    let page = document.page_ids().unwrap()[0];
+    assert_eq!(document.page_size(page), (100.0, 50.0));
+    let drawn = document.picture(page, &retainpdf_pdf::Picturing::default()).unwrap();
+    let corners = [0, 99, 49 * 100, 50 * 100 - 1].map(|at| drawn.data[at * 3]);
+    assert!(corners.iter().all(|red| red.abs_diff(200) < 6), "{corners:?}");
 }

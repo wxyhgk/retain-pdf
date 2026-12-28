@@ -59,9 +59,9 @@
 2026-12-28 以前翻译时还有一个辅助进程提前做渲染准备（`render_prepare.stage.v1`），渲染换成 Rust 后准备只要几秒，去掉了。
 旧任务的缓存 `artifacts/render_prepare/` 照旧按 `RUST_API_DERIVED_CACHE_RETENTION_DAYS` 回收。
 
-`provider.stage.v1` 是 `python -m retainpdf_pipeline.ocr provider-ocr|provider-case` 读的 spec。生产上 MinerU、Paddle HTTP
-的 provider transport 由 Rust `ocr_flow` 直接编排，然后只把 normalize 交给 Python worker；只有本地命令行 OCR、Paddle
-官方 CLI 和流式 OCR（GLM-OCR）才由 Rust 拉起 `provider-ocr`。`provider-case` 只在本地用。
+`provider.stage.v1` 是 `<后端程序> provider-ocr`（Rust，`retainpdf-ocr`）读的 spec。生产上 MinerU、Paddle HTTP
+的 provider transport 由 Rust `ocr_flow` 直接编排，然后只把 normalize 交给 worker；只有本地命令行 OCR、Paddle
+官方 CLI 和流式 OCR（GLM-OCR）才另起进程跑 `provider-ocr`。
 
 ## 3. workflow 到 stage chain 的映射
 
@@ -78,7 +78,7 @@ parent job
   -> render
 ```
 
-这里的 provider transport 是 Rust 运行时逻辑，不是 `retainpdf-pipeline provider-case`。
+这里的 provider transport 是 Rust 运行时逻辑。
 
 入口代码：
 

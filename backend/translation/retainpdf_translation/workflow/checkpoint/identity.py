@@ -160,7 +160,7 @@ class _IdentityDigests:
 
     def identity(self, parameters: dict[str, Any]) -> dict[str, Any]:
         if self.streamed:
-            # 跟着 OCR 翻：归一化文档每来一批页都在变，按原文 PDF 认（OCR 断点续跑时同一份原文出同样的页，见 glm_ocr_driver）。
+            # 跟着 OCR 翻：归一化文档每来一批页都在变，按原文 PDF 认（OCR 断点续跑时同一份原文出同样的页）。
             if self._source_pdf_sha256 is None:
                 self._source_pdf_sha256 = _sha256_file(Path(self.request.source_pdf_path))
             payload = {

@@ -67,7 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "pick" => {
             let source = Document::open(path(1))?;
             let pages: Vec<usize> = args[2].split(',').map(|index| index.parse().unwrap()).collect();
-            let mut picked = source.pick_pages(&pages)?;
+            let mut picked = source.select_pages(&pages)?;
             println!("{}", picked.copy_outline(&source, &pages)?);
             picked.save(path(3))?;
         }

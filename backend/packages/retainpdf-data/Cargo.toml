@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 retainpdf-db = { path = "../../../database/retainpdf-db" }
+retainpdf-net-guard = { path = "../retainpdf-net-guard" }
 retainpdf-core = { path = "../retainpdf-core" }
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde", "clock"] }

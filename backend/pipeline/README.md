@@ -55,12 +55,8 @@
 
 - `retainpdf-pipeline book --spec <job_root>/specs/book.spec.json`
   通过 `book.stage.v1` 在一个进程里串起翻译和渲染，适合人工本地跑整条主链路。
-- `retainpdf-pipeline provider-case --spec <job_root>/specs/provider.spec.json`
-  本地一条命令跑“provider -> normalize -> translate -> render”的通用入口名。底层由 provider 分发层决定具体 OCR 实现，入口名不暴露 provider。
 - `retainpdf-pipeline normalize-ocr --spec <job_root>/specs/normalize.spec.json`
   顶层 normalize worker。把 raw OCR JSON 收口成 `document.v1.json`。
-- `retainpdf-pipeline provider-ocr --spec <job_root>/specs/provider.spec.json`
-  本地 OCR-only 通用入口名。只跑 provider -> unpack -> normalize。
 - `retainpdf-pipeline translate-only --spec <job_root>/specs/translate.spec.json`
   顶层 translate worker。只接受已经标准化的 `document.v1.json`。
 - `retainpdf-pipeline render-only --spec <job_root>/specs/render.spec.json`
@@ -96,8 +92,8 @@ AI 服务一起删了，产品里只留 Studio 的 AI。
 
 如果后续要接新的 OCR provider，先按这个顺序走，不要直接改翻译/渲染主线：
 
-1. 先看 `retainpdf_pipeline/ocr/ocr_provider/README.md`
-   先把 provider API 层边界、状态、原始产物职责定义清楚。
+1. 先看 `backend/packages/retainpdf-ocr/README.md`
+   能做成命令的先走命令型 OCR，不用改后端。
 2. 再看 `retainpdf_pipeline/ocr/document_schema/README.md`
    明确字段应该落到 `geometry/content/layout_role/semantic_role/structure_role/policy/provenance` 的哪一层。
 3. 准备最小 raw fixture
@@ -207,7 +203,7 @@ AI 服务一起删了，产品里只留 Studio 的 AI。
 - Rust 主工作流和本地入口都只认 spec
 - 各 spec 由谁读：
   - `normalize.stage.v1` -> `retainpdf_pipeline/ocr/document_schema/normalize_pipeline.py`
-  - `provider.stage.v1` -> `retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py`
+  - `provider.stage.v1` -> Rust 的 `retainpdf-ocr`
   - `translate.stage.v1` -> `retainpdf_pipeline/translate/entrypoints/translate_only_pipeline.py`
   - `render.stage.v1` -> `retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py` -> `render/workflow/render_only.py`
   - `book.stage.v1` -> `retainpdf_pipeline/translate/entrypoints/from_ocr_pipeline.py`（只有本地 `book` / `translate-from-ocr`）
@@ -305,7 +301,6 @@ Rust 拉起阶段 worker 固定用 `<python> -m retainpdf_pipeline.<阶段模块
 - [foundation/shared/README.md](./retainpdf_pipeline/foundation/shared/README.md)
 - [runtime/pipeline/README.md](./retainpdf_pipeline/runtime/pipeline/README.md)
 - [services/README.md](./retainpdf_pipeline/services/README.md)
-- [ocr/ocr_provider/README.md](./retainpdf_pipeline/ocr/ocr_provider/README.md)
 - [ocr/document_schema/README.md](./retainpdf_pipeline/ocr/document_schema/README.md)
 - [translate/README.md](./retainpdf_pipeline/translate/README.md)（worker 外壳）、[翻译包 README](../translation/README.md)
 - [render/README.md](./retainpdf_pipeline/render/README.md)
@@ -329,10 +324,7 @@ Rust 拉起阶段 worker 固定用 `<python> -m retainpdf_pipeline.<阶段模块
 
 第二条负责卡住 Python 主链最容易回退的边界：
 
-- `runtime/pipeline` 重新直接 import `ocr.ocr_provider` / `ocr.mineru_provider`
+- `runtime/pipeline` 重新直接 import `ocr.mineru_provider`
 - `runtime/pipeline` 重新理解 provider raw token，例如 `layoutParsingResults`
 - `translate` / `render` 重新碰 provider raw adapter
 - `entrypoints/*` 绕过稳定入口，直接连深层实现
-- `ocr/ocr_provider/__init__.py` 丢掉显式公共导出面
-- `ocr/ocr_provider/provider_pipeline.py` 丢掉稳定 compat symbol 或不再承担主链 handoff
-- `ocr/ocr_provider/paddle_*` 反向依赖 `runtime/pipeline` / `translate` / `render`

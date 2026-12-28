@@ -1,9 +1,8 @@
-//! 挑几页出来单独成一份，书签按页跟过去。
+//! 挑几页另成一份（`select`）以后，书签按页跟过去。
 
 use std::collections::{HashMap, HashSet};
 
 use crate::document::Document;
-use crate::graft::Graft;
 use crate::object::{Dict, Object, Ref};
 use crate::{Error, Result};
 
@@ -24,42 +23,6 @@ impl Bookmark {
 }
 
 impl Document {
-    /// 按给的顺序（从 0 数）抽几页成一份新文档。页与页之间的链接照旧，指向没抽到的页的不通；没有书签。
-    pub fn pick_pages(&self, pages: &[usize]) -> Result<Document> {
-        let mut out = Document::new();
-        out.version = out.version.max(self.version);
-        let Some(Object::Ref(tree)) = out.root()?.get("Pages").cloned() else { return Err(Error::new("no page tree")) };
-        let all = self.page_ids()?;
-        let mut graft = Graft::default();
-        let mut kids = Vec::with_capacity(pages.len());
-        for index in pages {
-            let from = *all.get(*index).ok_or_else(|| Error::new(format!("no page {index} ({} pages)", all.len())))?;
-            let to = out.add(Object::Null);
-            graft.known(from, to);
-            kids.push((from, to));
-        }
-        for (from, to) in &kids {
-            let mut page = self.get(*from).as_dict().cloned().unwrap_or_default();
-            for key in ["Resources", "MediaBox", "CropBox", "Rotate"] {
-                let value = self.inherited(*from, key);
-                if !page.contains(key) && !value.is_null() {
-                    page.set(key, value.clone());
-                }
-            }
-            ["Parent", "StructParents", "B"].iter().for_each(|key| page.remove(key));
-            let mut page = graft.copy(&mut out, self, &Object::Dict(page));
-            if let Some(page) = page.as_dict_mut() {
-                page.set("Parent", Object::Ref(tree));
-            }
-            out.objects.insert(*to, page);
-        }
-        if let Some(tree) = out.get_mut(tree).and_then(Object::as_dict_mut) {
-            tree.set("Count", Object::Int(kids.len() as i64));
-            tree.set("Kids", Object::Array(kids.into_iter().map(|(_, to)| Object::Ref(to)).collect()));
-        }
-        Ok(out)
-    }
-
     /// 把 `source` 的书签抄过来，换掉自己的：这份的第 k 页是 `source` 的第 `pages[k]` 页。返回抄了几条。
     ///
     /// 指向没有的页的去掉；下面还有留着的，就改指第一个留下的那页，免得章节标题丢了、小节散到上一层。

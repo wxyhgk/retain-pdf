@@ -219,9 +219,7 @@ OCR 的原始结果和它自带的 markdown 不改；MinerU 按行给坐标，�
 normalize worker 里的顺序（`normalize_pipeline.py` 的 `build_normalized_artifacts`）：adapter → 缩放到 PDF
 （`pdf_geometry.rescale_document_geometry_to_pdf`；缩放完顺带用原文文字层恢复乱码、给还没有编号的行间公式找编号，扫描件的页截图认编号、
 补回认丢了的点）→ 行重建（`pdf_geometry.rebuild_estimated_text_geometry`，估行在 `estimated_lines.py`）→ 重新校验；
-后三步收在 `finalize.finalize_normalized_document`，命令型 OCR、MinerU 的 Python 直跑也调它。缩放、补行、估行 2026-10-29 以前在
-`ocr_provider/paddle_normalize.py` 和 `provider_adapters/paddle/content_extract.py` 里（Paddle 专用的位置，却对所有服务商都跑），
-现在在核心包、只依赖文档模型和 `provider_adapters/common/normalize.py`（`devtools/architecture_checks/ocr_layers.py` 钉着：不许导入任何一家的
+后三步收在 `finalize.finalize_normalized_document`，缩放、补行、估行只依赖文档模型和 `provider_adapters/common/normalize.py`（`devtools/architecture_checks/ocr_layers.py` 钉着：不许导入任何一家的
 适配器、不许导入调用服务的层）。
 
 - 缩放按位置配页：OCR 的第 n 页对原文的第 n 页（选了页的任务，原文已经截成所选的页）。OCR 比原文多页时报错；

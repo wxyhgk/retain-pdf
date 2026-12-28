@@ -84,7 +84,7 @@ impl JobRecord {
 
     /// OCR 会不会一片片公布已做完的页（`ocr/stream/`，契约在 Python 的 `retainpdf_base/ocr_stream.py`）。
     /// 会的话整本任务的翻译不用等 OCR 做完，跟着它翻（2026-10-31，OCR 和翻译并行）。
-    /// GLM-OCR；Paddle 官方云服务、官方 HTTP、上传的文件（2026-11-01 起按片并行提交，`paddle_chunked.py`）。
+    /// GLM-OCR；Paddle 官方云服务、官方 HTTP、上传的文件（2026-11-01 起按片并行提交，`retainpdf-ocr` 的 `paddle/chunked.rs`）。
     /// 自建的 Paddle 服务（填了 `paddle_api_url`）不算：同时跑几个任务、排队怎样都只在官方服务上量过，照旧由 Rust 整份提交
     /// （那条路还有派发意向记录，进程死在提交途中重启后不会重复提交）。
     ///

@@ -684,7 +684,7 @@ fn summary(plan: &PagePlan) -> Object {
 
 /// 在这一页的副本上真擦一遍。擦坏了、擦不干净的条目改成保留原文再来。
 fn plan_with_trials(source: &Document, index: usize, entries: &[(&Value, Notes<'_>)], font: &Font) -> Result<PagePlan, String> {
-    let sheet = source.pick_pages(&[index]).map_err(text_of)?;
+    let sheet = source.select_pages(&[index]).map_err(text_of)?;
     let page = sheet.page_ids().map_err(text_of)?[0];
     let mut excluded = Failed::new();
     let mut force_scan = false;
