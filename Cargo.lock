@@ -1782,10 +1782,13 @@ name = "retainpdf-http"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "hyper",
  "reqwest",
+ "retainpdf-net",
  "retainpdf-net-guard",
  "retainpdf-ocr",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -2004,7 +2007,6 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.2.17",
- "hyper",
  "libc",
  "once_cell",
  "reqwest",
@@ -2012,6 +2014,7 @@ dependencies = [
  "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-http",
  "retainpdf-json",
  "retainpdf-model-client",
  "retainpdf-net",
@@ -2159,6 +2162,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-translate"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-normalize",
+ "retainpdf-py",
+ "retainpdf-stage-base",
+ "retainpdf-table-agent",
+ "retainpdf-toc-agent",
+ "retainpdf-translation-agent-engine",
+ "retainpdf-translation-core",
+ "retainpdf-translation-workflow",
+]
+
+[[package]]
 name = "retainpdf-translation-agent"
 version = "0.1.0"
 dependencies = [
@@ -2219,6 +2241,7 @@ dependencies = [
  "retainpdf-json",
  "retainpdf-model-client",
  "retainpdf-model-wire",
+ "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",
@@ -2236,6 +2259,9 @@ dependencies = [
  "retainpdf-ocr-model",
  "retainpdf-render",
  "retainpdf-stage-base",
+ "retainpdf-translate",
+ "retainpdf-translation-core",
+ "retainpdf-translation-workflow",
 ]
 
 [[package]]

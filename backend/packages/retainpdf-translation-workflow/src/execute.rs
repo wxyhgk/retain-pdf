@@ -9,6 +9,7 @@ use retainpdf_model_client::{
     infer_domain_context, normalize_preparation_mode, Connection, ControlContext, Error, GlossaryMode, Infer, Result, Timeouts,
 };
 use retainpdf_model_wire::Protocol;
+use retainpdf_pdf::Document;
 use retainpdf_py::{strip, Py};
 use retainpdf_regex::regex;
 use retainpdf_stage_base::events::Event;
@@ -173,8 +174,26 @@ fn infer_policy(plan: &Plan) -> Result<PolicyConfig> {
         output_dir: Some(request.output_dir.clone()),
         diagnostics: Some(plan.diagnostics.clone()),
     };
-    let infer = |preview: &str| Ok(infer_domain_context(client, preview, &how)?);
+    // 原文 PDF 的文字层优先：OCR 期间预热的那次（domain-prewarm）问的也是它，缓存才对得上
+    let infer = |preview: &str| {
+        let own = request.source_pdf.as_deref().map(pdf_preview_text).transpose()?.unwrap_or_default();
+        Ok(infer_domain_context(client, if own.is_empty() { strip(preview) } else { &own }, &how)?)
+    };
     Ok(build_book_policy(plan.policy.clone(), &plan.document, request.source_pdf.is_some(), infer)?)
+}
+
+/// 原文 PDF 开头两页的文字层；扫描件是空的。
+pub fn pdf_preview_text(pdf: &Path) -> Result<String> {
+    let broken = |error: retainpdf_pdf::Error| Error::new("RuntimeError", error.to_string());
+    let document = Document::open(pdf).map_err(broken)?;
+    let mut parts = Vec::new();
+    for (number, page) in (1..=2).zip(document.page_ids().map_err(broken)?) {
+        let text = document.text_page(page).map_err(broken)?.text();
+        if !strip(&text).is_empty() {
+            parts.push(format!("[Page {number}]\n{}", strip(&text)));
+        }
+    }
+    Ok(parts.join("\n\n"))
 }
 
 fn control_context(plan: &Plan, preparation: Option<&Preparation>) -> Result<ControlContext> {

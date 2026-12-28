@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod render;
+mod translate;
 
 use retainpdf_http::Client;
 use retainpdf_normalize::passes::ocr_model::{OcrModel, Unavailable};
@@ -18,13 +19,15 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
-/// 命令行是 worker 子命令（`<程序> normalize-ocr|provider-ocr|render-only --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
-/// `render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
+/// 命令行是 worker 子命令（`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
+/// `translate-only`、`render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
 pub fn run_if_requested() -> Option<ExitCode> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let stage: fn(&Path, Option<&Path>) -> bool = match args.first()?.to_str()? {
         "normalize-ocr" => |spec, _| normalize_ocr(spec),
         "provider-ocr" => |spec, _| provider_ocr(spec),
+        "translate-only" => |spec, python| translate::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok(),
+        "prewarm-domain" => |spec, _| translate::prewarm(spec),
         "render-only" => |spec, python| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok(),
         _ => return None,
     };
@@ -48,7 +51,7 @@ pub fn run_if_requested() -> Option<ExitCode> {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("usage: <program> normalize-ocr|provider-ocr|render-only --spec <file> [--python <program>]");
+    eprintln!("usage: <program> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <file> [--python <program>]");
     ExitCode::from(2)
 }
 

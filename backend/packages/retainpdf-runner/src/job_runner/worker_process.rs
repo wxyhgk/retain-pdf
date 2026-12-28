@@ -20,6 +20,11 @@ pub(super) fn max_runtime_secs(job: &JobRuntimeState, worker_max_runtime_secs: u
     }
 }
 
+/// 起的是不是翻译进程（Rust 的 `translate-only` 或 Python 的）。
+fn is_translation(job: &JobRuntimeState) -> bool {
+    matches!(WorkerContract::from_command(&job.command), WorkerContract::Translate)
+}
+
 pub(super) struct ModelWorkerBinding {
     api_url: String,
     job_id: String,
@@ -41,10 +46,7 @@ impl ModelWorkerLease {
                 .translation
                 .execution_connection
                 .is_some()
-                && job
-                    .command
-                    .windows(2)
-                    .any(|args| args[0] == "-m" && args[1] == "retainpdf_pipeline.translate")
+                && is_translation(job)
             {
                 Some(job.job_id.clone())
             } else {
@@ -77,10 +79,7 @@ pub(super) fn prepare_model_worker_binding(
     else {
         return Ok(None);
     };
-    let translation_worker = job
-        .command
-        .windows(2)
-        .any(|args| args[0] == "-m" && args[1] == "retainpdf_pipeline.translate");
+    let translation_worker = is_translation(job);
     if !translation_worker {
         return Ok(None);
     }
@@ -165,6 +164,7 @@ use crate::ocr_provider::{
     provider_token_env_name, require_supported_provider,
 };
 
+use super::process_contract::WorkerContract;
 use super::phone_layout;
 use super::runtime_credentials::resolve_ocr_provider_token;
 
@@ -224,10 +224,7 @@ pub(super) fn spawn_worker_process(
         .translation
         .execution_connection
         .is_some()
-        && job
-            .command
-            .windows(2)
-            .any(|args| args[0] == "-m" && args[1] == "retainpdf_pipeline.translate")
+        && is_translation(job)
     {
         anyhow::bail!("Rust model worker requires a task capability; direct fallback is disabled");
     }
@@ -236,7 +233,7 @@ pub(super) fn spawn_worker_process(
     let program = job.command.first().cloned().unwrap_or_default();
     let child = command
         .spawn()
-        .with_context(|| format!("failed to spawn python worker: {program}"))?;
+        .with_context(|| format!("failed to spawn worker: {program}"))?;
     Ok((child, runtime_secrets))
 }
 

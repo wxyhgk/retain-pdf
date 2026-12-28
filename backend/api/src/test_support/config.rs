@@ -116,8 +116,8 @@ impl TestDirs {
 /// 顶替后端程序的 worker 子命令：渲染照它的命令行交给 Python（学习版、手机版这些真 worker 也是这么交的），别的不会。
 fn worker_script(root: &Path) -> String {
     let path = root.join("retainpdf-worker");
-    let script = "#!/bin/sh\n# <程序> render-only --spec <文件> --python <程序>\n\
-                  [ \"$1\" = render-only ] && exec \"$5\" -m retainpdf_pipeline.render --spec \"$3\"\nexit 127\n";
+    let script = "#!/bin/sh\n# <程序> translate-only|render-only --spec <文件> --python <程序>\n\
+                  case \"$1\" in translate-only|render-only) exec \"$5\" -m \"retainpdf_pipeline.${1%-only}\" --spec \"$3\";; esac\nexit 127\n";
     fs::write(&path, script).expect("write worker script");
     #[cfg(unix)]
     {

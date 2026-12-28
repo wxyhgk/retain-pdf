@@ -1,16 +1,16 @@
 # translate.stage.v1
 
-`translate.stage.v1` 是 Rust API 启动 Python 翻译 worker 的稳定内部契约。外部调用者通常不需要直接写这个文件，但理解它有助于排查任务。
+`translate.stage.v1` 是 Rust API 启动翻译 worker 的稳定内部契约。外部调用者通常不需要直接写这个文件，但理解它有助于排查任务。
 
 ## 执行入口
 
 Rust 会启动：
 
 ```bash
-python -m retainpdf_pipeline.translate --spec <job_root>/specs/translate.spec.json
+<后端程序> translate-only --spec <job_root>/specs/translate.spec.json --python <PYTHON_BIN>
 ```
 
-Python 可执行文件由 `PYTHON_BIN` 配置，不再回退到旧脚本。
+`params.engine` 是 `agent` 时由后端程序自己翻；普通引擎还是 Python 的，它换成 `<PYTHON_BIN> -m retainpdf_pipeline.translate --spec …`。
 
 ## Spec 结构
 
