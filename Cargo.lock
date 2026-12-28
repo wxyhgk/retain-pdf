@@ -1975,8 +1975,10 @@ dependencies = [
 name = "retainpdf-render"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-blocks",
  "retainpdf-image",
  "retainpdf-json",
+ "retainpdf-math",
  "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
