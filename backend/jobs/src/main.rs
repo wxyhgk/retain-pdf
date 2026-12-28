@@ -11,6 +11,7 @@
 //! 任务状态由 jobsd 写、壳直接读，进度/SSE 因此无需任何跨进程改造。
 
 use std::collections::HashSet;
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -218,7 +219,10 @@ fn build_router(state: JobsdState) -> Router {
 /// 以及退出时先停掉 runtime、再停 worker（和进程内模式的 rust_api 一样）。
 /// 见 [`JOB_WORKER_THREAD_STACK_BYTES`]:默认的 2 MiB 会让 book 工作流栈溢出,
 /// 而溢出杀死的是整个 jobsd 进程,不只是那一个 job。
-fn main() -> Result<()> {
+fn main() -> Result<ExitCode> {
+    if let Some(code) = retainpdf_worker::run_if_requested() {
+        return Ok(code);
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .thread_stack_size(JOB_WORKER_THREAD_STACK_BYTES)
@@ -233,7 +237,7 @@ fn main() -> Result<()> {
     // `exit(0)`，worker 成了孤儿，接着花模型的钱，直到下次启动才被对账杀掉（状态管理设计 S04）。
     // 运行时锁一直拿到停完：停的过程中别的运行时接手不了，也就不会去对账这些 worker。
     stop_owned_workers_after_runtime_shutdown(&stopped.config, Some(stopped.runtime_owner));
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 /// `run` 正常结束（收到停机信号）后交回来的东西：停 worker 要用的配置和还拿着的运行时锁。

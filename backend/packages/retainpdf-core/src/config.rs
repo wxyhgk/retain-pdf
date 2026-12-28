@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 mod accounts;
 mod auth;
@@ -111,6 +111,8 @@ pub struct AppConfig {
     pub jobs_db_path: PathBuf,
     pub output_root: PathBuf,
     pub python_bin: String,
+    /// 跑阶段 worker 的程序：默认是正在跑的这个（`RUST_API_WORKER_COMMAND` 可以换）。
+    pub worker_command: String,
     pub pipeline_command: String,
     pub bind_host: String,
     pub port: u16,
@@ -140,6 +142,7 @@ pub struct AppConfig {
 #[derive(Clone, Copy, Debug)]
 pub struct WorkerCommandRuntimeConfig<'a> {
     pub python_bin: &'a str,
+    pub worker_command: &'a str,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -190,6 +193,7 @@ impl AppConfig {
     pub fn worker_command_runtime(&self) -> WorkerCommandRuntimeConfig<'_> {
         WorkerCommandRuntimeConfig {
             python_bin: &self.python_bin,
+            worker_command: &self.worker_command,
         }
     }
 
@@ -302,6 +306,10 @@ impl AppConfig {
         let jobs_service = JobsServiceConfig::from_env();
         let pipeline_command = env_vars::env_optional_string("RUST_API_PIPELINE_COMMAND")
             .unwrap_or_else(|| "retainpdf-pipeline".to_string());
+        let worker_command = match env_vars::env_optional_string("RUST_API_WORKER_COMMAND") {
+            Some(command) => command,
+            None => std::env::current_exe().context("locate the running program")?.to_string_lossy().into_owned(),
+        };
         warn_ignored_python_entrypoint_mode_env();
         Ok(Self {
             project_root: paths.project_root,
@@ -313,6 +321,7 @@ impl AppConfig {
             jobs_db_path: paths.jobs_db_path,
             output_root: paths.output_root,
             python_bin: server.python_bin,
+            worker_command,
             pipeline_command,
             bind_host: server.bind_host,
             port: server.port,

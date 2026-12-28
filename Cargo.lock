@@ -1599,6 +1599,7 @@ dependencies = [
  "retainpdf-providers",
  "retainpdf-relay",
  "retainpdf-runner",
+ "retainpdf-worker",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1848,6 +1849,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-image",
  "retainpdf-json",
+ "retainpdf-pdf",
  "retainpdf-regex",
 ]
 
@@ -1976,11 +1978,19 @@ dependencies = [
  "retainpdf-data",
  "retainpdf-proc",
  "retainpdf-runner",
+ "retainpdf-worker",
  "serde_json",
  "sha2",
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "retainpdf-worker"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-normalize",
 ]
 
 [[package]]
