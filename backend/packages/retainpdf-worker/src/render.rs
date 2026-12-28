@@ -1,9 +1,11 @@
-//! 渲染：学习版先换好英文词，再排版，最后重算翻译质量报告。手机版、精修、Typst 路线还只有 Python 版会做，整个交给它。
-use crate::{failed, say};
+//! 渲染：学习版先换好英文词，要精修的先精修，再排版，最后重算翻译质量报告。手机版、Typst 路线还只有 Python 版会做，交给它。
+use crate::{failed, refine, say};
 use retainpdf_render::stage::{self, Spec, Stop};
+use retainpdf_py::truthy;
 use retainpdf_stage_base::events::{EventWriter, Events, StdoutSink};
 use retainpdf_stage_base::failure::Worker;
 use retainpdf_stage_base::paths::JobDir;
+use retainpdf_stage_base::spec::StageSpec;
 use retainpdf_translation_services::qa::refresh_after_render;
 use std::path::Path;
 use std::process::Command;
@@ -24,12 +26,17 @@ pub fn run(path: &Path, fallback: Option<&Path>) -> Result<(), String> {
     // 学习版的译文目录这时才有，读渲染说明时要它在
     retainpdf_study::build_for_render(path).map_err(|error| failed(error, &WORKER))?;
     let spec = Spec::load(path).map_err(|error| failed(error, &WORKER))?;
+    let params = StageSpec::load(path, "render").map_err(|error| failed(error, &WORKER))?.params;
+    let events = EventWriter::new(&spec.job_id, &spec.dir(JobDir::Logs), "", StdoutSink).map_err(|error| failed(error, &WORKER))?;
+    let events = Events::from(events);
+    if !truthy(&params["phone"]) {
+        refine::run(&spec, &params, &events);
+    }
     if let Some(what) = spec.unsupported() {
         let Some(program) = fallback else { return Err(format!("render: {what} is not supported")) };
         return python(program, path);
     }
-    let events = EventWriter::new(&spec.job_id, &spec.dir(JobDir::Logs), "", StdoutSink).map_err(|error| failed(error, &WORKER))?;
-    match stage::run(&spec, &Events::from(events), &say) {
+    match stage::run(&spec, &events, &say) {
         Ok(()) => {}
         Err(Stop::Failed(error)) => return Err(failed(error, &WORKER)),
         Err(Stop::Engine(failure)) => {
