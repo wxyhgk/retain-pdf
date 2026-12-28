@@ -12,11 +12,20 @@ GLM-OCR、和翻译并行的 Paddle（官方云服务、上传的文件）、Pad
 | `stage.rs`、`spec.rs`、`config.rs` | 读 spec 和 `backend/config/ocr_providers.json`，按服务商分发，失败归类；去掉请求里只能服务器定的选项 |
 | `glm/` | GLM-OCR：`api.rs` 请求和业务码，`chunks.rs` 分片、缓存，`repair.rs` 拆开被框成一块的两栏，`result.rs` 拼接 |
 | `paddle/` | Paddle：`api.rs` 提交、查询、下载，`chunked.rs` 按片并行，`cli.rs` 官方 CLI，`markdown.rs` Markdown 和图片 |
+| `digital.rs` | 带文字层的页在本机切块，不送识别 |
 | `local_command.rs` | 命令型 OCR（`local` 和配置里加的 `local_command`、`remote_command`），[接入说明](../../../docs/api/03-OCR/04-local-command插件.md) |
 | `retry.rs`、`failures.rs` | 重试和等待，业务码对应的失败码 |
 | `normalize.rs` | 归一化（`retainpdf-normalize`）、流式公布 |
 
 原始结果只到适配器为止：翻译、排版只读 `document.v1.json`，不认服务商自己的字段。
+
+## 不送识别的页
+
+`Digital` 开头扫一遍全书的文字层，拿得准的页（单栏西文，只有正文、标题、列表、代码）直接拼成服务商一页的样子，其余的才送。
+收哪些、量出来多准见 [超大书的时间和消耗](../../../docs/ops/planning/backend-to-rust/20261228-超大书的时间和消耗.md)。
+GLM-OCR 每片里连着要识别的一段发一次；Paddle 把要识别的页凑满一份再交，一份连不用识别的最多是每份页数的 10 倍。
+
+公布由 `pages::Pace` 管间隔：每次公布都要重写整份文档，新做完的不到已公布的四分之一就先攒着。
 
 ## GLM-OCR
 
