@@ -1,4 +1,4 @@
-//! 公式处理，`backend/math`（`retainpdf_math`）的 Rust 版，结果逐字节一致。
+//! 公式处理。
 //!
 //! - `spans`：从文本里找公式，`$…$` 行内、`$$…$$` 行间；
 //! - `checks`：不用渲染器就能判断的问题；
@@ -7,7 +7,7 @@
 //! - `render_check`：问排版引擎能不能渲染；
 //! - `registry`：LaTeX 命令登记表（`latex_commands.json`）。
 //!
-//! 返回 `Result` 的只会因为两件事失败：Python 那边也会抛的 `ValueError`（花括号不配对），和正则步数到了上限。
+//! 返回 `Result` 的只会因为两件事失败：花括号不配对，和正则步数到了上限。
 #![forbid(unsafe_code)]
 
 pub mod checks;

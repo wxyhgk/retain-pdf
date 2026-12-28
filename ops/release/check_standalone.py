@@ -165,16 +165,13 @@ def main() -> int:
                 "-c",
                 (
                     "from pathlib import Path; "
-                    "import retainpdf_base, retainpdf_math, retainpdf_pipeline, retainpdf_translation; "
+                    "import retainpdf_base, retainpdf_math, retainpdf_pipeline; "
                     "root = Path.cwd().resolve(); "
                     "assert Path(retainpdf_base.__file__).resolve().is_relative_to(root); "
                     "assert Path(retainpdf_math.__file__).resolve().is_relative_to(root); "
                     "from retainpdf_math.registry import latex_commands; "
                     "assert latex_commands(); "
-                    "assert Path(retainpdf_pipeline.__file__).resolve().is_relative_to(root); "
-                    "assert Path(retainpdf_translation.__file__).resolve().is_relative_to(root); "
-                    "from retainpdf_translation.prompt_loader import load_prompt; "
-                    "assert load_prompt('translation_system.txt')"
+                    "assert Path(retainpdf_pipeline.__file__).resolve().is_relative_to(root)"
                 ),
             ],
             cwd=backend,

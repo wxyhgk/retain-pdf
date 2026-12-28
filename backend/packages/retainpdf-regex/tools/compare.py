@@ -1,6 +1,7 @@
 """拿 Rust 引擎和 Python 3.11 的 re 逐项对照。
 
-用法：python compare.py <compare 可执行文件> <extract_patterns.py 的输出.json> <种子，或 chars 查字符表> <随机模式个数> [每个仓库模式的文字数]
+用法：python compare.py <compare 可执行文件> <模式文件.json，没有就给内容是 [] 的文件> <种子，或 chars 查字符表> <随机模式个数> [每个模式文件里的模式的文字数]
+模式文件是 `[{pattern, flags, func, where, repl}]`。
 比：编译成不成、报错文字和位置；每段文字上 match、fullmatch、search（含从中间开始）、finditer 的全部边界，
 findall、split、subn 的结果。
 """

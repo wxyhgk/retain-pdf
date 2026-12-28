@@ -1,4 +1,4 @@
-//! 改译文：写回、拒绝、改到一半被杀以后收拾。和 Python 版逐字节的对照在 `tools/compare_workflow.py`。
+//! 改译文：写回、拒绝、改到一半被杀以后收拾。
 use retainpdf_json::{array, object, parse, Object, Value};
 use retainpdf_translation_core::payload::{load_translations, save_translations, write_translation_manifest};
 use retainpdf_translation_core::Pages;

@@ -1,4 +1,4 @@
-//! 和 Python 对照用，由 `tools/compare.py` 调：标准输入每行 `[函数组, 参数…]`，每行回结果；报错回 `{"error": [类型, 文字]}`。
+//! 按名字调这个包的函数，`tests/python_cases.rs` 用它的分发。直接运行时标准输入每行 `[函数, 参数…]`，每行回结果；报错回 `{"error": [类型, 文字]}`。
 use retainpdf_blocks::{document, hints, items, text_flow, Block};
 use retainpdf_json::{array, object, to_string, Style, Value};
 use retainpdf_py::{Error, Result};

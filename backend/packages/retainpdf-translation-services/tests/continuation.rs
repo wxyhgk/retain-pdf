@@ -1,4 +1,4 @@
-//! 接续：规则连上的、问模型的、问到一半出错的。和 Python 版的对照在 `tools/compare_services.py`。
+//! 接续：规则连上的、问模型的、问到一半出错的。
 use retainpdf_json::{object, Value};
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::payload::flat;

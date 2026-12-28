@@ -8,8 +8,6 @@ members = [
     "retainpdf-base",
     "retainpdf-math",
     "retainpdf-pipeline",
-    "retainpdf-translation",
-    "retainpdf-translation-classic",
 ]
 
 [[package]]
@@ -410,8 +408,6 @@ dependencies = [
     { name = "retainpdf-base" },
     { name = "retainpdf-math" },
     { name = "retainpdf-pipeline", extra = ["scan-ocr"] },
-    { name = "retainpdf-translation" },
-    { name = "retainpdf-translation-classic" },
 ]
 
 [package.optional-dependencies]
@@ -419,8 +415,6 @@ test = [
     { name = "retainpdf-base", extra = ["test"] },
     { name = "retainpdf-math", extra = ["test"] },
     { name = "retainpdf-pipeline", extra = ["test"] },
-    { name = "retainpdf-translation", extra = ["test"] },
-    { name = "retainpdf-translation-classic", extra = ["test"] },
 ]
 
 [package.metadata]
@@ -431,10 +425,6 @@ requires-dist = [
     { name = "retainpdf-math", extras = ["test"], marker = "extra == 'test'", editable = "math" },
     { name = "retainpdf-pipeline", extras = ["scan-ocr"], editable = "pipeline" },
     { name = "retainpdf-pipeline", extras = ["test"], marker = "extra == 'test'", editable = "pipeline" },
-    { name = "retainpdf-translation", editable = "translation" },
-    { name = "retainpdf-translation", extras = ["test"], marker = "extra == 'test'", editable = "translation" },
-    { name = "retainpdf-translation-classic", editable = "translation-classic" },
-    { name = "retainpdf-translation-classic", extras = ["test"], marker = "extra == 'test'", editable = "translation-classic" },
 ]
 provides-extras = ["test"]
 
@@ -499,58 +489,6 @@ requires-dist = [
     { name = "urllib3", specifier = "==2.5.0" },
 ]
 provides-extras = ["scan-ocr", "test"]
-
-[[package]]
-name = "retainpdf-translation"
-version = "4.2.6"
-source = { editable = "translation" }
-dependencies = [
-    { name = "pymupdf" },
-    { name = "requests" },
-    { name = "retainpdf-base" },
-    { name = "retainpdf-math" },
-    { name = "urllib3" },
-]
-
-[package.optional-dependencies]
-test = [
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pymupdf", specifier = "==1.26.5" },
-    { name = "pytest", marker = "extra == 'test'", specifier = "==9.0.3" },
-    { name = "requests", specifier = "==2.32.5" },
-    { name = "retainpdf-base", editable = "base" },
-    { name = "retainpdf-math", editable = "math" },
-    { name = "urllib3", specifier = "==2.5.0" },
-]
-provides-extras = ["test"]
-
-[[package]]
-name = "retainpdf-translation-classic"
-version = "4.2.6"
-source = { editable = "translation-classic" }
-dependencies = [
-    { name = "retainpdf-base" },
-    { name = "retainpdf-math" },
-    { name = "retainpdf-translation" },
-]
-
-[package.optional-dependencies]
-test = [
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pytest", marker = "extra == 'test'", specifier = "==9.0.3" },
-    { name = "retainpdf-base", editable = "base" },
-    { name = "retainpdf-math", editable = "math" },
-    { name = "retainpdf-translation", editable = "translation" },
-]
-provides-extras = ["test"]
 
 [[package]]
 name = "shapely"

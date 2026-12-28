@@ -8,8 +8,6 @@ dependencies = [
   "retainpdf-math",
   # scan-ocr：扫描件的公式编号截图识别（rapidocr + onnxruntime），CI、开发环境都装（后端运行时用 retainpdf-ocr-model，不用它）
   "retainpdf-pipeline[scan-ocr]",
-  "retainpdf-translation",
-  "retainpdf-translation-classic",
 ]
 
 [project.optional-dependencies]
@@ -17,24 +15,18 @@ test = [
   "retainpdf-base[test]",
   "retainpdf-math[test]",
   "retainpdf-pipeline[test]",
-  "retainpdf-translation[test]",
-  "retainpdf-translation-classic[test]",
 ]
 
 [tool.uv.sources]
 retainpdf-base = { workspace = true }
 retainpdf-math = { workspace = true }
 retainpdf-pipeline = { workspace = true }
-retainpdf-translation = { workspace = true }
-retainpdf-translation-classic = { workspace = true }
 
 [tool.uv.workspace]
 members = [
   "base",
   "math",
   "pipeline",
-  "translation",
-  "translation-classic",
 ]
 
 [tool.retain_pdf.external-binaries]

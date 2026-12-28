@@ -1,4 +1,4 @@
-//! 模型给出各种坏回答时怎么走：`flows.jsonl` 一行一本小书，照 Python 版录的（`tools/record_flows.py`），
+//! 模型给出各种坏回答时怎么走：`flows.jsonl` 一行一本小书，照以前的 Python 版录的，
 //! 比问了什么（一字不差）、问了几次、最后每块什么样。
 //!
 //! 有意改了行为就 `UPDATE_FLOWS=1 cargo test -p retainpdf-translation-classic --test flows` 重写答案，看 diff 只该有预期的。

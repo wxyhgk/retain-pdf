@@ -1,4 +1,4 @@
-//! 给 `tools/compare.py` 用：标准输入一行一个 JSON `[函数, 参数…]`，标准输出一行一个结果。
+//! 按名字调这个包的函数，`tests/python_cases.rs` 用它的分发。直接运行时标准输入每行 `[函数, 参数…]`，每行回结果；报错回 `{"error": [类型, 文字]}`。
 use retainpdf_json::{array, object, parse, to_string, Style, Value};
 use retainpdf_stage_base::error::{ErrorInfo, Response};
 use retainpdf_stage_base::events::{Event, EventWriter, Events};
