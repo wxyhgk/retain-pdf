@@ -110,8 +110,12 @@ impl<'a> Glyf<'a> {
 
 /// 组合字形的部件。
 pub(crate) fn components(data: &[u8]) -> Option<Vec<Component>> {
+    components_at(data, 10)
+}
+
+/// 部件表从 `at` 开始。
+pub(crate) fn components_at(data: &[u8], mut at: usize) -> Option<Vec<Component>> {
     let mut out = Vec::new();
-    let mut at = 10;
     loop {
         let (flags, glyph) = (u16(data, at)?, u16(data, at + 2)?);
         let start = at + 2;

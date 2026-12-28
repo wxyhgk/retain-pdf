@@ -8,8 +8,10 @@ pub(crate) struct Plan<'a> {
     /// 新字形对应的旧字形；`None` 是占位的空字形。
     pub glyphs: &'a [Option<u16>],
     pub hints: bool,
-    /// 留字形名、CID、自带编码。不留就写成按序号编的 CID 字体。
+    /// 留字形名、CID。不留就写成按序号编的 CID 字体。
     pub names: bool,
+    /// 写自带编码（名字也留着时才有用；有 `cmap` 的外壳就用不上）。
+    pub encoding: bool,
 }
 
 fn write_index(out: &mut Vec<u8>, items: &[Vec<u8>]) {
@@ -230,7 +232,7 @@ pub(crate) fn subset(cff: &Cff, all: &[u8], name: &str, plan: &Plan<'_>) -> Opti
         plan.glyphs.iter().skip(1).map(|g| id(g, &mut strings)).collect()
     };
     let mut encoding = Vec::new();
-    if plan.names && !cff.cid {
+    if plan.encoding && !cid {
         // 全用「补充」写：每条是（码，名字编号），不要求字形按码排
         let pairs = (0..256).filter_map(|code| {
             let glyph = cff.encoding.get(code).copied().filter(|g| *g != 0)?;
@@ -288,7 +290,9 @@ pub(crate) fn subset(cff: &Cff, all: &[u8], name: &str, plan: &Plan<'_>) -> Opti
             dict_entry(&mut dict, 0x0c25, &[other]);
             dict_entry(&mut dict, 0x0c24, &[fonts]);
         } else {
-            dict_entry(&mut dict, 16, &[other]);
+            if plan.encoding {
+                dict_entry(&mut dict, 16, &[other]);
+            }
             dict_entry(&mut dict, 18, &[dicts[0].1.len() as f64, private]);
         }
         let mut out = head.clone();

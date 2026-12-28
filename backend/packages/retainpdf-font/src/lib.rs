@@ -4,6 +4,7 @@
 //! 坐标是字体单位，乘 [`Font::font_matrix`] 就是字高为 1 的坐标。输入一律当不可信的：坏字体最多读不出来，不会崩。
 #![forbid(unsafe_code)]
 
+pub mod brotli;
 mod cff;
 mod cff_write;
 mod cmap;
@@ -22,6 +23,7 @@ pub use cmap::Subtable;
 pub use outline::{Matrix, Outline, Segment};
 pub use sfnt::{face_count, Metrics, Tag};
 pub use subset::{Format, Subset, SubsetOptions};
+pub use woff2::decode as decode_woff2;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

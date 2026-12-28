@@ -6,7 +6,10 @@ use std::io::Write as _;
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let data = std::fs::read(args.next().expect("要一个字体文件")).expect("读不了");
+    let mut data = std::fs::read(args.next().expect("要一个字体文件")).expect("读不了");
+    if data.starts_with(b"wOF2") {
+        data = retainpdf_font::decode_woff2(&data).unwrap_or_default();
+    }
     let face = args.next().map_or(0, |v| v.parse().expect("第几个"));
     let faces = face_count(&data);
     let Some(font) = Font::parse(data, face) else {
