@@ -102,7 +102,7 @@ fn outside(drawings: &[Drawing], obstacles: &[Rect]) -> Vec<Value> {
     let mut entries = Vec::new();
     for drawing in drawings {
         let shown = visible(drawing);
-        let owner = shown.and_then(|shown| obstacles.iter().position(|obstacle| contains(obstacle, &shown, TOLERANCE)).map(|owner| (owner, shown)));
+        let owner = shown.and_then(|shown| obstacles.iter().position(|obstacle| contains(obstacle, &shown, TOLERANCE)).zip(Some(shown)));
         match owner {
             None => entries.push(entry(drawing)),
             Some((owner, shown)) if drawing.stroke.is_some() || drawing.fill_opacity != 0.0 => {
