@@ -23,6 +23,19 @@ fn run(command: &str, data: &[u8]) -> Result<(String, Vec<u8>)> {
             (format!("{:?} {} {}", jpeg.color, jpeg.adobe, jpeg.complete), raw(&jpeg.image))
         }
         _ => match command.split_once(':') {
+            // fax:K,列,行,BlackIs1,对齐
+            Some(("fax", spec)) => {
+                let v: Vec<i32> = spec.split(',').map(|v| v.parse().unwrap()).collect();
+                let params = fax::Params {
+                    k: v[0],
+                    columns: v[1] as usize,
+                    rows: v[2] as usize,
+                    black_is_1: v[3] == 1,
+                    byte_align: v[4] == 1,
+                };
+                let (bitmap, complete) = fax::decode(data, &params)?;
+                (complete.to_string(), raw(&bitmap.to_image()?))
+            }
             Some(("tojpeg", quality)) => {
                 let quality = quality.parse::<i32>().unwrap();
                 (String::new(), jpeg::encode(&read_raw(data), quality.unsigned_abs() as u8, quality > 0)?)

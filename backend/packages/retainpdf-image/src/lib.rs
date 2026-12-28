@@ -3,6 +3,7 @@
 //! 输入一律当作不可信：坏数据回 [`Error`] 或者已经解出来的那部分，不会 panic、不会死循环，内存有上限。
 #![forbid(unsafe_code)]
 
+pub mod fax;
 pub mod jpeg;
 pub mod png;
 
