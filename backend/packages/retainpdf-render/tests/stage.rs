@@ -7,6 +7,7 @@ use retainpdf_json::{object, parse, to_string, Object, Style, Value};
 use retainpdf_pdf::Document;
 use retainpdf_render::engine::Engine;
 use retainpdf_render::stage::{run, Spec};
+use retainpdf_render::word;
 use retainpdf_stage_base::events::{EventWriter, Events};
 
 struct Job(PathBuf);
@@ -135,4 +136,30 @@ fn missing_inputs_say_which() {
     let job = Job::new("missing");
     std::fs::remove_file(job.0.join("source/paper.pdf")).unwrap();
     assert!(job.spec(Object::new()).unwrap_err().to_string().starts_with("source pdf not found: "));
+}
+
+#[test]
+fn the_word_layout_covers_the_original_text_with_the_translation() {
+    let job = Job::new("word");
+    let options = |translated_pdf| word::Options {
+        job_root: job.0.clone(), source_pdf: job.0.join("source/paper.pdf"), translated_pdf, dpi: 72, watermark: true,
+    };
+    let dir = job.0.join("rendered/docx");
+    std::fs::create_dir_all(&dir).unwrap();
+    // 译文 PDF 打不开也照样导出，字号看原文
+    for translated in [None, Some(job.0.join("missing.pdf"))] {
+        let layout = word::layout(&options(translated), &dir).unwrap();
+        let page = &layout["pages"][0];
+        assert_eq!((page["pageIndex"].as_i64(), page["widthPt"].as_f64(), page["heightPt"].as_f64()), (Some(0), Some(600.0), Some(800.0)));
+        let block = &page["blocks"][0];
+        assert_eq!((block["id"].as_str(), block["text"].as_str()), (Some("p001-b000"), Some("原子发出光。")));
+        assert_eq!((block["bold"].as_bool(), block["justify"].as_bool()), (Some(false), Some(true)));
+        let size = block["fontSizePt"].as_f64().unwrap();
+        assert!((8.0..=13.0).contains(&size) && block["lineStepPt"].as_f64().unwrap() >= size, "{size}");
+        // 路径相对于规格文件所在的目录
+        assert!(dir.join(page["background"]["path"].as_str().unwrap()).is_file());
+        assert!(Path::new(layout["watermark"]["path"].as_str().unwrap()).is_file());
+        let right = page["watermark"]["rect"][2].as_f64().unwrap();
+        assert!(right > 500.0 && right < 600.0, "{right}");
+    }
 }

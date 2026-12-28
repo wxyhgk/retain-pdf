@@ -2078,6 +2078,7 @@ dependencies = [
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",
+ "retainpdf-standard-fonts",
 ]
 
 [[package]]
@@ -2210,9 +2211,11 @@ name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
  "retainpdf-http",
+ "retainpdf-image",
  "retainpdf-normalize",
  "retainpdf-ocr",
  "retainpdf-ocr-model",
+ "retainpdf-pdf",
  "retainpdf-render",
  "retainpdf-stage-base",
 ]

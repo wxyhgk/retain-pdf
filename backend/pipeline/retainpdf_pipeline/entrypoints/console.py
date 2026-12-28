@@ -78,14 +78,6 @@ def run_diagnose_failure() -> int:
     return 0
 
 
-def run_layout_docx() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.render.output.word.cli",
-        default_stage="rendering",
-        provider="rendering",
-    )
-
-
 COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "book": (run_book, "normalize, translate, and render a document"),
     "normalize-ocr": (run_normalize_ocr, "normalize an OCR provider payload"),
@@ -102,10 +94,6 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "translation-replay": (
         run_replay_translation_item,
         "translate one item again and print the candidate (writes nothing without --commit)",
-    ),
-    "layout-docx": (
-        run_layout_docx,
-        "export the layout-preserving translation as a DOCX",
     ),
     "diagnose-failure": (
         run_diagnose_failure,

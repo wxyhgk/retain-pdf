@@ -13,7 +13,6 @@ def test_help_lists_stable_commands(capsys) -> None:
     output = capsys.readouterr().out
     assert "retainpdf-pipeline <command>" in output
     assert "translate-only" in output
-    assert "layout-docx" in output
     assert "diagnose-failure" in output
 
 

@@ -40,7 +40,7 @@ impl DownloadFixture {
         });
         db.save_job(&job).unwrap();
 
-        // Exercise the actual subprocess boundary without requiring PyMuPDF.
+        // Exercise the actual subprocess boundary with a stand-in worker.
         // The bounded release barrier also makes a runtime-blocking regression
         // fail instead of hanging the test indefinitely.
         let renderer = root.join("renderer");
@@ -55,7 +55,7 @@ while [ ! -f "$0.release" ]; do
     [ "$remaining" -gt 0 ] || exit 1
     sleep 0.02
 done
-printf 'offline preview bytes' > "$4"
+printf 'offline preview bytes' > "$3"
 "#,
         )
         .unwrap();
@@ -77,7 +77,6 @@ printf 'offline preview bytes' > "$4"
             &self.root,
             &self.generation,
             &self.renderer,
-            "unused-pipeline",
         )
     }
 

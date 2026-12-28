@@ -207,7 +207,7 @@ RUN set -eux; \
       cp -R "/tmp/typst/${name}/." "/opt/typst-packages/preview/${name}/${version}/"; \
     done
 
-# 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，Python 流水线会起它。
+# 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，后端会起它。
 # 它的 dist/ 不进版本库，所以镜像里得自己构建一次。
 # 产物是 esbuild 打出的自包含 .mjs（与架构无关），所以钉在构建机架构上只跑一次；
 # 这个阶段的 node 二进制是构建机架构的，**不能**拷进运行时镜像——运行时的 node
