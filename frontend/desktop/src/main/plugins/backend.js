@@ -79,13 +79,8 @@ function createBackendPlugin(deps) {
     waitForPort,
   } = deps;
   const {
-    bundledPythonImportPaths,
-    preparePythonRuntime,
     resolveBackendBinary,
     resolveBackendRoot,
-    resolveBundledPythonHome,
-    resolvePipelineCommand,
-    resolvePythonRuntime,
     resolveTypstBinary,
   } = backendRuntime;
 
@@ -113,7 +108,7 @@ function createBackendPlugin(deps) {
         }
         return;
       }
-      // POSIX：先 SIGTERM 让 rust_api 自己有序回收 jobsd 和 AI 服务，超时再 SIGKILL。
+      // POSIX：先 SIGTERM 让 rust_api 自己有序回收 jobsd，超时再 SIGKILL。
       logDesktop(`[desktop] quitting: sending SIGTERM to ${live.map(({ label }) => label).join(", ")}`);
       await Promise.all(
         live.map(({ child, label }) =>
@@ -140,15 +135,9 @@ function createBackendPlugin(deps) {
     }
 
     async function startBundledBackend() {
-      updateSplashProgress(18, "正在检查运行文件", "正在校验后端、Python 和脚本资源");
+      updateSplashProgress(18, "正在检查运行文件", "正在校验后端和排版资源");
       const backendRoot = resolveBackendRoot();
       const backendBin = resolveBackendBinary(backendRoot);
-      let pythonRuntime = resolvePythonRuntime(backendRoot);
-      const scriptsDir = path.join(backendRoot, "pipeline");
-      const pipelineCommand = typeof resolvePipelineCommand === "function"
-        ? resolvePipelineCommand(backendRoot)
-        : null;
-      const pipelineEntrypointMode = pipelineCommand ? "console" : "script";
       const typstBin = resolveTypstBinary(backendRoot);
       const bundledFontPath = path.join(backendRoot, "fonts", "SourceHanSerifSC-Regular.otf");
       const bundledTitleBoldFontPath = path.join(backendRoot, "fonts", "SourceHanSerifSC-Bold.otf");
@@ -168,11 +157,6 @@ function createBackendPlugin(deps) {
           `packaged=${app.isPackaged}`,
           `backendRoot=${backendRoot}`,
           `backendBin=${backendBin}`,
-          `python=${pythonRuntime.command || "<missing>"}`,
-          `pythonHome=${pythonRuntime.bundledHome || "<system>"}`,
-          `scriptsDir=${scriptsDir}`,
-          `pipelineCommand=${pipelineCommand || "<missing-script-fallback>"}`,
-          `entrypointMode=${pipelineEntrypointMode}`,
           `typst=${typstBin || "<missing>"}`,
           `log=${getDesktopLogPath() || "<unavailable>"}`,
         ].join(" "),
@@ -181,26 +165,8 @@ function createBackendPlugin(deps) {
       if (!fileSystem.existsSync(backendBin)) {
         throw new Error(`missing bundled backend binary: ${backendBin}`);
       }
-      if (!pythonRuntime.command) {
-        throw new Error("missing python runtime");
-      }
-      if (!fileSystem.existsSync(scriptsDir)) {
-        throw new Error(`missing bundled scripts directory: ${scriptsDir}`);
-      }
-      if (!pipelineCommand) {
-        logDesktop("[desktop] pipeline console wrapper missing; falling back to script entrypoint mode");
-      }
       if (app.isPackaged && !typstBin) {
         throw new Error(`missing bundled typst runtime under ${path.join(backendRoot, "typst")}`);
-      }
-
-      pythonRuntime = await untilQuit(preparePythonRuntime(pythonRuntime, {
-        updateSplashProgress,
-      }), quitSignal);
-      if (app.isPackaged && !pythonRuntime.bundledHome) {
-        throw new Error(
-          `missing bundled python runtime under ${path.join(backendRoot, "python")}`,
-        );
       }
 
       fileSystem.mkdirSync(dataRoot, { recursive: true });
@@ -213,18 +179,11 @@ function createBackendPlugin(deps) {
         apiPort,
         backendRoot,
         bundledFontPath,
-        bundledPythonHome: resolveBundledPythonHome(pythonRuntime.bundledHome),
-        bundledPythonImportPaths: bundledPythonImportPaths(pythonRuntime.bundledHome),
         bundledTitleBoldFontPath,
         bundledTypstFontDir,
         dataRoot,
         desktopApiKey,
-        entrypointMode: pipelineEntrypointMode,
-        inheritHostPythonPath: !app.isPackaged,
-        pipelineCommand: pipelineCommand || undefined,
-        pythonRuntime,
         rustApiRoot,
-        scriptsDir,
         simplePort,
         typstBin,
         typstPackageCachePath,
