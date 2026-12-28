@@ -4,9 +4,12 @@
 只读任务文件；不一致的只打印函数组和差在哪一小段。
 """
 import json
+import re
+import shutil
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "retainpdf-translation-core/tools"))
@@ -23,6 +26,8 @@ from retainpdf_translation.services.continuation import orchestrator  # noqa: E4
 from retainpdf_translation.services import finalization  # noqa: E402
 from retainpdf_translation.services.context.windows import annotate_translation_context_windows  # noqa: E402
 from retainpdf_translation.services.results.applier import TranslationResultApplier, expand_duplicate_results  # noqa: E402
+from retainpdf_translation.services.agents.review_artifact import build_translation_review  # noqa: E402
+from retainpdf_translation.services.quality.qa import references, report  # noqa: E402
 from retainpdf_translation.services.terms import summarize_glossary_usage  # noqa: E402
 from retainpdf_translation.services.policy import build_book_translation_policy_config, build_translation_policy_config, extract_ocr_preview_text  # noqa: E402
 from retainpdf_translation.services.policy.flow import apply_translation_policies  # noqa: E402
@@ -149,12 +154,50 @@ def recover(book):
     return [run(whole), progress, book]
 
 
+def review_report(book, glossary):
+    context = SimpleNamespace(scoped_to_source_texts=lambda _: SimpleNamespace(glossary_entries=glossary))
+    return run(lambda: build_translation_review(translated_pages_map=dict(book), translation_context=context))
+
+
+def refs(text, label):
+    return [run(lambda: [[ref.kind, ref.number, ref.raw] for ref in references.extract_source_refs(text)]),
+            run(lambda: [list(pair) for pair in references.untranslated_ref_rewrites(text, equation_label=label)])]
+
+
+def qa(folder, book, glossary, review, files):
+    """翻译收尾时算一次，再把页写成文件、像渲染完那样算一次。"""
+    job = folder / "job"
+    shutil.rmtree(job, ignore_errors=True)
+    files = {**files, **{f"translated/page-{page + 1:03d}.json": json.dumps(items) for page, items in book}}
+    for name, text in files.items():
+        (job / name).parent.mkdir(parents=True, exist_ok=True)
+        (job / name).write_text(text, encoding="utf-8")
+    inline = run(lambda: report.build_translation_qa(
+        dict(book), glossary_entries=glossary, term_base_path=job / "translated/term-base.v1.json", style_guide_path=job / "translated/style-guide.v1.json",
+        fit_report_path=report.locate_fit_report(job), translation_review=review, job_root=job))
+    return [inline, run(lambda: report.build_translation_qa_for_job(job, mode="post_render"))]
+
+
+def qa_job(folder, job, glossary):
+    """真实任务。任务参数里可能有 Key，那个目录不带。"""
+    view = folder / "job"
+    shutil.rmtree(view, ignore_errors=True)
+    view.mkdir()
+    for name in ("translated", "artifacts", "rendered"):
+        (view / name).symlink_to(Path(job) / name)
+    (view / "specs").mkdir()
+    (view / "specs/translate.spec.json").write_text(json.dumps({"params": {"glossary_entries": glossary}}), encoding="utf-8")
+    return run(lambda: report.build_translation_qa_for_job(view))
+
+
 def reason(item):
     return translation_policy_verdict(item).reason or None
 
 
 def expected(folder, name, *args):
-    return {"windows": windows, "usage": usage, "apply": apply, "recover": recover, "continuation": continuation, "review": review, "leaks": leaks, "policies": policies, "config": config, "verdict": lambda item: run(reason, item)}[name](*args)
+    if name in ("qa", "qa_job"):
+        return {"qa": qa, "qa_job": qa_job}[name](folder, *args)
+    return {"review_report": review_report, "refs": refs, "windows": windows, "usage": usage, "apply": apply, "recover": recover, "continuation": continuation, "review": review, "leaks": leaks, "policies": policies, "config": config, "verdict": lambda item: run(reason, item)}[name](*args)
 
 
 # ── 造输入 ──────────────────────────────────────────────────────────────────
@@ -188,6 +231,65 @@ def with_placeholders(rng, source, translated):
         return " ".join(words)
 
     return spread(source, tokens), spread(translated, kept)
+
+
+NUMBERS = ["1,000", "1000", "78 000", "10\\,291", "3 billion", "30 亿", "3 亿", "2.5 million", "250 万", "7.61 × 10^{-19}", "7.61e-19", "7.61 \\times 10^{19}", "5%", "5％", "百分之五", "5 percent", "1960s", "20 世纪 60 年代",
+           "1960", "2010's", "100M", "20K", "1 亿", "0 . 2 5", "1 2 4 8", "0.25", "two", "2", "二", "May 26", "5 月 26 日", "⁵⁵", "Li₂", "12345678901234567890123456789012.5", "1e40", "\\mathrm { 4", "４", "0", "007", "10", "十", "1e-1000030"]
+REFS = ["Fig. 3", "图 3", "Figure 3.2", "图3.2", "表 3.2", "Eqs. (5) to (7)", "式 (5) 至 (7)", "方程 (5)", "公式（5）", "Table 5A, 49, 50", "表 5A", "Section 4.4.2", "4.4.2 节", "第 4 章", "chapters 4 and 5", "Appendix B", "附录 B", "§ 3",
+        "[3, 5–7]", "[3,5-7]", "[12]", "［12］", "$^{[12]}$", "Scheme 2", "方案 2", "Example 14-3", "例 14.3", "Problem 9b", "习题 9b", "如图 Fig. 8", "见 Eqs. (5)", "Figs. 1a–1c", "图 1a-1c"]
+TERMS = ["Hermite", "埃尔米特", "CSFs", "CSF", "Born and Oppenheimer", "Born-Oppenheimer", "卷积神经网络（convolutional neural network，CNN）", "convolutional neural network", "卷积神经网络 (convolutional neural network)", "Schrödinger’s Equation",
+         "世界卫生组织（World Health Organization）", "World Health Organization (WHO)", "Morse Potential", "Page_Layout", "Layout", "Müller"]
+STYLE = ["中文,中文", "中文(中文)", "ＡＢ１２", "中文...", "0, 1, 2, ...", "中—文", "中--文", "中文 —— 中文", "约翰•史密斯", "\"中文\"", "中文， 中文", "。。", "This is the sentence that we have not translated and it is long enough to be an error of the model",
+         "the result of the model is in the table", "`code of the x`", "https://a.b/c d", "Journal Of The American Chemical Society And More", "e.g. this one. And 3 more words here. Another long sentence! 4 is it? yes it was"]
+
+
+def qa_book(rng, book):
+    """译文里塞进各种数字、引用、术语、标点，原文里塞对得上和对不上的。"""
+    pages = sorted(book)
+    at = rng.randrange(len(pages))
+    book = [[page, [dict(item) for item in book[page]]] for page in pages[at : at + rng.randint(1, 5)]]
+    share = rng.choice([0, 0.2, 0.7])
+    numbers = NUMBERS + ["3 × 10^1000000"] * (rng.random() < 0.05)
+    for _, items in book:
+        for item in items:
+            if rng.random() >= share:
+                continue
+            pieces = [rng.choice(rng.choice([numbers, REFS, TERMS, STYLE])) for _ in range(rng.randint(1, 4))]
+            for key, chance in (("source_text", 0.7), ("translated_text", 0.8)):
+                text = str(item.get(key) or "")
+                for piece in pieces:
+                    if rng.random() < chance:
+                        at = rng.randint(0, len(text))
+                        text = text[:at] + rng.choice(["", " "]) + piece + rng.choice(["", " ", "，"]) + text[at:]
+                    elif rng.random() < 0.5:
+                        text += rng.choice(rng.choice([NUMBERS, REFS, TERMS]))
+                item[key] = text
+            item.update(rng.choice([{}, {}, {"translated_text": ""}, {"translated_text": item["source_text"]}, {"translated_text": item["translated_text"][:20]}, {"page_idx": rng.choice([None, "3", 0])}, {"block_idx": rng.choice([None, 0, "x"])},
+                                    {"final_status": rng.choice(["", "failed", "translated"])}, {"block_type": "formula"}, {"math_mode": rng.choice(["direct_typst", "placeholder"])}]))
+    return book
+
+
+def qa_files(rng, book, glossary):
+    ids = [item.get("item_id") for _, items in book for item in items] or ["x"]
+    out = {}
+    terms = [rng.choice([{"source": entry["source"], "target": entry["target"]}, {"term": entry["source"], "translation": [entry["target"]]}, {"src": entry["source"], "tgt": {"text": entry["target"]}}]) for entry in glossary if isinstance(entry, dict) and "source" in entry and "target" in entry]
+    terms += [{"source": "convolutional neural network", "target": "卷积神经网络"}, {"source": "Hermite", "target": "埃尔米特"}, {"source": "hermite", "target": "厄米"}]
+    for term in terms:
+        term.update(rng.choice([{}, {"treatment": rng.choice(["free", "drop", "keep_original", None])}, {"level": rng.choice(["preferred", "preserve", "x"]), "origin": rng.choice(["user_glossary", ""])}, {"annotate": rng.choice([False, None, True])}]))
+    if rng.random() < 0.7:
+        out["translated/term-base.v1.json"] = json.dumps(rng.choice([terms, {rng.choice(["terms", "entries", "items"]): terms, "schema": "s", "complete": rng.choice([True, False, None])}, {"x": 1}, 3])) if rng.random() < 0.95 else "{"
+    if rng.random() < 0.5:
+        out["translated/style-guide.v1.json"] = rng.choice(["[", json.dumps({"rules": [{"id": rng.choice(["first_mention_gloss", "z"]), "apply": rng.choice(["qa", "prompt"]), "rule": "r"}, 3]}), "[]"])
+    blocks = [{"item_id": rng.choice(ids + ["zz"]), "page": rng.choice([1, 2.0, None, "3", "x"]), "scale": rng.choice([0.71234, 1, "0.9", None, "x", True]), "overflow": rng.choice([True, False, 1]), **rng.choice([{}, {"measured": False}, {"emergency_tier": rng.choice([0, 2, "none", "T3", True])}, {"tier": "emergency"}])} for _ in range(rng.randint(0, 6))]
+    if rng.random() < 0.6:
+        name = rng.choice(["artifacts", "rendered", "artifacts/render", "other", "z/y", "b/a"]) + "/fit_report.v1.json"
+        out[name] = rng.choice([json.dumps(rng.choice([blocks, {"items": blocks}, {"status": "ok", "pages": [{"blocks": blocks}, 3, {"entries": blocks[:1]}]}, {"status": "failed"}, {}])), "{", "3"])
+    review = rng.choice([None, {}, {"schema": "s", "issue_count": 2, "issue_summary": {"a": 1}, "issues": [{"item_id": rng.choice(ids), "kind": rng.choice("abc")} for _ in range(9)] + [3]}])
+    if review is not None:
+        out["artifacts/translation_review.json"] = json.dumps(review)
+    if rng.random() < 0.5:
+        out["specs/translate.spec.json"] = rng.choice(["{", "[]", json.dumps({"params": {"glossary_entries": glossary}}), json.dumps({"params": None})])
+    return review, out
 
 
 def odd_source(rng, text):
@@ -306,13 +408,22 @@ def build(root, rng, count):
         requests.append(["usage", compare.glossary_entries(rng, " ".join(source_of(item) for _, items in done for item in items)[:3000]), done, [rng.choice(["", "g"]), rng.choice([0, 2])]])
         if any(items for _, items in done):
             requests.append(["apply", done, *batches_of(rng, done, translated_of)])
+        requests.append(["review_report", done, compare.glossary_entries(rng, source_of(rng.choice(items))) if rng.random() < 0.5 else []])
+        done = qa_book(rng, rng.choice(books))
+        glossary = compare.glossary_entries(rng, " ".join(source_of(item) for _, items in done for item in items)[:3000]) + [{"source": "World Health Organization", "target": "世界卫生组织", "level": rng.choice(["canonical", "preferred", "preserve"])}]
+        requests.append(["qa", done, glossary, *qa_files(rng, done, glossary)])
+        pieces = [rng.choice([rng.choice(REFS), rng.choice(["见", " ", "，$x$ ", "中文 "]), scramble(rng, source_of(rng.choice(items)))[:40]]) for _ in range(rng.randint(1, 12))]
+        requests.append(["refs", rng.choice(["", " "]).join(pieces), rng.choice(["式", "方程", "x"])])
         requests.append(["continuation", book, known, rng.choice([1, 3]), rng.random() < 0.1])
     for document, _ in documents[: count // 4]:
         domain = rng.choice([None, {}, {"summary": " 物理 ", "translation_guidance": "", "domain": "x"}, {"summary": None, "translation_guidance": " g\n"}, {"summary": 3}])
         options = {"mode": rng.choice(["sci", "sci", "fast", ""]), "math_mode": rng.choice(["", " placeholder ", "direct_typst"]), "rule": rng.choice(["", "general", "Software-Manual", " computational_chemistry", "zz"]), "custom": rng.choice(["", " 用“甲”\n第二行 "])}
         requests.append(["config", options, document, domain])
+    jobs = sorted(path.parents[1] for path in root.glob("*/artifacts/translation_qa.v1.json"))
+    for job in jobs if count >= 200 else rng.sample(jobs, min(len(jobs), 5)):
+        requests.append(["qa_job", str(job), rng.choice([[], [{"source": "energy", "target": "能量", "level": "canonical"}, {"source": "model", "target": "模型"}]])])
     return requests
 
 
 if __name__ == "__main__":
-    compare.main(build, expected)
+    compare.main(build, expected, lambda text: re.sub(r'"generated_at": "[^"]+"', "", text))

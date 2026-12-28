@@ -12,9 +12,13 @@ use retainpdf_translation_services::continuation::{
 use retainpdf_translation_services::context::annotate_context_windows;
 use retainpdf_translation_services::finalization::{recover_untranslated, FinalRecovery, RecoveryRequest};
 use retainpdf_translation_services::glossary_usage::{summarize_glossary_usage, GlossarySource};
+use retainpdf_translation_services::qa;
+use retainpdf_translation_services::review_report::build_translation_review;
 use retainpdf_translation_services::results::{Duplicate, ResultApplier};
 use retainpdf_translation_services::policy::{self, PolicyConfig};
 use retainpdf_translation_services::validation::{self, Issue, Reviewer};
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 use std::sync::Mutex;
@@ -181,10 +185,62 @@ fn recover(book: &Value) -> Value {
     array![result(done), progress, unpages(book)]
 }
 
-fn call(_dir: &Path, d: &Value) -> Value {
+fn refs(source: &str, label: &str) -> Value {
+    let found = qa::source_refs(source).map(|refs| {
+        refs.into_iter().map(|found| array![found.kind, found.number, found.raw]).collect::<Value>()
+    });
+    let rewrites = qa::untranslated_ref_rewrites(source, label)
+        .map(|pairs| pairs.into_iter().map(|(old, new)| array![old, new]).collect::<Value>());
+    array![result(found), result(rewrites)]
+}
+
+fn qa_report(dir: &Path, book: &Value, glossary: &Value, review: &Value, files: &Value) -> Value {
+    let job = dir.join("job");
+    let _ = fs::remove_dir_all(&job);
+    let write = |name: &str, text: &str| {
+        let path = job.join(name);
+        fs::create_dir_all(path.parent().expect("有上一层")).and_then(|()| fs::write(path, text)).expect("写得了");
+    };
+    fs::create_dir_all(&job).expect("建得了");
+    for (name, content) in files.as_object().expect("是对象").iter() {
+        write(name, text(content));
+    }
+    let book = pages(book);
+    for (page, items) in &book {
+        write(&format!("translated/page-{:03}.json", page + 1), &to_string(&items.clone().into(), &Style::default()));
+    }
+    let glossary = glossary_from_values(&list(glossary));
+    let inputs = qa::QaInputs {
+        job_root: &job,
+        translations_dir: &job.join("translated"),
+        glossary: &glossary,
+        review,
+        review_source: "inline",
+        mode: "inline",
+    };
+    array![result(qa::build_translation_qa(&book, inputs)), result(qa::build_for_job(&job, None, "post_render"))]
+}
+
+fn qa_job(dir: &Path, job: &Path, glossary: &Value) -> Value {
+    let view = dir.join("job");
+    let _ = fs::remove_dir_all(&view);
+    fs::create_dir_all(view.join("specs")).expect("建得了");
+    for name in ["translated", "artifacts", "rendered"] {
+        symlink(job.join(name), view.join(name)).expect("建得了");
+    }
+    let spec = object! { "params" => object! { "glossary_entries" => glossary.clone() } };
+    fs::write(view.join("specs/translate.spec.json"), to_string(&spec, &Style::default())).expect("写得了");
+    result(qa::build_for_job(&view, None, "offline"))
+}
+
+fn call(dir: &Path, d: &Value) -> Value {
     let (a, b, c) = (&d[1], &d[2], &d[3]);
     match text(&d[0]) {
         "continuation" => continuation(a, b, c.as_i64().expect("几个") as usize, d[4] == true.into()),
+        "review_report" => result(build_translation_review(&pages(a), &glossary_from_values(&list(b)))),
+        "refs" => refs(text(a), text(b)),
+        "qa" => qa_report(dir, a, b, c, &d[4]),
+        "qa_job" => qa_job(dir, Path::new(text(a)), b),
         "windows" => windows(a, text(b)),
         "usage" => usage(a, b, c),
         "apply" => apply(a, b, c),
