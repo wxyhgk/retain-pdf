@@ -29,9 +29,11 @@ pub fn photo(width: usize, height: usize, channels: usize) -> Image {
 }
 
 /// 改坏：翻位、改字节、截断、删一段、插一段。每份都解一遍，只要不 panic、不卡住就算过。
+/// 设 `RETAINPDF_IMAGE_FUZZ=<倍数>` 多跑几倍（配合 `--release`）。
 pub fn mutate(good: &[u8], rounds: usize, seed: u64, mut decode: impl FnMut(&[u8])) {
+    let times = std::env::var("RETAINPDF_IMAGE_FUZZ").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
     let mut random = Random(seed);
-    for _ in 0..rounds {
+    for _ in 0..rounds * times {
         let mut data = good.to_vec();
         for _ in 0..1 + random.below(4) {
             if data.is_empty() {
@@ -49,6 +51,8 @@ pub fn mutate(good: &[u8], rounds: usize, seed: u64, mut decode: impl FnMut(&[u8
                 _ => data.insert(at, random.next() as u8),
             }
         }
+        let start = std::time::Instant::now();
         decode(&data);
+        assert!(start.elapsed().as_secs() < 10, "解得太慢");
     }
 }

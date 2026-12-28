@@ -4,13 +4,15 @@
 #![forbid(unsafe_code)]
 
 pub mod fax;
+pub mod jbig2;
 pub mod jpeg;
+mod mq;
 pub mod png;
 
 use std::fmt;
 
-/// 一张图最多占这么多字节：防止几个字节的文件头要走几十 GB 内存。
-pub const MAX_BYTES: usize = 1 << 29;
+/// 一张图最多占这么多字节：防止几个字节的文件头要走几十 GB 内存。单元测试里要解几万份坏数据，调小。
+pub const MAX_BYTES: usize = if cfg!(test) { 1 << 22 } else { 1 << 29 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
@@ -93,11 +95,14 @@ pub struct Bitmap {
 
 impl Bitmap {
     pub fn new(width: usize, height: usize) -> Result<Self> {
-        let size = checked_size(width.div_ceil(8), height, 1)?;
-        if width > 1 << 24 {
-            return Err(Error::TooLarge);
-        }
-        Ok(Self { width, height, data: vec![0; size] })
+        checked_size(width.div_ceil(8), height, 1)?;
+        Self::maybe_empty(width, height)
+    }
+
+    /// 宽或高可以是 0：JBIG2 里有空白的符号。
+    fn maybe_empty(width: usize, height: usize) -> Result<Self> {
+        let size = width.div_ceil(8).checked_mul(height).filter(|size| *size <= MAX_BYTES && width <= 1 << 28);
+        Ok(Self { width, height, data: vec![0; size.ok_or(Error::TooLarge)?] })
     }
 
     pub fn stride(&self) -> usize {

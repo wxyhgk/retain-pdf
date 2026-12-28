@@ -23,6 +23,11 @@ fn run(command: &str, data: &[u8]) -> Result<(String, Vec<u8>)> {
             (format!("{:?} {} {}", jpeg.color, jpeg.adobe, jpeg.complete), raw(&jpeg.image))
         }
         _ => match command.split_once(':') {
+            Some(("jbig2", globals)) => {
+                let globals = if globals.is_empty() { Vec::new() } else { fs::read(globals).unwrap() };
+                let (bitmap, complete) = jbig2::decode(data, &globals)?;
+                (complete.to_string(), raw(&bitmap.to_image()?))
+            }
             // fax:K,列,行,BlackIs1,对齐
             Some(("fax", spec)) => {
                 let v: Vec<i32> = spec.split(',').map(|v| v.parse().unwrap()).collect();

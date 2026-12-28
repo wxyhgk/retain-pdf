@@ -325,7 +325,10 @@ impl Bits<'_> {
 
 /// JBIG2 里的 MMR 段：四类编码，1 是黑。回图和用掉的字节数。
 pub(crate) fn decode_mmr(data: &[u8], width: usize, height: usize) -> Result<(Bitmap, usize)> {
-    let mut bitmap = Bitmap::new(width, height)?;
+    let mut bitmap = Bitmap::maybe_empty(width, height)?;
+    if bitmap.data.is_empty() {
+        return Ok((bitmap, 0));
+    }
     let stride = bitmap.stride();
     let mut bits = Bits { data, pos: 0 };
     let (mut above, mut line) = (Line::default(), Line::default());
