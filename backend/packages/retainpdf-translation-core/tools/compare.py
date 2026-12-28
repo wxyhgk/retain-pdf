@@ -480,7 +480,8 @@ def build(root, rng, count):
     return requests
 
 
-def main():
+def main(build=build, expected=expected):
+    """别的包的对照脚本也用它，给自己的造输入、算答案的函数。"""
     parser = argparse.ArgumentParser()
     parser.add_argument("binary")
     parser.add_argument("jobs", type=Path)

@@ -10,6 +10,7 @@
 //! - `orchestration`、`reading_order`、`context`：给块分组、阅读顺序、发给模型的上下文；`ocr` 读归一化文档；
 //! - `artifacts`、`status`：诊断、请求日志、限流，哪些块没译出来；
 //! - `engine`、`provider`：什么变了译文就不能复用，用的是哪家。
+//! - `value`：从一块里取字段的写法，翻译的几个包共用。
 #![forbid(unsafe_code)]
 
 pub mod artifacts;
@@ -28,7 +29,7 @@ pub mod status;
 pub mod terms;
 pub mod text_rules;
 pub mod user_instructions;
-mod value;
+pub mod value;
 
 pub use retainpdf_py::{Error, Result};
 

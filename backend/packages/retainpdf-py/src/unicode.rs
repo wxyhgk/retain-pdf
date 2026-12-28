@@ -39,6 +39,23 @@ pub fn is_alpha(char: char) -> bool {
     EDGES.partition_point(|edge| *edge <= u32::from(char)) % 2 == 1
 }
 
+/// `char.isalnum()`
+pub fn is_alnum(char: char) -> bool {
+    is_alpha(char) || char.is_numeric()
+}
+
+/// `text.isupper()`
+pub fn is_upper(text: &str) -> bool {
+    // 有小写形式、自己又不是大写的，是「ǅ」这种标题写法。
+    let is_other = |char: char| char.is_lowercase() || !(char.is_uppercase() || char.to_lowercase().eq([char]));
+    text.contains(char::is_uppercase) && !text.contains(is_other)
+}
+
+/// `text.islower()`
+pub fn is_lower(text: &str) -> bool {
+    text.contains(char::is_lowercase) && !text.contains(|char: char| char.is_uppercase() || !char.to_lowercase().eq([char]))
+}
+
 /// `text.casefold()`
 pub fn casefold(text: &str) -> String {
     static FOLDS: LazyLock<HashMap<char, Box<[char]>>> = LazyLock::new(|| {
@@ -198,7 +215,7 @@ fn normalize(text: &str, compat: bool) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
-    use super::casefold;
+    use super::{casefold, is_alnum, is_lower, is_upper};
 
     #[test]
     fn casefold_is_not_just_lowercase() {
@@ -206,5 +223,12 @@ mod tests {
         // 切罗基文往大写折。
         assert_eq!(casefold("Ꭰ ꭰ ᏸ"), "Ꭰ Ꭰ Ᏸ");
         assert_eq!(casefold("ᾳ ᾼ ᾲ ẞ ᲀ"), "αι αι ὰι ss в");
+    }
+
+    #[test]
+    fn case_needs_a_cased_letter_and_no_other_case() {
+        assert!(is_upper("AB-12") && is_upper("Ğ") && !is_upper("12") && !is_upper("Ab") && !is_upper("Aǅ"));
+        assert!(is_lower("ab-12中") && !is_lower("中") && !is_lower("aB") && !is_lower("aǅ"));
+        assert!("a中²Ⅳ٣".chars().all(is_alnum) && !"_ .".chars().any(is_alnum));
     }
 }
