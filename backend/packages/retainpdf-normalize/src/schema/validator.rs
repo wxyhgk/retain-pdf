@@ -4,7 +4,7 @@ use super::vocabulary::{BLOCK_CLASSES, BLOCK_TYPES, CONTENT_KINDS, LAYOUT_ROLES,
 use super::version::{DOCUMENT_SCHEMA_NAME, DOCUMENT_SCHEMA_VERSION};
 use crate::passes::formula_numbers::FORMULA_NUMBER_SOURCES;
 use crate::py::{
-    eq, float, float_repr, is_int, is_number, less, repr, str, strip, truthy, type_name, Error, Py, Result,
+    eq, float, float_repr, is_int, is_number, less, path_text, read_json, repr, str, strip, truthy, type_name, Error, Py, Result,
 };
 use retainpdf_json::{object, Object, Value};
 use std::collections::{HashMap, HashSet};
@@ -688,7 +688,7 @@ pub fn build_validation_report(data: &Value) -> Result<Value> {
 
 /// 读文件再校验，返回文档。
 pub fn validate_document_path(path: &std::path::Path) -> Result<Value> {
-    let data = retainpdf_json::parse_bytes(&std::fs::read(path)?)?;
+    let data = read_json(path)?;
     validate_document(&data)?;
     Ok(data)
 }
@@ -696,15 +696,15 @@ pub fn validate_document_path(path: &std::path::Path) -> Result<Value> {
 /// 查存下来的文档，返回带路径的校验报告。
 pub fn validate_saved_document_path(path: &std::path::Path) -> Result<Value> {
     let report = || -> Result<Value> {
-        let data = retainpdf_json::parse_bytes(&std::fs::read(path)?)?;
+        let data = read_json(path)?;
         let mut report = build_validation_report(&data)?;
-        report.set("path", path.to_string_lossy().into_owned())?;
+        report.set("path", path_text(path))?;
         Ok(report)
     };
     report().map_err(|error| match error.kind {
         "DocumentSchemaValidationError" => Error::runtime(format!(
             "normalized document schema validation failed: path={} error={error}",
-            path.display()
+            path_text(path)
         )),
         _ => error,
     })

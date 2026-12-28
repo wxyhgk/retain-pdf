@@ -142,7 +142,10 @@ struct Plan<'a> {
     sources: BTreeSet<String>,
 }
 
-fn plan<'a>(pages: &'a [Value], merged: &[(Place, &Value)]) -> Result<(Vec<Plan<'a>>, Vec<Vec<(Place, &'a Value)>>)> {
+/// 一页最外层的块，按（页，路径）认。
+type Roots<'a> = Vec<(Place, &'a Value)>;
+
+fn plan<'a>(pages: &'a [Value], merged: &[(Place, &Value)]) -> Result<(Vec<Plan<'a>>, Vec<Roots<'a>>)> {
     let mut physical: HashMap<Key, BTreeMap<(usize, String), &Value>> = HashMap::new();
     let mut roots = Vec::new();
     for (page_index, page) in pages.iter().enumerate() {

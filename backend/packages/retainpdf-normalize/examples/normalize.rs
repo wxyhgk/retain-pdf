@@ -31,6 +31,24 @@ fn other(op: &str, value: &Value) -> Result<Value> {
         "asset_ids" => reader::block_asset_ids(value)?.into(),
         "reading_order" => reader::block_reading_order(value)?,
         "kind" => reader::block_kind(value)?.into(),
+        "materialize" => {
+            let path = |key: &str| Path::new(value[key].as_str().unwrap_or_default());
+            let written = markdown_fallback::materialize_document_markdown_fallback(path("json"), path("root"))?;
+            written.map_or(Value::Null, |path| path.to_string_lossy().into_owned().into())
+        }
+        "adapt_path" => {
+            let options = AdaptOptions {
+                document_id: "d",
+                source_json_path: Path::new(value.as_str().unwrap_or_default()),
+                provider: "",
+                provider_version: "",
+                allow_provider_mismatch: false,
+            };
+            let (document, report) = schema::adapt_path(&options)?;
+            object! { "document" => document, "report" => report }
+        }
+        "validate_path" => validator::validate_saved_document_path(Path::new(value.as_str().unwrap_or_default()))?,
+        "load_report" => reporting::load_normalization_report(Path::new(value.as_str().unwrap_or_default()))?,
         _ => Value::Null,
     })
 }

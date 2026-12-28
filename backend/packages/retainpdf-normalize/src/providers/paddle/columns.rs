@@ -110,7 +110,9 @@ pub(super) fn analyze(blocks: &[Value], page_width: f64) -> Result<ColumnSignals
         || left_slots >= 1
             && right_slots >= 1
             && records.values().any(|record| record.is_empty && record.in_side_column());
-    let is_double = !(page_width <= 0.0) && (left.len() >= 2 && right.len() >= 2 || is_sparse_double);
+    // 宽度是 NaN 时 Python 的 `<= 0` 不成立，照样往下看。
+    let is_double = (page_width.is_nan() || page_width > 0.0)
+        && (left.len() >= 2 && right.len() >= 2 || is_sparse_double);
     let half = if page_width > 0.0 { page_width / 2.0 } else { 0.0 };
     let split_x = match (median(left), median(right)) {
         (Some(left), Some(right)) if is_double => (left + right) / 2.0,
