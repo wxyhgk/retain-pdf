@@ -67,7 +67,9 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   接线 `retainpdf_translation_agent_engine` 依赖翻译包，它的测试在翻译测试里（`test_agent_flow.py`、`test_agent_openai.py`），跑翻译测试。
 - 改了表格 agent 包 `backend/table-agent/`：跑 `python -m pytest backend/table-agent/tests`（核心只许用标准库、提示词一字不改都钉着；
   接线和底座取 JSON 的结果一致也在里面），再跑翻译测试（表格翻译阶段 `tables_stage.py` 的测试在那里）。
-- 改了阅读页提问的自带 agent 包 `backend/ask-agent/`：跑 `python -m pytest backend/ask-agent/tests`（核心只许用标准库、系统提示词钉着；
+- 改了阅读页提问的自带 agent `backend/packages/retainpdf-ask-agent/`（2026-12-28 起后端起的是它，不带第三方包）：跑 `cargo test -p retainpdf-ask-agent`，
+  再按 `tools/compare.py` 开头写的和 Python 版对一遍。Python 版只剩重排 agent 用它的模型请求层、pi 用它的提示词，删掉之前两边一起改。
+- 改了它的 Python 版 `backend/ask-agent/`：跑 `python -m pytest backend/ask-agent/tests`（核心只许用标准库、系统提示词钉着；
   三种协议的流式解析用假 HTTP，入口用本机假模型服务真起子进程）。后端的 ACP 桥（`retainpdf-providers` 的 `acp`）另跑 `cargo test -p retainpdf-providers acp`。
 - 改了「RetainPDF + pi」`backend/pi-agent/`（pi 扩展、包装脚本）：跑 `node --test backend/pi-agent/tests/`（读书工具和 Python 版 `tools.py`
   同一套断言；`pi-acp.test.ts` 真起 pi-acp + 包装脚本 + pi、模型和后端是假的，本机没装 pi 就跳过，换 pi 版本用 `RETAIN_PI_TEST_PI=<pi>`），

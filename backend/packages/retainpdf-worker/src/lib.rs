@@ -5,8 +5,13 @@
 #![forbid(unsafe_code)]
 
 use retainpdf_http::Client;
-use retainpdf_normalize::{passes::ocr_model::no_model, stage};
+use retainpdf_normalize::passes::ocr_model::{OcrModel, Unavailable};
+use retainpdf_normalize::{py, stage};
 use retainpdf_ocr::SystemClock;
+use retainpdf_ocr_model::SmallOcr;
+use retainpdf_stage_base::error::ErrorInfo;
+use retainpdf_stage_base::failure::{report_failure, Worker};
+use std::sync::OnceLock;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
@@ -28,7 +33,7 @@ pub fn run_if_requested() -> Option<ExitCode> {
     let done = std::thread::Builder::new().stack_size(64 << 20).spawn(move || stage(&spec)).map(|thread| thread.join());
     Some(match done {
         Ok(Ok(true)) => ExitCode::SUCCESS,
-        // 出错、崩溃的原因已经打印了
+        // 出错、崩溃的原因已经打印了；崩溃没有归类的那一行，后端按退出码和标准错误归类
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {
             eprintln!("{error}");
@@ -48,15 +53,34 @@ fn say(line: &str) {
     let _ = writeln!(out, "{line}").and_then(|()| out.flush());
 }
 
+/// 出错时给后端的那一行归类说明（`structured failure json: …`），前面带上原话。
+fn failed(error: py::Error, worker: &Worker<'_>) {
+    eprintln!("{}: {error}\n{}", error.kind, report_failure(&ErrorInfo::from(error.clone()), worker));
+}
+
+/// 扫描件认编号的小模型：有扫描页要认字才加载，成不成都只试一次。
+fn small_ocr() -> Result<&'static dyn OcrModel, Unavailable> {
+    static MODEL: OnceLock<Result<SmallOcr, Unavailable>> = OnceLock::new();
+    MODEL.get_or_init(SmallOcr::load).as_ref().map(|model| model as &dyn OcrModel).map_err(Clone::clone)
+}
+
 /// 跑成了返回真；没成时原因已经打到标准错误。
 fn normalize_ocr(spec: &Path) -> bool {
-    let done = stage::Spec::load(spec).and_then(|spec| stage::run(&spec, &no_model, &say));
-    done.inspect_err(|error| eprintln!("{error}")).is_ok()
+    let mut worker = Worker { default_stage: "normalization", provider: "ocr", ocr_vendor: "" };
+    let spec = match stage::Spec::load(spec) {
+        Ok(spec) => spec,
+        Err(error) => {
+            failed(error, &worker);
+            return false;
+        }
+    };
+    worker.ocr_vendor = &spec.provider;
+    stage::run(&spec, &small_ocr, &say).map_err(|error| failed(error, &worker)).is_ok()
 }
 
 fn provider_ocr(spec: &Path) -> bool {
     match Client::new() {
-        Ok(client) => retainpdf_ocr::run(spec, &client, &SystemClock::default()),
+        Ok(client) => retainpdf_ocr::run(spec, &client, &SystemClock::default(), &small_ocr),
         Err(error) => {
             eprintln!("could not start the http client: {error}");
             false

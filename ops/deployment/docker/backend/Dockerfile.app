@@ -43,6 +43,8 @@ COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-ba
 COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
 COPY backend/packages/retainpdf-standard-fonts ./backend/packages/retainpdf-standard-fonts
 COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
+COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
+COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
@@ -89,6 +91,8 @@ COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-ba
 COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
 COPY backend/packages/retainpdf-standard-fonts ./backend/packages/retainpdf-standard-fonts
 COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
+COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
+COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
@@ -266,6 +270,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     RUST_API_BIND_HOST=0.0.0.0 \
     RUST_API_PORT=41000 \
     RUST_API_SIMPLE_PORT=42000 \
+    RETAINPDF_OCR_MODEL_DIR=/usr/local/lib/python3.11/site-packages/rapidocr/models \
     RUST_API_OPENUI_DIR=/app/contracts/openui \
     RUST_API_OPENUI_CHECK_DIR=/app/services/openui-check
 
@@ -294,6 +299,9 @@ RUN fc-scan /usr/local/share/fonts/source-han-serif/SourceHanSerifSC-Regular.otf
 
 COPY --from=python-lock /requirements-backend.txt /tmp/requirements-backend.txt
 RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements-backend.txt
+# 扫描件公式编号的小模型用 rapidocr 包里自带的两个文件；路径变了这里就停，不要等到悄悄认不出编号。
+RUN test -f "$RETAINPDF_OCR_MODEL_DIR/PP-OCRv6_det_small.onnx" \
+    && test -f "$RETAINPDF_OCR_MODEL_DIR/PP-OCRv6_rec_small.onnx"
 
 COPY --from=builder /build/target/release/rust_api /usr/local/bin/rust_api
 COPY --from=builder /build/target/release/retain-jobsd /usr/local/bin/retain-jobsd

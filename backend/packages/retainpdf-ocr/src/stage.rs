@@ -3,7 +3,7 @@ use crate::config::Providers;
 use crate::http::Http;
 use crate::log::Log;
 use crate::spec::{Dirs, Spec, SCHEMA};
-use crate::{glm, local_command, normalize, paddle, runtime, Clock, Done, Job, Result};
+use crate::{glm, local_command, normalize, paddle, runtime, Clock, Done, Job, LoadModel, Result};
 use retainpdf_json::{object, Object, Value};
 use retainpdf_normalize::schema::markdown_fallback::materialize_document_markdown_fallback;
 use retainpdf_normalize::schema::validator::validate_saved_document_path;
@@ -20,16 +20,18 @@ use retainpdf_stage_base::secrets::{get_secret, resolve_credential_ref};
 use std::path::Path;
 
 /// 跑完返回真。失败时标准错误最后一行是 `structured failure json: {…}`，后端照它归类。
-pub fn run(spec: &Path, http: &dyn Http, clock: &dyn Clock) -> bool {
+pub fn run(spec: &Path, http: &dyn Http, clock: &dyn Clock, load_model: &LoadModel) -> bool {
     let mut log = Log::new();
     let mut vendor = String::new();
-    let Err(error) = work(spec, http, clock, &mut log, &mut vendor) else { return true };
+    let Err(error) = work(spec, http, clock, load_model, &mut log, &mut vendor) else { return true };
     log.complain(&format!("{}: {}", error.kind, error.message));
     log.complain(&report_failure(&error, &Worker { default_stage: "provider", provider: "ocr", ocr_vendor: &vendor }));
     false
 }
 
-fn work(spec: &Path, http: &dyn Http, clock: &dyn Clock, log: &mut Log, vendor: &mut String) -> Result<()> {
+fn work(
+    spec: &Path, http: &dyn Http, clock: &dyn Clock, load_model: &LoadModel, log: &mut Log, vendor: &mut String,
+) -> Result<()> {
     let providers = Providers::load();
     let mut spec = Spec::load(spec, &providers)?;
     vendor.clone_from(&spec.provider);
@@ -48,7 +50,7 @@ fn work(spec: &Path, http: &dyn Http, clock: &dyn Clock, log: &mut Log, vendor: 
     let writer = EventWriter::new(&spec.job_id, &dirs.logs, &spec.provider, log.clone())?;
     let events_path = writer.path();
     let events = Events::from(writer);
-    let job = Job { spec, dirs, events, log: log.clone(), http, clock, credential };
+    let job = Job { spec, dirs, events, log: log.clone(), http, clock, load_model, credential };
     let provider = &*job.spec.provider;
     let event = Event { stage: "startup", message: "provider worker 已启动", provider, ..Event::default() };
     job.events.stage_transition(event)?;

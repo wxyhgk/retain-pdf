@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 use retainpdf_json::{object, Object, Style, Value};
+use retainpdf_normalize::passes::ocr_model::no_model;
 use retainpdf_ocr::http::{Broken, Http, Reply, Request};
 use retainpdf_ocr::Clock;
 use retainpdf_pdf::Document;
@@ -196,7 +197,7 @@ impl Task {
         };
         let path = self.base.join("provider.spec.json");
         std::fs::write(&path, text(&spec)).unwrap();
-        retainpdf_ocr::run(&path, http, clock)
+        retainpdf_ocr::run(&path, http, clock, &no_model)
     }
 
     pub fn read(&self, name: &str) -> String {

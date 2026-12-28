@@ -3,6 +3,7 @@ use super::super::pdf::Pdf;
 use super::super::support::{self, max, middle, min, Bbox};
 use super::super::unicode::{nfc, nfkc};
 use crate::py::{self, Result};
+use retainpdf_json::Value;
 use retainpdf_regex::regex;
 use std::cell::OnceCell;
 use std::ops::Range;
@@ -112,6 +113,24 @@ impl PageText {
             })
         });
         Ok(Self { size: pdf.page_size(page)?, spans: spans.collect() })
+    }
+
+    /// 有没有片段落在这个没验过的框里（空的当四个 0）：没有的话，框里写的不是数也不算错，和 Python 一样用到哪个才看哪个。
+    pub fn touches(&self, region: &Value) -> Result<bool> {
+        if !py::truthy(region) {
+            return Ok(!self.within(&[0.0; 4]).is_empty());
+        }
+        let [x0, y0, x1, y1] = support::unpack(region)?;
+        for [x, y] in self.spans.iter().map(Span::center) {
+            if support::comparable(&x0)? - 2.0 <= x
+                && x <= support::comparable(&x1)? + 2.0
+                && support::comparable(&y0)? - 2.0 <= y
+                && y <= support::comparable(&y1)? + 2.0
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// 中心落在框里（外放 2 点）的片段。

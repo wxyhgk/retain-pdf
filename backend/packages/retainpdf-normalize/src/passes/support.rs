@@ -183,30 +183,39 @@ pub fn middle(values: impl IntoIterator<Item = f64>) -> f64 {
     values.get(values.len() / 2).copied().unwrap_or(0.0)
 }
 
-/// `x[key]`，没有就报 `KeyError`。
+/// `x[key]`，没有就报 `KeyError`；不是 dict 的不能这么取。
 pub fn item<'a>(value: &'a Value, key: &str) -> Result<&'a Value> {
-    value.find(key)?.ok_or_else(|| Error { kind: "KeyError", message: format!("'{key}'") })
+    match value {
+        Value::Object(object) => object.get(key).ok_or_else(|| Error::key(format!("'{key}'"))),
+        other => Err(Error::type_error(format!("'{}' object is not subscriptable", py::type_name(other)))),
+    }
+}
+
+/// `a, b, c, d = value`：个数不对就报错，里面是什么不管。
+pub fn unpack(value: &Value) -> Result<[Value; 4]> {
+    py::items(value)?.into_owned().try_into().map_err(|items: Vec<Value>| match items.len() {
+        len @ ..4 => Error::value(format!("not enough values to unpack (expected 4, got {len})")),
+        _ => Error::value("too many values to unpack (expected 4)"),
+    })
+}
+
+/// 只拿来比大小的数：大得放不进小数的整数当无穷大，不是数就报错。
+pub fn comparable(value: &Value) -> Result<f64> {
+    match value {
+        Value::BigInt(digits) => Ok(digits.parse().unwrap_or(f64::INFINITY)),
+        value if py::is_number(value) => py::float(value),
+        other => Err(Error::type_error(format!("must be real number, not {}", py::type_name(other)))),
+    }
 }
 
 /// 当四个数拆开用的框（`x0, y0, x1, y1 = value`）：个数、类型不对就报错。
 pub fn four(value: &Value) -> Result<Bbox> {
-    let items = py::items(value)?;
-    match items.as_ref() {
-        [a, b, c, d] => {
-            let mut out = [0.0; 4];
-            for (slot, item) in out.iter_mut().zip([a, b, c, d]) {
-                if !py::is_number(item) {
-                    return Err(Error::type_error(format!("must be real number, not {}", py::type_name(item))));
-                }
-                *slot = py::float(item)?;
-            }
-            Ok(out)
-        }
-        items if items.len() < 4 => {
-            Err(Error::value(format!("not enough values to unpack (expected 4, got {})", items.len())))
-        }
-        _ => Err(Error::value("too many values to unpack (expected 4)")),
+    let mut out = [0.0; 4];
+    for (slot, item) in out.iter_mut().zip(&unpack(value)?) {
+        comparable(item)?;
+        *slot = py::float(item)?;
     }
+    Ok(out)
 }
 
 /// `x.get(key) or [0, 0, 0, 0]`

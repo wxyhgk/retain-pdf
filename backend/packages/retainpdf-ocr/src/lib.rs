@@ -25,6 +25,7 @@ pub use stage::run;
 
 use http::Http;
 use log::Log;
+use retainpdf_normalize::passes::ocr_model::{OcrModel, Unavailable};
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::events::Events;
 use spec::{Dirs, Spec};
@@ -52,6 +53,9 @@ pub(crate) fn env_float(name: &str, default: f64) -> f64 {
     retainpdf_py::float(&env(name).into()).unwrap_or(default)
 }
 
+/// 要用的时候才加载扫描件认编号的小模型；没有就给 `ocr_model::no_model`。
+pub type LoadModel = dyn Fn() -> std::result::Result<&'static dyn OcrModel, Unavailable> + Sync;
+
 /// 正在跑的任务，各家共用。
 pub struct Job<'a> {
     pub spec: Spec,
@@ -60,6 +64,7 @@ pub struct Job<'a> {
     pub log: Log,
     pub http: &'a dyn Http,
     pub clock: &'a dyn Clock,
+    pub load_model: &'a LoadModel,
     /// 服务商的 Key、Token。只进请求头或子进程的环境变量。
     pub credential: String,
 }

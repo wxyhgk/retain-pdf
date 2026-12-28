@@ -35,6 +35,11 @@ impl<'a> Operators<'a> {
         Self { data, lexer: Lexer::new(data, 0) }
     }
 
+    /// 读到第几个字节了。
+    pub fn position(&self) -> usize {
+        self.lexer.pos
+    }
+
     /// 内联图片 `BI … ID <数据> EI`：并成一个流，操作名是 `BI`。
     fn inline_image(&mut self) -> Object {
         let mut dict = Dict::new();

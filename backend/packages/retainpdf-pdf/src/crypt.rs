@@ -84,7 +84,7 @@ macro_rules! sha2 {
 sha2!(sha256_rounds, u32, 4, 64, |i: usize| (SHA512_ROUND[i] >> 32) as u32, [7 18 3], [17 19 10], [2 13 22], [6 11 25]);
 sha2!(sha512_rounds, u64, 8, 80, |i: usize| SHA512_ROUND[i], [1 8 7], [19 61 6], [28 34 39], [14 18 41]);
 
-pub(crate) fn sha256(data: &[u8]) -> Vec<u8> {
+pub fn sha256(data: &[u8]) -> Vec<u8> {
     sha256_rounds(data, SHA512_INIT.map(|word| (word >> 32) as u32))
 }
 

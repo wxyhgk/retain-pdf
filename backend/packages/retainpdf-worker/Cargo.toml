@@ -9,3 +9,5 @@ description = "阶段 worker：后端程序带着子命令再起一份自己，�
 retainpdf-http = { path = "../retainpdf-http" }
 retainpdf-normalize = { path = "../retainpdf-normalize" }
 retainpdf-ocr = { path = "../retainpdf-ocr" }
+retainpdf-ocr-model = { path = "../retainpdf-ocr-model" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }

@@ -854,7 +854,7 @@ mod tests {
         let (outgoing, mut from_bridge) = mpsc::channel(8);
         let process = AgentProcess {
             program: "/bin/sh".into(),
-            args: vec!["-c".into(), "echo '{\"jsonrpc\":\"2.0\",\"method\":\"hello\"}'; echo 'No module named retainpdf_ask_agent' >&2; exit 3".into()],
+            args: vec!["-c".into(), "echo '{\"jsonrpc\":\"2.0\",\"method\":\"hello\"}'; echo 'ask-agent cannot start' >&2; exit 3".into()],
             env: vec![],
             env_remove: vec![],
             cwd: None,
@@ -864,7 +864,7 @@ mod tests {
         assert_eq!(from_bridge.recv().await.unwrap(), BridgeOut::Text(r#"{"jsonrpc":"2.0","method":"hello"}"#.into()));
         let BridgeOut::Close { code, reason } = from_bridge.recv().await.unwrap() else { panic!("expected close") };
         assert_eq!(code, CLOSE_AGENT_ENDED);
-        assert!(reason.contains("退出码 3") && reason.contains("No module named"), "{reason}");
+        assert!(reason.contains("退出码 3") && reason.contains("ask-agent cannot start"), "{reason}");
         tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
     }
 

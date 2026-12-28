@@ -12,7 +12,7 @@ use crate::Result;
 /// 一个对象流装几个对象：多了压得好，但读一个对象要解开整块。
 const OBJECTS_PER_STREAM: usize = 200;
 
-fn write_name(out: &mut Vec<u8>, name: &[u8]) {
+pub(crate) fn write_name(out: &mut Vec<u8>, name: &[u8]) {
     out.push(b'/');
     for &byte in name {
         if is_regular(byte) && byte != b'#' && (33..=126).contains(&byte) {

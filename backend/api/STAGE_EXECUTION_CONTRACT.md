@@ -47,7 +47,8 @@
 - `translate.stage.v1`
 - `render.stage.v1`
 
-正式安装入口为 `retainpdf-pipeline normalize-ocr|translate-only|render-only`。
+归一化由后端程序自己跑：`rust_api normalize-ocr --spec …`（Rust，`retainpdf-worker`）；翻译、渲染的正式安装入口为
+`retainpdf-pipeline translate-only|render-only`。
 脚本入口仅作为未安装包环境的兼容回退；`process_contract` 同时识别两种命令形态，
 因此成功产物校验不会因为启动方式变化而被绕过。
 

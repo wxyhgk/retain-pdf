@@ -158,7 +158,8 @@ pub fn attach_found_number(formula: &mut Value, number: Number, source: &str) ->
 
 /// 统计里这个来源加上 `count`。
 pub fn count_numbered(document: &mut Value, source: &str, count: usize) -> Result<()> {
-    if count > 0 && document.child("derived")?.field("formula_numbers")?.as_object().is_some() {
+    let known = document.child("derived")?.field("formula_numbers")?.as_object().is_some();
+    if count > 0 && known {
         if let Some(summary) = document.get_mut("derived").and_then(|derived| derived.get_mut("formula_numbers")) {
             support::count(summary, "numbered", source, count as i64)?;
         }

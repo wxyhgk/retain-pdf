@@ -1,6 +1,6 @@
 //! 认上下文：给目录 agent 出规则草稿（每段字的位置、角色、归哪一条），再把它改过的草稿写回文档。
 use super::super::pdf::Pdf;
-use super::super::support::{self, four_or_zero, item, middle, rounded, union, width, Bbox};
+use super::super::support::{self, item, middle, rounded, union, width, Bbox};
 use super::super::toc_scan_lines::ScanLine;
 use super::blocks::{drop_crowded_page_labels, entry_block, page_blocks, page_label_block, renumber_page_blocks};
 use super::entries::{assign_levels, column_cut, parse_block, rounded_box, Role, TocEntry};
@@ -240,16 +240,19 @@ pub fn context_drafts(document: &Value, pdf: &dyn Pdf, scan: Option<&ScanLines<'
                     None => groups.push((parent, vec![block])),
                 }
             } else if is_toc_block(block)? {
-                targets.push((block.text("block_id")?.into_owned(), four_or_zero(block, "bbox")?, false));
+                let bbox = block.field("bbox")?;
+                let bbox = if py::truthy(bbox) { support::floats(bbox)? } else { vec![0.0; 4] };
+                targets.push((block.text("block_id")?.into_owned(), bbox, false));
             }
         }
         let mut split_targets = Vec::new();
         for (parent, members) in groups {
-            split_targets.extend(group_region(members.into_iter())?.map(|region| (parent, region, true)));
+            split_targets.extend(group_region(members.into_iter())?.map(|region| (parent, region.to_vec(), true)));
         }
         split_targets.extend(targets);
         let text = LazyText::new(pdf, page_index);
         for (parent, region, split) in split_targets {
+            let region = four_numbers(region)?;
             let kind = text_layer_kind(pdf, page_index, &region)?;
             let (draft, reason) = match (kind, scan) {
                 ("visible", _) => (page_draft(text.get()?, &region, None)?, "no_text".to_owned()),
@@ -307,7 +310,10 @@ fn fragment_span(fragment: &Value) -> Result<Span> {
 
 /// `x0, y0, x1, y1 = (float(v) for v in value)`
 fn corners(value: &Value) -> Result<Bbox> {
-    let values = support::floats(value)?;
+    four_numbers(support::floats(value)?)
+}
+
+fn four_numbers(values: Vec<f64>) -> Result<Bbox> {
     let count = values.len();
     <Bbox>::try_from(values).map_err(|_| {
         py::Error::value(if count < 4 {
@@ -318,11 +324,28 @@ fn corners(value: &Value) -> Result<Bbox> {
     })
 }
 
-fn line_number(fragment: &Value) -> Result<i64> {
-    match py::int_or(fragment.field("line")?, 0)? {
-        Value::Int(line) => Ok(line),
-        _ => Err(py::Error::overflow("int too large")),
+/// `float(value["bbox"][at])`
+fn edge(value: &Value, at: usize) -> Result<f64> {
+    let bbox = item(value, "bbox")?;
+    if bbox.as_object().is_some() {
+        return Err(py::Error::key(at.to_string()));
     }
+    let bbox = py::items(bbox)?;
+    let out_of_range = || py::Error { kind: "IndexError", message: "list index out of range".into() };
+    py::float(bbox.get(at).ok_or_else(out_of_range)?)
+}
+
+/// `int(value.get(key) or fallback)`；大得离谱的数停在 i64 的边上。
+fn whole(value: &Value, key: &str, fallback: i64) -> Result<i64> {
+    Ok(match py::int_or(value.field(key)?, fallback)? {
+        Value::Int(number) => number,
+        Value::BigInt(digits) if digits.starts_with('-') => i64::MIN,
+        _ => i64::MAX,
+    })
+}
+
+fn line_number(fragment: &Value) -> Result<i64> {
+    whole(fragment, "line", 0)
 }
 
 /// 改过的一条变回条目：标题的字按行分，章号、标签、页码各取第一段。没有标题的不要。
@@ -359,13 +382,10 @@ fn entry_from_draft(entry: &Value, parts: &[&Value]) -> Result<Option<TocEntry>>
         Some(part) => clean(&part.text("text")?),
         None => Ok(String::new()),
     };
-    let floats = |part: Option<&Value>| part.map(|part| item(part, "bbox").and_then(corners)).transpose();
+    let floats = |part: Option<&Value>| part.map(|part| support::floats(item(part, "bbox")?)).transpose();
     let title_only = clean(&title_lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join(" "))?;
-    let (label_text, number_box) = (text(label)?, floats(number)?);
-    let level = match py::int_or(entry.field("level")?, 1)? {
-        Value::Int(level) => level,
-        _ => return Err(py::Error::overflow("int too large")),
-    };
+    let label_text = text(label)?;
+    let level = whole(entry, "level", 1)?;
     Ok(Some(TocEntry {
         title: clean(&format!("{label_text} {title_only}"))?,
         number: text(number)?,
@@ -374,13 +394,13 @@ fn entry_from_draft(entry: &Value, parts: &[&Value]) -> Result<Option<TocEntry>>
         bbox: boxes(&spans).unwrap_or_default(),
         font_size: middle(spans.iter().map(|span| span.size)),
         line_count: lines.len(),
-        number_x0: number_box.map(|bbox| bbox[0]),
+        number_x0: number.map(|part| edge(part, 0)).transpose()?,
         line_boxes: line_boxes.into_values().collect(),
         page_box: floats(page)?,
         page_font_size: page.map(|page| py::float_or_zero(page.field("size")?)).transpose()?,
-        number_box: number_box.map(|bbox| rounded(&bbox, 2)),
+        number_box: floats(number)?.map(|bbox| bbox.iter().map(|value| py::round(*value, 2)).collect()),
         label: label_text,
-        label_box: floats(label)?.map(|bbox| rounded(&bbox, 2)),
+        label_box: label.map(|label| item(label, "bbox").and_then(corners)).transpose()?.map(|bbox| rounded(&bbox, 2)),
         title_only,
         title_lines,
         fragments: Vec::new(),
@@ -430,7 +450,6 @@ impl Context<'_> {
 pub fn apply_toc_context(document: &mut Value, records: &[Value]) -> Result<usize> {
     let mut changed = 0;
     let mut touched = std::collections::BTreeSet::new();
-    let pages = support::children_mut(document, "pages")?.len();
     for record in records {
         let effect = record.text("effect")?;
         let draft = record.child("draft")?;
@@ -438,10 +457,14 @@ pub fn apply_toc_context(document: &mut Value, records: &[Value]) -> Result<usiz
             continue;
         }
         let page_index = match py::int(draft.find("page_index")?.unwrap_or(&Value::Int(-1)))? {
-            Value::Int(index) => usize::try_from(index).ok().filter(|index| *index < pages),
+            Value::Int(index) => usize::try_from(index).ok(),
+            Value::BigInt(digits) if !digits.starts_with('-') => Some(usize::MAX),
             _ => None,
         };
         let Some(page_index) = page_index else { continue };
+        if page_index >= support::children_mut(document, "pages")?.len() {
+            continue;
+        }
         if apply_record(document, page_index, record, draft, effect == "keep_page")? {
             changed += 1;
             if effect == "rebuild" {
@@ -522,10 +545,10 @@ fn apply_record(document: &mut Value, page_index: usize, record: &Value, draft: 
     if built.is_empty() {
         return Ok(false);
     }
-    let page_x0 = support::lowest(built.iter().filter_map(|(.., entry)| entry.page_box).map(|bbox| bbox[0]));
+    let page_x0 = support::lowest(built.iter().filter_map(|(.., entry)| entry.page_box.as_ref()?.first().copied()));
     let right_edge = match page_x0 {
         Some(x0) => x0 - TITLE_RIGHT_GAP,
-        None => four_or_zero(&parent, "bbox")?[2],
+        None => edge(&parent, 2)?,
     };
     let mut rebuilt = Vec::new();
     for (entry, parts, toc_entry) in &built {

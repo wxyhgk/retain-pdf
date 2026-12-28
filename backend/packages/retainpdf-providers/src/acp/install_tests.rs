@@ -27,7 +27,7 @@ fn config(root: &Path) -> AcpConfig {
         multi_user: false,
         listens_on_loopback: true,
         data_root: root.to_path_buf(),
-        python_bin: "/usr/bin/python3".into(),
+        worker_command: "/opt/rust_api".into(),
         agent_keys: HashSet::new(),
         api_keys: HashSet::from(["main-key".to_string()]),
         backend_url: "http://127.0.0.1:41000".into(),

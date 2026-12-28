@@ -7,7 +7,7 @@
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
 //! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；
 //! - `raster`、`canvas`、`color`、`function`、`shading`、`picture`、`paint`：把页面画成像素；
-//! - `merge`、`place`、`select`：成品功能（整本合并、双栏对照、水印、取几页另成一份）。
+//! - `merge`、`place`、`select`：成品功能（整本合并、双栏对照、水印、取几页另成一份）；`strip`：删掉页面某些区域里的字。
 //!
 //! 输入是用户给的任意文件：解析不许 panic，嵌套、解压大小都有上限。
 #![forbid(unsafe_code)]
@@ -34,15 +34,18 @@ mod place;
 mod raster;
 mod select;
 mod shading;
+mod strip;
 mod text;
 mod write;
 
+pub use crypt::sha256;
 pub use document::Document;
 pub use merge::{merge_pages, PageSource};
 pub use object::{Bytes, Dict, Object, Ref, Stream};
 pub use fonts::PdfFont;
 pub use paint::{Picturing, Substitute};
 pub use place::{side_by_side, watermark};
+pub use strip::{StripAreas, Stripped};
 pub use text::{Block, Char, Line, Run, Span, TextPage, Word};
 
 /// 出错原因，给人看的一句话。

@@ -2,7 +2,6 @@
 use crate::{Job, Result};
 use retainpdf_json::Value;
 use retainpdf_normalize::passes::geometry::align_document_to_pdf;
-use retainpdf_normalize::passes::ocr_model::no_model;
 use retainpdf_normalize::schema::reporting::{build_normalization_summary, refresh_report_for_final_document};
 use retainpdf_normalize::schema::validator::build_validation_report;
 use retainpdf_normalize::schema::{adapt_path, adapt_payload, build, AdaptOptions};
@@ -13,7 +12,7 @@ use retainpdf_stage_base::io::{save_json, save_json_atomic, Layout};
 use std::path::Path;
 
 fn align(job: &Job, document: &mut Value, pdf: &SourcePdf) -> Result<()> {
-    Ok(align_document_to_pdf(document, pdf, &no_model, &|line| job.log.say(line))?)
+    Ok(align_document_to_pdf(document, pdf, job.load_model, &|line| job.log.say(line))?)
 }
 
 /// 出错记在「归一化」头上，不算服务商的。
