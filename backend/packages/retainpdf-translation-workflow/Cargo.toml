@@ -1,0 +1,15 @@
+[package]
+name = "retainpdf-translation-workflow"
+version = "0.1.0"
+edition = "2021"
+description = "翻译的流程层：断点、改译文、限流配额、一页一页的准备"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-blocks = { path = "../retainpdf-blocks" }
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-translation-core = { path = "../retainpdf-translation-core" }
+retainpdf-translation-services = { path = "../retainpdf-translation-services" }

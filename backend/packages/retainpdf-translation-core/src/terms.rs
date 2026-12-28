@@ -104,6 +104,17 @@ impl GlossaryEntry {
         Some(Self::new(&text("source"), &text("target"), level, mode)?.with_context(&context).with_note(&text("note")))
     }
 
+    pub fn to_json(&self) -> Object {
+        let mut out = Object::new();
+        out.insert("source", self.source.as_str());
+        out.insert("target", self.target.as_str());
+        out.insert("level", self.level.as_str());
+        out.insert("match_mode", self.match_mode.as_str());
+        out.insert("context", Some(self.context.as_str()).filter(|context| !context.is_empty()));
+        out.insert("note", self.note.as_str());
+        out
+    }
+
     /// 译文里应该出现的写法。
     pub fn expected(&self) -> &str {
         if self.level == Level::Preserve { &self.source } else { &self.target }

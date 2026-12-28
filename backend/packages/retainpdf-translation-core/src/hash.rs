@@ -1,4 +1,5 @@
 //! 指纹用的两种哈希：SHA-256，和占位符校验码用的 BLAKE2s。
+use retainpdf_json::{to_string, Style, Value};
 
 const START: [u32; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
@@ -46,6 +47,12 @@ pub fn sha256(data: impl AsRef<[u8]>) -> String {
         }
     }
     state.iter().map(|word| format!("{word:08x}")).collect()
+}
+
+/// 键排好序的紧凑 JSON 的 SHA-256。
+pub fn sha256_json(value: &Value) -> String {
+    let style = Style { sort_keys: true, separators: Style::COMPACT, ..Style::utf8(None) };
+    sha256(to_string(value, &style))
 }
 
 /// `hashlib.blake2s(data, digest_size=2).hexdigest()`
