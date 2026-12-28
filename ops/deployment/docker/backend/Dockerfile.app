@@ -289,7 +289,8 @@ ENV LANG=C.UTF-8 \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# TMPDIR 指的目录要先有，ca-certificates 的安装脚本要往里写临时文件
+RUN mkdir -p "$TMPDIR" && apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     fontconfig \
