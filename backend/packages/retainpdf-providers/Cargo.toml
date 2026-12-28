@@ -40,6 +40,7 @@ retainpdf-relay = { path = "../../relay" }
 # examples/model_client.rs：翻译的模型请求层和 Python 版对照
 retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-model-client = { path = "../retainpdf-model-client" }
+retainpdf-model-wire = { path = "../retainpdf-model-wire" }
 retainpdf-net = { path = "../retainpdf-net" }
 retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-stage-base = { path = "../retainpdf-stage-base" }

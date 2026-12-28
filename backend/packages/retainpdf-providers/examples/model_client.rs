@@ -85,7 +85,7 @@ fn describe(error: &Error) -> Value {
     }
 }
 
-fn outcome<T: Into<Value>>(result: Result<T>) -> Value {
+pub fn outcome<T: Into<Value>>(result: Result<T>) -> Value {
     match result {
         Ok(value) => object! { "ok" => value },
         Err(error) => describe(&error),
@@ -105,13 +105,12 @@ fn connection(value: &Value) -> Connection<'_> {
     Connection { base_url: get("base_url"), model: get("model"), protocol: get("protocol"), thinking: get("thinking") }
 }
 
-fn run_client(it: &Value, port: &str) -> Result<Value> {
+pub fn run_client(it: &Value, http: Arc<dyn Http>) -> Result<Value> {
     let dir = PathBuf::from(text(it, "dir"));
     let var = |name: &str| it["env"][name].as_str().map(str::to_owned);
     let clock = Arc::new(FakeClock::default());
-    let http = Detour { http: ModelHttp::default(), to: format!("http://127.0.0.1:{port}/r-{}", text(it, "id")) };
     let events = Events::from(EventWriter::new("job", &dir, "", |_: &Value| Ok(()))?);
-    let client = Client::new(Arc::new(http), Settings::from_vars(var))
+    let client = Client::new(http, Settings::from_vars(var))
         .with_clock(clock.clone())
         .with_events(events)
         .with_ledger(Ledger::new(&dir.join("ledger.jsonl"), "job"));
@@ -208,7 +207,7 @@ fn run_call(client: &Arc<Client>, call: &Value, diagnostics: Option<&Arc<RunDiag
     })
 }
 
-fn run_control(it: &Value) -> Result<Value> {
+pub fn run_control(it: &Value) -> Result<Value> {
     let context = ControlContext {
         domain_guidance: text(it, "domain"),
         rule_guidance: text(it, "rule"),
@@ -259,6 +258,23 @@ pub fn run_text(it: &Value) -> Value {
     .into()
 }
 
+/// 一个模型的思考档位表。
+pub fn run_menu(it: &Value) -> Value {
+    let protocol = retainpdf_model_wire::Protocol::parse(&text(it, "protocol"));
+    let Some(menu) = retainpdf_model_wire::thinking_menu(protocol, &text(it, "model"), &text(it, "base_url")) else { return Value::Null };
+    let levels = menu.levels.iter().map(|level| object! { "value" => &*level.value, "fields" => fields(&level.candidates) });
+    object! {
+        "levels" => levels.collect::<Vec<_>>(),
+        "by_setting" => menu.by_setting.iter().map(|value| Value::from(&**value)).collect::<Vec<_>>(),
+        "guessed" => menu.guessed,
+        "source" => &*menu.source,
+    }
+}
+
+fn fields(candidates: &[Object]) -> Vec<Value> {
+    candidates.iter().cloned().map(Value::from).collect()
+}
+
 fn main() {
     let port = std::env::args().nth(1).expect("要假服务的端口");
     for line in std::io::stdin().lines() {
@@ -267,7 +283,11 @@ fn main() {
         let result = match it["op"].as_str() {
             Some("text") => run_text(&it),
             Some("control") => outcome(run_control(&it)),
-            _ => outcome(run_client(&it, &port)),
+            Some("menu") => run_menu(&it),
+            _ => {
+                let to = format!("http://127.0.0.1:{port}/r-{}", text(&it, "id"));
+                outcome(run_client(&it, Arc::new(Detour { http: ModelHttp::default(), to })))
+            }
         };
         println!("\u{1}{}", to_string(&result, &Style::default()));
     }

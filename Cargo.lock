@@ -2041,6 +2041,7 @@ dependencies = [
  "retainpdf-http",
  "retainpdf-json",
  "retainpdf-model-client",
+ "retainpdf-model-wire",
  "retainpdf-net",
  "retainpdf-proc",
  "retainpdf-py",
