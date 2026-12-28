@@ -1,4 +1,4 @@
-//! 能接的 agent 登记表：自带的（Python `retainpdf_ask_agent`）和本机装的（ACP 官方登记表里的那些）。
+//! 能接的 agent 登记表：自带的（`retainpdf-ask-agent`）和本机装的（ACP 官方登记表里的那些）。
 //!
 //! 本机 agent 2026-11-26 起从 ACP 官方登记表（cdn.agentclientprotocol.com/registry/v1）来：仓库里一份快照
 //! `registry-snapshot.json`（`ops/development/update_acp_registry.py` 刷新，运行时不联网取），配一份人工名单
@@ -17,8 +17,8 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 pub const BUILTIN_AGENT_ID: &str = "retainpdf";
-/// 自带 agent 的 Python 模块（`python_bin -m retainpdf_ask_agent`，和翻译 worker 同一个环境）。
-pub const BUILTIN_AGENT_MODULE: &str = "retainpdf_ask_agent";
+/// 自带 agent 是后端程序的子命令：`<后端程序> ask-agent`。
+pub const BUILTIN_AGENT_COMMAND: &str = "ask-agent";
 
 const REGISTRY_SNAPSHOT: &str = include_str!("registry-snapshot.json");
 const AGENT_OVERRIDES: &str = include_str!("agents.json");
