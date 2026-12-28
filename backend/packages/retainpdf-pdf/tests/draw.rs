@@ -168,3 +168,29 @@ fn damaged_pages_never_panic() {
         assert!(started.elapsed().as_secs() < 20, "太慢：{}", String::from_utf8_lossy(&bytes));
     }
 }
+
+#[test]
+fn shapes_list_what_is_drawn_and_where() {
+    use retainpdf_pdf::ShapeKind::{Fill, Image, Stroke};
+    let image = "/XObject<</I 10 0 R>>";
+    let object = "10 0 obj<</Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Length 1>>stream\nx\nendstream endobj";
+    let content = "2 w 10 10 30 20 re S 100 100 m 150 140 l S 5 5 m 10 10 20 20 re f q 50 0 0 40 100 200 cm /I Do Q 0 0 9 9 re n";
+    let document = Document::parse(format!(
+        "%PDF-1.7\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n\
+         3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Resources<<{image}>>>>endobj\n\
+         4 0 obj<</Length {}>>stream\n{content}\nendstream endobj\n{object}\ntrailer<</Root 1 0 R>>",
+        content.len()
+    ).into_bytes()).unwrap();
+    let shapes = document.shapes(document.page_ids().unwrap()[0]).unwrap();
+    let shapes: Vec<_> = shapes.iter().map(|shape| (shape.kind, shape.bbox)).collect();
+    // 斜线按尖角上限（10 倍线宽）外扩，横平竖直的只外扩一半线宽；没画线的起点不算
+    assert_eq!(
+        shapes,
+        [
+            (Stroke, [9.0, 269.0, 41.0, 291.0]),
+            (Stroke, [80.0, 140.0, 170.0, 220.0]),
+            (Fill, [10.0, 270.0, 30.0, 290.0]),
+            (Image, [100.0, 60.0, 150.0, 100.0]),
+        ]
+    );
+}

@@ -15,8 +15,9 @@ use crate::function::Function;
 use crate::object::{Dict, Object, Ref, Stream};
 use crate::paint::{Look, Paint, Painter, Pattern};
 use crate::picture::Picture;
-use crate::raster::{fill, flatten, stroke, Area, Line, Mask};
+use crate::raster::{fill, flatten, stroke, Area, Line, Mask, Pen};
 use crate::shading::Shading;
+use crate::shapes::{transformed, Shape, ShapeKind};
 use crate::Result;
 
 const MAX_FORM_DEPTH: usize = 24;
@@ -52,6 +53,15 @@ pub(crate) trait Device<'p> {
     fn painter(&mut self) -> Option<&mut Painter<'p>> {
         None
     }
+
+    /// 不画像素，但要知道画了哪些路径、图。
+    fn wants_shapes(&self) -> bool {
+        false
+    }
+
+    fn path(&mut self, _path: &[Segment], _matrix: &Matrix, _filled: bool, _stroked: Option<&Pen>) {}
+
+    fn shape(&mut self, _shape: Shape) {}
 }
 
 #[derive(Clone)]
@@ -107,6 +117,8 @@ struct Interpreter<'a, 'p> {
     device: &'a mut dyn Device<'p>,
     /// 画像素。
     draws: bool,
+    /// 只记画了什么、在哪。
+    shapes: bool,
     /// 颜色空间按对象的地址记着，同一个不重复读。
     spaces: HashMap<usize, Option<Arc<Space>>>,
     /// 正在画的 Type 3 字、图案、软遮罩套了几层。
@@ -145,9 +157,10 @@ pub(crate) fn run_page(document: &Document, page: Ref, view: &Matrix, device: &m
     let resources = document.inherited(page, "Resources").as_dict().unwrap_or(&empty);
     let content = document.page_content(page);
     let draws = device.painter().is_some();
+    let shapes = device.wants_shapes();
     let ctm = multiply(&page_matrix(document, page).0, view);
     let mut interpreter =
-        Interpreter { document, device, draws, spaces: HashMap::new(), nested: 0, fonts: HashMap::new(), hidden_layers: hidden_layers(document), operations: 0, text_objects: 0, actual_text: None, text_clip: None };
+        Interpreter { document, device, draws, shapes, spaces: HashMap::new(), nested: 0, fonts: HashMap::new(), hidden_layers: hidden_layers(document), operations: 0, text_objects: 0, actual_text: None, text_clip: None };
     let state = State::new(ctm, Look::default());
     interpreter.run(&content, resources, state.clone(), 0);
     for annotation in document.get(page).as_dict().map(|page| document.lookup(page, "Annots")).and_then(Object::as_array).unwrap_or_default() {
@@ -431,6 +444,12 @@ impl Interpreter<'_, '_> {
         let document = self.document;
         let shadings = document.lookup(resources, "Shading").as_dict();
         let Some(shading) = shadings.and_then(|all| Shading::load(document, all.get(name)?, resources)) else { return };
+        if self.shapes {
+            if let Some(bbox) = shading.bbox {
+                self.device.shape(Shape { kind: ShapeKind::Shading, bbox: transformed(&bbox, &state.ctm) });
+            }
+            return;
+        }
         let Some(painter) = self.device.painter() else { return };
         let mask = match shading.bbox {
             Some(bbox) => painter.fill_mask(&rectangle_path(bbox), &state.ctm, false, &state.look),
@@ -443,6 +462,11 @@ impl Interpreter<'_, '_> {
     fn picture(&mut self, stream: &Stream, resources: &Dict, state: &State) {
         if self.hidden(stream.dict.get("OC")) {
             return;
+        }
+        if self.shapes {
+            let mask = matches!(self.document.lookup(&stream.dict, "ImageMask"), Object::Bool(true)) || matches!(stream.dict.get("IM"), Some(Object::Bool(true)));
+            let kind = if mask { ShapeKind::ImageMask } else { ShapeKind::Image };
+            return self.device.shape(Shape { kind, bbox: transformed(&[0.0, 0.0, 1.0, 1.0], &state.ctm) });
         }
         let Some(painter) = self.device.painter() else { return };
         let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].map(|(x, y)| apply(&state.ctm, x, y));
@@ -602,9 +626,9 @@ impl Interpreter<'_, '_> {
                         state = previous;
                     }
                 }
-                _ if self.draws && self.path_operator(&operation, &mut path, &mut at, &mut start) => {}
+                _ if (self.draws || self.shapes) && self.path_operator(&operation, &mut path, &mut at, &mut start) => {}
                 b"W" | b"W*" => clip = Some(operation.name == b"W*"),
-                b"f" | b"F" | b"f*" | b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*" | b"n" if self.draws => {
+                b"f" | b"F" | b"f*" | b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*" | b"n" if self.draws || self.shapes => {
                     if matches!(operation.name, b"s" | b"b" | b"b*") {
                         path.push(Segment::Close);
                     }
@@ -614,6 +638,9 @@ impl Interpreter<'_, '_> {
                         _ => None,
                     };
                     let stroked = matches!(operation.name, b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*");
+                    if !hidden && self.shapes && (filled.is_some() || stroked) {
+                        self.device.path(&path, &state.ctm, filled.is_some(), stroked.then_some(&state.look.pen));
+                    }
                     if !hidden && !path.is_empty() {
                         self.paint_path(&path, filled, stroked, &state);
                     }
@@ -649,12 +676,12 @@ impl Interpreter<'_, '_> {
                     state.look.pen.dash = lengths.iter().map(|length| length.as_f64().unwrap_or(0.0)).collect();
                     state.look.pen.phase = operation.number(1);
                 }
-                b"sh" if self.draws && !hidden => {
+                b"sh" if (self.draws || self.shapes) && !hidden => {
                     if let Some(name) = operation.name_at(0) {
                         self.shading(name, resources, &state);
                     }
                 }
-                b"BI" if self.draws && !hidden => {
+                b"BI" if (self.draws || self.shapes) && !hidden => {
                     if let Some(Object::Stream(stream)) = operation.operands.last() {
                         self.picture(stream, resources, &state);
                     }
@@ -755,7 +782,7 @@ impl Interpreter<'_, '_> {
                     if let Some(Object::Stream(stream)) = object {
                         if self.document.lookup(&stream.dict, "Subtype").as_name() == Some(b"Form") {
                             self.form(stream, resources, &state, depth);
-                        } else if self.draws {
+                        } else if self.draws || self.shapes {
                             self.picture(stream, resources, &state);
                         }
                     }
@@ -871,7 +898,7 @@ impl Interpreter<'_, '_> {
             if let Some(Some(c)) = given {
                 code.text = c.to_string();
             }
-            if !hidden && given != Some(None) {
+            if !hidden && (given != Some(None) || self.shapes) {
                 self.draw(&font, &code, state, text);
             }
             let mut step = code.advance * state.size + state.char_space;

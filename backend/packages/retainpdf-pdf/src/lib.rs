@@ -5,7 +5,7 @@
 //! - `filters`、`crypt`：流过滤器、解密（压缩在 `retainpdf-flate`）；
 //! - `document`：打开（交叉引用、对象流、损坏修复）、页面树；`write`：写出；
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
-//! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；
+//! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；`shapes`：画了什么、在哪；
 //! - `raster`、`canvas`、`color`、`function`、`shading`、`picture`、`paint`：把页面画成像素；
 //! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）；`strip`：删掉页面某些区域里的字。
 //!
@@ -33,6 +33,7 @@ mod picture;
 mod place;
 mod raster;
 mod shading;
+mod shapes;
 mod strip;
 mod text;
 mod write;
@@ -43,6 +44,7 @@ pub use object::{Bytes, Dict, Object, Ref, Stream};
 pub use fonts::PdfFont;
 pub use paint::{Picturing, Substitute};
 pub use place::{side_by_side, watermark};
+pub use shapes::{Shape, ShapeKind};
 pub use strip::{StripAreas, Stripped};
 pub use text::{Block, Char, Line, Run, Span, TextPage, Word};
 

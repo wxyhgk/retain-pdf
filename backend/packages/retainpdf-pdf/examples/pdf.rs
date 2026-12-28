@@ -46,6 +46,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}\t{}\t{:?}\t{}", run.mode, run.opacity, run.bbox, run.text.escape_debug());
             }
         }
+        // shapes 文件 页号,页号…
+        "shapes" => {
+            let document = Document::open(path(1))?;
+            let pages = document.page_ids()?;
+            for index in args[2].split(',').map(|index| index.parse::<usize>().unwrap()) {
+                for shape in document.shapes(pages[index])? {
+                    println!("{index}\t{:?}\t{:?}", shape.kind, shape.bbox);
+                }
+            }
+        }
         // draw 文件 页号 每点几个像素 输出.png
         "draw" => {
             let document = Document::open(path(1))?;
