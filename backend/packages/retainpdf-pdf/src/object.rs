@@ -110,6 +110,13 @@ impl Object {
         }
     }
 
+    pub fn as_stream(&self) -> Option<&Stream> {
+        match self {
+            Object::Stream(stream) => Some(stream),
+            _ => None,
+        }
+    }
+
     pub fn as_dict_mut(&mut self) -> Option<&mut Dict> {
         match self {
             Self::Dict(v) => Some(v),

@@ -5,27 +5,34 @@
 //! - `filters`、`crypt`：流过滤器、解密（压缩在 `retainpdf-flate`）；
 //! - `document`：打开（交叉引用、对象流、损坏修复）、页面树；`write`：写出；
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
+//! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；
 //! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）。
 //!
 //! 输入是用户给的任意文件：解析不许 panic，嵌套、解压大小都有上限。
 #![forbid(unsafe_code)]
 
+mod cmap;
+mod content;
 mod crypt;
 mod crypt_tables;
 mod dedupe;
 mod document;
 mod filters;
+mod fonts;
 mod graft;
+mod interpret;
 mod lexer;
 mod merge;
 mod object;
 mod place;
+mod text;
 mod write;
 
 pub use document::Document;
 pub use merge::{merge_pages, PageSource};
 pub use object::{Bytes, Dict, Object, Ref, Stream};
 pub use place::{side_by_side, watermark};
+pub use text::{Block, Char, Line, Span, TextPage, Word};
 
 /// 出错原因，给人看的一句话。
 #[derive(Debug, Clone, PartialEq, Eq)]

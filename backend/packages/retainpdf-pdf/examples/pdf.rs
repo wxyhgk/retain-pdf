@@ -8,6 +8,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match args[0].as_str() {
         "copy" => Document::open(path(1))?.save(path(2))?,
         "side" => side_by_side(path(1), path(2), path(3))?,
+        // text 文件 页号,页号…：每个字一行
+        "text" => {
+            let document = Document::open(path(1))?;
+            let pages = document.page_ids()?;
+            for index in args[2].split(',').map(|index| index.parse::<usize>().unwrap()) {
+                for (b, block) in document.text_page(pages[index])?.blocks.iter().enumerate() {
+                    for (l, line) in block.lines.iter().enumerate() {
+                        for span in &line.spans {
+                            for ch in &span.chars {
+                                let [x0, y0, x1, y1] = ch.bbox;
+                                let (x, y) = ch.origin;
+                                println!("{index}\t{b}\t{l}\t{}\t{}\t{}\t{x}\t{y}\t{x0}\t{y0}\t{x1}\t{y1}\t{}", span.font.name, span.size, ch.c as u32, u8::from(ch.invisible));
+                            }
+                        }
+                    }
+                }
+            }
+        }
         "mark" => println!("{}", watermark(path(1), &std::fs::read(path(2))?, path(3))?),
         _ => {
             let plan: Vec<_> = std::fs::read_to_string(path(2))?

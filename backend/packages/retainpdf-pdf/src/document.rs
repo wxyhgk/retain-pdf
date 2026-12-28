@@ -200,6 +200,33 @@ impl Document {
             .unwrap_or(media)
     }
 
+    /// 恰好 `N` 个数的数组（多出来的不管）。
+    pub(crate) fn numbers<const N: usize>(&self, object: &Object) -> Option<[f64; N]> {
+        let items = object.as_array()?.get(..N)?;
+        let mut out = [0.0; N];
+        for (slot, item) in out.iter_mut().zip(items) {
+            *slot = self.resolve(item).as_f64()?;
+        }
+        Some(out)
+    }
+
+    /// 一页的内容流，几段的话用换行接起来；坏掉的段跳过。
+    pub(crate) fn page_content(&self, page: Ref) -> Vec<u8> {
+        let contents = self.get(page).as_dict().map_or(&Object::Null, |page| self.lookup(page, "Contents"));
+        let parts = match contents {
+            Object::Array(items) => items.iter().map(|item| self.resolve(item)).collect(),
+            other => vec![other],
+        };
+        let mut out = Vec::new();
+        for part in parts.into_iter().filter_map(Object::as_stream) {
+            if let Ok(decoded) = self.decode(part) {
+                out.extend_from_slice(&decoded.data);
+                out.push(b'\n');
+            }
+        }
+        out
+    }
+
     /// 顺时针转多少度：0、90、180、270。
     pub fn rotation(&self, page: Ref) -> i64 {
         self.inherited(page, "Rotate").as_int().unwrap_or(0).rem_euclid(360) / 90 * 90
