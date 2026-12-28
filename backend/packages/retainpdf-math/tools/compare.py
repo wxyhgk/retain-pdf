@@ -1,6 +1,6 @@
 """逐个函数和 Python 版 retainpdf_math 对照，输出一个字节都不许差。
 
-用法：PYTHONPATH=<仓库>/backend/math python tools/compare.py <compare 可执行文件> <JSON 文件或目录>… [--mutations N] [--render]
+用法：PYTHONPATH=<仓库>/backend/math python tools/compare.py <compare_math 可执行文件> <JSON 文件或目录>… [--mutations N] [--render]
 从 JSON 里挑出带 `$` 或反斜杠的文字当输入，再随机改坏一些。只读这些文件；不一致的只打印函数名和前几条。
 """
 import argparse
