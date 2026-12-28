@@ -36,6 +36,7 @@ COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
 COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
 COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
 COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-render ./backend/packages/retainpdf-render
 COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
@@ -93,6 +94,7 @@ COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
 COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
 COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
 COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-render ./backend/packages/retainpdf-render
 COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math

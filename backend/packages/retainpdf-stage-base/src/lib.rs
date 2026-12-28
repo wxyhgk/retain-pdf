@@ -22,6 +22,7 @@ pub mod io;
 pub mod ocr_stream;
 pub mod paths;
 pub mod secrets;
+pub mod spec;
 pub mod time;
 pub mod toc_upgrade;
 pub mod upstream;

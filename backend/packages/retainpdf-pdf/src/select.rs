@@ -5,11 +5,11 @@ use crate::object::{Dict, Object, Stream};
 use crate::{Error, Result};
 
 impl Document {
-    /// 取这些页（从 0 数，按给的顺序）成一份新文档。标注、链接留着，指到没取的页的链接失效；书签、命名目标不带。
+    /// 取这些页（从 0 数，按给的顺序）成一份新文档。标注、链接留着，指到没取的页的链接失效；书签、命名目标不带（书签另外用 `copy_outline`）。
     pub fn select_pages(&self, indices: &[usize]) -> Result<Self> {
         let all = self.page_ids()?;
         let mut out = Self::new();
-        out.version = self.version;
+        out.version = out.version.max(self.version);
         let mut graft = Graft::default();
         let mut taken = Vec::with_capacity(indices.len());
         for &index in indices {

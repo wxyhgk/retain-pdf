@@ -2065,6 +2065,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-render"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-flate",
+ "retainpdf-font",
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-math",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+]
+
+[[package]]
 name = "retainpdf-runner"
 version = "0.1.0"
 dependencies = [
@@ -2171,6 +2187,7 @@ dependencies = [
  "retainpdf-normalize",
  "retainpdf-ocr",
  "retainpdf-ocr-model",
+ "retainpdf-render",
  "retainpdf-stage-base",
 ]
 

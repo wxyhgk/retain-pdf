@@ -10,4 +10,5 @@ retainpdf-http = { path = "../retainpdf-http" }
 retainpdf-normalize = { path = "../retainpdf-normalize" }
 retainpdf-ocr = { path = "../retainpdf-ocr" }
 retainpdf-ocr-model = { path = "../retainpdf-ocr-model" }
+retainpdf-render = { path = "../retainpdf-render" }
 retainpdf-stage-base = { path = "../retainpdf-stage-base" }

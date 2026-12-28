@@ -27,7 +27,7 @@
 
 - 选择执行链
 - 写 stage spec
-- 启动 Python worker
+- 启动 worker（归一化、渲染是 Rust，其余是 Python）
 - 消费 stdout/stderr
 - 更新 job runtime 状态
 - 处理 timeout / cancel / failure
@@ -47,20 +47,17 @@
 - `translate.stage.v1`
 - `render.stage.v1`
 
-归一化由后端程序自己跑：`rust_api normalize-ocr --spec …`（Rust，`retainpdf-worker`）；翻译、渲染的正式安装入口为
-`retainpdf-pipeline translate-only|render-only`。
+归一化、渲染由后端程序自己跑：`rust_api normalize-ocr|render-only --spec …`（Rust，`retainpdf-worker`）；翻译的正式安装入口为
+`retainpdf-pipeline translate-only`。
 脚本入口仅作为未安装包环境的兼容回退；`process_contract` 同时识别两种命令形态，
 因此成功产物校验不会因为启动方式变化而被绕过。
 
-另有一个**辅助进程**（不是 stage，不改任务状态）：`render_prepare.stage.v1`
-（`python -m retainpdf_pipeline.render.workflow.prepare_stage`，spec 为
-`specs/render-prepare.spec.json`）。翻译之后紧接着渲染时，Rust 在启动 translate 的同时拉起它，
-提前做与译文无关的渲染准备（缓存在 `artifacts/render_prepare/`；任务结束后按 `RUST_API_DERIVED_CACHE_RETENTION_DAYS` 回收，
-缺了 render 照常现做），translate 成功后限时等它收尾
-再进 render；它起不来、失败、超时都只记日志（`logs/render-prepare.log`），render 照常现做。
-rpr_fit 路线下它还假定每块都翻成，先把每页的底色 / 字色算好存进按页缓存（2026-11-02），翻译完渲染时只重采对不上的页。
-参数取自与 `render.stage.v1` 相同的字段，不带凭据。入口代码：
-[render_prepare.rs](../packages/retainpdf-runner/src/job_runner/render_prepare.rs)。
+渲染命令多带 `--python <程序>`：学习版、手机版、refine、别的引擎和字体还只有 Python 版会做，Rust 看 spec 就知道，整个交给
+`python -m retainpdf_pipeline.render --spec …`；rpr_fit 引擎自己没排成（没装 Node、超时）也交给它，它再退回 Typst。
+渲染成功后再用同一个模块带 `--refresh-qa` 重算译文质检，算不出来只记一行日志。这些进程和 worker 在同一个进程组，取消时一起停。
+
+2026-12-28 以前翻译时还有一个辅助进程提前做渲染准备（`render_prepare.stage.v1`），渲染换成 Rust 后准备只要几秒，去掉了。
+旧任务的缓存 `artifacts/render_prepare/` 照旧按 `RUST_API_DERIVED_CACHE_RETENTION_DAYS` 回收。
 
 `provider.stage.v1` 是 `<后端程序> provider-ocr`（Rust，`retainpdf-ocr`）读的 spec。生产上 MinerU、Paddle HTTP
 的 provider transport 由 Rust `ocr_flow` 直接编排，然后只把 normalize 交给 worker；只有本地命令行 OCR、Paddle
@@ -197,7 +194,7 @@ provider transport
 
 职责：
 
-- 启动 Python worker
+- 启动 worker（归一化、渲染是 Rust，其余是 Python）
 - 注入 env
 - 终止进程树
 

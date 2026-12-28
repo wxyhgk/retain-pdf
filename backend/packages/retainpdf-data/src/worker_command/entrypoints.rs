@@ -21,34 +21,22 @@ pub(super) fn translate_only_command(
     cmd.finish()
 }
 
+/// 渲染是 Rust 的：`<后端程序> render-only --spec ... --python ...`（`retainpdf-worker`）。学习版、手机版、精修、
+/// Typst 路线它还做不了，用后面那个 Python 起 `retainpdf_pipeline.render`；渲染完重算翻译 QA 也用它。
 pub(super) fn render_only_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    let mut cmd = CommandBuilder::new(config.python_bin, "retainpdf_pipeline.render", None);
-    cmd.path_arg("--spec", spec_path);
-    cmd.finish()
+    let mut command = worker_command(config, "render-only", spec_path);
+    command.extend(["--python".into(), config.python_bin.to_string()]);
+    command
 }
 
-/// 渲染准备阶段：`python -m retainpdf_pipeline.render.workflow.prepare_stage --spec ...`。
 pub(super) fn domain_prewarm_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
     let mut cmd = CommandBuilder::new(config.python_bin, "retainpdf_pipeline.translate.entrypoints.domain_prewarm", None);
-    cmd.path_arg("--spec", spec_path);
-    cmd.finish()
-}
-
-pub(super) fn render_prepare_command(
-    config: &WorkerCommandRuntimeConfig<'_>,
-    spec_path: &Path,
-) -> Vec<String> {
-    let mut cmd = CommandBuilder::new(
-        config.python_bin,
-        "retainpdf_pipeline.render.workflow.prepare_stage",
-        None,
-    );
     cmd.path_arg("--spec", spec_path);
     cmd.finish()
 }
