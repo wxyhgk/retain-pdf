@@ -2,6 +2,7 @@
 //! 第一个命令行参数是放临时文件的目录。
 use retainpdf_json::{array, object, to_string, Style, Value};
 use retainpdf_py::{Error, Py, Result};
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::orchestration::{annotate_abstract_translation_groups, annotate_payload_layout_zones};
 use retainpdf_translation_core::payload::flat;
 use retainpdf_translation_core::terms::glossary_from_values;
@@ -23,8 +24,12 @@ use std::io::{self, BufRead, Write};
 use std::path::Path;
 use std::sync::Mutex;
 
-fn result<T: Into<Value>>(value: Result<T>) -> Value {
-    value.map_or_else(|Error { kind, message }| object! { "error" => array![kind, message] }, Into::into)
+fn result<T: Into<Value>, E: Into<Box<ErrorInfo>>>(value: Result<T, E>) -> Value {
+    let error = |error: E| {
+        let ErrorInfo { kind, message, .. } = *error.into();
+        object! { "error" => array![kind, message] }
+    };
+    value.map_or_else(error, Into::into)
 }
 
 fn list(value: &Value) -> Vec<Value> {
@@ -69,7 +74,7 @@ fn policies(page: &Value, skips_titles: bool) -> Value {
 fn config(options: &Value, data: &Value, domain: &Value) -> Value {
     let get = |key| text(&options[key]);
     let config = PolicyConfig::new(get("mode"), get("math_mode"), false, get("rule"), get("custom"));
-    let infer = |_: &str| domain.as_object().cloned().ok_or_else(|| Error::runtime("x"));
+    let infer = |_: &str| domain.as_object().cloned().ok_or_else(|| Error::runtime("x").into());
     let config = policy::build_book_policy(config, data, true, infer).expect("只有读文档会出错");
     array![
         config.to_json(), result(config.domain_guidance()), config.rule_guidance(), result(config.document_domain_guidance()),
@@ -89,7 +94,7 @@ fn unpages(book: Pages) -> Value {
 fn continuation(book: &Value, known: &Value, workers: usize, fails: bool) -> Value {
     let mut book = pages(book);
     let mut out = Vec::new();
-    let done = (|| {
+    let done: Result<Value, Box<ErrorInfo>> = (|| {
         for items in book.values_mut() {
             annotate_payload_layout_zones(items)?;
         }
@@ -103,7 +108,7 @@ fn continuation(book: &Value, known: &Value, workers: usize, fails: bool) -> Val
             let [system, user] = batch.messages();
             asked.lock().expect("没坏").push(array![batch.label.as_str(), system, user.as_str()]);
             if fails && batch.label.contains(" 2/") {
-                return Err(Error::runtime("boom"));
+                return Err(Error::runtime("boom").into());
             }
             let user = retainpdf_json::parse(&user).expect("是 JSON");
             let length = |pair: &Value, key: &str| text(&pair[key]).chars().count();
@@ -154,7 +159,7 @@ fn apply(book: &Value, batches: &Value, duplicates: &Value) -> Value {
     };
     let duplicates = list(duplicates).iter().map(|d| (text(&d[0]).to_owned(), copies(&d[1]))).collect();
     let mut out = Vec::new();
-    let done = (|| {
+    let done: Result<Value, Box<ErrorInfo>> = (|| {
         let mut applier = ResultApplier::new(&book, duplicates)?;
         for batch in list(batches) {
             let (expanded, changed) = applier.apply(&mut book, batch.as_object().expect("是对象"))?;
@@ -170,7 +175,7 @@ fn recover(book: &Value) -> Value {
     let mut book = pages(book);
     let mut progress = Vec::new();
     let ask = |request: &RecoveryRequest| match request.user.chars().count() % 5 {
-        0 => Err(Error::runtime("boom")),
+        0 => Err(Error::runtime("boom").into()),
         1 => Ok(" ".into()),
         2 => Ok(request.user.clone()),
         _ => Ok(format!("译文{}", request.system.chars().count() + request.label.len())),

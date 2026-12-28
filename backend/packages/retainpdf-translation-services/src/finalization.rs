@@ -4,6 +4,7 @@ use crate::pool;
 use crate::validation::Reviewer;
 use retainpdf_json::{array, object, Object, Value};
 use retainpdf_py::{strip, unicode::is_alpha, Error, Py, Result};
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::artifacts::blocking_untranslated_items;
 use retainpdf_translation_core::payload::{
     apply_group_translated_entry, apply_single_translated_entry, effective_translation_unit_id, flat,
@@ -28,8 +29,8 @@ pub struct RecoveryRequest<'a> {
     pub user: String,
 }
 
-/// 问模型，返回它答的全文。出错时 `kind` 是错误的类型，`message` 是给人看的（没钱了、Key 不对要写清），都写进死信。
-pub type AskModel<'a> = dyn Fn(&RecoveryRequest) -> Result<String> + Sync + 'a;
+/// 问模型，返回它答的全文。出错时 `message` 是给人看的（没钱了、Key 不对要写清），连同类型写进死信。
+pub type AskModel<'a> = dyn Fn(&RecoveryRequest) -> Result<String, Box<ErrorInfo>> + Sync + 'a;
 
 pub struct FinalRecovery<'a> {
     pub ask: &'a AskModel<'a>,
@@ -131,7 +132,7 @@ pub fn recover_untranslated(book: &mut Pages, recovery: FinalRecovery) -> Result
     if !candidates.is_empty() {
         let items: Vec<&Value> = book.values().flatten().collect();
         let (count, mut done) = (candidates.len(), 0);
-        let recover = |candidate: &Candidate| Ok(recover_one(items[candidate.members[0]], ask, target_language));
+        let recover = |candidate: &Candidate| Ok::<_, Error>(recover_one(items[candidate.members[0]], ask, target_language));
         pool::run(&candidates, workers.min(count), recover, |candidate, result, _| {
             done += 1;
             on_progress(done, count, &items[candidate.members[0]].text("item_id")?);
@@ -183,7 +184,7 @@ fn source_of(item: &Value) -> Result<String> {
     Ok(strip(&first_text(item, &keys)?).to_owned())
 }
 
-fn recover_one(item: &Value, ask: &AskModel, target_language: &str) -> Result<Value> {
+fn recover_one(item: &Value, ask: &AskModel, target_language: &str) -> Result<Value, Box<ErrorInfo>> {
     let item_id = item.field("item_id")?;
     let request = RecoveryRequest {
         item,
@@ -196,7 +197,7 @@ fn recover_one(item: &Value, ask: &AskModel, target_language: &str) -> Result<Va
     let answer = ask(&request)?;
     let translated = strip(&answer);
     if translated.is_empty() {
-        return Err(Error::value("final recovery returned empty translation"));
+        return Err(Error::value("final recovery returned empty translation").into());
     }
     let result = object! {
         "decision" => "translate",
@@ -216,7 +217,7 @@ fn recover_one(item: &Value, ask: &AskModel, target_language: &str) -> Result<Va
     if errors.is_empty() {
         return Ok(result);
     }
-    Err(Error::value(format!("final recovery output failed validation: {}", errors.join(", "))))
+    Err(Error::value(format!("final recovery output failed validation: {}", errors.join(", "))).into())
 }
 
 fn keep_origin(item: &mut Value) -> Result<()> {
@@ -232,7 +233,7 @@ fn keep_origin(item: &mut Value) -> Result<()> {
     record_translation_diagnostics(item, "final_recovery", &retainpdf_py::dict(&updates)?)
 }
 
-fn dead_letter(item: &mut Value, error: &Error) -> Result<()> {
+fn dead_letter(item: &mut Value, error: &ErrorInfo) -> Result<()> {
     mark_translation_failed(item, &Value::Null)?;
     let updates = object! {
         "item_id" => item.field("item_id")?.clone(),
@@ -242,7 +243,7 @@ fn dead_letter(item: &mut Value, error: &Error) -> Result<()> {
         "degradation_reason" => "final_untranslated_recovery_failed",
         "final_status" => "failed",
         "dead_letter" => true,
-        "final_recovery_error_type" => error.kind,
+        "final_recovery_error_type" => error.kind.as_str(),
         "final_recovery_error" => format!("{}: {}", error.kind, error.message),
     };
     record_translation_diagnostics(item, "final_recovery", &retainpdf_py::dict(&updates)?)

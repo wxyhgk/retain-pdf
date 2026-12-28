@@ -69,7 +69,7 @@ fn a_block_that_cannot_be_recovered_becomes_a_dead_letter() {
         item.set("final_status", "failed").unwrap();
     }
     let ask = |request: &RecoveryRequest| match request.label.ends_with("b3") {
-        true => Err(Error::new("HTTPError", "402 | 余额不足")),
+        true => Err(Error::new("HTTPError", "402 | 余额不足").into()),
         false => Ok("热量从高温流向低温。".into()),
     };
     let mut progress = 0;

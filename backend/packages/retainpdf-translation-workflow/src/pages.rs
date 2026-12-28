@@ -4,6 +4,7 @@ use retainpdf_json::Value;
 use retainpdf_py::{path_text, Error, Result};
 use retainpdf_translation_core::payload::{ensure_translation_template, load_translations, summarize_payload};
 use retainpdf_translation_core::Pages;
+use retainpdf_translation_services::results::save_pages;
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
@@ -43,6 +44,12 @@ pub fn load_pages(
         paths.insert(page, path);
     }
     Ok((paths, book))
+}
+
+/// 所有页都存盘。
+pub fn save_all(book: &mut Pages, paths: &PagePaths) -> Result<()> {
+    let pages: Vec<_> = book.keys().copied().collect();
+    save_pages(book, paths, pages)
 }
 
 /// 每页译了几块、跳过几块，写进结果清单。
