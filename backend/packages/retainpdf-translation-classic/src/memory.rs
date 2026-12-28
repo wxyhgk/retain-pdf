@@ -347,4 +347,34 @@ mod tests {
         assert_eq!(memory.summary_for(&[object! { "source_text" => "Densities" }]).unwrap(), "");
         assert_eq!(memory.state().terms.get("density functional").unwrap()["sources"], array!["a"]);
     }
+
+    #[test]
+    fn only_noun_like_translations_reach_the_prompt() {
+        let memory = Memory::load("/nonexistent/job-memory.json".into()).unwrap();
+        for (key, value) in [("DFTB", "密度泛函紧束缚"), ("BJ", "相应的体系已从DFTB3-D3"), ("GFN2-xTB", "GFN2-xTB"), ("SCF", "自洽场")] {
+            add_term(&mut memory.state().terms, key, value, "a").unwrap();
+        }
+        let summary = memory.summary().unwrap();
+        assert!(summary.contains("DFTB => 密度泛函紧束缚") && summary.contains("GFN2-xTB => GFN2-xTB") && !summary.contains("BJ =>"), "{summary}");
+        let related = memory.summary_for(&[object! { "source_text" => "The SCF procedure computes molecular orbitals." }]).unwrap();
+        assert_eq!(related, "当前块相关文档记忆：术语保持一致。\n- SCF => 自洽场");
+    }
+
+    #[test]
+    fn command_lines_are_remembered_and_saved() {
+        let folder = std::env::temp_dir().join(format!("retainpdf-memory-{}", std::process::id()));
+        let path = folder.join("job-memory.json");
+        let memory = Memory::load(path.clone()).unwrap();
+        let command = "$ uv venv deeph --python=3.13\n$ source deeph/bin/activate";
+        let items = [object! { "item_id" => "a", "protected_source_text" => command }];
+        let result: Object = [("a", object! { "translated_text" => command })].into_iter().collect();
+        assert_eq!(memory.learn(&[(&items, &result)]).unwrap(), 1);
+        memory.flush().unwrap();
+        // 另开一份读回来，还在
+        let again = Memory::load(path).unwrap();
+        let summary = again.summary().unwrap();
+        assert!(summary.contains("技术原文/代码/参数块") && summary.contains("$ uv venv deeph"), "{summary}");
+        assert!(again.summary_for(&items).unwrap().contains("$ uv venv deeph"));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

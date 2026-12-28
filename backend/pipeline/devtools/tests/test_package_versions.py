@@ -58,18 +58,8 @@ def test_release_base_version_accepts_delivery_labels(tag: str) -> None:
 
 
 def test_wheel_data_files_covered() -> None:
-    """Non-code data (prompts, schemas) must be declared in package-data,
-    or the installed wheel silently misses them at runtime."""
-    pipeline = tomllib.loads(
-        (SERVICES_ROOT / "pipeline" / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    package_data = pipeline["tool"]["setuptools"]["package-data"]
-    flat = ["/".join(key.split(".")[-2:]) for key in package_data]
-    assert any("document_schema" in entry for entry in flat)
-    # 提示词跟着翻译包 retainpdf-translation 走。
-    translation = tomllib.loads(
-        (SERVICES_ROOT / "translation" / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    assert "retainpdf_translation.prompts" in translation["tool"]["setuptools"]["package-data"]
-    prompts_dir = SERVICES_ROOT / "translation" / "retainpdf_translation" / "prompts"
+    """提示词在 Rust 包里，翻译包打 wheel 时由 setup.py 放进去；漏了装好的包一调模型就 FileNotFoundError。"""
+    setup = (SERVICES_ROOT / "translation" / "setup.py").read_text(encoding="utf-8")
+    assert "packages/retainpdf-translation-core/prompts" in setup
+    prompts_dir = SERVICES_ROOT / "packages" / "retainpdf-translation-core" / "prompts"
     assert any(prompts_dir.glob("*.txt")), "prompts dir has no txt to ship"

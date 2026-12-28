@@ -1591,9 +1591,14 @@ dependencies = [
  "retainpdf-data",
  "retainpdf-files",
  "retainpdf-glossaries",
+ "retainpdf-http",
+ "retainpdf-image",
  "retainpdf-ingest",
  "retainpdf-jobs",
+ "retainpdf-json",
  "retainpdf-library",
+ "retainpdf-model-client",
+ "retainpdf-pdf",
  "retainpdf-platform",
  "retainpdf-proc",
  "retainpdf-providers",
@@ -1624,6 +1629,7 @@ dependencies = [
  "libc",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-pdf",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2035,6 +2041,7 @@ dependencies = [
  "retainpdf-http",
  "retainpdf-json",
  "retainpdf-model-client",
+ "retainpdf-model-wire",
  "retainpdf-net",
  "retainpdf-proc",
  "retainpdf-py",
@@ -2196,6 +2203,7 @@ dependencies = [
 name = "retainpdf-translate"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-core",
  "retainpdf-image",
  "retainpdf-json",
  "retainpdf-model-client",

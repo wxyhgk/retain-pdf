@@ -6,6 +6,9 @@ use crate::services::providers::ModelExecutor;
 use axum::{http::StatusCode, routing::post, Json, Router};
 use retainpdf_core::model_connection::{Deadlines, ModelConnection, Provider, Thinking};
 use retainpdf_data::db::{Db, ModelReservation};
+use retainpdf_http::ModelHttp;
+use retainpdf_json::{array, object};
+use retainpdf_model_client::{Call, Client, ExecutorRoute, Settings, Unit};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -184,7 +187,7 @@ fn recovery_projection_preserves_receipts_and_blocks_legacy_recovery() {
 }
 
 #[tokio::test]
-async fn real_python_worker_bridge_uses_only_the_local_capability() {
+async fn the_worker_request_layer_uses_only_the_local_capability() {
     let (upstream, upstream_task) = server(Router::new().route(
         "/v1/chat/completions",
         post(|| async { Json(successful()) }),
@@ -192,7 +195,7 @@ async fn real_python_worker_bridge_uses_only_the_local_capability() {
     .await;
     let f = Fixture::new();
     let e = &f.executor;
-    let mut state = crate::api_tests::jobs_common::test_state("python-model-bridge");
+    let mut state = crate::api_tests::jobs_common::test_state("worker-model-bridge");
     state.model_executor = Some(e.clone());
     let p = profile(&upstream);
     let input:retainpdf_core::models::request::CreateJobInput=serde_json::from_value(json!({"workflow":"translate","translation":{"model":p.model,"base_url":p.base_url,"credential_ref":p.credential_ref,"workers":p.concurrency,"execution_connection":p}})).unwrap();
@@ -211,46 +214,26 @@ async fn real_python_worker_bridge_uses_only_the_local_capability() {
         axum::serve(listener, app).await.unwrap();
     });
     let capability = e.register_job("j", &p, 60).unwrap();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
-    let script = r#"
-from retainpdf_translation.llm.shared.executor_context import unit_scope
-from retainpdf_translation.llm.providers.deepseek.client import request_chat_content, get_api_key
-assert get_api_key(required=True) == ''
-with unit_scope('domain', ['document-preview']):
-    text = request_chat_content([{'role':'user','content':'test source'}], timeout=1, max_attempts=99)
-assert text == 'translated', text
-print('bridge-ok')
-"#;
-    let python = crate::test_support::python::project_venv_bin("python");
-    let output = tokio::time::timeout(
-        Duration::from_secs(20),
-        tokio::process::Command::new(python)
-            .arg("-c")
-            .arg(script)
-            .env("PYTHONPATH", root.join("backend/pipeline"))
-            .env("RETAIN_TRANSLATION_TRANSPORT", "rust")
-            .env("RETAIN_MODEL_EXECUTOR_URL", api_url)
-            .env("RETAIN_MODEL_JOB_ID", "j")
-            .env("RETAIN_MODEL_CAPABILITY", capability)
-            .env_remove("RETAIN_TRANSLATION_API_KEY")
-            .env_remove("DEEPSEEK_API_KEY")
-            .env_remove("OPENAI_API_KEY")
-            .kill_on_drop(true)
-            .output(),
-    )
-    .await
-    .unwrap()
+    let route = ExecutorRoute::from_vars(|name| {
+        Some(match name {
+            "RETAIN_TRANSLATION_TRANSPORT" => "rust".into(),
+            "RETAIN_MODEL_EXECUTOR_URL" => api_url.clone(),
+            "RETAIN_MODEL_JOB_ID" => "j".into(),
+            "RETAIN_MODEL_CAPABILITY" => capability.clone(),
+            _ => return None,
+        })
+    })
     .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "bridge-ok");
+    // 翻译 worker 里的请求层：没有 Key，也不知道上游在哪
+    let ask = tokio::task::spawn_blocking(move || {
+        let client = Client::new(Arc::new(ModelHttp::keep_alive()), Settings::default()).with_executor(route);
+        assert_eq!(client.api_key("", "", true).unwrap(), "");
+        let messages = [object! { "role" => "user", "content" => "test source" }];
+        let ask = |unit: Option<&Unit>| client.request(&Call { messages: &messages, timeout_s: 1, max_attempts: Some(99), unit, ..Call::default() });
+        client.scoped("domain", array!["document-preview"], ask)
+    });
+    let answer = tokio::time::timeout(Duration::from_secs(20), ask).await.unwrap().unwrap();
+    assert_eq!(answer.unwrap(), "translated");
     api_task.abort();
     upstream_task.abort();
 }

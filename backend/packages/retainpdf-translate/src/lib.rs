@@ -13,7 +13,11 @@
 #![forbid(unsafe_code)]
 
 mod chat;
+#[cfg(test)]
+mod choices_tests;
 mod diagnose;
+#[cfg(test)]
+mod extras_tests;
 mod prewarm;
 mod replay;
 mod revise;

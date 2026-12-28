@@ -149,11 +149,10 @@ pub(super) fn pi_thinking(protocol: &str, thinking: &str) -> &'static str {
     }
 }
 
-/// 有 xhigh 这一档的 Claude（按子串认）。和翻译底座 `model_wire.ANTHROPIC_XHIGH_MODELS` 一样，测试对齐
-/// （`backend/pipeline/devtools/tests/translation/test_thinking_menu.py`）。
+/// 有 xhigh 这一档的 Claude（按子串认）。和 `retainpdf-model-wire` 的档位表一样，文件末尾的测试对齐。
 const CLAUDE_XHIGH_MODELS: [&str; 7] =
     ["claude-fable-5", "claude-mythos-5", "claude-opus-5", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-5", "claude-haiku-5-5"];
-/// 不发思考字段也思考的 Claude（关不掉，或关了 400），pi 里去掉 off。和 `model_wire.ANTHROPIC_THINKS_BY_DEFAULT_MODELS` 一样。
+/// 不发思考字段也思考的 Claude（关不掉，或关了 400），pi 里去掉 off。同样和档位表对齐。
 const CLAUDE_THINKS_BY_DEFAULT_MODELS: [&str; 5] = ["claude-fable-5", "claude-mythos-5", "claude-opus-5", "claude-sonnet-5", "claude-haiku-5-5"];
 
 fn host_of(base_url: &str) -> String {
@@ -438,4 +437,22 @@ pub(super) fn pi_process(
         cwd: Some(cwd.to_path_buf()),
         scratch_dir: Some(agent_dir),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claude_levels_are_the_ones_in_the_thinking_menu() {
+        let others = ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5", "kimi-k3"];
+        for model in CLAUDE_XHIGH_MODELS.iter().chain(&CLAUDE_THINKS_BY_DEFAULT_MODELS).chain(&others) {
+            let levels = pi_thinking_levels("anthropic", model, "").unwrap();
+            // pi 自己报到 high；写成 null 的去掉，写了值的加上
+            let has = |level: &str| levels.get(level).map_or(!matches!(level, "xhigh" | "max"), |value| !value.is_null());
+            let reported: Vec<&str> = ["off", "minimal", "low", "medium", "high", "xhigh", "max"].into_iter().filter(|level| has(level)).collect();
+            let menu = retainpdf_model_wire::thinking_menu(retainpdf_model_wire::Protocol::Anthropic, model, "https://api.anthropic.com");
+            assert_eq!(reported, menu.unwrap().values(), "{model}");
+        }
+    }
 }

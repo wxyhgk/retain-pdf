@@ -1,6 +1,6 @@
 //! 和 Python 对照用，由 `tools/compare_services.py` 调：标准输入每行 `[函数组, 参数…]`，每行回结果；报错回 `{"error": [类型, 文字]}`。
 //! 第一个命令行参数是放临时文件的目录。
-use retainpdf_json::{array, object, to_string, Style, Value};
+use retainpdf_json::{array, object, to_string, Object, Style, Value};
 use retainpdf_py::{Error, Py, Result};
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::orchestration::{annotate_abstract_translation_groups, annotate_payload_layout_zones};
@@ -239,13 +239,18 @@ fn qa_job(dir: &Path, job: &Path, glossary: &Value) -> Value {
     result(qa::build_for_job(&view, None, "offline"))
 }
 
-fn call(dir: &Path, d: &Value) -> Value {
+pub fn call(dir: &Path, d: &Value) -> Value {
     let (a, b, c) = (&d[1], &d[2], &d[3]);
     match text(&d[0]) {
         "continuation" => continuation(a, b, c.as_i64().expect("几个") as usize, d[4] == true.into()),
         "review_report" => result(build_translation_review(&pages(a), &glossary_from_values(&list(b)))),
         "refs" => refs(text(a), text(b)),
         "qa" => qa_report(dir, a, b, c, &d[4]),
+        "qa_found" => {
+            let report = &qa_report(dir, a, b, c, &d[4])[0];
+            let status = |checks: &Object| checks.iter().map(|(name, check)| (name.to_owned(), check["status"].clone())).collect::<Object>();
+            array![report["violations"].clone(), report["checks"].as_object().map(status), report["summary"]["term_consistency"].clone()]
+        }
         "qa_job" => qa_job(dir, Path::new(text(a)), b),
         "windows" => windows(a, text(b)),
         "usage" => usage(a, b, c),

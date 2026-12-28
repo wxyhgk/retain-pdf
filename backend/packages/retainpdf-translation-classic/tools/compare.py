@@ -217,7 +217,7 @@ def run_python(config, result):
         source_json_path=Path(it["document"] or "."), output_dir=Path(it["output_dir"]), api_key="test-key", batch_size=it["batch_size"],
         workers=it["workers"], mode=it["mode"], math_mode=it["math_mode"], model=it["model"], base_url=it["base_url"],
         custom_rules_text=it["rules"], glossary_entries=entries, glossary_inline_entry_count=len(entries), context_mode=it["context_mode"],
-        memory_mode=it["memory_mode"], ocr_stream_dir=Path(it["ocr_dir"]) if it["ocr_dir"] else None)
+        memory_mode=it["memory_mode"], preparation=it.get("preparation", "off"), ocr_stream_dir=Path(it["ocr_dir"]) if it["ocr_dir"] else None)
     writer = PipelineEventWriter(job_id="job", job_root=Path(it["output_dir"]).parent, logs_dir=Path(it["logs_dir"]))
     try:
         with pipeline_event_writer_scope(writer):

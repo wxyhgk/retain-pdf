@@ -103,6 +103,50 @@ fn a_section_is_one_request_and_only_broken_paragraphs_are_asked_again() {
     assert_eq!((&*outcome.summary, &*glossary.terms[0].target), ("有人走了。", "村子"));
 }
 
+/// 前一节学到的缩写全称、人名，后一节就标「前文已出现」；原文里没有的不记，第一次的为准。
+#[test]
+fn a_section_learns_words_for_the_next_one() {
+    let mut glossary = Glossary::default();
+    let empty = HashSet::new();
+    let mut translate = |text: &str, answer: &str, seen: &HashSet<String>| {
+        let script = Script::new([Ok(says(answer)), Ok(submits("submit_review", object! { "issues" => array![] }))]);
+        let brief = Brief { title: "书", style: "", previous: &[], seen_names: seen, story: &[] };
+        let page = page("1", vec![block("a", "paragraph", text)]);
+        translate_section(&mut script.agent(), &[&page], &mut glossary, &brief).unwrap();
+        script.sent()[0]["messages"][0]["content"].as_str().unwrap().to_owned()
+    };
+    let first = "The TSA screened everyone there, Jean de La Fontaine noted.";
+    let words = "@@ 新词\nTSA | 运输安全管理局\nJean de La Fontaine | 拉封丹\nAGVA | 综艺演员协会\nscreened | screened";
+    translate(first, &format!("¶1 拉封丹说，运输安全管理局（TSA）检查了那里的所有人。\n{words}"), &empty);
+    let second = translate("Later the TSA came back to the village.", "¶1 后来 TSA（运输安全局）又回到村里。\n@@ 新词\nTSA | 运输安全局", &empty);
+    assert!(second.contains("- TSA：第一次写「运输安全管理局（TSA）」，之后只写 TSA"), "{second}");
+    let third = translate("The TSA met Jean de La Fontaine again.", "¶1 TSA 又见到了拉封丹。", &["TSA".into(), "Jean de La Fontaine".into()].into());
+    assert!(third.contains("- TSA（前文已出现，只写 TSA）") && third.contains("- Jean de La Fontaine → 拉封丹（前文已出现）"), "{third}");
+    assert_eq!(glossary.terms.iter().map(|term| &*term.source).collect::<Vec<_>>(), ["TSA", "Jean de La Fontaine"]);
+}
+
+#[test]
+fn chapter_numbers_are_written_by_the_program() {
+    let numbers = [
+        ("Chapter 10", "第十章"), ("PART ONE", "第一部分"), ("Book IV", "第四卷"), ("Part xiv.", "第十四部分"), ("CHAPTER FORTY-TWO", "第四十二章"),
+        ("Chapter twenty one", "第二十一章"), ("Chapter Nineteen", "第十九章"),
+    ];
+    let others = ["Chapter 0", "Chapter Nine Two", "Part of it", "Book 120"];
+    let mut blocks: Vec<_> = numbers.iter().enumerate().map(|(at, (text, _))| block(&format!("n{at}"), "paragraph", text)).collect();
+    blocks.extend(others.iter().enumerate().map(|(at, text)| block(&format!("o{at}"), "paragraph", text)));
+    let answers = (0..20).map(|_| Ok(says("")));
+    let script = Script::new(answers);
+    let brief = Brief { title: "书", style: "", previous: &[], seen_names: &HashSet::new(), story: &[] };
+    let _ = translate_section(&mut script.agent(), &[&page("1", blocks)], &mut Glossary::default(), &brief);
+    let sent = script.sent()[0]["messages"][0]["content"].as_str().unwrap().to_owned();
+    for (source, target) in numbers {
+        assert!(sent.contains(&format!("§ {source} → {target}")), "{source}\n{sent}");
+    }
+    for (at, source) in others.iter().enumerate() {
+        assert!(sent.contains(&format!("¶{} {source}", at + 1)), "{source}\n{sent}");
+    }
+}
+
 fn reading(genre: &str) -> Result<Value> {
     let headings = array![object! { "id" => "h", "translation" => "引言" }];
     let input = object! {

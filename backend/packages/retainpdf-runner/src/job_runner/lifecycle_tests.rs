@@ -196,9 +196,9 @@ async fn repeated_launch_starts_only_one_real_local_worker() {
     let marker = fixture.root.join("worker-starts.txt");
     let mut job = fixture.job("real-worker", JobStatusKind::Queued);
     job.command = vec![
-        "python3".into(),
+        "sh".into(),
         "-c".into(),
-        "import pathlib,sys; p=pathlib.Path(sys.argv[1]); p.open('a').write('started\\n')".into(),
+        "echo started >> \"$0\"".into(),
         marker.to_string_lossy().into_owned(),
     ];
     fixture.deps.db.save_job(&job).unwrap();
@@ -223,13 +223,16 @@ async fn repeated_launch_starts_only_one_real_local_worker() {
     );
 }
 
+/// 往 `$0` 里一下一下写 12 秒，输出没人读了也不停。
+const TICKING: &str = "trap '' PIPE; i=0; while [ $i -lt 60 ]; do echo tick >> \"$0\"; echo line $i 2>/dev/null; i=$((i+1)); sleep 0.2; done";
+
 /// 强制删除运行中的任务后，runner 必须收手：行不能被写回来，worker 要被停掉。
 ///
 /// 删除只删了行和目录，没人通知 driver。driver 下一次逐行落库走的 CAS 以前在
 /// 「行不存在」时直接 INSERT，把已删任务复活成 running 的幽灵行，worker 接着跑完整个
 /// 流水线（继续花 OCR/模型的钱）。
 ///
-/// 用真实的本地 worker（python 脚本，吞掉 BrokenPipe，只有被杀才会停）。
+/// 用真实的本地 worker（一段 shell，不理会 BrokenPipe，只有被杀才会停）。
 ///
 /// 反证方式：把 `cas_save_job` 里「行不存在就返回 false」去掉，这个测试必须变红——
 /// 任务行会重新出现，worker 也会一直写到脚本结束。
@@ -239,20 +242,9 @@ async fn force_deleting_a_running_job_stops_the_runner_and_revives_no_row() {
     let marker = fx.root.join("ghost-worker-ticks.txt");
     let mut job = fx.job("ghost", JobStatusKind::Running);
     job.command = vec![
-        "python3".into(),
+        "sh".into(),
         "-c".into(),
-        concat!(
-            "import pathlib,sys,time\n",
-            "p=pathlib.Path(sys.argv[1])\n",
-            "for i in range(60):\n",
-            "    p.open('a').write('tick\\n')\n",
-            "    try:\n",
-            "        print('line', i, flush=True)\n",
-            "    except Exception:\n",
-            "        pass\n",
-            "    time.sleep(0.2)\n",
-        )
-        .into(),
+        TICKING.into(),
         marker.to_string_lossy().into_owned(),
     ];
     fx.deps.db.save_job(&job).unwrap();
@@ -301,8 +293,8 @@ async fn force_deleting_a_running_job_stops_the_runner_and_revives_no_row() {
 
 /// 读 stdout 的任务出错退出时，worker 要马上被停掉，任务带着那个错误落失败。
 ///
-/// 以前读取任务带着 `Err` 退出以后没人通知等待方：worker 照样跑（吞掉 BrokenPipe 的
-/// Python 会把翻译做完、继续花模型的钱），一直拖到它自己退出或总超时，才在收尾时把错误抛出来。
+/// 以前读取任务带着 `Err` 退出以后没人通知等待方：worker 照样跑（不理会 BrokenPipe 的
+/// 会把翻译做完、继续花模型的钱），一直拖到它自己退出或总超时，才在收尾时把错误抛出来。
 /// 这里让 worker 报一条 job_id 对不上的阶段观测（`apply_durable_stage_observation` 会拒绝），
 /// 然后假装继续干 12 秒。
 ///
@@ -314,25 +306,17 @@ async fn a_failing_stdout_reader_stops_the_worker_right_away() {
     let marker = fx.root.join("orphaned-worker-ticks.txt");
     let mut job = fx.job("reader-fails", JobStatusKind::Running);
     job.command = vec![
-        "python3".into(),
+        "sh".into(),
         "-c".into(),
-        concat!(
-            "import pathlib,sys,time\n",
-            "p=pathlib.Path(sys.argv[1])\n",
-            "print('boom: the real reason', flush=True)\n",
-            "print('{\"schema\":\"pipeline_stage_observation_v1\",\"schema_version\":1,\"job_id\":\"someone-else\",",
-            "\"seq\":1,\"ts\":\"2026-10-24T00:00:00Z\",\"user_stage\":\"translation\",\"stage\":\"translating\",",
-            "\"substage\":\"translation_batches\",\"event_type\":\"stage_progress\",\"message\":\"batch 1/2\",",
-            "\"progress_current\":1,\"progress_total\":2,\"progress_unit\":\"batch\",\"payload\":{}}', flush=True)\n",
-            "for i in range(60):\n",
-            "    p.open('a').write('tick\\n')\n",
-            "    try:\n",
-            "        print('line', i, flush=True)\n",
-            "    except Exception:\n",
-            "        pass\n",
-            "    time.sleep(0.2)\n",
-        )
-        .into(),
+        format!(
+            "echo 'boom: the real reason'; echo '{}'; {TICKING}",
+            concat!(
+                r#"{"schema":"pipeline_stage_observation_v1","schema_version":1,"job_id":"someone-else","#,
+                r#""seq":1,"ts":"2026-10-24T00:00:00Z","user_stage":"translation","stage":"translating","#,
+                r#""substage":"translation_batches","event_type":"stage_progress","message":"batch 1/2","#,
+                r#""progress_current":1,"progress_total":2,"progress_unit":"batch","payload":{}}"#,
+            )
+        ),
         marker.to_string_lossy().into_owned(),
     ];
     fx.deps.db.save_job(&job).unwrap();
@@ -375,9 +359,9 @@ async fn last_lines_before_a_failing_exit_reach_log_tail() {
     let fx = Fixture::new(1);
     let mut job = fx.job("fails-fast", JobStatusKind::Queued);
     job.command = vec![
-        "python3".into(),
+        "sh".into(),
         "-c".into(),
-        "import sys\nfor i in range(50): print('progress', i)\nprint('Traceback: the last line', flush=True)\nsys.exit(3)".into(),
+        "i=0; while [ $i -lt 50 ]; do echo progress $i; i=$((i+1)); done; echo 'Traceback: the last line'; exit 3".into(),
     ];
     fx.deps.db.save_job(&job).unwrap();
     let handle = spawn_job_with_workflow(
@@ -405,9 +389,9 @@ async fn a_quiet_worker_still_gets_its_last_line_persisted() {
     let fx = Fixture::new(1);
     let mut job = fx.job("goes-quiet", JobStatusKind::Queued);
     job.command = vec![
-        "python3".into(),
+        "sh".into(),
         "-c".into(),
-        "import time\nprint('waiting for upstream', flush=True)\ntime.sleep(3)".into(),
+        "echo 'waiting for upstream'; sleep 3".into(),
     ];
     fx.deps.db.save_job(&job).unwrap();
     let handle = spawn_job_with_workflow(
@@ -437,9 +421,9 @@ async fn non_utf8_stdout_does_not_fail_the_job() {
     let fx = Fixture::new(1);
     let mut job = fx.job("non-utf8", JobStatusKind::Queued);
     job.command = vec![
-        "python3".into(),
+        "sh".into(),
         "-c".into(),
-        "import sys; sys.stdout.buffer.write(b'before\\n\\xff\\xfe bad bytes\\nafter\\n'); sys.stdout.flush()".into(),
+        "printf 'before\\n\\377\\376 bad bytes\\nafter\\n'".into(),
     ];
     fx.deps.db.save_job(&job).unwrap();
     let handle = spawn_job_with_workflow(

@@ -24,7 +24,7 @@ fn block(value: &Value) -> BlockInput {
         text: text(value, "text"),
         translate: value["translate"].as_bool() == Some(true),
         place: text(value, "where"),
-        class_label: text(value, "class_label"),
+        class_label: text(value, "cls_label"),
         source_lang: text(value, "source_lang"),
         group,
         relations: object_of(&value["relations"]),
@@ -47,12 +47,8 @@ fn page(value: &Value) -> PageInput {
     }
 }
 
-fn reply(case: &Value, sent: &Mutex<Vec<Value>>, body: &Value) -> Result<Value> {
-    let key = sha256_hex(to_string(body, &Style { sort_keys: true, ..Style::utf8(None) }).as_bytes())[..24].to_owned();
-    if let Ok(mut sent) = sent.lock() {
-        sent.push(sha256_hex(to_string(body, &Style::utf8(None)).as_bytes()).into());
-    }
-    let known = &case["replies"][&*key];
+/// 录下的一个回答。
+pub fn recorded(known: &Value) -> Result<Value> {
     let stops = [
         Stop::QuotaExhausted, Stop::AuthFailed, Stop::RateLimited, Stop::NetworkFailed, Stop::ModelUnavailable, Stop::RegionUnsupported,
     ];
@@ -63,19 +59,27 @@ fn reply(case: &Value, sent: &Mutex<Vec<Value>>, body: &Value) -> Result<Value> 
     if let Some(status) = known["rejected"].as_i64() {
         return Err(Error::Rejected { message: text(known, "message"), status: status as u16, is_content: false });
     }
-    match known.get("response") {
-        Some(response) => Ok(response.clone()),
-        None => Err(py::Error::runtime(format!("Python 没有发过这个请求：{}", to_string(body, &Style::utf8(Some(1))))).into()),
+    Ok(known["response"].clone())
+}
+
+fn reply(case: &Value, sent: &Mutex<Vec<Value>>, body: &Value) -> Result<Value> {
+    let key = sha256_hex(to_string(body, &Style { sort_keys: true, ..Style::utf8(None) }).as_bytes())[..24].to_owned();
+    if let Ok(mut sent) = sent.lock() {
+        sent.push(sha256_hex(to_string(body, &Style::utf8(None)).as_bytes()).into());
+    }
+    match &case["replies"][&*key] {
+        Value::Null => Err(py::Error::runtime(format!("Python 没有发过这个请求：{}", to_string(body, &Style::utf8(Some(1))))).into()),
+        known => recorded(known),
     }
 }
 
-fn run(case: &Value) -> Value {
-    let sent = Mutex::new(Vec::new());
+/// 跑一趟，返回结局、每页的结果、用量。
+pub fn run(case: &Value, send: impl Fn(&Value) -> Result<Value> + Sync + std::marker::Send) -> Object {
     let some = |key: &str| Some(text(case, key)).filter(|text| !text.is_empty());
     let mut agent = Agent::new(Options {
         model: text(case, "model"),
         reviewer_model: some("reviewer"),
-        send: Box::new(|body| reply(case, &sent, body)),
+        send: Box::new(send),
         cache_dir: some("cache_dir").map(Into::into),
         effort: some("effort"),
         instructions: text(case, "instructions"),
@@ -104,16 +108,17 @@ fn run(case: &Value) -> Value {
     };
     let Usage { requests, cached, input_tokens, output_tokens, .. } = agent.usage;
     let usage = array![requests, cached, input_tokens, output_tokens];
-    drop(agent);
-    object! { "outcome" => outcome, "pages" => pages_done, "usage" => usage, "sent" => sent.into_inner().unwrap_or_default() }
+    [("outcome", outcome), ("pages", pages_done.into()), ("usage", usage)].into_iter().collect()
 }
 
 fn main() {
     for line in std::io::stdin().lines() {
         let path = line.expect("用例的路径");
         let mut case = parse(&std::fs::read_to_string(&path).expect("用例")).expect("用例是 JSON");
-        let result = run(case.object_mut().map(|case| Value::from(std::mem::take(case))).as_ref().expect("用例是对象"));
-        std::fs::write(format!("{path}.out"), to_string(&result, &Style::utf8(None))).expect("写结果");
+        let (sent, case) = (Mutex::default(), case.object_mut().map(|case| Value::from(std::mem::take(case))).expect("用例是对象"));
+        let mut result = run(&case, |body| reply(&case, &sent, body));
+        result.insert("sent", sent.into_inner().unwrap_or_default());
+        std::fs::write(format!("{path}.out"), to_string(&result.into(), &Style::utf8(None))).expect("写结果");
         println!("{path}");
     }
 }

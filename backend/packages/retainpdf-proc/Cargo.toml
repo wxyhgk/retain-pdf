@@ -3,6 +3,10 @@ name = "retainpdf-proc"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+# 只给测试用：让测试程序自己当子进程（`test_fixtures.rs`）。
+test-fixtures = []
+
 [dependencies]
 anyhow = "1"
 libc = "0.2"

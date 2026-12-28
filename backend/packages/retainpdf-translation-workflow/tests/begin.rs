@@ -1,6 +1,7 @@
 //! 开翻前和停下时。和 Python 版的对照在 `tools/compare_workflow.py`。
 use retainpdf_json::{array, object, Object, Value};
 use retainpdf_translation_core::artifacts::{DispatchGate, Outcome, RequestJournal};
+use retainpdf_translation_core::terms::{GlossaryEntry, Level, MatchMode};
 use retainpdf_translation_workflow::concurrency::{allocate_workers, initial_limit, Queues};
 use retainpdf_translation_workflow::{fixed_translations, pages, shutdown};
 use std::sync::Arc;
@@ -24,6 +25,16 @@ fn pages_are_clamped_to_the_book() {
 }
 
 #[test]
+fn a_page_keeps_the_file_name_it_started_with() {
+    let dir = std::env::temp_dir().join(format!("retainpdf-page-names-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("page-002-deepseek.json"), "[]").unwrap();
+    assert_eq!(pages::page_path(&dir, 0), dir.join("page-001.json"));
+    assert_eq!(pages::page_path(&dir, 1), dir.join("page-002-deepseek.json"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_symbol_table_names_the_terms_of_the_book() {
     let symbol = |id: &str, source: &str| object! {"block_id" => id, "metadata" => object! {"fixed_translation_term_source" => source}};
     let blocks = array![symbol("a", "radius of  the shell."), symbol("b", "Radius of the shell"), symbol("c", "ab"), object! {"block_id" => "d"}];
@@ -35,6 +46,9 @@ fn a_symbol_table_names_the_terms_of_the_book() {
     let terms = fixed_translations::book_terms(&document, &[]).unwrap();
     let terms: Vec<_> = terms.iter().map(|term| (term.source.as_str(), term.target.as_str())).collect();
     assert_eq!(terms, [("radius of the shell", "壳层半径")]);
+    // 用户术语表里有的，听用户的
+    let user = GlossaryEntry::new("Radius of the Shell", "球壳半径", Level::Preferred, MatchMode::Exact).unwrap();
+    assert!(fixed_translations::book_terms(&document, &[user]).unwrap().is_empty());
 }
 
 /// 在途的回来了就走，没回来的等到时限；闸门关上以后新的发不出去。

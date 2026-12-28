@@ -206,9 +206,22 @@ impl Single<'_> {
         let mut last = error;
         if has_formulas(self.item)? && self.cx.retry.with_tags {
             log!("{label}: retrying with tagged single-item format for placeholder stability");
-            // 本来该 `self.with_aliases("tagged")`，还不行就往下走；Python 少传一个参数，走到这里一定报错，这一块就翻不成了
-            let message = "try_tagged_placeholder_route() missing 1 required keyword-only argument: 'stable_placeholder_text_fn'";
-            return Err(retainpdf_model_client::Error::new("TypeError", message).into());
+            match self.with_aliases("tagged") {
+                Ok(payload) => {
+                    let route = Route { path: &["block_level", "tagged_placeholder_retry"], mode: &["tagged"], ..Default::default() };
+                    return self.finish(payload, route).map(Ok);
+                }
+                Err(error) if error.is_value() => {
+                    log!("{label}: tagged single-item failed attempt {attempt}/{attempts}: {}", error.described());
+                    last = error;
+                }
+                Err(error) if error.is_transport() => {
+                    self.defer(&error, false)?;
+                    let path = ["block_level", "tagged_placeholder_retry", "failed"];
+                    return self.transport_failed(&path, "tagged_transport_failure").map(Ok);
+                }
+                Err(error) => return Err(error),
+            }
         }
         let is_raw_worthy =
             matches!(last.reason(), Some(Reason::Empty | Reason::EnglishResidue | Reason::Math { .. } | Reason::Protocol));
@@ -218,9 +231,8 @@ impl Single<'_> {
             match self.to.plain(self.item, guidance, self.cx, self.how(&format!("{label} raw"), timeout)) {
                 Ok(payload) => {
                     log!("{label}: raw plain-text single-item ok in {}", since(started));
-                    // 和 Python 一样，这条路不还原术语
                     let route = Route { path: &["block_level", "plain_text_raw"], mode: &["plain_text"], ..Default::default() };
-                    return Ok(Ok(attach(payload, self.item, self.cx, route)?));
+                    return self.finish(payload, route).map(Ok);
                 }
                 Err(error) if error.is_value() => {
                     log!("{label}: raw plain-text single-item failed after {}: {}", since(started), error.described());
@@ -377,8 +389,9 @@ impl Single<'_> {
             extend(diagnostics, &outcome::formula_diagnostics(item)?);
         }
         payload.set("translation_diagnostics", diagnostics)?;
+        // 先查再还原；留了原文的句子里也有占位符
         validate(item, &payload)?;
-        Ok(payload)
+        Ok(restore_terms(payload, item)?)
     }
 
     fn sentence(&self, sentence: &str, number: usize, guidance: &str) -> Result<String> {
@@ -388,10 +401,8 @@ impl Single<'_> {
         };
         let label = format!("{} sent#{number}", self.label);
         let payload = match ask(&label) {
-            Ok(payload) => restore_terms(payload, self.item)?,
-            // 和 Python 一样，第二次的不还原术语
             Err(error) if matches!(error.reason(), Some(Reason::Empty | Reason::EnglishResidue)) => ask(&format!("{label} raw"))?,
-            Err(error) => return Err(error),
+            other => other?,
         };
         Ok(payload.trimmed("translated_text")?.to_string())
     }
@@ -501,10 +512,10 @@ impl Single<'_> {
         // 这一问的时限不看能不能放下
         let timeout = Single { can_defer: true, item: &item, ..*self }.timeout()?;
         let payload = self.to.tagged(&aliased, &guidance, self.cx, self.how(&format!("{label} {name}"), timeout))?;
-        let payload = restore_terms(placeholders::restore_aliases(&payload, &aliases)?, &item)?;
-        let payload = canonicalize(&item, &payload)?;
-        let payload = attach(payload, &item, self.cx, Route { path: &["block_level"], mode: &["tagged"], ..Default::default() })?;
+        let payload = canonicalize(&item, &placeholders::restore_aliases(&payload, &aliases)?)?;
+        // 先查再还原：还原以后占位符就没了，查必然不过
         validate(&item, &payload)?;
+        let payload = restore_terms(payload, &item)?;
         log!("{label}: tagged single-item ok in {}", since(started));
         Ok(payload)
     }

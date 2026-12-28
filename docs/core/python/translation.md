@@ -192,6 +192,14 @@ OCR 做完的那一轮不扣、全部翻完，再走和整本一次翻一样的�
   （`ocr_stream.rs` 的 `clear_failed_ocr_stream`），因为两个进程谁先起来说不准。Rust 补标清单时的临时文件名每次不同（以前固定 `.manifest.json.tmp`）。
   眼下的执行路径碰不到这种情形（流式时父任务的 attempt 一建就是翻译阶段，续跑不重跑 OCR），是给以后「原地重跑 OCR」留的。
 
+### 普通引擎：一块翻不出来时（2026-12-29）
+
+- 一块的回答一直没法用（坏 JSON、短得不正常、丢了一半），只有这一块算失败，进最后的补译，整本接着翻。以前整本停下。
+  例外：Key 被拒、额度用完、普通的 HTTP 400 仍然停下整本；走后端模型执行器时，一块修一次还不行就停下整份。
+- 术语、公式的占位符（`<t1-513/>` 这种）一律先检查译文、再换回原样，逐句翻和「原样重试」也一样。以前这两条路会把占位符留在译文里，带公式的句子总被判不合格。
+
+测试：`backend/packages/retainpdf-translation-classic/tests/flows.rs`。
+
 ### 翻译引擎 agent（`translation.engine=agent`）
 
 2026-10-30 接进正式流程，任务可以选，默认仍是上面的流程（`legacy`）。分支在 `workflow/execution_runner.py`：
@@ -280,7 +288,7 @@ agent 核心只许用标准库，`checks.dollars_balanced` 是抄本，`test_dol
 模型读完一串「某某：内容」的小节，会照着格式自己补一个「译文：」再写译文。
 不要靠事后删标签来补：模型输出出现标签，先回头看提示词哪里留了这个空。
 
-只改这两个函数不会让翻译缓存失效：缓存键里的 `prompt_hash` 只覆盖 `prompts/*.txt`。
+只改这两个函数不会让翻译缓存失效：缓存键里的 `prompt_hash` 只覆盖提示词文件（`backend/packages/retainpdf-translation-core/prompts/*.txt`）。
 
 ## 凭证与页范围
 

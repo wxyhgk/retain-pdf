@@ -24,5 +24,6 @@ tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 
 [dev-dependencies]
+retainpdf-proc = { path = "../retainpdf-proc", features = ["test-fixtures"] }
 # 测试里往库里装触发器，模拟某一个任务的写入失败（启动对账逐个任务隔离错误）。
 rusqlite = { version = "0.31", features = ["bundled"] }

@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -16,36 +15,12 @@ use crate::db::documents::sha256_hex;
 use crate::models::domain::{
     now_iso, CreateJobInput, JobArtifacts, JobSnapshot, JobStatusKind, UploadRecord, WorkflowKind,
 };
-use crate::test_support::python::project_venv_bin as venv_bin;
+pub(super) use retainpdf_api_base::test_fixtures::pdf_texts;
+use retainpdf_api_base::test_fixtures::pdf_with_texts;
 
 pub(super) fn make_pdf(path: &Path, texts: &[&str]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let output = Command::new(venv_bin("python"))
-        .arg("-c")
-        .arg(
-            "import sys, fitz\n\
-             doc = fitz.open()\n\
-             for t in sys.argv[2:]:\n    doc.new_page(width=595, height=842).insert_text((72, 100), t, fontsize=24)\n\
-             doc.save(sys.argv[1])",
-        )
-        .arg(path)
-        .args(texts)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-}
-
-pub(super) fn pdf_texts(bytes: &[u8]) -> String {
-    let file = std::env::temp_dir().join(format!("merged-reading-{:016x}.pdf", fastrand::u64(..)));
-    fs::write(&file, bytes).unwrap();
-    let output = Command::new(venv_bin("python"))
-        .arg("-c")
-        .arg("import sys, fitz\nprint('|'.join(p.get_text().strip() for p in fitz.open(sys.argv[1])))")
-        .arg(&file)
-        .output()
-        .unwrap();
-    let _ = fs::remove_file(&file);
-    String::from_utf8(output.stdout).unwrap().trim().to_string()
+    fs::write(path, pdf_with_texts(texts)).unwrap();
 }
 
 pub(super) fn seed_document(state: &crate::AppState, pages: &[&str]) -> String {

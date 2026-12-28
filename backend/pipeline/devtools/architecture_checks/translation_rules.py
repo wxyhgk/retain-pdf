@@ -22,7 +22,6 @@ TRANSLATION_ALLOWED_ROOT_DIRS = {
     "artifacts",
     "core",
     "llm",
-    "prompts",
     "public",
     "services",
     "workflow",
@@ -231,9 +230,6 @@ TRANSLATION_LAYER_IMPORT_RULES: dict[str, tuple[str, ...]] = {
         "retainpdf_translation.artifacts",
         "retainpdf_translation.core",
         "retainpdf_translation.core.payload",
-    ),
-    "prompts": (
-        "retainpdf_translation.prompts",
     ),
     "public": (
         "retainpdf_translation.public",

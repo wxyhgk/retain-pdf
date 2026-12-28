@@ -264,7 +264,7 @@ async fn a_question_is_answered_with_its_form() {
     let answer = AnswerInput { action: Some("accept".into()), content: Some(json!({"chapter": "3"})), ..Default::default() };
     handle.answer(&state.requests[0].request_id, answer).await.unwrap();
     let turn = until(&handle, "answered", finished).await.turn.unwrap();
-    assert_eq!(turn.text(), r#"得到：{"action": "accept", "content": {"chapter": "3"}}"#);
+    assert_eq!(turn.text(), r#"得到：{"action":"accept","content":{"chapter":"3"}}"#);
 }
 
 /// 控制树改译文要用户确认：一张「旧 → 新」的卡片加一个请求；答了卡片定状态。没在答时不问、当没同意。

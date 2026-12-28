@@ -16,6 +16,8 @@ mod input;
 mod openai;
 mod output;
 mod skip;
+#[cfg(test)]
+mod tests;
 
 pub use connection::{connect, effort, Connection};
 

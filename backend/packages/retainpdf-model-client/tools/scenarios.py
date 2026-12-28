@@ -162,6 +162,11 @@ def build(port, args):
     add("two-models", [call(a), call(("other", a[1], "")), call(a)], [reply(error("x", "model_not_found"), 404), reply(ok(""))], diagnostics=diagnostics(a))
     add("two-keys", [call(a), call(a, api_key="two"), call(a)], [reply(error("x", keys[1]), 401), reply(ok(""))], diagnostics=diagnostics(a))
 
+    names = ["gpt-5", "gpt-5.5", "o3-mini", "o4", "gpt-4o", "claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-4-6", "claude-fable-5-2", "qwen3-32b", "Qwen3.8-27B", "qwen3-coder-plus",
+             "qwen3.8-max", "qwen-plus", "deepseek-reasoner", "glm-4.5", "some-model", "openai/gpt-5.5", " Qwen3.8-Flash "]
+    hosts = {(url, protocol) for _, url, protocol in MODELS}
+    for name, url, protocol in dict.fromkeys([*MODELS, *((name, url, protocol) for url, protocol in sorted(hosts) for name in names)]):
+        out.append({"id": f"{len(out)}-menu", "op": "menu", "protocol": protocol or "openai", "model": name, "base_url": url.strip()})
     domain(add)
     executor(add)
     texts(out, args)

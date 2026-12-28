@@ -1,4 +1,4 @@
-//! 合同里写死的几张词表，和 `document.v1.schema.json` 保持一致。
+//! 合同里写死的几张词表，和本包根目录的 `document.v1.schema.json` 保持一致（`tests/schema.rs` 比对）。
 
 pub const CONTENT_KINDS: [&str; 6] = ["text", "image", "table", "formula", "code", "unknown"];
 

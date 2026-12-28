@@ -38,6 +38,7 @@ mod translation_versions;
 mod study_version;
 mod phone_layout;
 mod phone_layout_api;
+mod phone_layout_model;
 mod study_words;
 mod model_executor;
 mod jobs_control_contract;

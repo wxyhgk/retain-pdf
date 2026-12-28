@@ -1,68 +1,66 @@
 use std::fs;
+use std::io::Write;
+use std::path::Path;
 use std::time::Duration;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
-use serde_json::Value;
+use retainpdf_proc::test_fixtures::{is_test_program, program_stdout, test_program};
+use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
 use super::jobs_common::{minimal_pdf_bytes, read_json, test_state};
 use crate::app::build_app;
 use crate::models::domain::{CreateJobInput, JobSnapshot, JobStatusKind, WorkflowKind};
 
-const FAKE_OCR_WORKER: &str = r##"
-import argparse
-import json
-import pathlib
-import shutil
+const SPEC: &str = "RETAIN_TEST_OCR_SPEC";
 
-parser = argparse.ArgumentParser()
-parser.add_argument("subcommand", nargs="?")
-parser.add_argument("--spec", required=True)
-args = parser.parse_args()
+/// 平时什么都不做；[`fake_worker`] 起这个测试程序时当 OCR 阶段：照说明把几样产物写好、报出来。
+#[test]
+fn ocr_program() {
+    if !is_test_program("ocr_program") {
+        return;
+    }
+    let spec: Value = serde_json::from_slice(&fs::read(std::env::var(SPEC).unwrap()).unwrap()).unwrap();
+    let job_root = Path::new(spec["job"]["job_root"].as_str().unwrap());
+    let write = |name: &str, bytes: &[u8]| {
+        let path = job_root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, bytes).unwrap();
+        path.display().to_string()
+    };
+    let source_pdf = write("source/input.pdf", &fs::read(spec["source"]["file_path"].as_str().unwrap()).unwrap());
+    let bbox = [24.0, 36.0, 280.0, 72.0];
+    let block = json!({
+        "block_id": "p001-b0000", "bbox": bbox, "geometry": {"bbox": bbox}, "reading_order": 0,
+        "content": {"kind": "text", "text": "OCR lifecycle source text"}, "text": "OCR lifecycle source text", "type": "text",
+    });
+    let document = json!({
+        "schema": "normalized_document_v1", "schema_version": "1.1", "page_count": 1, "assets": {},
+        "pages": [{"page_index": 0, "width": 595.0, "height": 842.0, "unit": "pt", "blocks": [block]}],
+    });
+    let normalized = write("ocr/normalized/document.v1.json", document.to_string().as_bytes());
+    let report = write("ocr/normalized/document.v1.report.json", br#"{"validation": {"valid": true}}"#);
+    write("md/full.md", b"# OCR lifecycle\n\nOCR lifecycle source text\n");
+    writeln!(
+        program_stdout(),
+        "job root: {}\nsource pdf: {source_pdf}\nnormalized document json: {normalized}\n\
+         normalization report json: {report}\nschema version: 1.1",
+        job_root.display()
+    )
+    .unwrap();
+    std::process::exit(0);
+}
 
-spec = json.loads(pathlib.Path(args.spec).read_text(encoding="utf-8"))
-job_root = pathlib.Path(spec["job"]["job_root"])
-source_input = pathlib.Path(spec["source"]["file_path"])
-source_pdf = job_root / "source" / "input.pdf"
-normalized = job_root / "ocr" / "normalized" / "document.v1.json"
-report = job_root / "ocr" / "normalized" / "document.v1.report.json"
-markdown = job_root / "md" / "full.md"
-
-source_pdf.parent.mkdir(parents=True, exist_ok=True)
-normalized.parent.mkdir(parents=True, exist_ok=True)
-markdown.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(source_input, source_pdf)
-normalized.write_text(json.dumps({
-    "schema": "normalized_document_v1",
-    "schema_version": "1.1",
-    "page_count": 1,
-    "assets": {},
-    "pages": [{
-        "page_index": 0,
-        "width": 595.0,
-        "height": 842.0,
-        "unit": "pt",
-        "blocks": [{
-            "block_id": "p001-b0000",
-            "bbox": [24.0, 36.0, 280.0, 72.0],
-            "geometry": {"bbox": [24.0, 36.0, 280.0, 72.0]},
-            "reading_order": 0,
-            "content": {"kind": "text", "text": "OCR lifecycle source text"},
-            "text": "OCR lifecycle source text",
-            "type": "text"
-        }]
-    }]
-}), encoding="utf-8")
-report.write_text(json.dumps({"validation": {"valid": True}}), encoding="utf-8")
-markdown.write_text("# OCR lifecycle\n\nOCR lifecycle source text\n", encoding="utf-8")
-
-print(f"job root: {job_root}", flush=True)
-print(f"source pdf: {source_pdf}", flush=True)
-print(f"normalized document json: {normalized}", flush=True)
-print(f"normalization report json: {report}", flush=True)
-print("schema version: 1.1", flush=True)
-"##;
+/// 阶段由后端程序带子命令起自己来跑，这里换成 [`ocr_program`]。
+fn fake_worker() -> String {
+    let (_, args) = test_program(module_path!(), "ocr_program");
+    format!(
+        "#!/bin/sh\nwhile [ \"$1\" != --spec ]; do shift; done\nexport {SPEC}=\"$2\"\nset -- '{}'\n{}\n",
+        args[2],
+        args[1].replace("$0", "$1")
+    )
+}
 
 fn multipart_upload_request(boundary: &str, pdf_bytes: &[u8]) -> Vec<u8> {
     let mut body = Vec::new();
@@ -98,13 +96,9 @@ async fn wait_for_terminal_job(state: &crate::AppState, job_id: &str) -> JobSnap
 async fn ocr_only_submission_reaches_reader_and_document_outputs() {
     let mut state = test_state("ocr-only-lifecycle");
     let bin_dir = state.config.data_root.join("bin");
-    // 阶段由后端程序带子命令起自己来跑，这里换成一个假程序。
     fs::create_dir_all(&bin_dir).expect("create bin dir");
-    let script = bin_dir.join("fake_ocr_worker.py");
-    fs::write(&script, FAKE_OCR_WORKER).expect("write fake stage worker");
     let worker = bin_dir.join("worker");
-    fs::write(&worker, format!("#!/bin/sh\nexec python3 '{}' \"$@\"\n", script.display()))
-        .expect("write fake worker wrapper");
+    fs::write(&worker, fake_worker()).expect("write fake worker");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

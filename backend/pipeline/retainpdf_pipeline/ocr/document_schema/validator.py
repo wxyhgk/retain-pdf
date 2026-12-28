@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import math
-from importlib import resources
 from pathlib import Path
 
 from retainpdf_pipeline.ocr.document_schema.classification import (
@@ -707,10 +706,9 @@ def validate_saved_document_path(path: Path) -> dict:
 
 
 def default_schema_json_path() -> Path:
-    resource = resources.files(__package__).joinpath(
-        DOCUMENT_SCHEMA_FILE_NAME.replace(".json", ".schema.json")
-    )
-    return Path(str(resource))
+    """格式定义认 Rust 包里那份，只有开发、测试时用得到（源码检出里才有）。"""
+    name = DOCUMENT_SCHEMA_FILE_NAME.replace(".json", ".schema.json")
+    return Path(__file__).resolve().parents[4] / "packages/retainpdf-normalize" / name
 
 
 __all__ = [

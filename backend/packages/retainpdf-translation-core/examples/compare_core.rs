@@ -186,7 +186,7 @@ fn run(dir: &Path, script: &Value, journal: &str) -> Result<Value> {
     Ok(run.build_summary().into())
 }
 
-fn call(dir: &Path, request: &Value) -> Value {
+pub fn call(dir: &Path, request: &Value) -> Value {
     let (a, b, c, d) = (&request[1], &request[2], &request[3], &request[4]);
     let mut items = list(a);
     let mut changed = |edit: &mut dyn FnMut(&mut [Value]) -> Result<Value>| {

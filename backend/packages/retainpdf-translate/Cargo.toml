@@ -21,3 +21,7 @@ retainpdf-translation-classic = { path = "../retainpdf-translation-classic" }
 retainpdf-translation-core = { path = "../retainpdf-translation-core" }
 retainpdf-translation-services = { path = "../retainpdf-translation-services" }
 retainpdf-translation-workflow = { path = "../retainpdf-translation-workflow" }
+
+# 只有测试用：后端入口放行的取值，和这里认得的比对。
+[dev-dependencies]
+retainpdf-core = { path = "../retainpdf-core" }

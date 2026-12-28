@@ -5,6 +5,7 @@
 输入是随机拼的，`--events` 把真实的事件照原样重发一遍，`--manifests` 读真实的 OCR 就绪清单。
 """
 import argparse
+import builtins
 import contextlib
 import contextvars
 import io as stdio
@@ -26,7 +27,7 @@ from retainpdf_base import contracts, credentials, events, io, local_env, ocr_st
 from retainpdf_pipeline.foundation.shared import structured_errors  # noqa: E402
 
 TS = re.compile(r'("(?:ts|created_at)": ?")\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{6})?Z"')
-BUILTIN = {name: getattr(__builtins__, name) for name in
+BUILTIN = {name: getattr(builtins, name) for name in
            ("MemoryError", "ImportError", "ModuleNotFoundError", "FileNotFoundError", "PermissionError", "OSError")}
 
 

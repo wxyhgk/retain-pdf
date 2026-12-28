@@ -1,38 +1,44 @@
 //! 只给测试用的小工具：rust_api 和各领域包的测试都用，经 `test-fixtures` 特性打开，生产构建里没有。
 
-use std::path::{Path, PathBuf};
-
-/// 项目虚拟环境里的可执行文件（`python`、`retainpdf-pipeline`……）。
-///
-/// UV_PROJECT_ENVIRONMENT 优先 —— worktree 里环境不在 `<repo>/backend/.venv`
-/// （那个带绝对路径的符号链接已撤出仓库，见 ops/development/dev_stack.py 的注释）。
-/// 环境缺了就红，不静默跳过：这些测试守的正是 Rust 与 Python 的接缝。
-pub fn project_venv_bin(name: &str) -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let relative = if cfg!(windows) {
-        PathBuf::from("Scripts").join(format!("{name}.exe"))
-    } else {
-        PathBuf::from("bin").join(name)
-    };
-    std::env::var_os("UV_PROJECT_ENVIRONMENT")
-        .map(PathBuf::from)
-        .into_iter()
-        .chain([root.join("backend/.venv"), root.join(".venv")])
-        .map(|venv| venv.join(&relative))
-        .find(|path| path.is_file())
-        .expect(
-            "a project Python environment is required \
-             (set UV_PROJECT_ENVIRONMENT or create <repo>/backend/.venv)",
-        )
-}
+use retainpdf_pdf::Document;
 
 /// 一页、指定页面尺寸的最小 PDF（只有页面框，没有内容）。
 pub fn minimal_pdf_bytes(width: i64, height: i64) -> Vec<u8> {
-    let objects = [
+    assemble(&[
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
         format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] >>"),
+    ])
+}
+
+/// 每页写一行字（英文、数字）的 A4 PDF。
+pub fn pdf_with_texts(texts: &[&str]) -> Vec<u8> {
+    let kids: String = (0..texts.len()).map(|at| format!("{} 0 R ", at * 2 + 4)).collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", texts.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
     ];
+    for (at, text) in texts.iter().enumerate() {
+        let content = format!("BT /F 24 Tf 72 742 Td ({text}) Tj ET");
+        objects.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 3 0 R >> >> /Contents {} 0 R >>",
+            at * 2 + 5
+        ));
+        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
+    }
+    assemble(&objects)
+}
+
+/// 每页的字，页和页之间隔一个 `|`。
+pub fn pdf_texts(bytes: &[u8]) -> String {
+    let document = Document::parse(bytes.to_vec()).unwrap();
+    let pages = document.page_ids().unwrap();
+    let texts: Vec<_> = pages.into_iter().map(|page| document.text_page(page).unwrap().text().trim().to_string()).collect();
+    texts.join("|")
+}
+
+fn assemble(objects: &[String]) -> Vec<u8> {
     let mut bytes = b"%PDF-1.4\n".to_vec();
     let mut offsets = vec![0usize];
     for (idx, object) in objects.iter().enumerate() {

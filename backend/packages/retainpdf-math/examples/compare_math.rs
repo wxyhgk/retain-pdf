@@ -34,13 +34,16 @@ fn call(name: &str, a: &str, b: &Value) -> Result<Value> {
     })
 }
 
+pub fn answer(request: &Value) -> Value {
+    call(request[0].as_str().unwrap_or_default(), request[1].as_str().unwrap_or_default(), &request[2])
+        .unwrap_or_else(|error| object! { "error" => array![error.kind, error.message] })
+}
+
 fn main() -> io::Result<()> {
     let mut out = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lock().lines() {
         let request = retainpdf_json::parse(&line?).expect("不是 JSON");
-        let result = call(request[0].as_str().unwrap_or_default(), request[1].as_str().unwrap_or_default(), &request[2])
-            .unwrap_or_else(|error| object! { "error" => array![error.kind, error.message] });
-        writeln!(out, "{}", to_string(&result, &Style::default()))?;
+        writeln!(out, "{}", to_string(&answer(&request), &Style::default()))?;
     }
     out.flush()
 }

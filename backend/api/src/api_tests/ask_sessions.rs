@@ -1,12 +1,13 @@
-//! 后端托管的问答会话（契约 `ask-sessions.v1`，2026-12-24）：起真的后端，自带 agent 的 Python 换成假 ACP agent
-//! （服务商包的 `acp/live/tests/fake_agent.py`，真子进程）。钉键集合，看断开重连、两个窗口、重发、重启、停机。
+//! 后端托管的问答会话（契约 `ask-sessions.v1`，2026-12-24）：起真的后端，自带 agent 换成假 ACP agent
+//! （服务商包的 `acp/live/tests/fake_agent.rs`，真子进程）。钉键集合，看断开重连、两个窗口、重发、重启、停机。
 #![cfg(unix)]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::http::StatusCode;
+use retainpdf_proc::test_fixtures::{is_test_program, test_program};
 use serde_json::{json, Value};
 
 use super::job_view_contract::{assert_definition, contract};
@@ -24,17 +25,29 @@ use crate::AppState;
 const CONTRACT: &str = "ask-sessions.v1.schema.json";
 const BASE: &str = "/api/v1/ai/ask-sessions";
 
-/// 假 agent 当自带 agent 的 Python：不管参数，起假 agent 的脚本。
-fn fake_python(dir: &Path, fake: &str) -> String {
+#[path = "../../../packages/retainpdf-providers/src/acp/live/tests/fake_agent.rs"]
+mod fake_agent;
+
+/// 平时什么都不做；[`fake_worker`] 起这个测试程序时当假 agent。
+#[test]
+fn agent_program() {
+    if is_test_program("agent_program") {
+        fake_agent::run();
+    }
+}
+
+/// 假 agent 当 worker 程序：不管参数，起假 agent。
+fn fake_worker(dir: &Path, fake: &str) -> String {
     use std::os::unix::fs::PermissionsExt;
-    let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../packages/retainpdf-providers/src/acp/live/tests/fake_agent.py");
-    let (path, sessions) = (dir.join("fake-python"), dir.join("fake-sessions"));
+    let (path, sessions) = (dir.join("fake-worker"), dir.join("fake-sessions"));
     std::fs::create_dir_all(&sessions).unwrap();
+    let (_, args) = test_program(module_path!(), "agent_program");
     let text = format!(
-        "#!/bin/sh\nFAKE='{fake}' FAKE_LOG='{}' FAKE_STATE='{}' exec python3 -u '{}'\n",
+        "#!/bin/sh\nexport FAKE='{fake}' FAKE_LOG='{}' FAKE_STATE='{}'\nset -- '{}'\n{}\n",
         dir.join("heard.log").display(),
         sessions.display(),
-        script.display()
+        args[2],
+        args[1].replace("$0", "$1")
     );
     std::fs::write(&path, text).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -54,7 +67,7 @@ fn write_vault(data_root: &Path) {
 fn config(name: &str, fake: &str) -> AppConfig {
     let dirs = TestDirs::create(&format!("rust-api-ask-sessions-{name}-{}", fastrand::u64(..)));
     let mut config = dirs.config();
-    config.worker_command = fake_python(&config.data_root, fake);
+    config.worker_command = fake_worker(&config.data_root, fake);
     write_vault(&config.data_root);
     config
 }

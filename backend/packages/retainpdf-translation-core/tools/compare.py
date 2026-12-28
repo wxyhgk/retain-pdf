@@ -489,11 +489,11 @@ def main(build=build, expected=expected, clean=str):
     parser.add_argument("--count", type=int, default=1500)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--show", type=int, default=3)
-    parser.add_argument("--extra", type=Path, help="另外的输入，一行一个，capture_test_inputs.py 写的")
+    parser.add_argument("--extra", type=Path, help="另外的输入：各包 tests/python_cases.jsonl")
     args = parser.parse_args()
     requests = build(args.jobs, random.Random(args.seed), args.count)
     if args.extra:
-        requests += [json.loads(line) for line in args.extra.read_text(encoding="utf-8").splitlines()]
+        requests += [json.loads(line)[1] for line in args.extra.read_text(encoding="utf-8").splitlines()]
     folders = [args.scratch / name for name in ("rs", "py")]
     for folder in folders:
         folder.mkdir(parents=True, exist_ok=True)

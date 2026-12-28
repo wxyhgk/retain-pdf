@@ -83,11 +83,7 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loa
         skips_titles: request.skips_titles,
     };
     let fix = spec.translates_toc.then(|| -> FixTranslations { Box::new(move |document| toc::fix(document, &fixing)) });
-    let engine: &dyn Engine = match &*spec.engine {
-        LEGACY => &Classic,
-        "agent" => &AgentEngine,
-        other => return Err(Error::value(format!("unknown translation engine {} (expected one of legacy, agent)", str_repr(other)))),
-    };
+    let engine = engine(&spec.engine)?;
     let shared = Shared { client: &client, events: &events, sink: &StdoutSink, gate };
     let finished = execute(request, engine, shared, fix)?;
     if spec.translates_tables {
@@ -105,6 +101,14 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loa
     }
     let seconds = started.elapsed().as_secs_f64();
     report_results(spec, &events, &finished, Files { document, report, events: events_path }, prepared.summary, seconds)
+}
+
+pub(crate) fn engine(name: &str) -> Result<&'static dyn Engine> {
+    match name {
+        LEGACY => Ok(&Classic),
+        "agent" => Ok(&AgentEngine),
+        other => Err(Error::value(format!("unknown translation engine {} (expected one of legacy, agent)", str_repr(other)))),
+    }
 }
 
 fn say(label: &str, path: &Path) {

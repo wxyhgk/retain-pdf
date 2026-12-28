@@ -5,6 +5,10 @@
     PYTHONPATH=<backend 下 base、math、pipeline、translation、translation-classic 的绝对路径> \
         python tools/compare.py [--only 名字] [--fuzz 300] [--jobs <data/jobs>] [--extra <capture_test_inputs.py 录的>]
 
+`--record` 只跑 Python 版，挑一部分场景连同答案写成 `retainpdf-providers/tests/model_requests.jsonl`，
+`tests/model_requests.rs` 不联网照着放一遍。录完再 `UPDATE_REQUESTS=1 cargo test -p retainpdf-providers --test model_requests`，
+只该改掉 Key 里有换行时的报错（见 `known`）。
+
 Python 版删掉以后这个脚本一起删。
 """
 from __future__ import annotations
@@ -177,6 +181,8 @@ class Python:
             return self.text(it)
         if it.get("op") == "control":
             return outcome(lambda: self.control(it))
+        if it.get("op") == "menu":
+            return self.menu(it)
         return outcome(lambda: self.calls(it))
 
     def calls(self, it):
@@ -290,6 +296,13 @@ class Python:
                 cached(scoped).term_scope_summary_for_item(item),
                 [t.plain_text_seconds, t.batch_plain_text_seconds, t.formula_segment_seconds, t.long_plain_text_seconds, t.transport_tail_retry_seconds]]
 
+    def menu(self, it):
+        from retainpdf_translation.llm.shared import model_wire
+
+        menu = model_wire.thinking_menu(protocol=it["protocol"], model=it["model"], base_url=it["base_url"])
+        return menu and {"levels": [{"value": value, "fields": menu.candidates(value)} for value in menu.values()],
+                         "by_setting": [value for _, value in menu.by_setting], "guessed": menu.guessed, "source": menu.source}
+
     def text(self, it):
         from retainpdf_translation.llm import result_payload
         from retainpdf_translation.llm.shared import response_parsing as r, structured_output as o, structured_parsers as p
@@ -354,18 +367,45 @@ class Rust:
     def run(self, it):
         self.process.stdin.write(json.dumps(it) + "\n")
         self.process.stdin.flush()
-        says, result = [], None
-        while result is None:
+        says = []
+        while True:
             line = self.process.stdout.readline()
             if not line:
                 raise SystemExit(f"Rust 程序退出了：{it.get('id') or it}")
             if line.startswith("\x01begin"):
                 says = []
             elif line.startswith("\x01"):
-                result = json.loads(line[1:])
+                return json.loads(line[1:]), says
             else:
                 says.append(line.rstrip("\n"))
-        return result, says
+
+
+def sampled(scenarios):
+    """同名的场景太多的只挑一些；要真连网络的、解析回答的（另有用例）不要。"""
+    most = {"ask": 110, "nocache": 4, "stream": 60, "bad-body": 30, "retry-after": 12, "control": 40, "text": 0, "domain": 0, "domain-shared": 0, "domain-empty": 0, "domain-error": 0}
+    groups = {}
+    for it in scenarios:
+        if "$SELF" not in json.dumps(it) and "fuzz" not in it["id"] and not any("mode" in r and r["mode"] in ("drop", "cut") for r in it.get("replies", [])):
+            groups.setdefault(it["id"].split("-", 1)[1], []).append(it)
+    dice = random.Random(1)
+    for name, group in groups.items():
+        count = most.get(name, max(2, len(group) // 20) if name.startswith("error-") else max(5, len(group) // 10) if name.startswith("recover-") else len(group))
+        keep = sorted(dice.sample(range(len(group)), min(count, len(group))))
+        yield from (group[at] for at in keep)
+
+
+def record(it, end, asked):
+    """一行一个场景：回答只留用到的，补上状态行的说明；问法、回答、结果、发出去的请求和上一次一样的写成 null。"""
+    once = lambda rows: [None if at and row == rows[at - 1] else row for at, row in enumerate(rows)]  # noqa: E731
+    if it.get("op"):
+        return [it, end["result"]]
+    replies = [{"reason": Handler.responses.get(r.get("status", 200), ("",))[0], **r} for r in it.pop("replies")[: len(asked)]]
+    result = end["result"]
+    if "ok" in result:
+        result["ok"].pop("summary", None)
+        result["ok"]["results"] = once(result["ok"]["results"])
+    it["calls"] = once(it["calls"])
+    return [{**it, "replies": once(replies)}, {"result": result, "sent": once(asked)}]
 
 
 def main():
@@ -377,6 +417,7 @@ def main():
     parser.add_argument("--show", type=int, default=20)
     parser.add_argument("--jobs", type=Path)
     parser.add_argument("--extra", type=Path)
+    parser.add_argument("--record", type=Path)
     args = parser.parse_args()
     for name in [name for name in os.environ if name.lower().endswith("_proxy") or name.startswith("RETAIN_")]:
         del os.environ[name]
@@ -390,17 +431,21 @@ def main():
 
     part, parts = map(int, args.part.split("/"))
     chosen = [it for it in scenarios.build(port, args) if args.only in it["id"]][part::parts]
+    if args.record:
+        chosen = list(sampled(chosen))
+    lines = []
     failed, ignored = 0, 0
     with tempfile.TemporaryDirectory() as root:
         import retainpdf_translation.llm.domain_context  # noqa: F401
         from retainpdf_base import paths
 
         paths.DOMAIN_CONTEXT_CACHE_DIR = Path(root, "cache-p", "_domain_context_cache")
-        python, rust = Python(port), Rust(port, str(Path(root, "cache-r")))
+        python, rust = Python(port), None if args.record else Rust(port, str(Path(root, "cache-r")))
         for number, it in enumerate(chosen):
+            whole = dict(it)
             server.scripts[it["id"]] = it.pop("replies", [])
             ends = []
-            for side in "pr":
+            for side in "p" if args.record else "pr":
                 folder = Path(root, side, str(number))
                 folder.mkdir(parents=True)
                 sent = json.loads(json.dumps({**it, "dir": str(folder)}).replace("$SELF", f"http://127.0.0.1:{port}/{side}-{it['id']}"))
@@ -422,6 +467,12 @@ def main():
                 if "$SELF" in json.dumps(it):  # 地址里带着哪一边，请求键不会一样
                     for row in ends[-1]["journal"] or []:
                         row["request_key"] = "*"
+            if args.record:
+                line = json.dumps(record(whole, ends[0], server.seen.get(("p", it["id"]), [])), ensure_ascii=False)
+                # 网络库自己的话、半个表情符号（写不成 UTF-8）的不留
+                if not re.search("urllib3|HTTPConnection|[\ud800-\udfff]", line):
+                    lines.append(line + "\n")
+                continue
             found = list(differences(*ends))
             new = [it for it in found if not known(*it)]
             ignored += bool(found) and not new
@@ -433,6 +484,10 @@ def main():
                         a, b = str(a), str(b)
                         at = max(0, len(os.path.commonprefix([a, b])) - 40)
                         print(f"  {where} 第 {at} 字起\n    python {a[at:at + 300]!r}\n    rust   {b[at:at + 300]!r}")
+        if args.record:
+            args.record.write_text("".join(lines), encoding="utf-8")
+            print(f"{len(lines)} 个场景，{args.record.stat().st_size} 字节")
+            return 0
         rust.process.stdin.close()
     print(f"{len(chosen)} 个场景，{failed} 个不一样，{ignored} 个只有已知差别")
     return 1 if failed else 0

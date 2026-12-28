@@ -62,6 +62,10 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   不用倒着再跑（2026-10-30 定，以前整套倒序再跑一遍）。
   翻译的测试在 `backend/pipeline/devtools/tests/translation`，翻译包自己的冒烟测试在 `backend/translation/tests`。
   它会连带跑 `tests/performance/pipeline/tests`；提示词快照有 sha256 守卫，改提示词只重录受影响的用例。
+- 改了 Rust 的翻译（`backend/packages/` 下的 `retainpdf-translat*`、`retainpdf-blocks`、`-math`、`-stage-base`、`-model-*`、`-toc-agent`、`-table-agent`、`-providers`）：
+  跑改到的包和 `cargo test -p retainpdf-translate`。照 Python 版录下的用例在各包 `tests/*.jsonl`，有意改了行为才重写，看 diff 只该有预期的：
+  `UPDATE_FLOWS=1 … -p retainpdf-translation-classic --test flows`、`UPDATE_RUNS=1 … -p retainpdf-translation-agent --test runs`、
+  `UPDATE_REQUESTS=1 … -p retainpdf-providers --test model_requests`；`python_cases.jsonl` 改那一行。来历见 `docs/ops/planning/backend-to-rust/20261229-Python翻译测试对照.md`。
 - 改了翻译 agent 包 `backend/translation-agent/`：跑 `python -m pytest backend/translation-agent/tests`，以及测试系统的
   `backend/pipeline/devtools/tests/agent_lab`（它调这个包）。核心 `retainpdf_translation_agent` 只许用标准库，测试里钉着；
   接线 `retainpdf_translation_agent_engine` 依赖翻译包，它的测试在翻译测试里（`test_agent_flow.py`、`test_agent_openai.py`），跑翻译测试。
@@ -88,9 +92,9 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
 - Rust 包名统一是 `retainpdf-*`（`cargo -p` 用这个，代码里写 `retainpdf_*`），和 Python 的 `retainpdf-math`、`retainpdf-pipeline` 一样；
   `backend/packages/`、`database/` 下的目录名就是包名。应用目录 `backend/api`、`backend/cli`、`backend/jobs` 和可执行文件名
   （`rust_api`、`retain-jobsd`、`retainpdf`）没改，对照表在 `docs/core/contributing/backend.md`。
-- worktree 里没有 `backend/.venv`，跑 Python 和 rust_api 测试前指向主检出的环境：
-  `UV_PROJECT_ENVIRONMENT=<主检出>/backend/.venv`，`PATH=<主检出>/backend/.venv/bin:$PATH`
-  （rust_api 的部分测试要用 PATH 上的 `retainpdf-pipeline`）。
+- worktree 里没有 `backend/.venv`，跑 Python 测试前指向主检出的环境：
+  `UV_PROJECT_ENVIRONMENT=<主检出>/backend/.venv`，`PATH=<主检出>/backend/.venv/bin:$PATH`。
+  `cargo test --workspace` 不用 Python（2026-12-29 起，PATH 上没有也能过）。
 - `model_executor` 的测试以前并行跑会偶发失败（测试用的超时太紧，2026-10-16 放宽了），合并前照旧再用 `--test-threads=1` 跑一遍（CI 的 Tests 里有这一步，本地复现时自己跑）：执行器本身的测试在 `retainpdf-providers` 包里，
   要搭整个应用的几个在 `retainpdf-api` 的 `api_tests::model_executor`。
 - 不要对整个已有文件跑 rustfmt（仓库没有整体格式化过）；从 stdin 喂给 `rustfmt --check` 永远返回 0，不能当检查用。
@@ -135,7 +139,8 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
 - 领域之间只能往下依赖，允许的方向登记在 `ALLOWED_DOMAIN_DEPENDENCIES`，也不许有环；两边都要用的东西往下放。
   按编号读出任务（`job_loading`）和错误类型（`AppError`）在单独的包 `retainpdf-api-base` 里，services 下面一层；
   rust_api 里照旧写 `crate::error`（`job_loading` 只有领域包用，写 `retainpdf_api_base::job_loading`）。
-  只给测试用的小工具（找项目 Python 环境的 `project_venv_bin`、最小 PDF `minimal_pdf_bytes`）也在底座包，挂在 `test-fixtures` 下。
+  只给测试用的小工具（造 PDF 的 `minimal_pdf_bytes`、`pdf_with_texts`，读字的 `pdf_texts`）也在底座包，挂在 `test-fixtures` 下。
+  Rust 测试不许用 Python：要真的子进程，几行的写 `sh`，复杂的用 `retainpdf-proc` 的 `test_fixtures::test_program`（测试程序自己当子进程）。
 - 接口的请求、返回类型放在它所属的领域包里（任务的在 `retainpdf-jobs` 的 `views/`，书库、术语表、文件链接、上传、备份各在自己的包），
   在 rust_api 的 `backend/api/src/models.rs` 里并进 `models::api`，路由照旧写 `crate::models::api::…`。核心包只放库里存的记录
   （任务、上传、文档、术语表、事件）和各领域都要用的小工具，不再加返回类型。

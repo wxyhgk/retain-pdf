@@ -292,3 +292,91 @@ fn one_block_alone_says_why_it_failed_and_is_not_asked_again() {
     assert_eq!((done.unwrap()["translated_text"].as_str().unwrap(), asked), (&*chinese("apple"), 1));
     assert_eq!(ask(200).1, 0, "缓存里有了");
 }
+
+/// 拿不准接不接的一对只问一次模型：连不上时照规则的来，下次再问；判过的存着，重跑不再问。
+#[test]
+fn an_unsure_pair_across_pages_is_asked_until_decided() {
+    let job = Job::new("unsure", &[]);
+    let first = "The apple tree grows slowly in cold regions and rarely bears fruit before its tenth year of life";
+    let document = document(&[&[PLUM, first], &["Pear trees prefer a warm valley and need careful pruning at the end of every single winter.", PLUM]]);
+    std::fs::write(job.dir.join("document.json"), to_string(&document, &Default::default())).unwrap();
+    let is_pair = |question: &str| question.contains("prev_text");
+    let count = move |asked: &[String]| asked.iter().filter(|question| is_pair(question)).count();
+    let run = |status: u16, decision: &'static str| {
+        for name in ["translation-checkpoint.v1.json", "page-001.json", "page-002.json"] {
+            _ = std::fs::remove_file(job.dir.join("translated").join(name));
+        }
+        let (finished, asked) = job.translate(1, None, move |question, _| match is_pair(question) {
+            true if decision == "说不清" => (200, decision.into()),
+            true => (status, format!("{{\"decisions\": [{{\"pair_id\": \"pair-001-001\", \"decision\": \"{decision}\"}}]}}")),
+            false => (200, "这种树在寒冷的地方长得很慢，要经常浇水，每年冬末都需要仔细修剪一次。".into()),
+        });
+        let groups = finished.unwrap().pages.values().flatten().filter(|item| !item["continuation_group"].as_str().unwrap_or("").is_empty()).count();
+        (groups, count(&asked))
+    };
+    let (groups, asked) = run(502, "join");
+    assert!(groups == 0 && asked >= 1, "{groups} {asked}");
+    assert_eq!(run(200, "说不清").0, 0, "答得认不出来也照规则的来");
+    assert_eq!(run(200, "join"), (2, 1));
+    assert_eq!(run(200, "break"), (2, 0), "判过了不再问");
+}
+
+/// 页不按次序到：第三页先到，再是第一页，最后第二页。译文、跨页的接续和整本一次翻的一样，每块只问一次。
+#[test]
+fn pages_out_of_order_come_out_the_same_as_the_whole_book() {
+    const HEAD: &str = "Every farmer in the northern valley knows that the olive harvest cannot begin until the workers have carefully inspected the";
+    const TAIL: &str = "lower branches of each tree and removed the leaves that were damaged by the early frost in the previous week.";
+    const CHERRY: &str = "The cherry tree is the first to lose its leaves when the nights become cold and the days grow short.";
+    let pages: [&[&str]; 3] = [&[APPLE, HEAD], &[TAIL, PEAR], &[PLUM, CHERRY]];
+    let answer = |question: &str| -> String {
+        let known = [("Every farmer", "北方山谷的农民都知道，工人仔细检查每棵树的低枝、摘掉上周早霜冻坏的叶子以后，橄榄才能开始收。"), ("cherry", "夜里变冷、白天变短时，樱桃树最先落叶。")];
+        known.iter().find(|(word, _)| question.contains(word)).map_or_else(|| chinese(question), |(_, text)| text.to_string())
+    };
+    let shown = |finished: Finished| -> Vec<Value> {
+        let brief = |item: &Value| array![item["item_id"].clone(), item["continuation_group"].clone(), item["translated_text"].clone()];
+        finished.pages.values().flatten().map(brief).collect()
+    };
+
+    let whole = Job::new("whole", &[]);
+    std::fs::write(whole.dir.join("document.json"), to_string(&document(&pages), &Default::default())).unwrap();
+    let (finished, asked) = whole.translate(1, None, move |question, _| (200, answer(question)));
+    let expected = shown(finished.unwrap());
+    assert_eq!((expected.len(), asked.len()), (6, 5));
+    assert!(!expected[1][1].as_str().unwrap().is_empty() && expected[1][1] == expected[2][1], "跨页那句接上了");
+
+    let job = Job::new("out-of-order", &[]);
+    let publish = move |writer: &mut OcrStreamWriter, ready: &[usize]| {
+        let shown: Vec<&[&str]> = (0..3).map(|page| if ready.contains(&page) { pages[page] } else { &[] }).collect();
+        writer.publish(&document(&shown), ready.len() == 3, Some(ready)).unwrap();
+    };
+    let mut writer = OcrStreamWriter::new(&job.dir.join("ocr"), "test", 3).unwrap();
+    publish(&mut writer, &[2]);
+    let writer = Mutex::new(writer);
+    let (finished, again) = job.translate(1, None, move |question, nth| {
+        assert_eq!(nth, 1, "问了两次：{question}");
+        // 只有第三页时问得到樱桃（李树扣着，不知道接不接上一页），再到第一页的苹果
+        if question.contains("cherry") {
+            publish(&mut writer.lock().unwrap(), &[0, 2]);
+        } else if question.contains("apple") {
+            publish(&mut writer.lock().unwrap(), &[0, 1, 2]);
+        }
+        (200, answer(question))
+    });
+    assert_eq!(shown(finished.unwrap()), expected);
+    let order: Vec<_> = again.iter().map(|question| ["cherry", "apple"].iter().position(|word| question.contains(word))).collect();
+    assert_eq!((&order[..2], again.len()), (&[Some(0), Some(1)][..], asked.len()));
+}
+
+#[test]
+fn a_failed_ocr_stops_the_translation_that_follows_it() {
+    let job = Job::new("ocr-failed", &[]);
+    let mut writer = OcrStreamWriter::new(&job.dir.join("ocr"), "test", 10).unwrap();
+    writer.publish(&document(&[&[APPLE, PEAR]]), false, Some(&[0])).unwrap();
+    let writer = Mutex::new(writer);
+    let (finished, _) = job.translate(1, None, move |question, _| {
+        writer.lock().unwrap().fail("GLM-OCR 请求被拒绝 status=401", None).unwrap();
+        (200, chinese(question))
+    });
+    let error = finished.err().unwrap();
+    assert!(error.to_string().contains("1/10 pages") && error.to_string().contains("status=401"), "{error}");
+}

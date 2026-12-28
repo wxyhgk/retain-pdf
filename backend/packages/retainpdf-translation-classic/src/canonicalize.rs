@@ -211,4 +211,36 @@ mod tests {
         let fenced = "```json\n{\"answer\": \"先运行\"}\n```";
         assert_eq!(text(fenced), fenced);
     }
+
+    #[test]
+    fn bracket_citations_come_back_but_true_superscripts_stay() {
+        let turned = |source, text| restore_bracket_citations(source, text).unwrap();
+        for (source, text, expected) in [
+            ("strychnos alkaloids [12–17]. Considerable research [18].", "马钱子碱类 $^{[12-17]}$。大量研究 $^{[18]}$。", "马钱子碱类[12–17]。大量研究[18]。"),
+            ("as reported previously [3, 5] and [7].", "如先前报道 $^{3, 5}$ 以及 $^{7}$ 所述。", "如先前报道[3, 5]以及[7]所述。"),
+            ("assigned by VEDA [36] package", "通过 VEDA $^{[36]}$ package 指认", "通过 VEDA [36] package 指认"),
+        ] {
+            assert_eq!(turned(source, text), expected);
+        }
+        for (source, text) in [
+            ("as shown previously<sup>117</sup>.", "如先前所示 $^{117}$。"),
+            ("replaced by C–H units. ^{[1]} As early as 1963, ^{[2]}", "被 C–H 单元取代。 $^{[1]}$ 早在1963年 $^{[2]}$"),
+            ("characterized by <sup>1</sup>H NMR as in [1].", "通过 $^{1}$H NMR 表征，如[1]所示。"),
+            ("a rate of 10^3 per second [3].", "速率为 10$^{3}$ 每秒[3]。"),
+            ("spiro[carbazole-1,2′-[1,3]dithiolane] and <sup>13</sup>C NMR", "螺[咔唑-1,2′-[1,3]二硫杂环戊烷]与 $^{13}$C NMR"),
+            ("the vector $ [12] $ is", "向量 $^{12}$ 是"),
+            ("as shown previously.", "如先前所示 $^{[12]}$。"),
+        ] {
+            assert_eq!(turned(source, text), text);
+        }
+    }
+
+    #[test]
+    fn a_leading_where_is_translated_only_before_chinese() {
+        let turned = |text: &str| translate_leading_where(text.into()).unwrap();
+        assert_eq!(turned("where $V$ 是势能算符"), "其中 $V$ 是势能算符");
+        assert_eq!(turned("Where 电子的位置矢量为"), "其中电子的位置矢量为");
+        assert_eq!(turned("where the energy is minimal"), "where the energy is minimal");
+        assert_eq!(turned("其中 where 不在开头"), "其中 where 不在开头");
+    }
 }

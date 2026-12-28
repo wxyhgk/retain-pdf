@@ -5,12 +5,13 @@ edition = "2021"
 description = "API 各领域包共用的底座：错误类型 AppError 和按编号读出任务（job_loading）"
 
 [features]
-# 只给测试用的小工具（找项目的 Python 环境、最小 PDF）；rust_api 和领域包的 dev-dependencies 打开它，生产构建不带。
-test-fixtures = []
+# 只给测试用的小工具（造 PDF、读 PDF 里的字）；rust_api 和领域包的 dev-dependencies 打开它，生产构建不带。
+test-fixtures = ["dep:retainpdf-pdf"]
 
 [dependencies]
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
+retainpdf-pdf = { path = "../retainpdf-pdf", optional = true }
 anyhow = "1"
 axum = "0.7"
 libc = "0.2"

@@ -215,19 +215,28 @@ async fn switching_the_agent_keeps_the_session() {
     assert_eq!(world.messages()[3].agent_id.as_deref(), Some("fake-two"));
 }
 
+/// 平时什么都不做；下面那条起这个测试程序，当上次后端留下的 agent：带一个另立会话的孙进程，号打在第一行。
+#[test]
+fn leftover_program() {
+    use std::io::Write;
+    if is_test_program("leftover_program") {
+        writeln!(program_stdout(), "{}", own_group("exec sleep 600").spawn().unwrap().id()).unwrap();
+        std::thread::sleep(Duration::from_secs(600));
+        std::process::exit(0);
+    }
+}
+
 /// 7：后端被强杀再起来：上次的 agent（连它另立会话的孙进程）清掉，复用了 pid 的不误杀；没答完的标 `interrupted`，已有的字还在。
 #[tokio::test]
 async fn leftovers_of_a_killed_backend_are_cleaned_up() {
     use std::io::BufRead;
     let world = world("");
     // 上次的后端留下的样子：agent 还在跑（另有一个另立会话的孙进程），库里记着它，一条答到一半
-    let script = "import subprocess, sys, time\n\
-        child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'], start_new_session=True, stdout=subprocess.DEVNULL)\n\
-        print(child.pid, flush=True)\ntime.sleep(600)";
     let mut leftover = {
         use std::os::unix::process::CommandExt;
-        std::process::Command::new("python3")
-            .args(["-c", script])
+        let (program, args) = test_program(module_path!(), "leftover_program");
+        std::process::Command::new(program)
+            .args(args)
             .env(super::super::process::RUN_ENV, "run-leftover-1")
             .stdout(std::process::Stdio::piped())
             .process_group(0)

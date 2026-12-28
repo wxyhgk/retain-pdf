@@ -1,7 +1,8 @@
-//! 后端托管的问答会话：起真的假 agent（`fake_agent.py`，走 stdio）逐条对照方案末尾那张表。
+//! 后端托管的问答会话：起真的假 agent（`fake_agent.rs`，走 stdio）逐条对照方案末尾那张表。
 //! 时限都调到几百毫秒；等东西一律「等到为止」（上限很宽），不靠睡够时间。
 
 mod agent;
+mod fake_agent;
 mod prompts;
 mod recovery;
 mod watching;
@@ -14,6 +15,7 @@ use retainpdf_api_base::error::AppError;
 use retainpdf_data::db::{
     AskAgentProcessRecord, AskAgentSessionRecord, AskAnswerSave, AskConversationMessageRecord, AskTurnBegun, Db, NewAskConversationMessage,
 };
+use retainpdf_proc::test_fixtures::{is_test_program, own_group, program_stdout, test_program};
 use serde_json::{Map, Value};
 
 use super::*;
@@ -88,6 +90,14 @@ impl LiveStore for DbStore {
 /// 交给假 agent 的一把「密钥」：哪儿都不该看见它。
 const HANDED_KEY: &str = "handed-secret-0123456789";
 
+/// 平时什么都不做；[`FakeLauncher`] 起这个测试程序时当假 agent。
+#[test]
+fn agent_program() {
+    if is_test_program("agent_program") {
+        fake_agent::run();
+    }
+}
+
 struct FakeLauncher {
     fake: Arc<Mutex<String>>,
     dir: PathBuf,
@@ -95,10 +105,10 @@ struct FakeLauncher {
 
 impl Launcher for FakeLauncher {
     fn launch(&self, _spec: &SessionSpec) -> Result<(AgentProcess, SessionDefaults), AppError> {
-        let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/acp/live/tests/fake_agent.py");
+        let (program, args) = test_program(module_path!(), "agent_program");
         let process = AgentProcess {
-            program: "python3".into(),
-            args: vec!["-u".into(), script.to_string_lossy().into_owned()],
+            program: program.into(),
+            args,
             env: vec![
                 ("FAKE".into(), self.fake.lock().unwrap().clone()),
                 ("FAKE_LOG".into(), self.dir.join("heard.log").to_string_lossy().into_owned()),
