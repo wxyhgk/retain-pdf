@@ -19,7 +19,7 @@ mod type2;
 mod woff2;
 
 pub use cmap::Subtable;
-pub use outline::{Matrix, Outline, Segment};
+pub use outline::{apply, multiply, Matrix, Outline, Segment};
 pub use sfnt::{face_count, Metrics, Tag};
 pub use subset::{Format, Subset, SubsetOptions};
 

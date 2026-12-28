@@ -7,3 +7,4 @@ description = "自己写的 PDF 引擎：解析、修复、解密、写出、页
 # 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
 [dependencies]
 retainpdf-flate = { path = "../retainpdf-flate" }
+retainpdf-font = { path = "../retainpdf-font" }

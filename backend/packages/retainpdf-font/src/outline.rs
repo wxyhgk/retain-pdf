@@ -19,12 +19,13 @@ pub struct Outline {
 /// 坐标变换 `[a b c d e f]`：x' = a·x + c·y + e，y' = b·x + d·y + f。
 pub type Matrix = [f64; 6];
 
-pub(crate) fn apply(m: &Matrix, x: f64, y: f64) -> (f64, f64) {
+/// 把一个点变换过去。
+pub fn apply(m: &Matrix, x: f64, y: f64) -> (f64, f64) {
     (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
 }
 
 /// 先 `first` 再 `second`。
-pub(crate) fn multiply(first: &Matrix, second: &Matrix) -> Matrix {
+pub fn multiply(first: &Matrix, second: &Matrix) -> Matrix {
     let (a, b) = apply(second, first[0], first[1]);
     let (c, d) = apply(second, first[2], first[3]);
     let (e, f) = apply(second, first[4], first[5]);
