@@ -293,7 +293,7 @@ mod tests {
         let items = vec![item("a", 0, text), item("b", 0, "where:"), item("c", 3, text)];
         let schedule = Schedule::new(items, 1, 4, &ControlContext::default()).unwrap();
         assert_eq!(schedule.duplicates, [("a".to_owned(), vec![Duplicate { item_id: "c".into(), page_idx: Some(3) }])]);
-        assert_eq!(schedule.settled[0].1["translated_text"], "其中：");
+        assert_eq!(schedule.settled[0].1["translated_text"].as_str(), Some("其中："));
         assert_eq!(schedule.tasks.iter().map(|task| task.items.len()).collect::<Vec<_>>(), [1]);
     }
 

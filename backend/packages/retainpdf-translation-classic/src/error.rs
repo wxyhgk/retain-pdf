@@ -126,8 +126,7 @@ impl From<Error> for mc::Error {
     fn from(error: Error) -> Self {
         match error {
             Error::Model(error) => error,
-            Error::Rejected(_) | Error::Segment { .. } => Self::value(error.to_string()),
-            Error::Deferred(_) => Self::new(error.kind(), error.to_string()),
+            error => Self::new(error.kind(), error.to_string()),
         }
     }
 }

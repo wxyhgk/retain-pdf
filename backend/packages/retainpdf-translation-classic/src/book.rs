@@ -386,7 +386,13 @@ impl Writer<'_, '_> {
             self.flusher.flush(self.book, "final flush")?;
             to.client.check_executor()?;
         } else {
-            self.retry_tail(if workers <= 1 { 1 } else { tail_workers(schedule.fast_workers()) }, false)?;
+            if workers <= 1 {
+                self.retry_tail(1, false)?;
+                // 只有一路时统计里不写重试了几块，Python 也没写
+                self.stats = Stats { tail_items: 0, tail_failed: 0, tail_elapsed_ms: 0, last: 0, ..std::mem::take(&mut self.stats) };
+            } else {
+                self.retry_tail(tail_workers(schedule.fast_workers()), false)?;
+            }
             self.flusher.flush(self.book, "final flush")?;
         }
         failure.map_or(Ok(()), Err)

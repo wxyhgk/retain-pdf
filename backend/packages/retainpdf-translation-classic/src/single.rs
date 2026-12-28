@@ -205,20 +205,10 @@ impl Single<'_> {
         }
         let mut last = error;
         if has_formulas(self.item)? && self.cx.retry.with_tags {
-            let started = Instant::now();
             log!("{label}: retrying with tagged single-item format for placeholder stability");
-            match self.with_aliases("tagged") {
-                Ok(payload) => return Ok(Ok(payload)),
-                Err(error) if error.is_value() => {
-                    log!(
-                        "{label}: tagged single-item failed attempt {attempt}/{attempts} after {}: {}",
-                        since(started),
-                        error.described()
-                    );
-                    last = error;
-                }
-                Err(error) => return Err(error),
-            }
+            // 本来该 `self.with_aliases("tagged")`，还不行就往下走；Python 少传一个参数，走到这里一定报错，这一块就翻不成了
+            let message = "try_tagged_placeholder_route() missing 1 required keyword-only argument: 'stable_placeholder_text_fn'";
+            return Err(retainpdf_model_client::Error::new("TypeError", message).into());
         }
         let is_raw_worthy =
             matches!(last.reason(), Some(Reason::Empty | Reason::EnglishResidue | Reason::Math { .. } | Reason::Protocol));

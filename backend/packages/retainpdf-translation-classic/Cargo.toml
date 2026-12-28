@@ -17,3 +17,8 @@ retainpdf-stage-base = { path = "../retainpdf-stage-base" }
 retainpdf-translation-core = { path = "../retainpdf-translation-core" }
 retainpdf-translation-services = { path = "../retainpdf-translation-services" }
 retainpdf-translation-workflow = { path = "../retainpdf-translation-workflow" }
+
+# 对照工具发真请求（只往本机的假服务发）要用
+[dev-dependencies]
+retainpdf-net = { path = "../retainpdf-net" }
+retainpdf-providers = { path = "../retainpdf-providers" }
