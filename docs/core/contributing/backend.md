@@ -34,6 +34,7 @@
 | `backend/packages/retainpdf-translation-core` | `retainpdf-translation-core` | `retainpdf_translation_core` | |
 | `backend/packages/retainpdf-translation-services` | `retainpdf-translation-services` | `retainpdf_translation_services` | |
 | `backend/packages/retainpdf-translation-workflow` | `retainpdf-translation-workflow` | `retainpdf_translation_workflow` | |
+| `backend/packages/retainpdf-translation-refine` | `retainpdf-translation-refine` | `retainpdf_translation_refine` | |
 | `backend/packages/retainpdf-net` | `retainpdf-net` | `retainpdf_net` | |
 | `backend/packages/retainpdf-model-wire` | `retainpdf-model-wire` | `retainpdf_model_wire` | |
 | `backend/packages/retainpdf-model-client` | `retainpdf-model-client` | `retainpdf_model_client` | |
@@ -61,6 +62,7 @@
 `retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译包 `core`、`artifacts` 的 Rust 版，提示词编译时从 `backend/translation/retainpdf_translation/prompts` 嵌入，不另存一份；
 `retainpdf-translation-services`（译文校验、翻译策略、接续、写回结果、收尾补译、审查和质量报告）是翻译包 `services`、`llm/validation` 的 Rust 版，要问模型的地方留成闭包；
 `retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是 `workflow` 的 Rust 版，断点文件和 Python 版可以互相接着用；
+`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎 `backend/translation-classic` 里除了逐块翻译以外的那一半的 Rust 版，还没接进线上；改了它或那边的 Python，按 `backend/packages/retainpdf-translation-refine/tools/compare.py` 开头写的对一遍；
 `retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段）由阅读页提问和翻译共用；
 `retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）是翻译包 `llm` 的 Rust 版，不含译文校验，还没接进线上；改了它，或改了那边的 Python，
 按 `backend/packages/retainpdf-model-client/tools/compare.py` 开头写的对一遍（本机假服务，不花钱）；

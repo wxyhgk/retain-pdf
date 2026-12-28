@@ -1,0 +1,15 @@
+{
+  "references": ["CY/T 123—2015 学术出版规范 中文译著", "CY/T 119—2015 学术出版规范 科学技术名词", "GB/T 19682—2005 翻译服务译文质量要求", "GB/T 15834—2011 标点符号用法", "GB 3100—1993 / GB 3101—1993 国际单位制及其应用 / 有关量、单位和符号的一般原则"],
+  "rules": [
+    {"id": "first_mention_gloss", "category": "terminology", "rule": "专业术语在全书首次出现时采用「中文译名（英文全称，缩写）」的括注形式，之后统一只用中文译名或缩写，不再重复括注。", "example": "卷积神经网络（convolutional neural network，CNN）", "apply": "qa", "origin": "baseline"},
+    {"id": "term_consistency", "category": "terminology", "rule": "同一术语全书只用一种译法；给出的术语表译法优先于自行翻译。", "example": "", "apply": "prompt", "origin": "baseline"},
+    {"id": "cross_reference", "category": "cross_reference", "rule": "交叉引用按中文体例改写，编号保持原样：Figure 3.2 → 图 3.2，Table 1 → 表 1，Eq. (5) → 式(5)，Section 2.3 → 2.3 节，Chapter 4 → 第 4 章。", "example": "as shown in Figure 3.2 → 如图 3.2 所示", "apply": "prompt", "origin": "baseline"},
+    {"id": "foreign_name_interpunct", "category": "names", "rule": "外国人名采用通行译名，名与姓之间用间隔号「·」；无通行译名的人名保留原文。", "example": "John von Neumann → 约翰·冯·诺伊曼", "apply": "prompt", "origin": "baseline"},
+    {"id": "decades", "category": "numbers", "rule": "年代统一写成「20 世纪 60 年代」的形式，全书一致。", "example": "the 1960s → 20 世纪 60 年代", "apply": "prompt", "origin": "baseline"},
+    {"id": "numbers_units", "category": "numbers", "rule": "数值、单位、量符号和科学计数法照原文保留，不得改动数值；数字与单位之间按国标留空格。", "example": "", "apply": "prompt", "origin": "baseline"},
+    {"id": "do_not_translate", "category": "do_not_translate", "rule": "代码、变量名、函数名、命令、文件名、软件名、数据集名一律保留原文，不翻译。", "example": "", "apply": "prompt", "origin": "baseline"},
+    {"id": "references_verbatim", "category": "do_not_translate", "rule": "参考文献条目照录原文，不翻译。", "example": "", "apply": "prompt", "origin": "baseline"},
+    {"id": "translator_note", "category": "other", "rule": "不要擅自添加译者注；确需说明时，译者注放在括号内并以「——译者注」结尾。", "example": "（此处原文有误，应为式(5)。——译者注）", "apply": "prompt", "origin": "baseline"},
+    {"id": "punctuation", "category": "punctuation", "rule": "中文行文使用全角标点；省略号用「……」，破折号用「——」；数字和拉丁字母保持半角。", "example": "", "apply": "prompt", "origin": "baseline"}
+  ]
+}

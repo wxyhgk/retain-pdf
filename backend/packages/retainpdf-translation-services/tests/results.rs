@@ -69,12 +69,17 @@ fn a_block_that_cannot_be_recovered_becomes_a_dead_letter() {
         item.set("final_status", "failed").unwrap();
     }
     let ask = |request: &RecoveryRequest| match request.label.ends_with("b3") {
-        true => Err(Error::new("HTTPError", "402 | 余额不足")),
+        true => Err(Error::new("HTTPError", "402 | 余额不足").into()),
         false => Ok("热量从高温流向低温。".into()),
     };
     let mut progress = 0;
-    let recovery =
-        FinalRecovery { ask: &ask, target_language: "简体中文", workers: 4, on_progress: &mut |_, _, _| progress += 1 };
+    let recovery = FinalRecovery {
+        ask: &ask,
+        target_language: "简体中文",
+        max_items: 64,
+        workers: 4,
+        on_progress: &mut |_, _, _| progress += 1,
+    };
     let summary = recover_untranslated(&mut book, recovery).unwrap();
     assert_eq!((summary.recovered, summary.dead_letters, summary.blocking_after, progress), (2, 1, 0, 3));
     let diagnostics = &book[&1][0]["translation_diagnostics"];

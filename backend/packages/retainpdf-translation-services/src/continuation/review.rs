@@ -4,6 +4,7 @@ use super::REVIEW_JOINED;
 use crate::pool;
 use retainpdf_json::{object, to_string, Style, Value};
 use retainpdf_py::{squeeze, truthy, Py, Result};
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_translation_core::orchestration::{annotate_payload_layout_zones, finalize_orchestration_metadata};
 use retainpdf_translation_core::payload::flat;
 use retainpdf_translation_core::value::{bbox, get_or, grouped};
@@ -40,7 +41,7 @@ impl PairBatch {
 
 /// 问模型。返回 `pair_id` → 连不连；这一批没问到、又不碍事的（暂时性的上游错误，答得认不出来）是空的。
 /// 重试、认哪些错误可以放过，都归它。
-pub type AskModel<'a> = dyn Fn(&PairBatch) -> Result<HashMap<String, bool>> + Sync + 'a;
+pub type AskModel<'a> = dyn Fn(&PairBatch) -> Result<HashMap<String, bool>, Box<ErrorInfo>> + Sync + 'a;
 
 pub struct ContinuationReview<'a> {
     pub ask: &'a AskModel<'a>,
@@ -57,7 +58,7 @@ pub struct ContinuationReview<'a> {
 /// 有一批出错时，已经在问的照样等它问完、记下，再报错。
 pub fn review_continuations(
     book: &mut Pages, known: &mut Decisions, review: ContinuationReview, save: impl FnOnce(&mut Pages) -> Result<()>,
-) -> Result<usize> {
+) -> Result<usize, Box<ErrorInfo>> {
     let pairs = candidate_pairs(book)?;
     let count = pairs.len();
     let pairs: Vec<_> = pairs.into_iter().filter(|pair| pair.is_at_boundary).collect();
@@ -114,7 +115,7 @@ pub fn review_continuations(
 
 fn ask_model(
     book: &Pages, known: &mut Decisions, pairs: Vec<Value>, approved: &mut Vec<(String, String)>, review: ContinuationReview,
-) -> Result<()> {
+) -> Result<(), Box<ErrorInfo>> {
     let ContinuationReview { ask, workers, on_progress, on_decided } = review;
     let count = pairs.len().div_ceil(BATCH_SIZE);
     let mut batches = Vec::new();
