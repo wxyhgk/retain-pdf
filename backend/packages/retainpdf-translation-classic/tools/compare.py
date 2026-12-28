@@ -289,7 +289,7 @@ def collect(folder, seen, log):
         out[name] = shown
     lines = collections.Counter()
     # Python 的正文和换行是分两次写的，几个线程会写到同一行里
-    for line in re.split(r"\n|(?=book: )|(?=\{\"(?:job_id|event_type)\")", scrub(log, folder)):
+    for line in re.split(r"\n|(?=book: )|(?=agent:repair:)|(?=final-untranslated-recovery p)|(?=\{\"(?:job_id|event_type)\")", scrub(log, folder)):
         line = re.sub(r"\d+\.\d\d?s", "秒", line)
         # Python 的事件也打在标准输出里
         if line.startswith('{"') or not line:

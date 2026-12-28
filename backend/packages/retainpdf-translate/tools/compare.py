@@ -299,10 +299,11 @@ def calm(files: dict) -> dict:
     out = {}
     for name, value in files.items():
         if isinstance(value, list):
-            value = [re.sub(r'"seq": \d+', '"seq": …', row) for row in value if '"translation_batches"' not in row or '"stage_transition"' in row]
+            value = [re.sub(r'"seq": \d+', '"seq": …', row) for row in value if '"stage_transition"' in row
+                     or not re.search(r'"translation_batches"|"translation_tail_retry"|"pipeline_checkpoint"|^book: (?:final )?flush', row)]
         elif name.endswith("translation_diagnostics.json"):
             # 译前准备先建好了连接时，Python 版不记连接池大小
-            value = re.sub(r'"slow_request_samples": \[.*?\]|"http_pool_(?:size|cap)": \d+, ', "…", value).replace("…", "")
+            value = re.sub(r'"(?:result_flush|writeback|checkpoint_timing)[a-z_]*": \{.*?\}|"slow_request_samples": \[.*?\]|"http_pool_(?:size|cap)": \d+, ', "…", value).replace("…", "")
         elif "checkpoint" in name:
             value = re.sub(r'(generation(?:-|": ))\d+|"changed_item_ids": \[[^]]*\]|"(?:parameters_sha256|fingerprint)": "[^"]*"', r"\1…", value)
         out[re.sub(r"generation-\d+", "generation-…", name)] = value
