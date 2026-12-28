@@ -10,6 +10,8 @@ pub(crate) const DEFAULT_MATRIX: Matrix = [0.001, 0.0, 0.0, 0.001, 0.0, 0.0];
 pub(crate) type Entry<'a> = (u16, Vec<f64>, &'a [u8]);
 
 pub(crate) fn parse_dict(data: &[u8]) -> Vec<Entry<'_>> {
+    // 正常的字典几百字节；坏字体能让两百多个字典都指着整个文件
+    let data = &data[..data.len().min(1 << 16)];
     let mut out = Vec::new();
     let mut values = Vec::new();
     let (mut at, mut start) = (0, 0);
@@ -233,7 +235,7 @@ impl Cff {
         let standard = standard_strings();
         match standard.get(usize::from(sid)) {
             Some(name) => Some(name.to_string()),
-            None => Some(self.strings.get(self.data(all), usize::from(sid) - standard.len())?.iter().map(|b| *b as char).collect()),
+            None => Some(self.strings.get(self.data(all), usize::from(sid) - standard.len())?.iter().take(255).map(|b| *b as char).collect()),
         }
     }
 
@@ -254,10 +256,10 @@ impl Cff {
     }
 
     /// 执行一个字形的程序；`flatten` 给了就同时写出摊平的程序（值是要不要留提示）。
-    pub fn run<'a>(&'a self, all: &'a [u8], glyph: usize, flatten: Option<bool>) -> Option<Machine<'a>> {
+    pub fn run<'a>(&'a self, all: &'a [u8], glyph: usize, flatten: Option<bool>, work: &mut usize) -> Option<Machine<'a>> {
         let data = self.data(all);
         let context = Context { data, global: self.global, local: self.dict(glyph)?.local, font: self };
-        run(context, self.programs.get(data, glyph)?, flatten)
+        run(context, self.programs.get(data, glyph)?, flatten, work)
     }
 
     /// 标准编码的码对应的字形程序。
@@ -267,7 +269,7 @@ impl Cff {
     }
 
     pub fn outline(&self, all: &[u8], glyph: usize) -> Option<(Outline, f64)> {
-        let machine = self.run(all, glyph, None)?;
+        let machine = self.run(all, glyph, None, &mut 0)?;
         let width = self.width(glyph, machine.width);
         Some((machine.outline(), width))
     }

@@ -17,6 +17,9 @@ pub enum Format {
     Cff,
 }
 
+/// 一次子集最多处理多少字节、多少个点。
+const MAX_WORK: usize = 1 << 27;
+
 /// 要留什么。默认是最小的一份：没有排版表、没有提示、字形重新编号。
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SubsetOptions {
@@ -40,7 +43,7 @@ pub struct Subset {
 
 impl Font {
     /// 切子集。`glyphs` 和 `chars` 两样都算；字体里没有的字跳过。0 号字形总是留着。
-    /// Type 1、没有轮廓的字体回 `None`。
+    /// Type 1、没有轮廓的字体回 `None`；裸 CFF 只能切成 [`Format::Cff`]。
     pub fn subset(&self, glyphs: &[u16], chars: &[char], options: &SubsetOptions) -> Option<Subset> {
         let count = self.glyph_count().min(0xffff);
         let mut set = Set::new();
@@ -81,15 +84,17 @@ impl Font {
         let cff = match &self.shape {
             Shape::Cff(cff) => {
                 let name = self.name(6).unwrap_or_else(|| "Subset".into());
-                let plan = cff_write::Plan { glyphs: &list, hints: options.hints, names: options.names };
+                let encoding = options.format == Format::Cff;
+                let plan = cff_write::Plan { glyphs: &list, hints: options.hints, names: options.names, encoding };
                 Some(cff_write::subset(cff, &self.data, &name, &plan)?)
             }
             Shape::Glyf => None,
             _ => return None,
         };
-        if options.format == Format::Cff || self.sfnt.is_none() {
+        if options.format == Format::Cff {
             return Some(Subset { data: cff?, glyphs: list });
         }
+        self.sfnt.as_ref()?;
         let version: Tag = if cff.is_some() { *b"OTTO" } else { [0, 1, 0, 0] };
         let mut tables: Vec<(Tag, Vec<u8>)> = Vec::new();
         let mut head = self.table(b"head").to_vec();
@@ -140,6 +145,9 @@ impl Font {
         let variants: Vec<_> = variants.into_iter().map(|(s, c, g)| (s, c, g.and_then(|g| map.get(g)))).collect();
         tables.push((*b"cmap", cmap::write(&mapped, &variants)));
         let mut os2 = self.table(b"OS/2").to_vec();
+        if os2.is_empty() {
+            os2 = plain_os2(self.table(b"hhea"));
+        }
         if let (Some(first), Some(last), true) = (mapped.first(), mapped.last(), os2.len() >= 68) {
             let edge = |code: u32| (code.min(0xffff) as u16).to_be_bytes();
             os2[64..66].copy_from_slice(&edge(first.0));
@@ -185,8 +193,10 @@ impl Font {
     fn subset_glyf(&self, list: &[Option<u16>], map: &GlyphMap, hints: bool) -> (Vec<u8>, Vec<u8>, bool) {
         let mut glyf = Vec::new();
         let mut offsets = vec![0];
+        let mut work = 0;
         for glyph in list {
-            if let Some(data) = glyph.and_then(|g| rewrite_glyph(self.glyf().data(g.into()), map, hints)) {
+            // 坏字体能让几万个字形都指着同一大块数据：总量到顶就不再收
+            if let Some(data) = glyph.filter(|_| work < MAX_WORK).and_then(|g| rewrite_glyph(self.glyf().data(g.into()), map, hints, &mut work)) {
                 glyf.extend(data);
                 glyf.resize(glyf.len().next_multiple_of(2), 0);
             }
@@ -204,6 +214,10 @@ impl Font {
 
     fn subset_metrics(&self, header: &Tag, table: &Tag, list: &[Option<u16>]) -> Option<[(Tag, Vec<u8>); 2]> {
         let mut head = slice(self.table(header), 0, 36)?.to_vec();
+        if head[2..4] != [0x10, 0] {
+            // 有的字体版本号写错，浏览器会因此不收整个字体
+            head[..4].copy_from_slice(&[0, 1, 0, 0]);
+        }
         let data = self.table(table);
         let metrics: Vec<(u16, i16)> = list
             .iter()
@@ -255,6 +269,7 @@ impl Font {
         if kept.is_empty() {
             kept = records.iter().filter(|r| r.3 <= 6).collect();
         }
+        kept.truncate(256);
         let mut strings: Vec<u8> = Vec::new();
         let mut out = [0, kept.len() as u16, 6 + 12 * kept.len() as u16].iter().flat_map(|v: &u16| v.to_be_bytes()).collect::<Vec<u8>>();
         for (platform, encoding, language, id, text) in kept.iter().copied() {
@@ -267,7 +282,8 @@ impl Font {
             out.extend([*platform, *encoding, *language, *id, text.len() as u16, at as u16].iter().flat_map(|v| v.to_be_bytes()));
         }
         if kept.is_empty() || strings.len() > 0xffff {
-            return Vec::new();
+            // 没有名字也得有这张表，浏览器才收
+            return vec![0, 0, 0, 0, 0, 6];
         }
         out.extend(strings);
         out
@@ -301,11 +317,25 @@ impl Font {
     }
 }
 
+/// 原来没有 `OS/2` 时补一张：没有它浏览器不收。常规粗细、不限制嵌入，上下高度照 `hhea`。
+fn plain_os2(hhea: &[u8]) -> Vec<u8> {
+    let mut out = vec![0; 78];
+    let height = |at| i16(hhea, at).unwrap_or(0);
+    out[4..8].copy_from_slice(&[1, 144, 0, 5]);
+    out[63] = 0x40;
+    for (at, value) in [(68, height(4)), (70, height(6)), (72, height(8)), (74, height(4)), (76, height(6).saturating_neg())] {
+        out[at..at + 2].copy_from_slice(&value.to_be_bytes());
+    }
+    out
+}
+
 /// 一个字形的新数据：部件改号，去掉末尾的填充，可选去掉指令。坏的、空的回 `None`。
-fn rewrite_glyph(data: &[u8], map: &GlyphMap, hints: bool) -> Option<Vec<u8>> {
+fn rewrite_glyph(data: &[u8], map: &GlyphMap, hints: bool, work: &mut usize) -> Option<Vec<u8>> {
     let contours = i16(data, 0)?;
     if contours >= 0 {
-        let (instructions, end) = simple_points(data, contours as usize, &mut Vec::new())?;
+        let mut points = Vec::new();
+        let (instructions, end) = simple_points(data, contours as usize, &mut points)?;
+        *work += end + points.len();
         if contours == 0 {
             return None;
         }
@@ -318,6 +348,7 @@ fn rewrite_glyph(data: &[u8], map: &GlyphMap, hints: bool) -> Option<Vec<u8>> {
     let parts = components(data)?;
     let mut end = components_end(&parts);
     let mut out = data.get(..end)?.to_vec();
+    *work += end;
     let instructions = parts.iter().any(|p| p.flags & HAVE_INSTRUCTIONS != 0);
     for part in &parts {
         out[part.at..part.at + 2].copy_from_slice(&map.get(part.glyph)?.to_be_bytes());

@@ -59,8 +59,8 @@ pub(crate) struct Context<'a> {
 
 const MAX_STACK: usize = 513;
 const MAX_CALLS: usize = 16;
-/// 一个字形最多执行这么多个操作：子程序互相调用能把次数撑到天文数字。
-const MAX_STEPS: usize = 400_000;
+/// 一个字形最多执行这么多个操作（连参数一起数）：子程序互相调用能把次数撑到天文数字。
+const MAX_STEPS: usize = 4_000_000;
 
 /// 摊平后的程序：宽度另外放，写的时候再按新的默认宽度编码。
 #[derive(Default)]
@@ -86,8 +86,8 @@ pub(crate) struct Machine<'a> {
     steps: usize,
 }
 
-/// 执行一个字形程序。程序坏了是 `None`。
-pub(crate) fn run<'a>(context: Context<'a>, code: &'a [u8], flatten: Option<bool>) -> Option<Machine<'a>> {
+/// 执行一个字形程序。程序坏了是 `None`；`work` 加上做了多少事。
+pub(crate) fn run<'a>(context: Context<'a>, code: &'a [u8], flatten: Option<bool>, work: &mut usize) -> Option<Machine<'a>> {
     let mut machine = Machine {
         context,
         pen: Pen::default(),
@@ -100,7 +100,9 @@ pub(crate) fn run<'a>(context: Context<'a>, code: &'a [u8], flatten: Option<bool
         moved: false,
         steps: 0,
     };
-    machine.run(code, 0)?;
+    let done = machine.run(code, 0);
+    *work += machine.steps;
+    done?;
     machine.pen.close();
     if let Some(flat) = &mut machine.flat {
         flat.code.push(14);
@@ -137,7 +139,7 @@ impl<'a> Machine<'a> {
                     f64::from(uint(code, at - 4, 4)? as u32 as i32) / 65536.0
                 }
                 _ => {
-                    self.steps += 1;
+                    self.steps += 1 + self.stack.len();
                     if self.steps > MAX_STEPS {
                         return None;
                     }

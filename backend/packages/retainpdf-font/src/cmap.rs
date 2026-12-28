@@ -170,7 +170,8 @@ pub(crate) fn entries(cmap: &[u8], table: &Subtable) -> Vec<(u32, u16)> {
 /// 异体字选择符（格式 14）。外层 `None`：没登记这一对；里层 `None`：登记了，用默认字形。
 pub(crate) fn variant(cmap: &[u8], table: &Subtable, code: u32, selector: u32) -> Option<Option<u16>> {
     let data = from(cmap, table.at);
-    let count = (u32(data, 6)? as usize).min(data.len() / 11);
+    // 异体字选择符一共只有两百多个
+    let count = (u32(data, 6)? as usize).min(300);
     let record = (0..count).map(|i| 10 + i * 11).find(|at| uint(data, *at, 3) == Some(selector as usize))?;
     let offset = |field: usize| u32(data, record + field).map(|v| v as usize).filter(|v| *v > 0);
     if let Some(at) = offset(7) {
@@ -189,11 +190,13 @@ pub(crate) fn variant(cmap: &[u8], table: &Subtable, code: u32, selector: u32) -
         }
     }
     let at = offset(3)?;
-    let ranges = (u32(data, at)? as usize).min(data.len() / 4);
-    (0..ranges).find_map(|i| {
-        let start = uint(data, at + 4 + i * 4, 3)?;
-        (start..=start + usize::from(u8(data, at + 7 + i * 4)?)).contains(&(code as usize)).then_some(None)
-    })
+    let (mut low, mut high) = (0, u32(data, at)? as usize);
+    while low < high {
+        let middle = (low + high) / 2;
+        if uint(data, at + 4 + middle * 4, 3).is_some_and(|start| start <= code as usize) { low = middle + 1 } else { high = middle }
+    }
+    let last = at + low.checked_sub(1)? * 4;
+    (code as usize <= uint(data, last + 4, 3)? + usize::from(u8(data, last + 7)?)).then_some(None)
 }
 
 /// 写一张只有 Unicode 的 `cmap`：基本平面用格式 4，有更大的码再加一张格式 12。`pairs` 按码排好、不重复。
