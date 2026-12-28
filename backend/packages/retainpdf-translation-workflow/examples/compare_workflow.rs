@@ -313,7 +313,7 @@ fn call(dir: &Path, d: &Value) -> Value {
     match text(&d[0]) {
         "checkpoint" => checkpoint(dir, &d[1]),
         "revise" => revise(dir, &d[1]),
-        "allocate" => allocate(text(&d[1]), &list(&d[2]).to_vec()),
+        "allocate" => allocate(text(&d[1]), list(&d[2])),
         "begin" => begin(dir, &d[1]),
         "identity" => identity(dir, &d[1]),
         name => panic!("没有 {name}"),
