@@ -6,7 +6,7 @@
 ## 适用范围
 
 - 想看模型服务接入参考时看这里
-- 想看 RetainPDF 自己的翻译链路，请优先看 [Python 文档](../../core/python/README.md) 和 [Rust API 文档](../../core/rust_api/README.md)
+- 想看 RetainPDF 自己的翻译链路，请优先看 [翻译层说明](../../core/translation/README.md) 和 [Rust API 文档](../../core/rust_api/README.md)
 
 ## DeepSeek
 
@@ -29,5 +29,5 @@
 
 ## 项目内实现入口
 
-- [Translation 模块说明](../../core/python/translation.md)
+- [翻译层说明](../../core/translation/README.md)
 - [Python 依赖单一事实来源](../../core/python/dependency_source_of_truth.md)

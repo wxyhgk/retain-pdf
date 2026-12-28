@@ -7,7 +7,6 @@
 - [前端与桌面端](./frontend.md)
 - [Rust API](./backend.md)
 - [数据库与持久化](./database.md)
-- [Python 流水线](./python-pipeline.md)
 - [内嵌后端 Package](./backend-package.md)
 - [测试贡献](./testing.md)
 - [AI 辅助开发](./ai-development.md)

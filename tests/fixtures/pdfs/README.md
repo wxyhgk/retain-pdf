@@ -76,20 +76,20 @@ retainpdf translate tests/fixtures/pdfs/1.pdf
 
 ```bash
 uv run --project backend \
-  python backend/pipeline/devtools/run_golden_flow.py --list-samples
+  python backend/devtools/run_golden_flow.py --list-samples
 ```
 
 只校验样本清单：
 
 ```bash
 uv run --project backend \
-  python backend/pipeline/devtools/run_golden_flow.py --check-manifest
+  python backend/devtools/run_golden_flow.py --check-manifest
 ```
 
 复用已有 job 做检查：
 
 ```bash
-uv run --project backend python backend/pipeline/devtools/run_golden_flow.py \
+uv run --project backend python backend/devtools/run_golden_flow.py \
   --job-root data/jobs/<job-id>
 ```
 

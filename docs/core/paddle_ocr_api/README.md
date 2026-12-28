@@ -20,24 +20,24 @@
 
 明确不负责：
 
-1. 不改翻译层 `backend/translation/retainpdf_translation/*`（及其 worker 外壳 `backend/pipeline/retainpdf_pipeline/translate/*`）
+1. 不改翻译层 `backend/packages/retainpdf-translat*`
 2. 不改渲染层 `backend/packages/retainpdf-render`
 3. 不让下游直接读取 Paddle raw JSON
 
 ## 当前代码入口
 
 - provider 注册入口：
-  `backend/pipeline/retainpdf_pipeline/ocr/document_schema/adapters.py`
+  `backend/packages/retainpdf-normalize/src/providers/mod.rs`
 - provider 常量：
-  `backend/pipeline/retainpdf_pipeline/ocr/document_schema/providers.py`
+  `backend/packages/retainpdf-normalize/src/schema/vocabulary.rs`
 - Paddle adapter 入口：
-  `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/adapter.py`
+  `backend/packages/retainpdf-normalize/src/providers/paddle/mod.rs`
 - Paddle page reader：
-  `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/page_reader.py`
+  `backend/packages/retainpdf-normalize/src/providers/paddle/page.rs`
 - Paddle block reader：
-  `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/block_reader.py`
+  `backend/packages/retainpdf-normalize/src/providers/paddle/block.rs`
 - 通用契约说明：
-  `backend/pipeline/retainpdf_pipeline/ocr/document_schema/README.md`
+  `backend/packages/retainpdf-normalize/README.md`
 
 ## 阅读顺序
 

@@ -69,7 +69,7 @@ Paddle raw 进入统一契约后的正式输出是：
 来源代码：
 
 - `backend/packages/retainpdf-normalize`
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/README.md`
+- `backend/packages/retainpdf-normalize/README.md`
 
 这一层是当前 OCR 到翻译/渲染主链路的稳定交接点。
 

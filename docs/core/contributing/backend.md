@@ -2,7 +2,7 @@
 
 ## 包名
 
-2026-10-17 起 Rust 包统一叫 `retainpdf-*`，和 Python 的 `retainpdf-math`、`retainpdf-pipeline` 一个写法；
+2026-10-17 起 Rust 包统一叫 `retainpdf-*`；
 `backend/packages/`、`database/` 下的目录名就是包名。应用目录（`backend/api`、`backend/jobs`、`backend/cli`）和可执行文件名没改：
 
 | 目录 | 包名（`cargo -p`） | crate 名（`use`） | 可执行文件 |
@@ -63,22 +63,21 @@
 | `backend/relay` | `retainpdf-relay` | `retainpdf_relay` | `retainpdf-relay` |
 
 `retainpdf-flate`、`json`、`regex`、`py`（Python 的字符串、数字、JSON 值语义）、`image`、`font`、`pdf` 是后端转 Rust 用的底层包（2026-12-28 新建）：不用任何第三方包，
-禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）是 `backend/math`、`backend/base` 的 Rust 版，翻译改成 Rust 时用；
-`retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）是翻译包 `core` 里那份代码的 Rust 版，翻译和渲染都依赖它；
-`retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译包 `core`、`artifacts` 的 Rust 版，提示词在它的 `prompts/`，编译时嵌入，Python 翻译包读的也是这份（打 wheel 时由那边的 `setup.py` 放进去）；
-`retainpdf-translation-services`（译文校验、翻译策略、接续、写回结果、收尾补译、审查和质量报告）是翻译包 `services`、`llm/validation` 的 Rust 版，要问模型的地方留成闭包；
-`retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是 `workflow` 的 Rust 版，断点文件和 Python 版可以互相接着用；
-`retainpdf-translation-classic`（分批问模型、单块重试和抢救、译文缓存、任务记忆、整本翻和边识别边翻）是普通翻译引擎 `backend/translation-classic` 问模型和批次流程那一半的 Rust 版，实现 `workflow` 的引擎口子；改了它或那边的 Python，按 `backend/packages/retainpdf-translation-classic/tools/compare.py` 开头写的对一遍；
-`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎里除了逐块翻译以外的那一半的 Rust 版。精修和编辑部流程由渲染 worker 在渲染前调，Python 版已删；译前准备和收尾修复由 `retainpdf-translation-classic` 调，改了它们或 `backend/translation-classic` 里对应的 Python，按 `backend/packages/retainpdf-translation-refine/tools/compare_refine.py` 开头写的对一遍；
+禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）；
+`retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）翻译和渲染都依赖它；
+`retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译的底层数据，提示词在它的 `prompts/`，编译时嵌入；
+`retainpdf-translation-services`（译文校验、翻译策略、接续、写回结果、收尾补译、审查和质量报告）要问模型的地方留成闭包；
+`retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是翻译流程的底座；
+`retainpdf-translation-classic`（分批问模型、单块重试和抢救、译文缓存、任务记忆、整本翻和边识别边翻）是普通翻译引擎问模型和批次流程那一半，实现 `retainpdf-translation-workflow` 的引擎口子；
+`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎里除了逐块翻译以外的那一半。精修和编辑部流程由渲染 worker 在渲染前调；译前准备和收尾修复由 `retainpdf-translation-classic` 调；
 `retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段）由阅读页提问和翻译共用；
-`retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）是翻译包 `llm` 的 Rust 版，不含译文校验；改了它，或改了那边的 Python，
-按 `backend/packages/retainpdf-model-client/tools/compare.py` 开头写的对一遍（本机假服务，不花钱）；
+`retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）不含译文校验；
 方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
 
-`retainpdf-translation-agent`、`retainpdf-toc-agent`、`retainpdf-table-agent` 是翻译 agent、目录 agent、表格 agent 的核心
-（`backend/translation-agent/retainpdf_translation_agent`、`backend/toc-agent/retainpdf_toc_agent`、`backend/table-agent/retainpdf_table_agent`）的 Rust 版，后端用的就是它们：提示词、请求、结果、断点、请求缓存和 Python 版逐字节一样，删掉 Python 版之前两边要一起改。改了跑 `cargo test -p <包>`，再用包里的 `tools/compare.py` 拿同一个假模型对照两边（用法在文件开头）。
-`retainpdf-translate` 是整个翻译阶段（读 spec、补拆目录、定译、表格、断点续跑、发布产物），`retainpdf-translation-agent-engine` 把翻译 agent 接到底座 `retainpdf-translation-workflow` 的引擎口子上；
-改了这几个包里的任何一个，按 `backend/packages/retainpdf-translate/tools/compare.py` 开头写的，拿真实任务的副本和 Python 版对照整个阶段（本机假模型，不花钱）。
+`retainpdf-translation-agent`、`retainpdf-toc-agent`、`retainpdf-table-agent` 是翻译 agent、目录 agent、表格 agent 的核心，用法和边界见各包的 README；
+`retainpdf-translation-agent-engine` 把翻译 agent 接到底座 `retainpdf-translation-workflow` 的引擎口子上；
+`retainpdf-translate` 是整个翻译阶段（读 spec、补拆目录、定译、表格、断点续跑、发布产物）。
+翻译这几个包怎么分工、改了跑哪些测试，见[翻译层说明](../translation/README.md#验证命令)。翻译 agent 的评测在 `backend/devtools/agent_lab/`，改提示词比新旧译文用 `backend/devtools/promptfoo/`。
 `retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
 
@@ -90,7 +89,7 @@
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
 阶段的实现在各自的包里（归一化是 `retainpdf-normalize`，OCR 是 `retainpdf-ocr`，翻译是 `retainpdf-translate`，渲染是 `retainpdf-render`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
 它还带几个按需生成文件的子命令：`layout-docx`（导出 Word）、`page-image`（封面、页预览）、`repair-pdf`（上传时修坏文件），在它的 `files.rs`；
-`translation-revise`（改一块译文，请求从标准输入读）、`diagnose-failure`（失败诊断）的实现在 `retainpdf-translate`，结果是标准输出最后一行 JSON，改了用它的 `tools/compare_commands.py` 和 Python 版对一遍。
+`translation-revise`（改一块译文，请求从标准输入读）、`diagnose-failure`（失败诊断）的实现在 `retainpdf-translate`，结果是标准输出最后一行 JSON。
 学习版换词在 `retainpdf-study`，词库（ECDICT 整理，xz 压缩，约 3.8 MB）编译在里面，由自己写的 `retainpdf-xz` 解开。
 画 PDF 页面时没内嵌的标准字体由 `retainpdf-standard-fonts` 代替（自带约 340 KB 字体），画给人或模型看的图都要把它填进 `Picturing::substitute`，不填字会缺。
 `retainpdf-ocr` 不用第三方包，发请求经过它的 `http::Http` 接口；用 reqwest 的实现单独在 `retainpdf-http`，超时、跳转、报错的名字都照 Python 的 `requests`。
@@ -107,20 +106,7 @@
 
 `backend/relay`（2026-11-27 新建）是按页卖翻译的中转服务，单独部署在海外服务器上，不进桌面安装包，不依赖 rust_api 和其他包；说明见 [`backend/relay/README.md`](../../../backend/relay/README.md)。
 
-Python 的翻译 agent 包 `retainpdf-translation-agent`（`backend/translation-agent`，2026-10-29 新建）：一次翻一整页、逐块校验、
-按重排 agent 的要求改稿，只用标准库；测试系统在 `backend/pipeline/devtools/agent_lab/`。重排 agent 是另一个包 `retainpdf-layout-agent`（见上）。
-接线 `retainpdf_translation_agent_engine/agent_flow.py` 从翻译底座调它，任务里现在走 Rust 版（见 [翻译层说明](../python/translation.md)），运行时镜像也装它。接线 2026-11-20 从翻译包挪进这个包（以前翻译包依赖 agent 包，现在反过来：接线依赖翻译包，装 `retainpdf-translation-agent[engine]`；核心照旧只用标准库）。
-Python 的普通翻译引擎包 `retainpdf-translation-classic`（`backend/translation-classic`，2026-11-20 从翻译包拆出来）：批量逐块翻、修复兜底、
-译前准备，目录结构和翻译包一样；依赖翻译包，翻译包经引擎登记表 `workflow/engines.py` 延迟加载它，不 import 它。
-精修和编辑部 2026-12-28 换成 Rust 包 `retainpdf-translation-refine`，Python 的已删。
-Python 的表格 agent 包 `retainpdf-table-agent`（`backend/table-agent`，2026-11-25 从普通翻译引擎包拆出来）：一张表一个有上限的循环，
-逐格校验，翻不完整表保留原文。核心 `retainpdf_table_agent` 只用标准库（提示词也在包里），接线 `retainpdf_table_agent_engine`
-接翻译底座的模型调用；流水线的表格翻译阶段 `retainpdf_pipeline/translate/tables_stage.py` 直接 import 这两个。
-Python 的目录 agent 包 `retainpdf-toc-agent`（`backend/toc-agent`，2026-11-25 新建）：一本书的目录一次翻完、逐条检查，译名对到正文里同名的标题上，
-作为「定好的译文」交给翻译引擎（目录和正文一字不差、这些块不再发请求）。核心 `retainpdf_toc_agent` 只用标准库，接线 `retainpdf_toc_agent_engine`
-接翻译底座的模型调用、从 document.v1 取条目和标题；流水线 `translate/toc_stage.py` 在 `translation.toc=agent` 时把它交给翻译请求，
-底座 `workflow/fixed_translations.py` 在建计划时和领域识别同时跑它。
-Rust 的底座包 `retainpdf-api-base` 和 Python 的底座包 `retainpdf-base`（`backend/base`，翻译拆包时新建）是两个东西。`retainpdf-api-base`（2026-10-16 新建）是 API 各领域包共用的底座：
+`retainpdf-api-base`（2026-10-16 新建）是 API 各领域包共用的底座：
 错误类型 `AppError` 和按编号读出任务 `job_loading`，在 `services` 下面一层。
 
 ## 分层方向

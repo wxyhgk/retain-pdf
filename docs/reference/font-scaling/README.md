@@ -9,7 +9,4 @@
 1. [字体随页面变化的算法](./字体随页面变化的算法.md)
 2. [密度算法说明](./密度.md)
 
-相关代码主要在：
-
-- `backend/pipeline/retainpdf_pipeline/render/layout/payload/`
-- `backend/pipeline/retainpdf_pipeline/render/layout/typography/`
+这组算法属于 2026-12-28 删掉的 Typst 排版路线，只作参考；现在的排版在 `backend/packages/retainpdf-render` 和 `backend/rendering-engine`。

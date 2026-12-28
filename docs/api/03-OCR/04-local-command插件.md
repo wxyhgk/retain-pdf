@@ -387,7 +387,7 @@ RetainPDF 后续还会检查：
 只有当 `generic_flat_ocr` 表达不了你的 provider 输出时，才需要新增：
 
 ```text
-backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/<your_provider>/
+backend/packages/retainpdf-normalize/src/providers/<your_provider>/
 ```
 
 新增 adapter 后，把 `raw_provider` 指向你的 adapter 名称即可。主流程仍然只消费 `document.v1.json`。

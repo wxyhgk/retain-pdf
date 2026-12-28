@@ -13,7 +13,7 @@
 
 当前最小识别条件见：
 
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/adapter.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/mod.rs`
 
 ## 页级结构
 
@@ -63,8 +63,7 @@
 
 代码入口：
 
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/payload_reader.py`
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/page_reader.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/page.rs`
 
 ## 文档维护建议
 

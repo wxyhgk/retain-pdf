@@ -1,7 +1,8 @@
 # RetainPDF backend workspace
 
 `backend/` owns backend services and shared implementation. The Rust workspace
-is rooted at the repository root; Python is rooted here. Source archives retain
+is rooted at the repository root; the Python environment for developer tools
+is rooted here (the backend itself does not run Python). Source archives retain
 the required root manifests, database and resources alongside this directory.
 
 The workspace contains:
@@ -9,8 +10,8 @@ The workspace contains:
 - `api/`: Rust HTTP API.
 - `jobs/`: Rust job process entrypoint.
 - `packages/`: backend shared Rust crates.
-- `pipeline/`: Python OCR normalization and classic translation workers.
-- `config/`: backend-owned runtime configuration shared by Rust and Python.
+- `devtools/`: evaluation, replay and check scripts (Python, not shipped).
+- `config/`: backend-owned runtime configuration.
 - `contracts/`: backend-local JSON contract mirror plus monorepo parity check.
 
 Shared fonts live in `../resources/fonts`, database code in `../database`,
@@ -56,22 +57,14 @@ the database and locally supervised backend children. The legacy
 
 ## Local verification
 
-Run Python commands from this directory, or pass `--project backend` from the
-monorepo root:
+From the monorepo root:
 
 ```bash
-uv sync --locked --all-extras
-uv run retainpdf-pipeline --help
-uv run python -c "import retainpdf_pipeline"
-uv run cargo test --locked --workspace --manifest-path ../Cargo.toml
-python3 api/scripts/check_architecture.py
-PYTHONPATH=pipeline uv run python pipeline/devtools/check_pipeline_architecture.py
-uv run python -m pytest pipeline/devtools/tests -q
+cargo test --locked --workspace
+python3 backend/api/scripts/check_architecture.py
+uv sync --project backend --locked
+backend/.venv/bin/python -m pytest -q backend/devtools/tests backend/api/scripts
 ```
-
-Rust integration tests launch Python helpers and therefore need the locked
-Python environment on `PATH`. From the monorepo root, `npm run test:api`
-sets this up through `uv run --locked --all-extras`.
 
 From the monorepo root, the extraction smoke test builds a clean Git snapshot
 of the explicit backend delivery file set and verifies that it does not import source

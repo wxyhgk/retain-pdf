@@ -47,13 +47,12 @@ Rust 的原始配置默认使用进程内 jobs runtime，并关闭 jobsd 监督�
 | `backend/packages/retainpdf-runner/` | worker 生命周期和 pipeline 执行状态机 |
 | `backend/jobs/` | 可选的独立 jobs runtime 进程 |
 | `backend/packages/retainpdf-proc/` | 进程组与 OS 进程工具 |
-| `backend/pipeline/` | OCR 归一化、翻译、修复、渲染与 PDF 处理 |
-| `backend/config/` | Rust/Python 共享 provider 配置 |
+| `backend/devtools/` | 评测、重放、核对脚本（Python，不进生产） |
+| `backend/config/` | provider 配置 |
 | `backend/contracts/` | 独立后端包使用的 schema 镜像 |
 
 主 crate 通过兼容 façade 暴露下层 crate，业务代码保持单向依赖。架构门禁位于
-`backend/api/scripts/check_architecture.py` 和
-`backend/pipeline/devtools/check_pipeline_architecture.py`。
+`backend/api/scripts/check_architecture.py`。
 
 ## 状态所有权
 
@@ -145,9 +144,8 @@ sync_cycle -- <数据目录> <同步文件夹>`。
 
 ```bash
 python3 backend/api/scripts/check_architecture.py
-uv run --project backend --locked --all-extras cargo test --locked --workspace
-PYTHONPATH=backend/pipeline uv run --project backend python backend/pipeline/devtools/check_pipeline_architecture.py
-uv run --project backend python -m pytest backend/pipeline/devtools/tests -q
+cargo test --locked --workspace
+uv run --project backend --locked python -m pytest backend/devtools/tests -q
 python3 backend/contracts/check_parity.py --require-upstream
 npm --prefix contracts test
 ```

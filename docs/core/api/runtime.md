@@ -21,7 +21,7 @@
   `PYTHON_BIN`、`RUST_API_PYTHON_ENTRYPOINT_MODE` 设了也不用、不报错。
 - 阶段的参数一律是 `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr|translate-only|render-only`，
   spec 和 stdout 契约完全一样。
-  `backend/pipeline/devtools/` 下的回归脚本不属于运行时契约。
+  `backend/devtools/` 下的脚本不属于运行时契约。
 
 阶段契约：
 
