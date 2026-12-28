@@ -2,7 +2,7 @@
 //!
 //! 规则定得很窄：只看正文、标题、注释这类文字块，连着 10 遍以上、而且像句话的才算。先按整行找（几行一组轮着来也算），
 //! 再在每一行里面找。去掉了多少记在块的 `metadata` 和文档的 `derived`。
-use super::support::{child_object, shift, width};
+use super::support::{child_object, shift};
 use super::unicode::is_alpha;
 use crate::py::{self, Py, Result};
 use retainpdf_json::{object, Object, Value};
@@ -72,20 +72,51 @@ fn collapse_lines<'a>(lines: Vec<&'a str>, runs: &mut Vec<Run>) -> Result<Vec<&'
     Ok(lines.into_iter().zip(keep).filter_map(|(line, keep)| keep.then_some(line)).collect())
 }
 
-fn collapse_inline(line: &str, runs: &mut Vec<Run>) -> Result<String> {
-    let (mut out, mut last) = (String::new(), 0);
-    for found in regex!(r"(\S.{3,199}?)\1{9,}").finditer(line) {
-        let found = found?;
-        let unit = found.group(1).unwrap_or("");
-        if reads_like_words(unit)? {
-            out.push_str(&line[last..found.start()]);
-            out.push_str(unit);
-            last = found.end();
-            let text = py::prefix(py::strip(unit), EXCERPT_CHARS).to_owned();
-            runs.push(Run { text, count: width(found.as_str()) / width(unit) });
+/// 从 `from` 起第一处连着重复的地方：从第几个字起、一遍几个字、几遍。开头不是空白，同一处取最短的一遍。
+///
+/// 就是正则 `(\S.{3,199}?)\1{9,}`，自己找快得多。
+fn find_repeats(chars: &[char], from: usize) -> Option<(usize, usize, usize)> {
+    let mut best: Option<(usize, usize, usize)> = None;
+    for unit in 4..=200 {
+        // 后面每个字都和隔一遍的那个字一样，这样连着 `need` 个，就是重复够了；所以隔 `need` 个字看一眼不会漏。
+        let need = unit * (MIN_REPEATS - 1);
+        let same = |at: usize| chars.get(at + unit) == Some(&chars[at]);
+        let mut probe = from + need - 1;
+        while probe + unit < chars.len() && best.is_none_or(|(start, ..)| probe + 1 - need < start) {
+            if !same(probe) {
+                probe += need;
+                continue;
+            }
+            let start = (from..probe).rev().take_while(|at| same(*at)).last().unwrap_or(probe);
+            let end = (probe + 1..chars.len()).find(|at| !same(*at)).unwrap_or(chars.len());
+            let found = (start..(end + 1).saturating_sub(need)).find(|at| !py::is_space(chars[*at]));
+            if let Some(start) = found {
+                if best.is_none_or(|(other, ..)| start < other) {
+                    best = Some((start, unit, (end - start) / unit + 1));
+                }
+                break;
+            }
+            probe = end + need;
         }
     }
-    out.push_str(&line[last..]);
+    best
+}
+
+fn collapse_inline(line: &str, runs: &mut Vec<Run>) -> Result<String> {
+    let chars: Vec<char> = line.chars().collect();
+    let (mut out, mut last, mut from) = (String::new(), 0, 0);
+    while let Some((start, size, count)) = find_repeats(&chars, from) {
+        let end = start + size * count;
+        let unit: String = chars[start..start + size].iter().collect();
+        if reads_like_words(&unit)? {
+            out.extend(&chars[last..start]);
+            out.push_str(&unit);
+            last = end;
+            runs.push(Run { text: py::prefix(py::strip(&unit), EXCERPT_CHARS).to_owned(), count });
+        }
+        from = end;
+    }
+    out.extend(&chars[last..]);
     Ok(out)
 }
 

@@ -1,5 +1,5 @@
 //! 认出来的编号丢了章号后面的点（`(57)`、`(5 20)`）：按全书的阅读顺序，前后编号正好接得上才补成 `(5.7)`。
-use super::super::support::loose_children_mut;
+use super::super::support::{child_dict, loose_children_mut};
 use super::*;
 
 /// 只补「认出来的」编号；文字层是原文的字，照原样。
@@ -225,12 +225,10 @@ fn count_dropped(document: &mut Value) -> Result<()> {
     let Some(summary) = document.get_mut("derived").and_then(|derived| derived.get_mut("formula_numbers")) else {
         return Ok(());
     };
+    support::count(summary, "numbered", SOURCE_OCR_CROP, -1)?;
     let numbered = child_object(summary, "numbered")?;
-    add(numbered, SOURCE_OCR_CROP, -1)?;
     if numbered.get(SOURCE_OCR_CROP).is_some_and(|count| py::less(count, &Value::Int(0)).unwrap_or(false)) {
         numbered.insert(SOURCE_OCR_CROP, 0);
     }
-    child_object(summary, SOURCE_OCR_CROP)?;
-    let Some(stats) = summary.get_mut(SOURCE_OCR_CROP) else { return Ok(()) };
-    add(child_object(stats, "rejected")?, "unrepaired", 1)
+    support::count(child_dict(summary, SOURCE_OCR_CROP, "setdefault")?, "rejected", "unrepaired", 1)
 }
