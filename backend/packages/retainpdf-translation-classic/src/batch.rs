@@ -122,7 +122,10 @@ impl Translator<'_> {
                 for item in items {
                     let id = item.text("item_id")?.into_owned();
                     let payload = finish(&item, result.remove(&id).unwrap_or_default())?;
-                    if judge::is_echo(&item, &payload)? || !judge::lost_citations(&item, &payload)?.is_empty() {
+                    if judge::is_echo(&item, &payload)?
+                        || judge::is_misplaced(&item, &payload)?
+                        || !judge::lost_citations(&item, &payload)?.is_empty()
+                    {
                         left.push(item);
                     } else {
                         self.store(&item, &payload, cx)?;
@@ -131,7 +134,7 @@ impl Translator<'_> {
                 }
                 if !left.is_empty() {
                     let count = left.len();
-                    log!("{label}: batched plain returned {count} item(s) unchanged or half translated, retrying them one by one");
+                    log!("{label}: batched plain returned {count} item(s) unchanged, half translated or misplaced, retrying them one by one");
                 }
             }
             Err(Error::Rejected(rejection)) if matches!(rejection.reason, Reason::PartialBatch { .. }) => {
@@ -144,7 +147,7 @@ impl Translator<'_> {
                         Ok::<_, Error>(finish(&item, payload)?)
                     });
                     match payload {
-                        Some(Ok(payload)) => {
+                        Some(Ok(payload)) if !judge::is_misplaced(&item, &payload)? => {
                             self.store(&item, &payload, cx)?;
                             accepted.insert(id, payload);
                         }

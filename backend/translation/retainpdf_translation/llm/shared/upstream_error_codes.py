@@ -344,7 +344,8 @@ def classify_rejection(
         for marker, code, reason in ANTHROPIC_QUOTA_MESSAGES:
             if marker in lowered:
                 return hit(QUOTA, code, reason, provider or ANTHROPIC)
-    if status == 429 and provider == ANTHROPIC and not _has_header(headers, "retry-after"):
+    is_crowded = "concurrent requests" in lowered  # 同时在跑的请求太多，也不带 retry-after，等一等就好
+    if status == 429 and provider == ANTHROPIC and not is_crowded and not _has_header(headers, "retry-after"):
         # 文档：限流的 429 带 retry-after，消费封顶的不带；没有 details.error_code 时按额度用完停下
         return hit(QUOTA, "429_without_retry_after", "429 没有 retry-after（消费封顶）")
     if status == 404:

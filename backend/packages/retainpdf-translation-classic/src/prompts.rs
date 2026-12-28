@@ -114,7 +114,7 @@ fn direct_batch(items: &[ItemContext], target: &str) -> Result<String> {
     lines.extend(
         [
             "",
-            "下面是若干段待翻译正文。",
+            "下面是若干段待翻译正文，每段只译它的【原文开始】和【原文结束】之间的内容。",
             "请为每段输出一个 tagged block，除此之外不要输出结构化数据、代码块、解释或额外文字。",
             "严格格式：",
             "<<<ITEM item_id=对应的原文 ID>>>",
@@ -124,23 +124,25 @@ fn direct_batch(items: &[ItemContext], target: &str) -> Result<String> {
         .map(String::from),
     );
     for item in items {
-        let source = item.source_for_prompt()?;
-        lines.extend([String::new(), format!("原文 {}:", item.item_id), source.clone()]);
+        let (id, source) = (&item.item_id, item.source_for_prompt()?);
+        let (before, after) = (&item.context_before, &item.context_after);
+        lines.push(String::new());
+        // 原文自己也可能以「Context:」开头，没有起止标记的话，模型会把前后文当成这一段翻了
+        for (name, text) in [("前文", before), ("后文", after)] {
+            if !text.is_empty() {
+                lines.extend([format!("【{id} 的{name}开始（仅供理解，禁止翻译进输出）】"), text.clone(), format!("【{id} 的{name}结束】")]);
+            }
+        }
+        lines.extend([format!("【{id} 的原文开始】"), source.clone(), format!("【{id} 的原文结束】")]);
         math_hints(&mut lines, &source);
         item_hints(&mut lines, item)?;
-        let is_incomplete = looks_incomplete(&source);
-        let (before, after) = (&item.context_before, &item.context_after);
-        if !before.is_empty() {
-            lines.push(format!("前文上下文（仅供理解，禁止翻译进输出）：{before}"));
-        }
-        if !after.is_empty() {
-            if is_incomplete {
+        if looks_incomplete(&source) {
+            if !after.is_empty() {
                 lines.push(STAY_INCOMPLETE.into());
             }
-            lines.push(format!("后文上下文（仅供理解，禁止翻译进输出）：{after}"));
-        }
-        if is_incomplete && !(before.is_empty() && after.is_empty()) {
-            lines.push(NO_BORROW.into());
+            if !(before.is_empty() && after.is_empty()) {
+                lines.push(NO_BORROW.into());
+            }
         }
     }
     Ok(strip(&lines.join("\n")).into())

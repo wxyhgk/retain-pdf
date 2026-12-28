@@ -197,6 +197,26 @@ pub fn lost_citations(item: &Value, payload: &Value) -> Result<Vec<String>> {
     Ok(if is_lost { missing } else { Vec::new() })
 }
 
+/// 几块并在一起问，译文像是别的块的：原文里的命令名、开关名一个都没留下，冒出原文没有的命令名，或者比英文原文还长一截。
+pub fn is_misplaced(item: &Value, payload: &Value) -> Result<bool> {
+    let (source, translated) = (unit_source_text(item)?, payload.text("translated_text")?);
+    if is_kept(payload) || translated.is_empty() {
+        return Ok(false);
+    }
+    let (wanted, got) = (names_in(source)?, names_in(&translated)?);
+    let (source, translated) = (source.to_lowercase(), translated.to_lowercase());
+    let has_lost_all = wanted.len() >= 2 && !wanted.iter().any(|name| translated.contains(name));
+    let is_foreign = got.iter().any(|name| name.contains('_') && !source.contains(name));
+    Ok(has_lost_all || is_foreign || (cjk_count(&source) == 0 && size(&translated) > size(&source) + 12))
+}
+
+/// `set_iddq_checks` 这样的命令名、`-edt` 这样的开关名（不带横线），小写。公式不算。
+fn names_in(text: &str) -> Result<HashSet<String>> {
+    let text = regex!(r"\$[^$]*\$", Flags::NONE).sub(" ", text)?;
+    let names = regex!(r"(?<!\w)[-‐‑]([A-Za-z]\w+)|\b([A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*[A-Za-z0-9])", Flags::NONE).findall(&text)?;
+    Ok(names.into_iter().flatten().filter(|name| !name.is_empty()).map(str::to_lowercase).collect())
+}
+
 /// 译文里出现过的编号，什么写法都算；区间里的也算。
 fn numbers_in(text: &str) -> Result<HashSet<String>> {
     let plain = unicode::nfkc(text);
@@ -226,4 +246,26 @@ pub fn with_source(item: &Value, source: &str) -> Result<Value> {
     item.set("translation_unit_protected_source_text", source)?;
     item.set("protected_source_text", source)?;
     Ok(item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use retainpdf_json::object;
+
+    #[test]
+    fn notices_a_translation_that_belongs_to_another_block() {
+        let is_misplaced = |source: &str, translated: &str| {
+            let item = object! { "item_id" => "a", "protected_source_text" => source, "source_text" => source };
+            is_misplaced(&item, &object! { "decision" => "translate", "translated_text" => translated }).unwrap()
+        };
+        let context = "Context: dft -edt, patterns -scan, patterns -scan_diagnosis";
+        assert!(is_misplaced(context, "用于指定在创建或选择检测 IDDQ 故障的图样时所使用的限制条件和约束。"));
+        assert!(is_misplaced("See the command for details of this check.", "详见 set_iddq_checks 命令。"));
+        assert!(is_misplaced("Default handling.", "◦可选开关，指定使用工具内部图样集，这是默认设置。只有在保存图样时才起作用。"));
+        assert!(!is_misplaced(context, "上下文：dft -edt, patterns -scan, patterns -scan_diagnosis"));
+        assert!(!is_misplaced("Use '‑stuck 0' or ‑rise to simulate it.", "使用“-stuck 0”或 -rise 进行仿真。"));
+        assert!(!is_misplaced("Error", "错误（Error）"));
+        assert!(!is_misplaced("where $x_1$ is the state of the system", "其中 $x_1$ 是系统的状态"));
+    }
 }
