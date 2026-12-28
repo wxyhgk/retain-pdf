@@ -214,6 +214,10 @@ impl Font {
 
     fn subset_metrics(&self, header: &Tag, table: &Tag, list: &[Option<u16>]) -> Option<[(Tag, Vec<u8>); 2]> {
         let mut head = slice(self.table(header), 0, 36)?.to_vec();
+        if head[2..4] != [0x10, 0] {
+            // 有的字体版本号写错，浏览器会因此不收整个字体
+            head[..4].copy_from_slice(&[0, 1, 0, 0]);
+        }
         let data = self.table(table);
         let metrics: Vec<(u16, i16)> = list
             .iter()
