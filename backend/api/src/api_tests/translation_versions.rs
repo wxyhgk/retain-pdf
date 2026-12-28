@@ -1,5 +1,5 @@
 //! 端到端：译文版本（v30）——列出、切换、改名、隐藏，阅读入口按版本合成（只重翻一部分页的版本其余页沿用来源版本）。
-//! 调用真正的 `retainpdf-pipeline`（合并阅读要生成合并目录）。
+//! 合并阅读要真的生成合并目录。
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};

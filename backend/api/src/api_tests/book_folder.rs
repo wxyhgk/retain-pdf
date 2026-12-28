@@ -1,5 +1,5 @@
 //! 端到端：`POST /api/v1/book-folder/export` 把书导出成 `<数据目录>/books/` 下的 Markdown 文件夹。
-//! 合并阅读要调真正的 `retainpdf-pipeline`（和 `merged_reading` 同一套夹具）。
+//! 合并阅读用和 `merged_reading` 同一套夹具。
 
 use std::fs;
 use std::path::{Path, PathBuf};

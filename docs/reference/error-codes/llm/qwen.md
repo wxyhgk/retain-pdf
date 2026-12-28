@@ -80,24 +80,23 @@ OpenAI 兼容模式（/compatible-mode/v1）的错误体是 OpenAI 风格：{"er
 
 ## 相关代码
 
+- [`backend/packages/retainpdf-model-client/src/client.rs`](../../../../backend/packages/retainpdf-model-client/src/client.rs)
+- [`backend/packages/retainpdf-model-client/src/error.rs`](../../../../backend/packages/retainpdf-model-client/src/error.rs)
+- [`backend/packages/retainpdf-model-client/src/executor.rs`](../../../../backend/packages/retainpdf-model-client/src/executor.rs)
+- [`backend/packages/retainpdf-model-client/src/plan.rs`](../../../../backend/packages/retainpdf-model-client/src/plan.rs)
+- [`backend/packages/retainpdf-model-client/src/rejection.rs`](../../../../backend/packages/retainpdf-model-client/src/rejection.rs)
+- [`backend/packages/retainpdf-model-client/src/reply.rs`](../../../../backend/packages/retainpdf-model-client/src/reply.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/limits.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/limits.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs)
 - [`backend/packages/retainpdf-providers/src/upstream_limits.rs`](../../../../backend/packages/retainpdf-providers/src/upstream_limits.rs)
-- [`backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py`](../../../../backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py)
-- [`backend/translation-agent/retainpdf_translation_agent/agent.py`](../../../../backend/translation-agent/retainpdf_translation_agent/agent.py)
-- [`backend/translation-agent/retainpdf_translation_agent_engine/agent_flow.py`](../../../../backend/translation-agent/retainpdf_translation_agent_engine/agent_flow.py)
-- [`backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py`](../../../../backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py)
-- [`backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/batched_plain.py`](../../../../backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/batched_plain.py)
-- [`backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/output_limit_failures.py`](../../../../backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/output_limit_failures.py)
-- [`backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/single_item_flow.py`](../../../../backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/single_item_flow.py)
-- [`backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/terminal_payloads.py`](../../../../backend/translation-classic/retainpdf_translation_classic/llm/shared/orchestration/terminal_payloads.py)
-- [`backend/translation/retainpdf_translation/llm/providers/deepseek/client.py`](../../../../backend/translation/retainpdf_translation/llm/providers/deepseek/client.py)
-- [`backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py`](../../../../backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py)
-- [`backend/translation/retainpdf_translation/llm/shared/model_wire.py`](../../../../backend/translation/retainpdf_translation/llm/shared/model_wire.py)
-- [`backend/translation/retainpdf_translation/llm/shared/output_limits.py`](../../../../backend/translation/retainpdf_translation/llm/shared/output_limits.py)
-- [`backend/translation/retainpdf_translation/llm/shared/rust_executor.py`](../../../../backend/translation/retainpdf_translation/llm/shared/rust_executor.py)
-- [`backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py`](../../../../backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py)
-- [`backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py`](../../../../backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py)
+- [`backend/packages/retainpdf-stage-base/src/failure/mod.rs`](../../../../backend/packages/retainpdf-stage-base/src/failure/mod.rs)
+- [`backend/packages/retainpdf-translation-agent-engine/src/lib.rs`](../../../../backend/packages/retainpdf-translation-agent-engine/src/lib.rs)
+- [`backend/packages/retainpdf-translation-agent-engine/src/openai.rs`](../../../../backend/packages/retainpdf-translation-agent-engine/src/openai.rs)
+- [`backend/packages/retainpdf-translation-agent/src/agent.rs`](../../../../backend/packages/retainpdf-translation-agent/src/agent.rs)
+- [`backend/packages/retainpdf-translation-classic/src/batch.rs`](../../../../backend/packages/retainpdf-translation-classic/src/batch.rs)
+- [`backend/packages/retainpdf-translation-classic/src/error.rs`](../../../../backend/packages/retainpdf-translation-classic/src/error.rs)
+- [`backend/packages/retainpdf-translation-classic/src/outcome.rs`](../../../../backend/packages/retainpdf-translation-classic/src/outcome.rs)
+- [`backend/packages/retainpdf-translation-classic/src/single.rs`](../../../../backend/packages/retainpdf-translation-classic/src/single.rs)
 
 ## 备注
 

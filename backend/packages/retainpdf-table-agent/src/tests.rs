@@ -1,4 +1,4 @@
-//! 从 Python 的 `backend/table-agent/tests` 搬来的断言。表全是合成的，模型照脚本回答。
+//! 从以前 Python 的 `backend/table-agent/tests` 搬来的断言。表全是合成的，模型照脚本回答。
 use super::*;
 use crate::cells::{plan_chunks, table_cells};
 use retainpdf_json::{array, parse, to_string, Style};

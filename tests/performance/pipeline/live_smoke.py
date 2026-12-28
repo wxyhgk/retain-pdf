@@ -83,7 +83,6 @@ def _main(resources):
     parser.add_argument("--all-pages", action="store_true", help="Translate the entire PDF instead of pages 1-2")
     parser.add_argument("--timeout", type=positive, default=1800)
     parser.add_argument("--run", action="store_true", help="Allow paid Qwen requests")
-    parser.add_argument("--capture-inputs", action="store_true", help="Retain private plan and exact Python request inputs; contains document text")
     parser.add_argument("--allow-fake-ip", action="store_true", help="Explicitly allow local 198.18/15 proxy DNS for the fixed DashScope endpoint in this test")
     args = parser.parse_args()
     if Path(args.source_job).name != args.source_job or args.source_job in {".", ".."}:
@@ -136,15 +135,11 @@ def _main(resources):
         simple_port = sock.getsockname()[1]
     key = secrets.token_hex(32)
     env = os.environ.copy()
-    env.pop("RETAIN_TRANSLATION_CAPTURE_DIR", None)
-    if args.capture_inputs:
-        env["RETAIN_TRANSLATION_CAPTURE_DIR"] = str(output / "private-inputs")
     env.update(RUST_API_ROOT=str(output / "api-config"), RUST_API_PROJECT_ROOT=str(ROOT),
                RUST_API_DATA_ROOT=str(data), RUST_API_PORT=str(port), RUST_API_SIMPLE_PORT=str(simple_port), RUST_API_KEYS=key,
                RUST_API_JOBS_MODE="in_process", RUST_API_JOBS_SUPERVISE="false", RUST_API_AI_SUPERVISE="false",
                RETAIN_MODEL_EXECUTOR_ENABLED="1", RETAIN_MODEL_WORKER_ENABLED="1", RETAIN_MODEL_EXECUTOR_URL=base,
-               RETAIN_TRANSLATION_OPTIMIZATION=args.strategy,
-               PYTHONPATH=str(ROOT / "backend/pipeline"), PATH=str(ROOT / "backend/.venv/bin") + os.pathsep + env.get("PATH", ""))
+               RETAIN_TRANSLATION_OPTIMIZATION=args.strategy)
     job_id = None  # 任务编号由服务器分配，提交后从返回里取
     report = {"job_id": job_id, "pages": "all" if args.all_pages else [1, 2], "workers": args.workers, "model": translation["model"], "transport": "rust", "status": "starting"}
     report["strategy"] = args.strategy

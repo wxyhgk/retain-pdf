@@ -310,7 +310,7 @@ pub(crate) fn write_render_stage_spec(
     Ok(spec_path)
 }
 
-/// OCR 期间先做识别领域的辅助进程（`retainpdf_pipeline.translate.entrypoints.domain_prewarm`）的 spec：只要源 PDF 和翻译模型参数。
+/// OCR 期间先做识别领域的辅助进程（`domain-prewarm` 子命令）的 spec：只要源 PDF 和翻译模型参数。
 /// 翻译阶段的 spec 要等 OCR 结果出来才写得了。key 只经 env 注入，这里只写 env 引用。
 pub(crate) fn write_domain_prewarm_stage_spec(
     request: &ResolvedJobSpec,

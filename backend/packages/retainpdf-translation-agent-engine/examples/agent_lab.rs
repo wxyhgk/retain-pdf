@@ -1,4 +1,4 @@
-//! 翻译 agent 的评测（`backend/pipeline/devtools/agent_lab`）用：标准输入一行 JSON 是整本书，翻完的结果是标准输出最后一行。
+//! 翻译 agent 的评测（`backend/devtools/agent_lab`）用：标准输入一行 JSON 是整本书，翻完的结果是标准输出最后一行。
 //! 只接 Anthropic；Key 读环境变量 `ANTHROPIC_API_KEY`。
 #[allow(dead_code)]
 #[path = "../../retainpdf-translation-agent/examples/translation_replay.rs"]

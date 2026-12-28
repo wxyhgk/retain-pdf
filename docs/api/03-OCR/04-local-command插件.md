@@ -161,7 +161,7 @@ $RETAIN_OCR_NORMALIZED_DOCUMENT_JSON
 ```
 
 文件内容必须是 `document.v1.json`。详细字段以
-[Document Schema 说明](../../../backend/pipeline/retainpdf_pipeline/ocr/document_schema/README.md)
+[Document Schema 说明](../../../backend/packages/retainpdf-normalize/README.md)
 为准。
 
 这种方式最稳定，但接入成本最高。适合要深度接入的 OCR provider。

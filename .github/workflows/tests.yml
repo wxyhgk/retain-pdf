@@ -1,9 +1,8 @@
 name: Tests
 
-# 全量测试门禁：rust workspace + 前端（含棘轮/边界门禁）+ Python 服务。
+# 全量测试门禁：rust workspace（归一化、翻译、渲染、接口都在里面）+ 前端（含棘轮/边界门禁）+ 开发工具。
 # 此前这三套只在本地跑，CI 无人站岗——门禁存在但拦不住绕过（先例：v4.1.9
-# home-ask 带着 4 类门禁违规发布）。pipeline 覆盖全量离线回归，
-# 包括渲染、排版、命令契约、包边界及 durable stage 测试。
+# home-ask 带着 4 类门禁违规发布）。
 
 "on":
   workflow_call:
@@ -80,16 +79,6 @@ jobs:
         id: backend
         uses: ./.github/actions/prepare-backend-source
 
-      - name: Setup uv
-        # astral-sh/setup-uv v9.0.0
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
-        with:
-          version: "0.11.19"
-          python-version: "3.11"
-
-      - name: Install locked Python workspace for executor tests
-        run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked --all-extras
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -107,18 +96,16 @@ jobs:
 
       # 必须 --workspace：裸 cargo test 只跑主 crate，会漏掉
       # retainpdf-core/retainpdf-data/retainpdf-runner 三个子 crate 的测试
-      # 通过 uv 启动 cargo，确保 Rust 集成测试派生的 python3 继承已安装
-      # PyMuPDF 等依赖的 Python 虚拟环境，而不是误用 runner 的系统 Python。
       - name: Cargo Workspace Tests
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" cargo test --locked --workspace --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml"
+        run: cargo test --locked --workspace --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml"
 
       # 模型执行器的测试以前并行跑偶发失败（超时紧，2026-10-16 已放宽）；合并前照旧再单线程跑一遍，
       # 以前只在本地跑，2026-11-23 合并前检查搬到 CI 后放到这里。
       - name: Model executor tests (single-threaded)
         run: |
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" cargo test --locked --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml" \
+          cargo test --locked --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml" \
             -p retainpdf-providers model_executor -- --test-threads=1
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" cargo test --locked --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml" \
+          cargo test --locked --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml" \
             -p retainpdf-api --lib api_tests::model_executor -- --test-threads=1
 
   frontend:
@@ -233,22 +220,6 @@ jobs:
       - name: Check generated dependency manifests
         run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python .github/scripts/sync_backend_python_requirements.py --repo-root . --services-root "$RETAIN_PDF_SERVICES_ROOT" --check
 
-      # docs/core/python/ 下那四份扫描产物此前没有任何校验，谁都不会想起重跑，
-      # 于是它带着 retainpdf_pipeline/services/rendering/... 这种早就不存在的
-      # 路径漂了半年。--services-root 必须传仓库相对路径：产物里记着
-      # "services_root": "backend"，传绝对路径会把 runner 的临时目录写进去。
-      - name: Check generated pipeline dependency reports
-        run: |
-          services_relative="${RETAIN_PDF_SERVICES_ROOT#"$GITHUB_WORKSPACE/"}"
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" python \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/extract_pipeline_requirements.py" \
-            --services-root "$services_relative" --check
-
-      - name: Check installed command contracts
-        run: |
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" retainpdf-pipeline --help
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -c "import retainpdf_base, retainpdf_math, retainpdf_pipeline, retainpdf_translation, retainpdf_translation_agent, retainpdf_translation_classic, retainpdf_table_agent, retainpdf_table_agent_engine, retainpdf_toc_agent, retainpdf_toc_agent_engine"
-
       - name: Base package tests
         run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/base/tests" -q
 
@@ -290,15 +261,21 @@ jobs:
       - name: Pi agent extension tests
         run: node --test "$RETAIN_PDF_SERVICES_ROOT/pi-agent/tests/*.test.ts"
 
-      - name: Pipeline tests
-        run: >-
-          uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest
-          "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests" -q
+      # 评测工具要起 Rust 的开发小程序，会先编译它们
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      # Translation tests and architecture gates already ran in the complete
-      # devtools suite above. Run only the unique benchmark suites here.
-      - name: Offline pipeline benchmarks
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/run_translation_tests.py" --suite benchmarks
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.backend.outputs.source_root }} -> target
+
+      - name: Devtools tests
+        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/devtools/tests" -q
+
+      # 单独一次 pytest：它的 conftest 在收集之前就断网，和起本机假服务的测试不能放一起
+      - name: Benchmark tool tests
+        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest tests/performance/pipeline/tests -q
 
   tooling:
     needs: scope

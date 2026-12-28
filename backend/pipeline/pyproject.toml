@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "retainpdf-pipeline"
 version = "2026.12.26"
-description = "RetainPDF OCR and translation pipeline"
+description = "等桌面打包不再要它就删：只剩一个打印帮助的命令"
 requires-python = ">=3.11,<3.12"
 dependencies = [
   "Pillow==10.4.0",
@@ -14,17 +14,6 @@ dependencies = [
   # 前端去掉那两处检查以后这一行才能删（docs/core/frontend/backend-changes-handoff.md）。
   "pikepdf==10.13.0.post1",
   "requests==2.32.5",
-  "retainpdf-base",
-  "retainpdf-math",
-  "retainpdf-translation",
-  # 普通翻译引擎（2026-11-20 从翻译包拆出来）：翻译 worker 按 translation.engine 经引擎登记表加载
-  "retainpdf-translation-classic",
-  # 翻译引擎 agent 的接线（2026-11-20 从翻译包挪进 agent 包，带 engine extra 才装它的依赖）
-  "retainpdf-translation-agent[engine]",
-  # 表格 agent（2026-11-25 从普通翻译包拆出来）：表格翻译阶段直接用，接线在 engine extra
-  "retainpdf-table-agent[engine]",
-  # 目录 agent（2026-11-25）：和普通翻译同步跑，给目录条目和对上的正文标题定译（translate/toc_stage.py），接线在 engine extra
-  "retainpdf-toc-agent[engine]",
   "urllib3==2.5.0",
 ]
 
@@ -44,15 +33,6 @@ test = [
 
 [project.scripts]
 retainpdf-pipeline = "retainpdf_pipeline.entrypoints.console:main"
-
-[tool.uv.sources]
-retainpdf-base = { workspace = true }
-retainpdf-math = { workspace = true }
-retainpdf-translation = { workspace = true }
-retainpdf-translation-classic = { workspace = true }
-retainpdf-translation-agent = { workspace = true }
-retainpdf-table-agent = { workspace = true }
-retainpdf-toc-agent = { workspace = true }
 
 [tool.setuptools.packages.find]
 where = ["."]

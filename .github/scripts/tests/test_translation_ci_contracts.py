@@ -1,11 +1,10 @@
-"""Keep the daily offline gate and optional order check distinct from live evals."""
+"""每天跑的离线检查和要花钱的真模型评测分开。"""
 import json
 import re
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-ENTRY = '$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/run_translation_tests.py'
 
 
 TYPST_SETUP = "uses: ./.github/actions/setup-test-typst"
@@ -17,29 +16,20 @@ def _job(workflow: str, name: str) -> str:
     return re.split(r"\n  [\w-]+:\n", body, maxsplit=1)[0]
 
 
-def test_daily_gate_runs_only_benchmarks_after_the_full_devtools_suite():
+def test_dev_tool_tests_run_daily_and_never_start_a_paid_evaluation():
+    """评测工具自己的测试每次都跑（模型是假的）；真模型的评测只在 translation-replay.yml。"""
     workflow = (ROOT / ".github/workflows/tests.yml").read_text()
-    assert f'python "{ENTRY}" --suite benchmarks' in workflow
-    assert f'python "{ENTRY}"\n' not in workflow
-    assert "pipeline/devtools/tests/translation/test_" not in workflow
-    assert workflow.count('"$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests" -q') == 1
+    tools = _job(workflow, "python-services")
+    assert tools.index("dtolnay/rust-toolchain") < tools.index('"$RETAIN_PDF_SERVICES_ROOT/devtools/tests" -q')
+    assert "pytest tests/performance/pipeline/tests -q" in tools
+    for live_marker in ("secrets.", "run_eval.py", "live_smoke.py", " --run"):
+        assert live_marker not in workflow
 
 
 def test_rust_tests_run_with_typst_installed():
     """有一条 Rust 接口测试真起流水线做手机版，要机器上有 typst。"""
     rust = _job((ROOT / ".github/workflows/tests.yml").read_text(), "rust-workspace")
     assert rust.index(TYPST_SETUP) < rust.index("cargo test --locked --workspace")
-
-
-def test_order_check_is_manual_and_never_starts_live_evaluation():
-    workflow = (ROOT / ".github/workflows/translation-offline.yml").read_text()
-    assert "workflow_dispatch: {}" in workflow
-    assert "pull_request:" not in workflow
-    assert "schedule:" not in workflow
-    assert f'python "{ENTRY}" --reverse' in workflow
-    for live_marker in ("secrets.", "promptfoo", "live_smoke", "--run", "translation-replay"):
-        assert live_marker not in workflow
-    assert "--locked --all-extras" in workflow
 
 
 def test_ci_typst_matches_the_version_users_get():

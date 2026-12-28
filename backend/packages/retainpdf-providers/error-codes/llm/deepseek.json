@@ -63,8 +63,8 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/client.py",
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py"
+          "backend/packages/retainpdf-model-client/src/client.rs",
+          "backend/packages/retainpdf-model-client/src/error.rs"
         ],
         "issues": []
       }
@@ -91,10 +91,9 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/client.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py",
-          "backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py"
+          "backend/packages/retainpdf-model-client/src/error.rs",
+          "backend/packages/retainpdf-model-client/src/client.rs",
+          "backend/packages/retainpdf-translation-agent-engine/src/openai.rs"
         ],
         "issues": []
       }
@@ -121,10 +120,9 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/client.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py",
-          "backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py"
+          "backend/packages/retainpdf-model-client/src/error.rs",
+          "backend/packages/retainpdf-model-client/src/client.rs",
+          "backend/packages/retainpdf-translation-agent-engine/src/openai.rs"
         ],
         "issues": []
       }
@@ -151,8 +149,8 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py"
+          "backend/packages/retainpdf-model-client/src/error.rs",
+          "backend/packages/retainpdf-model-client/src/client.rs"
         ],
         "issues": []
       }
@@ -204,11 +202,11 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py",
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
+          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
-          "backend/translation-agent/retainpdf_translation_agent/agent.py",
-          "backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py"
+          "backend/packages/retainpdf-translation-agent/src/agent.rs",
+          "backend/packages/retainpdf-stage-base/src/failure/mod.rs"
         ],
         "issues": []
       }
@@ -235,8 +233,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/client.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py"
+          "backend/packages/retainpdf-model-client/src/client.rs"
         ],
         "issues": [
           56
@@ -265,8 +262,8 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py"
+          "backend/packages/retainpdf-model-client/src/error.rs",
+          "backend/packages/retainpdf-model-client/src/client.rs"
         ],
         "issues": []
       }
@@ -293,8 +290,8 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py"
+          "backend/packages/retainpdf-model-client/src/error.rs",
+          "backend/packages/retainpdf-model-client/src/client.rs"
         ],
         "issues": []
       }
@@ -321,8 +318,8 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py",
-          "backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py"
+          "backend/packages/retainpdf-model-client/src/error.rs",
+          "backend/packages/retainpdf-model-client/src/client.rs"
         ],
         "issues": []
       }

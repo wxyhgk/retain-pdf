@@ -1,4 +1,4 @@
-//! 翻译阶段，`retainpdf_pipeline.translate` 的 Rust 版。后端把要做的写在 `translate.spec.json` 里（[`Spec`]），
+//! 翻译阶段。后端把要做的写在 `translate.spec.json` 里（[`Spec`]），
 //! [`run`] 从归一化文档翻到译文、清单、总结，不排版。
 //!
 //! 正文交给翻译引擎（`retainpdf-translation-workflow` 的底座，加上 `retainpdf-translation-agent-engine` 或普通的 `retainpdf-translation-classic`），这里管它前后的事：

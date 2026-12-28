@@ -1,4 +1,4 @@
-//! 从 `backend/base/tests` 搬来，加上几条整行对照。和 Python 的大批量对照在 `tools/compare.py`。
+//! 从以前 Python 的 `backend/base/tests` 搬来，加上几条整行对照。
 use retainpdf_json::{array, object, parse, to_string, Object, Style, Value};
 use retainpdf_stage_base::cache_ttl::{prune_expired_once, ttl_seconds};
 use retainpdf_stage_base::error::{ErrorInfo, Response};

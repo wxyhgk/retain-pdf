@@ -1,4 +1,4 @@
-//! 照 `backend/pipeline/devtools/tests/translation` 里接续组、切分、写回、建模板的那些测试。
+//! 照以前 Python 翻译测试里接续组、切分、写回、建模板的那些测试。
 use retainpdf_blocks::items::TextItem;
 use retainpdf_json::{array, object, Object, Value};
 use retainpdf_translation_core::orchestration::{annotate_abstract_translation_groups, finalize_orchestration_metadata};

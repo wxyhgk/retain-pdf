@@ -6,7 +6,7 @@
 //! - 单次请求太长：400 / 413 + 超长的码或说法。以前 400 记 `provider_rejected_request`（整份暂停）、413 记
 //!   `ambiguous`：现在记 `failed` + `error_code=request_too_long`，回执的 `upstream_code` 是认出的码。
 //!
-//! 规则和 Python 请求层的 `backend/translation/retainpdf_translation/llm/shared/output_limits.py` 一致，
+//! 规则和 翻译请求层 `retainpdf-model-client` 一致，
 //! 改一边要改另一边。只交回表里的静态码，响应体原文不记、不交回。
 
 use serde_json::Value;

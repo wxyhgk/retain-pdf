@@ -1,4 +1,4 @@
-//! 从 `backend/math/tests` 和流水线里直接测这个包的几处测试搬来。
+//! 从以前 Python 的 `backend/math/tests` 和流水线里直接测这个包的几处测试搬来。
 use retainpdf_math::checks::{dropped_latex_commands, unbalanced_brace_math_spans};
 use retainpdf_math::direct_typst::*;
 use retainpdf_math::normalize::{aggressively_simplify_formula_for_latex_math, normalize_formula_for_latex_math};

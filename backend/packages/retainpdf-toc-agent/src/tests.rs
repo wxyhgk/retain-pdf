@@ -1,4 +1,4 @@
-//! 从 Python 的 `backend/toc-agent/tests` 搬来的断言。整个过程两边逐字节对照见 `tools/compare.py`。
+//! 从以前 Python 的 `backend/toc-agent/tests` 搬来的断言。
 use crate::headings::heading_translation;
 use crate::titles::{check, tidy};
 use crate::*;

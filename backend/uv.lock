@@ -490,13 +490,6 @@ dependencies = [
     { name = "pillow" },
     { name = "pymupdf" },
     { name = "requests" },
-    { name = "retainpdf-base" },
-    { name = "retainpdf-math" },
-    { name = "retainpdf-table-agent", extra = ["engine"] },
-    { name = "retainpdf-toc-agent", extra = ["engine"] },
-    { name = "retainpdf-translation" },
-    { name = "retainpdf-translation-agent", extra = ["engine"] },
-    { name = "retainpdf-translation-classic" },
     { name = "urllib3" },
 ]
 
@@ -518,13 +511,6 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'test'", specifier = "==9.0.3" },
     { name = "rapidocr", marker = "extra == 'scan-ocr'", specifier = "==3.10.0" },
     { name = "requests", specifier = "==2.32.5" },
-    { name = "retainpdf-base", editable = "base" },
-    { name = "retainpdf-math", editable = "math" },
-    { name = "retainpdf-table-agent", extras = ["engine"], editable = "table-agent" },
-    { name = "retainpdf-toc-agent", extras = ["engine"], editable = "toc-agent" },
-    { name = "retainpdf-translation", editable = "translation" },
-    { name = "retainpdf-translation-agent", extras = ["engine"], editable = "translation-agent" },
-    { name = "retainpdf-translation-classic", editable = "translation-classic" },
     { name = "urllib3", specifier = "==2.5.0" },
 ]
 provides-extras = ["scan-ocr", "test"]

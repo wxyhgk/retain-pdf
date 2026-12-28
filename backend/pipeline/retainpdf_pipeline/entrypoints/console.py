@@ -1,99 +1,14 @@
-"""Console-script adapters for the RetainPDF Python worker entrypoints."""
+"""桌面打包脚本还检查有这个命令（PR 416 改掉以后整个包一起删）；归一化、翻译都在 Rust 程序里（`rust_api <子命令>`）。"""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import sys
-
-from retainpdf_pipeline.foundation.shared.structured_errors import run_imported_main
-
-
-def _run_structured(
-    module: str,
-    *,
-    default_stage: str,
-    provider: str,
-) -> int:
-    # worker 模块在结构化失败的包装里面才 import：import 期崩溃（缺模块、安装包缺文件）也有结构化失败
-    run_imported_main(module, default_stage=default_stage, provider=provider)
-    return 0
-
-
-def run_normalize_ocr() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.ocr.document_schema.normalize_pipeline",
-        default_stage="normalization",
-        provider="ocr",
-    )
-
-
-def run_translate_only() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.translate.entrypoints.translate_only_pipeline",
-        default_stage="translation",
-        provider="translation",
-    )
-
-
-def run_revise_translation_item() -> int:
-    from retainpdf_pipeline.entrypoints.revise_translation_item import main
-
-    return main()
-
-
-def run_diagnose_failure() -> int:
-    from retainpdf_pipeline.entrypoints.diagnose_failure_with_ai import main
-
-    main()
-    return 0
-
-
-COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
-    "normalize-ocr": (run_normalize_ocr, "normalize an OCR provider payload"),
-    "translate-only": (run_translate_only, "translate normalized OCR artifacts"),
-    "translation-revise": (
-        run_revise_translation_item,
-        "validate and write back one translated item (stdin JSON request)",
-    ),
-    "diagnose-failure": (
-        run_diagnose_failure,
-        "run best-effort AI diagnosis for a failed job",
-    ),
-}
-
-
-def _usage() -> str:
-    rows = ["usage: retainpdf-pipeline <command> [args]", "", "commands:"]
-    width = max(len(name) for name in COMMANDS)
-    rows.extend(
-        f"  {name:<{width}}  {description}"
-        for name, (_runner, description) in COMMANDS.items()
-    )
-    return "\n".join(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch one stable package command while preserving worker CLI arguments."""
-
-    args = list(sys.argv[1:] if argv is None else argv)
-    if not args or args[0] in {"-h", "--help", "help"}:
-        print(_usage())
-        return 0
-
-    command = args.pop(0)
-    command_entry = COMMANDS.get(command)
-    if command_entry is None:
-        print(f"unknown command: {command}\n", file=sys.stderr)
-        print(_usage(), file=sys.stderr)
-        return 2
-
-    runner, _description = command_entry
-    original_argv = sys.argv
-    try:
-        sys.argv = [f"retainpdf-pipeline {command}", *args]
-        return runner()
-    finally:
-        sys.argv = original_argv
+    args = sys.argv[1:] if argv is None else argv
+    print("usage: retainpdf-pipeline --help\n\nretainpdf-pipeline 已经没有子命令，改用 rust_api <子命令>。")
+    return 0 if not args or args[0] in {"-h", "--help", "help"} else 2
 
 
 if __name__ == "__main__":

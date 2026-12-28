@@ -1,4 +1,4 @@
-//! 从 Python 的 `backend/translation-agent/tests` 搬来的断言。整本书两边逐字节对照见 `tools/compare.py`。
+//! 从以前 Python 的 `backend/translation-agent/tests` 搬来的断言。
 use crate::checks::check_block;
 use crate::contract::{BlockInput, Group, Issue, PageInput};
 use crate::{Agent, Options, Result};
