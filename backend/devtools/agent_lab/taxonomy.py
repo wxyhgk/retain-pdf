@@ -216,7 +216,7 @@ TAXONOMY_VERSION = "draft-2"
 
 
 def taxonomy_payload() -> dict:
-    """查看器嵌进页面的完整分类表。"""
+    """报告页嵌进去的完整分类表。"""
     return {
         "version": TAXONOMY_VERSION,
         "groups": GROUPS,
@@ -225,19 +225,3 @@ def taxonomy_payload() -> dict:
         "inline_classes": INLINE_CLASSES,
         "attributes": ATTRIBUTES,
     }
-
-
-def check_taxonomy() -> list[str]:
-    """分类表自己的一致性：大类、关系两端都要存在。"""
-    errors: list[str] = []
-    for name, spec in BLOCK_CLASSES.items():
-        if spec["group"] not in GROUPS:
-            errors.append(f"{name}: unknown group {spec['group']}")
-        if spec["translate"] is None and not spec.get("question"):
-            errors.append(f"{name}: translate is undecided but no question is recorded")
-    for name, spec in RELATIONS.items():
-        for end in ("from", "to"):
-            for cls in spec[end]:
-                if cls not in BLOCK_CLASSES:
-                    errors.append(f"relation {name}.{end}: unknown class {cls}")
-    return errors

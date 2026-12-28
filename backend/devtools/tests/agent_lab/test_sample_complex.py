@@ -10,7 +10,8 @@ import pytest
 
 from devtools.agent_lab.complex_sample import build
 from devtools.agent_lab.taxonomy import BLOCK_CLASSES
-from devtools.agent_lab.taxonomy import check_taxonomy
+from devtools.agent_lab.taxonomy import GROUPS
+from devtools.agent_lab.taxonomy import RELATIONS
 from devtools.agent_lab.taxonomy import taxonomy_payload
 
 # 样例里故意没有的类别：未知留给真实 OCR。
@@ -18,6 +19,22 @@ NOT_IN_SAMPLE = {"unknown"}
 
 # 样例特意放进去的几种难认的东西（对照 Paddle、MinerU 的标签补的）。
 HARD_CASES = {"algorithm", "seal", "margin_note", "float_note"}
+
+
+def check_taxonomy() -> list[str]:
+    """分类表自己的一致性：大类、关系两端都要存在。"""
+    errors: list[str] = []
+    for name, spec in BLOCK_CLASSES.items():
+        if spec["group"] not in GROUPS:
+            errors.append(f"{name}: unknown group {spec['group']}")
+        if spec["translate"] is None and not spec.get("question"):
+            errors.append(f"{name}: translate is undecided but no question is recorded")
+    for name, spec in RELATIONS.items():
+        for end in ("from", "to"):
+            for cls in spec[end]:
+                if cls not in BLOCK_CLASSES:
+                    errors.append(f"relation {name}.{end}: unknown class {cls}")
+    return errors
 
 
 def check_truth(truth: dict) -> list[str]:
