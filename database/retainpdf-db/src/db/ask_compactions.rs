@@ -1,7 +1,7 @@
 //! 主对话太长时的压缩摘要（v42 `ask_compactions`，2026-11-26 第二期）。
 //!
 //! 一份摘要替代一个对话 `seq <= covers_to_seq` 的消息；`covers_to_seq` 最大的那份生效，旧的留着可查。原始消息不删。
-//! 摘要由后端生成（书库包 `ask_compactions.rs` 起 `python -m retainpdf_ask_agent summarize`），这里只管存取。
+//! 摘要由后端生成（书库包 `ask_compactions.rs` 起自带 agent 的 `summarize`），这里只管存取。
 use anyhow::Result;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::Serialize;

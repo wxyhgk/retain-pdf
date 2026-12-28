@@ -29,6 +29,7 @@ COPY backend/packages/retainpdf-glossaries ./backend/packages/retainpdf-glossari
 COPY backend/packages/retainpdf-ingest ./backend/packages/retainpdf-ingest
 COPY backend/packages/retainpdf-jobs ./backend/packages/retainpdf-jobs
 COPY backend/packages/retainpdf-library ./backend/packages/retainpdf-library
+COPY backend/packages/retainpdf-layout-agent ./backend/packages/retainpdf-layout-agent
 COPY backend/packages/retainpdf-files ./backend/packages/retainpdf-files
 COPY backend/packages/retainpdf-platform ./backend/packages/retainpdf-platform
 COPY backend/packages/retainpdf-providers ./backend/packages/retainpdf-providers
@@ -95,6 +96,7 @@ COPY backend/packages/retainpdf-glossaries ./backend/packages/retainpdf-glossari
 COPY backend/packages/retainpdf-ingest ./backend/packages/retainpdf-ingest
 COPY backend/packages/retainpdf-jobs ./backend/packages/retainpdf-jobs
 COPY backend/packages/retainpdf-library ./backend/packages/retainpdf-library
+COPY backend/packages/retainpdf-layout-agent ./backend/packages/retainpdf-layout-agent
 COPY backend/packages/retainpdf-files ./backend/packages/retainpdf-files
 COPY backend/packages/retainpdf-platform ./backend/packages/retainpdf-platform
 COPY backend/packages/retainpdf-providers ./backend/packages/retainpdf-providers
@@ -165,10 +167,6 @@ COPY backend/translation-classic/pyproject.toml translation-classic/pyproject.to
 COPY backend/table-agent/pyproject.toml table-agent/pyproject.toml
 # 目录 agent 包（retainpdf-toc-agent，2026-11-25）：工作区成员，翻译阶段 translation.toc=agent 用
 COPY backend/toc-agent/pyproject.toml toc-agent/pyproject.toml
-# 阅读页提问的自带 agent（retainpdf-ask-agent，2026-11-25）：工作区成员，ACP 桥用 python -m retainpdf_ask_agent 起
-COPY backend/ask-agent/pyproject.toml ask-agent/pyproject.toml
-# 重排 agent（retainpdf-layout-agent，2026-12-26）：工作区成员，渲染 worker 的手机版用
-COPY backend/layout-agent/pyproject.toml layout-agent/pyproject.toml
 
 RUN uv export \
     --locked \
@@ -369,11 +367,7 @@ COPY backend/translation-classic /app/services/translation-classic
 COPY backend/table-agent /app/services/table-agent
 # 目录 agent 包：核心只用标准库；接线 retainpdf_toc_agent_engine 依赖翻译包；提示词随包数据装进去。
 COPY backend/toc-agent /app/services/toc-agent
-# 阅读页提问的自带 agent：核心只用标准库；接线 retainpdf_ask_agent_engine 依赖翻译包（model_wire、requests）。
-COPY backend/ask-agent /app/services/ask-agent
-# 重排 agent：核心只用标准库；接线 retainpdf_layout_agent_engine 用提问 agent 的模型请求层；提示词随包数据装进去。
-COPY backend/layout-agent /app/services/layout-agent
-RUN pip install --no-cache-dir --no-deps /app/services/base /app/services/math /app/services/translation-agent /app/services/translation /app/services/translation-classic /app/services/table-agent /app/services/toc-agent /app/services/ask-agent /app/services/layout-agent /app/services/pipeline
+RUN pip install --no-cache-dir --no-deps /app/services/base /app/services/math /app/services/translation-agent /app/services/translation /app/services/translation-classic /app/services/table-agent /app/services/toc-agent /app/services/pipeline
 COPY backend/api/auth.local.example.json /app/services/api/auth.local.example.json
 COPY ops/deployment/docker/backend/entrypoint-app.sh /entrypoint.sh
 COPY ops/deployment/docker/backend/api-key.sh /usr/local/lib/retainpdf/api-key.sh

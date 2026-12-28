@@ -120,7 +120,6 @@ impl Spec {
         // 学习版不精修：换进去的英文词会被改回来
         let refines = !matches!(strip(&str_or_empty(&params["refine"]["mode"])), "" | "off") && !self.is_study();
         match () {
-            _ if truthy(&params["phone"]) => Some("phone".into()),
             _ if refines => Some("refine".into()),
             _ if engine != "rpr_fit" => Some(format!("engine {engine:?}")),
             _ if !MODES.contains(&&*self.mode) => Some(format!("render mode {:?}", self.mode)),

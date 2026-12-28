@@ -1,6 +1,6 @@
 /**
- * 读书（只用 Node 自带的东西，不依赖 pi）：经后端的接口读正在读的那本书。照搬 Python 自带 agent 的
- * `backend/ask-agent/retainpdf_ask_agent/tools.py`——接口、页码换算、截断上限、给模型的字都一样，两边改要一起改。
+ * 读书（只用 Node 自带的东西，不依赖 pi）：经后端的接口读正在读的那本书。照搬自带 agent 的
+ * `backend/packages/retainpdf-ask-agent/src/tools.rs`——接口、页码换算、截断上限、给模型的字都一样，两边改要一起改。
  *
  * - 书的块全来自 `GET /api/v1/jobs/{job_id}/reader/regions`（阅读页用的同一份，页码和阅读页一致），第一次用到时取一次、留在进程里；
  *   页图来自 `GET /api/v1/documents/{id}/files/pages/{page}.jpg`（原文）、`GET /api/v1/jobs/{job_id}/files/pages/{page}.jpg`（译文）。
@@ -38,7 +38,7 @@ const MAX_BACKGROUND_PAGE_CHARS = 4_000;
 export const BACKGROUND_WAIT_MS = 1_500;
 // 前端附在问题前面的字（frontend/packages/reader/src/ask/ask-context.ts 的 anchorPreamble；2026-11-26 以前在 acp-adapter.ts 的 anchorPromptBlocks）
 const TEXT_MARKERS = ["我选中的这段：", "这一块的原文：", "这一块的译文："];
-/** 控制模式下附带的上下文原文按句标 ⟨n⟩（切句位置取自后端 `reader/sentences`），后面接这一句（和控制树、Python 版一字一样，2026-11-30）。 */
+/** 控制模式下附带的上下文原文按句标 ⟨n⟩（切句位置取自后端 `reader/sentences`），后面接这一句（和控制树、自带 agent 一字一样，2026-11-30）。 */
 export const CITE_HINT =
   "（回答里用到书的内容时，在那句话后面写出处：[[段号#句号]]，例如 [[p012-b0003#2]]——段号照抄方括号里的，" +
   "句号是原文里 ⟨n⟩ 的 n；连着几句写 #2-4，整段只写段号，几处并排写。只引这里读到的段，不要编号。）";

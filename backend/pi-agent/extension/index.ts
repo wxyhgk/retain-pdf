@@ -5,8 +5,8 @@
  * 书、后端地址、读书密钥只从环境变量来（桥给的，模型看不到也挑不了地址）：
  * `RETAIN_ASK_JOB_ID`、`RETAIN_ASK_DOCUMENT_ID`、`RETAIN_ASK_BACKEND_URL`、`RETAIN_ASK_BACKEND_KEY`。没有书就什么工具也不注册。
  *
- * 和 Python 自带 agent（`backend/ask-agent`）一样：
- * - 三个只读工具 `read_pages` / `search_book` / `view_page`（`book.ts`，接口、截断上限照搬 `tools.py`）；
+ * 和自带 agent（`backend/packages/retainpdf-ask-agent`）一样：
+ * - 三个只读工具 `read_pages` / `search_book` / `view_page`（`book.ts`，接口、截断上限照搬 `tools.rs`）；
  * - 材料先给：`input` 钩子把代码取好的材料放在这一问最前面（带字的补节和前后块，不带字的取那一页，没有文字层附页图）；
  * - 系统提示词：包装脚本用 `--system-prompt` 给 `ask_system.txt`、`--append-system-prompt` 给 `ask_tools.txt`，
  *   这里在 `before_agent_start` 加一节 `book`（页数和目录）；
@@ -16,11 +16,11 @@
  * `-nbt --tools …` 关掉了，这里是升级 pi 后默认行为变了时的保险。
  *
  * 互动块（2026-11-26，`openui.ts`）：桥给了说明文件（`RETAIN_OPENUI_PROMPT`）就注册 `openui_spec`、`openui_check`（有没有书都注册）。
- * L0 由包装脚本接在系统提示词里。上限和 Python 版一样分开算：读书最多 4 轮（一轮里调了读书的工具算一轮），
+ * L0 由包装脚本接在系统提示词里。上限和自带 agent 一样分开算：读书最多 4 轮（一轮里调了读书的工具算一轮），
  * 取说明最多 2 次、检查最多 3 次。
  *
  * 记忆和前文（2026-11-26 第二期，`memory.ts`）：桥给了后端地址和密钥就注册 `remember`、`search_memories`（不要书），
- * 每一问最多记 3 次、查 2 次（和 Python 版 TurnBudget 一样，不算读书的轮数）；给了对话编号就在开会话时取上下文：
+ * 每一问最多记 3 次、查 2 次（和自带 agent 的 TurnBudget 一样，不算读书的轮数）；给了对话编号就在开会话时取上下文：
  * 记忆那段放进系统提示词一节 `memory`（最后），摘要和最近几轮放在这个会话第一问的最前面。
  *
  * 不 import pi 的包（工具参数写成普通 JSON Schema），测试时能用假的 `pi` 对象直接跑。
@@ -33,11 +33,11 @@ import { reportModelErrors } from "./errors.ts";
 import { historyText, makeMemoryTools, MEMORY_TOOL_SPECS, MEMORY_TOOLS, MemoryTools, REMEMBER_PER_TURN, REMEMBER_TOOL, SEARCH_PER_TURN, SEARCH_TOOL } from "./memory.ts";
 
 export const BOOK_TOOLS = ["read_pages", "search_book", "view_page"];
-// 防失控的上限（不是规则）：和 Python 版 server.py 的 MAX_TOOL_ROUNDS / MAX_TOOL_CALLS_PER_ROUND 一样
+// 防失控的上限（不是规则）：和自带 agent 的 MAX_TOOL_ROUNDS / MAX_TOOL_CALLS_PER_ROUND 一样
 export const MAX_TOOL_ROUNDS = 4;
 export const MAX_TOOL_CALLS_PER_ROUND = 4;
 // 超了上限还在调：再多给两轮让它照已有的回答，还调就结束这一问（pi 的 terminate）。
-// 总轮数按读书的轮数加取说明、检查的次数算（和 Python 版 MAX_TOTAL_ROUNDS 一样）
+// 总轮数按读书的轮数加取说明、检查的次数算（和自带 agent 的 MAX_TOTAL_ROUNDS 一样）
 export const MAX_TOTAL_ROUNDS = MAX_TOOL_ROUNDS + SPEC_CALLS_PER_TURN + CHECK_CALLS_PER_TURN;
 const HARD_STOP_ROUNDS = MAX_TOTAL_ROUNDS + 2;
 
@@ -91,7 +91,7 @@ const TOOL_SPECS = [
   },
 ];
 
-/** 模型给的参数宽松一点：页码写成字符串、read_pages 只给了 page，都先改成工具说明的样子再校验（Python 版也认这些）。 */
+/** 模型给的参数宽松一点：页码写成字符串、read_pages 只给了 page，都先改成工具说明的样子再校验（自带 agent 也认这些）。 */
 export function prepareArguments(name: string, raw: unknown): Record<string, unknown> {
   const args: Record<string, any> = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...(raw as object) } : {};
   const number = (value: unknown) => (typeof value === "string" && /^\s*\d+\s*$/.test(value) ? Number(value) : value);
@@ -205,7 +205,7 @@ export class RoundGuard {
   }
 }
 
-/** 一问之前代码取好的材料（放在问题前面），和 Python 版 server.py 的 `_plan` 一样挑：带字的补背景，不带字的取那一页。 */
+/** 一问之前代码取好的材料（放在问题前面），和自带 agent 一样挑：带字的补背景，不带字的取那一页。 */
 export async function contextFor(book: BookTools, prompt: string): Promise<{ text: string; images: Array<{ type: "image"; data: string; mimeType: string }> } | null> {
   const texts = splitPrompt(prompt);
   let context;
@@ -301,7 +301,7 @@ export default function retainpdfBook(
     void memory?.context();
   });
 
-  // 第一问前面放前文（摘要 + 最近几轮），每一问前面放书里取的材料（和 Python 版一样，系统提示词说的「消息最前面……那段」）。
+  // 第一问前面放前文（摘要 + 最近几轮），每一问前面放书里取的材料（和自带 agent 一样，系统提示词说的「消息最前面……那段」）。
   // 续接的旧会话（pi 的会话文件里已经有消息）不再给前文：它第一问前面已经有过了
   let historyGiven = false;
   pi.on("input", async (event: { text: string; images?: unknown[]; source?: string }, ctx?: any) => {

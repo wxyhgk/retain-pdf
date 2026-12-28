@@ -12,6 +12,7 @@ members = [
   "backend/packages/retainpdf-ingest",
   "backend/packages/retainpdf-jobs",
   "backend/packages/retainpdf-library",
+  "backend/packages/retainpdf-layout-agent",
   "backend/packages/retainpdf-files",
   "backend/packages/retainpdf-glossaries",
   "backend/packages/retainpdf-platform",
