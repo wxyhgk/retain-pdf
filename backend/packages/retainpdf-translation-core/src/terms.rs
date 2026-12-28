@@ -15,6 +15,16 @@ pub enum Level {
     Preferred,
 }
 
+impl Level {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Preserve => "preserve",
+            Self::Canonical => "canonical",
+            Self::Preferred => "preferred",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MatchMode {
     Exact,
@@ -22,11 +32,22 @@ pub enum MatchMode {
     CaseInsensitive,
 }
 
+impl MatchMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Exact => "exact",
+            Self::Regex => "regex",
+            Self::CaseInsensitive => "case_insensitive",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct GlossaryEntry {
     pub source: String,
     pub target: String,
     pub level: Level,
+    pub match_mode: MatchMode,
     /// 附近要有这个词才算；空串是不限。
     pub context: String,
     pub note: String,
@@ -51,6 +72,7 @@ impl GlossaryEntry {
             source: source.into(),
             target: target.into(),
             level,
+            match_mode: mode,
             context: String::new(),
             note: String::new(),
             pattern: Arc::new(pattern),
@@ -80,6 +102,22 @@ impl GlossaryEntry {
         };
         let context = item.get("context").filter(|context| !context.is_null()).map(str).unwrap_or_default();
         Some(Self::new(&text("source"), &text("target"), level, mode)?.with_context(&context).with_note(&text("note")))
+    }
+
+    pub fn to_json(&self) -> Object {
+        let mut out = Object::new();
+        out.insert("source", self.source.as_str());
+        out.insert("target", self.target.as_str());
+        out.insert("level", self.level.as_str());
+        out.insert("match_mode", self.match_mode.as_str());
+        out.insert("context", Some(self.context.as_str()).filter(|context| !context.is_empty()));
+        out.insert("note", self.note.as_str());
+        out
+    }
+
+    /// 译文里应该出现的写法。
+    pub fn expected(&self) -> &str {
+        if self.level == Level::Preserve { &self.source } else { &self.target }
     }
 
     pub fn pattern(&self) -> &Regex {

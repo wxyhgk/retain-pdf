@@ -480,7 +480,8 @@ def build(root, rng, count):
     return requests
 
 
-def main():
+def main(build=build, expected=expected, clean=str):
+    """别的包的对照脚本也用它，给自己的造输入、算答案的函数；`clean` 抹掉两边答案里本来就会不同的东西（时间）。"""
     parser = argparse.ArgumentParser()
     parser.add_argument("binary")
     parser.add_argument("jobs", type=Path)
@@ -509,7 +510,7 @@ def main():
         counts[name] += 1
         with contextlib.redirect_stdout(io.StringIO()):
             want = dump(expected(folders[1], *json.loads(dump(request))))
-        want, answer = want.replace(str(folders[1]), "@"), answer.replace(str(folders[0]), "@")
+        want, answer = clean(want.replace(str(folders[1]), "@")), clean(answer.replace(str(folders[0]), "@"))
         if want != answer:
             wrong[name] += 1
             if wrong[name] <= args.show:

@@ -1,8 +1,8 @@
 //! 一块要不要翻、翻成什么样了：标签、`final_status`、诊断。
 use super::units::clear_translation_fields;
-use crate::hash::sha256;
+use crate::hash::sha256_json;
 use crate::status::{FAILED, KEPT_ORIGIN, PARTIALLY_TRANSLATED, TRANSLATED};
-use retainpdf_json::{object, to_string, Object, Style, Value};
+use retainpdf_json::{object, Object, Value};
 use retainpdf_py::{dict, list, or_empty, strip, truthy, Py, Result};
 
 pub const KEEP_ORIGIN_LABEL: &str = "skip_model_keep_origin";
@@ -111,6 +111,5 @@ pub fn translation_item_fingerprint(item: &Value) -> Result<String> {
     ] {
         fields.insert(key, item.field(key)?.clone());
     }
-    let style = Style { sort_keys: true, separators: Style::COMPACT, ..Style::utf8(None) };
-    Ok(sha256(to_string(&fields.into(), &style)))
+    Ok(sha256_json(&fields.into()))
 }

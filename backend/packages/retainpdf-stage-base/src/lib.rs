@@ -7,6 +7,7 @@
 //! - `usage`：模型用量台账；
 //! - `ocr_stream`：OCR 做完一段公布一段；
 //! - `io`：JSON 落盘、原子写；`paths`：输出根和缓存目录、任务目录里各子目录的名字；
+//! - `log`：[`log!`]、[`log_error!`]，读的一方走了也不出错的日志；
 //! - `secrets`、`cache_ttl`、`toc_upgrade`、`contracts`。
 //!
 //! 和 Python 版的一处根本不同：没有「当前活动的事件 writer」这类全局状态。一个进程里可能同时跑几个任务，
@@ -19,6 +20,7 @@ pub mod error;
 pub mod events;
 pub mod failure;
 pub mod io;
+mod log;
 pub mod ocr_stream;
 pub mod paths;
 pub mod secrets;

@@ -37,6 +37,8 @@ members = [
   "backend/packages/retainpdf-model-client",
   "backend/packages/retainpdf-blocks",
   "backend/packages/retainpdf-translation-core",
+  "backend/packages/retainpdf-translation-services",
+  "backend/packages/retainpdf-translation-workflow",
   "backend/packages/retainpdf-translation-agent",
   "backend/packages/retainpdf-toc-agent",
   "backend/packages/retainpdf-table-agent",
