@@ -1,7 +1,7 @@
 //! 发一次对话请求：重试、限流退避、换掉服务商不认的字段、记账、写请求日志。
 use crate::clock::{Clock, SystemClock};
 use crate::connections::Connections;
-use crate::error::{review_retry_delay, Error, Result, REVIEW_MAX_RETRIES, TRANSPORT_PHRASES};
+use crate::error::{review_retry_delay, Error, Result, REVIEW_MAX_RETRIES};
 use crate::executor::{ExecutorRoute, Unit};
 use crate::plan::{check_request, Plan};
 use crate::rejection::Incomplete;
@@ -378,7 +378,7 @@ impl Client {
         if is_dns {
             retries.limit = retries.limit.max(3);
         }
-        let is_transport = is_transport(&error);
+        let is_transport = error.is_transport();
         if is_transport && !self.settings.recovery_time.is_zero() {
             let now = self.clock.now();
             let since = now.saturating_sub(*retries.first_failure.get_or_insert(now));
@@ -478,16 +478,4 @@ fn is_dns_failure(error: &Error) -> bool {
         "getaddrinfo failed",
     ];
     phrases.iter().any(|phrase| text.contains(phrase))
-}
-
-/// 网络的错、限流、5xx，值得再发一次。和 [`Error::is_transient`] 不全一样：证书的错这里也重试。
-fn is_transport(error: &Error) -> bool {
-    if error.is_value() || error.is_non_retryable() {
-        return false;
-    }
-    let text = error.info.message.to_lowercase();
-    error.is_connection()
-        || text.contains("overloaded")
-        || TRANSPORT_PHRASES.iter().any(|phrase| text.contains(phrase))
-        || if error.is_http() { matches!(error.http_status(), Some(408 | 429 | 500 | 502..=504 | 529)) } else { error.is_request() }
 }

@@ -46,6 +46,7 @@ COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
+COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf-translation-classic
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
@@ -101,6 +102,7 @@ COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
+COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf-translation-classic
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
