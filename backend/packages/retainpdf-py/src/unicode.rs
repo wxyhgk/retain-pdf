@@ -209,3 +209,16 @@ fn normalize(text: &str, compat: bool) -> Cow<'_, str> {
     }
     Cow::Owned(out.into_iter().collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::casefold;
+
+    #[test]
+    fn casefold_is_not_just_lowercase() {
+        assert_eq!(casefold("Straße ΣΟΦΟΣ ς µ ﬃ ŉ İ"), "strasse σοφοσ σ μ ffi ʼn i\u{307}");
+        // 切罗基文往大写折。
+        assert_eq!(casefold("Ꭰ ꭰ ᏸ"), "Ꭰ Ꭰ Ᏸ");
+        assert_eq!(casefold("ᾳ ᾼ ᾲ ẞ ᲀ"), "αι αι ὰι ss в");
+    }
+}

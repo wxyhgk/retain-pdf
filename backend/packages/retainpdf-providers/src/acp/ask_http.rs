@@ -7,6 +7,8 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
+use hyper::ext::ReasonPhrase;
+use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{redirect, Client, NoProxy, Proxy};
 use retainpdf_ask_agent::http::{Body, Cancel, Failure, Http, Request, Response};
 use tokio::runtime::Runtime;
@@ -116,7 +118,9 @@ impl Http for AskHttp {
         // 地址里写了账号的，reqwest 按它加 Authorization，不能再带一个
         let has_login = url::Url::parse(&request.url).is_ok_and(|url| !url.username().is_empty() || url.password().is_some());
         for (name, value) in request.headers.iter().filter(|(name, _)| !(has_login && *name == "Authorization")) {
-            builder = builder.header(*name, value);
+            // 有放不进一个字节的字时照 UTF-8 发
+            let bytes = value.chars().map(u8::try_from).collect::<Result<Vec<u8>, _>>().unwrap_or_else(|_| value.clone().into());
+            builder = builder.header(*name, bytes);
         }
         if let Some(body) = &request.body {
             builder = builder.body(body.clone());
@@ -124,10 +128,15 @@ impl Http for AskHttp {
         // 等回应头的时间里有连接那一段，多给一点，连不上的才报成连接超时
         let timeout = request.read_timeout.max(request.connect_timeout) + Duration::from_millis(200);
         let response = wait(cancel, timeout, async { builder.send().await.map_err(sending) })?;
-        let content_type = response.headers().get("content-type").map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());
+        let header = |(name, value): (&HeaderName, &HeaderValue)| (name.to_string(), String::from_utf8_lossy(value.as_bytes()).into_owned());
         Ok(Response {
             status: response.status().as_u16(),
-            content_type: content_type.unwrap_or_default(),
+            reason: response.extensions().get::<ReasonPhrase>().map_or_else(
+                || response.status().canonical_reason().unwrap_or_default().to_owned(),
+                |reason| String::from_utf8_lossy(reason.as_bytes()).into_owned(),
+            ),
+            url: response.url().to_string(),
+            headers: response.headers().iter().map(header).collect(),
             body: Box::new(Reader { response, cancel: cancel.clone(), timeout: request.read_timeout }),
         })
     }
@@ -257,7 +266,7 @@ mod tests {
         let second = Duration::from_secs(1);
         let url = serve("HTTP/1.1 503 x\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nhi", Duration::ZERO);
         let mut response = AskHttp::default().send(&request(url), &Cancel::new()).ok().unwrap();
-        assert_eq!((response.status, &*response.content_type), (503, "text/plain"));
+        assert_eq!((response.status, response.header("Content-Type")), (503, "text/plain"));
         assert_eq!(response.body.next().unwrap().unwrap(), b"hi");
         assert_eq!(response.body.next().unwrap(), None);
 

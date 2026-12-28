@@ -1,0 +1,11 @@
+[package]
+name = "retainpdf-blocks"
+version = "0.1.0"
+edition = "2021"
+description = "文档里的块：是什么、属于哪一类、要不要翻，读归一化文档"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }

@@ -222,7 +222,7 @@ impl Body for Nothing {
 impl Http for Fake {
     fn send(&self, request: &Request, _: &Cancel) -> std::result::Result<Response, Failure> {
         self.0.lock().unwrap().push(String::from_utf8(request.body.clone().unwrap_or_default()).unwrap());
-        Ok(Response { status: self.1, content_type: String::new(), body: Box::new(Nothing) })
+        Ok(Response::new(self.1, "", Box::new(Nothing)))
     }
 }
 

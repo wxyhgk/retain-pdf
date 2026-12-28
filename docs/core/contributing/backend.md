@@ -29,6 +29,11 @@
 | `backend/packages/retainpdf-py` | `retainpdf-py` | `retainpdf_py` | |
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
+| `backend/packages/retainpdf-blocks` | `retainpdf-blocks` | `retainpdf_blocks` | |
+| `backend/packages/retainpdf-translation-core` | `retainpdf-translation-core` | `retainpdf_translation_core` | |
+| `backend/packages/retainpdf-net` | `retainpdf-net` | `retainpdf_net` | |
+| `backend/packages/retainpdf-model-wire` | `retainpdf-model-wire` | `retainpdf_model_wire` | |
+| `backend/packages/retainpdf-model-client` | `retainpdf-model-client` | `retainpdf_model_client` | |
 | `backend/packages/retainpdf-translation-agent` | `retainpdf-translation-agent` | `retainpdf_translation_agent` | |
 | `backend/packages/retainpdf-toc-agent` | `retainpdf-toc-agent` | `retainpdf_toc_agent` | |
 | `backend/packages/retainpdf-table-agent` | `retainpdf-table-agent` | `retainpdf_table_agent` | |
@@ -45,6 +50,11 @@
 
 `retainpdf-flate`、`json`、`regex`、`py`（Python 的字符串、数字、JSON 值语义）、`image`、`font`、`pdf` 是后端转 Rust 用的底层包（2026-12-28 新建）：不用任何第三方包，
 禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）是 `backend/math`、`backend/base` 的 Rust 版，翻译改成 Rust 时用；
+`retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）是翻译 `core` 和渲染 `render/semantics` 两份相同代码的唯一一份 Rust 版，两边都依赖它；
+`retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译包 `core`、`artifacts` 的 Rust 版，提示词编译时从 `backend/translation/retainpdf_translation/prompts` 嵌入，不另存一份；
+`retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段）由阅读页提问和翻译共用；
+`retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）是翻译包 `llm` 的 Rust 版，不含译文校验，还没接进线上；改了它，或改了那边的 Python，
+按 `backend/packages/retainpdf-model-client/tools/compare.py` 开头写的对一遍（本机假服务，不花钱）；
 方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
 
 `retainpdf-translation-agent`、`retainpdf-toc-agent`、`retainpdf-table-agent` 是翻译 agent、目录 agent、表格 agent 的核心

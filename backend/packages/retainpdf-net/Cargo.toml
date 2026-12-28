@@ -1,0 +1,9 @@
+[package]
+name = "retainpdf-net"
+version = "0.1.0"
+edition = "2021"
+description = "发 HTTP 请求的接口：请求、回应、叫停、失败的种类和 Python 的说法；不含真的客户端"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-py = { path = "../retainpdf-py" }
