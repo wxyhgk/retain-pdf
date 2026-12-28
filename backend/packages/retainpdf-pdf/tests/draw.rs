@@ -1,7 +1,8 @@
 //! 画成像素。和 PyMuPDF 的逐页对照在开发时用 `examples/pdf.rs draw` 跑，这里钉住各种画法的规则。
 
 use retainpdf_image::Image;
-use retainpdf_pdf::{Document, Picturing};
+use retainpdf_font::Font;
+use retainpdf_pdf::{Document, Picturing, Sheet, Text};
 
 /// 一页 100×100 的 PDF。`objects` 从 10 号起。
 fn pdf(content: &str, resources: &str, objects: &str) -> Vec<u8> {
@@ -193,4 +194,30 @@ fn shapes_list_what_is_drawn_and_where() {
             (Image, [100.0, 60.0, 150.0, 100.0]),
         ]
     );
+}
+
+/// 往页面上写字：位置对、搜得到，两种字体都行；转过的页也按看到的样子写。
+#[test]
+fn drawn_text_lands_where_asked_and_can_be_searched() {
+    let fonts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rendering-engine/engine/data/fonts/fallback");
+    for name in ["LibertinusSerif-Regular.otf", "DejaVuSansMono.ttf"] {
+        let font = Font::parse(std::fs::read(fonts.join(name)).unwrap(), 0).unwrap();
+        for rotate in [0, 90] {
+            let page = format!("/Resources<<>>/Rotate {rotate}");
+            let source = String::from_utf8(pdf("0.5 0 0 0.5 9 9 cm", "", "")).unwrap().replace("/Resources<<>>", &page);
+            let mut document = Document::parse(source.into_bytes()).unwrap();
+            let text = |x, text: &str| Text { x, baseline: 60.0, size: 20.0, text: text.into() };
+            let sheet = Sheet { fills: vec![([5.0, 70.0, 25.0, 90.0], [1.0, 0.0, 0.0])], texts: vec![text(10.0, "Hé"), text(50.0, "H€\u{4e00}")] };
+            document.draw(&[(0, sheet)], &font).unwrap();
+
+            let document = Document::parse(document.to_bytes()).unwrap();
+            let page = document.page_ids().unwrap()[0];
+            let words = document.text_page(page).unwrap().words();
+            let found: Vec<(&str, i64)> = words.iter().map(|word| (&*word.text, word.bbox[0].round() as i64)).collect();
+            assert_eq!(found, [("Hé", 10), ("H€", 50)], "{name} 转 {rotate}：字体里没有的字跳过");
+            let image = document.picture(page, &Picturing::default()).unwrap();
+            assert_eq!((at(&image, 15, 80), at(&image, 30, 80)), ([255, 0, 0], [255; 3]));
+            assert!((10..25).any(|x| at(&image, x, 55)[0] < 90), "{name} 转 {rotate}：H 的竖画在基线上面");
+        }
+    }
 }

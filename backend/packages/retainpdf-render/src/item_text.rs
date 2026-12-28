@@ -47,7 +47,7 @@ fn is_group(item: &Value) -> Result<bool> {
 }
 
 /// 组里的块优先排自己那一段；几块一起翻、又没分开的才用整组的。
-fn translation(item: &Value) -> Result<String> {
+pub(crate) fn translation(item: &Value) -> Result<String> {
     let continues = !first(item, &["continuation_group", "continuation_group_id"])?.is_empty();
     if !is_group(item)? && !continues {
         return first(item, &["protected_translated_text", "translated_text", "translation_unit_protected_translated_text", "translation_unit_translated_text"]);

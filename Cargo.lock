@@ -1976,6 +1976,7 @@ name = "retainpdf-render"
 version = "0.1.0"
 dependencies = [
  "retainpdf-blocks",
+ "retainpdf-font",
  "retainpdf-image",
  "retainpdf-json",
  "retainpdf-math",

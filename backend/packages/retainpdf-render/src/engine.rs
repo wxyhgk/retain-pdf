@@ -138,6 +138,13 @@ impl Engine {
         if widths.is_file() && self.fonts.iter().any(|dir| dir.join(&font).is_file()) { weight } else { REGULAR }
     }
 
+    /// 正文用的那个字体文件。
+    pub fn body_font(&self) -> Option<PathBuf> {
+        let light = (self.weight() != REGULAR).then(|| format!("RetainPDFSerifSC-W{}.otf", self.weight()));
+        let find = |name: &str| self.fonts.iter().find_map(|dir| find_file(dir, name));
+        light.and_then(|name| find(&name)).or_else(|| find("SourceHanSerifSC-Regular.otf"))
+    }
+
     /// 排正文。
     pub fn run(&self, input: &Path, out_dir: &Path) -> Result<Run, Failure> {
         let seconds = env("RETAIN_RPR_ENGINE_TIMEOUT_SECONDS").and_then(|raw| raw.parse().ok()).unwrap_or(DEFAULT_TIMEOUT).max(1);
@@ -186,6 +193,17 @@ impl Engine {
         }
         Ok(Run { overlay, layout: out_dir.join("layout.json"), report, seconds: elapsed })
     }
+}
+
+/// 目录里、再到子目录里找。
+fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
+    let file = dir.join(name);
+    if file.is_file() {
+        return Some(file);
+    }
+    let mut inside: Vec<PathBuf> = std::fs::read_dir(dir).ok()?.flatten().filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir())).map(|entry| entry.path()).collect();
+    inside.sort();
+    inside.iter().find_map(|dir| find_file(dir, name))
 }
 
 const FIT: &str = "rpr-fit.js";

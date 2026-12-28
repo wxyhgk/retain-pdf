@@ -32,5 +32,6 @@ mod place;
 pub mod rect;
 pub mod tables;
 pub mod toc;
+pub mod toc_replace;
 pub mod tokens;
 pub mod typography;

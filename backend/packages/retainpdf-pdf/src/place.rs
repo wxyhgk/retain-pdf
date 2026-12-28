@@ -20,7 +20,7 @@ fn then(first: Matrix, second: Matrix) -> Matrix {
     [a * g + b * i, a * h + b * j, c * g + d * i, c * h + d * j, e * g + f * i + k, e * h + f * j + l]
 }
 
-fn invert([a, b, c, d, e, f]: Matrix) -> Matrix {
+pub(crate) fn invert([a, b, c, d, e, f]: Matrix) -> Matrix {
     let det = a * d - b * c;
     [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]
 }
@@ -31,13 +31,13 @@ fn operands(matrix: Matrix) -> String {
 }
 
 /// 看到的页面：宽、高，和「页面坐标 → 看到的坐标（左下角是原点）」的变换。旋转、裁剪、单位都算进去。
-struct View {
-    width: f64,
-    height: f64,
-    matrix: Matrix,
+pub(crate) struct View {
+    pub width: f64,
+    pub height: f64,
+    pub matrix: Matrix,
 }
 
-fn view(document: &Document, page: Ref) -> View {
+pub(crate) fn view(document: &Document, page: Ref) -> View {
     let [x0, y0, x1, y1] = document.visible_box(page);
     let (w, h) = (x1 - x0, y1 - y0);
     let (width, height, matrix) = match document.rotation(page) {
@@ -180,7 +180,7 @@ pub fn watermark(input: &Path, stamp: &[u8], output: &Path) -> Result<usize> {
 }
 
 /// 往页面最上面盖一个表单。同样的收尾内容、同一份共享的资源表，整本只存一份。
-struct Stamper {
+pub(crate) struct Stamper {
     /// 开头的 `q`：原来的内容关在里面，它的变换漏不出来。
     opening: Ref,
     endings: HashMap<String, Ref>,
@@ -188,13 +188,13 @@ struct Stamper {
 }
 
 impl Stamper {
-    fn new(document: &mut Document) -> Self {
+    pub fn new(document: &mut Document) -> Self {
         let opening = document.add(Object::Stream(Stream { dict: Dict::new(), data: b"q".to_vec().into() }));
         Self { opening, endings: HashMap::new(), tables: HashMap::new() }
     }
 
     /// `matrix`：表单坐标 → 页面坐标。只露出 `clip`（页面坐标）里的部分。
-    fn stamp(&mut self, document: &mut Document, page: Ref, form: Ref, matrix: Matrix, clip: Option<[f64; 4]>) {
+    pub fn stamp(&mut self, document: &mut Document, page: Ref, form: Ref, matrix: Matrix, clip: Option<[f64; 4]>) {
         let shared = match document.get(page).as_dict().and_then(|d| d.get("Resources")) {
             Some(Object::Ref(id)) => Some((*id, form)),
             _ => None,

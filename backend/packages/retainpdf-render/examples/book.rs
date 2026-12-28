@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use retainpdf_json::{to_string, Style, Value};
 use retainpdf_pdf::Document;
-use retainpdf_render::{base, book::Book, engine::Engine, page::Page, tables};
+use retainpdf_render::{base, book::Book, engine::Engine, page::Page, tables, toc_replace};
 use retainpdf_stage_base::events::Events;
 
 fn main() {
@@ -18,9 +18,14 @@ fn main() {
     std::io::stdin().read_to_string(&mut input).unwrap();
     let page = |line: &str| {
         let row = retainpdf_json::parse(line).unwrap();
-        Page::new(row[0].as_i64().unwrap() as usize, row[1].as_array().unwrap().to_vec()).unwrap()
+        (row[0].as_i64().unwrap() as usize, row[1].as_array().unwrap().to_vec())
     };
-    let pages: Vec<Page> = input.lines().map(page).collect();
+    let mut pages: std::collections::BTreeMap<_, _> = input.lines().map(page).collect();
+    let engine = Engine::find().unwrap();
+    let toc = toc_replace::plan(&mut pages, &source, &ocr, engine.body_font().as_deref()).unwrap();
+    pages.values_mut().for_each(|items| toc_replace::hold_page_labels(items));
+    lap("toc");
+    let pages: Vec<Page> = pages.into_iter().map(|(index, items)| Page::new(index, items).unwrap()).collect();
     lap("read");
     let base = base::build(&source, &pages, &ocr, true).unwrap();
     lap("base");
@@ -35,10 +40,10 @@ fn main() {
         work_dir: args[2].as_ref(),
         events: &Events::none(),
     };
-    let engine = Engine::find().unwrap();
     match book.render(&engine, "now") {
         Ok(mut made) => {
             lap("book");
+            made.diagnostics.insert("toc_replace", toc.apply(&mut made.document, &made.positions).unwrap().0);
             if let Some(text) = args.get(5).and_then(|dir| std::fs::read_to_string(format!("{dir}/tables.v1.json")).ok()) {
                 let known = retainpdf_json::parse(&text).unwrap();
                 let size = made.diagnostics.get("rpr_fit_body_font").and_then(|font| font["shared"].as_f64());

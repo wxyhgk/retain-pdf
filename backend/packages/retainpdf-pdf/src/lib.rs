@@ -7,7 +7,7 @@
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
 //! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；`shapes`：画了什么、在哪；
 //! - `raster`、`canvas`、`color`、`function`、`shading`、`picture`、`paint`：把页面画成像素；
-//! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）；`strip`：删掉页面某些区域里的字。
+//! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）；`draw`：往页面上画字、画色块；`strip`：删掉页面某些区域里的字。
 //!
 //! 输入是用户给的任意文件：解析不许 panic，嵌套、解压大小都有上限。
 #![forbid(unsafe_code)]
@@ -20,6 +20,7 @@ mod crypt;
 mod crypt_tables;
 mod dedupe;
 mod document;
+mod draw;
 mod filters;
 mod fonts;
 mod function;
@@ -42,6 +43,7 @@ mod tidy;
 mod write;
 
 pub use document::Document;
+pub use draw::{Sheet, Text};
 pub use links::{Link, MovedLink};
 pub use merge::{merge_pages, PageSource};
 pub use object::{Bytes, Dict, Object, Ref, Stream};
