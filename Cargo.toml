@@ -25,6 +25,8 @@ members = [
   "backend/packages/retainpdf-regex",
   "backend/packages/retainpdf-py",
   "backend/packages/retainpdf-normalize",
+  "backend/packages/retainpdf-net",
+  "backend/packages/retainpdf-model-wire",
   "backend/packages/retainpdf-ask-agent",
   "backend/packages/retainpdf-math",
   "backend/packages/retainpdf-stage-base",

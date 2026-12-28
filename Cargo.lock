@@ -1638,6 +1638,8 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-flate",
  "retainpdf-json",
+ "retainpdf-model-wire",
+ "retainpdf-net",
  "retainpdf-py",
  "retainpdf-regex",
 ]
@@ -1872,6 +1874,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-model-wire"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-net"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-py",
+]
+
+[[package]]
 name = "retainpdf-normalize"
 version = "0.1.0"
 dependencies = [
@@ -1929,6 +1948,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.2.17",
+ "hyper",
  "libc",
  "once_cell",
  "reqwest",

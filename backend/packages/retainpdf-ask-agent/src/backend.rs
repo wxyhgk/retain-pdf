@@ -1,7 +1,6 @@
 //! 调 RetainPDF 后端自己的接口。
-use crate::http::{Cancel, Http, Request};
+use crate::http::{Cancel, Http, Request, Url};
 use crate::py::{self, Py};
-use crate::text::Url;
 use crate::{Error, Result};
 use retainpdf_json::{to_string, Style, Value};
 use std::sync::Arc;
@@ -34,7 +33,7 @@ pub(crate) fn call(http: Arc<dyn Http>, base_url: &str, api_key: &str, headers: 
         };
         let mut response = http.send(&request, &Cancel::new()).map_err(|failure| failure.of_backend())?;
         let body = response.read_all().map_err(|failure| failure.of_backend())?;
-        Ok((response.status, std::mem::take(&mut response.content_type), body))
+        Ok((response.status, response.header("Content-Type").to_owned(), body))
     })
 }
 

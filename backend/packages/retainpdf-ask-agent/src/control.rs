@@ -3,7 +3,7 @@
 use crate::backend::{self, data, Call};
 use crate::http::Http;
 use crate::py::{self, strip, Py};
-use crate::text::base64;
+use crate::wire::base64;
 use crate::tools::{image_mime, not_ready, BookTools, Prefetch, ToolResult, Tools, MAX_IMAGE_BYTES};
 use crate::Result;
 use retainpdf_json::{object, Value};
