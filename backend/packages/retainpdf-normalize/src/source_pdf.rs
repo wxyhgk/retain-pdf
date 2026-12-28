@@ -39,7 +39,7 @@ impl SourcePdf {
 
     /// 把一页画成 RGB 图；`clip` 是左上角原点的页面坐标。
     pub fn render(&self, page: usize, scale: f64, clip: Option<[f64; 4]>) -> Result<Image> {
-        let options = Picturing { scale, clip, ..Picturing::default() };
+        let options = Picturing { scale, clip, substitute: &retainpdf_standard_fonts::substitute };
         self.document.picture(self.page(page)?, &options).map_err(error)
     }
 

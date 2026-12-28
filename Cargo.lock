@@ -1871,6 +1871,7 @@ dependencies = [
  "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
+ "retainpdf-standard-fonts",
 ]
 
 [[package]]
@@ -2034,6 +2035,14 @@ dependencies = [
  "retainpdf-json",
  "retainpdf-py",
  "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-standard-fonts"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-font",
+ "retainpdf-pdf",
 ]
 
 [[package]]

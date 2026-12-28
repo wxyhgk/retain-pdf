@@ -33,6 +33,7 @@ members = [
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
   "backend/packages/retainpdf-pdf",
+  "backend/packages/retainpdf-standard-fonts",
 ]
 
 # 调试构建里第三方库（serde_json、sha2、图像 / PDF 处理……）也开优化：开发栈跑的是调试构建，
