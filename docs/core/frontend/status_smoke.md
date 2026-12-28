@@ -36,7 +36,7 @@ docs/ops/reports/frontend-status-smoke-latest.json
 1. 命令行参数
 2. 环境变量
 3. `frontend/web/runtime-config.local.js`
-4. `$RETAIN_PDF_ENV_DIR` 下的 `*.env`（没设是 `backend/pipeline/.env/`，和后端一样；没有这个目录就跳过）
+4. `$RETAIN_PDF_ENV_DIR` 下的 `*.env`（没设先找 `backend/.env/`，再找旧位置 `backend/pipeline/.env/`，和后端一样；没有就跳过）
 
 默认读取：
 
