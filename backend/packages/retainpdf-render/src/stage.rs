@@ -118,9 +118,8 @@ impl Spec {
 
     fn missing(&self, params: &Value, engine: &str, font: &str) -> Option<String> {
         let refines = !matches!(strip(&str_or_empty(&params["refine"]["mode"])), "" | "off");
-        let extra = ["study", "phone"].into_iter().find(|key| truthy(&params[*key]));
         match () {
-            _ if extra.is_some() => extra.map(str::to_owned),
+            _ if truthy(&params["study"]) => Some("study".into()),
             _ if refines => Some("refine".into()),
             _ if engine != "rpr_fit" => Some(format!("engine {engine:?}")),
             _ if !MODES.contains(&&*self.mode) => Some(format!("render mode {:?}", self.mode)),

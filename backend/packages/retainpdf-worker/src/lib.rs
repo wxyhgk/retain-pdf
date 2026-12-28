@@ -35,7 +35,11 @@ pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
     let command: Command = match args.first()?.to_str()? {
         "normalize-ocr" => |args| stage(args, |spec, _| normalize_ocr(spec)),
         "provider-ocr" => |args| stage(args, |spec, _| provider_ocr(spec)),
-        "render-only" => |args| stage(args, |spec, python| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
+        "render-only" => |args| {
+            stage(args, |spec, python| {
+                render::phone(spec).unwrap_or_else(|| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok())
+            })
+        },
         "layout-docx" => files::layout_docx,
         "page-image" => files::page_image,
         "repair-pdf" => files::repair_pdf,

@@ -1782,10 +1782,13 @@ name = "retainpdf-http"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "hyper",
  "reqwest",
+ "retainpdf-net",
  "retainpdf-net-guard",
  "retainpdf-ocr",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -1850,6 +1853,23 @@ dependencies = [
 [[package]]
 name = "retainpdf-json"
 version = "0.1.0"
+
+[[package]]
+name = "retainpdf-layout-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-ask-agent",
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-render",
+ "retainpdf-stage-base",
+]
 
 [[package]]
 name = "retainpdf-library"
@@ -2004,7 +2024,6 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.2.17",
- "hyper",
  "libc",
  "once_cell",
  "reqwest",
@@ -2012,6 +2031,7 @@ dependencies = [
  "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-http",
  "retainpdf-json",
  "retainpdf-model-client",
  "retainpdf-net",
@@ -2212,6 +2232,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-http",
  "retainpdf-image",
+ "retainpdf-layout-agent",
  "retainpdf-normalize",
  "retainpdf-ocr",
  "retainpdf-ocr-model",
