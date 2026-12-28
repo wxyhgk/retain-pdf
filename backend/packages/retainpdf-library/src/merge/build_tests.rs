@@ -300,12 +300,8 @@ fn make_range_job(dir: &Path, name: &str, document_pages: &[u32], texts: &[&str]
     coverage
 }
 
-fn pipeline_deps(pipeline: &Path) -> DerivedArtifactDeps<'_> {
-    DerivedArtifactDeps::with_pipeline_command("python3", pipeline.to_str().unwrap())
-}
-
 #[test]
-fn end_to_end_the_real_pipeline_builds_a_full_length_merged_directory_and_caches_it() {
+fn end_to_end_builds_a_full_length_merged_directory_and_caches_it() {
     let dir = Dir::new();
     let data_root = dir.0.join("data");
     let source = dir.0.join("source.pdf");
@@ -317,10 +313,9 @@ fn end_to_end_the_real_pipeline_builds_a_full_length_merged_directory_and_caches
     ]);
     let ranked = [ranked("a", &[1]), ranked("mid", &[3, 4])];
     let plan = crate::merge::plan::merge_plan(4, &ranked);
-    let pipeline = project_venv_bin("retainpdf-pipeline");
 
     let merged =
-        ensure_merged_translation(pipeline_deps(&pipeline), &data_root, "doc1", &source, &plan, &coverages)
+        ensure_merged_translation(&data_root, "doc1", &source, &plan, &coverages)
             .unwrap();
     assert!(merged.root.starts_with(data_root.join("documents/doc1/merged")));
     assert_eq!(python(PAGE_TEXTS, &[&merged.output_pdf()]).trim(), "ZH 1|SRC 2|ZH 3|ZH 4");
@@ -344,7 +339,7 @@ fn end_to_end_the_real_pipeline_builds_a_full_length_merged_directory_and_caches
     // 第二次直接命中缓存：同一个目录，PDF 没有重写。
     let stamp = std::fs::metadata(merged.output_pdf()).unwrap().modified().unwrap();
     let again =
-        ensure_merged_translation(pipeline_deps(&pipeline), &data_root, "doc1", &source, &plan, &coverages)
+        ensure_merged_translation(&data_root, "doc1", &source, &plan, &coverages)
             .unwrap();
     assert_eq!(again, merged);
     assert_eq!(std::fs::metadata(again.output_pdf()).unwrap().modified().unwrap(), stamp);
@@ -359,7 +354,7 @@ fn end_to_end_the_real_pipeline_builds_a_full_length_merged_directory_and_caches
 }
 
 #[test]
-fn end_to_end_a_failed_step_publishes_nothing_and_surfaces_the_python_error() {
+fn end_to_end_a_failed_step_publishes_nothing_and_surfaces_the_reason() {
     let dir = Dir::new();
     let data_root = dir.0.join("data");
     let source = dir.0.join("source.pdf");
@@ -368,8 +363,7 @@ fn end_to_end_a_failed_step_publishes_nothing_and_surfaces_the_python_error() {
     // OCR 页号表说这个任务只覆盖第 2 页，计划却从它取第 1 页 —— 数据层必须拒绝。
     job.1.ocr_page_numbers = vec![2];
     let plan = [job_page("r", 0), PageSource::Original];
-    let pipeline = project_venv_bin("retainpdf-pipeline");
-    let error = ensure_merged_translation(pipeline_deps(&pipeline), &data_root, "doc1", &source, &plan, &jobs([job]))
+    let error = ensure_merged_translation(&data_root, "doc1", &source, &plan, &jobs([job]))
         .unwrap_err()
         .to_string();
     assert!(error.contains("document page 1 is not in this job's OCR coverage"), "{error}");
@@ -394,57 +388,32 @@ fn job_page(id: &str, local: usize) -> PageSource {
     job(id, local)
 }
 
-/// 假的流水线命令：每次调用往 `calls` 里记一行子命令名，睡一会儿（让并发的请求真的撞上），
-/// 再按子命令写出最少的产物。
-#[cfg(unix)]
-fn counting_pipeline(dir: &Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let path = dir.join("fake-pipeline.sh");
-    std::fs::write(
-        &path,
-        format!(
-            "#!/bin/sh\necho \"$1\" >> \"{calls}\"\nsleep 0.5\ncase \"$1\" in\n  merge-translated-artifacts) mkdir -p \"$5/translated\" ;;\nesac\n",
-            calls = dir.join("calls").display(),
-        ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    path
-}
+/// 真的生成过的合并目录，一次一条。
+pub(super) static BUILT: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
 /// 同一本书同时打开两次（前端一次、AI 服务一次）：以前各自在临时目录里生成一遍，后发布的那个
 /// 丢掉自己的结果。现在同一份合并只生成一次，后到的等它生成完直接用。
-#[cfg(unix)]
 #[test]
 fn concurrent_requests_for_the_same_merge_build_it_once() {
     let dir = Dir::new();
     let data_root = dir.0.join("data");
-    let source = dir.file("source.pdf", b"src");
-    let a = dir.file("a.pdf", b"a");
-    let translated = dir.0.join("translated");
-    std::fs::create_dir(&translated).unwrap();
-    let mut coverage = cov("a", &a, &[1]);
-    coverage.1.translations_dir = Some(translated);
-    let coverages = std::sync::Arc::new(jobs([coverage]));
+    let source = dir.0.join("source.pdf");
+    make_pdf(&source, &["SRC 1", "SRC 2"]);
+    let coverages = std::sync::Arc::new(jobs([make_range_job(&dir.0, "a", &[1], &["ZH 1"])]));
     let plan = std::sync::Arc::new([job("a", 0), PageSource::Original]);
-    let pipeline = counting_pipeline(&dir.0);
     let barrier = std::sync::Arc::new(std::sync::Barrier::new(3));
     let workers: Vec<_> = (0..3)
         .map(|_| {
-            let (data_root, source, pipeline) = (data_root.clone(), source.clone(), pipeline.clone());
+            let (data_root, source) = (data_root.clone(), source.clone());
             let (coverages, plan, barrier) = (coverages.clone(), plan.clone(), barrier.clone());
             std::thread::spawn(move || {
                 barrier.wait();
-                ensure_merged_translation(pipeline_deps(&pipeline), &data_root, "doc1", &source, &*plan, &coverages)
+                ensure_merged_translation(&data_root, "doc1", &source, &*plan, &coverages)
             })
         })
         .collect();
     let roots: Vec<_> = workers.into_iter().map(|worker| worker.join().unwrap().unwrap().root).collect();
     assert!(roots.iter().all(|root| *root == roots[0]), "{roots:?}");
-    let calls = std::fs::read_to_string(dir.0.join("calls")).unwrap();
-    assert_eq!(
-        calls.lines().filter(|line| *line == "merge-translated-artifacts").count(),
-        1,
-        "同一份合并被生成了不止一次：\n{calls}"
-    );
+    let built = BUILT.lock().unwrap().iter().filter(|root| **root == roots[0]).count();
+    assert_eq!(built, 1, "同一份合并被生成了不止一次");
 }

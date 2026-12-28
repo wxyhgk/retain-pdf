@@ -87,13 +87,6 @@ def run_replay_translation_item() -> int:
     return main()
 
 
-def run_merge_translated_artifacts() -> int:
-    from retainpdf_pipeline.render.tools.merge_translated_artifacts import main
-
-    main()
-    return 0
-
-
 def run_diagnose_failure() -> int:
     from retainpdf_pipeline.entrypoints.diagnose_failure_with_ai import main
 
@@ -127,10 +120,6 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "translation-replay": (
         run_replay_translation_item,
         "translate one item again and print the candidate (writes nothing without --commit)",
-    ),
-    "merge-translated-artifacts": (
-        run_merge_translated_artifacts,
-        "merge per-range translation JSON, OCR pages and images into one job-shaped directory",
     ),
     "layout-docx": (
         run_layout_docx,

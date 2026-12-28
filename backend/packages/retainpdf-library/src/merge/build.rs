@@ -1,12 +1,12 @@
 //! 合并译文：同一本书的多个范围任务合成一个整本长度、「长得和普通任务一样」的目录。
 //!
-//! 计划由 `plan::merge_plan` 算，各任务的产物路径由 `sources` 读出。产物分两半：
+//! 计划由 `plan::merge_plan` 算，各任务的产物路径由 `sources` 读出。产物分两半，都在本进程里做（2026-12-28 前是两个 Python 子命令）：
 //!
-//! - Python 子命令 `merge-translated-artifacts`：译文 JSON + manifest、OCR 规范化文档、图片，页号改写成
+//! - `artifacts`：译文 JSON + manifest、OCR 规范化文档、图片，页号改写成
 //!   文档页号。阅读器选区、Word 导出、AI 问答、全文搜索读的是这些。
-//! - 自己的 PDF 引擎 `retainpdf_pdf::merge_pages`：以源 PDF 为底本「移植」译文页。看 PDF 的出口读这个。
+//! - PDF 引擎 `retainpdf_pdf::merge_pages`：以源 PDF 为底本「移植」译文页。看 PDF 的出口读这个。
 //!
-//! 这里只管缓存键、调子进程、原子发布。
+//! 这里只管缓存键、原子发布。
 //!
 //! # 缓存：按内容指纹命名的不可变目录
 //!
@@ -26,14 +26,13 @@
 //! # 同一份合并只生成一次
 //!
 //! 同一本书同时打开两次（前端一次、AI 服务一次），以前各自在临时目录里生成一遍、后发布的
-//! 丢掉自己的结果；几本书同时打开时子进程数也没有上限。现在按合并目录（指纹）单飞：同一个
+//! 丢掉自己的结果；几本书同时打开时一起生成的份数也没有上限。现在按合并目录（指纹）单飞：同一个
 //! 指纹同时只有一个在生成，后到的等它做完直接用；全进程同时最多 [`MAX_CONCURRENT_BUILDS`]
 //! 个在生成，多的排队。不用文件出口的 `DownloadGeneration`：它是异步的、结果类型是要回给
-//! 客户端的文件，而且 2 个名额和文件下载共用（一次合并最多两步各 120 秒，会把下载堵住）；
+//! 客户端的文件，而且 2 个名额和文件下载共用（大书的合并要几秒，会把下载堵住）；
 //! 合集工作区在阻塞线程里同步调这里，也要去重。
 
 use std::collections::{BTreeMap, HashSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -43,17 +42,15 @@ use sha2::{Digest, Sha256};
 use retainpdf_api_base::error::AppError;
 use retainpdf_api_base::job_loading::{mark_merged_used, merged_last_used, MergedTranslation};
 use retainpdf_core::storage_paths::{TRANSLATION_CHECKPOINT_FILE_NAME, TRANSLATION_MANIFEST_FILE_NAME};
-use retainpdf_files::{document_artifacts_dir, DerivedArtifactDeps};
+use retainpdf_files::document_artifacts_dir;
 
+use super::artifacts::merge_artifacts;
 use super::plan::PageSource;
 use super::sources::BuildInputs;
 
 /// 拼接器的行为一变就加一。它进了指纹，旧缓存自动作废 —— Word 导出就吃过「改了代码、
 /// 缓存不认」的亏（`word.rs` 的 `RENDERER_VERSION`）。
 const MERGE_VERSION: u32 = 3;
-
-/// 50 页 4 个来源交错实测 0.5 秒；留足余量给大书和慢盘。
-const BUILD_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn file_stamp(path: &Path) -> Result<String, AppError> {
     let meta = std::fs::metadata(path)?;
@@ -162,42 +159,13 @@ fn pdf_plan(plan: &[PageSource], jobs: &JobInputs) -> Result<Vec<Option<retainpd
         .collect())
 }
 
-/// 交给 `merge-translated-artifacts` 的计划。
-fn artifacts_plan_json(
-    source_pdf: &Path,
-    plan: &[PageSource],
-    jobs: &JobInputs,
-) -> Result<String, AppError> {
-    let referenced = referenced_jobs(plan, jobs)?;
-    let mut job_specs = serde_json::Map::new();
-    for (job_id, inputs) in &referenced {
-        let translations_dir = inputs.translations_dir.as_ref().ok_or_else(|| {
-            AppError::internal(format!("job {job_id} has no translations dir to merge"))
-        })?;
-        job_specs.insert(
-            job_id.to_string(),
-            serde_json::json!({
-                "translations_dir": translations_dir,
-                "normalized_document": inputs.normalized_document,
-                "markdown_images_dir": inputs.markdown_images_dir,
-                "ocr_page_numbers": inputs.ocr_page_numbers,
-            }),
-        );
-    }
-    let pages: Vec<serde_json::Value> = plan
-        .iter()
-        .map(|source| match source {
-            PageSource::Original => serde_json::Value::Null,
-            PageSource::Job { job_id, .. } => serde_json::json!({ "job": job_id }),
-        })
-        .collect();
-    Ok(serde_json::json!({
-        "document_page_count": plan.len(),
-        "source_pdf": source_pdf,
-        "jobs": job_specs,
-        "pages": pages,
+/// 原文每页看得见的区域有多大（点）。
+pub(super) fn source_page_sizes(source_pdf: &Path) -> Result<Vec<(f64, f64)>, AppError> {
+    retainpdf_files::run_pdf_engine("merged-artifacts", || {
+        let document = retainpdf_pdf::Document::open(source_pdf)?;
+        let boxes = document.page_ids()?.into_iter().map(|page| document.visible_box(page));
+        Ok(boxes.map(|[x0, y0, x1, y1]| (x1 - x0, y1 - y0)).collect())
     })
-    .to_string())
 }
 
 pub(crate) fn merged_root(
@@ -219,24 +187,7 @@ impl Drop for BuildingDir {
     }
 }
 
-fn run_step(
-    anchor: &Path,
-    label: &str,
-    deps: DerivedArtifactDeps<'_>,
-    subcommand: &str,
-    args: &[&std::ffi::OsStr],
-) -> Result<(), AppError> {
-    let mut command = std::process::Command::new(deps.pipeline_command);
-    command.arg(subcommand).args(args);
-    let (status, diagnostics) =
-        retainpdf_files::run_supervised(anchor, label, BUILD_TIMEOUT, command)?;
-    if !status.success() {
-        return Err(diagnostics.error(format!("failed to build {label}")));
-    }
-    Ok(())
-}
-
-/// 全进程同时最多几个合并在生成。一次合并要把几份 PDF 读进内存，还跑一个 Python 子进程。
+/// 全进程同时最多几个合并在生成。一次合并要把几份 PDF 读进内存。
 const MAX_CONCURRENT_BUILDS: usize = 2;
 
 /// 正在生成的合并目录（按目录路径，也就是按书和指纹）。
@@ -276,7 +227,6 @@ impl Drop for BuildClaim {
 
 /// 拿到（必要时生成）这本书当前的合并译文目录。
 pub(crate) fn ensure_merged_translation(
-    deps: DerivedArtifactDeps<'_>,
     data_root: &Path,
     document_id: &str,
     source_pdf: &Path,
@@ -304,33 +254,25 @@ pub(crate) fn ensure_merged_translation(
     std::fs::create_dir(&building.0)?;
     let staged = MergedTranslation { root: building.0.clone() };
     let pdf_plan = pdf_plan(plan, jobs)?;
-    let artifacts_plan = building.0.with_extension("artifacts-plan.json");
-    let result = (|| {
-        std::fs::File::create(&artifacts_plan)?
-            .write_all(artifacts_plan_json(source_pdf, plan, jobs)?.as_bytes())?;
-        run_step(
-            &building.0,
-            "merged-artifacts",
-            deps,
-            "merge-translated-artifacts",
-            &[
-                "--plan".as_ref(),
-                artifacts_plan.as_os_str(),
-                "--output-dir".as_ref(),
-                building.0.as_os_str(),
-            ],
-        )?;
-        std::fs::create_dir_all(staged.output_pdf().parent().expect("rendered dir"))?;
-        retainpdf_files::run_pdf_engine("merged-pdf", || {
-            retainpdf_pdf::merge_pages(source_pdf, &pdf_plan, &staged.output_pdf())
-        })?;
-        if !staged.output_pdf().is_file() || !staged.translations_dir().is_dir() {
-            return Err(AppError::internal("merged translation is incomplete"));
+    // 每页都有任务覆盖时用不着原文的页面尺寸，不去读它
+    let mut sizes: Option<Vec<(f64, f64)>> = None;
+    let page_size = |index: usize| {
+        if sizes.is_none() {
+            sizes = Some(source_page_sizes(source_pdf)?);
         }
-        Ok::<(), AppError>(())
-    })();
-    let _ = std::fs::remove_file(&artifacts_plan);
-    result?;
+        let size = sizes.as_ref().and_then(|sizes| sizes.get(index).copied());
+        size.ok_or_else(|| AppError::internal(format!("source pdf has no page {}", index + 1)))
+    };
+    merge_artifacts(plan, &referenced_jobs(plan, jobs)?, page_size, &staged)?;
+    std::fs::create_dir_all(staged.output_pdf().parent().expect("rendered dir"))?;
+    retainpdf_files::run_pdf_engine("merged-pdf", || {
+        retainpdf_pdf::merge_pages(source_pdf, &pdf_plan, &staged.output_pdf())
+    })?;
+    if !staged.output_pdf().is_file() || !staged.translations_dir().is_dir() {
+        return Err(AppError::internal("merged translation is incomplete"));
+    }
+        #[cfg(test)]
+    tests::BUILT.lock().unwrap().push(root.clone());
     match std::fs::rename(&building.0, &root) {
         Ok(()) => {}
         // 并发的另一次请求先发布了同一个指纹：内容相同，用它的，丢掉自己的。

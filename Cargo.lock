@@ -1831,6 +1831,7 @@ dependencies = [
  "retainpdf-data",
  "retainpdf-files",
  "retainpdf-jobs",
+ "retainpdf-json",
  "retainpdf-pdf",
  "retainpdf-providers",
  "rusqlite",

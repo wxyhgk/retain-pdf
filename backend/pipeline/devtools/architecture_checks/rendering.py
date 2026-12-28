@@ -37,7 +37,6 @@ RENDERING_ALLOWED_ROOT_DIRS = {
     "semantics",
     "source",
     "source_cleanup",
-    "tools",
     "visual_profile",
     "workflow",
 }
@@ -151,10 +150,6 @@ RENDERING_LAYER_IMPORT_RULES: dict[str, tuple[str, ...]] = {
         "retainpdf_pipeline.render.policy",
         "retainpdf_pipeline.render.source.background.detect",
         "retainpdf_pipeline.render.source.rects",
-        "retainpdf_pipeline.render.semantics",
-    ),
-    "tools": (
-        "retainpdf_pipeline.render.tools",
         "retainpdf_pipeline.render.semantics",
     ),
     "pdf_structure_profile": (

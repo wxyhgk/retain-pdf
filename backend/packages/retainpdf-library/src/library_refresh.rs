@@ -25,8 +25,6 @@ use crate::book_export::{refresh_folders, FolderRefreshReport, OwnedDeps};
 pub struct LibraryRefreshDeps {
     pub db: Db,
     pub data_root: PathBuf,
-    pub python_bin: String,
-    pub pipeline_command: String,
 }
 
 /// 书库的后台对账，带着进程内记住的上一轮状态。[`spawn_library_refresh`] 在后台循环里调 [`Self::run_once`]。
@@ -53,8 +51,6 @@ impl LibraryRefresher {
             owned: OwnedDeps {
                 db: deps.db,
                 data_root: deps.data_root,
-                python_bin: deps.python_bin,
-                pipeline_command: deps.pipeline_command,
             },
             content: None,
             folders: HashMap::new(),

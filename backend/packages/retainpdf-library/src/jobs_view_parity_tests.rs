@@ -133,7 +133,6 @@ async fn document_images_use_the_same_bounded_generation_without_jobs() {
         downloads_dir: &fixture.root,
         scripts_dir: &fixture.root,
         python_bin: &fixture.renderer,
-        pipeline_command: "",
     };
     let (first, duplicate, thumbnail, ()) = tokio::join!(
         open_document_file(&deps, &fixture.generation, &document_id, DocumentFile::Cover, Disposition::Inline),

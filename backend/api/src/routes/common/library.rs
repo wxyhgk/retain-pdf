@@ -18,7 +18,6 @@ fn library_deps<'a>(db: &'a Db, config: &'a AppConfig) -> LibraryDeps<'a> {
         downloads_dir: &config.downloads_dir,
         scripts_dir: &config.scripts_dir,
         python_bin: &config.python_bin,
-        pipeline_command: &config.pipeline_command,
     }
 }
 

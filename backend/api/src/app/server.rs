@@ -83,8 +83,6 @@ async fn serve_with_shutdown(
             crate::services::library::LibraryRefreshDeps {
                 db: (*state.db).clone(),
                 data_root: state.config.data_root.clone(),
-                python_bin: state.config.python_bin.clone(),
-                pipeline_command: state.config.pipeline_command.clone(),
             },
             std::time::Duration::from_secs(library_refresh_secs),
         )

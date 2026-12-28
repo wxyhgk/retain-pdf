@@ -209,7 +209,6 @@ impl Fixture {
             downloads_dir: &self.root,
             scripts_dir: &self.root,
             python_bin: "python3",
-            pipeline_command: "",
         }
     }
 
