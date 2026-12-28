@@ -1843,6 +1843,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-normalize"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-pdf"
 version = "0.1.0"
 dependencies = [

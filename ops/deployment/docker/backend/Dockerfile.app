@@ -36,6 +36,7 @@ COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
 COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
 COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
 COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
 COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
@@ -74,6 +75,7 @@ COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
 COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
 COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
 COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
 COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
