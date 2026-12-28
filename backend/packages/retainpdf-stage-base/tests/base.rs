@@ -292,7 +292,7 @@ fn error_codes_in_each_vendor_shape() {
 }
 
 fn http_error(status: i64, body: &str, url: &str) -> ErrorInfo {
-    let response = Response { status: Some(status), url: url.into(), body: body.into() };
+    let response = Response { status: Some(status), url: url.into(), body: body.into(), ..Response::default() };
     ErrorInfo { response: Some(response), ..ErrorInfo::new("HTTPError", status.to_string()) }
 }
 

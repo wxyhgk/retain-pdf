@@ -1874,6 +1874,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-model-client"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+]
+
+[[package]]
 name = "retainpdf-model-wire"
 version = "0.1.0"
 dependencies = [
@@ -1956,8 +1969,14 @@ dependencies = [
  "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-net",
  "retainpdf-proc",
+ "retainpdf-py",
  "retainpdf-relay",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
  "rusqlite",
  "serde",
  "serde_json",

@@ -22,6 +22,7 @@ fn error_info(value: &Value) -> ErrorInfo {
             status: value["status"].as_i64(),
             url: value["url"].as_str().unwrap_or_default().into(),
             body: value["body"].as_str().unwrap_or_default().into(),
+            ..Response::default()
         })
     };
     let files = value["files"].as_array().map_or(&[][..], |files| files);

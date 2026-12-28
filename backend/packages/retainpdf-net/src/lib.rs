@@ -36,6 +36,7 @@ impl Cancel {
 pub struct Request {
     pub method: &'static str,
     pub url: String,
+    /// 值按 Latin-1 发，一个字一个字节，和 `requests` 一样。
     pub headers: Vec<(&'static str, String)>,
     pub body: Option<Vec<u8>>,
     pub connect_timeout: Duration,

@@ -118,7 +118,9 @@ impl Http for AskHttp {
         // 地址里写了账号的，reqwest 按它加 Authorization，不能再带一个
         let has_login = url::Url::parse(&request.url).is_ok_and(|url| !url.username().is_empty() || url.password().is_some());
         for (name, value) in request.headers.iter().filter(|(name, _)| !(has_login && *name == "Authorization")) {
-            builder = builder.header(*name, value);
+            // 有放不进一个字节的字时照 UTF-8 发
+            let bytes = value.chars().map(u8::try_from).collect::<Result<Vec<u8>, _>>().unwrap_or_else(|_| value.clone().into());
+            builder = builder.header(*name, bytes);
         }
         if let Some(body) = &request.body {
             builder = builder.body(body.clone());
