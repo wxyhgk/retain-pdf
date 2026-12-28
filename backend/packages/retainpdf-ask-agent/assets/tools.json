@@ -1,0 +1,203 @@
+{
+  "book": [
+    {
+      "name": "read_pages",
+      "description": "一次读书的几页（最多 5 页）：每页每一块的块编号、类型、原文和译文（按阅读顺序，页眉页脚页码不算）。页码是原文 PDF 的页码，从 1 开始（和阅读页显示的一样）。要读的页一次给全，别一页一页地调。side 只要原文（source）或只要译文（translated）时给，默认都要。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "页码列表，从 1 开始"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "both",
+              "source",
+              "translated"
+            ],
+            "description": "要原文、译文还是都要，默认 both"
+          }
+        },
+        "required": [
+          "pages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_book",
+      "description": "在整本书的原文和译文里找字（不分大小写；空格隔开的几个词都要出现在同一块里）。每条命中带页码、所在的节、整块原文和译文，一般够直接回答，不用再读页。不知道在哪页时用；一个词找不到再换原文或译文的说法试一次。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "要找的字或词"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "最多回几条，默认 6"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "view_page",
+      "description": "看一页的图（JPEG）：只在公式、图、表的文字读不清，或者要核对排版时用；图很占篇幅。side=source 看原文页（默认），side=translated 看排好的译文页。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "原文 PDF 的页码，从 1 开始"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "source",
+              "translated"
+            ],
+            "description": "原文页还是译文页，默认 source"
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "memory": [
+    {
+      "name": "remember",
+      "description": "把关于用户或这本书的一件事记下来，以后的对话都能用（用户能看到「已记住」，也能撤销）。只记用户明说的偏好、背景、对回答的要求，和跟用户一起定下的术语译法、结论、读到哪；不记书的内容本身，不记密钥、密码和别的隐私。一条一件事，写成「用户……」或「这本书……」。和已有的记忆矛盾或要更新时，用 replaces 给旧记忆的编号（[mem-…]），不要再记一条重复的。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "要记的一件事"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "user",
+              "book"
+            ],
+            "description": "user：关于用户（偏好、背景、回答风格）；book：关于正在读的这本书（读到哪、术语、结论）"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "preference",
+              "background",
+              "style",
+              "progress",
+              "term",
+              "conclusion",
+              "other"
+            ],
+            "description": "类别，默认 other"
+          },
+          "replaces": {
+            "type": "string",
+            "description": "要替代的旧记忆编号（mem-…），可选"
+          }
+        },
+        "required": [
+          "text",
+          "scope"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_memories",
+      "description": "查之前记下的记忆（关于用户的、关于这本书的），系统提示词里没列全或要找某件事时用；scope=all 时也查以前对话的摘要（副对话的结论、压缩了的旧对话），想知道以前聊过什么也用它。空格隔开的几个词都要在同一条里；找不到换个说法再试一次。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "要找的字或词"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "user",
+              "book",
+              "all"
+            ],
+            "description": "查哪一层，默认 all（书层只查这本书）"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "最多几条，默认 8"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "openui": [
+    {
+      "name": "openui_spec",
+      "description": "取写互动块（```openui-lang 代码块）要的说明：按段的 id 取，一次取齐要用的几段（系统提示词「互动块」那段列了可取的段）。第一次写一定要取 core。只在能动手的小界面明显比文字清楚时才写互动块；解释一句话、看译文对不对、总结、概念问答这类问题用文字回答，不取说明。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "要取的段的 id，例如 [\"core\", \"components:inputs\", \"functions:builtin\"]"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "openui_check",
+      "description": "检查一段 OpenUI Lang 程序（代码块里面的，不带 ``` 围栏）：组件名、参数、没定义或没被引用的名字。没错回「没问题。」，有错逐条列出，改完再检查。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "program": {
+            "type": "string",
+            "description": "OpenUI Lang 程序，每行一条 `名字 = 表达式`，有 root = Col([...])"
+          }
+        },
+        "required": [
+          "program"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

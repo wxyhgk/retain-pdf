@@ -1,4 +1,4 @@
-//! 阅读页提问的压缩摘要（2026-11-26 第二期）：起 `python -m retainpdf_ask_agent summarize`，用用户设置里那条模型
+//! 阅读页提问的压缩摘要（2026-11-26 第二期）：起 `<后端程序> ask-agent summarize`，用用户设置里那条模型
 //! 把一段对话压成摘要。主对话太长时的压缩、副对话结束时的结论卡片都走这里（书库包 `ask_conversations.rs` 调）。
 //!
 //! 模型配置和问答握手同一套（`model`、`base_url`、`api_protocol`、`thinking`、`credential_ref`），密钥从凭据库按引用取，
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
-use super::{model_settings, registry, AcpConfig, AcpConnectQuery};
+use super::{model_settings, AcpConfig, AcpConnectQuery, BUILTIN_AGENT_COMMAND};
 use super::{ASK_ENV_API_KEY, ASK_ENV_API_PROTOCOL, ASK_ENV_BASE_URL, ASK_ENV_MODEL, ASK_ENV_THINKING};
 use retainpdf_api_base::error::AppError;
 
@@ -42,15 +42,13 @@ pub fn summarize_ask_conversation(
     request: &serde_json::Value,
 ) -> Result<AskSummary, AppError> {
     let settings = model_settings(config, connection)?;
-    let mut child = Command::new(&config.python_bin)
-        .args(["-m", registry::BUILTIN_AGENT_MODULE, "summarize"])
+    let mut child = Command::new(&config.worker_command)
+        .args([BUILTIN_AGENT_COMMAND, "summarize"])
         .env(ASK_ENV_MODEL, &settings.model)
         .env(ASK_ENV_BASE_URL, &settings.base_url)
         .env(ASK_ENV_API_PROTOCOL, &settings.protocol)
         .env(ASK_ENV_THINKING, &settings.thinking)
         .env(ASK_ENV_API_KEY, &settings.secret)
-        .env("PYTHONUNBUFFERED", "1")
-        .env("PYTHONUTF8", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

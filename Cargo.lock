@@ -1633,6 +1633,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-ask-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-flate",
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-cli"
 version = "0.1.0"
 dependencies = [
@@ -1864,6 +1874,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-ocr-model"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-normalize",
+ "retainpdf-pdf",
+]
+
+[[package]]
 name = "retainpdf-pdf"
 version = "0.1.0"
 dependencies = [
@@ -1914,6 +1933,7 @@ dependencies = [
  "once_cell",
  "reqwest",
  "retainpdf-api-base",
+ "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
  "retainpdf-proc",
@@ -2045,6 +2065,7 @@ name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
  "retainpdf-normalize",
+ "retainpdf-ocr-model",
  "retainpdf-stage-base",
 ]
 

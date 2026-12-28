@@ -13,6 +13,9 @@ fn main() -> anyhow::Result<ExitCode> {
     if let Some(code) = retainpdf_worker::run_if_requested() {
         return Ok(code);
     }
+    if let Some(code) = retainpdf_providers::run_ask_agent_if_requested() {
+        return Ok(code);
+    }
     init_tracing();
     // Windows：API 被强杀时管线、渲染这些孙进程跟着没（见 `kill_descendants_on_exit`）。失败只记日志，照常起。
     if let Err(error) = retainpdf_proc::kill_descendants_on_exit() {
