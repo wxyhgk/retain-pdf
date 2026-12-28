@@ -1,6 +1,6 @@
 //! 对着本机的假服务器试。
 use retainpdf_http::Client;
-use retainpdf_ocr::http::{Http, Reply, Request};
+use retainpdf_ocr::http::{Http, Reach, Reply, Request};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{channel, Receiver};
@@ -39,8 +39,12 @@ fn reply(text: &str) -> Box<dyn Fn(&mut TcpStream) + Send> {
 }
 
 fn send(method: &'static str, url: &str, body: &[u8]) -> Result<Reply, &'static str> {
+    send_within(Reach::Anywhere, method, url, body)
+}
+
+fn send_within(reach: Reach, method: &'static str, url: &str, body: &[u8]) -> Result<Reply, &'static str> {
     let headers = [("Authorization", "Bearer secret".to_owned()), ("Content-Type", "text/plain".to_owned())];
-    let request = Request { method, url, headers: &headers, body, timeout: Duration::from_millis(400) };
+    let request = Request { method, url, headers: &headers, body, timeout: Duration::from_millis(400), reach };
     Client::new().unwrap().send(&request).map_err(|broken| broken.kind)
 }
 
@@ -97,4 +101,18 @@ fn a_slow_body_is_not_a_timeout() {
         }
     })]);
     assert_eq!(send("GET", &url, b"").unwrap().body, b"xxxx");
+}
+
+#[test]
+fn addresses_from_replies_reach_only_the_public_and_the_configured_host() {
+    let ok = "HTTP/1.1 200 OK\nContent-Length: 2\nConnection: close\n\nhi";
+    let (inner, _received) = serve(vec![reply(ok)]);
+    let port = inner.rsplit(':').next().unwrap();
+    let get = |url: &str| send_within(Reach::PublicOr(&inner), "GET", url, b"").map(|reply| reply.body);
+    for url in [&*format!("http://localhost:{port}/"), &format!("http://[::1]:{port}/"), "http://10.0.0.1/", "file:///etc/hosts"] {
+        assert_eq!(get(url), Err("AddressRefused"), "{url}");
+    }
+    let (away, _received) = serve(vec![reply(&format!("HTTP/1.1 302 Found\nLocation: http://localhost:{port}/\nContent-Length: 0\nConnection: close\n\n"))]);
+    assert_eq!(get(&away), Err("AddressRefused"));
+    assert_eq!(get(&inner), Ok(b"hi".to_vec()));
 }

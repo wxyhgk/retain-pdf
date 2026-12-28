@@ -4,7 +4,7 @@
 use super::finish;
 use super::markdown::failed_download;
 use crate::encode::base64;
-use crate::http::Request;
+use crate::http::{Reach, Request};
 use crate::pages::open;
 use crate::retry::{send, Retry};
 use crate::{env, process, runtime, Done, Job, Result};
@@ -391,7 +391,8 @@ fn annotate(report: &mut Value, model_type: &str) -> Result<()> {
 
 fn download(job: &Job) -> Result<PathBuf> {
     let url = &*job.spec.file_url;
-    let request = Request { method: "GET", url, headers: &[], body: &[], timeout: Duration::from_secs(300) };
+    let timeout = Duration::from_secs(300);
+    let request = Request { method: "GET", url, headers: &[], body: &[], timeout, reach: Reach::Anywhere };
     let reply = send(job, &request, &Retry::download("Source PDF"));
     let reply = reply.map_err(|error| failed_download("source PDF", url, error))?;
     let path = url.split('?').next().unwrap_or_default();

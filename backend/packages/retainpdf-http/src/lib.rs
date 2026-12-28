@@ -4,7 +4,8 @@
 use futures_util::stream;
 use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION};
 use reqwest::{Method, Url};
-use retainpdf_ocr::http::{Broken, Http, Reply, Request};
+use retainpdf_net_guard::Guarded;
+use retainpdf_ocr::http::{Broken, Http, Reach, Reply, Request};
 use std::error::Error;
 use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,7 +15,7 @@ const MAX_REDIRECTS: usize = 30;
 const UPLOAD_PIECE: usize = 1 << 16;
 
 pub struct Client {
-    http: reqwest::Client,
+    http: Guarded,
     runtime: tokio::runtime::Runtime,
 }
 
@@ -42,16 +43,18 @@ fn broken(kind: &'static str) -> Broken {
 impl Client {
     pub fn new() -> Result<Self, Box<dyn Error>> {
         // 跳转自己跟：`requests` 换方法、去掉鉴权头的规矩和 reqwest 不一样
-        let http = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).build()?;
+        let http = Guarded::new(reqwest::Client::builder)?;
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
         Ok(Self { http, runtime })
     }
 
     /// 发一次，不跟跳转。
-    async fn once(&self, method: Method, url: Url, headers: &[(&str, &str)], body: Option<&Arc<[u8]>>, timeout: Duration)
-        -> Result<Reply, Broken> {
+    async fn once(
+        &self, http: &reqwest::Client, method: Method, url: Url, headers: &[(&str, &str)], body: Option<&Arc<[u8]>>,
+        timeout: Duration,
+    ) -> Result<Reply, Broken> {
         let is_get = method == Method::GET;
-        let mut request = self.http.request(method, url);
+        let mut request = http.request(method, url);
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
@@ -101,10 +104,14 @@ impl Client {
         let mut headers: Vec<_> = request.headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
         let mut body: Option<Arc<[u8]>> = (method != Method::GET).then(|| request.body.into());
         for _ in 0..=MAX_REDIRECTS {
-            if !matches!(url.scheme(), "http" | "https") {
-                return Err(broken("InvalidSchema"));
-            }
-            let reply = self.once(method.clone(), url.clone(), &headers, body.as_ref(), request.timeout).await?;
+            let http = match request.reach {
+                Reach::Anywhere if !matches!(url.scheme(), "http" | "https") => return Err(broken("InvalidSchema")),
+                Reach::Anywhere => self.http.open(),
+                Reach::PublicOr(configured) => {
+                    self.http.pick(&url, &retainpdf_net_guard::host(configured)).map_err(|_| Broken::REFUSED)?
+                }
+            };
+            let reply = self.once(http, method.clone(), url.clone(), &headers, body.as_ref(), request.timeout).await?;
             let location = reply.header(LOCATION.as_str());
             if !matches!(reply.status, 301 | 302 | 303 | 307 | 308) || location.is_empty() {
                 return Ok(reply);
@@ -157,7 +164,9 @@ fn send_error(error: &reqwest::Error) -> &'static str {
         let reason = reason.to_string().to_lowercase();
         ["certificate", "tls", "handshake", "received fatal alert"].iter().any(|word| reason.contains(word))
     };
-    if error.is_builder() {
+    if retainpdf_net_guard::is_refused(error) {
+        Broken::REFUSED.kind
+    } else if error.is_builder() {
         "InvalidURL"
     } else if error.is_connect() && reasons.any(is_tls) {
         "SSLError"

@@ -1,13 +1,15 @@
 //! Paddle 逐页给的 Markdown 合成 `md/full.md`，图片放到 `md/images/page-<页>/` 下。
 use crate::encode::from_base64;
-use crate::http::Request;
+use super::api;
+use crate::http::{Broken, Reach, Request};
 use crate::retry::{loggable_url, send, Retry};
 use crate::{runtime, Error, Job, Result};
 use retainpdf_json::Value;
 use retainpdf_py::{str_or_empty, strip, truthy};
 use retainpdf_regex::{regex, Match, Regex};
 use retainpdf_stage_base::error::ErrorInfo;
-use std::path::PathBuf;
+use retainpdf_stage_base::events::Event;
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 fn img_src() -> &'static Regex {
@@ -92,20 +94,32 @@ fn target(key: &str, text: &str, page: usize) -> String {
     used.map_or_else(|| with_page(key, page), |src| tidy(&src))
 }
 
-/// 图片给的是链接、`data:` 地址或者 base64。
-fn fetch(job: &Job, payload: &Value) -> Result<Vec<u8>> {
+/// 每段都是普通的名字，拼起来还在 `md/images/` 里。名字是服务商给的，不能信。
+fn stays_inside(target: &str) -> bool {
+    !target.is_empty()
+        && !target.contains('\0')
+        && Path::new(target).components().all(|part| matches!(part, Component::Normal(_)))
+}
+
+/// 图片给的是链接、`data:` 地址或者 base64；`None` 是地址不许连。
+fn fetch(job: &Job, payload: &Value) -> Result<Option<Vec<u8>>> {
     let payload = str_or_empty(payload);
     let url = strip(&payload);
     if url.is_empty() {
         return Err(runtime("empty markdown image payload"));
     }
-    if url.starts_with("http://") || url.starts_with("https://") {
-        let request = Request { method: "GET", url, headers: &[], body: &[], timeout: Duration::from_secs(300) };
+    if !url.starts_with("data:") && url.contains("://") {
+        let reach = Reach::PublicOr(api::base_url(job));
+        let timeout = Duration::from_secs(300);
+        let request = Request { method: "GET", url, headers: &[], body: &[], timeout, reach };
         let reply = send(job, &request, &Retry::download("Paddle markdown image"));
-        return Ok(reply.map_err(|error| failed_download("Paddle markdown image", url, error))?.body);
+        return match reply {
+            Err(error) if error.kind == Broken::REFUSED.kind => Ok(None),
+            reply => Ok(Some(reply.map_err(|error| failed_download("Paddle markdown image", url, error))?.body)),
+        };
     }
     let encoded = Some(url).filter(|url| url.starts_with("data:")).and_then(|url| url.split_once(','));
-    Ok(from_base64(encoded.map_or(url, |(_, encoded)| encoded))?)
+    Ok(Some(from_base64(encoded.map_or(url, |(_, encoded)| encoded))?))
 }
 
 /// 重试用完的换成说清下载什么的；地址多半带签名，不写全。
@@ -121,6 +135,7 @@ pub fn failed_download(what: &str, url: &str, error: Error) -> Error {
 pub fn materialize(job: &Job, payload: &Value) -> Result<Option<PathBuf>> {
     let mut texts = Vec::new();
     let mut wrote = false;
+    let mut refused = 0;
     for (at, result) in payload["layoutParsingResults"].as_array().unwrap_or_default().iter().enumerate() {
         let (page, markdown) = (at + 1, &result["markdown"]);
         let mut text = str_or_empty(&markdown["text"]).into_owned();
@@ -133,12 +148,24 @@ pub fn materialize(job: &Job, payload: &Value) -> Result<Option<PathBuf>> {
                 continue;
             }
             let target = target(&key, &text, page);
+            if !stays_inside(&target) {
+                refused += 1;
+                job.log.say(&format!("paddle: page {page} image skipped: its name points outside md/images"));
+                continue;
+            }
+            let Some(bytes) = fetch(job, image)? else {
+                refused += 1;
+                let host = str_or_empty(image);
+                let host = loggable_url(strip(&host));
+                job.log.say(&format!("paddle: page {page} image skipped: {host} is not a public http(s) address"));
+                continue;
+            };
             let path = job.dirs.images().join(&target);
             let os = |path: &std::path::Path, error: std::io::Error| retainpdf_py::Error::os(&error, path);
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir).map_err(|error| os(dir, error))?;
             }
-            std::fs::write(&path, fetch(job, image)?).map_err(|error| os(&path, error))?;
+            std::fs::write(&path, bytes).map_err(|error| os(&path, error))?;
             // 正文里已经带着页号引用的，不用再换
             let is_alias = target != key && has_page_prefix(&target) && target.ends_with(&key);
             if !is_alias {
@@ -151,6 +178,17 @@ pub fn materialize(job: &Job, payload: &Value) -> Result<Option<PathBuf>> {
             texts.push(text);
             wrote = true;
         }
+    }
+    if refused > 0 {
+        let message = &format!("PaddleOCR 有 {refused} 张图没有保存：图片的名字或地址不安全");
+        job.events.stage_progress(Event {
+            stage: "ocr_processing",
+            substage: "paddle",
+            message,
+            stage_detail: message,
+            provider: "paddle",
+            ..Event::default()
+        })?;
     }
     if !wrote {
         return Ok(None);

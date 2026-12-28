@@ -206,3 +206,45 @@ fn a_signed_url_never_shows_in_logs_or_errors() {
     let logs = task.log() + &task.read("logs/provider-pipeline.stderr.log") + &task.read("ocr/stream/manifest.json");
     assert!(logs.contains("https://paddle.test/image/1.jpg?…redacted…") && !logs.contains("SECRET"));
 }
+
+/// 名字跑到 `md/images/` 外面的、地址不许连的图跳过；这页的正文和别的图照旧。
+#[test]
+fn unsafe_images_are_skipped_and_the_page_stays() {
+    let (task, clock) = (Task::new("paddle-unsafe"), FakeClock::default());
+    let mut service = Service::default();
+    let http = Fake::new(|got| {
+        if got.url.starts_with("http://169.254.169.254") || got.url.starts_with("file:") {
+            return Err(Broken::REFUSED);
+        }
+        let answer = service.answer(got)?;
+        let line = std::str::from_utf8(&answer.body).unwrap_or_default();
+        let bad = r#""images": {"../../../../evil.jpg": "aGk=", "page-1/../../../evil.jpg": "aGk=", "a\\..\\..\\..\\evil.jpg": "aGk=",
+            "imgs/meta.jpg": "http://169.254.169.254/x?signature=SECRET", "imgs/file.jpg": "file:///etc/hosts", "imgs/b.jpg": "aGk=", "#;
+        reply(200, &line.replace(r#""images": {"#, &bad.replace('\n', "")))
+    });
+    assert!(run(&task, 1, &http, &clock), "{}", task.log());
+    let markdown = task.read("md/full.md");
+    assert!(markdown.contains("page 0") && markdown.contains("images/page-1/imgs/a.jpg"), "{markdown}");
+    let list = |path: &str| {
+        let mut names: Vec<_> = std::fs::read_dir(task.root.join(path)).unwrap().map(|file| file.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    };
+    assert_eq!(list("md/images/page-1/imgs"), ["a.jpg", "b.jpg"]);
+    assert_eq!(list("md/images"), ["page-1"]);
+    assert_eq!(list("md"), ["full.md", "images"]);
+    let log = task.log();
+    assert!(log.contains("PaddleOCR 有 5 张图没有保存") && !log.contains("SECRET"), "{log}");
+    // 图片只许连公网和配置的服务商主机；自己的接口不限
+    let got = http.got();
+    assert!(got.iter().all(|got| got.public_or.is_some() == (got.url.contains("/image/") || got.url.contains("signature=SECRET") && got.url.contains("169.254") || got.url.starts_with("file:"))));
+    assert!(got.iter().filter_map(|got| got.public_or.as_deref()).all(|configured| configured == "https://paddle.test/"));
+}
+
+/// 失败记在真的那一步上，不是一律「整理」。
+#[test]
+fn failures_say_where_they_happened() {
+    let stage = |name, status, body| rejected(name, status, body).0["failed_stage"].as_str().unwrap().to_owned();
+    assert_eq!(stage("paddle-stage-token", 401, "{}"), "provider");
+    assert_eq!(stage("paddle-stage-down", 503, ""), "provider");
+}

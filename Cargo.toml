@@ -29,6 +29,7 @@ members = [
   "backend/packages/retainpdf-stage-base",
   "backend/packages/retainpdf-ocr",
   "backend/packages/retainpdf-http",
+  "backend/packages/retainpdf-net-guard",
   "backend/packages/retainpdf-ask-agent",
   "backend/packages/retainpdf-ocr-model",
   "backend/packages/retainpdf-worker",

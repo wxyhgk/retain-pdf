@@ -18,10 +18,13 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, Mutex, PoisonError};
 
 /// 整页认不出来、切成两半再认时，每半长边最多这么多像素。
 const HALF_PAGE_PIXELS: f64 = 3000.0;
+
+/// 一页都没认出来过、连着这么多片整片留空，就当服务坏了，不再逐页试下去（一片全坏要试半个多小时）。
+const EMPTY_CHUNKS_TO_STOP: usize = 2;
 
 pub struct Chunks<'a> {
     job: &'a Job<'a>,
@@ -33,6 +36,15 @@ pub struct Chunks<'a> {
     cached: BTreeMap<usize, Value>,
     /// 同时交几片。
     workers: usize,
+    /// 最近一页认不出来的原因。
+    last_failure: Mutex<Option<Error>>,
+}
+
+/// 一片里认出来几页、留空几页。
+fn tally(payload: &Value) -> (usize, usize) {
+    let fallbacks = payload["_page_fallbacks"].as_array().unwrap_or_default();
+    let failed = fallbacks.iter().filter(|item| item["mode"] == "failed".into()).count();
+    (payload["layout_details"].as_array().map_or(0, <[_]>::len) - failed, failed)
 }
 
 fn file(dir: &Path, index: usize, pages: &Range<usize>) -> PathBuf {
@@ -82,7 +94,7 @@ impl<'a> Chunks<'a> {
         job.log.say(&format!(
             "glm-ocr: pages={pages} chunks={count} cached={had} shared={shared} todo={todo} workers={workers}"
         ));
-        Ok(Self { job, pdf, raw_dir, shared_dir, ranges, cached, workers })
+        Ok(Self { job, pdf, raw_dir, shared_dir, ranges, cached, workers, last_failure: Mutex::default() })
     }
 
     /// 前面连着做完的片变多了，就把新的几片交给 `publish`。
@@ -124,6 +136,8 @@ impl<'a> Chunks<'a> {
             }
             drop(sender);
             let mut arrived = BTreeMap::new();
+            // 一页都没认出来过，连着几片全留空
+            let (mut has_text, mut empty_chunks) = (done > 0, 0);
             let mut take = || -> Result<()> {
                 for index in todo {
                     // 按页的先后收：后面的片先到也先放着
@@ -135,6 +149,13 @@ impl<'a> Chunks<'a> {
                         arrived.insert(index, result);
                     }?;
                     let pages = &this.ranges[*index];
+                    let (recognized, failed) = tally(&payload);
+                    has_text |= recognized > 0;
+                    empty_chunks += usize::from(failed > 0 && recognized == 0);
+                    let is_last = Some(index) == todo.last();
+                    if !has_text && (is_last || empty_chunks >= EMPTY_CHUNKS_TO_STOP) {
+                        return Err(this.nothing_recognized(done + failed));
+                    }
                     done += pages.len();
                     let tokens = str(&payload["usage"]["total_tokens"]).into_owned();
                     this.job.log.say(&format!("glm-ocr: chunk {}-{} done tokens={tokens}", pages.start + 1, pages.end));
@@ -149,6 +170,14 @@ impl<'a> Chunks<'a> {
             next.store(todo.len(), Ordering::Relaxed);
             taken
         })
+    }
+
+    /// 服务一直出错：不能当成「做完了，每页都是空的」。沿用服务商那个错，归类、状态码都在里面。
+    fn nothing_recognized(&self, pages: usize) -> Error {
+        let last = self.last_failure.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let mut error = last.unwrap_or_else(|| runtime("GLM-OCR 没有认出任何一页"));
+        error.message = format!("GLM-OCR 服务一直出错，已试的 {pages} 页一页都没认出来：{}", error.message);
+        error
     }
 
     fn one(&self, index: usize) -> Result<Value> {
@@ -188,6 +217,7 @@ impl<'a> Chunks<'a> {
         let (mut layouts, mut metas, mut fallbacks) = (Vec::new(), Vec::new(), Vec::new());
         let mut markdown = Vec::new();
         let mut usage = Object::new();
+        let mut failure = None;
         for page in pages.clone() {
             let offset = page - pages.start;
             let whole = match self.parse(page..page + 1) {
@@ -204,17 +234,18 @@ impl<'a> Chunks<'a> {
             let say = |text: String| self.job.log.say(&format!("glm-ocr: page {} {text}", page + 1));
             let halves = self.half(page, 0).and_then(|left| Ok([left, self.half(page, 1)?]));
             match halves {
-                Err(error) if is_server_error(&error) => {
+                Err(error_of_page) if is_server_error(&error_of_page) => {
                     let [width, height] = self.pdf.page_size(page)?;
                     layouts.push(array![]);
                     metas.push(object! { "width" => rounded(width)?, "height" => rounded(height)? });
-                    let error = &error.message;
+                    let error = &error_of_page.message;
                     fallbacks.push(object! {
                         "page" => page + 1,
                         "mode" => "failed",
                         "error" => format!("{}; halves: {}", prefix(&whole, 200), prefix(error, 200)),
                     });
                     say(format!("could not be recognized, left empty ({error})"));
+                    failure = Some(error_of_page);
                 }
                 halves => {
                     let [left, right] = halves?;
@@ -228,6 +259,9 @@ impl<'a> Chunks<'a> {
                     say(format!("only recognized as two halves ({whole})"));
                 }
             }
+        }
+        if let Some(error) = failure {
+            *self.last_failure.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
         }
         markdown.retain(|text| !strip(text).is_empty());
         Ok(object! {

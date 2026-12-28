@@ -91,8 +91,7 @@ fn recognize(job: &Job, providers: &Providers) -> Result<Done> {
     job.events.stage_transition(Event { stage, substage, message, provider, ..Event::default() })?;
     match provider {
         "glm_ocr" => glm::run(job),
-        // 失败都记在「整理」上：Python 版按调用栈里的字猜阶段，Paddle 的一直猜成这个
-        "paddle" => paddle::run(job, providers).map_err(normalize::at_normalization),
+        "paddle" => paddle::run(job, providers),
         "local" => local_command::run(job, providers, ""),
         _ => local_command::run(job, providers, &kind),
     }

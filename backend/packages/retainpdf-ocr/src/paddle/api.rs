@@ -1,5 +1,5 @@
 //! PaddleOCR 官方异步接口：交文件拿任务号 → 查状态 → 做完下载结果（一行一段的 JSONL）。
-use crate::http::Request;
+use crate::http::{Reach, Request};
 use crate::retry::{send, Retry};
 use crate::{env_float, env_int, failures, runtime, Error, Job, Result};
 use retainpdf_json::{object, Object, Style, Value};
@@ -88,6 +88,12 @@ pub fn task_failed(text: String, message: &str, code: &Value) -> Error {
     error.into()
 }
 
+/// 用户配置的服务地址，没配用官方的。
+pub fn base_url<'a>(job: &'a Job) -> &'a str {
+    let own = strip(&job.spec.paddle_api_url);
+    if own.is_empty() { BASE_URL } else { own }
+}
+
 fn attempts() -> i64 {
     env_int("RETAIN_PADDLE_RETRY_ATTEMPTS", 3).max(1)
 }
@@ -148,11 +154,7 @@ fn headers(job: &Job) -> Vec<(&'static str, String)> {
 }
 
 fn jobs_url(job: &Job) -> String {
-    let base = match strip(&job.spec.paddle_api_url) {
-        "" => BASE_URL,
-        base => base,
-    };
-    format!("{}/api/v2/ocr/jobs", base.trim_end_matches('/'))
+    format!("{}/api/v2/ocr/jobs", base_url(job).trim_end_matches('/'))
 }
 
 /// 交一份 PDF，返回任务号。
@@ -171,7 +173,8 @@ pub fn submit(job: &Job, model: &str, name: &str, pdf: &[u8]) -> Result<String> 
     let mut headers = headers(job);
     headers.push(("Content-Type", format!("multipart/form-data; boundary={boundary}")));
     let url = &jobs_url(job);
-    let post = Request { method: "POST", url, headers: &headers, body: &body, timeout: Duration::from_secs(120) };
+    let (timeout, reach) = (Duration::from_secs(120), Reach::Anywhere);
+    let post = Request { method: "POST", url, headers: &headers, body: &body, timeout, reach };
     let mut attempt = 1;
     loop {
         let envelope = match check(request(job, &post)?.json()?, "submit") {
@@ -198,6 +201,7 @@ pub fn query(job: &Job, id: &str) -> Result<Value> {
         headers: &headers(job),
         body: &[],
         timeout: Duration::from_secs(120),
+        reach: Reach::Anywhere,
     };
     let payload = request(job, &get)?.json()?;
     let (code, message, _) = error_fields(&payload);
@@ -251,7 +255,8 @@ fn merge_data_info(current: &mut Object, incoming: &Object, line_pages: usize, t
 
 /// 下载结果，几行并成一份；不认识的字段也留着，以后要用不必再识别一次。
 pub fn download(job: &Job, url: &str) -> Result<Value> {
-    let get = Request { method: "GET", url, headers: &[], body: &[], timeout: Duration::from_secs(300) };
+    let timeout = Duration::from_secs(300);
+    let get = Request { method: "GET", url, headers: &[], body: &[], timeout, reach: Reach::Anywhere };
     let text = request(job, &get)?.text();
     let (mut layouts, mut info) = (Vec::new(), Object::new());
     let (mut result_extras, mut envelope_extras, mut records) = (Vec::new(), Vec::new(), Vec::new());

@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
+retainpdf-net-guard = { path = "../retainpdf-net-guard" }
 retainpdf-proc = { path = "../retainpdf-proc" }
 anyhow = "1"
 base64 = "0.22"

@@ -236,6 +236,37 @@ fn a_page_that_never_works_is_left_empty_and_tried_again_next_time() {
     assert!(!task.root.join("ocr/glm_ocr_raw/chunk-000-1-4.json").exists());
 }
 
+/// 从头到尾 5xx 是失败，不是「做完了，每页都是空的」。
+#[test]
+fn a_service_that_is_down_fails_the_job_and_says_why() {
+    let (failed, _, _) = failure("glm-down", 503, "1305");
+    let detail = text(&failed);
+    assert!(detail.contains("一页都没认出来") && detail.contains("503"), "{detail}");
+
+    // 连着两片一页都认不出就停：第三片不等，也不逐页试
+    let (task, clock) = (Task::new("glm-down-long"), FakeClock::default());
+    let http = Fake::new(|_: &Got| error(500, "500"));
+    let ocr = object! { "glm_ocr_workers" => 1 };
+    assert!(!run(&task, 60, ocr, &http, &clock));
+    let whole_chunks = http.got().iter().filter(|got| got.glm_pages().len() == 10).count();
+    assert!(whole_chunks < 6 * 5, "{whole_chunks}");
+    assert!(!task.root.join("ocr/normalized/document.v1.json").exists());
+}
+
+/// 只要有一片认出来过，坏掉的页照旧留空。
+#[test]
+fn a_book_that_got_something_keeps_it() {
+    let (task, clock) = (Task::new("glm-partly-down"), FakeClock::default());
+    let http = Fake::new(|got| match &*got.glm_pages() {
+        pages if pages.contains(&10) => json(result(pages)),
+        _ => error(500, "500"),
+    });
+    assert!(run(&task, 20, object! {}, &http, &clock));
+    let pages = &task.json("ocr/normalized/document.v1.json")["pages"];
+    assert_eq!(pages[0]["blocks"].as_array().unwrap().len(), 0);
+    assert_eq!(pages[10]["blocks"][0]["text"].as_str(), Some("page 10"));
+}
+
 #[test]
 fn only_server_errors_are_tried_page_by_page() {
     let requests = |name: &str, answer: fn() -> Answer| {
@@ -244,8 +275,8 @@ fn only_server_errors_are_tried_page_by_page() {
         let is_done = run(&task, 1, object! {}, &http, &FakeClock::default());
         (is_done, http.got().len())
     };
-    // 整片、单页、左半各 5 次；左半不行就不试右半，这页留空
-    assert_eq!(requests("glm-502", || error(502, "")), (true, 15));
+    // 整片、单页、左半各 5 次；左半不行就不试右半
+    assert_eq!(requests("glm-502", || error(502, "")), (false, 15));
     assert_eq!(requests("glm-timeout", || Err(Broken { kind: "ReadTimeout" })), (false, 5));
     assert_eq!(requests("glm-refused", || Err(Broken { kind: "ConnectionError" })), (false, 5));
 }

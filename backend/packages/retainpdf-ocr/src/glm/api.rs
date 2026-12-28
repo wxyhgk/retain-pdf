@@ -2,7 +2,7 @@
 //!
 //! 429 先看响应体里的业务码：余额、套餐、用量上限这类（见 [`exhausted`]）第一次就停；
 //! `1302` 请求太频繁、`1305` 服务繁忙和没有业务码的照旧退避重试。
-use crate::http::{Reply, Request};
+use crate::http::{Reach, Reply, Request};
 use crate::retry::{send, Retry};
 use crate::{encode::base64, env, env_int, failures, runtime, Error, Job, Result};
 use retainpdf_json::Value;
@@ -127,6 +127,7 @@ pub fn parse(job: &Job, pdf: &[u8], pages: usize) -> Result<Value> {
         headers: &[("Authorization", format!("Bearer {}", job.credential)), ("Content-Type", "application/json".into())],
         body: body.as_bytes(),
         timeout: timeout(pages),
+        reach: Reach::Anywhere,
     };
     let retry = Retry { attempts: ATTEMPTS, backoff: BACKOFF, label: "GLM-OCR", provider: "glm_ocr", gives_up };
     let reply = send(job, &request, &retry).map_err(explain)?;

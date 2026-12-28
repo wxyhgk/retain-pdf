@@ -11,6 +11,18 @@ pub struct Request<'a> {
     pub body: &'a [u8],
     /// 连接最多等这么久；连上以后，这么久没有收发一个字节算超时。不限总时长，慢网络传大文件不能中途断。
     pub timeout: Duration,
+    pub reach: Reach<'a>,
+}
+
+/// 许连哪里，每次跳转都看。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reach<'a> {
+    /// 用户自己给的地址。
+    #[default]
+    Anywhere,
+    /// 别人给的地址：只许 http(s) 的公网地址，和这个地址所在的主机（用户配置的服务商）。
+    /// 不许连的报 [`Broken::REFUSED`]。
+    PublicOr(&'a str),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -29,6 +41,8 @@ pub struct Broken {
 }
 
 impl Broken {
+    pub const REFUSED: Self = Self { kind: "AddressRefused" };
+
     /// 连不上、超时可以再试；响应读到一半断了（`ChunkedEncodingError`）不行，服务端可能已经收了钱。
     pub fn is_retryable(self) -> bool {
         matches!(self.kind, "ConnectionError" | "ConnectTimeout" | "ReadTimeout" | "SSLError")

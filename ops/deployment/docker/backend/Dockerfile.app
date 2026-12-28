@@ -43,6 +43,7 @@ COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-ba
 COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
 COPY backend/packages/retainpdf-standard-fonts ./backend/packages/retainpdf-standard-fonts
 COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
+COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
@@ -91,6 +92,7 @@ COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-ba
 COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
 COPY backend/packages/retainpdf-standard-fonts ./backend/packages/retainpdf-standard-fonts
 COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
+COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker

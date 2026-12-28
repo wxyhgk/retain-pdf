@@ -3,7 +3,7 @@
 
 use retainpdf_json::{object, Object, Style, Value};
 use retainpdf_normalize::passes::ocr_model::no_model;
-use retainpdf_ocr::http::{Broken, Http, Reply, Request};
+use retainpdf_ocr::http::{Broken, Http, Reach, Reply, Request};
 use retainpdf_ocr::Clock;
 use retainpdf_pdf::Document;
 use retainpdf_py::Py;
@@ -48,6 +48,8 @@ pub struct Got {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// 只许连公网和这个地址的主机。
+    pub public_or: Option<String>,
 }
 
 impl Got {
@@ -101,7 +103,11 @@ impl<'a> Fake<'a> {
 impl Http for Fake<'_> {
     fn send(&self, request: &Request) -> Result<Reply, Broken> {
         let headers = request.headers.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
-        let got = Got { method: request.method, url: request.url.into(), headers, body: request.body.into() };
+        let public_or = match request.reach {
+            Reach::Anywhere => None,
+            Reach::PublicOr(configured) => Some(configured.to_owned()),
+        };
+        let got = Got { method: request.method, url: request.url.into(), headers, body: request.body.into(), public_or };
         self.got.lock().unwrap().push(got.clone());
         (self.answer.lock().unwrap())(&got)
     }
