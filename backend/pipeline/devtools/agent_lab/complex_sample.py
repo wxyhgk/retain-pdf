@@ -4,7 +4,7 @@
 列表项、图（单张、两张子图共用一个图注）、图注、表、表题、表注、代码块、代码题注、行间公式和编号、脚注、致谢、参考文献条目；
 行内的有行内公式（带上下标）、脚注标记、引用标记。
 
-    python -m devtools.ocr_viewer.complex_sample --out /tmp/complex_paper   # 在 backend/pipeline 下跑
+    python -m devtools.agent_lab.complex_sample --out /tmp/complex_paper   # 在 backend/pipeline 下跑
 
 生成 `complex_paper.pdf` 和 `truth.json`。
 """
@@ -20,19 +20,19 @@ from pathlib import Path
 
 import fitz
 
-from devtools.ocr_viewer.sample_layout import SUB
-from devtools.ocr_viewer.sample_layout import SUP
-from devtools.ocr_viewer.sample_layout import Element
-from devtools.ocr_viewer.sample_layout import TextStyle
-from devtools.ocr_viewer.sample_layout import block_height
-from devtools.ocr_viewer.sample_layout import draw_lines
-from devtools.ocr_viewer.sample_layout import font
-from devtools.ocr_viewer.sample_layout import r2
-from devtools.ocr_viewer.sample_layout import tokenize
-from devtools.ocr_viewer.sample_layout import union
-from devtools.ocr_viewer.sample_layout import wrap
-from devtools.ocr_viewer.taxonomy import BLOCK_CLASSES
-from devtools.ocr_viewer.taxonomy import TAXONOMY_VERSION
+from devtools.agent_lab.sample_layout import SUB
+from devtools.agent_lab.sample_layout import SUP
+from devtools.agent_lab.sample_layout import Element
+from devtools.agent_lab.sample_layout import TextStyle
+from devtools.agent_lab.sample_layout import block_height
+from devtools.agent_lab.sample_layout import draw_lines
+from devtools.agent_lab.sample_layout import font
+from devtools.agent_lab.sample_layout import r2
+from devtools.agent_lab.sample_layout import tokenize
+from devtools.agent_lab.sample_layout import union
+from devtools.agent_lab.sample_layout import wrap
+from devtools.agent_lab.taxonomy import BLOCK_CLASSES
+from devtools.agent_lab.taxonomy import TAXONOMY_VERSION
 
 PAGE_W, PAGE_H = 595.0, 842.0
 TOC, P1, P2 = 0, 1, 2  # 第 1 页是目录页（页码 i），正文在第 2、3 页（页码 1、2）

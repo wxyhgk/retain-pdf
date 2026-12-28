@@ -13,11 +13,11 @@ import re
 from pathlib import Path
 
 from devtools.agent_lab import long_book
-from devtools.ocr_viewer.complex_sample import Region
-from devtools.ocr_viewer.complex_sample import SampleDocument
-from devtools.ocr_viewer.sample_layout import SUB
-from devtools.ocr_viewer.sample_layout import TextStyle
-from devtools.ocr_viewer.sample_layout import block_height
+from devtools.agent_lab.complex_sample import Region
+from devtools.agent_lab.complex_sample import SampleDocument
+from devtools.agent_lab.sample_layout import SUB
+from devtools.agent_lab.sample_layout import TextStyle
+from devtools.agent_lab.sample_layout import block_height
 
 PAGE_W, PAGE_H = 420.0, 595.0  # A5
 MARGIN_X, TOP, BOTTOM = 50.0, 58.0, 548.0

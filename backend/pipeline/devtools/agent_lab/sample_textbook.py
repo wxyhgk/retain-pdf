@@ -26,19 +26,19 @@ from pathlib import Path
 
 import fitz
 
-from devtools.ocr_viewer.complex_sample import Region
-from devtools.ocr_viewer.complex_sample import SampleDocument
-from devtools.ocr_viewer.sample_layout import FONTS
-from devtools.ocr_viewer.sample_layout import SUB
-from devtools.ocr_viewer.sample_layout import SUP
-from devtools.ocr_viewer.sample_layout import Element
-from devtools.ocr_viewer.sample_layout import TextStyle
-from devtools.ocr_viewer.sample_layout import block_height
-from devtools.ocr_viewer.sample_layout import font
-from devtools.ocr_viewer.sample_layout import r2
-from devtools.ocr_viewer.sample_layout import tokenize
-from devtools.ocr_viewer.sample_layout import union
-from devtools.ocr_viewer.sample_layout import wrap
+from devtools.agent_lab.complex_sample import Region
+from devtools.agent_lab.complex_sample import SampleDocument
+from devtools.agent_lab.sample_layout import FONTS
+from devtools.agent_lab.sample_layout import SUB
+from devtools.agent_lab.sample_layout import SUP
+from devtools.agent_lab.sample_layout import Element
+from devtools.agent_lab.sample_layout import TextStyle
+from devtools.agent_lab.sample_layout import block_height
+from devtools.agent_lab.sample_layout import font
+from devtools.agent_lab.sample_layout import r2
+from devtools.agent_lab.sample_layout import tokenize
+from devtools.agent_lab.sample_layout import union
+from devtools.agent_lab.sample_layout import wrap
 
 DOCUMENT_ID = "sample_textbook"
 BOOK_TITLE = "Introductory Statistics: Thinking with Data"

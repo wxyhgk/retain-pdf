@@ -8,7 +8,7 @@ import pytest
 
 from devtools.agent_lab import sample_conference
 from devtools.agent_lab.pages import build_pages
-from devtools.ocr_viewer.taxonomy import BLOCK_CLASSES
+from devtools.agent_lab.taxonomy import BLOCK_CLASSES
 
 
 @pytest.fixture(scope="module")

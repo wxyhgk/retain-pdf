@@ -22,19 +22,19 @@ from pathlib import Path
 import fitz
 
 from devtools.agent_lab import essay_text as text
-from devtools.ocr_viewer.complex_sample import Region
-from devtools.ocr_viewer.complex_sample import SampleDocument
-from devtools.ocr_viewer.complex_sample import _join_lines
-from devtools.ocr_viewer.sample_layout import Atom
-from devtools.ocr_viewer.sample_layout import Element
-from devtools.ocr_viewer.sample_layout import TextStyle
-from devtools.ocr_viewer.sample_layout import atom_width
-from devtools.ocr_viewer.sample_layout import block_height
-from devtools.ocr_viewer.sample_layout import draw_lines
-from devtools.ocr_viewer.sample_layout import r2
-from devtools.ocr_viewer.sample_layout import space_width
-from devtools.ocr_viewer.sample_layout import tokenize
-from devtools.ocr_viewer.sample_layout import union
+from devtools.agent_lab.complex_sample import Region
+from devtools.agent_lab.complex_sample import SampleDocument
+from devtools.agent_lab.complex_sample import _join_lines
+from devtools.agent_lab.sample_layout import Atom
+from devtools.agent_lab.sample_layout import Element
+from devtools.agent_lab.sample_layout import TextStyle
+from devtools.agent_lab.sample_layout import atom_width
+from devtools.agent_lab.sample_layout import block_height
+from devtools.agent_lab.sample_layout import draw_lines
+from devtools.agent_lab.sample_layout import r2
+from devtools.agent_lab.sample_layout import space_width
+from devtools.agent_lab.sample_layout import tokenize
+from devtools.agent_lab.sample_layout import union
 
 PAGE_W, PAGE_H = 612.0, 792.0  # Letter
 MARGIN_X, TOP, BOTTOM = 68.0, 78.0, 722.0

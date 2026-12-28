@@ -18,8 +18,8 @@ if str(SCRIPTS_ROOT) not in sys.path:
 from common import load_saved_translation_item
 from common import resolve_case_artifact_path
 from common import resolve_job_root
-from devtools.replay_translation_item import replay_translation_case_artifact
-from devtools.replay_translation_item import replay_translation_item
+from devtools.promptfoo.replay import replay_translation_case_artifact
+from devtools.promptfoo.replay import replay_translation_item
 
 
 def _vars(context: dict[str, Any] | None) -> dict[str, Any]:

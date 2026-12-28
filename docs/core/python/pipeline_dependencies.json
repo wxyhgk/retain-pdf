@@ -11,7 +11,6 @@
     "retainpdf_table_agent_engine",
     "retainpdf_toc_agent_engine",
     "retainpdf_translation",
-    "retainpdf_translation_agent",
     "retainpdf_translation_classic"
   ],
   "test_only_python_packages": [
@@ -19,6 +18,7 @@
     "pytest",
     "retainpdf_math",
     "retainpdf_toc_agent",
+    "retainpdf_translation_agent",
     "retainpdf_translation_agent_engine",
     "urllib3"
   ],
@@ -28,11 +28,14 @@
       "devtools/architecture_checks/translation_source_readers.py",
       "devtools/build_watermark_stamp.py",
       "devtools/job_debug_runner.py",
+      "devtools/promptfoo/capture_case.py",
+      "devtools/promptfoo/replay.py",
       "devtools/replay_translation_item.py",
       "devtools/tests/conftest.py",
       "devtools/tests/document_schema/test_stage_spec_common.py",
       "devtools/tests/document_schema/test_stage_spec_translate.py",
       "devtools/tests/entrypoints/test_translation_test_runner.py",
+      "devtools/tests/promptfoo/test_promptfoo_case_tools.py",
       "devtools/tests/test_latex_command_registry.py",
       "devtools/tests/test_latex_source_repair.py",
       "devtools/tests/test_translation_layer_gate.py",
@@ -61,7 +64,6 @@
       "devtools/tests/translation/test_partial_results_stay_out_of_the_cache.py",
       "devtools/tests/translation/test_prompt_input_snapshot.py",
       "devtools/tests/translation/test_prompt_protocol_assembly.py",
-      "devtools/tests/translation/test_promptfoo_case_tools.py",
       "devtools/tests/translation/test_protected_token_restore.py",
       "devtools/tests/translation/test_self_correction_leak.py",
       "devtools/tests/translation/test_structured_errors_local_env.py",
@@ -136,15 +138,15 @@
         "retainpdf_pipeline/translate/toc_upgrade_stage.py"
       ],
       "devtool_files": [
+        "devtools/agent_lab/complex_sample.py",
+        "devtools/agent_lab/report.py",
         "devtools/agent_lab/sample_conference.py",
         "devtools/agent_lab/sample_essay.py",
+        "devtools/agent_lab/sample_layout.py",
         "devtools/agent_lab/sample_manual.py",
         "devtools/agent_lab/sample_textbook.py",
         "devtools/build_watermark_stamp.py",
         "devtools/golden_harness.py",
-        "devtools/ocr_viewer/complex_sample.py",
-        "devtools/ocr_viewer/sample_layout.py",
-        "devtools/ocr_viewer/viewer.py",
         "devtools/run_golden_flow.py",
         "devtools/table_agent_eval.py",
         "devtools/table_model_eval.py",
@@ -152,6 +154,7 @@
         "devtools/tools/add_retainpdf_footer_typst.py"
       ],
       "test_files": [
+        "devtools/tests/agent_lab/test_sample_complex.py",
         "devtools/tests/agent_lab/test_sample_essay.py",
         "devtools/tests/agent_lab/test_sample_textbook.py",
         "devtools/tests/document_schema/test_formula_number_ocr.py",
@@ -166,7 +169,6 @@
         "devtools/tests/document_schema/test_table_model.py",
         "devtools/tests/document_schema/test_table_survey.py",
         "devtools/tests/document_schema/test_toc_pages.py",
-        "devtools/tests/ocr_viewer/test_ocr_viewer.py",
         "devtools/tests/pdf_fixtures.py",
         "devtools/tests/translation/test_agent_flow.py",
         "devtools/tests/translation/test_domain_prewarm.py",
@@ -185,6 +187,7 @@
       "devtool_files": [],
       "test_files": [
         "devtools/tests/agent_lab/test_agent_lab.py",
+        "devtools/tests/agent_lab/test_sample_complex.py",
         "devtools/tests/agent_lab/test_sample_conference.py",
         "devtools/tests/agent_lab/test_sample_essay.py",
         "devtools/tests/agent_lab/test_sample_textbook.py",
@@ -210,7 +213,7 @@
         "devtools/tests/entrypoints/test_console.py",
         "devtools/tests/entrypoints/test_repository_paths.py",
         "devtools/tests/entrypoints/test_translation_test_runner.py",
-        "devtools/tests/ocr_viewer/test_ocr_viewer.py",
+        "devtools/tests/promptfoo/test_replay.py",
         "devtools/tests/test_extract_pipeline_requirements.py",
         "devtools/tests/test_latex_source_repair.py",
         "devtools/tests/test_package_versions.py",
@@ -470,8 +473,6 @@
         "devtools/experiments/mineru_content_v2/translate_adapted.py",
         "devtools/inspect_translation_repair_candidates.py",
         "devtools/job_debug_runner.py",
-        "devtools/promptfoo/capture_case.py",
-        "devtools/promptfoo/common.py",
         "devtools/repair_mineru_cross_page.py",
         "devtools/replay_translation_item.py",
         "devtools/run_golden_flow.py",
@@ -555,7 +556,6 @@
         "devtools/tests/translation/test_placeholder_token_ownership.py",
         "devtools/tests/translation/test_prompt_input_snapshot.py",
         "devtools/tests/translation/test_prompt_protocol_assembly.py",
-        "devtools/tests/translation/test_promptfoo_harness_regressions.py",
         "devtools/tests/translation/test_provider_continuation_rules.py",
         "devtools/tests/translation/test_provider_continuation_template_fields.py",
         "devtools/tests/translation/test_provider_cross_page_continuation.py",
@@ -660,13 +660,8 @@
       "import_name": "retainpdf_translation_agent",
       "package_name": "retainpdf_translation_agent",
       "runtime_files": [],
-      "devtool_files": [
-        "devtools/agent_lab/__main__.py",
-        "devtools/agent_lab/metrics.py",
-        "devtools/agent_lab/pages.py"
-      ],
+      "devtool_files": [],
       "test_files": [
-        "devtools/tests/agent_lab/test_agent_lab.py",
         "devtools/tests/translation/test_agent_flow.py",
         "devtools/tests/translation/test_agent_openai.py",
         "devtools/tests/translation/test_dollar_balance.py",
@@ -676,7 +671,7 @@
         "devtools/tests/translation/test_translation_request_rejections.py"
       ],
       "runtime_required": false,
-      "devtool_required": true
+      "devtool_required": false
     },
     {
       "import_name": "retainpdf_translation_agent_engine",

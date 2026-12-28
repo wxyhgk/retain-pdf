@@ -5,7 +5,6 @@ from pathlib import Path
 
 import devtools.promptfoo.provider as promptfoo_provider
 import devtools.promptfoo.tests as promptfoo_tests
-from retainpdf_translation.services.policy.payload_rules.legacy_policy_mutations import apply_ref_text_skip
 
 
 def test_generate_tests_omits_none_vars_and_blank_math_expectations(monkeypatch) -> None:
@@ -47,33 +46,6 @@ def test_generate_tests_omits_none_vars_and_blank_math_expectations(monkeypatch)
     assert "min_output_chars" not in vars_payload
     assert "expected_inline_math_count" not in vars_payload
     assert "expected_block_math_count" not in vars_payload
-
-
-def test_apply_ref_text_skip_keeps_numbered_bibliography_skipped_without_year() -> None:
-    source_text = (
-        "1. Smith John Fluorescence tuning in coumarin derivatives for dye design "
-        "Journal of Organic Luminescence volume issue pages."
-    )
-    payload = [
-        {
-            "item_id": "p001-b001",
-            "block_type": "ref_text",
-            "source_text": source_text,
-            "protected_source_text": source_text,
-            "should_translate": True,
-            "classification_label": "",
-            "skip_reason": "",
-            "translated_text": "",
-            "metadata": {},
-        }
-    ]
-
-    skipped = apply_ref_text_skip(payload)
-
-    assert skipped == 1
-    assert payload[0]["should_translate"] is False
-    assert payload[0]["classification_label"] == "skip_ref_text"
-    assert payload[0]["skip_reason"] == "skip_ref_text"
 
 
 def test_promptfoo_provider_suppresses_success_stderr(monkeypatch, capsys) -> None:

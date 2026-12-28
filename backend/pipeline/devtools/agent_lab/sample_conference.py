@@ -17,16 +17,16 @@ from pathlib import Path
 
 import fitz
 
-from devtools.ocr_viewer.complex_sample import Region
-from devtools.ocr_viewer.complex_sample import SampleDocument
-from devtools.ocr_viewer.sample_layout import SUB
-from devtools.ocr_viewer.sample_layout import SUP
-from devtools.ocr_viewer.sample_layout import Element
-from devtools.ocr_viewer.sample_layout import TextStyle
-from devtools.ocr_viewer.sample_layout import block_height
-from devtools.ocr_viewer.sample_layout import font
-from devtools.ocr_viewer.sample_layout import r2
-from devtools.ocr_viewer.sample_layout import union
+from devtools.agent_lab.complex_sample import Region
+from devtools.agent_lab.complex_sample import SampleDocument
+from devtools.agent_lab.sample_layout import SUB
+from devtools.agent_lab.sample_layout import SUP
+from devtools.agent_lab.sample_layout import Element
+from devtools.agent_lab.sample_layout import TextStyle
+from devtools.agent_lab.sample_layout import block_height
+from devtools.agent_lab.sample_layout import font
+from devtools.agent_lab.sample_layout import r2
+from devtools.agent_lab.sample_layout import union
 
 PAGE_W, PAGE_H = 595.0, 842.0  # A4
 MARGIN_X, TOP, BOTTOM = 56.0, 64.0, 772.0

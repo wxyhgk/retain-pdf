@@ -1,4 +1,4 @@
-"""分类草案、复杂样例 PDF 的标准答案、查看器生成。"""
+"""分类表、复杂样例 PDF 的标准答案。"""
 
 from __future__ import annotations
 
@@ -8,18 +8,51 @@ from pathlib import Path
 import fitz
 import pytest
 
-from devtools.ocr_viewer.complex_sample import build
-from devtools.ocr_viewer.taxonomy import BLOCK_CLASSES
-from devtools.ocr_viewer.taxonomy import check_taxonomy
-from devtools.ocr_viewer.viewer import PLACEHOLDER
-from devtools.ocr_viewer.viewer import build_viewer
-from devtools.ocr_viewer.viewer import check_truth
+from devtools.agent_lab.complex_sample import build
+from devtools.agent_lab.taxonomy import BLOCK_CLASSES
+from devtools.agent_lab.taxonomy import check_taxonomy
+from devtools.agent_lab.taxonomy import taxonomy_payload
 
 # 样例里故意没有的类别：未知留给真实 OCR。
 NOT_IN_SAMPLE = {"unknown"}
 
 # 样例特意放进去的几种难认的东西（对照 Paddle、MinerU 的标签补的）。
 HARD_CASES = {"algorithm", "seal", "margin_note", "float_note"}
+
+
+def check_truth(truth: dict) -> list[str]:
+    """标准答案里的类别、属性、关系都得在分类表里，关系指向的块得存在。"""
+    taxonomy = taxonomy_payload()
+    ids = {element["id"] for element in truth["elements"]}
+    errors: list[str] = []
+    for element in truth["elements"]:
+        name = element["id"]
+        cls = element["class"]
+        if cls not in taxonomy["block_classes"]:
+            errors.append(f"{name}: unknown class {cls}")
+            continue
+        for relation, targets in (element.get("relations") or {}).items():
+            spec = taxonomy["relations"].get(relation)
+            if spec is None:
+                errors.append(f"{name}: unknown relation {relation}")
+                continue
+            if cls not in spec["from"]:
+                errors.append(f"{name}: class {cls} cannot have relation {relation}")
+            for target in targets if isinstance(targets, list) else [targets]:
+                if target not in ids:
+                    errors.append(f"{name}: {relation} points to missing block {target}")
+        for attribute, value in (element.get("attributes") or {}).items():
+            spec = taxonomy["attributes"].get(attribute)
+            if attribute == "latex":
+                continue
+            if spec is None:
+                errors.append(f"{name}: unknown attribute {attribute}")
+            elif spec["values"] is not None and str(value) not in spec["values"]:
+                errors.append(f"{name}: attribute {attribute} has unknown value {value!r}")
+        for part in element.get("inlines") or []:
+            if part["class"] not in taxonomy["inline_classes"]:
+                errors.append(f"{name}: unknown inline class {part['class']}")
+    return errors
 
 
 def _sample(tmp_path: Path) -> tuple[Path, dict]:
@@ -89,18 +122,3 @@ def test_sample_is_deterministic(tmp_path: Path) -> None:
     _, first = _sample(tmp_path / "a")
     _, second = _sample(tmp_path / "b")
     assert first == second
-
-
-def truth_pages(truth_path: Path) -> list:
-    return json.loads(truth_path.read_text(encoding="utf-8"))["pages"]
-
-
-def test_viewer_embeds_taxonomy_truth_and_pages(tmp_path: Path) -> None:
-    pdf_path, truth_path = build().save(tmp_path)
-    html = build_viewer(pdf_path, truth_path, tmp_path / "viewer.html", dpi=40).read_text(encoding="utf-8")
-    assert PLACEHOLDER not in html
-    blob = html.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0]
-    data = json.loads(blob)
-    assert data["truth"]["document_id"] == "complex_paper"
-    assert len(data["images"]) == len(truth_pages(truth_path)) == 3 and all(src.startswith("data:image/png;base64,") for src in data["images"])
-    assert set(data["taxonomy"]["block_classes"]) == set(BLOCK_CLASSES)

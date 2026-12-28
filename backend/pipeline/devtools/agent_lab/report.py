@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 
+import fitz
+
 from devtools.agent_lab.metrics import headline
-from devtools.ocr_viewer.taxonomy import taxonomy_payload
-from devtools.ocr_viewer.viewer import page_images
+from devtools.agent_lab.taxonomy import taxonomy_payload
 
 TEMPLATE = Path(__file__).with_name("report_template.html")
 PLACEHOLDER = "/*__DATA__*/"
+
+
+def page_images(pdf_path: Path, dpi: int = 144) -> list[str]:
+    images: list[str] = []
+    with fitz.open(pdf_path) as pdf:
+        for page in pdf:
+            png = page.get_pixmap(dpi=dpi).tobytes("png")
+            images.append("data:image/png;base64," + base64.b64encode(png).decode("ascii"))
+    return images
 
 
 def build_report(pdf_path: Path, truth: dict, results: dict, out_path: Path, *, dpi: int = 144) -> Path:

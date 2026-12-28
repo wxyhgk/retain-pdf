@@ -12,7 +12,7 @@ import pytest
 
 from devtools.agent_lab.pages import build_pages
 from devtools.agent_lab.sample_essay import build
-from devtools.ocr_viewer.taxonomy import BLOCK_CLASSES
+from devtools.agent_lab.taxonomy import BLOCK_CLASSES
 
 
 def _build(tmp_path: Path):
@@ -144,8 +144,8 @@ def test_foreign_quotes_and_references_are_marked_for_the_agent(built) -> None:
     assert {q.lang for q in quotes} == {"fr", "de"}
     for quote in quotes:
         agent_input = quote.to_input()
-        assert agent_input.source_lang == quote.lang
-        assert agent_input.attributes["language"] == quote.lang
+        assert agent_input["source_lang"] == quote.lang
+        assert agent_input["attributes"]["language"] == quote.lang
     # 书目不翻；脚注、正文要翻；脚注标记在原文里是 {{fn:n}}
     assert not blocks["ref01"].translate
     assert blocks["fn1"].translate

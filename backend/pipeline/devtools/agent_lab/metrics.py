@@ -8,15 +8,30 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from retainpdf_translation_agent.checks import HEDGE_RE
-from retainpdf_translation_agent.checks import HEDGE_ZH
-from retainpdf_translation_agent.checks import WE_RE
-from retainpdf_translation_agent.checks import WE_ZH
-from retainpdf_translation_agent.memory import term_pattern
 
 from devtools.agent_lab import long_book
 
+# 和 Rust 翻译 agent 的检查同一份（`retainpdf-translation-agent` 的 `checks.rs`、`memory.rs`）
+HEDGE_RE = re.compile(
+    r"\b(may|might|perhaps|possibly|likely|unlikely|suggests?|suggested|appears? to|appeared to|seems?|seemed|presumably|arguably)\b",
+    re.IGNORECASE,
+)
+HEDGE_ZH = (
+    "可能", "或许", "也许", "似乎", "看来", "看起来", "大概", "大约", "未必", "不一定", "表明", "暗示", "提示", "说明", "推测", "显得", "好像",
+    "恐怕", "估计", "或可", "有望", "应该", "大致", "倾向",
+)
+WE_RE = re.compile(r"\b(we|our|us)\b", re.IGNORECASE)
+WE_ZH = ("我们", "本文", "本书", "本章", "笔者", "作者", "本研究", "咱们")
+
 CJK = r"[一-鿿]"
+
+
+def term_pattern(source: str, category: str) -> re.Pattern:
+    """按词边界找；术语（`term`）不分大小写、允许复数，专名和缩写区分大小写。连字符和 en dash 算一样。"""
+    words = r"\s+".join(re.sub(r"\\?[-\u2010-\u2013]", "[-\u2010-\u2013]", re.escape(word)) for word in source.split())
+    if category == "term":
+        return re.compile(rf"(?<![\w-]){words}(?:s|es)?(?![\w-])", re.IGNORECASE)
+    return re.compile(rf"(?<![\w-]){words}(?![\w-])")
 
 
 def _rate(good: int, total: int) -> float | None:

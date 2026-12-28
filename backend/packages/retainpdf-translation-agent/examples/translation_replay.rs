@@ -4,7 +4,7 @@ use retainpdf_py::{self as py, hash::sha256_hex, Py};
 use retainpdf_translation_agent::*;
 use std::sync::Mutex;
 
-fn text(value: &Value, key: &str) -> String {
+pub fn text(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or("").to_owned()
 }
 
@@ -35,7 +35,7 @@ fn block(value: &Value) -> BlockInput {
     }
 }
 
-fn page(value: &Value) -> PageInput {
+pub fn page(value: &Value) -> PageInput {
     let path = value["section_path"].as_array().unwrap_or(&[]);
     PageInput {
         label: text(value, "page_label"),

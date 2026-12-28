@@ -15,7 +15,7 @@ from common import build_saved_case_snapshot
 from common import load_saved_translation_items
 from common import preview_text
 from common import resolve_job_root
-from devtools.replay_translation_item import replay_translation_item
+from devtools.promptfoo.replay import replay_translation_item
 
 
 def parse_args() -> argparse.Namespace:

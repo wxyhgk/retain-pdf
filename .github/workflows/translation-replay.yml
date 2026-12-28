@@ -5,8 +5,8 @@ name: Translation Replay
   pull_request:
     paths:
       - "backend/pipeline/devtools/promptfoo/**"
-      - "backend/pipeline/devtools/tests/translation/test_promptfoo_*.py"
-      - "backend/pipeline/devtools/tests/translation/test_translation_debug_tools.py"
+      - "backend/pipeline/devtools/rust_command.py"
+      - "backend/pipeline/devtools/tests/promptfoo/**"
       - ".github/workflows/translation-replay.yml"
 
 permissions:
@@ -48,13 +48,18 @@ jobs:
           python -m pip install -r ops/deployment/docker/requirements-test.txt
           python -m pip install --no-deps "$RETAIN_PDF_SERVICES_ROOT/pipeline"
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.backend.outputs.source_root }} -> target
+
+      # 重翻起的是 Rust 的 `translation-replay`，测试和评测都会先编译它
       - name: Run promptfoo toolchain unit tests
         shell: bash
-        run: |
-          python -m pytest -q \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/translation/test_promptfoo_case_tools.py" \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/translation/test_promptfoo_harness_regressions.py" \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/translation/test_translation_debug_tools.py"
+        run: python -m pytest -q "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/promptfoo"
 
       - name: Note missing replay secret on fork PRs
         if: env.RETAIN_TRANSLATION_API_KEY == '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository

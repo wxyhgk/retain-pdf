@@ -22,9 +22,8 @@ from common import preview_text
 from common import read_fixture_rows
 from common import resolve_job_root
 from common import write_fixture_rows
-from retainpdf_pipeline.foundation.shared.stage_specs import TranslateStageSpec
-from devtools.replay_translation_item import replay_translation_item
-from retainpdf_translation.core.payload import load_translations
+from common import load_translations
+from devtools.promptfoo.replay import replay_translation_item
 
 
 def parse_args() -> argparse.Namespace:
@@ -93,33 +92,35 @@ def _relativize_to_job_root(path_value: object, job_root: Path) -> str:
         return raw
 
 
-def _load_translate_spec(job_root: Path) -> TranslateStageSpec:
-    return TranslateStageSpec.load(job_root / "specs" / "translate.spec.json")
+# 重翻用得到的翻译参数和没写时的默认值；密钥不在里面，`credential_ref` 只是它在哪。
+SPEC_DEFAULTS = {
+    "mode": "sci",
+    "math_mode": "direct_typst",
+    "skip_title_translation": False,
+    "rule_profile_name": "general_sci",
+    "custom_rules_text": "",
+    "classify_batch_size": 12,
+    "workers": 1,
+    "model": "",
+    "base_url": "",
+    "api_protocol": "",
+    "thinking": "",
+    "glossary_entries": [],
+    "credential_ref": "",
+}
 
 
 def _build_replay_input(job_root: Path, saved_payload: dict[str, object]) -> dict[str, object]:
-    spec = _load_translate_spec(job_root)
+    spec = json.loads((job_root / "specs" / "translate.spec.json").read_text(encoding="utf-8"))
     page_path = Path(str(saved_payload.get("page_path") or "")).resolve()
     page_payload = load_translations(page_path)
     return {
         "job_root": job_root.name,
-        "job_id": spec.job.job_id,
+        "job_id": spec["job"]["job_id"],
         "item_id": str((saved_payload.get("item") or {}).get("item_id") or ""),
         "page_idx": saved_payload.get("page_idx"),
         "page_path": _relativize_to_job_root(page_path, job_root),
-        "spec": {
-            "mode": spec.params.mode,
-            "math_mode": spec.params.math_mode,
-            "skip_title_translation": spec.params.skip_title_translation,
-            "rule_profile_name": spec.params.rule_profile_name,
-            "custom_rules_text": spec.params.custom_rules_text,
-            "classify_batch_size": spec.params.classify_batch_size,
-            "workers": spec.params.workers,
-            "model": spec.params.model,
-            "base_url": spec.params.base_url,
-            "glossary_entries": list(spec.params.glossary_entries or []),
-            "credential_ref": spec.params.credential_ref,
-        },
+        "spec": {key: spec["params"].get(key, default) for key, default in SPEC_DEFAULTS.items()},
         "page_payload": page_payload,
     }
 

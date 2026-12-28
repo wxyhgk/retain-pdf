@@ -15,9 +15,6 @@ REPO_ROOT = SCRIPTS_ROOT.parents[1]
 if str(SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_ROOT))
 
-from retainpdf_translation.core.payload import load_translation_manifest_file
-from retainpdf_translation.core.payload import load_translations
-
 
 LIST_SEPARATOR = "||"
 FIXTURE_HEADERS = [
@@ -37,6 +34,16 @@ FIXTURE_HEADERS = [
     "case_artifact",
     "notes",
 ]
+
+
+def load_translation_manifest(translations_dir: Path) -> dict[int, Path]:
+    """第几页（0 起）→ 那一页的译文文件。"""
+    manifest = json.loads((translations_dir / "translation-manifest.json").read_text(encoding="utf-8"))
+    return {int(page["page_index"]): translations_dir / page["path"] for page in manifest["pages"]}
+
+
+def load_translations(path: Path) -> list[dict]:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def resolve_job_root(value: str) -> Path:
@@ -109,8 +116,7 @@ def count_math_spans(text: str) -> tuple[int, int]:
 
 def load_saved_translation_items(job_root_value: str) -> list[dict[str, object]]:
     job_root = resolve_job_root(job_root_value)
-    manifest_path = job_root / "translated" / "translation-manifest.json"
-    manifest = load_translation_manifest_file(manifest_path, translations_dir=manifest_path.parent)
+    manifest = load_translation_manifest(job_root / "translated")
     items: list[dict[str, object]] = []
     for page_idx, payload_path in sorted(manifest.items()):
         payload = load_translations(payload_path)
@@ -189,7 +195,7 @@ def load_saved_translation_item(job_root_value: str, item_id: str, case_artifact
     job_root = resolve_job_root(job_root_value)
     manifest_path = job_root / "translated" / "translation-manifest.json"
     if manifest_path.exists():
-        manifest = load_translation_manifest_file(manifest_path, translations_dir=manifest_path.parent)
+        manifest = load_translation_manifest(manifest_path.parent)
         for page_idx, payload_path in sorted(manifest.items()):
             payload = load_translations(payload_path)
             for item in payload:

@@ -9,8 +9,9 @@
   - `GET /api/v1/jobs/{job_id}/translations`
   - `GET /api/v1/jobs/{job_id}/translations/{item_id}`
   - `POST /api/v1/jobs/{job_id}/translations/{item_id}/replay`
-- Python 单 item replay
-  - `backend/pipeline/devtools/replay_translation_item.py`
+- 单 item replay：Rust 的 `translation-replay`，和上面接口的 `replay` 同一份代码
+  - `replay.py` 起它（`cargo run --release -p retainpdf-worker --example worker`，第一次要编译；编好的放在别处就设 `RETAIN_DEVTOOLS_BIN_DIR`）
+  - Key 从环境变量 `RETAIN_TRANSLATION_API_KEY` 读，不再去本机任务库里找
 - Promptfoo fixture/eval
   - 当前目录下的 `scan_drift.py`、`capture_case.py`、`run_eval.py`、`promptfooconfig*.yaml`
 
@@ -124,7 +125,7 @@ CSV 里多值字段用 `||` 分隔，便于多人直接改表：
 
 前置条件：
 
-- Python 直接用当前仓库环境即可
+- Python 只用标准库，另要装了 Rust（`cargo`）
 - `promptfoo` 需要 `Node 20.20+` 或 `22.22+`
 
 `run_eval.py` 会优先使用当前 shell 的 `node`；如果当前版本不够，但 `~/.nvm/versions/node` 里已经装了兼容版本，它会自动切过去，不需要你手动 `nvm use`。
@@ -185,9 +186,7 @@ npx promptfoo@latest eval -c backend/pipeline/devtools/promptfoo/promptfooconfig
 设计上分两层：
 
 - 先跑纯本地单元测试
-  - `test_promptfoo_case_tools.py`
-  - `test_promptfoo_harness_regressions.py`
-  - `test_translation_debug_tools.py`
+  - `backend/pipeline/devtools/tests/promptfoo/`，真起 Rust 重翻，模型是本机的假服务
 - 再跑真正的 promptfoo current-replay
   - `python backend/pipeline/devtools/promptfoo/run_eval.py`
 

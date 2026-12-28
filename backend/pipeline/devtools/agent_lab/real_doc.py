@@ -17,7 +17,7 @@ import json
 import re
 from pathlib import Path
 
-from devtools.ocr_viewer.taxonomy import TAXONOMY_VERSION
+from devtools.agent_lab.taxonomy import TAXONOMY_VERSION
 
 SUB_TYPE_CLASS = {
     "body": "paragraph",
