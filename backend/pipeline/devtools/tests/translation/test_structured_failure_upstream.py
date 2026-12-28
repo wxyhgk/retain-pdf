@@ -13,9 +13,6 @@ import requests
 
 from retainpdf_pipeline.foundation.shared import structured_errors
 from retainpdf_pipeline.foundation.shared.structured_errors import classify_exception
-from retainpdf_pipeline.ocr.ocr_provider import glm_ocr_api
-from retainpdf_pipeline.ocr.ocr_provider.paddle_api import _check_envelope
-from retainpdf_pipeline.ocr.ocr_provider.paddle_api import PaddleRequestRejected
 from retainpdf_translation.llm.providers.deepseek import client
 from retainpdf_translation.workflow.checkpoint import NothingTranslatedError
 
@@ -105,59 +102,6 @@ def test_nothing_translated_reads_the_dominant_upstream_error_from_its_text() ->
     _same_classification_as_plain(error, payload, default_stage="translation", provider="translation")
 
 
-def test_glm_ocr_1113_reports_vendor_as_provider_and_upstream() -> None:
-    structured_errors.set_ocr_vendor("glm_ocr")
-    error = glm_ocr_api.GlmOcrQuotaExhausted(
-        "GLM-OCR 调用额度不足，请检查当前智谱 API Key 对应账号的余额或资源包（HTTP 429，code=1113 message=余额不足）",
-        status_code=429,
-        provider_code="1113",
-    )
-    payload = _classify(error, default_stage="provider", provider="ocr")
-    assert payload["provider"] == "glm_ocr", "不再是泛称 ocr"
-    assert payload["upstream"] == {"provider": "glm_ocr", "http_status": 429, "code": "1113"}
-    assert payload["failure_code"] == "upstream_quota_exhausted"
-
-
-def test_glm_ocr_rejection_carries_status_and_code(monkeypatch) -> None:
-    class _Once:
-        def request(self, *args, **kwargs):
-            return _response(401, {"error": {"code": "1000", "message": "身份验证失败"}}, glm_ocr_api.GLM_OCR_API_URL)
-
-    with pytest.raises(glm_ocr_api.GlmOcrRequestRejected) as caught:
-        glm_ocr_api.parse_pdf(b"%PDF", api_key="secret", session=_Once())
-    # fix/ocr-provider-codes 起「请求被拒」带 status_code：401 归鉴权失败（以前落「暂未识别出明确根因」）
-    assert caught.value.status_code == 401
-    structured_errors.set_ocr_vendor("glm_ocr")
-    payload = _classify(caught.value, default_stage="provider", provider="ocr")
-    assert payload["upstream"] == {"provider": "glm_ocr", "http_status": 401, "code": "1000"}
-    assert payload["failure_code"] == "auth_failed"
-
-
-def test_paddle_envelope_error_reports_the_error_code() -> None:
-    structured_errors.set_ocr_vendor("paddle")
-    # 返回包里的报错是 PaddleRequestRejected（fix/failure-fallback-classes 起，12001 等要单独归类），不再是 RuntimeError
-    with pytest.raises(PaddleRequestRejected) as caught:
-        _check_envelope({"errorCode": 10003, "errorMsg": "file error", "logId": "log-123456"}, stage="submit")
-    payload = _classify(caught.value, default_stage="provider", provider="ocr")
-    assert payload["provider"] == "paddle"
-    assert payload["upstream"] == {"provider": "paddle", "http_status": None, "code": "10003"}
-    # 10003 文件太大：fix/ocr-provider-codes 起按业务码归「换文件」
-    assert payload["failure_code"] == "ocr_file_rejected"
-
-
-def test_paddle_http_rejection_reads_the_body() -> None:
-    structured_errors.set_ocr_vendor("paddle")
-    url = "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs"
-    error = requests.HTTPError(
-        "HTTPError status=403 method=POST url=" + url,
-        response=_response(403, {"traceId": "t", "code": 12001, "msg": "daily quota", "data": None}, url),
-    )
-    payload = _classify(error, default_stage="provider", provider="ocr")
-    assert payload["upstream"] == {"provider": "paddle", "http_status": 403, "code": "12001"}, (
-        "OCR 服务商的地址认不出翻译服务商时，用登记的 OCR 服务商"
-    )
-
-
 def test_ocr_failure_without_upstream_still_names_the_vendor() -> None:
     structured_errors.set_ocr_vendor("mineru")
     payload = _classify(TimeoutError("Timed out waiting for MinerU task t-1"), default_stage="provider", provider="ocr")
@@ -166,7 +110,7 @@ def test_ocr_failure_without_upstream_still_names_the_vendor() -> None:
 
 
 def test_translation_stage_failure_in_the_full_workflow_keeps_its_provider() -> None:
-    """provider-case 一个进程跑 OCR 加翻译：翻译阶段的失败不写 OCR 服务商。"""
+    """翻译阶段的失败不写 OCR 服务商。"""
     structured_errors.set_ocr_vendor("paddle")
     payload = _classify(
         RuntimeError("PlaceholderInventoryError: placeholder inventory mismatch"),
@@ -181,24 +125,6 @@ def test_without_a_registered_vendor_the_generic_provider_stays() -> None:
     payload = _classify(RuntimeError("boom"), default_stage="provider", provider="ocr")
     assert payload["provider"] == "ocr"
     assert "upstream" in payload and payload["upstream"] is None
-
-
-def test_mineru_api_error_reports_the_business_code(monkeypatch) -> None:
-    from retainpdf_pipeline.ocr.mineru_provider import mineru_api
-
-    url = "https://mineru.net/api/v4/extract/task"
-    monkeypatch.setattr(
-        mineru_api,
-        "request_mineru",
-        lambda *args, **kwargs: _response(200, {"code": -60018, "msg": "每日解析额度已用完", "data": None}, url),
-    )
-    with pytest.raises(RuntimeError, match="MinerU API error") as caught:
-        mineru_api.post_json(url, {}, {})
-    structured_errors.set_ocr_vendor("mineru")
-    payload = _classify(caught.value, default_stage="provider", provider="ocr")
-    assert payload["upstream"] == {"provider": "mineru", "http_status": 200, "code": "-60018"}
-    # -60018 当日额度：fix/ocr-provider-codes 起 Python 这条路也归额度用完（以前落「暂未识别出明确根因」）
-    assert payload["failure_code"] == "upstream_quota_exhausted"
 
 
 def test_executor_quota_failure_reports_upstream() -> None:

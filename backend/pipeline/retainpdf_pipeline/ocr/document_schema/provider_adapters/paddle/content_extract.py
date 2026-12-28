@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # 估行、拆行内公式这些各家通用的挪到了 `document_schema/estimated_lines.py`（2026-10-29）；这里接着导出原来的名字，
-# Paddle 适配器和 `provider_pipeline` 的兼容名字（`build_paddle_lines`、`tighten_paddle_text_bbox`）照旧从这里拿。
+# Paddle 适配器照旧从这里拿。
 # 只有 Paddle 专用的「按版面框给行内公式配坐标」留在这里。
 from retainpdf_pipeline.ocr.document_schema.estimated_lines import (  # noqa: F401
     build_lines,

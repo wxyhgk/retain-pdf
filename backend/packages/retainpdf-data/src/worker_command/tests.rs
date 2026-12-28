@@ -2,7 +2,7 @@ use self::stage_specs::REVIEWER_API_KEY_ENV_NAME;
 use self::stage_specs::TRANSLATION_API_KEY_ENV_NAME;
 use super::*;
 use crate::config::AppConfig;
-use crate::models::domain::{OcrProviderKind, WorkflowKind};
+use crate::models::domain::{OcrProviderKind, ResolvedJobSpec, WorkflowKind};
 use crate::models::request::{CreateJobInput, GlossaryEntryInput, PhoneInput};
 use crate::ocr_provider::provider_token_env_name;
 use crate::storage_paths::JobPaths;
@@ -117,6 +117,11 @@ fn stage_command_returns_error_when_spec_cannot_be_written() {
         err.to_string().contains("create specs dir"),
         "unexpected error: {err:#}"
     );
+}
+
+fn provider_command(config: &AppConfig, request: &ResolvedJobSpec, job_paths: &JobPaths) -> Vec<String> {
+    let source = Some(Path::new("/tmp/source/job.pdf"));
+    build_ocr_command(&config.worker_command_runtime(), source, request, job_paths).expect("build OCR command")
 }
 
 fn normalize_command(
@@ -474,25 +479,13 @@ fn entrypoint_uses_stage_module_commands() {
 }
 
 #[test]
-fn legacy_provider_case_command_writes_provider_stage_spec_and_hides_secrets() {
+fn ocr_command_writes_provider_stage_spec_and_hides_secrets() {
     let config = test_config();
     let mut request = build_request(WorkflowKind::Book);
     request.job_id = "job-command-test".to_string();
     let job_paths = build_paths(config.as_ref());
-    let cmd = build_legacy_provider_case_command(
-        &config.worker_command_runtime(),
-        Path::new("/tmp/source/job.pdf"),
-        &request,
-        &job_paths,
-    );
+    let cmd = provider_command(config.as_ref(), &request, &job_paths);
 
-    assert_eq!(cmd.first().map(String::as_str), Some("python"));
-    assert_eq!(cmd.get(1).map(String::as_str), Some("-m"));
-    assert_eq!(
-        cmd.get(2).map(String::as_str),
-        Some("retainpdf_pipeline.ocr")
-    );
-    assert_eq!(cmd.get(3).map(String::as_str), Some("provider-case"));
     assert!(contains(&cmd, "--spec"));
     let spec_path = arg_value(&cmd, "--spec").expect("provider spec path");
     let spec_json =
@@ -515,7 +508,7 @@ fn legacy_provider_case_command_writes_provider_stage_spec_and_hides_secrets() {
 }
 
 #[test]
-fn legacy_provider_case_command_writes_paddle_provider_stage_spec_and_hides_paddle_secret() {
+fn ocr_command_writes_paddle_provider_stage_spec_and_hides_paddle_secret() {
     let config = test_config();
     let mut request = build_request(WorkflowKind::Book);
     request.job_id = "job-command-test".to_string();
@@ -524,20 +517,8 @@ fn legacy_provider_case_command_writes_paddle_provider_stage_spec_and_hides_padd
     request.ocr.paddle_api_url = "https://paddle.example/api".to_string();
     request.ocr.paddle_model = "paddleocr-vl".to_string();
     let job_paths = build_paths(config.as_ref());
-    let cmd = build_legacy_provider_case_command(
-        &config.worker_command_runtime(),
-        Path::new("/tmp/source/job.pdf"),
-        &request,
-        &job_paths,
-    );
+    let cmd = provider_command(config.as_ref(), &request, &job_paths);
 
-    assert_eq!(cmd.first().map(String::as_str), Some("python"));
-    assert_eq!(cmd.get(1).map(String::as_str), Some("-m"));
-    assert_eq!(
-        cmd.get(2).map(String::as_str),
-        Some("retainpdf_pipeline.ocr")
-    );
-    assert_eq!(cmd.get(3).map(String::as_str), Some("provider-case"));
     let spec_path = arg_value(&cmd, "--spec").expect("provider spec path");
     let spec_json =
         std::fs::read_to_string(spec_path).expect("provider stage spec should be written");
@@ -563,7 +544,7 @@ fn legacy_provider_case_command_writes_paddle_provider_stage_spec_and_hides_padd
 }
 
 #[test]
-fn legacy_provider_case_command_writes_ocr_options_overrides() {
+fn ocr_command_writes_ocr_options_overrides() {
     let config = test_config();
     let mut request = build_request(WorkflowKind::Book);
     request.job_id = "job-command-test".to_string();
@@ -577,12 +558,7 @@ fn legacy_provider_case_command_writes_ocr_options_overrides() {
         serde_json::Value::String("custom-value".to_string()),
     );
     let job_paths = build_paths(config.as_ref());
-    let cmd = build_legacy_provider_case_command(
-        &config.worker_command_runtime(),
-        Path::new("/tmp/source/job.pdf"),
-        &request,
-        &job_paths,
-    );
+    let cmd = provider_command(config.as_ref(), &request, &job_paths);
     let spec_path = arg_value(&cmd, "--spec").expect("provider spec path");
     let spec_json =
         std::fs::read_to_string(spec_path).expect("provider stage spec should be written");
@@ -650,13 +626,7 @@ fn ocr_command_uses_provider_ocr_command() {
     )
     .expect("build OCR command");
 
-    assert_eq!(cmd.first().map(String::as_str), Some("python"));
-    assert_eq!(cmd.get(1).map(String::as_str), Some("-m"));
-    assert_eq!(
-        cmd.get(2).map(String::as_str),
-        Some("retainpdf_pipeline.ocr")
-    );
-    assert_eq!(cmd.get(3).map(String::as_str), Some("provider-ocr"));
+    assert_eq!(cmd[..3], ["retainpdf-worker", "provider-ocr", "--spec"]);
     assert!(contains(&cmd, "--spec"));
     let spec_path = arg_value(&cmd, "--spec").expect("provider spec path");
     let spec_json =
@@ -760,12 +730,7 @@ fn translate_and_provider_specs_pass_preparation_and_reviewer_as_env_reference()
         Path::new("/tmp/source.pdf"),
         None,
     ));
-    let provider = read_spec_from_command(&build_legacy_provider_case_command(
-        &config.worker_command_runtime(),
-        Path::new("/tmp/source/job.pdf"),
-        &request,
-        &job_paths,
-    ));
+    let provider = read_spec_from_command(&provider_command(config.as_ref(), &request, &job_paths));
     for section in [&translate["params"], &provider["translation"]] {
         assert_eq!(section["preparation"], "terms+style");
         assert_eq!(section["reviewer_model"], "reviewer-model");
@@ -805,12 +770,7 @@ fn stage_specs_keep_python_loader_contract_keys() {
     request.ocr.paddle_token = "paddle-secret".to_string();
     let job_paths = build_paths(config.as_ref());
 
-    let provider = read_spec_from_command(&build_legacy_provider_case_command(
-        &config.worker_command_runtime(),
-        Path::new("/tmp/source/job.pdf"),
-        &request,
-        &job_paths,
-    ));
+    let provider = read_spec_from_command(&provider_command(config.as_ref(), &request, &job_paths));
     assert_object_has_keys(
         &provider,
         &[

@@ -13,7 +13,7 @@
 //! | 服务异常、上传链接、解析、导出、拆分、读页数失败，服务商报的读取超时，没拿到文件，任务过期 | `ocr_provider_failed` | 是 |
 //! | 重试次数已达上限（MinerU -60017） | `ocr_provider_failed` | 否 |
 //!
-//! Python 那条路（`retainpdf_pipeline/ocr/provider_failures.py`）按业务码给同样的失败码，两边要一起改。
+//! 按片识别（`retainpdf-ocr` 的 `failures.rs`）按业务码给同样的失败码，两边要一起改。
 //! summary 带服务商名、业务码和服务商原话。只在 OCR 阶段用（调用方判断）：OCR 做完以后的失败，诊断里那条可能是早先恢复了的错。
 
 use crate::models::domain::{

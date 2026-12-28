@@ -1,0 +1,13 @@
+[package]
+name = "retainpdf-http"
+version = "0.1.0"
+edition = "2021"
+description = "阶段 worker 发 HTTP 请求用的客户端：retainpdf-ocr 的 http::Http 用 reqwest 实现"
+
+# 只在这里用第三方的 reqwest（连带 TLS）；要它的阶段照接口拿，自己不依赖第三方包。
+[dependencies]
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+retainpdf-net-guard = { path = "../retainpdf-net-guard" }
+retainpdf-ocr = { path = "../retainpdf-ocr" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

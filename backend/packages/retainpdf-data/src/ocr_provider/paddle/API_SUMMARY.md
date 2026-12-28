@@ -12,8 +12,8 @@
   [`AsyncParse.md`](AsyncParse.md)
 - Rust client：
   [`client.rs`](client.rs)
-- Python client：
-  [`services/pipeline/retainpdf_pipeline/ocr/ocr_provider/paddle_api.py`](../../../../../../pipeline/retainpdf_pipeline/ocr/ocr_provider/paddle_api.py)
+- 按片提交的 client：
+  [`retainpdf-ocr/src/paddle/api.rs`](../../../../retainpdf-ocr/src/paddle/api.rs)
 - provider 边界：
   [`PROVIDER_BOUNDARY.md`](PROVIDER_BOUNDARY.md)
 
@@ -33,8 +33,8 @@
 
 - Rust：
   [`client.rs`](client.rs)
-- Python：
-  [`paddle_api.py`](../../../../../../pipeline/retainpdf_pipeline/ocr/ocr_provider/paddle_api.py)
+- 按片提交：
+  [`paddle/api.rs`](../../../../retainpdf-ocr/src/paddle/api.rs)
 
 ## 2. 鉴权方式
 
@@ -48,11 +48,6 @@ Accept: application/json
 当前代码口径：
 
 - 环境变量：`RETAIN_PADDLE_API_TOKEN`
-- 本地 env 文件：`services/pipeline/.env/paddle.env`
-
-Python 读取口：
-
-- [`get_paddle_token(...)`](../../../../../../pipeline/retainpdf_pipeline/ocr/ocr_provider/paddle_api.py)
 
 ## 3. 三段式协议
 
@@ -131,8 +126,8 @@ Python 读取口：
 
 - Rust：
   [`client.rs`](client.rs)
-- Python：
-  [`paddle_api.py`](../../../../../../pipeline/retainpdf_pipeline/ocr/ocr_provider/paddle_api.py)
+- 按片提交：
+  [`paddle/api.rs`](../../../../retainpdf-ocr/src/paddle/api.rs)
 
 ## 4. 当前我们实际传的关键参数
 
@@ -164,7 +159,7 @@ Python 读取口：
 
 对应实现：
 
-- [`build_optional_payload(...)`](../../../../../../pipeline/retainpdf_pipeline/ocr/ocr_provider/paddle_api.py)
+- [`paddle/api.rs`](../../../../retainpdf-ocr/src/paddle/api.rs)
 
 ## 5. 错误口径
 

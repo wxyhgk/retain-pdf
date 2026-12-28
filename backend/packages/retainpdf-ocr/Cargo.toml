@@ -1,0 +1,15 @@
+[package]
+name = "retainpdf-ocr"
+version = "0.1.0"
+edition = "2021"
+description = "OCR 阶段：把原文交给 OCR 服务商（或本机命令），存好原始结果，边做边公布整理好的文档"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。发请求由调用方实现 `http::Http`。
+[dependencies]
+retainpdf-image = { path = "../retainpdf-image" }
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-normalize = { path = "../retainpdf-normalize" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }

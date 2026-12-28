@@ -18,7 +18,7 @@
     "任务级失败在查询结果 data.state=failed、data.err_msg。",
     "-60018 是每日解析任务数到上限（不是页数）；每天 1000 页最高优先级额度超了只降优先级、不报错。"
   ],
-  "handling_summary_zh": "Rust 客户端（errors.rs）把官方表里 27 个标准 API 码全部映射到 OcrErrorCategory，每条带中文处理建议（在 OCR 诊断里）；轮询对 ServiceUnavailable、QueueFull、RemoteReadTimeout、WebReadFailed、-60001/-60010/-60016/-60020/-60021 和 408/429/5xx 重试（response_error.rs 的 retryable_query），Python 的 get_json 规则相同。任务层按分类给失败码（job_failure_ocr_provider.rs、Python ocr/provider_failures.py，2026-11-23）：鉴权、-60013 → auth_failed；-60018/-60019 → upstream_quota_exhausted；文件类 → ocr_file_rejected；参数类 → upstream_bad_request；服务商处理失败 → ocr_provider_failed。前端 2026-05 起默认不再提供 MinerU（#23、#46、#48），后端仍支持。",
+  "handling_summary_zh": "Rust 客户端（errors.rs）把官方表里 27 个标准 API 码全部映射到 OcrErrorCategory，每条带中文处理建议（在 OCR 诊断里）；轮询对 ServiceUnavailable、QueueFull、RemoteReadTimeout、WebReadFailed、-60001/-60010/-60016/-60020/-60021 和 408/429/5xx 重试（response_error.rs 的 retryable_query）。任务层按分类给失败码（job_failure_ocr_provider.rs，2026-11-23）：鉴权、-60013 → auth_failed；-60018/-60019 → upstream_quota_exhausted；文件类 → ocr_file_rejected；参数类 → upstream_bad_request；服务商处理失败 → ocr_provider_failed。前端 2026-05 起默认不再提供 MinerU（#23、#46、#48），后端仍支持。",
   "notes_zh": [
     "官方表 27 个标准 API 码（A0202、A0211、-500、-10001、-10002、-60001~-60022）仓库 errors.rs 全部有映射，含义一致，没有漏码也没有多出的码",
     "可重试性差异：官方对 -60001（上传链接生成失败）、-60010（解析失败）、-60020（拆分失败）、-60021（读页数失败）都建议稍后重试，但 response_error.rs 的 retryable_query 只把 ServiceUnavailable/QueueFull/RemoteReadTimeout/WebReadFailed 当可重试，这四个码会直接失败（-60010 还在测试里被钉成不可重试）；-60016 官方也说可重试，仓库同样不重试",
@@ -121,14 +121,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "upstream_bad_request",
-        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。Rust、Python 两条路一致。",
+        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -155,8 +153,7 @@
         "code_paths": [
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs",
-          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py"
+          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs"
         ],
         "issues": []
       }
@@ -177,14 +174,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "upstream_bad_request",
-        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。Rust、Python 两条路一致。",
+        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -205,14 +200,12 @@
         "status": "ok",
         "action": "retry",
         "failure_code": "ocr_provider_failed",
-        "summary_zh": "查询时退避重试（Rust retryable_query、Python get_json），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
+        "summary_zh": "查询时退避重试（retryable_query），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs"
         ],
         "issues": []
@@ -234,14 +227,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "ocr_file_rejected",
-        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。Rust、Python 两条路一致。",
+        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -262,14 +253,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "ocr_file_rejected",
-        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。Rust、Python 两条路一致。",
+        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -290,14 +279,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "ocr_file_rejected",
-        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。Rust、Python 两条路一致。",
+        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -318,14 +305,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "ocr_file_rejected",
-        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。Rust、Python 两条路一致。",
+        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -346,14 +331,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "ocr_file_rejected",
-        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。Rust、Python 两条路一致。",
+        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -380,8 +363,7 @@
         "code_paths": [
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs",
-          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py"
+          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs"
         ],
         "issues": []
       }
@@ -408,8 +390,7 @@
         "code_paths": [
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs",
-          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py"
+          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs"
         ],
         "issues": []
       }
@@ -436,8 +417,7 @@
         "code_paths": [
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs",
-          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py"
+          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs"
         ],
         "issues": []
       }
@@ -458,14 +438,12 @@
         "status": "ok",
         "action": "retry",
         "failure_code": "ocr_provider_failed",
-        "summary_zh": "查询时退避重试（Rust retryable_query、Python get_json），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
+        "summary_zh": "查询时退避重试（retryable_query），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs"
         ],
         "issues": []
@@ -492,9 +470,7 @@
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -515,14 +491,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "upstream_bad_request",
-        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。Rust、Python 两条路一致。",
+        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -548,9 +522,7 @@
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -571,14 +543,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "upstream_bad_request",
-        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。Rust、Python 两条路一致。",
+        "summary_zh": "归 upstream_bad_request，summary 带业务码和服务商原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -599,14 +569,12 @@
         "status": "ok",
         "action": "fail_fast",
         "failure_code": "ocr_file_rejected",
-        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。Rust、Python 两条路一致。",
+        "summary_zh": "归 ocr_file_rejected（input 类，不可重试）：summary「MinerU 拒收了这份文件：<原因>（码）：原话」，建议换文件、压缩或拆分。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -627,14 +595,12 @@
         "status": "ok",
         "action": "retry",
         "failure_code": "ocr_provider_failed",
-        "summary_zh": "查询时退避重试（Rust retryable_query、Python get_json），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
+        "summary_zh": "查询时退避重试（retryable_query），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs"
         ],
         "issues": []
@@ -661,9 +627,7 @@
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
-          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py"
+          "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs"
         ],
         "issues": []
       }
@@ -738,14 +702,12 @@
         "status": "ok",
         "action": "retry",
         "failure_code": "ocr_provider_failed",
-        "summary_zh": "查询时退避重试（Rust retryable_query、Python get_json），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
+        "summary_zh": "查询时退避重试（retryable_query），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs"
         ],
         "issues": []
@@ -767,14 +729,12 @@
         "status": "ok",
         "action": "retry",
         "failure_code": "ocr_provider_failed",
-        "summary_zh": "查询时退避重试（Rust retryable_query、Python get_json），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
+        "summary_zh": "查询时退避重试（retryable_query），用完落 ocr_provider_failed（可重试），summary 带码和原话。",
         "gap_zh": null,
         "priority": null,
         "code_paths": [
           "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/mineru_provider/mineru_api.py",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs"
         ],
         "issues": []
@@ -802,8 +762,7 @@
         "code_paths": [
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/errors.rs",
           "backend/packages/retainpdf-data/src/ocr_provider/mineru/response_error.rs",
-          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs",
-          "backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py"
+          "backend/packages/retainpdf-core/src/job_failure_ocr_provider.rs"
         ],
         "issues": []
       }

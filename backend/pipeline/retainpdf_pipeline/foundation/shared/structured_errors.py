@@ -36,7 +36,7 @@ _WINDOWS_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
 LOCAL_ENVIRONMENT_FAILURE_CODES = frozenset(
     {"out_of_memory", "runtime_environment_broken", "path_too_long", "local_permission_denied"}
 )
-# OCR 服务商按业务码在异常上写明的归类（``retain_failure_code``，见 ``ocr/provider_failures.py``，fix/ocr-provider-codes）
+# OCR 服务商按业务码在异常上写明的归类（``retain_failure_code``，OCR 已改由 Rust 的 retainpdf-ocr 跑，这里和 retainpdf-stage-base 的 failure 保持一致）
 # 里，这几个已有的码由下面的「声明的 OCR 归类」分支直接采用；新码 ocr_file_rejected / ocr_provider_failed 各有一支。
 DECLARED_OCR_FAILURE_CODES = frozenset({"upstream_bad_request", "upstream_rate_limited", "upstream_timeout"})
 _MISSING_PATH_RE = re.compile(r"no such file or directory:\s*(['\"])(.+?)\1", re.IGNORECASE | re.DOTALL)
@@ -568,7 +568,7 @@ def _is_ocr_failure_stage(stage: str) -> bool:
 
 
 def _effective_provider(provider: str, *, stage: str) -> str:
-    """OCR worker 的泛称 ``ocr`` 换成登记的服务商编号；翻译、排版阶段的失败（provider-case 一个进程跑全流程时）照旧。"""
+    """OCR worker 的泛称 ``ocr`` 换成登记的服务商编号；翻译、排版阶段的失败照旧。"""
     provider = provider.strip()
     if provider == GENERIC_OCR_PROVIDER and _OCR_VENDOR and _is_ocr_failure_stage(stage):
         return _OCR_VENDOR
@@ -655,7 +655,7 @@ def classify_exception(exc: BaseException, *, default_stage: str, provider: str 
         error_type = "path_too_long"
         summary = "文件路径过长，超出系统限制"
         retryable = False
-    # —— 声明的 OCR 归类（fix/ocr-provider-codes）：OCR 服务商按业务码写明的（ocr/provider_failures.py），
+    # —— 声明的 OCR 归类（fix/ocr-provider-codes）：OCR 服务商按业务码写明的，
     # 比按状态码、文字猜的准（HTTP 200 的业务码没有状态码可猜，400 里也分换文件和参数不对）。
     elif declared == "ocr_file_rejected":
         error_type = "ocr_file_rejected"

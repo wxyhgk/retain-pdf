@@ -1,35 +1,15 @@
 use crate::config::WorkerCommandRuntimeConfig;
 use std::path::Path;
 
-// Stage workers are independent OS processes: `python -m retainpdf_pipeline.<stage>`.
+// Stage workers are independent OS processes: `python -m retainpdf_pipeline.<stage>`, or this program itself.
 
 use super::command_builder::CommandBuilder;
-
-#[cfg(test)]
-pub(super) fn provider_case_command(
-    config: &WorkerCommandRuntimeConfig<'_>,
-    spec_path: &Path,
-) -> Vec<String> {
-    let mut cmd = CommandBuilder::new(
-        config.python_bin,
-        "retainpdf_pipeline.ocr",
-        Some("provider-case"),
-    );
-    cmd.path_arg("--spec", spec_path);
-    cmd.finish()
-}
 
 pub(super) fn provider_ocr_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    let mut cmd = CommandBuilder::new(
-        config.python_bin,
-        "retainpdf_pipeline.ocr",
-        Some("provider-ocr"),
-    );
-    cmd.path_arg("--spec", spec_path);
-    cmd.finish()
+    worker_command(config, "provider-ocr", spec_path)
 }
 
 pub(super) fn translate_only_command(
@@ -73,11 +53,15 @@ pub(super) fn render_prepare_command(
     cmd.finish()
 }
 
-/// 归一化已经是 Rust 的：`<后端程序> normalize-ocr --spec ...`（`retainpdf-worker`）。
+/// 已经是 Rust 的阶段：`<后端程序> <阶段> --spec ...`（`retainpdf-worker`）。
+fn worker_command(config: &WorkerCommandRuntimeConfig<'_>, stage: &str, spec_path: &Path) -> Vec<String> {
+    let spec_path = spec_path.to_string_lossy().into_owned();
+    vec![config.worker_command.to_string(), stage.into(), "--spec".into(), spec_path]
+}
+
 pub(super) fn normalize_ocr_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    let spec_path = spec_path.to_string_lossy().into_owned();
-    vec![config.worker_command.to_string(), "normalize-ocr".into(), "--spec".into(), spec_path]
+    worker_command(config, "normalize-ocr", spec_path)
 }

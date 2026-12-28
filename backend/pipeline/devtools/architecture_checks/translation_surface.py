@@ -6,12 +6,11 @@ from pathlib import Path
 from devtools.architecture_checks.common import imported_modules
 from devtools.architecture_checks.common import module_allowed
 from devtools.architecture_checks.common import translation_relative
+from devtools.architecture_checks.common import PACKAGE_ROOT
 from devtools.architecture_checks.common import parse_python_file
 from devtools.architecture_checks.common import read_text
 from devtools.architecture_checks.common import rel
 from devtools.architecture_checks.common import scan_py_files
-from devtools.architecture_checks.providers import MINERU_ROOT
-from devtools.architecture_checks.providers import OCR_PROVIDER_ROOT
 from devtools.architecture_checks.translation_rules import DEVTOOLS_ROOT
 from devtools.architecture_checks.translation_rules import DEVTOOLS_TRANSLATION_INTERNAL_DIR_ALLOWLIST
 from devtools.architecture_checks.translation_rules import DEVTOOLS_TRANSLATION_INTERNAL_IMPORT_ALLOWLIST
@@ -93,8 +92,7 @@ def check_translation_pipeline_facade_boundary(errors: list[str]) -> None:
 def check_translation_public_surface_usage(errors: list[str]) -> None:
     guarded_roots = (
         PIPELINE_ROOT,
-        OCR_PROVIDER_ROOT,
-        MINERU_ROOT,
+        PACKAGE_ROOT / "ocr" / "mineru_provider",
         DOCUMENT_SCHEMA_ROOT,
         RENDERING_ROOT,
     )
