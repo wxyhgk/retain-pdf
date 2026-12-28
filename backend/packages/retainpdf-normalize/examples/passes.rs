@@ -3,6 +3,7 @@
 use retainpdf_json::{array, object, parse, to_string, Style, Value};
 use retainpdf_normalize::passes::*;
 use retainpdf_normalize::py::{self, Result};
+use retainpdf_normalize::tables;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -170,6 +171,11 @@ fn number(value: Option<formula_numbers::Number>) -> Value {
     value.map(|number| array![number.text, number.label]).into()
 }
 
+fn grid_value(grid: &tables::HtmlGrid) -> Value {
+    let cell = |cell: &tables::GridCell| array![cell.row, cell.col, cell.rowspan, cell.colspan, cell.ocr_text.as_str()];
+    array![grid.cells.iter().map(cell).collect::<Value>(), grid.n_rows, grid.n_cols]
+}
+
 fn run(name: &str, args: &mut [Value], pdf: &Recorded<'_>, model: Option<&Model>) -> Result<Value> {
     let logs = RefCell::new(Vec::new());
     let log = |line: &str| logs.borrow_mut().push(Value::from(line));
@@ -196,6 +202,35 @@ fn run(name: &str, args: &mut [Value], pdf: &Recorded<'_>, model: Option<&Model>
         "build_toc_entries" => {
             let texts: Vec<String> = b.as_array().unwrap().iter().map(text).collect();
             toc::build_toc_entries(a, &texts)?.into()
+        }
+        "unescape" => tables::unescape(&text(a))?.into(),
+        "content_kind" => tables::content_kind(&text(a))?.into(),
+        "fix_symbol_char" => {
+            text(b).chars().map(|char| tables::fix_symbol_char(&text(a), char)).collect::<String>().into()
+        }
+        "html_grid" => {
+            let mut grid = tables::parse_html_grid(&text(a))?;
+            let whole = grid_value(&grid);
+            let removed = tables::drop_caption_rows(&mut grid)?;
+            array![whole, removed, grid_value(&grid)]
+        }
+        "table_lines" => {
+            let word = |word: &tables::Word| array![Value::from_iter(word.bbox), word.text.as_str(), word.size];
+            let lines = tables::table_text_lines(pdf, 0, a)?;
+            lines.iter().map(|line| line.words.iter().map(word).collect::<Value>()).collect()
+        }
+        "table_model" => tables::build_table_model(a, pdf, 0)?,
+        // 初稿、按初稿重建、按 `b` 里改过的几份初稿重建。
+        "table_structure" => {
+            let Some(structure) = tables::table_structure(a, pdf, 0)? else { return Ok(Value::Null) };
+            let outcome = |draft: &Value| match structure.rebuild(draft) {
+                Ok(model) => model,
+                Err(error) => array![error.kind],
+            };
+            let draft = structure.draft();
+            let own = outcome(&draft);
+            let edited: Value = list(b).iter().map(outcome).collect();
+            array![structure.line_texts(), draft, own, edited]
         }
         "clamp_page_overflow" => array![page_bounds::clamp_page_overflow(a)?, a.take()],
         "collapse_repeated_text" => {

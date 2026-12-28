@@ -2,8 +2,9 @@
 //!
 //! 坐标都是 PDF 的点，原点在页面左上角、y 往下，已经按页面的旋转转好；页码从 0 数。
 use super::support::Bbox;
-use crate::py::Result;
+use crate::py::{self, Error, Result};
 use retainpdf_image::Image;
+use retainpdf_json::Value;
 
 pub trait Pdf {
     fn page_count(&self) -> usize;
@@ -86,4 +87,39 @@ pub struct TraceSpan {
     pub opacity: f64,
     pub bbox: Bbox,
     pub chars: Vec<char>,
+}
+
+/// `fitz.Rect(*args)`：四个数、两个点，或者整个放在一个列表里；个数不对也照它的办法报错。
+pub fn rect(args: &[Value]) -> Result<Bbox> {
+    let bad = || Error { kind: "AssertionError", message: String::new() };
+    let point = |value: &Value| match value.as_array() {
+        Some([x, y]) => [x.clone(), y.clone()],
+        _ => [Value::Null, Value::Null],
+    };
+    let flat: Vec<Value> = match args {
+        [] => vec![Value::Int(0); 4],
+        [only] => match only.as_array().ok_or_else(bad)? {
+            [a, b] => [py::items(a)?, py::items(b)?].into_iter().flat_map(|part| part.into_owned()).collect(),
+            three @ [_, _, _] => {
+                three.iter().flat_map(|item| item.as_array().map_or_else(|| vec![item.clone()], <[_]>::to_vec)).collect()
+            }
+            items => items.to_vec(),
+        },
+        [a, b] => [point(a), point(b)].concat(),
+        [a, b, c] => match (point(a), point(c)) {
+            ([Value::Null, Value::Null], [Value::Null, Value::Null]) => {
+                return Err(Error { kind: "Exception", message: "Unrecognised args".into() });
+            }
+            ([Value::Null, Value::Null], end) => [[a.clone(), b.clone()], end].concat(),
+            (start, _) => [start, [b.clone(), c.clone()]].concat(),
+        },
+        [_, _, _, _] => args.to_vec(),
+        _ => return Err(Error { kind: "Exception", message: "Unrecognised args".into() }),
+    };
+    let numbers: [Value; 4] = flat.try_into().map_err(|_| bad())?;
+    let mut out = [0.0; 4];
+    for (slot, number) in out.iter_mut().zip(&numbers) {
+        *slot = py::float(number)?;
+    }
+    Ok(out)
 }

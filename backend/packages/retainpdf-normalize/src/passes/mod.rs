@@ -12,7 +12,7 @@ pub mod pdf;
 pub mod pdf_text_recovery;
 pub mod repeated_text;
 mod sequence;
-mod support;
+pub(crate) mod support;
 pub mod symbol_pages;
 pub mod toc;
 pub mod toc_pages;
