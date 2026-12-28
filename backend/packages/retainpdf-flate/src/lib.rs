@@ -328,6 +328,24 @@ impl Matcher<'_> {
     }
 }
 
+/// PNG、gzip 的校验码；`parts` 接起来算。
+pub fn crc32(parts: &[&[u8]]) -> u32 {
+    let table: [u32; 256] =
+        std::array::from_fn(|i| (0..8).fold(i as u32, |c, _| if c & 1 == 1 { 0xEDB8_8320 ^ c >> 1 } else { c >> 1 }));
+    !parts.iter().copied().flatten().fold(!0u32, |c, b| table[(c as u8 ^ b) as usize] ^ c >> 8)
+}
+
+/// 压成 gzip 文件；不记时间，同样的数据压出同样的字节。
+pub fn gzip(data: &[u8]) -> Vec<u8> {
+    let zlib = deflate(data);
+    let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
+    // 去掉 zlib 的两字节头和四字节校验
+    out.extend_from_slice(&zlib[2..zlib.len() - 4]);
+    out.extend(crc32(&[data]).to_le_bytes());
+    out.extend((data.len() as u32).to_le_bytes());
+    out
+}
+
 /// 压成 zlib 数据。
 pub fn deflate(data: &[u8]) -> Vec<u8> {
     let mut output = BitWriter { out: vec![0x78, 0xda], ..Default::default() };
@@ -573,6 +591,19 @@ mod tests {
             let lengths = huffman_lengths(&counts, limit);
             assert!(lengths.iter().all(|l| (1..=limit).contains(l)));
             assert!(Decoder::new(&lengths).is_some());
+        }
+    }
+
+    #[test]
+    fn gzip_files_have_the_standard_shell() {
+        assert_eq!(crc32(&[b"1234", b"56789"]), 0xcbf4_3926);
+        for data in samples() {
+            let file = gzip(&data);
+            let mut zlib = vec![0x78, 0xda];
+            zlib.extend_from_slice(&file[10..file.len() - 8]);
+            assert_eq!(inflate(&zlib).0, data);
+            assert_eq!(file[..4], [0x1f, 0x8b, 8, 0]);
+            assert_eq!(file[file.len() - 4..], (data.len() as u32).to_le_bytes());
         }
     }
 }

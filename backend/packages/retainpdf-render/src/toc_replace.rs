@@ -8,7 +8,6 @@
 //! 规则：译文写在原标题首字的位置、原基线上，常规体、黑色；每行只到右边留下来的字前 0.3 个字。多行标题按原来每行的
 //! 宽度比例切成同样几行，译文太短就整条放在页码那一行。放不下缩字号，最多缩到 0.8 倍，还放不下保留原文。
 
-mod pixels;
 mod text;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -22,9 +21,10 @@ use retainpdf_py::{is_digits, round, str_or_empty, truthy};
 use crate::item_text::translation;
 use crate::page::is_kept;
 use crate::parallel;
+use crate::pixels::Pixels;
 use crate::rect::Rect;
-use pixels::Pixels;
-use text::{description_translation, fits, has_cjk, has_markup, meaningful, place, split_by_lines, squash, title_translation, visible_count, width};
+pub(crate) use text::has_cjk;
+use text::{description_translation, fits, has_markup, meaningful, place, split_by_lines, squash, title_translation, visible_count, width};
 
 const ENTRY: &str = "toc_entry";
 const PAGE_LABEL: &str = "toc_page_label";
@@ -143,7 +143,7 @@ pub struct Line {
     pub baseline: f64,
     pub size: f64,
     pub width: f64,
-    /// 每个字画在哪个 x 上。
+    /// 每个字画在哪个 x 上，空格不算。
     pub chars: Vec<(f64, char)>,
 }
 
@@ -290,12 +290,6 @@ impl<'v> Notes<'v> {
     }
 }
 
-fn rect(value: &Value) -> Option<Rect> {
-    let sides: Vec<f64> = value.as_array()?.iter().map(Value::as_f64).collect::<Option<_>>()?;
-    let [x0, y0, x1, y1] = sides[..] else { return None };
-    Some(Rect { x0, y0, x1, y1 })
-}
-
 /// 原标题（符号表是说明）的一行：框、基线、字号。
 struct SourceLine {
     bbox: Rect,
@@ -317,13 +311,13 @@ struct Fields {
 }
 
 fn fields(is_symbol: bool, notes: &Notes<'_>) -> Fields {
-    let boxes = |keys: &[&str]| keys.iter().filter_map(|key| rect(notes.get(key))).collect::<Vec<_>>();
+    let boxes = |keys: &[&str]| keys.iter().filter_map(|key| Rect::of(notes.get(key))).collect::<Vec<_>>();
     let positive = |value: &Value| value.as_f64().filter(|value| *value > 0.0);
-    let line = |line: &Value| Some(SourceLine { bbox: rect(&line["bbox"])?, baseline: positive(&line["baseline"]).unwrap_or(0.0), size: positive(&line["size"]).unwrap_or(0.0) });
+    let line = |line: &Value| Some(SourceLine { bbox: Rect::of(&line["bbox"])?, baseline: positive(&line["baseline"]).unwrap_or(0.0), size: positive(&line["size"]).unwrap_or(0.0) });
     let lines = |key: &str| notes.list(key).iter().filter_map(line).collect();
     if is_symbol {
         let mut protected = boxes(&["symbol_entry_symbol_bbox", "symbol_entry_separator_bbox"]);
-        protected.extend(["symbol_entry_unit_bboxes", "symbol_entry_formula_bboxes"].iter().flat_map(|key| notes.list(key)).filter_map(rect));
+        protected.extend(["symbol_entry_unit_bboxes", "symbol_entry_formula_bboxes"].iter().flat_map(|key| notes.list(key)).filter_map(Rect::of));
         return Fields {
             lines: lines("symbol_entry_description_lines"),
             source_title: str_or_empty(notes.get("symbol_entry_description")).into_owned(),
@@ -336,12 +330,12 @@ fn fields(is_symbol: bool, notes: &Notes<'_>) -> Fields {
     }
     let mut protected = boxes(&["toc_entry_number_bbox", "toc_entry_label_bbox", "toc_entry_page_bbox"]);
     // 作者行留在原图上
-    protected.extend(notes.list("toc_entry_author_lines").iter().filter_map(|line| rect(if line.as_object().is_some() { &line["bbox"] } else { line })));
+    protected.extend(notes.list("toc_entry_author_lines").iter().filter_map(|line| Rect::of(if line.as_object().is_some() { &line["bbox"] } else { line })));
     Fields {
         lines: lines("toc_entry_title_lines"),
         source_title: str_or_empty(notes.get("toc_entry_title")).into_owned(),
         protected,
-        page_box: rect(notes.get("toc_entry_page_bbox")),
+        page_box: Rect::of(notes.get("toc_entry_page_bbox")),
         is_kept: truthy(notes.get("toc_entry_keep_original")),
         layer: str_or_empty(notes.get("toc_entry_text_layer")).into_owned(),
         right: None,
@@ -437,14 +431,14 @@ impl Planner<'_> {
             // 章号、页码的框也算留下来的字：没有文字层的扫描件只有这些框
             let boxes = entry.protected.iter().filter(|bbox| bbox.y0 < baseline && bbox.y1 > baseline - 0.7 * size).map(|bbox| bbox.x0);
             let next = beside.chain(boxes).filter(|x| *x >= end - 0.01).min_by(f64::total_cmp);
-            let edge = fields.right.or_else(|| rect(&item["bbox"]).map(|bbox| bbox.x1)).unwrap_or(self.document.page_size(self.page).0);
+            let edge = fields.right.or_else(|| Rect::of(&item["bbox"]).map(|bbox| bbox.x1)).unwrap_or(self.document.page_size(self.page).0);
             slots.push(Slot { x: head.bbox.x0, baseline, limit: next.map_or(edge.max(end), |next| next - RIGHT_GAP * size), end, next });
         }
         entry.size = size;
         if let Some((lines, used, scale, split)) = self.lines(&title, size, &slots, fields.page_box) {
             for (text, slot) in lines.into_iter().zip(used) {
                 let (chars, width) = place(&text, self.font, size * scale);
-                let chars = chars.into_iter().map(|(x, c)| (round(slot.x + x, 3), c)).collect();
+                let chars: Vec<(f64, char)> = chars.into_iter().map(|(x, c)| (round(slot.x + x, 3), c)).collect();
                 entry.lines.push(Line { text, x: slot.x, baseline: slot.baseline, size: size * scale, width, chars });
             }
             if let (Some(line), Some(slot)) = (entry.lines.last(), used.last()) {
@@ -485,7 +479,7 @@ impl Planner<'_> {
             entry.erased.extend(row.iter().map(|glyph| glyph.center()).map(|(x, y)| [x - 0.1, y - 0.1, x + 0.1, y + 0.1]));
             if let Some(pixels) = pixels {
                 let cover = self.cover(row, titles, &entry.protected, pixels);
-                entry.covers.push((cover, pixels.fill_around(&cover)));
+                entry.covers.push((cover, pixels.fill(&cover.pad(3.0, 3.0))));
             }
         }
     }
@@ -528,7 +522,7 @@ fn box_glyphs(entries: &[(&Value, Notes<'_>)], glyphs: &[Glyph]) -> Vec<Glyph> {
     let rebuilt = entries.iter().filter(|(_, notes)| notes.text("toc_entry_text_layer") == "none");
     let lines = rebuilt.flat_map(|(_, notes)| notes.list("toc_entry_title_lines"));
     let made = lines.filter_map(|line| {
-        let bbox = rect(&line["bbox"])?;
+        let bbox = Rect::of(&line["bbox"])?;
         let positive = |key: &str| line[key].as_f64().filter(|value| *value > 0.0);
         let (size, base) = (positive("size").unwrap_or(bbox.y1 - bbox.y0), positive("baseline").unwrap_or(bbox.y1));
         within(glyphs, &bbox).is_empty().then_some(Glyph { c: '\u{25a0}', bbox, base, size, invisible: true })

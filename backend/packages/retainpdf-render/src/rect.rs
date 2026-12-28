@@ -1,5 +1,7 @@
 //! 矩形：左、上、右、下。坐标系由用的人说了算，这里只管算。
 
+use retainpdf_json::Value;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
     pub x0: f64,
@@ -11,6 +13,13 @@ pub struct Rect {
 impl Rect {
     pub const fn new(x0: f64, y0: f64, x1: f64, y1: f64) -> Self {
         Self { x0, y0, x1, y1 }
+    }
+
+    /// JSON 里的 `[x0, y0, x1, y1]`。
+    pub fn of(value: &Value) -> Option<Self> {
+        let sides: Vec<f64> = value.as_array()?.iter().map(Value::as_f64).collect::<Option<_>>()?;
+        let [x0, y0, x1, y1] = sides[..] else { return None };
+        Some(Self { x0, y0, x1, y1 })
     }
 
     pub fn width(&self) -> f64 {

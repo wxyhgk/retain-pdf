@@ -138,11 +138,16 @@ impl Engine {
         if widths.is_file() && self.fonts.iter().any(|dir| dir.join(&font).is_file()) { weight } else { REGULAR }
     }
 
+    /// 按文件名在字体目录里找。
+    pub fn font_file(&self, name: &str) -> Option<PathBuf> {
+        self.all_fonts().iter().find_map(|dir| find_file(dir, name))
+    }
+
     /// 正文用的那个字体文件。
     pub fn body_font(&self) -> Option<PathBuf> {
         let light = (self.weight() != REGULAR).then(|| format!("RetainPDFSerifSC-W{}.otf", self.weight()));
         let find = |name: &str| self.fonts.iter().find_map(|dir| find_file(dir, name));
-        light.and_then(|name| find(&name)).or_else(|| find("SourceHanSerifSC-Regular.otf"))
+        light.and_then(|name| find(&name)).or_else(|| find(REGULAR_FONT))
     }
 
     /// 排正文。
@@ -205,6 +210,9 @@ fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
     inside.sort();
     inside.iter().find_map(|dir| find_file(dir, name))
 }
+
+/// 思源宋体常规体。
+pub const REGULAR_FONT: &str = "SourceHanSerifSC-Regular.otf";
 
 const FIT: &str = "rpr-fit.js";
 

@@ -9,6 +9,9 @@ use crate::rect::Rect;
 const SCALE: f64 = 2.0;
 /// 和底色任一通道差过这么多算墨迹。
 const INK: u8 = 80;
+/// 任一通道差过这么多算变了；变了的不到这个比例算没变。
+const CHANGED: u8 = 40;
+const CHANGED_SHARE: f64 = 0.01;
 
 pub type Rgb = [u8; 3];
 
@@ -67,10 +70,18 @@ impl Pixels {
         ink as f64 / all.max(1) as f64
     }
 
-    /// 这一行周围最多的颜色，0–1。
-    pub fn fill_around(&self, rect: &Rect) -> [f64; 3] {
-        let found = self.inside(&rect.pad(3.0, 3.0)).and_then(commonest);
+    /// 这一块里最多的颜色，0–1：底色就是字和线以外最多的那种。
+    pub fn fill(&self, rect: &Rect) -> [f64; 3] {
+        let found = self.inside(rect).and_then(commonest);
         found.map_or([1.0; 3], |(_, mean)| mean.map(|part| round(f64::from(part) / 255.0, 3)))
+    }
+
+    /// 两张图在这一块看着不一样。
+    pub fn differs(&self, other: &Self, rect: &Rect) -> bool {
+        let (Some(before), Some(after)) = (self.inside(rect), other.inside(rect)) else { return false };
+        let is_changed = |(a, b): (Rgb, Rgb)| a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > CHANGED);
+        let (changed, all) = before.zip(after).fold((0, 0), |(changed, all), pair| (changed + usize::from(is_changed(pair)), all + 1));
+        changed as f64 > (all as f64 * CHANGED_SHARE).max(2.0)
     }
 
     /// 从 `start` 起往四边长，直到连着的墨迹到头（左右可以跳过不超过 `gap` 的空），不超出 `limit`。

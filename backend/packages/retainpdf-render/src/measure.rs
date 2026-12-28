@@ -33,9 +33,7 @@ impl<'a> Item<'a> {
 }
 
 fn rect(value: &Value) -> Option<Rect> {
-    let side: Vec<f64> = value.as_array()?.iter().map(Value::as_f64).collect::<Option<_>>()?;
-    let [x0, y0, x1, y1] = side[..] else { return None };
-    (x0 < x1 && y0 < y1).then(|| Rect::new(x0, y0, x1, y1))
+    Rect::of(value).filter(|rect| !rect.is_empty())
 }
 
 fn letters(text: &str) -> usize {

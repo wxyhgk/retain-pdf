@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use retainpdf_json::{to_string, Style, Value};
 use retainpdf_pdf::Document;
-use retainpdf_render::{base, book::Book, engine::Engine, page::Page, tables, toc_replace};
+use retainpdf_render::{base, book::Book, engine::Engine, page::Page, reader_layout, tables, toc_replace};
 use retainpdf_stage_base::events::Events;
 
 fn main() {
@@ -43,14 +43,30 @@ fn main() {
     match book.render(&engine, "now") {
         Ok(mut made) => {
             lap("book");
-            made.diagnostics.insert("toc_replace", toc.apply(&mut made.document, &made.positions).unwrap().0);
+            let (summary, placements) = toc.apply(&mut made.document, &made.positions).unwrap();
+            made.diagnostics.insert("toc_replace", summary);
+            let mut placed = None;
             if let Some(text) = args.get(5).and_then(|dir| std::fs::read_to_string(format!("{dir}/tables.v1.json")).ok()) {
                 let known = retainpdf_json::parse(&text).unwrap();
                 let size = made.diagnostics.get("rpr_fit_body_font").and_then(|font| font["shared"].as_f64());
                 let out = tables::apply(&mut made.document, &tables::translated(&known), &made.positions, size, &engine, args[2].as_ref()).unwrap();
-                made.diagnostics.insert("table_overlay", out.summary);
+                made.diagnostics.insert("table_overlay", out.summary.clone());
+                placed = Some(out);
                 lap("tables");
             }
+            let input = reader_layout::Input {
+                layout: &made.run.layout,
+                engine_version: "v",
+                engine_commit: "c",
+                original: &source,
+                base: base.is_changed.then_some(&base.document),
+                restored: &made.restored,
+                tables: placed.as_ref(),
+                toc: &placements,
+            };
+            let kept = reader_layout::save(args[3].as_ref(), &input, &engine);
+            made.diagnostics.insert("reader_layout", kept.unwrap());
+            lap("reader");
             made.document.save(args[3].as_ref()).unwrap();
             lap("save");
             println!("{}", to_string(&Value::from(made.diagnostics), &Style::utf8(None)));

@@ -4,7 +4,7 @@
 //! 字号、对齐、线和行距，交给引擎按原表的框重排，最后擦掉原表、把新的叠上去。排不进原来的框的不动。
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use retainpdf_json::{object, to_string, Object, Style, Value};
 use retainpdf_pdf::{overlay, Document, Drawing, Erase, Ref};
@@ -44,6 +44,8 @@ pub struct Placement {
 pub struct Outcome {
     pub summary: Object,
     pub placements: Vec<Placement>,
+    /// 引擎写的版面，第几张表就是第几页。
+    pub layout: Option<PathBuf>,
 }
 
 struct Cell<'a> {
@@ -59,9 +61,7 @@ struct Cell<'a> {
 }
 
 fn rect(value: &Value) -> Option<Rect> {
-    let side: Vec<f64> = value.as_array()?.iter().map(Value::as_f64).collect::<Option<_>>()?;
-    let [x0, y0, x1, y1] = side[..] else { return None };
-    (x0 < x1 && y0 < y1).then(|| Rect::new(x0, y0, x1, y1))
+    Rect::of(value).filter(|rect| !rect.is_empty())
 }
 
 impl<'a> Cell<'a> {
@@ -355,6 +355,7 @@ pub fn apply(document: &mut Document, tables: &[&Value], positions: &BTreeMap<us
         details.push(stats);
     }
     let mut placements = Vec::new();
+    let mut layout = None;
     if !sheets.is_empty() {
         let input = work_dir.join("table-input.json");
         let text = to_string(&object! { "schema" => "rpr_table_input_v1", "pages" => Value::Array(sheets) }, &Style::utf8(None));
@@ -364,6 +365,7 @@ pub fn apply(document: &mut Document, tables: &[&Value], positions: &BTreeMap<us
         if entries.len() != targets.len() {
             return Err(broken(format!("rpr-table reported {} tables, expected {}", entries.len(), targets.len())));
         }
+        layout = Some(run.layout);
         let mut pages = Vec::new();
         for ((detail, position, placement), entry) in targets.into_iter().zip(entries) {
             let stats = &mut details[detail];
@@ -393,7 +395,7 @@ pub fn apply(document: &mut Document, tables: &[&Value], positions: &BTreeMap<us
     summary.insert("tables_written", placements.len() as i64);
     summary.insert("details", details.into_iter().map(Value::from).collect::<Value>());
     summary.insert("body_font_size", body_size.map(Value::from).unwrap_or_default());
-    Ok(Outcome { summary, placements })
+    Ok(Outcome { summary, placements, layout })
 }
 
 #[cfg(test)]

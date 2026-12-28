@@ -8,7 +8,11 @@
 //! - `formulas`：排完以后查有没有没排成的公式。
 //! - `links`：原文的链接挪到译文里对应的字上。
 //! - `obstacles`：原页上译文不该压到的线条、图片、墨迹，交给排版引擎。
-//! - `rect`：矩形的交、并、切开。
+//! - `rect`：矩形的交、并、切开；`pixels`：看页面画出来的样子（底色、墨迹）。
+//! - `page`：一页的译文块；`base`：译文叠在上面的底稿；`engine`：起排版引擎。
+//! - `book`：整本正文排好、查公式、放好链接；`fit_report`：排得挤不挤的报告。
+//! - `toc_replace`：目录页只换标题；`toc`：目录标题的末行留给页码；`tables`：翻译过的表格放回原表框里。
+//! - `reader_layout`：阅读页照着画字的版面。
 
 #![forbid(unsafe_code)]
 
@@ -28,7 +32,9 @@ pub mod obstacles;
 pub mod page;
 mod parallel;
 pub mod payload;
+mod pixels;
 mod place;
+pub mod reader_layout;
 pub mod rect;
 pub mod tables;
 pub mod toc;
