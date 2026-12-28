@@ -87,6 +87,10 @@ Docker 中 `ops/deployment/docker/delivery/docker/auth.local.json` 的 `api_keys
 - `RUST_API_PIPELINE_COMMAND`：辅助任务（如失败诊断 diagnose-failure、Word 这类派生产物）使用的 `retainpdf-pipeline` 命令路径。OCR（归一化除外）、翻译、渲染主阶段固定使用 `PYTHON_BIN -m retainpdf_pipeline.ocr|translate|render --spec ...`，不再回退到旧脚本。
 - `PYTHON_BIN`：Python 可执行文件。
 - `RUST_API_WORKER_COMMAND`：跑 `normalize-ocr` 的程序，默认就是后端自己（`rust_api`、`retain-jobsd`）；一般不用设。
+- `RETAINPDF_OCR_MODEL_DIR`：归一化在扫描件上认公式编号、拆目录用的小模型放在哪个目录，要有 `PP-OCRv6_det_small.onnx`、`PP-OCRv6_rec_small.onnx`
+  两个文件（rapidocr 3.10.0 的 wheel 里 `rapidocr/models/` 就是，约 31 MB），sha256 对不上不用。没设就跳过这一步，`derived.formula_numbers.ocr_crop.skipped`
+  记 `ocr_engine_unavailable`；设了但文件不对记 `ocr_model_unavailable`；归一化照常。Docker 镜像已经设好，桌面版没带模型、不设。
+- `RETAINPDF_FORMULA_NUMBER_OCR`：设成 `0`、`off`、`false`、`no` 就不在扫描件上认公式编号（有模型也不认，`skipped` 记 `disabled`）。
 - `RUST_API_UPLOAD_MAX_BYTES`：普通上传大小限制（字节，只写数字），不设或 `0` 用默认的 512 MiB。
 - `RUST_API_UPLOAD_MAX_PAGES`：普通上传页数限制，`0` 表示不限制。
 - `RUST_API_SHUTDOWN_GRACE_SECS`：收到停机信号（Ctrl-C、SIGTERM）以后最多等还没结束的请求多少秒（默认 `3`，`0` 不等），进度流这类长连接到点断开。桌面壳、`docker stop` 只给 10 秒，进程内模式最坏约 7.5 秒、远端模式（jobsd）约 7 秒（见 `config/server.rs`），改大要算这笔账。

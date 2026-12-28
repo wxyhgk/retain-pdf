@@ -1864,6 +1864,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-ocr-model"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-normalize",
+ "retainpdf-pdf",
+]
+
+[[package]]
 name = "retainpdf-pdf"
 version = "0.1.0"
 dependencies = [
@@ -2018,6 +2027,7 @@ name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
  "retainpdf-normalize",
+ "retainpdf-ocr-model",
  "retainpdf-stage-base",
 ]
 

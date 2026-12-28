@@ -37,6 +37,7 @@ mod strip;
 mod text;
 mod write;
 
+pub use crypt::sha256;
 pub use document::Document;
 pub use merge::{merge_pages, PageSource};
 pub use object::{Bytes, Dict, Object, Ref, Stream};
