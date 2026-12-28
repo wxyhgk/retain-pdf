@@ -23,9 +23,7 @@ ARCHIVE_PATHS = (
 REQUIRED_FILES = (
     "Cargo.toml", "Cargo.lock", ".dockerignore",
     "backend/pyproject.toml", "backend/uv.lock",
-    "backend/api/Cargo.toml", "backend/base/pyproject.toml",
-    "backend/math/pyproject.toml",
-    "backend/pipeline/pyproject.toml",
+    "backend/api/Cargo.toml",
     # 阅读页提问的互动块（2026-11-26）：说明文件（前端生成、后端只读）和检查器的 Node 包（依赖构建时 npm ci --ignore-scripts）
     "contracts/openui/ask-openui-prompt.v1.json",
     "contracts/openui/ask-openui-library.v1.json",

@@ -24,7 +24,6 @@ pub(crate) struct TestDirs {
     pub(crate) downloads_dir: PathBuf,
     pub(crate) jobs_db_path: PathBuf,
     pub(crate) rust_api_root: PathBuf,
-    pub(crate) scripts_dir: PathBuf,
 }
 
 /// 这个测试进程的目录。目录不随测试结束删除（见上），以前全堆在系统临时目录里，
@@ -56,7 +55,6 @@ impl TestDirs {
             downloads_dir: data_root.join("downloads"),
             jobs_db_path: data_root.join("db").join("jobs.db"),
             rust_api_root: root.join("rust_api"),
-            scripts_dir: root.join("scripts"),
             data_root,
             root,
         };
@@ -65,7 +63,6 @@ impl TestDirs {
             &dirs.uploads_dir,
             &dirs.downloads_dir,
             &dirs.rust_api_root,
-            &dirs.scripts_dir,
         ] {
             fs::create_dir_all(dir).expect("create test dir");
         }
@@ -80,7 +77,6 @@ impl TestDirs {
             project_root: self.root.clone(),
             rust_api_root: self.rust_api_root.clone(),
             data_root: self.data_root.clone(),
-            scripts_dir: self.scripts_dir.clone(),
             uploads_dir: self.uploads_dir.clone(),
             downloads_dir: self.downloads_dir.clone(),
             jobs_db_path: self.jobs_db_path.clone(),

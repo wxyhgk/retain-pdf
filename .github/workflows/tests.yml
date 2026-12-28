@@ -215,16 +215,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install
-        run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked --all-extras
-
-      - name: Check generated dependency manifests
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python .github/scripts/sync_backend_python_requirements.py --repo-root . --services-root "$RETAIN_PDF_SERVICES_ROOT" --check
-
-      - name: Base package tests
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/base/tests" -q
-
-      - name: Math package tests
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/math/tests" -q
+        run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked
 
       - name: Setup Node (openui-check, pi agent)
         uses: actions/setup-node@v6
@@ -282,8 +273,8 @@ jobs:
           version: "0.11.19"
           python-version: "3.11"
 
-      - name: Install locked backend test environment
-        run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked --all-extras
+      - name: Install locked tools environment
+        run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked
 
       - name: Test backend source resolver
         run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest .github/scripts/tests -q

@@ -134,7 +134,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    for command in ("git", "uv", "cargo"):
+    for command in ("git", "cargo"):
         if shutil.which(command) is None:
             raise RuntimeError(f"required command is unavailable: {command}")
 
@@ -151,37 +151,9 @@ def main() -> int:
         env = os.environ.copy()
         for inherited_python_path in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
             env.pop(inherited_python_path, None)
-        env["UV_PROJECT_ENVIRONMENT"] = str(temp_root / "venv")
         env["CARGO_TARGET_DIR"] = str(temp_root / "cargo-target")
 
         _run(["python3", "contracts/check_parity.py"], cwd=backend, env=env)
-        _run(["uv", "sync", "--locked", "--all-extras"], cwd=backend, env=env)
-        _run(
-            [
-                "uv",
-                "run",
-                "--locked",
-                "python",
-                "-c",
-                (
-                    "from pathlib import Path; "
-                    "import retainpdf_base, retainpdf_math, retainpdf_pipeline; "
-                    "root = Path.cwd().resolve(); "
-                    "assert Path(retainpdf_base.__file__).resolve().is_relative_to(root); "
-                    "assert Path(retainpdf_math.__file__).resolve().is_relative_to(root); "
-                    "from retainpdf_math.registry import latex_commands; "
-                    "assert latex_commands(); "
-                    "assert Path(retainpdf_pipeline.__file__).resolve().is_relative_to(root)"
-                ),
-            ],
-            cwd=backend,
-            env=env,
-        )
-        _run(
-            ["uv", "run", "--locked", "retainpdf-pipeline", "--help"],
-            cwd=backend,
-            env=env,
-        )
         _run(
             [
                 "cargo",

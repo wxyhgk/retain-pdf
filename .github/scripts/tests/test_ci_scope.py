@@ -13,7 +13,6 @@ from ci_scope import changed_paths, select_checks  # noqa: E402
     ("pull_request", ["frontend/web/src/App.tsx", "docs/ops/devlog/2026-11.csv"], ("frontend", False)),
     ("pull_request", ["frontend/web/src/App.tsx", "backend/api/src/lib.rs"], ("full", False)),
     ("pull_request", ["docs/api/00-接口目录.md"], ("full", False)),
-    ("pull_request", ["docs/core/python/dependencies.json"], ("full", False)),
     ("pull_request", ["frontend/web/package.json"], ("full", False)),
     ("pull_request", ["database/retainpdf-db/Cargo.toml"], ("full", True)),
     ("pull_request", ["contracts/example.schema.json"], ("full", True)),

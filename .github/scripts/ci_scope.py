@@ -8,7 +8,7 @@ import subprocess
 
 
 def is_documentation(path: str) -> bool:
-    if path.startswith(("docs/api/", "docs/adr/", "docs/core/python/")):
+    if path.startswith(("docs/api/", "docs/adr/")):
         return False
     return path.startswith("docs/") or path in {"README.md", "CONTRIBUTING.md", "CLAUDE.md"}
 

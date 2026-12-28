@@ -1,6 +1,6 @@
 """Resolve the application version a commit declares in its manifests.
 
-发版流程是先提交一个「align application versions」commit，把下面四个清单里的
+发版流程是先提交一个「align application versions」commit，把下面三个清单里的
 版本号统一改成即将发布的版本，再在这个 commit 上打 tag。main 上的预构建没有
 tag 可读，就用这里解析出的「声明版本」作为 RETAIN_PDF_VERSION 注入构建 ——
 桌面包 package.json、bundle-manifest、前端 APP_VERSION、Docker 镜像的
@@ -25,12 +25,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from resolve_release_version import SEMVER_TAG  # noqa: E402
 
 
-# 「align application versions」commit 会同时改这四处。
+# 「align application versions」commit 会同时改这三处。
 DECLARED_VERSION_FILES = (
     "package.json",
     "frontend/desktop/package.json",
     "backend/pyproject.toml",
-    "backend/pipeline/pyproject.toml",
 )
 
 

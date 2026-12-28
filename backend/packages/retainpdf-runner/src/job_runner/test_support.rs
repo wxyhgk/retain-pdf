@@ -85,19 +85,16 @@ pub(crate) fn test_app_config(root: &Path) -> crate::config::AppConfig {
     let uploads_dir = data_root.join("uploads");
     let db_dir = data_root.join("db");
     let rust_api_root = root.join("rust_api");
-    let scripts_dir = root.join("scripts");
     fs::create_dir_all(&output_root).expect("create output root");
     fs::create_dir_all(&downloads_dir).expect("create downloads dir");
     fs::create_dir_all(&uploads_dir).expect("create uploads dir");
     fs::create_dir_all(&db_dir).expect("create db dir");
     fs::create_dir_all(&rust_api_root).expect("create rust_api root");
-    fs::create_dir_all(&scripts_dir).expect("create scripts dir");
 
     AppConfig {
         project_root: root.clone(),
         rust_api_root,
         data_root: data_root.clone(),
-        scripts_dir: scripts_dir.clone(),
         uploads_dir,
         downloads_dir,
         jobs_db_path: data_root.join("db").join("jobs.db"),

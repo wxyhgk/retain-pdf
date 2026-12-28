@@ -236,12 +236,3 @@ fn registry_is_consistent() {
     let hints = find_mitex_rewrites(r"见 \citep{1} 和 \citepx");
     assert_eq!(hints, [(r"\citep".to_owned(), "改写成 LaTeX 上标")]);
 }
-
-/// 以 `src/` 里这份为准；Python 包那份给它自己和前端测试读，不许改一份漏一份。
-#[test]
-fn registry_matches_the_python_copy() {
-    let python = concat!(env!("CARGO_MANIFEST_DIR"), "/../../math/retainpdf_math/latex_commands.json");
-    if let Ok(python) = std::fs::read_to_string(python) {
-        assert!(python == include_str!("../src/latex_commands.json"), "两份 latex_commands.json 不一样");
-    }
-}
