@@ -15,7 +15,7 @@ pub type ItemsByPage = BTreeMap<i64, BTreeSet<String>>;
 const PUBLISHED_HASH: &str = "published_page_hash";
 
 /// 每页一条，加上整本的计数。顺带把每块的单元字段算好（见 `pending_translation_items`）。
-pub(super) fn project_progress(
+pub(crate) fn project_progress(
     store: &Store, book: &mut Pages, paths: &BTreeMap<i64, PathBuf>,
 ) -> Result<(Vec<Value>, Object)> {
     let mut flat: Vec<&mut Value> = book.values_mut().flatten().filter(|item| item.as_object().is_some()).collect();

@@ -7,6 +7,9 @@ use retainpdf_translation_core::payload::{load_translations, save_translations};
 use retainpdf_translation_core::terms::glossary_from_values;
 use retainpdf_translation_core::Pages;
 use retainpdf_translation_services::policy::PolicyConfig;
+use retainpdf_translation_workflow::revision::{
+    preview_revision, revise_translation_item, split_unit_translation, Failure, Request,
+};
 use retainpdf_translation_workflow::checkpoint::{Changes, Inputs, ItemsByPage, Opened, Phase, Session, Store};
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,23 +33,23 @@ fn dict(value: &Value) -> Object {
     value.as_object().cloned().unwrap_or_default()
 }
 
-/// 目录里每个文件的哈希，断点另给全文；锁文件不算。
-fn listing(dir: &Path) -> Value {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Value>) {
+/// 目录里每个文件的哈希，断点另给全文（`full` 是全都给全文）；锁文件不算。
+fn listing(dir: &Path, full: bool) -> Value {
+    fn walk(root: &Path, dir: &Path, full: bool, out: &mut BTreeMap<String, Value>) {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
             let name = path.strip_prefix(root).expect("在里面").to_string_lossy().into_owned();
             if path.is_dir() {
-                walk(root, &path, out);
+                walk(root, &path, full, out);
             } else if name != ".translation-checkpoint.lock" {
                 let bytes = fs::read(&path).expect("读得出来");
-                let is_text = name.contains("checkpoint.v1") || name.contains("revision");
+                let is_text = full || name.contains("checkpoint.v1");
                 out.insert(name, if is_text { String::from_utf8_lossy(&bytes).as_ref().into() } else { sha256(bytes).into() });
             }
         }
     }
     let mut out = BTreeMap::new();
-    walk(dir, dir, &mut out);
+    walk(dir, dir, full, &mut out);
     out.into_iter().collect::<Object>().into()
 }
 
@@ -159,7 +162,7 @@ fn checkpoint(dir: &Path, case: &Value) -> Value {
             Ok(())
         };
         let done = result(go().map(|()| Value::Null));
-        out.push(array![done, results, events.into_inner().expect("没坏"), listing(&dir)]);
+        out.push(array![done, results, events.into_inner().expect("没坏"), listing(&dir, false)]);
     }
     _ = fs::remove_dir_all(dir.parent().expect("有上级"));
     out.into_iter().collect()
@@ -201,9 +204,66 @@ fn identity(dir: &Path, options: &Value) -> Value {
     array![result(inputs.identity()), result(legacy)]
 }
 
+fn outcome<T: Into<Value>>(value: std::result::Result<T, Failure>) -> Value {
+    match value {
+        Ok(value) => value.into(),
+        Err(Failure::Refused(refusal)) => refusal.to_json().into(),
+        Err(Failure::Failed(error)) => result::<Value>(Err(error)),
+    }
+}
+
+/// 连着改几次；意图记录写完就删，趁它在的时候留一份硬链接。
+fn revise(dir: &Path, case: &Value) -> Value {
+    let dir = prepare(dir, case);
+    let root = dir.parent().expect("有上级");
+    let (intent, kept) = (dir.join(".translation-revision-intent.v1.json"), root.join("intent.json"));
+    let mut out = Vec::new();
+    for request in list(&case["requests"]) {
+        write_files(&dir, &request["files"]);
+        let get = |key: &str| text(&request[key]);
+        let (item_id, translated_text) = (get("item_id"), get("translated_text"));
+        let mut previews = Vec::new();
+        if let Ok(book) = Book::load(&dir, &case["pages"]) {
+            previews.push(outcome(preview_revision(root, &book.pages, item_id, translated_text).map(|mut preview| {
+                preview.unit_ids.sort();
+                preview.unit_ids.dedup();
+                let pages = preview.pages.into_iter().map(|(page, items)| (page.to_string(), Value::from(items)));
+                array![preview.unit_ids, pages.collect::<Object>()]
+            })));
+            previews.push(outcome(split_unit_translation(&book.pages, item_id, translated_text).map(|parts| {
+                parts.into_iter().map(|(id, text)| array![id, text]).collect::<Value>()
+            })));
+        }
+        let request = Request {
+            item_id,
+            translated_text,
+            source: get("source"),
+            reason: get("reason"),
+            expected_generation: request["expected_generation"].as_i64(),
+            expected_translated_text: request["expected_translated_text"].as_str(),
+            scope: get("scope"),
+        };
+        // 本来就有一份（上次被杀）的，分不清是哪一次的，不留。
+        let is_done = std::sync::atomic::AtomicBool::new(intent.exists());
+        let done = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !is_done.load(std::sync::atomic::Ordering::Relaxed) && fs::hard_link(&intent, &kept).is_err() {}
+            });
+            let done = outcome(revise_translation_item(root, &request));
+            is_done.store(true, std::sync::atomic::Ordering::Relaxed);
+            done
+        });
+        out.push(array![previews, done, fs::read_to_string(&kept).ok(), listing(&dir, true)]);
+        _ = fs::remove_file(&kept);
+    }
+    _ = fs::remove_dir_all(root);
+    object! { "revise" => out }
+}
+
 fn call(dir: &Path, d: &Value) -> Value {
     match text(&d[0]) {
         "checkpoint" => checkpoint(dir, &d[1]),
+        "revise" => revise(dir, &d[1]),
         "identity" => identity(dir, &d[1]),
         name => panic!("没有 {name}"),
     }

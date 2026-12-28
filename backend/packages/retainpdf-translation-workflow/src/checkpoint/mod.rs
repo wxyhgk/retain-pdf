@@ -8,7 +8,9 @@ mod store;
 mod timings;
 
 pub use identity::Inputs;
+pub(crate) use progress::project_progress;
 pub use progress::ItemsByPage;
+pub(crate) use store::SNAPSHOTS_DIR_NAME;
 pub use store::{Store, TRANSLATION_CHECKPOINT_FILE_NAME};
 pub use timings::Timings;
 
@@ -75,7 +77,7 @@ pub struct Session<'a> {
     timings: Timings,
 }
 
-fn now() -> String {
+pub(crate) fn now() -> String {
     to_micros(micros(SystemTime::now()))
 }
 
@@ -154,15 +156,8 @@ impl<'a> Session<'a> {
             let (from, to) = (self.phase.as_str(), phase.as_str());
             return Err(Error::runtime(format!("Translation checkpoint phase cannot move backwards: {from}->{to}")));
         }
-        progress::check_not_regressed(&before, &pages)?;
-        let last_unit = last_committed_unit(&pages);
+        advance(&mut self.payload, phase, pages, progress)?;
         self.phase = phase;
-        self.payload.set("status", "in_progress")?;
-        self.payload.set("phase", phase.as_str())?;
-        self.payload.set("updated_at", now())?;
-        self.payload.set("pages", pages)?;
-        self.payload.set("progress", progress)?;
-        self.payload.set("last_committed_unit", last_unit)?;
         self.persist(committed)
     }
 
@@ -257,6 +252,18 @@ fn new_checkpoint(identity: &Object, attempt_id: &str, previous: Option<&Value>)
         payload.insert("resumed_from_attempt_id", &*source);
     }
     Ok(payload.into())
+}
+
+/// 换上新算的进度。译完的块变回待办是出错了，不改。
+pub(crate) fn advance(payload: &mut Value, phase: Phase, pages: Vec<Value>, progress: Object) -> Result<()> {
+    progress::check_not_regressed(&progress::page_entries(payload)?.collect::<Vec<_>>(), &pages)?;
+    let last_unit = last_committed_unit(&pages);
+    payload.set("status", "in_progress")?;
+    payload.set("phase", phase.as_str())?;
+    payload.set("updated_at", now())?;
+    payload.set("pages", pages)?;
+    payload.set("progress", progress)?;
+    payload.set("last_committed_unit", last_unit)
 }
 
 /// 最后一页里最后一个译完的块，断点告诉别人「译到这里了」。

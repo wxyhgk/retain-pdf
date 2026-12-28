@@ -11,6 +11,7 @@ import random
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +23,7 @@ from compare import EMPTY, mutate, run  # noqa: E402
 from retainpdf_translation.core.payload import load_translations, save_translations  # noqa: E402
 from retainpdf_translation.services.policy import build_translation_policy_config  # noqa: E402
 from retainpdf_translation.services.terms import normalize_glossary_entries  # noqa: E402
+from retainpdf_translation.workflow import revision  # noqa: E402
 from retainpdf_translation.workflow.checkpoint import resume, session as session_module  # noqa: E402
 from retainpdf_translation.workflow.checkpoint.identity import build_translation_identity, legacy_translation_identities  # noqa: E402
 
@@ -29,20 +31,39 @@ CHECKPOINT = "translation-checkpoint.v1.json"
 TODAY = re.compile(r"(?:%s)T\d\d:\d\d:\d\d(?:\.\d+)?Z" % "|".join(str(datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=days)) for days in (0, 1)))
 
 
+REVISION = re.compile(r"rev-[0-9a-f]{32}")
+
+
 def clean(text):
-    return TODAY.sub("时间", text)
+    """抹掉今天的时间、随机的修订编号，和内容里有这两样的文件的哈希。"""
+    if text.startswith('{"revise"'):
+        files = {file: name for _, _, _, files in json.loads(text)["revise"] for name, file in files.items()}
+        known = {}
+        # 断点里写着页哈希，所以页先换。
+        for file in sorted(files, key=lambda file: "checkpoint.v1" in files[file]):
+            shown = scrub(file)
+            for digest, label in known.items():
+                shown = shown.replace(digest, label)
+            known[hashlib.sha256(file.encode()).hexdigest()] = "哈希" + hashlib.sha256(shown.encode()).hexdigest()[:9]
+        for digest, label in known.items():
+            text = text.replace(digest, label)
+    return scrub(text)
+
+
+def scrub(text):
+    return REVISION.sub("修订", TODAY.sub("时间", text))
 
 
 # ── Python 这边 ─────────────────────────────────────────────────────────────
 
 
-def listing(folder):
+def listing(folder, full=False):
     out = {}
     for path in folder.rglob("*"):
         name = path.relative_to(folder).as_posix()
         if path.is_file() and name != ".translation-checkpoint.lock":
             data = path.read_bytes()
-            out[name] = data.decode() if "checkpoint.v1" in name or "revision" in name else hashlib.sha256(data).hexdigest()
+            out[name] = data.decode() if full or "checkpoint.v1" in name else hashlib.sha256(data).hexdigest()
     return dict(sorted(out.items()))
 
 
@@ -128,8 +149,47 @@ def identity(folder, options):
     return [run(build_translation_identity, request, plan), run(legacy_translation_identities, request, plan)]
 
 
+def revise(folder, case):
+    folder = prepare(folder, case)
+    root, out, intents = folder.parent, [], []
+    write = revision._atomic_write_bytes
+
+    def keep_intent(path, data):
+        if "intent" in path.name:
+            intents.append(data.decode())
+        write(path, data)
+
+    def outcome(function, *args):
+        try:
+            return function(*args)
+        except revision.RevisionOutcome as refusal:
+            return refusal.as_dict()
+
+    def preview(book, request):
+        preview = revision.preview_translation_revision(root, book, request["item_id"], request["translated_text"])
+        ids = sorted({request["item_id"].strip(), *(member["item_id"] for _, member in preview.members)})
+        return [ids, {str(page): preview.revised_payloads[page] for page in preview.changed_pages}]
+
+    for request in case["requests"]:
+        write_files(folder, request.pop("files", None))
+        try:
+            book = {int(page): load_translations(folder / name) for page, name in case["pages"].items()}
+        except (OSError, ValueError, RuntimeError):
+            previews = []
+        else:
+            previews = [run(outcome, preview, copy.deepcopy(book), request), run(outcome, revision.split_unit_translation, book, request["item_id"], request["translated_text"])]
+        intents.clear()
+        had_intent = (folder / revision.TRANSLATION_REVISION_INTENT_FILE_NAME).exists()
+        revision._atomic_write_bytes = keep_intent
+        done = run(outcome, revision.revise_translation_item, root, revision.RevisionRequest(**request))
+        revision._atomic_write_bytes = write
+        out.append([previews, done, intents[0] if intents and not had_intent else None, listing(folder, True)])
+    shutil.rmtree(root)
+    return {"revise": out}
+
+
 def expected(folder, name, *args):
-    return {"checkpoint": checkpoint, "identity": identity}[name](folder, *args)
+    return {"checkpoint": checkpoint, "identity": identity, "revise": revise}[name](folder, *args)
 
 
 # ── 造输入 ──────────────────────────────────────────────────────────────────
@@ -213,12 +273,85 @@ def whole_job(folder):
     return {"name": folder.parent.name, "source": str(folder), "copy": [*names.values(), CHECKPOINT], "runs": [go]}
 
 
+class Killed(BaseException):
+    """装作进程在这里被杀。"""
+
+
+def killed_after(folder, request, writes):
+    """改到一半被杀，留下来的文件：文件名 → 内容。"""
+    left = [writes]
+
+    def counted(function):
+        def call(*args):
+            if left[0] == 0:
+                raise Killed
+            left[0] -= 1
+            return function(*args)
+        return call
+
+    store = revision.CheckpointStore
+    kept = revision._atomic_write_bytes, revision._rollback, store.save, store.snapshot_pages
+    revision._atomic_write_bytes, revision._rollback = counted(kept[0]), lambda **_: None
+    store.save, store.snapshot_pages = counted(kept[2]), counted(kept[3])
+    try:
+        revision.revise_translation_item(folder.parent, revision.RevisionRequest(**request))
+    except (Killed, revision.RevisionOutcome):
+        pass
+    finally:
+        revision._atomic_write_bytes, revision._rollback, store.save, store.snapshot_pages = kept
+    return listing(folder, True)
+
+
+def revision_request(rng, pages, generation):
+    items = [item for items in pages.values() for item in items]
+    item = rng.choice([item for item in items if item.get("should_translate")] or items) if rng.random() < 0.95 else rng.choice(items)
+    grouped = [item for item in items if str(item.get("translation_unit_id") or "").startswith("__cg__")]
+    if grouped and rng.random() < 0.4:
+        item = rng.choice(grouped)
+    texts = [str(item.get(key) or "") for key in ("translated_text", "protected_translated_text", "translation_unit_translated_text", "translation_unit_protected_translated_text")]
+    text = rng.choice([*texts, texts[0] + "补一句。", texts[1].replace("的", "之"), texts[3].replace("的", "之") + "完。", item.get("source_text") or "", "", " 译文 ", "<f1-abc/> 占位", "字" * 20001])
+    expected = rng.choice([None, None, None, *texts, " ".join(texts[0]), "别的"])
+    return {
+        "item_id": rng.choice([item["item_id"]] * 20 + ["nope", f" {item['item_id']} "]), "translated_text": text, "source": rng.choice(["user"] * 9 + ["agent", "x"]), "reason": rng.choice(["", " 顺一顺 ", "长" * 2001 if rng.random() < 0.1 else ""]),
+        "expected_generation": rng.choice([None, None, None, None, generation]), "expected_translated_text": expected, "scope": rng.choice(["item", "item", "unit", "unit", "y"] if rng.random() < 0.1 else ["item", "unit"])}
+
+
+def revision_case(rng, number, folder, scratch):
+    checkpoint = json.loads((folder / CHECKPOINT).read_text(encoding="utf-8"))
+    names = {str(entry["page_index"]): entry["path"] for entry in checkpoint["pages"]}
+    pages = {int(page): json.loads((folder / name).read_text(encoding="utf-8")) for page, name in names.items()}
+    kept = [name for name in (*names.values(), CHECKPOINT, "translation-manifest.json", "revisions.v1.jsonl") if (folder / name).exists()]
+    generation = checkpoint["generation"]
+    requests = [revision_request(rng, pages, generation + at) for at in range(rng.randint(1, 3))]
+    spec = {"params": {"glossary_entries": compare.glossary_entries(rng, " ".join(str(item.get("source_text") or "") for item in next(iter(pages.values())))[:2000])}}
+    files = {"../specs/translate.spec.json": rng.choice([json.dumps(spec, ensure_ascii=False), "{}", "["])}
+    case = {"name": f"revise-{number}", "source": str(folder), "copy": kept, "files": files, "pages": names, "requests": requests}
+    odd = rng.random()
+    if odd < 0.45:
+        work = prepare(scratch, case)
+        left = killed_after(work, {**requests[0], "expected_translated_text": None, "scope": rng.choice(["item", "unit"])}, rng.randint(1, 8))
+        shutil.rmtree(work.parent)
+        files.update(left)
+        if rng.random() < 0.2:
+            files[".translation-revision-intent.v1.json"] = rng.choice(["{", "{}", "[]" if False else '{"record": {}}'])
+        if rng.random() < 0.2:
+            files[".page-001.json.abc.tmp"] = "x"
+    elif odd < 0.5:
+        files[rng.choice(list(names.values()))] = "[]"
+    elif odd < 0.55:
+        files[CHECKPOINT] = json.dumps({**checkpoint, **rng.choice([{"status": "in_progress"}, {"phase": "validating"}, {"generation": None}, {"pages": None}])})
+    return case
+
+
 def build(root, rng, count):
     folders = [path.parent for path in sorted(root.glob(f"*/translated/{CHECKPOINT}")) if len(list(path.parent.glob("page-*.json"))) <= 400]
     folders = [folder for folder in folders if json.loads((folder / CHECKPOINT).read_text(encoding="utf-8"))["pages"]]
     print(f"{len(folders)} 个有断点的任务")
-    requests = [["checkpoint", whole_job(folder)] for folder in folders]
+    requests = [["checkpoint", whole_job(folder)] for folder in (folders if count >= 200 else rng.sample(folders, 5))]
     requests += [["checkpoint", scenario(rng, number, rng.choice(folders), [])] for number in range(count)]
+    done = [folder for folder in folders if json.loads((folder / CHECKPOINT).read_text(encoding="utf-8"))["status"] == "complete" and len(list(folder.glob("page-*.json"))) <= 30]
+    with tempfile.TemporaryDirectory() as scratch:
+        requests += [["revise", revision_case(rng, number, rng.choice(done), Path(scratch))] for number in range(count)]
     for _ in range(count):
         requests.append(["identity", {
             "document": rng.choice(["{}", "中"]), "mode": rng.choice(["sci", "fast", ""]), "math_mode": rng.choice(["", " placeholder ", "direct_typst"]), "skip": rng.random() < 0.5, "rule": rng.choice(["", "software_manual", "zz"]),

@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime};
 
 pub const TRANSLATION_CHECKPOINT_FILE_NAME: &str = "translation-checkpoint.v1.json";
 const LOCK_FILE_NAME: &str = ".translation-checkpoint.lock";
-const SNAPSHOTS_DIR_NAME: &str = ".translation-checkpoints";
+pub(crate) const SNAPSHOTS_DIR_NAME: &str = ".translation-checkpoints";
 
 /// 一个译文目录的断点。拿着它就独占这个目录，丢掉就放开；两个进程不会同时写一份断点。
 pub struct Store {
@@ -190,6 +190,11 @@ impl Store {
         }
         fsync_parent_dir(&dir.join(".sentinel"));
         Ok(())
+    }
+
+    /// 某一代快照的目录。
+    pub(crate) fn snapshot_dir(&self, generation: i64) -> PathBuf {
+        self.dir.join(SNAPSHOTS_DIR_NAME).join(format!("generation-{generation}"))
     }
 
     /// 删掉别的几代的快照。删不掉（Windows 上被占着）只记一行，下次再删，不让任务失败。
