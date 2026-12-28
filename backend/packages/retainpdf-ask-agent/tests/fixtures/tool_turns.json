@@ -1,0 +1,5958 @@
+{
+"tools": [
+{
+"name": "read_pages",
+"description": "读",
+"parameters": {
+"type": "object",
+"properties": {
+"pages": {
+"type": "array"
+}
+}
+}
+}
+],
+"cases": [
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u597d\\u4e86\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u597d\\u4e86\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u597d\\u4e86\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}, {\"id\": \"c2\", \"type\": \"function\", \"function\": {\"name\": \"x\", \"arguments\": \"{}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"tool\", \"tool_call_id\": \"c2\", \"content\": \"\\uff08\\u7a7a\\uff09\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,QQ==\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}, {\"id\": \"c2\", \"type\": \"function\", \"function\": {\"name\": \"x\", \"arguments\": \"{}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"tool\", \"tool_call_id\": \"c2\", \"content\": \"\\uff08\\u7a7a\\uff09\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,QQ==\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}, {\"id\": \"c2\", \"type\": \"function\", \"function\": {\"name\": \"x\", \"arguments\": \"{}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"tool\", \"tool_call_id\": \"c2\", \"content\": \"\\uff08\\u7a7a\\uff09\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,QQ==\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}], \"reasoning_content\": \"\\u60f3\"}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}], \"reasoning_content\": \"\\u60f3\"}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}], \"reasoning_content\": \"\\u60f3\"}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": [{\"id\": \"c1\", \"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"c1\", \"content\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,SlBH\"}}]}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": []}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"auto\", \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": []}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}}], \"tool_choice\": \"none\", \"max_tokens\": 30000, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"messages\": [{\"role\": \"system\", \"content\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\"}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/png;base64,QUJD\"}}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\", \"tool_calls\": []}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"reasoning_effort\": \"low\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,SlBH\"}]}, {\"role\": \"assistant\", \"content\": \"\\u597d\\u4e86\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,SlBH\"}]}, {\"role\": \"assistant\", \"content\": \"\\u597d\\u4e86\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call\", \"call_id\": \"c2\", \"name\": \"x\", \"arguments\": \"{}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"type\": \"function_call_output\", \"call_id\": \"c2\", \"output\": \"\\uff08\\u7a7a\\uff09\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,QQ==\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,SlBH\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call\", \"call_id\": \"c2\", \"name\": \"x\", \"arguments\": \"{}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"type\": \"function_call_output\", \"call_id\": \"c2\", \"output\": \"\\uff08\\u7a7a\\uff09\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,QQ==\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,SlBH\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": \"\\u65e7\\u7b54\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,SlBH\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"type\": \"function_call\", \"call_id\": \"c1\", \"name\": \"read_pages\", \"arguments\": \"{\\\"pages\\\": [2], \\\"\\u5b57\\\": \\\"\\u503c\\\"}\"}, {\"type\": \"function_call_output\", \"call_id\": \"c1\", \"output\": \"\\u7b2c 2 \\u9875\"}, {\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u4e0a\\u9762\\u5de5\\u5177\\u53d6\\u56de\\u7684\\u9875\\u56fe\\uff1a\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/jpeg;base64,SlBH\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"auto\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}, {\"role\": \"assistant\", \"content\": \"\\u5148\\u8bfb\"}, {\"role\": \"user\", \"content\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\"}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true, \"max_output_tokens\": 30000, \"tools\": [{\"type\": \"function\", \"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}, \"strict\": false}], \"tool_choice\": \"none\"}"
+},
+{
+"protocol": "openai_responses",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"m\", \"input\": [{\"role\": \"user\", \"content\": [{\"type\": \"input_text\", \"text\": \"\\u95ee\"}, {\"type\": \"input_image\", \"image_url\": \"data:image/png;base64,QUJD\"}, {\"type\": \"input_image\", \"image_url\": \"http://x/y.png\"}]}], \"store\": false, \"instructions\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"reasoning\": {\"effort\": \"low\", \"summary\": \"auto\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}, \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}, \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u65e7\\u7b54\", \"cache_control\": {\"type\": \"ephemeral\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}, \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u65e7\\u7b54\", \"cache_control\": {\"type\": \"ephemeral\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}, \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u65e7\\u7b54\", \"cache_control\": {\"type\": \"ephemeral\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"SlBH\"}}]}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u597d\\u4e86\"}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\", \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"SlBH\"}}]}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u597d\\u4e86\"}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\", \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "好了"
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}]}, {\"type\": \"text\", \"text\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\", \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}]}, {\"type\": \"text\", \"text\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\", \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}]}, {\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}, \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}]}, {\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}, \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u65e7\\u7b54\", \"cache_control\": {\"type\": \"ephemeral\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}, {\"type\": \"tool_use\", \"id\": \"c2\", \"name\": \"x\", \"input\": {}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"is_error\": true}, {\"type\": \"tool_result\", \"tool_use_id\": \"c2\", \"content\": [{\"type\": \"text\", \"text\": \"\\uff08\\u7a7a\\uff09\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"QQ==\"}}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"SlBH\"}}]}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u65e7\\u7b54\", \"cache_control\": {\"type\": \"ephemeral\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}, {\"type\": \"tool_use\", \"id\": \"c2\", \"name\": \"x\", \"input\": {}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"is_error\": true}, {\"type\": \"tool_result\", \"tool_use_id\": \"c2\", \"content\": [{\"type\": \"text\", \"text\": \"\\uff08\\u7a7a\\uff09\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"QQ==\"}}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"SlBH\"}}]}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": "旧问"
+},
+{
+"role": "assistant",
+"content": "旧答"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+},
+{
+"id": "c2",
+"name": "x",
+"arguments": "[不是对象"
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": true
+},
+{
+"role": "tool",
+"tool_call_id": "c2",
+"name": "read_pages",
+"content": "",
+"images": [
+{
+"data": "QQ=="
+},
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": null
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": \"\\u65e7\\u95ee\"}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u65e7\\u7b54\", \"cache_control\": {\"type\": \"ephemeral\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"thinking\", \"thinking\": \"\\u60f3\", \"signature\": \"s\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"thinking\", \"thinking\": \"\\u60f3\", \"signature\": \"s\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "anthropic",
+"content": [
+{
+"type": "thinking",
+"thinking": "想",
+"signature": "s"
+},
+{
+"type": "tool_use",
+"id": "c1",
+"name": "read_pages",
+"input": {}
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai",
+"reasoning_content": "想"
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"SlBH\"}}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}, {\"type\": \"tool_use\", \"id\": \"c1\", \"name\": \"read_pages\", \"input\": {\"pages\": [2], \"\\u5b57\": \"\\u503c\"}}]}, {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"c1\", \"content\": [{\"type\": \"text\", \"text\": \"\\u7b2c 2 \\u9875\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/jpeg\", \"data\": \"SlBH\"}}], \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [
+{
+"id": "c1",
+"name": "read_pages",
+"arguments": {
+"pages": [
+2
+],
+"字": "值"
+}
+}
+],
+"native": {
+"protocol": "openai_responses",
+"output": [
+{
+"type": "reasoning",
+"id": "r",
+"encrypted_content": "e",
+"summary": []
+},
+{
+"type": "function_call",
+"call_id": "c1",
+"name": "read_pages",
+"arguments": "{}"
+}
+]
+}
+},
+{
+"role": "tool",
+"tool_call_id": "c1",
+"name": "read_pages",
+"content": "第 2 页",
+"images": [
+{
+"mime_type": "image/jpeg",
+"data": "SlBH"
+}
+],
+"is_error": false
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": true,
+"choice": "auto",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\", \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"auto\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": 30000,
+"tools": true,
+"choice": "none",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 30000, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}, {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"\\u5148\\u8bfb\"}]}, {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u8fd8\\u6f0f\\u4e86\\u4e00\\u6bb5\", \"cache_control\": {\"type\": \"ephemeral\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true, \"tools\": [{\"name\": \"read_pages\", \"description\": \"\\u8bfb\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"pages\": {\"type\": \"array\"}}}}], \"tool_choice\": {\"type\": \"none\"}}"
+},
+{
+"protocol": "anthropic",
+"messages": [
+{
+"role": "system",
+"content": "系统一"
+},
+{
+"role": "system",
+"content": ""
+},
+{
+"role": "system",
+"content": "系统二"
+},
+{
+"role": "user",
+"content": [
+{
+"type": "text",
+"text": "问"
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "data:image/png;base64,QUJD"
+}
+},
+{
+"type": "image_url",
+"image_url": {
+"url": "http://x/y.png"
+}
+}
+]
+},
+{
+"role": "assistant",
+"content": "先读",
+"tool_calls": [],
+"native": null
+},
+{
+"role": "user",
+"content": "还漏了一段"
+}
+],
+"limit": null,
+"tools": false,
+"choice": "",
+"body": "{\"model\": \"claude-haiku-5-5\", \"max_tokens\": 16384, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"\\u95ee\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"QUJD\"}}, {\"type\": \"image\", \"source\": {\"type\": \"url\", \"url\": \"http://x/y.png\"}}]}], \"system\": \"\\u7cfb\\u7edf\\u4e00\\n\\n\\u7cfb\\u7edf\\u4e8c\", \"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}, \"output_config\": {\"effort\": \"low\"}, \"stream\": true}"
+}
+]
+}

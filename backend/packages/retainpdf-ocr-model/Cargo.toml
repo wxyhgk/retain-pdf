@@ -1,0 +1,11 @@
+[package]
+name = "retainpdf-ocr-model"
+version = "0.1.0"
+edition = "2021"
+description = "扫描件上找字、认字的小模型：读 ONNX 文件，在 CPU 上推理"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-image = { path = "../retainpdf-image" }
+retainpdf-normalize = { path = "../retainpdf-normalize" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }

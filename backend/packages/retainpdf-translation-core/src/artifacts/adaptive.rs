@@ -102,6 +102,11 @@ impl Limiter {
         self.freed.notify_all();
     }
 
+    /// 开局几路，预热前后都一样。
+    pub fn initial_limit(&self) -> usize {
+        lock(&self.state).initial
+    }
+
     /// 等到有空位。
     pub fn acquire(&self) -> Slot {
         let mut state = lock(&self.state);

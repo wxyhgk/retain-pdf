@@ -54,7 +54,7 @@ fn write_vault(data_root: &Path) {
 fn config(name: &str, fake: &str) -> AppConfig {
     let dirs = TestDirs::create(&format!("rust-api-ask-sessions-{name}-{}", fastrand::u64(..)));
     let mut config = dirs.config();
-    config.python_bin = fake_python(&config.data_root, fake);
+    config.worker_command = fake_python(&config.data_root, fake);
     write_vault(&config.data_root);
     config
 }

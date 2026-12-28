@@ -1,0 +1,60 @@
+{
+  "name": "submit_review",
+  "description": "交回这一页要改的地方（只列要改的，没问题的块不用列；一处都没有就是空列表）。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "issues": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "block_id": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "fluency",
+                "mistranslation",
+                "number_term",
+                "omission",
+                "tone"
+              ]
+            },
+            "source_quote": {
+              "type": "string"
+            },
+            "translation_quote": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "must_fix": {
+              "type": "boolean"
+            },
+            "fix": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "block_id",
+            "category",
+            "source_quote",
+            "translation_quote",
+            "reason",
+            "must_fix",
+            "fix"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "issues"
+    ],
+    "additionalProperties": false
+  },
+  "strict": true
+}

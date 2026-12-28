@@ -6,6 +6,7 @@ description = "服务商：凭据库、模型调用、服务商连通性和额�
 
 [dependencies]
 retainpdf-api-base = { path = "../retainpdf-api-base" }
+retainpdf-ask-agent = { path = "../retainpdf-ask-agent" }
 retainpdf-core = { path = "../retainpdf-core" }
 retainpdf-data = { path = "../retainpdf-data" }
 retainpdf-proc = { path = "../retainpdf-proc" }
@@ -19,6 +20,8 @@ futures-util = "0.3"
 getrandom = "0.2"
 libc = "0.2"
 once_cell = "1"
+# 只取状态行里的说明（ReasonPhrase），reqwest 自己不给
+hyper = { version = "1", default-features = false, features = ["http1", "client"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream", "multipart"] }
 rusqlite = { version = "0.31", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -34,3 +37,10 @@ zip = { version = "0.6", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 # 订阅的测试在本机回环端口起真的中转服务走激活、查额度（不调任何模型）
 retainpdf-relay = { path = "../../relay" }
+# examples/model_client.rs：翻译的模型请求层和 Python 版对照
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-model-client = { path = "../retainpdf-model-client" }
+retainpdf-net = { path = "../retainpdf-net" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-translation-core = { path = "../retainpdf-translation-core" }

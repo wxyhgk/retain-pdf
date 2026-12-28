@@ -1,0 +1,15 @@
+[package]
+name = "retainpdf-model-client"
+version = "0.1.0"
+edition = "2021"
+description = "翻译问模型的那一层：发一次请求，重试、限流、记账、错误分类；读懂回答；控制上下文和领域识别"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-model-wire = { path = "../retainpdf-model-wire" }
+retainpdf-net = { path = "../retainpdf-net" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-translation-core = { path = "../retainpdf-translation-core" }

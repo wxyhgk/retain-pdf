@@ -1,0 +1,105 @@
+{
+  "name": "submit_reading",
+  "description": "交回通读结果：体裁、人名规则、文风说明、全文统一的术语和专名、全部标题的译文。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "genre": {
+        "type": "string",
+        "enum": [
+          "science_paper",
+          "textbook",
+          "technical_manual",
+          "humanities",
+          "popular_book",
+          "other"
+        ]
+      },
+      "domain": {
+        "type": "string"
+      },
+      "name_policy": {
+        "type": "string",
+        "enum": [
+          "keep",
+          "transliterate"
+        ]
+      },
+      "style": {
+        "type": "string",
+        "description": "给译者的文风说明，300 字以内"
+      },
+      "terms": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "term",
+                "keep",
+                "name"
+              ]
+            },
+            "chapters": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "只管哪几章；全书统一就不写"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "target",
+            "category"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "headings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "translation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "translation"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "book_title": {
+        "type": "string",
+        "description": "书名的中文译名，不带书名号"
+      }
+    },
+    "required": [
+      "genre",
+      "name_policy",
+      "style",
+      "terms",
+      "headings",
+      "book_title"
+    ],
+    "additionalProperties": false
+  },
+  "strict": true
+}

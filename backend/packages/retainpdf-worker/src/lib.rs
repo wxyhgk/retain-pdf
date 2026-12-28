@@ -4,9 +4,11 @@
 //! 标准输出每行 `label: value`，由 `retainpdf-runner` 的 `stdout_parser` 读。
 #![forbid(unsafe_code)]
 
-use retainpdf_normalize::{passes::ocr_model::no_model, py, stage};
+use retainpdf_normalize::{passes::ocr_model::OcrModel, py, stage};
+use retainpdf_ocr_model::SmallOcr;
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::failure::{report_failure, Worker};
+use std::cell::OnceCell;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
@@ -60,5 +62,8 @@ fn normalize_ocr(spec: &Path) -> Result<(), String> {
     let mut worker = Worker { default_stage: "normalization", provider: "ocr", ocr_vendor: "" };
     let spec = stage::Spec::load(spec).map_err(|error| failed(error, &worker))?;
     worker.ocr_vendor = &spec.provider;
-    stage::run(&spec, &no_model, &say).map_err(|error| failed(error, &worker))
+    // 有扫描页要认字才加载，成不成都只试一次
+    let model = OnceCell::new();
+    let load = || model.get_or_init(SmallOcr::load).as_ref().map(|model| model as &dyn OcrModel).map_err(Clone::clone);
+    stage::run(&spec, &load, &say).map_err(|error| failed(error, &worker))
 }

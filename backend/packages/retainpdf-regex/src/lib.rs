@@ -6,10 +6,13 @@
 
 mod compile;
 mod exec;
+mod lenient;
 mod parse;
 mod set;
 mod tables;
 mod unicode;
+
+pub use lenient::Lenient;
 
 use compile::Program;
 use exec::{Matcher, NONE};
