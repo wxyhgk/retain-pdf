@@ -11,7 +11,7 @@ use retainpdf_py::{round, str_or_empty, strip, truthy, Error};
 use retainpdf_stage_base::contracts::PIPELINE_SUMMARY_FILE_NAME;
 use retainpdf_stage_base::events::{Event, Events};
 use retainpdf_stage_base::io::{atomic_write_bytes, save_json_atomic, Layout};
-use retainpdf_stage_base::paths::JobDir;
+use retainpdf_stage_base::paths::{is_study_translations_dir, JobDir};
 use retainpdf_stage_base::spec::{existing_path, optional_path, required, StageSpec};
 use retainpdf_stage_base::{time, toc_upgrade};
 
@@ -117,10 +117,10 @@ impl Spec {
     }
 
     fn missing(&self, params: &Value, engine: &str, font: &str) -> Option<String> {
-        let refines = !matches!(strip(&str_or_empty(&params["refine"]["mode"])), "" | "off");
-        let extra = ["study", "phone"].into_iter().find(|key| truthy(&params[*key]));
+        // 学习版不精修：换进去的英文词会被改回来
+        let refines = !matches!(strip(&str_or_empty(&params["refine"]["mode"])), "" | "off") && !self.is_study();
         match () {
-            _ if extra.is_some() => extra.map(str::to_owned),
+            _ if truthy(&params["phone"]) => Some("phone".into()),
             _ if refines => Some("refine".into()),
             _ if engine != "rpr_fit" => Some(format!("engine {engine:?}")),
             _ if !MODES.contains(&&*self.mode) => Some(format!("render mode {:?}", self.mode)),
@@ -134,6 +134,15 @@ impl Spec {
     /// 这一版还做不了的是什么；`None` 就能做。
     pub fn unsupported(&self) -> Option<&str> {
         self.unsupported.as_deref()
+    }
+
+    /// 译文是换过英文词的学习版。
+    pub fn is_study(&self) -> bool {
+        is_study_translations_dir(&self.translations_dir)
+    }
+
+    pub fn translations_dir(&self) -> &Path {
+        &self.translations_dir
     }
 
     pub fn dir(&self, dir: JobDir) -> PathBuf {

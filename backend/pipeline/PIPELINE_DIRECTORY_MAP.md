@@ -22,9 +22,8 @@ OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 
              -> translate/entrypoints/translate_only_pipeline.py
                 -> translate/translation_stage.py -> retainpdf_translation
 渲染       rust_api render-only（Rust，`backend/packages/retainpdf-render`）；只有它不会的才转给
-           python -m retainpdf_pipeline.render               学习版、手机版、refine、别的引擎，和 rpr_fit 没排成时的退路；
-                                                             带 --refresh-qa 时只重算译文质检
-             -> runtime/pipeline/render_only_pipeline.py      学习版先换词，渲染前跑 refine、渲染后刷新译文质检
+           python -m retainpdf_pipeline.render               手机版、refine、别的引擎，和 rpr_fit 没排成时的退路；
+             -> runtime/pipeline/render_only_pipeline.py      渲染前跑 refine、渲染后刷新译文质检
                 -> render/workflow/render_only.py -> render/render_stage.py
 ```
 
@@ -75,7 +74,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 
 - 作用：
   - [`render_only_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py)：
-    生产渲染进程的入口，学习版先换词，渲染前跑 refine、渲染后刷新译文质检。
+    生产渲染进程的入口，渲染前跑 refine、渲染后刷新译文质检。
   - [`book_pipeline.py`](./retainpdf_pipeline/runtime/pipeline/book_pipeline.py)：
     本地 `book` 命令在一个进程里串翻译和渲染；生产不走这里。
 - 不该做的事：

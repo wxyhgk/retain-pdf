@@ -2142,6 +2142,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-study"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+ "retainpdf-xz",
+]
+
+[[package]]
 name = "retainpdf-table-agent"
 version = "0.1.0"
 dependencies = [
@@ -2237,7 +2249,13 @@ dependencies = [
  "retainpdf-pdf",
  "retainpdf-render",
  "retainpdf-stage-base",
+ "retainpdf-study",
+ "retainpdf-translation-services",
 ]
+
+[[package]]
+name = "retainpdf-xz"
+version = "0.1.0"
 
 [[package]]
 name = "ring"
