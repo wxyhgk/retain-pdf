@@ -9,8 +9,25 @@ pub struct Error {
     /// Python 异常的类名。
     pub kind: &'static str,
     pub message: String,
-    /// 模型服务回了错误状态码时：状态码和原样的内容，调用方据此决定要不要重试。
-    pub response: Option<Box<(u16, Vec<u8>)>>,
+    /// 模型服务回了错误状态码时才有，调用方据此决定要不要重试。
+    pub response: Option<Box<Rejected>>,
+}
+
+/// 模型服务回的错误。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rejected {
+    pub status: u16,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    /// 已经解码的正文。
+    pub body: String,
+}
+
+impl Rejected {
+    /// 不分大小写；没有是空串。
+    pub fn header(&self, name: &str) -> &str {
+        self.headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map_or("", |(_, value)| value)
+    }
 }
 
 impl Error {

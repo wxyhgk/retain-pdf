@@ -120,7 +120,7 @@ fn stage_plan_with(
     {
         plan.can_retry = false;
         plan.disabled_reason =
-            "refine runs model calls inside the Python render worker; jobs bound to a Rust model execution_connection are not supported"
+            "refine runs model calls inside the render worker; jobs bound to a Rust model execution_connection are not supported"
                 .into();
         plan.disabled_code = Some(ActionBlockReason::ModelExecutorUnsupported);
         return plan;

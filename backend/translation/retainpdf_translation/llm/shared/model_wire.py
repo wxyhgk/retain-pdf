@@ -107,7 +107,6 @@ def register_stage_connections(
     """阶段入口读完 spec 后调用：登记翻译模型；审校模型和翻译模型不是同一个连接时也登记。
 
     审校和翻译是同一个「地址 + 模型」时不登记审校——否则审校的思考深度会盖掉翻译的。
-    精修发请求时显式带上审校的协议和思考深度（见 ``services/refine``）。
     """
     register_connection(base_url=base_url, model=model, protocol=api_protocol, thinking=thinking)
     reviewer_model = reviewer_model or model

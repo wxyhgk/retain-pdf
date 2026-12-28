@@ -433,126 +433,6 @@ class RenderStageInputs:
     source_json: Path | None = None
 
 
-RENDER_REFINE_MODES = ("off", "review_only", "review_and_fix", "editorial")
-RENDER_REFINE_TRIGGERS = ("auto", "manual")
-RENDER_REFINE_DEFAULT_MAX_ITEMS = 300
-RENDER_REFINE_DEFAULT_MAX_TOKENS = 400000
-
-
-def _refine_optional_page(value: Any) -> int | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        number = int(value)
-    except (TypeError, ValueError):
-        return None
-    return number if number > 0 else None
-
-
-def _refine_limit(value: Any, default: int) -> int:
-    if value is None or value == "" or isinstance(value, bool):
-        return default
-    try:
-        number = int(value)
-    except (TypeError, ValueError):
-        return default
-    return number if number >= 0 else default
-
-
-@dataclass(frozen=True)
-class RenderStageRefineParams:
-    """渲染前精修（params.refine）。旧 spec 没有这个对象，按 mode=off 读，行为不变。
-
-    mode 非法值归一成 off；trigger 非法值按 auto；页码 1-based 闭区间，null/≤0 = 不限；
-    max_items / max_tokens 为 ≥0 的整数（0 = 不限），缺失或非法用默认值。
-    """
-
-    mode: str = "off"
-    trigger: str = "auto"
-    start_page: int | None = None
-    end_page: int | None = None
-    max_items: int = RENDER_REFINE_DEFAULT_MAX_ITEMS
-    max_tokens: int = RENDER_REFINE_DEFAULT_MAX_TOKENS
-    reviewer_model: str = ""
-    reviewer_base_url: str = ""
-    reviewer_credential_ref: str = ""
-    # 审校模型的协议与思考深度；空 = 沿用翻译模型。
-    reviewer_api_protocol: str = ""
-    reviewer_thinking: str = ""
-
-    @property
-    def enabled(self) -> bool:
-        return self.mode != "off"
-
-    @classmethod
-    def from_payload(cls, payload: Any) -> "RenderStageRefineParams":
-        if not isinstance(payload, dict):
-            return cls()
-        mode = str(payload.get("mode", "off") or "off").strip().lower()
-        trigger = str(payload.get("trigger", "auto") or "auto").strip().lower()
-        return cls(
-            mode=mode if mode in RENDER_REFINE_MODES else "off",
-            trigger=trigger if trigger in RENDER_REFINE_TRIGGERS else "auto",
-            start_page=_refine_optional_page(payload.get("start_page")),
-            end_page=_refine_optional_page(payload.get("end_page")),
-            max_items=_refine_limit(payload.get("max_items"), RENDER_REFINE_DEFAULT_MAX_ITEMS),
-            max_tokens=_refine_limit(payload.get("max_tokens"), RENDER_REFINE_DEFAULT_MAX_TOKENS),
-            reviewer_model=str(payload.get("reviewer_model", "") or "").strip(),
-            reviewer_base_url=str(payload.get("reviewer_base_url", "") or "").strip(),
-            reviewer_credential_ref=str(payload.get("reviewer_credential_ref", "") or "").strip(),
-            reviewer_api_protocol=str(payload.get("reviewer_api_protocol", "") or "").strip().lower(),
-            reviewer_thinking=str(payload.get("reviewer_thinking", "") or "").strip().lower(),
-        )
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "mode": self.mode,
-            "trigger": self.trigger,
-            "start_page": self.start_page,
-            "end_page": self.end_page,
-            "max_items": self.max_items,
-            "max_tokens": self.max_tokens,
-            "reviewer_model": self.reviewer_model,
-            "reviewer_base_url": self.reviewer_base_url,
-            "reviewer_credential_ref": self.reviewer_credential_ref,
-            "reviewer_api_protocol": self.reviewer_api_protocol,
-            "reviewer_thinking": self.reviewer_thinking,
-        }
-
-
-@dataclass(frozen=True)
-class RenderStagePhoneParams:
-    """手机版（2026-12-26）：把选的几页排成手机上看的单栏，不做普通渲染。页码都从 1 数。
-
-    ``document_pages`` 是书的第几页（给人和模型看），``job_pages`` 是来源任务里的第几页（取数据用），一一对应。
-    """
-
-    document_pages: tuple[int, ...]
-    job_pages: tuple[int, ...]
-
-    @classmethod
-    def from_payload(cls, payload: Any) -> RenderStagePhoneParams | None:
-        if payload is None:
-            return None
-        # 写了但不对就报错，不能当没写：那样会排出一整本普通译文
-        if not isinstance(payload, dict):
-            raise RuntimeError("render stage spec: params.phone must be an object")
-        pages = {}
-        for name in ("document_pages", "job_pages"):
-            value = payload.get(name)
-            if (
-                not isinstance(value, list)
-                or not value
-                or any(isinstance(page, bool) or not isinstance(page, int) or page < 1 for page in value)
-                or len(set(value)) != len(value)
-            ):
-                raise RuntimeError(f"render stage spec: params.phone.{name} must be a list of distinct page numbers")
-            pages[name] = tuple(value)
-        if len(pages["document_pages"]) != len(pages["job_pages"]):
-            raise RuntimeError("render stage spec: params.phone page lists must have the same length")
-        return cls(**pages)
-
-
 @dataclass(frozen=True)
 class RenderStageParams:
     start_page: int
@@ -573,15 +453,9 @@ class RenderStageParams:
     model: str
     base_url: str
     credential_ref: str
-    refine: RenderStageRefineParams = field(default_factory=RenderStageRefineParams)
     engine: str = DEFAULT_RENDER_ENGINE
     # 目录页怎么排：reflow（默认，整条重排）/ replace（原位替换，只换标题的字）。旧 spec 没有：reflow
     toc_mode: str = DEFAULT_TOC_MODE
-    # 翻译模型的接口协议与思考深度（精修用）。旧 spec 没有：openai / auto。
-    api_protocol: str = "openai"
-    thinking: str = "auto"
-    # 手机版：有它就不做普通渲染（runtime/pipeline/phone_layout.py）。
-    phone: RenderStagePhoneParams | None = None
 
 
 @dataclass(frozen=True)
@@ -673,12 +547,8 @@ class RenderStageSpec:
             model=str(params_payload.get("model", "") or ""),
             base_url=str(params_payload.get("base_url", "") or ""),
             credential_ref=str(params_payload.get("credential_ref", "") or ""),
-            refine=RenderStageRefineParams.from_payload(params_payload.get("refine")),
             engine=normalize_render_engine(params_payload.get("engine")),
             toc_mode=normalize_toc_mode(params_payload.get("toc_mode")),
-            api_protocol=str(params_payload.get("api_protocol", "openai") or "openai").strip().lower(),
-            thinking=str(params_payload.get("thinking", "auto") or "auto").strip().lower(),
-            phone=RenderStagePhoneParams.from_payload(params_payload.get("phone")),
         )
         return cls(
             schema_version=schema_version,

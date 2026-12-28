@@ -47,6 +47,7 @@
 | `backend/packages/retainpdf-font` | `retainpdf-font` | `retainpdf_font` | |
 | `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
 | `backend/packages/retainpdf-ask-agent` | `retainpdf-ask-agent` | `retainpdf_ask_agent` | |
+| `backend/packages/retainpdf-layout-agent` | `retainpdf-layout-agent` | `retainpdf_layout_agent` | |
 | `backend/packages/retainpdf-normalize` | `retainpdf-normalize` | `retainpdf_normalize` | |
 | `backend/packages/retainpdf-ocr` | `retainpdf-ocr` | `retainpdf_ocr` | |
 | `backend/packages/retainpdf-standard-fonts` | `retainpdf-standard-fonts` | `retainpdf_standard_fonts` | |
@@ -66,7 +67,7 @@
 `retainpdf-translation-core`（译文文件、翻译单元、占位符、术语、上下文、诊断、提示词）是翻译包 `core`、`artifacts` 的 Rust 版，提示词编译时从 `backend/translation/retainpdf_translation/prompts` 嵌入，不另存一份；
 `retainpdf-translation-services`（译文校验、翻译策略、接续、写回结果、收尾补译、审查和质量报告）是翻译包 `services`、`llm/validation` 的 Rust 版，要问模型的地方留成闭包；
 `retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是 `workflow` 的 Rust 版，断点文件和 Python 版可以互相接着用；
-`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎 `backend/translation-classic` 里除了逐块翻译以外的那一半的 Rust 版，还没接进线上；改了它或那边的 Python，按 `backend/packages/retainpdf-translation-refine/tools/compare.py` 开头写的对一遍；
+`retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎里除了逐块翻译以外的那一半的 Rust 版。精修和编辑部流程由渲染 worker 在渲染前调，Python 版已删；译前准备、收尾修复还没接进线上，改了它们或 `backend/translation-classic` 里对应的 Python，按 `backend/packages/retainpdf-translation-refine/tools/compare_refine.py` 开头写的对一遍；
 `retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段）由阅读页提问和翻译共用；
 `retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）是翻译包 `llm` 的 Rust 版，不含译文校验；改了它，或改了那边的 Python，
 按 `backend/packages/retainpdf-model-client/tools/compare.py` 开头写的对一遍（本机假服务，不花钱）；
@@ -80,9 +81,8 @@
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
 
 `retainpdf-ask-agent` 是阅读页提问的自带 agent 的 Rust 版（ACP 服务端、读书和记忆的工具、三种协议的流式模型请求），不带第三方包；发请求的真实现是
-`retainpdf-http` 的 `ModelHttp`。后端起的就是它（`<后端程序> ask-agent`、`ask-agent summarize`）。Python 版 `backend/ask-agent` 只剩重排 agent 用它的模型请求层、
-pi 用它的提示词，两边要一样：改了任一边跑 `cargo test -p retainpdf-ask-agent`，
-再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的对一遍；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
+`retainpdf-http` 的 `ModelHttp`。后端起的就是它（`<后端程序> ask-agent`、`ask-agent summarize`），pi 也读它的提示词（`assets/`）。改了跑 `cargo test -p retainpdf-ask-agent`，
+再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的和 Python 版对一遍（Python 版已删，取删掉以前的提交）；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
 
 `retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`translate-only`、`prewarm-domain`、`render-only`，后面跟 `--spec <文件>`；翻译、渲染另带 `--python <程序>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
@@ -96,27 +96,27 @@ pi 用它的提示词，两边要一样：改了任一边跑 `cargo test -p reta
 （缩放照 OpenCV 的通用算法；OpenCV 在 arm 上取整不同，Mac 上对比会有个别像素差 1）；模型文件不进仓库，
 测试设 `RETAINPDF_OCR_MODEL_DIR`（见 [本地启动](../api/local-dev.md#常用环境变量)）才跑真模型，没设就跳过那几条。
 
+`retainpdf-layout-agent` 是重排 agent 和用它做的手机版（渲染任务带 `params.phone`，由 `retainpdf-worker` 的 `render-only` 直接起）：给模型一个工作目录和
+五样通用工具（读、写、改、列文件，`render`），由它写 Typst 把选的几页排成手机上看的单栏，看页图、自己改。**会调模型、要花钱**，页数、请求次数、token、时间的上限
+都写在 `phone.rs` 开头，`phone/` 已经在就不重来。排版起 typst 可执行文件，请求模型用 `retainpdf-ask-agent` 的 `stream`，成品交出前去掉外链
+（`retainpdf-pdf` 的 `remove_outward_actions`）。改了跑 `cargo test -p retainpdf-layout-agent`（本机没有 typst 会跳过几条；不联网、不花钱），
+再按 `backend/packages/retainpdf-layout-agent/tools/compare.py` 开头写的和 Python 版对一遍（Python 版已删，取删掉以前的提交）。
+
 `backend/relay`（2026-11-27 新建）是按页卖翻译的中转服务，单独部署在海外服务器上，不进桌面安装包，不依赖 rust_api 和其他包；说明见 [`backend/relay/README.md`](../../../backend/relay/README.md)。
 
 Python 的翻译 agent 包 `retainpdf-translation-agent`（`backend/translation-agent`，2026-10-29 新建）：一次翻一整页、逐块校验、
-按重排 agent 的要求改稿，只用标准库；测试系统在 `backend/pipeline/devtools/agent_lab/`。重排 agent 是另一个包 `retainpdf-layout-agent`（见下）。
+按重排 agent 的要求改稿，只用标准库；测试系统在 `backend/pipeline/devtools/agent_lab/`。重排 agent 是另一个包 `retainpdf-layout-agent`（见上）。
 接线 `retainpdf_translation_agent_engine/agent_flow.py` 从翻译底座调它，任务里现在走 Rust 版（见 [翻译层说明](../python/translation.md)），运行时镜像也装它。接线 2026-11-20 从翻译包挪进这个包（以前翻译包依赖 agent 包，现在反过来：接线依赖翻译包，装 `retainpdf-translation-agent[engine]`；核心照旧只用标准库）。
 Python 的普通翻译引擎包 `retainpdf-translation-classic`（`backend/translation-classic`，2026-11-20 从翻译包拆出来）：批量逐块翻、修复兜底、
-译前准备、精修、编辑部，目录结构和翻译包一样；依赖翻译包，翻译包经引擎登记表 `workflow/engines.py` 延迟加载它，不 import 它。
-流水线的渲染前精修从 `retainpdf_translation_classic.public` 取。
+译前准备，目录结构和翻译包一样；依赖翻译包，翻译包经引擎登记表 `workflow/engines.py` 延迟加载它，不 import 它。
+精修和编辑部 2026-12-28 换成 Rust 包 `retainpdf-translation-refine`，Python 的已删。
 Python 的表格 agent 包 `retainpdf-table-agent`（`backend/table-agent`，2026-11-25 从普通翻译引擎包拆出来）：一张表一个有上限的循环，
 逐格校验，翻不完整表保留原文。核心 `retainpdf_table_agent` 只用标准库（提示词也在包里），接线 `retainpdf_table_agent_engine`
 接翻译底座的模型调用；流水线的表格翻译阶段 `retainpdf_pipeline/translate/tables_stage.py` 直接 import 这两个。
-Python 的阅读页提问自带 agent 包 `retainpdf-ask-agent`（`backend/ask-agent`，2026-11-25）：在 stdio 上说 ACP，后端的 ACP 桥用
-`python -m retainpdf_ask_agent` 起；核心只用标准库，接线 `retainpdf_ask_agent_engine` 做三种协议的流式请求（请求体用翻译底座的 `model_wire`）。
 Python 的目录 agent 包 `retainpdf-toc-agent`（`backend/toc-agent`，2026-11-25 新建）：一本书的目录一次翻完、逐条检查，译名对到正文里同名的标题上，
 作为「定好的译文」交给翻译引擎（目录和正文一字不差、这些块不再发请求）。核心 `retainpdf_toc_agent` 只用标准库，接线 `retainpdf_toc_agent_engine`
 接翻译底座的模型调用、从 document.v1 取条目和标题；流水线 `translate/toc_stage.py` 在 `translation.toc=agent` 时把它交给翻译请求，
 底座 `workflow/fixed_translations.py` 在建计划时和领域识别同时跑它。
-Python 的重排 agent 包 `retainpdf-layout-agent`（`backend/layout-agent`，2026-12-26 新建）：给模型一个工作目录和五样通用工具（读、写、改、列文件，
-`render`），由它写 Typst 把译好的几页重新排版。核心 `retainpdf_layout_agent` 只用标准库，接线 `retainpdf_layout_agent_engine` 从任务目录
-准备材料、用 PyMuPDF 看页图、用 `retainpdf_ask_agent_engine` 请求模型。渲染 worker 的手机版
-（`retainpdf_pipeline/runtime/pipeline/phone_layout.py`）用它，运行时镜像也装；它不 import 流水线。
 Rust 的底座包 `retainpdf-api-base` 和 Python 的底座包 `retainpdf-base`（`backend/base`，翻译拆包时新建）是两个东西。`retainpdf-api-base`（2026-10-16 新建）是 API 各领域包共用的底座：
 错误类型 `AppError` 和按编号读出任务 `job_loading`，在 `services` 下面一层。
 

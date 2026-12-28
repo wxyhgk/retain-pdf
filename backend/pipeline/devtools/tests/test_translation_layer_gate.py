@@ -87,8 +87,8 @@ def test_frozen_debt_tracks_existing_edges_not_future_permissions():
     ("services/memory/store.py", "retainpdf_translation.core.terms", True),
     ("services/memory/store.py", "retainpdf_pipeline.foundation.shared.stage_specs", False),
     ("services/memory/store.py", "retainpdf_pipeline.render.workflow", False),
-    ("workflow/refine.py", "retainpdf_pipeline.translate.entrypoints.translate_only_pipeline", False),
-    ("workflow/refine.py", "retainpdf_pipeline.translate.translation_stage", False),
+    ("workflow/revision.py", "retainpdf_pipeline.translate.entrypoints.translate_only_pipeline", False),
+    ("workflow/revision.py", "retainpdf_pipeline.translate.translation_stage", False),
 ])
 def test_translation_library_must_not_depend_on_the_pipeline(monkeypatch, path, module, accepted):
     from devtools.architecture_checks import translation_boundaries as checker

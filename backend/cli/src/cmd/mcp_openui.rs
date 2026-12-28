@@ -3,7 +3,7 @@
 //! `RETAIN_OPENUI_NODE`，见 `retainpdf-providers` 的 `acp/openui.rs`）。给了才开：MCP 的 `instructions` 接上 L0，多两个工具；
 //! 用户自己在终端里配的 `retainpdf mcp` 没有这些变量，照旧只有书库的两个工具。
 //!
-//! 两个工具的语义和 Python 自带 agent（`backend/ask-agent/retainpdf_ask_agent/openui.py`）、pi 扩展一样：
+//! 两个工具的语义和 自带 agent（`retainpdf-ask-agent` 的 `openui.rs`）、pi 扩展一样：
 //! - `openui_spec(sections)`：按给的顺序取各段（去重）拼起来；不认识的 id 回可取的列表。
 //! - `openui_check(program)`：起 `node backend/openui-check/bin/openui-check.mjs --library …`，回它拼好的 `text`。
 //!   显式设 `OPENUI_TELEMETRY_DISABLED=1`、`DO_NOT_TRACK=1`，去掉 `OPENUI_RUNTIME_TELEMETRY_ENABLED`；有超时、输出上限、程序长度上限。

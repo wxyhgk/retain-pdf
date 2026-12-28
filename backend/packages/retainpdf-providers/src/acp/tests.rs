@@ -375,11 +375,11 @@ fn fake_pi_agent(root: &Path) {
     let backend = root.join("backend");
     std::fs::create_dir_all(backend.join("pi-agent/bin")).unwrap();
     std::fs::create_dir_all(backend.join("pi-agent/extension")).unwrap();
-    std::fs::create_dir_all(backend.join("ask-agent/retainpdf_ask_agent/prompts")).unwrap();
+    std::fs::create_dir_all(backend.join("packages/retainpdf-ask-agent/assets")).unwrap();
     std::fs::write(backend.join("pi-agent/bin/retainpdf-pi"), "#!/bin/sh\n").unwrap();
     std::fs::write(backend.join("pi-agent/extension/index.ts"), "export default () => {};\n").unwrap();
     for name in ["ask_system.txt", "ask_tools.txt", "ask_memory.txt"] {
-        std::fs::write(backend.join("ask-agent/retainpdf_ask_agent/prompts").join(name), "prompt").unwrap();
+        std::fs::write(backend.join("packages/retainpdf-ask-agent/assets").join(name), "prompt").unwrap();
     }
 }
 
@@ -473,7 +473,7 @@ fn retainpdf_pi_handshake_is_gated_and_launches_pi_acp_through_the_wrapper() {
     let env: std::collections::HashMap<_, _> = process.env.iter().cloned().collect();
     assert_eq!(env["PI_ACP_PI_COMMAND"], root.0.join("backend/pi-agent/bin/retainpdf-pi").to_string_lossy());
     assert_eq!(env["RETAIN_PI_BIN"], root.0.join("bin/pi").to_string_lossy());
-    assert_eq!(env["RETAIN_PI_PROMPTS_DIR"], root.0.join("backend/ask-agent/retainpdf_ask_agent/prompts").to_string_lossy());
+    assert_eq!(env["RETAIN_PI_PROMPTS_DIR"], root.0.join("backend/packages/retainpdf-ask-agent/assets").to_string_lossy());
     assert_eq!(env["RETAIN_PI_THINKING"], "low");
     assert_eq!(env["HOME"], root.0.join("ask-pi/home").to_string_lossy());
     assert_eq!(env["RETAIN_PI_SESSION_DIR"], root.0.join("ask-pi/sessions").to_string_lossy());

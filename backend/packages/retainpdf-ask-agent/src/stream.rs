@@ -10,7 +10,7 @@ use crate::http::{decode, Body, Cancel, Failure, Http, Request, Response, Url};
 use crate::py::{self, prefix, strip, Py};
 use crate::thinking_probe;
 use crate::wire::{self, count, data_url, expect_str, is_type, mark_cache, text_part, Candidates, Headers, Protocol, ThinkingMenu};
-use crate::{Error, Result};
+use crate::{Error, Rejected, Result};
 use retainpdf_json::{array, object, parse, to_string, Object, Style, Value};
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
@@ -200,7 +200,7 @@ impl ModelClient {
             }
             if response.status >= 400 {
                 return match response.read_all() {
-                    Ok(body) => Err(http_error(response.status, response.header("Content-Type"), body)),
+                    Ok(body) => Err(http_error(response, body)),
                     Err(Failure::Cancelled) => Ok(Lines::ended(request, cancel)),
                     Err(failure) => Err(failure.of_model(&request, true).into()),
                 };
@@ -229,8 +229,8 @@ impl Model for ModelClient {
     }
 }
 
-fn http_error(status: u16, content_type: &str, body: Vec<u8>) -> Error {
-    let text = decode(content_type, &body);
+fn http_error(response: Response, body: Vec<u8>) -> Error {
+    let text = decode(response.header("Content-Type"), &body);
     let detail = match parse(&text) {
         Ok(payload) => {
             let error = &payload["error"];
@@ -239,8 +239,9 @@ fn http_error(status: u16, content_type: &str, body: Vec<u8>) -> Error {
         }
         Err(_) => prefix(&text, 300).to_owned(),
     };
+    let Response { status, url, headers, .. } = response;
     let mut error = Error::runtime(format!("模型服务返回 HTTP {status}：{detail}"));
-    error.response = Some(Box::new((status, body)));
+    error.response = Some(Box::new(Rejected { status, url, headers, body: text }));
     error
 }
 

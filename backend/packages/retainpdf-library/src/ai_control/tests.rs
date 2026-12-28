@@ -1,5 +1,5 @@
 //! 控制树：路径、谁看得到什么、快捷方式的定义，以及读书和 Python 自带 agent 一字一样（对照用例
-//! `tests/fixtures/ai_control/book_cases.json`，Python 那边 `backend/ask-agent/tests/test_control_parity.py` 读同一份）。
+//! `tests/fixtures/ai_control/book_cases.json`）。
 
 use super::*;
 

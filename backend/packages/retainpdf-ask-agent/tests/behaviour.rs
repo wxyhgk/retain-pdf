@@ -260,7 +260,7 @@ fn request_bodies_match_python() {
 fn http_errors_carry_the_status() {
     let http = Arc::new(Fake(Mutex::default(), 429));
     let error = client(&http, "openai").stream(&[], &Cancel::new(), &Options::default(), &mut |_| {}).unwrap_err();
-    assert_eq!(error.response.unwrap().0, 429);
+    assert_eq!(error.response.unwrap().status, 429);
 }
 
 // ---- 读书 ----

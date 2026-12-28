@@ -1,6 +1,6 @@
 //! `retry-stage stage=refine`：对已提交的译文原地精修，再原地重渲染一次。
 //!
-//! 精修放在渲染阶段里、真正渲染之前跑（Python `run_refine_for_render`），所以这里不新增
+//! 精修放在渲染阶段里、真正渲染之前跑（`retainpdf-translation-refine` 的 `refine::run`），所以这里不新增
 //! workflow：原地提交一次 Render workflow，并把这次的精修参数写成一次性覆盖
 //! （`specs/refine-override.json`，见 retainpdf-data `worker_command::refine_override`）。
 //! 覆盖**不**进任务的 `translation.refine`：否则之后每次普通重渲染都会再精修、再花钱。

@@ -2,11 +2,8 @@
 
 `retainpdf_pipeline/runtime/pipeline/` 放两样跨阶段的东西（render 阶段不能 import 翻译包，跨阶段的编排只能放在这一层）：
 
-- `render_only_pipeline.py`：**生产渲染进程的入口**。`python -m retainpdf_pipeline.render` 就转到这里：渲染前按 spec 精修译文
-  （`refine.mode != off` 时），跑 render-only，成功后重算一次翻译 QA。精修和 QA 失败只记日志，不影响渲染结果。
-- `phone_layout.py`：手机版。spec 有 `params.phone` 时 `render_only_pipeline.py` 整个交给它：让重排 agent（`backend/layout-agent`）
-  把选的几页排成单栏 PDF。**会调模型、要花钱**，上限写在文件开头。成品交出前由 `pdf_links.py` 去掉外链。
-  结果摘要写在 `artifacts/phone-layout.v1.json`；工作目录 `phone/` 做成后删掉，失败的留着。
+- `render_only_pipeline.py`：**生产渲染进程的入口**。`python -m retainpdf_pipeline.render` 就转到这里：
+  跑 render-only，成功后重算一次翻译 QA，QA 失败只记日志，不影响渲染结果。渲染前的精修 Rust worker 交过来之前就做完了（`retainpdf-translation-refine`）。
 - `book_pipeline.py`：本地 `retainpdf-pipeline book` 在一个进程里把翻译和渲染串起来。生产上阶段顺序由 Rust 编排，不走这里。
 
 这里不承载具体的 OCR provider 解析、翻译模型调用或 PDF 低层渲染细节。
@@ -50,7 +47,7 @@
 
 - 输入源 PDF、翻译产物和渲染参数
 - 输出最终 PDF，以及必要的中间 overlay / typst / 压缩产物
-- 到此为止，不负责 OCR provider 识别，不发起翻译模型请求（例外：手机版 `phone_layout.py` 调模型排版）
+- 到此为止，不负责 OCR provider 识别，不发起翻译模型请求
 
 稳定交接点：
 
@@ -60,7 +57,7 @@
 ## 模块分工
 
 - `render_only_pipeline.py`
-  生产渲染进程入口：精修 → `render/workflow/render_only.py` → 翻译 QA 重算（后两者经 `retainpdf_translation.public`）。
+  生产渲染进程入口：`render/workflow/render_only.py` → 翻译 QA 重算（经 `retainpdf_translation.public`）。
 - `book_pipeline.py`
   本地整书串联，`run_book_pipeline(...)` 把翻译阶段和渲染阶段串起来并返回汇总结果。
 - `__init__.py`

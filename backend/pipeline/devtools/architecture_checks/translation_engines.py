@@ -1,7 +1,7 @@
 """翻译底座和两个引擎的边界（2026-11-20 拆包，方案见
 docs/ops/planning/translation-package/20261120-翻译包拆成底座和两个引擎.md）。
 
-- 普通翻译（批量逐块翻、修复兜底、译前准备、精修、编辑部、表格翻译……）：下面 `CLASSIC_MODULES` 列的模块，
+- 普通翻译（批量逐块翻、修复兜底、译前准备……）：下面 `CLASSIC_MODULES` 列的模块，
   第 2 步搬进了 `retainpdf-translation-classic`（backend/translation-classic，目录结构和翻译包一样）；
 - agent 接线：第 3 步搬进 `backend/translation-agent` 的 `retainpdf_translation_agent_engine`（`AGENT_ENGINE_ROOT`）；
 - 其余都是底座 `retainpdf-translation`：两个引擎共用的前后半段（读文档、接续段、页面策略、回填、断点、清单、质检、请求层、用量……）。
@@ -40,8 +40,6 @@ CLASSIC_MODULES = (
     "workflow.batching",
     "workflow.scheduling",
     "workflow.stages",
-    "workflow.refine",
-    "workflow.editorial",
     "workflow.checkpoint.preparation",
     "workflow.phases.batch_translation",
     "workflow.phases.repair",
@@ -58,8 +56,6 @@ CLASSIC_MODULES = (
     "llm.citation_style",
     "services.preparation",
     "services.agents",
-    "services.editorial",
-    "services.refine",
     "services.fast_path",
     "services.classification.page_classifier",
     "services.classification.prompting",
@@ -159,7 +155,7 @@ def check_translation_engine_boundaries(errors: list[str]) -> None:
         )
         if shared_init:
             pass
-        elif in_classic_package and kind != "classic" and module_name not in {"", "public"}:
+        elif in_classic_package and kind != "classic" and module_name != "":
             errors.append(
                 f"{rel(path)}: '{module_name}' is not a classic engine module but lives in retainpdf_translation_classic; "
                 "move it back to retainpdf_translation or list it in CLASSIC_MODULES (architecture_checks/translation_engines.py)"

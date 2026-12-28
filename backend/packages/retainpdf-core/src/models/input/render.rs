@@ -56,7 +56,7 @@ fn enabled() -> bool {
     true
 }
 
-/// 手机版一次最多选几页；和 Python `runtime/pipeline/phone_layout.py` 的 `MAX_PAGES` 一致。
+/// 手机版一次最多选几页；和 `retainpdf-layout-agent` 的 `MAX_PAGES` 一致。
 pub const PHONE_LAYOUT_MAX_PAGES: usize = 6;
 
 /// 手机版（2026-12-26）：把来源任务里选的几页交给重排 agent，排成手机上看的单栏 PDF。**会调模型、花用户自己 key 的钱。**
@@ -202,12 +202,12 @@ mod contract_tests {
     /// 手机版的页数上限两边各有一份（worker 自己也查），要一样。
     #[test]
     fn phone_layout_page_limit_matches_the_worker() {
-        const WORKER: &str = include_str!("../../../../../pipeline/retainpdf_pipeline/runtime/pipeline/phone_layout.py");
+        const WORKER: &str = include_str!("../../../../retainpdf-layout-agent/src/phone.rs");
         let limit = WORKER
             .lines()
-            .find_map(|line| line.strip_prefix("MAX_PAGES = "))
-            .expect("phone_layout.py 里没有 MAX_PAGES 这一行");
-        assert_eq!(limit.trim(), PHONE_LAYOUT_MAX_PAGES.to_string());
+            .find_map(|line| line.strip_prefix("pub const MAX_PAGES: usize = "))
+            .expect("phone.rs 里没有 MAX_PAGES 这一行");
+        assert_eq!(limit.trim_end_matches(';'), PHONE_LAYOUT_MAX_PAGES.to_string());
     }
 
     /// 自保:解析不出文档就报错,而不是静默变成空操作。

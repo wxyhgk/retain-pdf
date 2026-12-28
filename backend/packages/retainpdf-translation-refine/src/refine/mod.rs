@@ -17,7 +17,7 @@ use desk::{applied, by_id, mark, new_record, Desk};
 use report::stop;
 use retainpdf_json::{object, Value};
 use retainpdf_model_client::{Client, Result};
-use retainpdf_py::{str, Py};
+use retainpdf_py::{str, str_or_empty, Py};
 use retainpdf_stage_base::events::Events;
 use retainpdf_stage_base::log;
 use retainpdf_stage_base::paths::resolve;
@@ -27,15 +27,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Instant;
 
-/// 只渲染的任务在渲染之前调。返回写出的报告；没开、这份译文已经精修过的是 `None`。
+/// 只渲染的任务在渲染之前调。返回写出的报告；没开、自动跑而这份译文已经精修过的是 `None`。
 pub fn run(client: &Client, events: &Events, job_root: &Path, translations_dir: &Path, config: &Config) -> Option<Value> {
     if config.mode == Mode::Off {
         return None;
     }
     let started = Instant::now();
     let path = report::path(job_root);
-    // 自动跑的时候精修过就不再花钱。原意是译文重新翻过就再精修一次，可是报告里的位置读错了，从来比不出来；照旧。
-    if !config.is_manual && path.is_file() {
+    if !config.is_manual && path.is_file() && !is_retranslated(&path, translations_dir) {
         log!("refine: skipped, already refined for this translation -> {}", retainpdf_py::path_text(&path));
         return None;
     }
@@ -80,6 +79,18 @@ pub fn run(client: &Client, events: &Events, job_root: &Path, translations_dir: 
         str(&fixes["skipped"]), str(&report["token_usage"]["total_tokens"]),
     );
     Some(report)
+}
+
+/// 上次精修的不是现在这份译文。看不出是哪一份的当没重翻，免得白花钱。
+fn is_retranslated(report: &Path, translations_dir: &Path) -> bool {
+    let refined = retainpdf_py::read_json(report).unwrap_or_default();
+    let (refined, now) = (&refined["translation"]["before"], desk::identity(translations_dir));
+    let differs = |key: &str| {
+        let (old, new) = (str_or_empty(&refined[key]), str_or_empty(&now[key]));
+        !old.is_empty() && !new.is_empty() && old != new
+    };
+    // 精修自己会让 `generation` 变大，不比它。
+    differs("attempt_id") || differs("fingerprint")
 }
 
 /// 译文目录不是任务自己的那个就不能写回。

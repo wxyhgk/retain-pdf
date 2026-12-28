@@ -33,6 +33,7 @@ mod links;
 mod merge;
 mod object;
 mod outline;
+mod outward;
 mod paint;
 mod picture;
 mod place;

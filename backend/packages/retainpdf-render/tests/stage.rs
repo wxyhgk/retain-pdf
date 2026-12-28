@@ -124,7 +124,6 @@ fn what_rust_cannot_do_yet_is_named() {
     assert_eq!(what("engine", "typst".into()).as_deref(), Some("engine \"typst\""));
     assert_eq!(what("render_mode", "dual".into()).as_deref(), Some("render mode \"dual\""));
     assert_eq!(what("typst_font_family", "LXGW WenKai".into()).as_deref(), Some("font \"lxgw wenkai\""));
-    assert_eq!(what("phone", object! { "pages" => list([]) }).as_deref(), Some("phone"));
     assert_eq!(what("pdf_compress_dpi", 150_i64.into()).as_deref(), Some("pdf_compress_dpi"));
 }
 
