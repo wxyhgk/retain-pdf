@@ -105,49 +105,13 @@ def validate_backend_binary(
         require(os.access(binary, os.X_OK), f"bundled {label} is not executable: {binary}")
 
 
-def validate_pipeline_command(backend_root: Path, payload: dict[str, object]) -> None:
-    # Transitional check: a missing wrapper only warns so legacy bundles
-    # (script entrypoint fallback) still validate during migration.
-    command_rel = str(payload.get("pipelineCommand") or "").strip()
-    if not command_rel:
-        print("warning: bundle manifest missing pipelineCommand; console mode unavailable (script fallback)")
-        return
-    command_bin = backend_root / command_rel
-    if not command_bin.is_file():
-        print(f"warning: bundled pipeline command missing: {command_bin} (script fallback)")
-        return
-    if not is_windows_bundle(payload) and not os.access(command_bin, os.X_OK):
-        print(f"warning: bundled pipeline command is not executable: {command_bin}")
-        return
-    try:
-        if is_windows_bundle(payload) and command_bin.suffix.lower() in {".cmd", ".bat"}:
-            probe_cmd = ["cmd", "/c", str(command_bin), "--help"]
-        else:
-            probe_cmd = [str(command_bin), "--help"]
-        result = subprocess.run(
-            probe_cmd,
-            cwd=backend_root,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=60,
-            check=False,
-        )
-    except Exception as exc:  # noqa: BLE001 - warn-only transitional probe
-        print(f"warning: bundled pipeline command --help probe failed: {exc} (script fallback)")
-        return
-    if result.returncode != 0:
-        print(
-            "warning: bundled pipeline command --help probe failed\n"
-            f"exit code: {result.returncode}\n"
-            f"stdout: {output_summary(result.stdout)}\n"
-            f"stderr: {output_summary(result.stderr)}\n"
-            "(script fallback)"
-        )
-        return
-    print(f"pipeline command probe OK: {command_bin}")
+def validate_no_python(backend_root: Path, payload: dict[str, object]) -> None:
+    """后端不用 Python（2026-12-29），包里带着就是打包脚本又拷进来了。"""
+    require(payload.get("pythonBundled") is False, "bundle manifest must say pythonBundled: false")
+    for name in ("python", "pipeline"):
+        require(not (backend_root / name).exists(), f"bundle must not ship backend/{name}")
+    strays = [path for path in backend_root.rglob("*") if path.suffix in {".py", ".pyc"}]
+    require(not strays, f"bundle must not ship Python files: {[str(path) for path in strays[:5]]}")
 
 
 def validate_typst_bundle(backend_root: Path, payload: dict[str, object]) -> None:
@@ -224,12 +188,9 @@ def main() -> None:
         (backend_root / "config" / "ocr_providers.json").is_file(),
         "bundled provider config missing",
     )
-    require(payload.get("pythonBundled") is True, "bundle manifest missing bundled Python runtime")
+    validate_no_python(backend_root, payload)
     require(payload.get("typstBundled") is True, "bundle manifest missing Typst runtime")
     require(payload.get("typstPackagesBundled") is True, "bundle manifest missing Typst packages")
-    require(bool(payload.get("bundledPythonImportCheck")), "bundle manifest missing Python import check result")
-    if payload.get("targetPlatformName") == "mac":
-        require(bool(payload.get("bundledPythonHome")), "mac bundle manifest missing Python framework home")
 
     bundled_fonts = payload.get("bundledFonts") or []
     require(
@@ -237,7 +198,6 @@ def main() -> None:
         "bundle manifest missing bundled fonts",
     )
 
-    validate_pipeline_command(backend_root, payload)
     validate_typst_bundle(backend_root, payload)
 
     print(f"desktop bundle manifest OK: {manifest_path}")

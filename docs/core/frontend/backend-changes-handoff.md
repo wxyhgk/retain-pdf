@@ -88,9 +88,9 @@
 
 **前端这边做完了（2026-12-29，分支 `feat/desktop-drop-python`，草稿 PR，先不合）**：上面一、二、三都改了，`requirements-desktop-*.txt` 也删了。
 比上表多删的：`prepare-app.mjs` 的 `RETAIN_PDF_SKIP_BUNDLED_RUNTIME_VERIFICATION`、`RETAIN_PDF_BUNDLE_MAC_PYTHON`，`report-package-size.mjs` 的 `app/backend/pipeline`。
-后端补上下面这一半以前，`Tests` 和打包会红。
+后端那一半也在同一个分支上补完了（2026-12-29）。
 
-**四、前端改完以后后端跟着改（要同一次合进去，不然打包会红）**
+**四、后端跟着改的（已做，同一个分支）**
 
 - `.github/scripts/sync_backend_python_requirements.py`：去掉三个桌面目标，不然 `--check` 会因为文件不在而红。
 - `.github/scripts/linux_package_smoke.sh:26`：还在安装包里找 `backend/python/bin/python3`。

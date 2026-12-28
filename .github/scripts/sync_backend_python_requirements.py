@@ -13,14 +13,8 @@ except ModuleNotFoundError:  # pragma: no cover
 
 
 # pipeline 的 extra，后端工作区（backend/pyproject.toml 依赖 retainpdf-pipeline[scan-ocr]，Docker 用 uv export 装）带着：
-# Docker 的两份清单也带上。桌面的清单只放必装的，要不要带由前端定（docs/core/frontend/backend-changes-handoff.md）。
+# Docker 的两份清单也带上。
 DOCKER_PIPELINE_EXTRAS = ("scan-ocr",)
-# 桌面的清单带的 extra（前端定）。scan-ocr（onnxruntime、rapidocr）桌面还没定，不带。
-DESKTOP_PIPELINE_EXTRAS: tuple[str, ...] = ()
-
-DESKTOP_MACOS_EXTRA_HEADER = [
-    "# Legacy compatibility copy. CI should stay aligned with requirements-desktop-posix.txt.",
-]
 
 
 def parse_args() -> argparse.Namespace:
@@ -147,14 +141,11 @@ def _render_requirements(
     lines: list[str],
     *,
     source: str,
-    extra_header: list[str] | None = None,
 ) -> str:
     header = [
         f"# Generated from {source} by .github/scripts/sync_backend_python_requirements.py.",
         "# Do not edit manually.",
     ]
-    if extra_header:
-        header.extend(extra_header)
     return "\n".join(header + [""] + lines) + "\n"
 
 
@@ -195,9 +186,6 @@ def main() -> None:
         requirement for extra in DOCKER_PIPELINE_EXTRAS for requirement in _load_optional_group(pipeline_path, extra)
     ]
     docker_with_test = docker_runtime + pipeline_test
-    desktop_runtime = pipeline_runtime + [
-        requirement for extra in DESKTOP_PIPELINE_EXTRAS for requirement in _load_optional_group(pipeline_path, extra)
-    ]
 
     targets = {
         repo_root / "ops" / "deployment" / "docker" / "requirements-app.txt": _render_requirements(
@@ -207,19 +195,6 @@ def main() -> None:
         repo_root / "ops" / "deployment" / "docker" / "requirements-test.txt": _render_requirements(
             docker_with_test,
             source=pipeline_source,
-        ),
-        repo_root / "frontend" / "desktop" / "requirements-desktop-posix.txt": _render_requirements(
-            desktop_runtime,
-            source=pipeline_source,
-        ),
-        repo_root / "frontend" / "desktop" / "requirements-desktop-windows.txt": _render_requirements(
-            desktop_runtime,
-            source=pipeline_source,
-        ),
-        repo_root / "frontend" / "desktop" / "requirements-desktop-macos.txt": _render_requirements(
-            desktop_runtime,
-            source=pipeline_source,
-            extra_header=DESKTOP_MACOS_EXTRA_HEADER,
         ),
     }
 

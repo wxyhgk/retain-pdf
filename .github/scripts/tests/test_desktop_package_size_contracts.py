@@ -45,32 +45,12 @@ def test_prepare_app_excludes_development_frontend_payloads() -> None:
     assert 'parts[1] === "assets"' in prepare
 
 
-def test_prepare_app_copies_only_canonical_pipeline_runtime() -> None:
+def test_prepare_app_never_copies_python() -> None:
     prepare = _text("frontend/desktop/scripts/prepare-app.mjs")
 
-    assert "canonicalPipelineEntries" in prepare
-    assert '"entrypoints"' in prepare
-    assert '"retainpdf_pipeline"' in prepare
-    assert "canonicalPipelineEntries.has(parts[0])" in prepare
-    assert 'part === "__pycache__"' in prepare
-
-
-def test_prepare_app_prunes_non_runtime_python_payloads() -> None:
-    prepare = _text("frontend/desktop/scripts/prepare-app.mjs")
-    prune = _text("frontend/desktop/scripts/runtime-prune.mjs")
-
-    assert "pruneBundledMacPythonRuntime" in prepare
-    assert "pruneBundledPortablePythonRuntime" in prepare
-    for payload in [
-        '"Documentation"',
-        '"ensurepip"',
-        '"idlelib"',
-        '"tkinter"',
-        '"pip"',
-        '"setuptools"',
-        '"__pycache__"',
-    ]:
-        assert payload in prune
+    assert "pythonBundled: false" in prepare
+    for gone in ("retainpdf_pipeline", "bundledPython", "canonicalPipelineEntries"):
+        assert gone not in prepare
 
 
 def test_mac_dmg_uses_lzfse_compression() -> None:
