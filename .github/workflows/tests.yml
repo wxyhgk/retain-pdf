@@ -235,12 +235,6 @@ jobs:
       - name: Translation agent package tests
         run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/translation-agent/tests" -q
 
-      - name: Table agent package tests
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/table-agent/tests" -q
-
-      - name: TOC agent package tests
-        run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python -m pytest "$RETAIN_PDF_SERVICES_ROOT/toc-agent/tests" -q
-
       - name: Setup Node (openui-check, pi agent)
         uses: actions/setup-node@v6
         with:

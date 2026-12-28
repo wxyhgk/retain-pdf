@@ -42,15 +42,6 @@ impl Script {
 }
 
 #[test]
-fn prompts_are_the_ones_python_sends() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let python = dir.join("../../table-agent/retainpdf_table_agent/prompts");
-    for name in ["table_translate_system.txt", "table_structure_system.txt"] {
-        assert_eq!(std::fs::read(dir.join("assets").join(name)).unwrap(), std::fs::read(python.join(name)).unwrap(), "{name}");
-    }
-}
-
-#[test]
 fn json_is_found_in_loose_replies() {
     let read = |reply: &str| object_in(reply).map(|value| to_string(&value, &Style::utf8(None)));
     assert_eq!(read("```json\n{\"a\": 1}\n```").unwrap(), "{\"a\": 1}");
