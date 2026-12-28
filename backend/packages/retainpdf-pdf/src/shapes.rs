@@ -232,7 +232,31 @@ impl Device<'_> for Shapes {
     }
 }
 
+struct GlyphColors(Vec<(Rect, [u8; 3])>);
+
+impl Device<'_> for GlyphColors {
+    fn glyph(&mut self, glyph: &ShownGlyph<'_>) {
+        if !glyph.code.text.trim().is_empty() {
+            let matrix = &glyph.matrix;
+            let size = (matrix[0] * matrix[3] - matrix[1] * matrix[2]).abs().sqrt();
+            self.0.push((char_box(matrix, glyph.font, size, glyph.advance), glyph.color));
+        }
+    }
+
+    fn wants_shapes(&self) -> bool {
+        true
+    }
+}
+
 impl Document {
+    /// 每个字的框和颜色，空格不算。
+    pub fn glyph_colors(&self, page: Ref) -> Result<Vec<(Rect, [u8; 3])>> {
+        let mut device = GlyphColors(Vec::new());
+        run_page(self, page, &IDENTITY, &mut device)?;
+        Ok(device.0)
+    }
+
+
     /// 这一页画了什么、在哪。
     pub fn shapes(&self, page: Ref) -> Result<Vec<Shape>> {
         let mut device = Shapes::default();

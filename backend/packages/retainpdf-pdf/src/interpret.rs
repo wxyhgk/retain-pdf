@@ -7,7 +7,7 @@ use retainpdf_font::{apply, multiply, Matrix, Segment};
 
 use crate::canvas::{invert, Blend, Canvas, Style};
 use crate::cmap::utf16;
-use crate::color::Space;
+use crate::color::{Rgb, Space};
 use crate::content::{Operation, Operators};
 use crate::document::Document;
 use crate::fonts::{Code, PdfFont};
@@ -43,6 +43,8 @@ pub(crate) struct ShownGlyph<'a> {
     /// `Tr`：0 填充、1 描边、2 都有、3 不可见，加 4 是同时当裁剪。
     pub mode: i64,
     pub opacity: f64,
+    /// 要颜色的（`wants_shapes`）才准，别的总是黑。
+    pub color: Rgb,
     /// 第几段文本：`BT`、换颜色、换图形状态、标记内容的边界都另起一段。
     pub object: usize,
 }
@@ -973,8 +975,9 @@ impl Interpreter<'_, '_> {
             matrix = multiply(&[1.0, 0.0, 0.0, 1.0, -x, -y], &matrix);
         }
         let opacity = if state.mode & 3 == 1 { state.stroke_opacity } else { state.fill_opacity };
+        let color = if state.mode & 3 == 1 { state.look.stroke.color } else { state.look.fill.color };
         let object = self.text_objects;
-        let glyph = ShownGlyph { font, code, matrix, advance: code.advance, mode: state.mode, opacity, object };
+        let glyph = ShownGlyph { font, code, matrix, advance: code.advance, mode: state.mode, opacity, color, object };
         self.device.glyph(&glyph);
         if self.draws {
             self.paint_glyph(&glyph, state);
