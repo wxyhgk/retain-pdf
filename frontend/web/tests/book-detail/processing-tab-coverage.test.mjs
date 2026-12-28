@@ -204,7 +204,7 @@ test("翻译完成：重做的动作挂在流水线各站上，点哪站列哪�
   const doc = dom.window.document;
   const station = (key) => host.querySelector(`[data-station-action='${key}']`);
   assert.deepEqual([...host.querySelectorAll("[data-station-action]")].map((node) => node.dataset.stationAction), ["ocr", "translate", "render"]);
-  for (const id of ["book-detail-retry-render-btn", "book-detail-start-ocr-btn", "book-detail-render-engine"]) {
+  for (const id of ["book-detail-retry-render-btn", "book-detail-start-ocr-btn"]) {
     assert.equal(doc.getElementById(id), null, `${id} 默认收起`);
   }
   assert.equal(host.querySelector(".book-detail-ocr-range"), null, "OCR 页码选项也收起");
@@ -221,7 +221,7 @@ test("翻译完成：重做的动作挂在流水线各站上，点哪站列哪�
   assert.equal(station("translate").getAttribute("aria-expanded"), "false", "一次只开一站");
   assert.deepEqual(rows(), ["render"]);
   const renderRow = host.querySelector("[data-reprocess-stage='render']");
-  assert.ok(renderRow.querySelector("#book-detail-render-engine"), "引擎选择挨着重新渲染");
+  assert.equal(renderRow.querySelector("select"), null, "重新渲染没有要选的");
   assert.match(renderRow.textContent, /不产生费用/);
   await open("ocr");
   assert.deepEqual(rows(), ["ocr"]);

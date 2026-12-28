@@ -125,7 +125,7 @@ test("后端列出的 refine（老的编辑部精修）不再提供：清单里�
   dom.window.close();
 });
 
-test("重新渲染：可选排版引擎，选了就带 overrides.render.engine；不选沿用原引擎；都不偷偷改走断点续跑", async () => {
+test("重新渲染：没有引擎可选、不带 overrides；不偷偷改走断点续跑", async () => {
   const dom = makeDom();
   const React = await import("react");
   const { createRoot } = await import("react-dom/client");
@@ -165,32 +165,21 @@ test("重新渲染：可选排版引擎，选了就带 overrides.render.engine�
   }
   const root = createRoot(dom.window.document.getElementById("root"));
   root.render(React.createElement(Probe));
-  const select = await waitFor(() => dom.window.document.getElementById("book-detail-render-engine"), "引擎下拉");
-  const button = dom.window.document.getElementById("book-detail-retry-render-btn");
+  const button = await waitFor(() => {
+    const node = dom.window.document.getElementById("book-detail-retry-render-btn");
+    return node && !node.disabled ? node : null;
+  }, "重新渲染按钮可点");
+  assert.equal(dom.window.document.querySelector("select"), null, "没有下拉");
 
   click(dom, button);
-  await waitFor(() => calls.length === 1, "不选引擎时提交");
+  await waitFor(() => calls.length === 1, "提交");
   // 以前失败任务会先试断点续跑；续跑计划可能是「从翻译继续」，和「重新渲染」不是一回事。
   assert.deepEqual(calls[0], [
     "retry",
     "job-render-1",
     "render",
     { stage: "render", create_new_job: false, document_id: "doc-1" },
-  ], "不选引擎：直接重新渲染，沿用原引擎");
-
-  const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype, "value").set;
-  setter.call(select, "typst");
-  select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
-  await waitFor(() => select.value === "typst", "选中 Typst");
-  await waitFor(() => !button.disabled, "按钮恢复可点");
-  click(dom, button);
-  await waitFor(() => calls.length === 2, "选了引擎后提交");
-  assert.deepEqual(calls[1], [
-    "retry",
-    "job-render-1",
-    "render",
-    { stage: "render", create_new_job: false, overrides: { render: { engine: "typst" } }, document_id: "doc-1" },
-  ]);
+  ], "直接重新渲染");
 
   root.unmount();
   dom.window.close();

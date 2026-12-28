@@ -6,7 +6,6 @@ import type {
 import type { WorkflowPreferences } from "../workflow-preferences.js";
 
 import { translationProtocolFor, getOcrProviderDefinition, normalizeOcrProvider } from "@/platform/config/providers.js";
-import { RENDER_FONT_STORAGE_KEY } from "@/platform/config/storage-keys.js";
 
 /** Developer/workflow config fields consumed by payload builders. */
 export interface WorkflowDeveloperConfig {
@@ -26,8 +25,6 @@ export interface WorkflowDeveloperConfig {
   compileWorkers?: number;
   timeoutSeconds?: number;
   translateTitles?: boolean;
-  typstFontFamily?: string;
-  typst_font_family?: string;
   [key: string]: unknown;
 }
 
@@ -79,8 +76,6 @@ export interface BuildTranslationPayloadOptions {
 
 export interface BuildRenderPayloadOptions {
   developerConfig: Pick<WorkflowDeveloperConfig, "compileWorkers"> | WorkflowDeveloperConfig;
-  /** 用户偏好（workflow-preferences.ts）。这里用 renderEngine；缺省 / auto 不发 engine。 */
-  preferences?: Partial<WorkflowPreferences>;
   constants: WorkflowPayloadConstants;
 }
 
@@ -188,38 +183,16 @@ export function tableTranslationFields(mode: unknown): Pick<TranslationInput, "t
   return mode === "translate" ? { tables: "translate" } : {};
 }
 
-function resolveStoredFontFamily(fallback: unknown): string {
-  const fb = `${fallback || ""}`.trim();
-  const fromConfig = "";
-  void fromConfig;
-  try {
-    if (typeof localStorage !== "undefined") {
-      const stored = `${localStorage.getItem(RENDER_FONT_STORAGE_KEY) || ""}`.trim();
-      if (stored) return stored;
-    }
-  } catch {}
-  return fb;
-}
-
-/** 下拉 → render.engine。auto 不发字段，跟着后端默认走。 */
-export function renderEngineFields(engine: unknown): Pick<RenderInput, "engine"> {
-  return engine === "rpr_fit" || engine === "typst" ? { engine } : {};
-}
-
+// 排版引擎、字体没得选（后端只剩 rpr_fit 和思源宋体，2026-12-28）：不发 engine，字体固定发默认值；
+// 以前存在浏览器里的选择不再读。
 export function buildRenderPayload({
   developerConfig,
-  preferences,
   constants,
 }: BuildRenderPayloadOptions): RenderInput {
-  const cfg = developerConfig as WorkflowDeveloperConfig;
-  const cfgFont = `${(cfg.typstFontFamily as string) || (cfg.typst_font_family as string) || ""}`.trim();
-  const storedFont = resolveStoredFontFamily(constants.DEFAULT_TYPST_FONT_FAMILY);
-  const typstFont = cfgFont || storedFont || `${constants.DEFAULT_TYPST_FONT_FAMILY || ""}`.trim() || "Source Han Serif SC";
   return {
-    ...renderEngineFields(preferences?.renderEngine),
     render_mode: constants.DEFAULT_RENDER_MODE,
     compile_workers: developerConfig.compileWorkers,
-    typst_font_family: typstFont,
+    typst_font_family: constants.DEFAULT_TYPST_FONT_FAMILY,
     pdf_compress_dpi: constants.DEFAULT_PDF_COMPRESS_DPI,
     translated_pdf_name: constants.DEFAULT_TRANSLATED_PDF_NAME,
     body_font_size_factor: constants.DEFAULT_BODY_FONT_SIZE_FACTOR,

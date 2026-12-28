@@ -232,32 +232,18 @@ test("翻译质量档位记在本机，读写失败时退回普通", async () =>
   }
 });
 
-test("排版引擎：默认不发 engine（跟后端默认），选了新引擎 / Typst 才发", () => {
-  const base = { developerConfig: developerConfig(), constants };
-  const legacy = buildRenderPayload(base);
-  assert.equal("engine" in legacy, false);
-  assert.deepEqual(buildRenderPayload({ ...base, preferences: { renderEngine: "auto" } }), legacy);
-  assert.equal(buildRenderPayload({ ...base, preferences: { renderEngine: "rpr_fit" } }).engine, "rpr_fit");
-  assert.equal(buildRenderPayload({ ...base, preferences: { renderEngine: "typst" } }).engine, "typst");
-  assert.equal("engine" in buildRenderPayload({ ...base, preferences: { renderEngine: "bogus" } }), false);
-});
-
-test("排版引擎选择记在本机，不认识的值退回默认", () => {
-  const store = new Map();
+test("排版引擎、字体没得选：不发 engine，字体固定；浏览器里以前存的选择不管用", () => {
   const original = globalThis.localStorage;
-  globalThis.localStorage = {
-    getItem: (key) => (store.has(key) ? store.get(key) : null),
-    setItem: (key, value) => store.set(key, String(value)),
-  };
+  const stored = { "retainpdf.renderEngine": "typst", "retainpdf.render.typst_font_family": "LXGW WenKai" };
+  globalThis.localStorage = { getItem: (key) => stored[key] ?? null, setItem: () => {} };
   try {
+    const payload = buildRenderPayload({ developerConfig: { ...developerConfig(), typstFontFamily: "LXGW WenKai" }, constants });
+    assert.equal("engine" in payload, false);
+    assert.equal(payload.typst_font_family, constants.DEFAULT_TYPST_FONT_FAMILY);
     const view = createWorkflowViewFeature();
-    assert.equal(view.preferences().renderEngine, "auto");
-    view.setPreference("renderEngine", "rpr_fit");
-    assert.equal(createWorkflowViewFeature().preferences().renderEngine, "rpr_fit", "新开的视图沿用上次的选择");
-    view.setPreference("renderEngine", "rpr");
-    assert.equal(view.preferences().renderEngine, "auto");
-    view.setPreference("bogusKey", "x");
-    assert.equal("bogusKey" in view.preferences(), false, "不认识的偏好键忽略");
+    assert.equal("renderEngine" in view.preferences(), false);
+    view.setPreference("renderEngine", "typst");
+    assert.equal("renderEngine" in view.preferences(), false, "不认识的偏好键忽略");
   } finally {
     globalThis.localStorage = original;
   }
