@@ -14,7 +14,7 @@ use super::{prescan, Book, SCHEMAS, TARGET_LANGUAGE};
 use crate::ask::{ask, in_parallel, messages, request_digest};
 use retainpdf_json::{object, parse, Object, Value};
 use retainpdf_model_client::structured::extract_json_text;
-use retainpdf_model_client::{Call, Result};
+use retainpdf_model_client::{Call, Error, Result};
 use retainpdf_py::unicode::casefold;
 use retainpdf_py::{prefix, str, truthy, words, Py};
 use retainpdf_stage_base::log;
@@ -54,7 +54,7 @@ pub fn run(book: &Book, base: &mut Value) -> Result<()> {
         request(book, batch, at + 1, batches.len())
             .map_err(|error| log!("term-review: batch {} failed: {}: {error}", at + 1, error.kind()))
             .ok()
-    });
+    }, |_| Ok::<_, Error>(()))?;
     let failed: Vec<_> = answers.iter().enumerate().filter(|(_, answer)| answer.is_none()).map(|(at, _)| Value::from(at + 1)).collect();
     let batch_count = batches.len();
     let mut terms = terms.to_vec();
@@ -203,7 +203,7 @@ fn apply(term: &mut Value, (category, proposed, is_annotated): &(&'static str, S
 // ── 锁定的术语之间不能互相打架 ──────────────────────────────────────────────
 
 /// 只差单复数、连字符的统一成一个译法；长词条里含着短词条时，译法也用短词条锁定的那个。返回改了什么。
-fn harmonize(terms: &mut [Value]) -> Result<Vec<Value>> {
+pub fn harmonize(terms: &mut [Value]) -> Result<Vec<Value>> {
     let mut locked = Vec::new();
     for (at, term) in terms.iter().enumerate() {
         if term["origin"].as_str() == Some(EXTRACTED) && treatment(term)? == "lock" {

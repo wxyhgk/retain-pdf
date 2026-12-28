@@ -4,7 +4,7 @@ use retainpdf_model_client::{Call, Result};
 use retainpdf_translation_core::hash::sha256_json;
 use retainpdf_translation_workflow::engine::Plan;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::mpsc;
 
 /// 单子里写内容、温度、格式这些；连接和记账这里填。`kind`、`identities` 每次运行都要一样，执行器靠它认出问过的请求。
 pub(crate) fn ask(plan: &Plan, kind: &str, identities: Vec<String>, call: Call) -> Result<String> {
@@ -31,22 +31,37 @@ pub(crate) fn request_digest(prompt_version: &str, model: &str, messages: &[Valu
     sha256_json(&object! { "prompt_version" => prompt_version, "model" => model, "messages" => messages.to_vec() })
 }
 
-/// 几个线程一起做，结果按原来的次序。一件没做成不影响别的。
-pub(crate) fn in_parallel<T: Sync, R: Send>(jobs: &[T], workers: usize, work: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
+/// 几个线程一起做，结果按原来的次序；一件没做成不影响别的。每做完一件在调用方的线程里报一声做完了几件。
+pub(crate) fn in_parallel<T: Sync, R: Send, E>(
+    jobs: &[T], workers: usize, work: impl Fn(usize, &T) -> R + Sync, mut done: impl FnMut(usize) -> std::result::Result<(), E>,
+) -> std::result::Result<Vec<R>, E> {
+    let mut results: Vec<_> = jobs.iter().map(|_| None).collect();
     if workers <= 1 || jobs.len() <= 1 {
-        return jobs.iter().enumerate().map(|(at, job)| work(at, job)).collect();
-    }
-    let next = AtomicUsize::new(0);
-    let results: Vec<_> = jobs.iter().map(|_| Mutex::new(None)).collect();
-    std::thread::scope(|scope| {
-        for _ in 0..workers.min(jobs.len()) {
-            scope.spawn(|| loop {
-                let at = next.fetch_add(1, Ordering::Relaxed);
-                let Some(job) = jobs.get(at) else { break };
-                let result = work(at, job);
-                *results[at].lock().unwrap() = Some(result);
-            });
+        for (at, job) in jobs.iter().enumerate() {
+            results[at] = Some(work(at, job));
+            done(at + 1)?;
         }
-    });
-    results.into_iter().map(|result| result.into_inner().unwrap().expect("每件都做了")).collect()
+    } else {
+        let next = AtomicUsize::new(0);
+        let (sender, answers) = mpsc::channel();
+        std::thread::scope(|scope| {
+            for _ in 0..workers.min(jobs.len()) {
+                let (sender, next, work) = (sender.clone(), &next, &work);
+                scope.spawn(move || loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(job) = jobs.get(at) else { break };
+                    if sender.send((at, work(at, job))).is_err() {
+                        break;
+                    }
+                });
+            }
+            drop(sender);
+            for (count, (at, result)) in answers.iter().enumerate() {
+                results[at] = Some(result);
+                done(count + 1)?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(results.into_iter().flatten().collect())
 }

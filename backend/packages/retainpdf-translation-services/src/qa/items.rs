@@ -21,9 +21,10 @@ pub struct Item {
     member_ids: Vec<String>,
     /// 这一块自己的原文，不是整组的。
     pub source: String,
-    protected_source: String,
+    /// 公式换成占位符的，没有就是 `source`；`protected_translated` 同。
+    pub protected_source: String,
     pub translated: String,
-    protected_translated: String,
+    pub protected_translated: String,
     /// 为什么不查；空串是要查。
     pub skip_reason: String,
     pub is_reference: bool,

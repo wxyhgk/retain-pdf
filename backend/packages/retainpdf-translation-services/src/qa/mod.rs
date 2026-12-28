@@ -21,6 +21,7 @@ pub use report::{
     TRANSLATION_QA_FILE_NAME,
 };
 pub use rewrite::untranslated_ref_rewrites;
+pub use text::math as inline_math;
 
 use items::Unit;
 use retainpdf_json::{object, Value};

@@ -15,7 +15,8 @@ mod review;
 mod segments;
 mod style;
 
-pub(crate) use review::{is_injected, treatment};
+pub(crate) use candidate::is_usable_target;
+pub(crate) use review::{harmonize, is_injected, treatment};
 pub(crate) use style::render as render_style_guidance;
 pub(crate) use base::glossary_entries as term_base_entries;
 
@@ -262,7 +263,7 @@ pub(crate) fn load_term_base(dir: &Path) -> Option<Value> {
     base::load(&dir.join(TERM_BASE_FILE_NAME))
 }
 
-fn save(path: &Path, payload: &Value) -> Result<()> {
+pub(crate) fn save(path: &Path, payload: &Value) -> Result<()> {
     Ok(atomic_write(path, true, |out| {
         to_writer(payload, &Style::utf8(Some(2)), out)?;
         Ok(out.write_all(b"\n")?)

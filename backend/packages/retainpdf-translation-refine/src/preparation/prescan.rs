@@ -5,7 +5,7 @@ use super::{event_payload, now, Book, SCHEMAS, TARGET_LANGUAGE};
 use crate::ask::{in_parallel, messages, request_digest};
 use retainpdf_json::{object, Object, Value};
 use retainpdf_model_client::structured::parse_structured_json;
-use retainpdf_model_client::{Call, Result};
+use retainpdf_model_client::{Call, Error, Result};
 use retainpdf_py::{eq, read_json, str, str_or_empty, strip, Py};
 use retainpdf_stage_base::events::Event;
 use retainpdf_stage_base::io::{save_json_atomic, Layout};
@@ -85,7 +85,7 @@ pub fn run(book: &Book, batches: &[&[Segment]]) -> Result<Vec<Batch>> {
             report(state.1)?;
         }
         Ok(terms)
-    });
+    }, |_| Ok::<_, Error>(()))?;
     for (batch, terms) in results.iter_mut().filter(|batch| !batch.is_reused).zip(answers) {
         batch.terms = terms?;
     }
