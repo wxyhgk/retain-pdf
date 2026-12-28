@@ -5,14 +5,11 @@
 
 use retainpdf_pdf::{Document, Ref, Shape, ShapeKind, StripAreas};
 
+use crate::analysis::{has_background_image, page_rect, shape_rect};
 use crate::rect::{tidy, Rect};
 
 /// 内容流有这么大（解开以后）就不改写了，太慢。
 const MAX_CONTENT: usize = 1_000_000;
-/// 图盖住这么多页面，页面上的字多半是图里的。
-const BACKGROUND_COVERAGE: f64 = 0.75;
-/// 背景切成一条条的：至少几条、每条多宽、合起来盖住多少。
-const TILES: (usize, f64, f64) = (8, 0.6, 0.65);
 /// 填色的小路径可能是画出来的字：最大高度、面积。
 const GLYPH_PATH: (f64, f64) = (32.0, 3500.0);
 
@@ -98,8 +95,7 @@ impl Drawn {
     fn new(shapes: Vec<Shape>) -> Self {
         let mut drawn = Self { text: Vec::new(), images: Vec::new(), vectors: Vec::new() };
         for shape in shapes {
-            let [x0, y0, x1, y1] = shape.bbox;
-            let rect = Rect::new(x0, y0, x1, y1);
+            let rect = shape_rect(&shape);
             if rect.is_empty() {
                 continue;
             }
@@ -118,28 +114,6 @@ impl Drawn {
     fn overlap(&self, rects: &[Rect]) -> (usize, f64) {
         let areas = rects.iter().flat_map(|rect| self.text.iter().map(|text| text.intersect(rect).area())).filter(|area| *area > 0.0);
         areas.fold((0, 0.0), |(count, total), area| (count + 1, total + area))
-    }
-
-    fn has_background_image(&self, page: &Rect) -> bool {
-        let whole = page.area().max(1.0);
-        let images: Vec<Rect> = self.images.iter().map(|image| image.intersect(page)).filter(|image| !image.is_empty()).collect();
-        if images.iter().any(|image| image.area() / whole >= BACKGROUND_COVERAGE) {
-            return true;
-        }
-        let (count, width, coverage) = TILES;
-        let mut tiles: Vec<Rect> = images.into_iter().filter(|image| image.width() / page.width().max(1.0) >= width).collect();
-        if tiles.len() < count {
-            return false;
-        }
-        tiles.sort_by(|a, b| (a.y0, a.x0).partial_cmp(&(b.y0, b.x0)).unwrap_or(std::cmp::Ordering::Equal));
-        let mut bands: Vec<Rect> = Vec::new();
-        for tile in tiles {
-            match bands.last_mut() {
-                Some(band) if tile.y0 <= band.y1 + 1.0 => *band = band.union(&tile),
-                _ => bands.push(tile),
-            }
-        }
-        bands.iter().map(Rect::area).sum::<f64>() / whole >= coverage
     }
 }
 
@@ -178,9 +152,7 @@ pub fn plan_page(document: &Document, page: Ref, items: &[Item], protected: &[Re
     if drawn.overlap(&tidy(view.iter().copied())).0 == 0 {
         return PagePlan::skipped(Skip::NoTextOverlap);
     }
-    let [x0, y0, x1, y1] = document.visible_box(page);
-    let (width, height) = if document.rotation(page) % 180 == 0 { (x1 - x0, y1 - y0) } else { (y1 - y0, x1 - x0) };
-    if drawn.has_background_image(&Rect::new(0.0, 0.0, width, height)) {
+    if has_background_image(&drawn.images, &page_rect(document, page)) {
         return PagePlan::skipped(Skip::VisualBackground);
     }
     let placed = |rects: &mut dyn Iterator<Item = &Rect>| -> Vec<Rect> { rects.filter(|rect| !rect.is_empty()).map(|rect| placement.place(rect)).collect() };

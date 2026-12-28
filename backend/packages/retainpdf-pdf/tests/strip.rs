@@ -95,3 +95,18 @@ fn form_inside_itself_ends() {
     }
     assert_eq!(document.strip_text(page, &areas(&[TOP], &[]), true), Stripped { removed: 1, forms: 1 });
 }
+
+#[test]
+fn images_without_a_size_become_empty_forms() {
+    let mut document = Document::parse(
+        b"%PDF-1.7\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n\
+          3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj\n\
+          4 0 obj<</Subtype/Image/Width 1/Height 1/Length 1>>stream\nx\nendstream endobj\n\
+          5 0 obj<</Subtype/Image/Width 0/Height 1/Length 1>>stream\nx\nendstream endobj\ntrailer<</Root 1 0 R>>"
+            .to_vec(),
+    )
+    .unwrap();
+    assert_eq!(document.replace_broken_images(), 1);
+    let subtype = |id| document.get(id).as_dict().unwrap().get("Subtype").and_then(|name| name.as_name()).unwrap().to_vec();
+    assert_eq!((subtype(4), subtype(5)), (b"Image".to_vec(), b"Form".to_vec()));
+}

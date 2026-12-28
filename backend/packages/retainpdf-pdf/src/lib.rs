@@ -36,6 +36,7 @@ mod shading;
 mod shapes;
 mod strip;
 mod text;
+mod tidy;
 mod write;
 
 pub use document::Document;

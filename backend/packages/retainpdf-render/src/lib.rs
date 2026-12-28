@@ -1,9 +1,11 @@
 //! 把译文排回 PDF。眼下有：
 //!
+//! - `analysis`：每一页是文字页、扫描件还是画满线条的。
 //! - `cleanup`：原文的字擦哪些地方、哪些地方不许动、哪些页不擦。
 //! - `rect`：矩形的交、并、切开。
 
 #![forbid(unsafe_code)]
 
+pub mod analysis;
 pub mod cleanup;
 pub mod rect;
