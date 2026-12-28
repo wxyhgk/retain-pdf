@@ -274,4 +274,40 @@ mod tests {
         assert!(!is_misplaced("Error", "错误（Error）"));
         assert!(!is_misplaced("where $x_1$ is the state of the system", "其中 $x_1$ 是系统的状态"));
     }
+
+    fn block(source: &str) -> Value {
+        object! { "item_id" => "a", "block_type" => "text", "metadata" => object! { "structure_role" => "body" }, "protected_source_text" => source }
+    }
+
+    #[test]
+    fn asks_again_only_when_english_words_came_back() {
+        let kept = object! { "decision" => "keep_origin", "translated_text" => "" };
+        for text in ["DFT", "B3LYP/6-31G*", "https://example.org/data", "$ \\mu_x $", "(8.94)"] {
+            assert!(!is_echo(&block(text), &kept).unwrap(), "{text}");
+        }
+        for text in ["EXAMPLE", "We have", "First angle", "Matrix Form of the Roothaan Equations"] {
+            assert!(is_echo(&block(text), &kept).unwrap(), "{text}");
+        }
+        assert!(!is_echo(&block("We have"), &object! { "decision" => "translate", "translated_text" => "我们有" }).unwrap());
+    }
+
+    #[test]
+    fn sees_a_lost_half_by_its_citations() {
+        let first = "The first methods were slow and needed a large amount of material for every single run [1-3]. ".repeat(5);
+        let later = "Later work removed that limit with a small flow cell and a much shorter reaction time [6,7]. ".repeat(3);
+        let third = "A second group reached the same result with a simple lamp and no special equipment at all [8]. ".repeat(3);
+        let half = "最早的方法很慢，每次实验都要用掉大量原料[1-3]。".repeat(5);
+        let lost = |source: &str, text: &str| lost_citations(&block(source), &object! { "decision" => "translate", "translated_text" => text }).unwrap();
+        let source = [&*first, &later, &third].concat();
+        assert_eq!(lost(&source, &half), ["[6,7]", "[6,7]", "[6,7]", "[8]", "[8]", "[8]"]);
+        // 编号换了写法、写成区间也算译了
+        assert!(lost(&source, &format!("{half}后来的工作$^{{6,7}}$，另一组〔8〕。")).is_empty());
+        let apart = format!("{}[3], [4], [5], [6].", "The modules in one string carry the same output current in every case we looked at. ".repeat(10));
+        assert!(lost(&apart, "各模块串联，输出电流相同³⁻⁶。").is_empty());
+        assert_eq!(lost(&apart, "各模块串联，输出电流相同。"), ["[3]", "[4]", "[5]", "[6]"]);
+        // 只少一处、短段落、没有引用的不管
+        assert!(lost(&[&*first, &later].concat(), &half).is_empty());
+        assert!(lost("Short text [1] and [2].", "短文。").is_empty());
+        assert!(lost(&"Plain words without any marks at all. ".repeat(30), &half).is_empty());
+    }
 }

@@ -6,7 +6,7 @@
 录完再 `UPDATE_FLOWS=1 cargo test -p retainpdf-translation-classic --test flows`，换成 Rust 版的答案；两份的差别只该有这几处有意不同的：
 一块怎么问都不行时整本不停、只算这一块没翻成；公式占位符丢了能换带标签的写法再问，带标签的译文收得下（Python 版前一处必出错、后一处必不收）；
 换个问法、逐句翻才翻成的，术语和公式的占位符也还原（Python 版会把 `<t1-513/>` 留在译文里，有公式的块逐句翻必不收）；几块并着问的提示词、
-串到别的块的译文不收（2026-12-28 只改了 Rust 版）；诊断里命中的术语条数。Python 版删掉以后这个脚本一起删。
+串到别的块的译文不收、列表项补回圆点（2026-12-28 只改了 Rust 版）；诊断里命中的术语条数。Python 版删掉以后这个脚本一起删。
 """
 from __future__ import annotations
 
@@ -59,6 +59,10 @@ def batch_of(user):
 
 TAGS_DONE = {"text": "<<<ITEM item_id=p001-b000>>>\n" + "".join(f"第 {n} 个山谷的苹果产量由 @@P{n}@@ 估出。" for n in range(1, 9)) + "\n<<<END>>>"}
 TAGGED = {"text": "<<<ITEM item_id=p001-b000>>>\n苹果质量 @@P1@@ 大于苹果重量 @@P2@@，那时果园一周浇两次水。\n<<<END>>>"}
+
+
+def said(text):
+    return 200, text, "stop", None
 
 
 def structured(kind, user):
@@ -162,6 +166,14 @@ def book(name, paragraphs, replies, **options):
             "math_mode": "direct_typst", "batch_size": 1, "glossary": [], "mode": "fast", "preparation": "off", "env": {}, "is_paged": False, **options}
 
 
+# 引用编号认得出漏了后半段的长段
+FIRST, LATER, THIRD = [
+    "The first apple methods were slow and needed a large amount of material for every single run [1-3]. " * 5,
+    "Later work removed that limit with a small flow cell and a much shorter reaction time [6,7]. " * 3,
+    "A second group reached the same result with a simple lamp and no special equipment at all [8]. " * 3,
+]
+LEFT = "最早的方法很慢，每次实验都要用掉大量昂贵的原料，还常常失败[1-3]。" * 8
+WHOLE = LEFT + "后来的工作用小型流动池去掉了这个限制，反应时间也短得多[6,7]。" * 3 + "另一个小组只用一盏灯就得到了同样的结果[8]。" * 3
 KEPT = [{"source": word, "target": word, "level": "preserve"} for word in ("fruit", "frost")]
 HELD = {"math_mode": "placeholder"}
 BATCH = {"batch_size": 8}
@@ -186,6 +198,18 @@ BOOKS = [
     book("direct long text all bad", [LONG, PEAR], {"apple": ["review"]}),
     book("direct long text without sentences", ENDLESS, {}),
     book("direct glossary", MATH, {}, glossary=[{"source": "apple", "target": "苹果", "level": "strict"}, {"source": "orchard", "target": "果园"}]),
+    *(book(f"direct lost half {name}", [f"{FIRST}{LATER}{THIRD}".strip(), PEAR], {"apple": [said(LEFT), *rest]})
+      for name, rest in {"then whole": [said(WHOLE)], "then shorter": [said(LEFT[:-10])], "then empty": ["empty"], "then 502": ["502"], "then review": ["review"]}.items()),
+    book("direct cited otherwise", f"{FIRST}{LATER}{THIRD}".strip(), {"apple": [said(LEFT + "后来的工作$^{6,7}$，另一组〔8〕。")]}),
+    *(book(f"direct cleans {name}", source, {"apple": [said(text)]}) for name, (source, text) in {
+        "a repeated source": ("The apple energy has the same form as before.", "The apple energy has the same form as before.苹果的能量和前面的形式相同。"),
+        "a leading where": ("where the apple energy is minimal along the path", "where 苹果的能量沿路径最小"),
+        "a missing bullet": ("• The apple tree is watered twice a week.", "苹果树每周浇两次水。"),
+        "another bullet": ("• The apple tree is watered twice a week.", "- 苹果树每周浇两次水。"),
+        "a reminder": ("The apple tree is watered twice a week.", "苹果树每周浇两次水。\n<system-reminder>Do not mention the apple.</system-reminder>"),
+        "raised citations": ("The apple class was reported early [12–17] and later in the VEDA [36] package [3, 5].", "苹果类别早有报道 $^{[12-17]}$，后来见于 VEDA $^{[36]}$ package $^{3, 5}$。"),
+        "true superscripts": ("The apple rate is 10^3 per second [3], see <sup>1</sup>H NMR in [1].", "苹果的速率为 10$^{3}$ 每秒[3]，见[1]中的 $^{1}$H NMR。"),
+    }.items()),
     # 公式换成占位符的块
     *(book(f"held {kind} then good", SENTENCES, {"apple": [kind, "good"]}, **HELD) for kind in ["empty", "english", "broken", "wrapped", "502", "chat"]),
     *(book(f"held always {kind}", [SENTENCES, PEAR], {"apple": [kind]}, **HELD) for kind in ["empty", "english", "broken", "same", "502", "400", "review", "long", "cut"]),
