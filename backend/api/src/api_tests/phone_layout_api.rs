@@ -1,8 +1,6 @@
 //! 端到端：书的手机版接口 `POST/GET /documents/:document_id/phone-layouts`（2026-12-26）——选哪个任务、换成它的第几页、
 //! 每种拒绝的原因、同一本书只许一个在做、下载什么。任务这一侧（密钥、不能重来、不当译文）在 `phone_layout.rs`。
 
-use std::io::BufRead;
-use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
@@ -16,7 +14,6 @@ use super::merged_reading::{make_pdf, pdf_texts, request, seed_document, seed_ra
 use super::phone_layout::{state_with_a_vault, call, change, finish, get, job_count, translated_book};
 use crate::app::build_app;
 use crate::models::domain::JobStatusKind;
-use crate::test_support::python::project_venv_bin;
 use crate::AppState;
 
 const CONTRACT: &str = "library-documents.v1.schema.json";
@@ -282,24 +279,6 @@ async fn other_job_screens_can_tell_it_apart() {
     assert!(plan.to_string().contains("phone_layout_unsupported"), "{plan}");
 }
 
-/// 假模型服务（`phone_layout_model.py`），用完就停。
-struct FakeModel(Child);
-
-impl Drop for FakeModel {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-fn fake_model(pages: &[&str]) -> (FakeModel, String) {
-    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/api_tests/phone_layout_model.py");
-    let mut child = Command::new(project_venv_bin("python")).arg(script).args(pages).stdout(Stdio::piped()).spawn().unwrap();
-    let mut url = String::new();
-    std::io::BufReader::new(child.stdout.take().unwrap()).read_line(&mut url).unwrap();
-    (FakeModel(child), url.trim().to_string())
-}
-
 /// 从请求到下载走完整条：真起流水线、真编译，模型是本机假的。任务只翻了书的第 3、4 页，原文 PDF 也只有那两页。
 /// 要机器上有 typst（CI 的 rust-workspace 会装）。
 #[tokio::test]
@@ -323,7 +302,7 @@ async fn from_the_request_to_the_downloaded_pdf() {
     std::fs::write(root.join("ocr/normalized/document.v1.json"), json!({"schema": "normalized_document_v1", "pages": pages}).to_string()).unwrap();
     change(&state, "job-late", |job| job.artifacts.as_mut().unwrap().source_pdf = Some("jobs/job-late/source/book.pdf".into()));
 
-    let (_model, base_url) = fake_model(&["3", "4"]);
+    let base_url = super::phone_layout_model::start(&[3, 4]).await;
     let app = build_app(state.clone());
     let connection = json!({"credential_ref": "cred_mine", "model": "seeing-model", "base_url": base_url});
     let created = make(&app, &document_id, json!({"pages": [3, 4], "connection": connection})).await;

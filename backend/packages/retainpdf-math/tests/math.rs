@@ -219,7 +219,7 @@ fn registry_is_consistent() {
     assert_eq!(hints, [(r"\citep".to_owned(), "改写成 LaTeX 上标")]);
 }
 
-/// Python 版还在时登记表有两份，不许改一份漏一份。
+/// 以 `src/` 里这份为准；Python 包那份给它自己和前端测试读，不许改一份漏一份。
 #[test]
 fn registry_matches_the_python_copy() {
     let python = concat!(env!("CARGO_MANIFEST_DIR"), "/../../math/retainpdf_math/latex_commands.json");

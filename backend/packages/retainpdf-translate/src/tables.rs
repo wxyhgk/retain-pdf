@@ -20,6 +20,8 @@ use retainpdf_translation_workflow::engine::Endpoint;
 use std::collections::HashMap;
 use std::path::Path;
 
+/// 结果的文件名，在译文目录里。
+pub(crate) const FILE_NAME: &str = "tables.v1.json";
 /// 截图长边多少像素。
 const LONG_SIDE: f64 = 1000.0;
 const MARGIN: f64 = 3.0;
@@ -41,7 +43,7 @@ pub fn translate(how: &Tables) -> Result<()> {
         return Ok(());
     }
     let document = read_json(how.document)?;
-    let path = how.output_dir.join("tables.v1.json");
+    let path = how.output_dir.join(FILE_NAME);
     let previous = previous_results(&path)?;
     let mut memory = TermMemory::default();
     for entry in how.glossary {

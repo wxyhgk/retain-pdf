@@ -18,7 +18,9 @@ name: Desktop Python Bundle
       - "frontend/desktop/requirements-desktop-*.txt"
       - "backend/pyproject.toml"
       - "backend/*/pyproject.toml"
+      - "backend/*/setup.py"
       - "backend/*/retainpdf_*/**"
+      - "backend/packages/retainpdf-translation-core/prompts/**"
   push:
     branches:
       - main
@@ -28,7 +30,9 @@ name: Desktop Python Bundle
       - "frontend/desktop/requirements-desktop-*.txt"
       - "backend/pyproject.toml"
       - "backend/*/pyproject.toml"
+      - "backend/*/setup.py"
       - "backend/*/retainpdf_*/**"
+      - "backend/packages/retainpdf-translation-core/prompts/**"
   workflow_dispatch: {}
 
 permissions:

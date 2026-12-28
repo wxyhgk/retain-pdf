@@ -265,6 +265,34 @@ mod grace_tests {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use retainpdf_proc::test_fixtures::{is_test_program, test_program};
+    use std::io::{Read, Write};
+
+    const ADDRESS: &str = "RETAIN_TEST_JOBSD_ADDRESS";
+    const RECORD: &str = "RETAIN_TEST_JOBSD_PIDS";
+
+    /// 平时什么都不做；下面那条起这个测试程序当 jobsd：进程号记进文件，第一次起来的答一次就退出，再起来的一直答。
+    #[test]
+    fn jobsd_program() {
+        if !is_test_program("jobsd_program") {
+            return;
+        }
+        let record = std::env::var(RECORD).unwrap();
+        let is_first = !std::path::Path::new(&record).exists();
+        let server = std::net::TcpListener::bind(std::env::var(ADDRESS).unwrap()).unwrap();
+        let mut file = std::fs::File::options().append(true).create(true).open(record).unwrap();
+        writeln!(file, "{}", std::process::id()).unwrap();
+        for stream in server.incoming() {
+            let mut stream = stream.unwrap();
+            _ = stream.read(&mut [0; 4096]);
+            _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            if is_first {
+                break;
+            }
+        }
+        std::process::exit(0);
+    }
+
 
     /// Real disposable child: first healthy process exits, replacement keeps serving.
     #[tokio::test]
@@ -301,33 +329,9 @@ mod tests {
         cfg.supervise = true;
         cfg.bind_host = "127.0.0.1".into();
         cfg.port = port;
-        cfg.command = "python3".into();
-        cfg.args = vec![
-            "-c".into(),
-            r#"
-import http.server, os, pathlib, sys
-record = pathlib.Path(sys.argv[2])
-first = not record.exists()
-class Handler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-    def log_message(self, *args): pass
-class Server(http.server.HTTPServer):
-    allow_reuse_address = True
-server = Server(('127.0.0.1', int(sys.argv[1])), Handler)
-with record.open('a') as f:
-    f.write(str(os.getpid()) + '\n')
-if first:
-    server.handle_request()
-    server.server_close()
-else:
-    server.serve_forever()
-"#
-            .into(),
-            port.to_string(),
-            root.join("pids").to_string_lossy().into_owned(),
-        ];
+        let (program, mut args) = test_program(module_path!(), "jobsd_program");
+        args[1] = format!("export {ADDRESS}=127.0.0.1:{port} {RECORD}='{}'; {}", root.join("pids").display(), args[1]);
+        (cfg.command, cfg.args) = (program, args);
         cfg.startup_timeout = Duration::from_secs(5);
         cfg.health_interval = Duration::from_millis(50);
         cfg.backoff_initial = Duration::from_millis(30);

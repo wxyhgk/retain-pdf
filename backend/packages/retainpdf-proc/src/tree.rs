@@ -279,35 +279,74 @@ mod list {
 #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod tests {
     use super::*;
-    use std::io::{BufRead, BufReader};
-    use std::process::{Command, Stdio};
+    use crate::test_fixtures::{another_self, is_test_program, own_group, program_stdout, test_program};
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::process::CommandExt;
+    use std::process::{Child, Command, Stdio};
 
-    fn spawn_group(script: &str, marker: &str) -> (std::process::Child, Vec<u32>) {
-        use std::os::unix::process::CommandExt;
+    const FAMILY: &str = "RETAINPDF_TREE_FAMILY";
+
+    /// 起一家子（见 [`family`]），返回根进程和它说的子进程号。
+    fn spawn_group(family: &str, marker: &str) -> (Child, Vec<u32>) {
         let (name, value) = marker.split_once('=').unwrap();
-        let mut child = Command::new("python3")
-            .args(["-u", "-c", script])
+        let (program, args) = test_program(module_path!(), "family");
+        let mut child = Command::new(program)
+            .args(args)
             .env(name, value)
+            .env(FAMILY, family)
             .stdout(Stdio::piped())
             .process_group(0)
             .spawn()
             .unwrap();
-        let mut line = String::new();
-        BufReader::new(child.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
-        let pids = line.split_whitespace().map(|pid| pid.parse().unwrap()).collect();
+        let pids = first_line(child.stdout.take().unwrap()).split_whitespace().map(|pid| pid.parse().unwrap()).collect();
         (child, pids)
+    }
+
+    fn first_line(output: impl std::io::Read) -> String {
+        let mut line = String::new();
+        BufReader::new(output).read_line(&mut line).unwrap();
+        line
+    }
+
+    /// 平时什么都不做；[`spawn_group`] 起这个测试程序时当根进程。
+    #[test]
+    fn family() {
+        if !is_test_program("family") {
+            return;
+        }
+        let sleeper = || own_group("exec sleep 60").spawn().unwrap().id();
+        let say = |pids: &[u32]| {
+            let pids: Vec<String> = pids.iter().map(u32::to_string).collect();
+            writeln!(program_stdout(), "{}", pids.join(" ")).unwrap();
+        };
+        match &*std::env::var(FAMILY).unwrap() {
+            "stubborn" => {
+                let mut child = own_group("trap '' TERM; echo 1; exec sleep 60").stdout(Stdio::piped()).spawn().unwrap();
+                first_line(child.stdout.take().unwrap());
+                say(&[child.id()]);
+            }
+            "early-and-late" => {
+                let early = sleeper();
+                std::thread::sleep(Duration::from_millis(2200));
+                say(&[early, sleeper()]);
+            }
+            "orphan" => {
+                let mut orphan = another_self(":").env(FAMILY, "sleep").stdout(Stdio::piped()).spawn().unwrap();
+                first_line(orphan.stdout.take().unwrap());
+                say(&[orphan.id()]);
+                std::process::exit(0);
+            }
+            _ => say(&[]),
+        }
+        std::thread::sleep(Duration::from_secs(60));
+        std::process::exit(0);
     }
 
     /// 孙进程另立会话、还忽略 SIGTERM：按进程组杀不到它，这里一起没了。
     #[test]
     fn descendants_that_left_the_group_are_terminated_too() {
-        let script = "import subprocess, sys, time\n\
-            child = subprocess.Popen([sys.executable, '-c', 'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(60)'], start_new_session=True, stdout=subprocess.PIPE)\n\
-            child.stdout.readline()\n\
-            print(child.pid, flush=True)\n\
-            time.sleep(60)";
         let marker = format!("RETAINPDF_TREE_TEST=a{}", std::process::id());
-        let (mut root, grandchildren) = spawn_group(script, &marker);
+        let (mut root, grandchildren) = spawn_group("stubborn", &marker);
         let mut tree = ProcessTree::new(root.id(), Some(marker), true);
         tree.refresh();
         let alive = tree.alive();
@@ -320,13 +359,8 @@ mod tests {
     /// 只结束后来才起的：根进程和早就在的子进程都留着。
     #[test]
     fn only_what_started_later_is_ended() {
-        let script = "import subprocess, sys, time\n\
-            sleep = lambda: subprocess.Popen(['sleep', '60'], start_new_session=True, stdout=subprocess.DEVNULL).pid\n\
-            early = sleep(); time.sleep(2.2)\n\
-            print(early, sleep(), flush=True)\n\
-            time.sleep(60)";
         let marker = format!("RETAINPDF_TREE_TEST=c{}", std::process::id());
-        let (mut root, pids) = spawn_group(script, &marker);
+        let (mut root, pids) = spawn_group("early-and-late", &marker);
         let started = crate::process_start(pids[1]).unwrap().started_unix_secs;
         let mut tree = ProcessTree::new(root.id(), Some(marker), true);
         let mut later = tree.started_since(started - 1.0);
@@ -340,11 +374,8 @@ mod tests {
     /// 根进程先退出、孙进程挂到 1 号下面：靠环境里的记号找到。根进程的号不可信时也只靠它，不动别的进程。
     #[test]
     fn orphans_are_found_by_the_marker_even_when_the_root_is_gone() {
-        let script = "import subprocess, sys\n\
-            child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True, stdout=subprocess.DEVNULL)\n\
-            print(child.pid, flush=True)";
         let marker = format!("RETAINPDF_TREE_TEST=b{}", std::process::id());
-        let (mut root, orphans) = spawn_group(script, &marker);
+        let (mut root, orphans) = spawn_group("orphan", &marker);
         root.wait().unwrap();
         let mut bystander = Command::new("sleep").arg("30").spawn().unwrap();
         // 根进程的号「被复用」成旁观者：不可信，不能碰它

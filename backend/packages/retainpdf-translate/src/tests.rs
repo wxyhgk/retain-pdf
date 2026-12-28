@@ -73,10 +73,10 @@ impl Http for Model {
 }
 
 /// 一个任务目录：两页，每页一段。`topic` 不一样，缓存就不会互相命中。
-struct Job(PathBuf);
+pub(crate) struct Job(PathBuf);
 
 impl Job {
-    fn new(topic: &str) -> Self {
+    pub(crate) fn new(topic: &str) -> Self {
         LazyLock::force(&SHARED);
         let root = std::env::temp_dir().join(format!("retainpdf-translate-{topic}-{}", std::process::id()));
         _ = std::fs::remove_dir_all(&root);
@@ -105,16 +105,22 @@ impl Job {
 
     /// `fast` 不认领域，少一个请求；Key 随便找个一定有值的环境变量。
     fn spec(&self, engine: &str) -> Spec {
+        self.spec_with("engine", engine)
+    }
+
+    /// 只改一个参数的说明。
+    pub(crate) fn spec_with(&self, name: &str, value: &str) -> Spec {
         let at = |name: &str| self.0.join(name).to_string_lossy().into_owned();
-        let spec = object! {
+        let mut spec = object! {
             "schema_version" => "translate.stage.v1", "stage" => "translate",
             "job" => object! { "job_id" => "j", "job_root" => at(""), "workflow" => "translate" },
             "inputs" => object! { "source_json" => at("ocr/document.v1.json"), "source_pdf" => at("source/a.pdf"), "layout_json" => Value::Null },
             "params" => object! {
-                "engine" => engine, "mode" => "fast", "model" => "claude-haiku-5-5", "base_url" => "http://127.0.0.1:9/v1",
+                "mode" => "fast", "model" => "claude-haiku-5-5", "base_url" => "http://127.0.0.1:9/v1",
                 "credential_ref" => "env:PATH", "api_protocol" => "anthropic", "workers" => 2, "start_page" => 0, "end_page" => -1,
             },
         };
+        spec.get_mut("params").and_then(Value::as_object_mut).unwrap().insert(name, value);
         let path = self.0.join("specs/translate.spec.json");
         std::fs::write(&path, to_string(&spec, &Style::utf8(None))).unwrap();
         Spec::load(&path).unwrap()

@@ -1,5 +1,5 @@
 use super::*;
-use retainpdf_api_base::test_fixtures::project_venv_bin;
+use retainpdf_api_base::test_fixtures::{pdf_texts, pdf_with_texts};
 
 struct Dir(PathBuf);
 
@@ -222,38 +222,9 @@ fn a_merged_directory_read_recently_is_kept_however_long_ago_it_was_built() {
     assert!(keep.is_dir(), "当前阅读入口指向的那个不删");
 }
 
-fn python(script: &str, args: &[&Path]) -> String {
-    let output = Command::new(project_venv_bin("python"))
-        .arg("-c")
-        .arg(script)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    String::from_utf8(output.stdout).unwrap()
-}
-
-const MAKE_PDF: &str = r#"
-import sys, fitz
-doc = fitz.open()
-for text in sys.argv[2:]:
-    doc.new_page(width=595, height=842).insert_text((72, 100), text, fontsize=24)
-doc.save(sys.argv[1])
-"#;
-
-const PAGE_TEXTS: &str = r#"
-import sys, fitz
-print("|".join(page.get_text().strip() for page in fitz.open(sys.argv[1])))
-"#;
-
 fn make_pdf(path: &Path, texts: &[&str]) {
-    let mut command = Command::new(project_venv_bin("python"));
-    command.arg("-c").arg(MAKE_PDF).arg(path).args(texts);
-    let output = command.output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    std::fs::write(path, pdf_with_texts(texts)).unwrap();
 }
-
-use std::process::Command;
 
 /// 一个子集 OCR 范围任务的产物（页号全是本地的，和流水线真实产出一致）。
 fn make_range_job(dir: &Path, name: &str, document_pages: &[u32], texts: &[&str]) -> (String, BuildInputs) {
@@ -318,7 +289,7 @@ fn end_to_end_builds_a_full_length_merged_directory_and_caches_it() {
         ensure_merged_translation(&data_root, "doc1", &source, &plan, &coverages)
             .unwrap();
     assert!(merged.root.starts_with(data_root.join("documents/doc1/merged")));
-    assert_eq!(python(PAGE_TEXTS, &[&merged.output_pdf()]).trim(), "ZH 1|SRC 2|ZH 3|ZH 4");
+    assert_eq!(pdf_texts(&std::fs::read(merged.output_pdf()).unwrap()), "ZH 1|SRC 2|ZH 3|ZH 4");
 
     let manifest: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(merged.translations_dir().join("translation-manifest.json")).unwrap(),

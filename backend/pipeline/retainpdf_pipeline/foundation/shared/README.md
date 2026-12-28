@@ -9,7 +9,7 @@
 - `job_dirs.py`
   负责解析和校验标准 job 目录契约：`source/ocr/translated/rendered/artifacts/logs`。
 - 读密钥（原 `local_env.py`）已经下放到底座包 `retainpdf_base.local_env`，默认目录 `backend/pipeline/.env/`。
-- 提示词模板和加载（`prompt_loader.py`、`prompts/`）在翻译包 `retainpdf_translation` 里。
+- 提示词模板在 `backend/packages/retainpdf-translation-core/prompts/`，加载（`prompt_loader.py`）在翻译包 `retainpdf_translation` 里。
 - `stage_specs.py`
   负责阶段 spec schema 常量和 JSON loader；`credential_ref` 解析在 `retainpdf_base.credentials`。
 - `structured_errors.py`
@@ -55,4 +55,4 @@
 - Python worker 只消费 stage spec，不再暴露业务长参数入口
 - 如果是阶段 worker，优先新增/消费 `stage_specs.py` 里的 schema，而不是继续扩 CLI 参数
 - 密钥读取不要散落在业务代码里，优先走 `retainpdf_base.local_env`
-- 提示词不要硬编码在业务模块里，放进翻译包的 `prompts/`、走它的 `prompt_loader.py`
+- 提示词不要硬编码在业务模块里，放进 `backend/packages/retainpdf-translation-core/prompts/`、走翻译包的 `prompt_loader.py`

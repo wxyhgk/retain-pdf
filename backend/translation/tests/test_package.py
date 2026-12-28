@@ -5,11 +5,9 @@ from __future__ import annotations
 import ast
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1] / "retainpdf_translation"
-PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
 
 def _imported_modules(path: Path) -> list[str]:
@@ -46,12 +44,11 @@ def test_public_facade_imports_without_the_pipeline() -> None:
     assert result.stdout.strip() == "ok"
 
 
-def test_prompts_ship_as_package_data() -> None:
-    from retainpdf_translation.prompt_loader import load_prompt
+def test_prompts_come_from_the_rust_package() -> None:
+    from retainpdf_translation.prompt_loader import PROMPTS_DIR, load_prompt
 
-    prompts = sorted((PACKAGE_ROOT / "prompts").glob("*.txt"))
+    prompts = sorted((PACKAGE_ROOT.parents[1] / "packages/retainpdf-translation-core/prompts").glob("*.txt"))
     assert prompts, "prompts 目录里没有 *.txt"
+    assert PROMPTS_DIR == prompts[0].parent
     for path in prompts:
         assert load_prompt(path.name)
-    package_data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["tool"]["setuptools"]["package-data"]
-    assert "*.txt" in package_data["retainpdf_translation.prompts"]

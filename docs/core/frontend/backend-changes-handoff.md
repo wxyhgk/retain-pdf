@@ -12,6 +12,15 @@
 
 ---
 
+## LaTeX 命令登记表搬到 Rust 包（2026-12-29，feat/rust-own-assets）
+
+登记表以 `backend/packages/retainpdf-math/src/latex_commands.json` 为准，后端编译时嵌进去。旧文件 `backend/math/retainpdf_math/latex_commands.json`
+内容一样、先留着，现在不改也不会坏；等删 Python 包的时候它跟着没有，那之前要改一处：
+
+| 文件、行 | 旧写法 | 新写法 |
+|---|---|---|
+| `frontend/web/tests/reader/latex-command-registry.test.mjs:33` | 读 `backend/math/retainpdf_math/latex_commands.json` | 读 `backend/packages/retainpdf-math/src/latex_commands.json` |
+
 ## 桌面安装包去掉 Python（2026-12-29，feat/no-python-runtime）
 
 后端运行时不再要 Python：`rust_api`、`retain-jobsd`、`retainpdf serve` 没有 Python 也能起，任务全程是 Rust 和 Node。

@@ -246,16 +246,13 @@ async fn upload_waiting_for_repair_releases_parse_and_original_buffer() {
 
 #[test]
 fn repair_timeout_and_failure_are_bounded_and_redacted() {
-    let mut command = Command::new("python3");
-    command.args([
-        "-c",
-        "import sys; print('synthetic-private-value', file=sys.stderr); sys.exit(1)",
-    ]);
+    let mut command = Command::new("sh");
+    command.args(["-c", "echo synthetic-private-value >&2; exit 1"]);
     let error = run_repair_command(&mut command, Duration::from_secs(5)).unwrap_err();
     assert!(matches!(error, UploadError::BadRequest(_)));
     assert!(!error.to_string().contains("synthetic-private-value"));
-    let mut command = Command::new("python3");
-    command.args(["-c", "import time; time.sleep(30)"]);
+    let mut command = Command::new("sleep");
+    command.arg("30");
     let started = Instant::now();
     let error = run_repair_command(&mut command, Duration::from_millis(100)).unwrap_err();
     assert!(matches!(error, UploadError::RepairTimeout));

@@ -1,9 +1,9 @@
-//! 提示词。文件仍在翻译包里（`backend/translation/retainpdf_translation/prompts`），编译时嵌进来，掐掉首尾空白。
+//! 提示词。文件在本包的 `prompts/`，编译时嵌进来，掐掉首尾空白。
 
 macro_rules! prompts {
     ($($name:ident $file:literal)*) => {
         $(pub const $name: &str =
-            include_str!(concat!("../../../translation/retainpdf_translation/prompts/", $file)).trim_ascii();)*
+            include_str!(concat!("../prompts/", $file)).trim_ascii();)*
         /// （文件名，内容）
         pub const ALL: &[(&str, &str)] = &[$(($file, $name)),*];
     };

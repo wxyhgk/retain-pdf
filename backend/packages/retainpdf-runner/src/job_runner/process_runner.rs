@@ -96,6 +96,7 @@ pub(super) mod tests {
     use crate::models::domain::{now_iso, JobFailureInfo, JobSnapshot, JobStatusKind, WorkflowKind};
     use crate::models::request::CreateJobInput;
     use crate::ocr_provider::{provider_token_env_name, OcrProviderKind};
+    use retainpdf_proc::test_fixtures::{is_test_program, own_group, program_stdout, test_program};
     use std::time::Duration;
     use tokio::sync::{RwLock, Semaphore};
 
@@ -279,9 +280,9 @@ pub(super) mod tests {
             "job-timeout-output".to_string(),
             CreateJobInput::default(),
             vec![
-                "python3".to_string(),
+                "sh".to_string(),
                 "-c".to_string(),
-                "import sys, time; print('stdout-before-timeout', flush=True); print('stderr-before-timeout', file=sys.stderr, flush=True); time.sleep(5)".to_string(),
+                "echo stdout-before-timeout; echo stderr-before-timeout >&2; exec sleep 5".to_string(),
             ],
         )
         .into_runtime();
@@ -342,10 +343,10 @@ pub(super) mod tests {
     }
 
     /// 一行进度事件(和真实 worker 打的格式一样)。
-    fn progress_line(job_id: &str, current: i64) -> String {
+    fn progress_line(job_id: &str, seq: i64, current: i64) -> String {
         serde_json::json!({
             "schema": "pipeline_stage_observation_v1", "schema_version": 1, "job_id": job_id,
-            "seq": current, "ts": "2026-10-31T00:00:00Z", "user_stage": "translation",
+            "seq": seq, "ts": "2026-10-31T00:00:00Z", "user_stage": "translation",
             "stage": "translating", "substage": "translation_batches", "event_type": "stage_progress",
             "message": "page", "progress_current": current, "progress_total": 1000,
             "progress_unit": "page", "payload": {}
@@ -355,22 +356,13 @@ pub(super) mod tests {
 
     /// 让 worker 每隔 `interval` 秒打一行进度,共 `count` 行;`advance` 为假时每行都报同一个进度。
     fn progress_worker(job_id: &str, count: usize, interval: f64, advance: bool) -> JobRuntimeState {
-        let first = progress_line(job_id, 1);
-        let script = format!(
-            "import json, time\n\
-             line = json.loads({first:?})\n\
-             for i in range({count}):\n\
-             \x20   line['progress_current'] = i + 1 if {advance} else 1\n\
-             \x20   line['seq'] = i + 1\n\
-             \x20   print(json.dumps(line), flush=True)\n\
-             \x20   time.sleep({interval})\n\
-             print('worker-done', flush=True)\n",
-            advance = if advance { "True" } else { "False" },
-        );
+        let line = |at: usize| progress_line(job_id, at as i64 + 1, if advance { at as i64 + 1 } else { 1 });
+        let steps: String = (0..count).map(|at| format!("echo '{}'; sleep {interval}; ", line(at))).collect();
+        let script = format!("{steps}echo worker-done");
         let mut job = JobSnapshot::new(
             job_id.to_string(),
             CreateJobInput::default(),
-            vec!["python3".to_string(), "-c".to_string(), script],
+            vec!["sh".to_string(), "-c".to_string(), script],
         )
         .into_runtime();
         job.request_payload.runtime.job_id = job.job_id.clone();
@@ -465,9 +457,9 @@ pub(super) mod tests {
             "job-no-output".to_string(),
             CreateJobInput::default(),
             vec![
-                "python3".to_string(),
+                "sh".to_string(),
                 "-c".to_string(),
-                "import sys, time; print('first-line', flush=True); time.sleep(600)".to_string(),
+                "echo first-line; exec sleep 600".to_string(),
             ],
         )
         .into_runtime();
@@ -521,9 +513,9 @@ pub(super) mod tests {
             "job-silent-ok".to_string(),
             CreateJobInput::default(),
             vec![
-                "python3".to_string(),
+                "sh".to_string(),
                 "-c".to_string(),
-                "import time; time.sleep(3); print('late-line', flush=True)".to_string(),
+                "sleep 3; echo late-line".to_string(),
             ],
         )
         .into_runtime();
@@ -565,9 +557,25 @@ pub(super) mod tests {
         );
     }
 
+    /// 平时什么都不做；下面那条起这个测试程序当 worker：父进程立刻退出，孙进程脱组后抱着 stdout 睡 60 秒。
+    ///
+    /// 这个 60 秒是下面那条的全部证明力所在：它必须远大于外层 timeout，否则"无上限地等下去"也能等到管道
+    /// 自然关闭，用例照样绿——第一版就是这么写的（睡 10 秒），反证时只是从 4 秒变成 10 秒，根本没红。
+    #[test]
+    fn detaching_program() {
+        use std::io::Write;
+        if !is_test_program("detaching_program") {
+            return;
+        }
+        let mut stdout = program_stdout();
+        writeln!(stdout, "parent-line").unwrap();
+        own_group("exec sleep 60").stdout(stdout).spawn().unwrap();
+        std::process::exit(0);
+    }
+
     /// worker 退出后,孙进程仍握着 stdout 管道时,runner 不能永久挂住。
     ///
-    /// 这里的 worker 派生一个 `setsid()` 脱离进程组的孙进程再立刻退出。
+    /// 这里的 worker（[`detaching_program`]）派生一个脱离进程组的孙进程再立刻退出。
     /// 孙进程继承了 stdout 的写端,组杀打不到它,管道于是不会关闭——
     /// `lines.next_line()` 永远不返回 `None`,读取任务永远不结束。
     ///
@@ -577,27 +585,11 @@ pub(super) mod tests {
     #[tokio::test]
     async fn worker_exit_completes_even_when_a_detached_grandchild_holds_stdout() {
         let state = test_state("stdout-held-by-grandchild");
+        let (program, args) = test_program(module_path!(), "detaching_program");
         let mut job = JobSnapshot::new(
             "job-stdout-held".to_string(),
             CreateJobInput::default(),
-            vec![
-                "python3".to_string(),
-                "-c".to_string(),
-                // 父进程立刻退出;孙进程脱组后抱着 stdout 睡 60 秒。
-                //
-                // 这个 60 秒是本用例的全部证明力所在:它必须远大于外层
-                // timeout,否则"无上限地等下去"也能等到管道自然关闭,用例
-                // 照样绿——第一版就是这么写的(睡 10 秒),反证时只是从 4 秒
-                // 变成 10 秒,根本没红。
-                "import os, sys, time\n\
-                 sys.stdout.write('parent-line\\n'); sys.stdout.flush()\n\
-                 if os.fork() == 0:\n\
-                 \x20   os.setsid()\n\
-                 \x20   time.sleep(60)\n\
-                 \x20   os._exit(0)\n\
-                 os._exit(0)\n"
-                    .to_string(),
-            ],
+            std::iter::once(program).chain(args).collect(),
         )
         .into_runtime();
         job.request_payload.runtime.job_id = job.job_id.clone();
@@ -673,38 +665,19 @@ pub(super) mod tests {
         let bin_dir = state.config.data_root.join("bin");
         fs::create_dir_all(&bin_dir).expect("create stub bin dir");
         let stub = bin_dir.join("retainpdf-worker");
-        let script = r#"#!/usr/bin/env python3
-import argparse
-import json
-import os
-from pathlib import Path
-
-parser = argparse.ArgumentParser()
-parser.add_argument("subcommand", nargs="?")
-parser.add_argument("--input-json", required=True)
-parser.add_argument("--model")
-parser.add_argument("--base-url")
-args = parser.parse_args()
-
-payload = json.loads(Path(args.input_json).read_text(encoding="utf-8"))
-assert payload["failure"]["category"] == "unknown"
-assert payload["request_payload"]["translation"]["api_key"] == ""
-assert payload["request_payload"]["translation"]["api_key_configured"] is True
-assert payload["request_payload"]["ocr"]["mineru_token"] == ""
-assert payload["request_payload"]["ocr"]["mineru_token_configured"] is False
-assert os.environ.get("RETAIN_TRANSLATION_API_KEY") == "sk-test"
-assert os.environ.get("RETAIN_USAGE_JOB_ID") == "job-ai-diagnosis"
-assert os.environ.get("RETAIN_USAGE_LEDGER", "").endswith("job-ai-diagnosis/artifacts/token-usage.v1.jsonl")
-print("failure-ai-diagnosis: http ok in 0.10s")
-print(json.dumps({
-    "status": "ok",
-    "summary": "AI diagnosis summary",
-    "root_cause": "AI root cause",
-    "suggestion": "AI suggestion",
-    "confidence": "medium",
-    "observed_signals": ["unknown-category", "runtime-test"]
-}))
-"#;
+        let handed = bin_dir.join("handed");
+        let script = format!(
+            r#"#!/bin/sh
+printf '%s\n' "$RETAIN_TRANSLATION_API_KEY" "$RETAIN_USAGE_JOB_ID" "$RETAIN_USAGE_LEDGER" > '{0}'
+while [ $# -gt 0 ]; do
+  [ "$1" = --input-json ] && cat "$2" >> '{0}'
+  shift
+done
+echo 'failure-ai-diagnosis: http ok in 0.10s'
+echo '{{"status":"ok","summary":"AI diagnosis summary","root_cause":"AI root cause","suggestion":"AI suggestion","confidence":"medium","observed_signals":["unknown-category","runtime-test"]}}'
+"#,
+            handed.display()
+        );
         fs::write(&stub, script).expect("write stub worker command");
         #[cfg(unix)]
         {
@@ -769,6 +742,13 @@ print(json.dumps({
         )
         .await;
 
+        let handed = fs::read_to_string(handed).expect("what the worker was given");
+        let mut handed = handed.splitn(4, '\n');
+        assert_eq!((handed.next(), handed.next()), (Some("sk-test"), Some("job-ai-diagnosis")));
+        assert!(handed.next().unwrap().ends_with("job-ai-diagnosis/artifacts/token-usage.v1.jsonl"));
+        let payload: serde_json::Value = serde_json::from_str(handed.next().unwrap()).unwrap();
+        assert_eq!(payload["failure"]["category"], "unknown");
+
         let failure = job.failure.as_ref().expect("failure");
         assert_eq!(failure.category, "unknown");
         let ai = failure.ai_diagnostic.as_ref().expect("ai diagnosis");
@@ -798,6 +778,7 @@ print(json.dumps({
         let request_payload: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&request_log).expect("read request log"))
                 .expect("parse request log");
+        assert_eq!(payload, request_payload, "the worker reads what is logged");
         assert_eq!(
             request_payload["request_payload"]["translation"]["api_key"],
             ""
@@ -871,18 +852,11 @@ print(json.dumps({
             "job-provider-envs".to_string(),
             CreateJobInput::default(),
             vec![
-                "python3".to_string(),
+                "sh".to_string(),
                 "-c".to_string(),
                 format!(
-                    r#"import json, os
-print(json.dumps({{
-  "translation": os.environ.get("RETAIN_TRANSLATION_API_KEY", ""),
-  "paddle": os.environ.get({paddle_env:?}, ""),
-  "mineru": os.environ.get({mineru_env:?}, ""),
-  "provider_config": os.environ.get("RETAIN_OCR_PROVIDER_CONFIG", ""),
-  "usage_ledger": os.environ.get("RETAIN_USAGE_LEDGER", ""),
-  "usage_job_id": os.environ.get("RETAIN_USAGE_JOB_ID", "")
-}}, ensure_ascii=False))"#
+                    "printf '%s\\n' \"translation=$RETAIN_TRANSLATION_API_KEY\" \"paddle=${paddle_env}\" \"mineru=${mineru_env}.\" \
+                     \"provider_config=$RETAIN_OCR_PROVIDER_CONFIG\" \"usage_ledger=$RETAIN_USAGE_LEDGER\" \"usage_job_id=$RETAIN_USAGE_JOB_ID\""
                 ),
             ],
         )
@@ -919,9 +893,9 @@ print(json.dumps({{
         // the job's stored logs.
         assert!(!result.stdout.contains("sk-env-test"));
         assert!(!result.stdout.contains("paddle-env-test"));
-        assert!(result.stdout.contains("\"translation\": \"[REDACTED]\""));
-        assert!(result.stdout.contains("\"paddle\": \"[REDACTED]\""));
-        assert!(result.stdout.contains("\"mineru\": \"\""));
+        assert!(result.stdout.contains("translation=[REDACTED]"));
+        assert!(result.stdout.contains("paddle=[REDACTED]"));
+        assert!(result.stdout.contains("mineru=.\n"));
         assert_eq!(
             finished.request_payload.translation.credential_ref,
             credential_ref
@@ -937,6 +911,6 @@ print(json.dumps({{
         assert!(result
             .stdout
             .contains("job-provider-envs/artifacts/token-usage.v1.jsonl"));
-        assert!(result.stdout.contains("\"usage_job_id\": \"job-provider-envs\""));
+        assert!(result.stdout.contains("usage_job_id=job-provider-envs"));
     }
 }

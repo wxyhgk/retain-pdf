@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Closed contract vocabularies. Keep these in parity with document.v1.schema.json.
+# Closed contract vocabularies. Keep these in parity with backend/packages/retainpdf-normalize/document.v1.schema.json.
 CONTENT_KINDS = (
     "text",
     "image",

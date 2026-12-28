@@ -7,6 +7,7 @@ use retainpdf_normalize::schema::classification::{derive_block_class, resolve_bl
 use retainpdf_normalize::schema::{
     adapt_path, consumer_reader, defaults, detect_ocr_provider, markdown_fallback, reporting, text_flow, validator, AdaptOptions,
 };
+use retainpdf_normalize::schema::vocabulary::*;
 use std::path::PathBuf;
 use support::*;
 
@@ -325,4 +326,22 @@ fn 已有的_markdown_不动() {
     let found = markdown_fallback::materialize_document_markdown_fallback(&normalized, &dir.0).unwrap();
     assert_eq!(found, Some(existing.clone()));
     assert_eq!(std::fs::read(existing).unwrap(), b"provider-owned markdown\n");
+}
+
+#[test]
+fn 词表和机器可读的合同一致() {
+    let schema = retainpdf_json::parse(include_str!("../document.v1.schema.json")).unwrap();
+    let check = |at: &[&str], values: &[&str]| {
+        let found = at.iter().fold(&schema["$defs"], |value, key| &value[*key]);
+        let found: Vec<_> = found["enum"].as_array().unwrap().iter().map(|value| value.as_str().unwrap()).collect();
+        assert_eq!(found, values, "{at:?}");
+    };
+    check(&["segment", "properties", "type"], &SEGMENT_TYPES);
+    check(&["content", "properties", "kind"], &CONTENT_KINDS);
+    check(&["block", "properties", "block_class"], &BLOCK_CLASSES);
+    check(&["block", "properties", "layout_role"], &LAYOUT_ROLES);
+    check(&["block", "properties", "semantic_role"], &SEMANTIC_ROLES);
+    // `type` 的先后不一样，取值一样
+    let types = schema["$defs"]["block"]["properties"]["type"]["enum"].as_array().unwrap();
+    assert!(types.len() == BLOCK_TYPES.len() && types.iter().all(|value| BLOCK_TYPES.contains(&value.as_str().unwrap())));
 }

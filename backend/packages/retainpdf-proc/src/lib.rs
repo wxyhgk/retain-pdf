@@ -27,6 +27,8 @@ use tokio::time::{sleep, timeout, Duration};
 mod identity;
 mod open_files;
 mod supervisor_watch;
+#[cfg(all(unix, any(test, feature = "test-fixtures")))]
+pub mod test_fixtures;
 mod tree;
 pub use identity::{identity_matches, process_identity, process_start, ProcessStart};
 pub use open_files::raise_open_file_limit;

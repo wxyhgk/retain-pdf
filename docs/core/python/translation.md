@@ -280,7 +280,7 @@ agent 核心只许用标准库，`checks.dollars_balanced` 是抄本，`test_dol
 模型读完一串「某某：内容」的小节，会照着格式自己补一个「译文：」再写译文。
 不要靠事后删标签来补：模型输出出现标签，先回头看提示词哪里留了这个空。
 
-只改这两个函数不会让翻译缓存失效：缓存键里的 `prompt_hash` 只覆盖 `prompts/*.txt`。
+只改这两个函数不会让翻译缓存失效：缓存键里的 `prompt_hash` 只覆盖提示词文件（`backend/packages/retainpdf-translation-core/prompts/*.txt`）。
 
 ## 凭证与页范围
 

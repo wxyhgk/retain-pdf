@@ -116,7 +116,7 @@ AI 服务一起删了，产品里只留 Studio 的 AI。
   `retainpdf-pipeline` 命令的分发和只属于命令行的入口。
 - `retainpdf_pipeline/foundation/shared`
   job 目录、stage spec、结构化错误、日志捕获等共享能力。
-- 提示词模板在翻译包 `retainpdf_translation/prompts/`。
+- 提示词模板在`backend/packages/retainpdf-translation-core/prompts/`，翻译包的 `prompt_loader.py` 从那里读。
 - `devtools/experiments`
   实验性流程，不属于稳定主链路。
 - `devtools/tests`
