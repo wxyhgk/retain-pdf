@@ -48,7 +48,7 @@ pub use object::{Bytes, Dict, Object, Ref, Stream};
 pub use fonts::PdfFont;
 pub use paint::{Picturing, Substitute};
 pub use place::{overlay, side_by_side, watermark};
-pub use shapes::{Shape, ShapeKind};
+pub use shapes::{Drawing, Shape, ShapeKind};
 pub use strip::{StripAreas, Stripped};
 pub use text::{Block, Char, Line, Run, Span, TextPage, Word};
 

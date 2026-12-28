@@ -18,6 +18,7 @@ use crate::picture::Picture;
 use crate::raster::{fill, flatten, stroke, Area, Line, Mask, Pen};
 use crate::shading::Shading;
 use crate::shapes::{transformed, Shape, ShapeKind};
+use crate::text::{join, Rect, EMPTY};
 use crate::Result;
 
 const MAX_FORM_DEPTH: usize = 24;
@@ -46,6 +47,18 @@ pub(crate) struct ShownGlyph<'a> {
     pub object: usize,
 }
 
+/// 画了一条路径：填、描，或者两样都有。
+pub(crate) struct DrawnPath<'a> {
+    pub path: &'a [Segment],
+    pub matrix: &'a Matrix,
+    pub fill: Option<&'a Paint>,
+    pub stroke: Option<&'a Paint>,
+    pub pen: &'a Pen,
+    pub fill_opacity: f64,
+    /// 裁剪范围的外框（和 `matrix` 变换后的坐标同一套）。
+    pub clip: Option<Rect>,
+}
+
 pub(crate) trait Device<'p> {
     fn glyph(&mut self, glyph: &ShownGlyph<'_>);
 
@@ -59,7 +72,7 @@ pub(crate) trait Device<'p> {
         false
     }
 
-    fn path(&mut self, _path: &[Segment], _matrix: &Matrix, _filled: bool, _stroked: Option<&Pen>) {}
+    fn path(&mut self, _path: &DrawnPath<'_>) {}
 
     fn shape(&mut self, _shape: Shape) {}
 }
@@ -81,6 +94,8 @@ struct State {
     /// 这段内容流一开始的坐标：图案按它摆。
     base: Matrix,
     look: Look,
+    /// 只记画了什么时用：裁剪范围的外框。
+    clip_box: Option<Rect>,
 }
 
 impl State {
@@ -98,9 +113,28 @@ impl State {
             fill_opacity: 1.0,
             stroke_opacity: 1.0,
             base: ctm,
+            clip_box: None,
             look,
         }
     }
+}
+
+/// 路径变换以后的外框，曲线按控制点算。
+fn path_bounds(path: &[Segment], matrix: &Matrix) -> Rect {
+    let mut bbox = EMPTY;
+    let mut add = |x, y| {
+        let (x, y) = apply(matrix, x, y);
+        join(&mut bbox, &[x, y, x, y]);
+    };
+    for segment in path {
+        match *segment {
+            Segment::Move(x, y) | Segment::Line(x, y) => add(x, y),
+            Segment::Quad([x1, y1, x2, y2]) => [(x1, y1), (x2, y2)].into_iter().for_each(|(x, y)| add(x, y)),
+            Segment::Cubic([x1, y1, x2, y2, x3, y3]) => [(x1, y1), (x2, y2), (x3, y3)].into_iter().for_each(|(x, y)| add(x, y)),
+            Segment::Close => {}
+        }
+    }
+    bbox
 }
 
 fn rectangle_path([x0, y0, x1, y1]: [f64; 4]) -> [Segment; 5] {
@@ -161,7 +195,12 @@ pub(crate) fn run_page(document: &Document, page: Ref, view: &Matrix, device: &m
     let ctm = multiply(&page_matrix(document, page).0, view);
     let mut interpreter =
         Interpreter { document, device, draws, shapes, spaces: HashMap::new(), nested: 0, fonts: HashMap::new(), hidden_layers: hidden_layers(document), operations: 0, text_objects: 0, actual_text: None, text_clip: None };
-    let state = State::new(ctm, Look::default());
+    let mut state = State::new(ctm, Look::default());
+    if shapes {
+        // 裁剪范围出不了页面
+        let (_, width, height) = page_matrix(document, page);
+        state.clip_box = Some(transformed(&[0.0, 0.0, width, height], view));
+    }
     interpreter.run(&content, resources, state.clone(), 0);
     for annotation in document.get(page).as_dict().map(|page| document.lookup(page, "Annots")).and_then(Object::as_array).unwrap_or_default() {
         interpreter.annotation(annotation, &state);
@@ -277,9 +316,6 @@ impl Interpreter<'_, '_> {
             state.ctm = multiply(&matrix, &state.ctm);
         }
         state.base = state.ctm;
-        if !self.draws {
-            return self.run(&decoded.data, own, state, depth + 1);
-        }
         if let Some(bbox) = self.document.numbers::<4>(self.document.lookup(&form.dict, "BBox")) {
             self.clip(&mut state, &rectangle_path(bbox), false);
         }
@@ -287,6 +323,11 @@ impl Interpreter<'_, '_> {
         let group = group.filter(|group| self.document.lookup(group, "S").as_name() == Some(b"Transparency"));
         let isolated = group.is_some_and(|group| matches!(self.document.lookup(group, "I"), Object::Bool(true)));
         let plain = state.fill_opacity == 1.0 && state.look.blend == Blend::Normal && state.look.soft_mask.is_none();
+        if !self.draws {
+            // 透明度是整组的，组里面从不透明算起
+            state.fill_opacity = if group.is_some() { 1.0 } else { state.fill_opacity };
+            return self.run(&decoded.data, own, state, depth + 1);
+        }
         if group.is_none() || plain && !isolated {
             return self.run(&decoded.data, own, state, depth + 1);
         }
@@ -313,6 +354,11 @@ impl Interpreter<'_, '_> {
     }
 
     fn clip(&mut self, state: &mut State, path: &[Segment], even_odd: bool) {
+        if self.shapes {
+            let bbox = path_bounds(path, &state.ctm);
+            let inside = |clip: Rect| [clip[0].max(bbox[0]), clip[1].max(bbox[1]), clip[2].min(bbox[2]), clip[3].min(bbox[3])];
+            state.clip_box = Some(state.clip_box.map_or(bbox, inside));
+        }
         let Some(painter) = self.device.painter() else { return };
         let mask = painter.clip_mask(path, &state.ctm, even_odd, &state.look);
         state.look.clip = Some(Arc::new(match &state.look.clip {
@@ -639,7 +685,16 @@ impl Interpreter<'_, '_> {
                     };
                     let stroked = matches!(operation.name, b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*");
                     if !hidden && self.shapes && (filled.is_some() || stroked) {
-                        self.device.path(&path, &state.ctm, filled.is_some(), stroked.then_some(&state.look.pen));
+                        let look = &state.look;
+                        self.device.path(&DrawnPath {
+                            path: &path,
+                            matrix: &state.ctm,
+                            fill: filled.is_some().then_some(&look.fill),
+                            stroke: stroked.then_some(&look.stroke),
+                            pen: &look.pen,
+                            fill_opacity: state.fill_opacity,
+                            clip: state.clip_box,
+                        });
                     }
                     if !hidden && !path.is_empty() {
                         self.paint_path(&path, filled, stroked, &state);
@@ -649,7 +704,7 @@ impl Interpreter<'_, '_> {
                     }
                     path.clear();
                 }
-                b"g" | b"G" | b"rg" | b"RG" | b"k" | b"K" if self.draws => {
+                b"g" | b"G" | b"rg" | b"RG" | b"k" | b"K" if self.draws || self.shapes => {
                     let space = match operation.name {
                         b"g" | b"G" => Space::Gray,
                         b"rg" | b"RG" => Space::Rgb,
@@ -659,14 +714,14 @@ impl Interpreter<'_, '_> {
                     let paint = Paint { space: Arc::new(space), color, pattern: None };
                     *(if operation.name[0].is_ascii_lowercase() { &mut state.look.fill } else { &mut state.look.stroke }) = paint;
                 }
-                b"cs" | b"CS" if self.draws => {
+                b"cs" | b"CS" if self.draws || self.shapes => {
                     if let Some(space) = operation.operands.first().and_then(|name| self.space(name, resources)) {
                         let paint = Paint { color: space.rgb(&space.initial()), space, pattern: None };
                         *(if operation.name == b"cs" { &mut state.look.fill } else { &mut state.look.stroke }) = paint;
                     }
                 }
-                b"sc" | b"scn" if self.draws => self.set_color(&operation, resources, &state.base, &mut state.look.fill),
-                b"SC" | b"SCN" if self.draws => self.set_color(&operation, resources, &state.base, &mut state.look.stroke),
+                b"sc" | b"scn" if self.draws || self.shapes => self.set_color(&operation, resources, &state.base, &mut state.look.fill),
+                b"SC" | b"SCN" if self.draws || self.shapes => self.set_color(&operation, resources, &state.base, &mut state.look.stroke),
                 b"w" => state.look.pen.width = operation.number(0).abs(),
                 b"J" => state.look.pen.cap = operation.number(0) as i64,
                 b"j" => state.look.pen.join = operation.number(0) as i64,

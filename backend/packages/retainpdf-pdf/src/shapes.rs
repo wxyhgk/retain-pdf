@@ -9,9 +9,9 @@ use retainpdf_font::{apply, Matrix, Segment};
 
 use crate::document::Document;
 use crate::fonts::PdfFont;
-use crate::interpret::{run_page, Device, ShownGlyph, IDENTITY};
+use crate::interpret::{run_page, Device, DrawnPath, ShownGlyph, IDENTITY};
 use crate::object::Ref;
-use crate::raster::Pen;
+use crate::paint::{Paint, Pattern};
 use crate::text::{char_box, join, Rect, EMPTY};
 use crate::Result;
 
@@ -35,8 +35,68 @@ pub struct Shape {
     pub bbox: Rect,
 }
 
+/// 一条画出来的路径，坐标都是左上角原点的页面坐标。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drawing {
+    /// 路径本身的外框：不算线宽，不管裁剪。
+    pub bbox: Rect,
+    /// 填什么颜色；渐变、图案没有颜色，按黑的算。
+    pub fill: Option<[u8; 3]>,
+    pub stroke: Option<[u8; 3]>,
+    pub width: f64,
+    pub fill_opacity: f64,
+    /// 裁剪范围的外框。
+    pub clip: Option<Rect>,
+    path: Vec<Segment>,
+}
+
+/// 一段曲线拍平成几段直线。
+const CURVE_STEPS: usize = 8;
+
+impl Drawing {
+    /// 拍平成折线，一笔一条。
+    pub fn polylines(&self) -> Vec<Vec<(f64, f64)>> {
+        let mut lines: Vec<Vec<(f64, f64)>> = Vec::new();
+        let mut line: Vec<(f64, f64)> = Vec::new();
+        for segment in &self.path {
+            let from = line.last().copied().unwrap_or_default();
+            let mut curve = |b: (f64, f64), c: (f64, f64), to: (f64, f64)| {
+                line.extend((1..=CURVE_STEPS).map(|step| {
+                    let t = step as f64 / CURVE_STEPS as f64;
+                    let u = 1.0 - t;
+                    let mix = |p0: f64, p1: f64, p2: f64, p3: f64| u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3;
+                    (mix(from.0, b.0, c.0, to.0), mix(from.1, b.1, c.1, to.1))
+                }));
+            };
+            match *segment {
+                Segment::Move(x, y) => lines.push(std::mem::replace(&mut line, vec![(x, y)])),
+                Segment::Line(x, y) => line.push((x, y)),
+                Segment::Quad([x1, y1, x, y]) => {
+                    let third = |end: f64, middle: f64| end + (middle - end) * 2.0 / 3.0;
+                    curve((third(from.0, x1), third(from.1, y1)), (third(x, x1), third(y, y1)), (x, y));
+                }
+                Segment::Cubic([x1, y1, x2, y2, x, y]) => curve((x1, y1), (x2, y2), (x, y)),
+                Segment::Close => {
+                    if let Some(first) = line.first().copied().filter(|first| Some(first) != line.last()) {
+                        line.push(first);
+                    }
+                    // 接着画的话从起点开始
+                    if let Some(first) = line.first().copied() {
+                        lines.push(std::mem::replace(&mut line, vec![first]));
+                    }
+                }
+            }
+        }
+        lines.push(line);
+        lines.retain(|line| line.len() > 1);
+        lines
+    }
+}
+
 #[derive(Default)]
 struct Shapes {
+    /// 要路径本身的才有。
+    drawings: Option<Vec<Drawing>>,
     shapes: Vec<Shape>,
     /// 正在攒的一段文本：第几个文本对象、怎么画、范围。
     text: Option<(usize, i64, Rect)>,
@@ -102,8 +162,9 @@ impl Device<'_> for Shapes {
         true
     }
 
-    fn path(&mut self, path: &[Segment], matrix: &Matrix, filled: bool, stroked: Option<&Pen>) {
+    fn path(&mut self, drawn: &DrawnPath<'_>) {
         self.flush();
+        let DrawnPath { path, matrix, .. } = *drawn;
         let mut bbox = EMPTY;
         // 横平竖直：路径自己是，坐标也没转歪
         let mut straight = matrix[1] == 0.0 && matrix[2] == 0.0 || matrix[0] == 0.0 && matrix[3] == 0.0;
@@ -134,11 +195,29 @@ impl Device<'_> for Shapes {
         if bbox[0] > bbox[2] {
             return;
         }
-        if filled {
+        let scale = matrix[..4].iter().fold(0.0, |scale: f64, part| scale.max(part.abs()));
+        if let Some(drawings) = &mut self.drawings {
+            // 渐变填的不是一块颜色，不算
+            let color = |paint: Option<&Paint>| paint.filter(|paint| !matches!(paint.pattern.as_deref(), Some(Pattern::Shading(..)))).map(|paint| paint.color);
+            let (fill, stroke) = (color(drawn.fill), color(drawn.stroke));
+            if fill.is_some() || stroke.is_some() {
+                let to = |x, y| apply(matrix, x, y);
+                let moved = path.iter().map(|segment| match *segment {
+                    Segment::Move(x, y) => Segment::Move(to(x, y).0, to(x, y).1),
+                    Segment::Line(x, y) => Segment::Line(to(x, y).0, to(x, y).1),
+                    Segment::Quad([a, b, c, d]) => Segment::Quad([to(a, b).0, to(a, b).1, to(c, d).0, to(c, d).1]),
+                    Segment::Cubic([a, b, c, d, e, f]) => Segment::Cubic([to(a, b).0, to(a, b).1, to(c, d).0, to(c, d).1, to(e, f).0, to(e, f).1]),
+                    Segment::Close => Segment::Close,
+                });
+                let width = if stroke.is_some() { drawn.pen.width * scale } else { 0.0 };
+                drawings.push(Drawing { bbox, fill, stroke, width, fill_opacity: drawn.fill_opacity, clip: drawn.clip, path: moved.collect() });
+            }
+        }
+        if drawn.fill.is_some() {
             self.shapes.push(Shape { kind: ShapeKind::Fill, bbox });
         }
-        if let Some(pen) = stroked {
-            let scale = matrix[..4].iter().fold(0.0, |scale: f64, part| scale.max(part.abs()));
+        if drawn.stroke.is_some() {
+            let pen = drawn.pen;
             let width = if pen.width == 0.0 { 1.0 } else { pen.width * scale };
             // 尖角能伸出去多远不细算，按上限；横平竖直的伸不出去
             let reach = if pen.join == 0 && pen.miter > 1.0 && !straight { width * pen.miter } else { width / 2.0 };
@@ -160,5 +239,13 @@ impl Document {
         run_page(self, page, &IDENTITY, &mut device)?;
         device.flush();
         Ok(device.shapes)
+    }
+
+    /// 同 `shapes`，另外给出每条路径的颜色、线宽、裁剪和形状。
+    pub fn drawings(&self, page: Ref) -> Result<(Vec<Shape>, Vec<Drawing>)> {
+        let mut device = Shapes { drawings: Some(Vec::new()), ..Shapes::default() };
+        run_page(self, page, &IDENTITY, &mut device)?;
+        device.flush();
+        Ok((device.shapes, device.drawings.unwrap_or_default()))
     }
 }
