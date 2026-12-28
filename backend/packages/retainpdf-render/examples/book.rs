@@ -34,7 +34,6 @@ fn main() {
         base: &base.document,
         pages: &pages,
         ocr: &ocr,
-        ocr_path: args[1].as_ref(),
         font: "Source Han Serif SC",
         mode: args.get(4).map_or("typst", String::as_str),
         work_dir: args[2].as_ref(),
