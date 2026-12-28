@@ -63,12 +63,19 @@ load_env() {
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
   use_macos_sdk
   export PYTHONPATH="$REPO/backend/base:$REPO/backend/math:$REPO/backend/pipeline:$REPO/backend/translation:$REPO/backend/translation-agent:$REPO/backend/translation-classic:$REPO/backend/table-agent:$REPO/backend/toc-agent"
-  # 扫描件认公式编号的小模型：用虚拟环境里 rapidocr 包自带的文件，没装就跳过那一步
-  local ocr_models
-  ocr_models="$(ls -d "$REPO"/backend/.venv/lib/python*/site-packages/rapidocr/models 2>/dev/null | head -1 || true)"
-  if [[ -n "$ocr_models" ]]; then
-    export RETAINPDF_OCR_MODEL_DIR="${RETAINPDF_OCR_MODEL_DIR:-$ocr_models}"
+  use_ocr_models
+}
+
+# 扫描件上找字、认字的小模型：没有就下一次（27 MB），各检出共用。下不下来照样能起，只是扫描件认不出公式编号。
+use_ocr_models() {
+  [[ -n "${RETAINPDF_OCR_MODEL_DIR:-}" ]] && return 0
+  local dir="${XDG_CACHE_HOME:-$HOME/.cache}/retainpdf/ocr-models"
+  if sh "$REPO/ops/deployment/fetch-ocr-models.sh" "$dir"; then
+    export RETAINPDF_OCR_MODEL_DIR="$dir"
+  else
+    echo "OCR 小模型没下来，扫描件上的公式编号先不认；下次 up 再试" >&2
   fi
+  return 0
 }
 
 # 不设 SDKROOT 时编译 C 依赖（ring）可能挑到链接不了的 SDK（arm64e.x1）。问 xcrun 现在用的是哪个，不写死版本号：

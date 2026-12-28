@@ -1,10 +1,11 @@
 //! 起后端要的东西（`retainpdf serve`，2026-11-30）：认出这台机器上后端的文件在哪（布局），拼起 `rust_api` 的环境变量。
 //!
 //! 两种布局：
-//! - **安装包**：命令行在桌面版的 `Resources/backend/bin/retainpdf`，旁边是 `rust_api`、`retain-jobsd`、`retainpdf-pipeline`，
-//!   上一层有自带的 Python（`python/`）、Typst（`typst/`）、字体（`fonts/`）、流水线脚本（`pipeline/`）。
-//! - **源码检出**：命令行在 `<仓库>/target/<debug|release>/retainpdf`（或自己的 `CARGO_TARGET_DIR`），Python 是 `backend/.venv`
-//!   （`UV_PROJECT_ENVIRONMENT` 可以指别处），和开发脚本 `ops/development/dev_stack.py` 一样。
+//! - **安装包**：命令行在桌面版的 `Resources/backend/bin/retainpdf`，旁边是 `rust_api`、`retain-jobsd`，上一层有 Typst（`typst/`）、字体（`fonts/`）、
+//!   设置（`config/`）。
+//! - **源码检出**：命令行在 `<仓库>/target/<debug|release>/retainpdf`（或自己的 `CARGO_TARGET_DIR`），和开发脚本 `ops/development/dev_stack.py` 一样。
+//!
+//! 后端不用 Python（2026-12-29）：两种布局都不找它，也不传 `PYTHON_BIN` 这些变量。
 //!
 //! 环境变量照桌面版的 `frontend/desktop/src/main/backend-env.js`（安装包）和开发脚本（源码）拼，两份对着改。
 //! 方案 docs/ops/planning/ai-data-access/20261130-命令行和接口给AI用.md 第 2 步。
@@ -35,16 +36,11 @@ pub struct Layout {
     pub project_root: PathBuf,
     pub rust_api: PathBuf,
     pub jobsd: PathBuf,
-    pub python: PathBuf,
-    /// 自带 Python 的 `PYTHONHOME`（安装包；源码的 venv 不设）。
-    pub python_home: Option<PathBuf>,
-    /// 自带 Python 的 site-packages、lib-dynload（安装包）。
-    pub python_paths: Vec<PathBuf>,
     pub scripts_dir: PathBuf,
     pub typst: Option<PathBuf>,
     pub fonts_dir: Option<PathBuf>,
     pub typst_packages: Option<PathBuf>,
-    /// 给 Word 导出、rpr 排版引擎用的 node：安装包是桌面版的 Electron（Python 那边带 `ELECTRON_RUN_AS_NODE=1`），没有就用 PATH 上的。
+    /// 给 Word 导出、rpr 排版引擎用的 node：安装包是桌面版的 Electron（后端起它时带 `ELECTRON_RUN_AS_NODE=1`），没有就用 PATH 上的。
     pub node: Option<PathBuf>,
 }
 
@@ -60,20 +56,14 @@ fn existing(path: PathBuf) -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
-/// `lib/python3.x/<sub>` 这种目录（自带 Python 的 site-packages、lib-dynload）。
-fn python_lib_dirs(lib_root: &Path, sub: &str) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(lib_root) else { return Vec::new() };
-    let mut dirs: Vec<PathBuf> = entries
-        .filter_map(|entry| entry.ok())
-        .filter(|entry| {
-            let name = entry.file_name().to_string_lossy().to_string();
-            name.strip_prefix("python").is_some_and(|version| version.split('.').count() == 2 && version.chars().all(|c| c.is_ascii_digit() || c == '.'))
-        })
-        .map(|entry| entry.path().join(sub))
-        .filter(|path| path.is_dir())
-        .collect();
-    dirs.sort();
-    dirs
+/// 安装包的 `Resources/backend`。
+fn is_packaged(root: &Path) -> bool {
+    root.join("bin").join(exe_name("rust_api")).is_file() && root.join("config").is_dir()
+}
+
+/// 源码检出的根。
+fn is_source(root: &Path) -> bool {
+    root.join("backend").join("api").is_dir() && root.join("Cargo.toml").is_file()
 }
 
 impl Layout {
@@ -81,10 +71,10 @@ impl Layout {
     pub fn detect(exe: &Path, backend_root: Option<&Path>) -> Result<Self> {
         if let Some(root) = backend_root {
             let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-            if root.join("bin").join(exe_name("rust_api")).is_file() && root.join("pipeline").is_dir() {
+            if is_packaged(&root) {
                 return Ok(Self::packaged(&root));
             }
-            if root.join("pipeline").is_dir() && root.join("api").is_dir() {
+            if root.join("api").is_dir() {
                 let project = root.parent().unwrap_or(&root).to_path_buf();
                 return Self::source(&project, exe.parent().unwrap_or(Path::new(".")));
             }
@@ -92,22 +82,19 @@ impl Layout {
         }
         let exe = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
         let bin_dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
-        // 安装包：bin/ 旁边有 pipeline/
-        if let Some(root) = bin_dir.parent() {
-            if root.join("pipeline").is_dir() && bin_dir.join(exe_name("rust_api")).is_file() {
-                return Ok(Self::packaged(root));
-            }
+        if let Some(root) = bin_dir.parent().filter(|root| is_packaged(root)) {
+            return Ok(Self::packaged(root));
         }
-        // 源码：往上找有 backend/pipeline 和 Cargo.toml 的目录
+        // 源码：往上找有 backend/api 和 Cargo.toml 的目录
         for ancestor in bin_dir.ancestors() {
-            if ancestor.join("backend").join("pipeline").is_dir() && ancestor.join("Cargo.toml").is_file() {
+            if is_source(ancestor) {
                 return Self::source(ancestor, &bin_dir);
             }
         }
         // 自己的 CARGO_TARGET_DIR 不在仓库里时，看当前目录
         if let Ok(cwd) = std::env::current_dir() {
             for ancestor in cwd.ancestors() {
-                if ancestor.join("backend").join("pipeline").is_dir() && ancestor.join("Cargo.toml").is_file() {
+                if is_source(ancestor) {
                     return Self::source(ancestor, &bin_dir);
                 }
             }
@@ -120,34 +107,6 @@ impl Layout {
 
     fn packaged(root: &Path) -> Self {
         let bin = root.join("bin");
-        let python_root = root.join("python");
-        let python = if cfg!(windows) {
-            python_root.join("python.exe")
-        } else {
-            [python_root.join("bin").join("python3"), python_root.join("bin").join("python")]
-                .into_iter()
-                .find(|path| path.exists())
-                .unwrap_or_else(|| python_root.join("bin").join("python3"))
-        };
-        // macOS 的自带 Python 是框架；有 pyvenv.cfg 的是 venv，不设 PYTHONHOME
-        let framework = python_root.join("Frameworks/Python.framework/Versions/Current");
-        let python_home = if framework.is_dir() {
-            Some(framework)
-        } else if python_root.is_dir() && !python_root.join("pyvenv.cfg").exists() {
-            Some(python_root.clone())
-        } else {
-            None
-        };
-        let mut python_paths = if cfg!(windows) {
-            existing(python_root.join("Lib").join("site-packages")).into_iter().collect()
-        } else {
-            python_lib_dirs(&python_root.join("lib"), "site-packages")
-        };
-        if cfg!(target_os = "macos") {
-            if let Some(home) = &python_home {
-                python_paths.extend(python_lib_dirs(&home.join("lib"), "lib-dynload"));
-            }
-        }
         // macOS：Resources/backend → Contents/MacOS/RetainPDF；Windows、Linux：安装目录下的 RetainPDF(.exe)
         let electron = if cfg!(target_os = "macos") {
             root.parent().and_then(Path::parent).map(|contents| contents.join("MacOS").join("RetainPDF"))
@@ -160,9 +119,6 @@ impl Layout {
             project_root: root.to_path_buf(),
             rust_api: bin.join(exe_name("rust_api")),
             jobsd: bin.join(exe_name("retain-jobsd")),
-            python,
-            python_home,
-            python_paths,
             scripts_dir: root.join("pipeline"),
             typst: existing(root.join("typst").join("bin").join(exe_name("typst"))),
             fonts_dir: existing(root.join("fonts")),
@@ -173,15 +129,6 @@ impl Layout {
 
     fn source(project: &Path, bin_dir: &Path) -> Result<Self> {
         let backend = project.join("backend");
-        let venv = std::env::var_os("UV_PROJECT_ENVIRONMENT").map(PathBuf::from).unwrap_or_else(|| backend.join(".venv"));
-        let venv_bin = venv.join(if cfg!(windows) { "Scripts" } else { "bin" });
-        let python = venv_bin.join(exe_name("python"));
-        if !python.exists() {
-            bail!(
-                "源码检出里没有 Python 环境 {}：先跑一次 ops/development/dev.sh up（会 uv sync），或用 UV_PROJECT_ENVIRONMENT 指过去",
-                venv.display()
-            );
-        }
         let rust_api = bin_dir.join(exe_name("rust_api"));
         if !rust_api.is_file() {
             bail!("{} 不在：先 cargo build -p retainpdf-api -p retainpdf-runnerd", rust_api.display());
@@ -192,9 +139,6 @@ impl Layout {
             project_root: project.to_path_buf(),
             rust_api,
             jobsd: bin_dir.join(exe_name("retain-jobsd")),
-            python,
-            python_home: None,
-            python_paths: Vec::new(),
             scripts_dir: backend.join("pipeline"),
             typst: None,
             fonts_dir: None,
@@ -243,22 +187,11 @@ pub fn backend_env(layout: &Layout, options: &ServeOptions, settings: &BackendSe
         ("RUST_API_SCRIPTS_DIR".into(), path_str(&layout.scripts_dir)),
         ("RUST_API_JOBSD_COMMAND".into(), path_str(&layout.jobsd)),
         ("RETAIN_OCR_PROVIDER_CONFIG".into(), path_str(&root.join("config").join("ocr_providers.json"))),
-        ("PYTHON_BIN".into(), path_str(&layout.python)),
-        ("PYTHONUNBUFFERED".into(), "1".into()),
-        ("PYTHONUTF8".into(), "1".into()),
-        ("PYTHONDONTWRITEBYTECODE".into(), "1".into()),
         ("PDF_TRANSLATOR_TRUST_ENV_PROXY".into(), "1".into()),
         // 命令行 retainpdf 靠这份记录找到后端（~/.retainpdf/run/backend.json）
         ("RUST_API_WRITE_RUNTIME_FILE".into(), "1".into()),
         ("TYPST_PACKAGE_CACHE_PATH".into(), path_str(&options.data_dir.join("typst-package-cache"))),
     ];
-    let separator = if cfg!(windows) { ";" } else { ":" };
-    let mut python_path = vec![path_str(&layout.scripts_dir)];
-    python_path.extend(layout.python_paths.iter().map(|path| path_str(path)));
-    env.push(("PYTHONPATH".into(), python_path.join(separator)));
-    if let Some(home) = &layout.python_home {
-        env.push(("PYTHONHOME".into(), path_str(home)));
-    }
     match layout.kind {
         LayoutKind::Packaged => {
             env.push(("RETAINPDF2DOC_CLI".into(), path_str(&root.join("retainpdf2doc").join("dist").join("cli.mjs"))));
@@ -347,9 +280,7 @@ mod tests {
             "Contents/Resources/backend/bin/rust_api",
             "Contents/Resources/backend/bin/retain-jobsd",
             "Contents/Resources/backend/bin/retainpdf",
-            "Contents/Resources/backend/pipeline/",
-            "Contents/Resources/backend/python/bin/python3",
-            "Contents/Resources/backend/python/lib/python3.11/site-packages/",
+            "Contents/Resources/backend/config/ocr_providers.json",
             "Contents/Resources/backend/typst/bin/typst",
             "Contents/Resources/backend/fonts/SourceHanSerifSC-Regular.otf",
             "Contents/Resources/backend/typst-packages/",
@@ -358,9 +289,6 @@ mod tests {
         let layout = Layout::detect(&backend.join("bin/retainpdf"), None).unwrap();
         assert_eq!(layout.kind, LayoutKind::Packaged);
         assert_eq!(layout.backend_root, backend);
-        assert_eq!(layout.python, backend.join("python/bin/python3"));
-        assert_eq!(layout.python_home, Some(backend.join("python")), "不是 venv 也没有框架：PYTHONHOME 是它自己");
-        assert_eq!(layout.python_paths, vec![backend.join("python/lib/python3.11/site-packages")]);
         assert_eq!(layout.typst, Some(backend.join("typst/bin/typst")));
         if cfg!(target_os = "macos") {
             assert_eq!(layout.node, Some(root.join("Contents/MacOS/RetainPDF")));
@@ -375,7 +303,7 @@ mod tests {
         assert_eq!(get(&env, "RUST_API_WRITE_RUNTIME_FILE"), Some("1"));
         assert_eq!(get(&env, "RUST_API_MAX_RUNNING_JOBS"), Some("3"));
         assert_eq!(get(&env, "RETAIN_PDF_TYPST_FONT_FAMILY"), Some("Source Han Serif SC"));
-        assert!(get(&env, "PYTHONPATH").unwrap().starts_with(backend.join("pipeline").to_str().unwrap()));
+        assert!(env.iter().all(|(name, _)| !name.starts_with("PYTHON")), "后端不用 Python");
         // 环境变量里已经给了的设置不盖
         let env = backend_env(&layout, &options(&data), &BackendSettings { max_running_jobs: Some(3), ..Default::default() },
             &[("RUST_API_MAX_RUNNING_JOBS".into(), "8".into())]);
@@ -384,22 +312,17 @@ mod tests {
     }
 
     #[test]
-    fn the_source_layout_needs_the_venv_and_a_built_backend() {
-        let root = tree(&["Cargo.toml", "backend/pipeline/", "backend/api/", "target/debug/retainpdf", "target/debug/rust_api"]);
-        let error = Layout::detect(&root.join("target/debug/retainpdf"), None).unwrap_err().to_string();
-        assert!(error.contains("dev.sh up"), "{error}");
-        std::fs::create_dir_all(root.join("backend/.venv/bin")).unwrap();
-        std::fs::write(root.join("backend/.venv/bin/python"), b"").unwrap();
-        let layout = Layout::detect(&root.join("target/debug/retainpdf"), None);
-        // UV_PROJECT_ENVIRONMENT 指别处时（CI、worktree）找不到这个假的 venv，只在没设时检查
-        if std::env::var_os("UV_PROJECT_ENVIRONMENT").is_none() {
-            let layout = layout.unwrap();
-            assert_eq!(layout.kind, LayoutKind::Source);
-            assert_eq!(layout.project_root, root);
-            assert_eq!(layout.rust_api, root.join("target/debug/rust_api"));
-            let env = backend_env(&layout, &options(&root.join("data")), &BackendSettings::default(), &[]);
-            assert_eq!(get(&env, "RETAIN_PDF_SERVICES_ROOT"), Some(root.join("backend").to_str().unwrap()));
-        }
+    fn the_source_layout_needs_a_built_backend_but_no_venv() {
+        let root = tree(&["Cargo.toml", "backend/api/", "target/debug/retainpdf"]);
+        let detect = || Layout::detect(&root.join("target/debug/retainpdf"), None);
+        assert!(detect().unwrap_err().to_string().contains("cargo build"));
+        std::fs::write(root.join("target/debug/rust_api"), b"").unwrap();
+        let layout = detect().unwrap();
+        assert_eq!(layout.kind, LayoutKind::Source);
+        assert_eq!(layout.project_root, root);
+        assert_eq!(layout.rust_api, root.join("target/debug/rust_api"));
+        let env = backend_env(&layout, &options(&root.join("data")), &BackendSettings::default(), &[]);
+        assert_eq!(get(&env, "RETAIN_PDF_SERVICES_ROOT"), Some(root.join("backend").to_str().unwrap()));
         assert!(Layout::detect(&root.join("target/debug/retainpdf"), Some(&root.join("nope"))).is_err());
         let _ = std::fs::remove_dir_all(root);
     }

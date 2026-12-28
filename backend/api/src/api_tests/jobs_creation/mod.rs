@@ -18,13 +18,12 @@ use crate::services::jobs::{submit_job, NewJob};
 use crate::services::jobs::{JobSubmitDeps, SnapshotBuildDeps};
 
 pub(super) fn test_state(test_name: &str) -> AppState {
-    // 服务层测试按服务层的旧约定：python 而非 python3、无 API key。
+    // 服务层测试按服务层的旧约定：无 API key。
     let dirs = TestDirs::create(&format!(
         "rust-api-creation-{test_name}-{}",
         fastrand::u64(..)
     ));
     assemble_app_state(Arc::new(AppConfig {
-        python_bin: "python".to_string(),
         simple_port: 41001,
         api_keys: HashSet::new(),
         agent_keys: HashSet::new(),

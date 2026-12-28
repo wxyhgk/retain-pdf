@@ -1,7 +1,7 @@
 # Rust 构建拆成「依赖层」和「源码层」（cargo-chef）：
 # - planner 从工作区清单生成 recipe.json（只含依赖信息，源码改动不改变它）；
 # - builder 先按 recipe 只编第三方依赖（约 270 个 crate），形成可缓存的层，
-#   再拷工作区源码编自己的 crate。只改 Python / 文档 / 工作区 Rust 源码时，
+#   再拷工作区源码编自己的 crate。只改文档 / 工作区 Rust 源码时，
 #   依赖层整层命中缓存，只重编工作区里的 7 个 crate。
 # 镜像就是 rust:1.89-slim-bookworm（Rust 1.89.0）加一个 cargo-chef 二进制；按多架构
 # index digest 钉死，避免第三方 tag 被重推。升级 Rust 时 tag 与 digest 一起换，Debian 代号要与运行时镜像一致。
@@ -147,38 +147,10 @@ COPY backend/translation/retainpdf_translation/prompts ./backend/translation/ret
 RUN find database backend -name '*.rs' -exec touch {} + \
     && cargo build --release --locked --workspace --bins
 
-FROM python:3.11-slim-bookworm AS python-lock
-
-COPY --from=ghcr.io/astral-sh/uv:0.11.19 /uv /uvx /bin/
-
-WORKDIR /workspace
-
-COPY backend/pyproject.toml backend/uv.lock ./
-COPY backend/base/pyproject.toml base/pyproject.toml
-COPY backend/math/pyproject.toml math/pyproject.toml
-COPY backend/pipeline/pyproject.toml pipeline/pyproject.toml
-COPY backend/translation/pyproject.toml translation/pyproject.toml
-# 翻译 agent 包（retainpdf-translation-agent）：工作区成员，uv export 要它的 pyproject；
-# 运行时镜像也装（翻译引擎 translation.engine=agent 用它；核心只依赖标准库，接线 engine extra 依赖翻译包）。
-COPY backend/translation-agent/pyproject.toml translation-agent/pyproject.toml
-# 普通翻译引擎（retainpdf-translation-classic，2026-11-20 从翻译包拆出来）：工作区成员
-COPY backend/translation-classic/pyproject.toml translation-classic/pyproject.toml
-# 表格 agent 包（retainpdf-table-agent，2026-11-25 从普通翻译包拆出来）：工作区成员，表格翻译阶段用
-COPY backend/table-agent/pyproject.toml table-agent/pyproject.toml
-# 目录 agent 包（retainpdf-toc-agent，2026-11-25）：工作区成员，翻译阶段 translation.toc=agent 用
-COPY backend/toc-agent/pyproject.toml toc-agent/pyproject.toml
-
-RUN uv export \
-    --locked \
-    --no-dev \
-    --no-emit-workspace \
-    --format requirements-txt \
-    --output-file /requirements-backend.txt
-
 # typstsrc 只下载文件（按目标架构选包），不需要在目标架构上执行，所以钉在
 # 构建机架构上跑，避免多架构构建时在 QEMU 下做 apt-get / 解压。
 # 选包看 TARGETARCH（目标架构），不能看 uname -m（那是构建机架构）。
-FROM --platform=$BUILDPLATFORM python:3.11-slim-bookworm AS typstsrc
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS typstsrc
 
 ARG TYPST_VERSION=0.15.1
 ARG MITEX_VERSION=0.2.7
@@ -215,6 +187,15 @@ RUN set -eux; \
       tar -xzf "/tmp/typst/${name}.tar.gz" -C "/tmp/typst/${name}"; \
       cp -R "/tmp/typst/${name}/." "/opt/typst-packages/preview/${name}/${version}/"; \
     done
+
+# 扫描件找字、认字的小模型（与架构无关，按 sha256 校验）。单独一层：改 Typst 版本不用重下。
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS ocrmodels
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
+# PyPI 慢时用 --build-arg 换镜像地址
+ARG RETAINPDF_OCR_MODELS_URL=""
+COPY ops/deployment/fetch-ocr-models.sh /fetch-ocr-models.sh
+RUN sh /fetch-ocr-models.sh /opt/ocr-models
 
 # 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，后端会起它。
 # 它的 dist/ 不进版本库，所以镜像里得自己构建一次。
@@ -272,14 +253,14 @@ RUN printf 'root = Col([t])\nt = Title("x")' \
 # 运行时用的 node：按目标架构拉取官方镜像，只取二进制，不在里面执行任何命令。
 FROM node:22-bookworm-slim AS noderuntime
 
-FROM python:3.11-slim-bookworm AS runtime
+# 运行时没有 Python：各阶段都在后端程序里（2026-12-29）。
+FROM debian:bookworm-slim AS runtime
 
 ARG MITEX_VERSION=0.2.7
 ARG RETAINPDF_UID=10001
 ARG RETAINPDF_GID=10001
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
+ENV LANG=C.UTF-8 \
     PROJECT_ROOT=/app \
     RETAINPDF2DOC_CLI=/app/services/retainpdf2doc/dist/cli.mjs \
     RETAIN_RPR_ENGINE_DIR=/app/services/rendering-engine \
@@ -290,7 +271,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TMPDIR=/tmp/retainpdf \
     XDG_CACHE_HOME=/data/runtime-home/.cache \
     XDG_CONFIG_HOME=/data/runtime-home/.config \
-    PYTHON_BIN=python3 \
     RETAIN_OCR_PROVIDER_CONFIG=/app/services/config/ocr_providers.json \
     TYPST_BIN=/usr/local/bin/typst \
     TYPST_PACKAGE_PATH=/app/backend/typst-packages \
@@ -303,18 +283,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     RUST_API_BIND_HOST=0.0.0.0 \
     RUST_API_PORT=41000 \
     RUST_API_SIMPLE_PORT=42000 \
-    RETAINPDF_OCR_MODEL_DIR=/usr/local/lib/python3.11/site-packages/rapidocr/models \
+    RETAINPDF_OCR_MODEL_DIR=/app/ocr-models \
     RUST_API_OPENUI_DIR=/app/contracts/openui \
     RUST_API_OPENUI_CHECK_DIR=/app/services/openui-check
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# TMPDIR 指的目录要先有，ca-certificates 的安装脚本要往里写临时文件
+RUN mkdir -p "$TMPDIR" && apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     fontconfig \
     fonts-noto-cjk \
     passwd \
+    tzdata \
     xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
@@ -330,16 +312,10 @@ RUN fc-scan /usr/local/share/fonts/source-han-serif/SourceHanSerifSC-Regular.otf
     && fc-scan /usr/local/share/fonts/source-han-serif/SourceHanSerifSC-Bold.otf >/dev/null \
     && fc-cache -f
 
-COPY --from=python-lock /requirements-backend.txt /tmp/requirements-backend.txt
-RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements-backend.txt
-# 扫描件公式编号的小模型用 rapidocr 包里自带的两个文件；路径变了这里就停，不要等到悄悄认不出编号。
-RUN test -f "$RETAINPDF_OCR_MODEL_DIR/PP-OCRv6_det_small.onnx" \
-    && test -f "$RETAINPDF_OCR_MODEL_DIR/PP-OCRv6_rec_small.onnx"
-
+COPY --from=ocrmodels /opt/ocr-models /app/ocr-models
 COPY --from=builder /build/target/release/rust_api /usr/local/bin/rust_api
 COPY --from=builder /build/target/release/retain-jobsd /usr/local/bin/retain-jobsd
 COPY backend/config /app/services/config
-COPY backend/pipeline /app/services/pipeline
 # Node 运行时:直接从官方 node 镜像取二进制（两边都是 bookworm，ABI 一致），
 # 比 apt 装一个过时的 nodejs 干净。必须来自按目标架构拉取的 noderuntime，
 # 不能来自钉在构建机架构上的 docbuilder。
@@ -350,21 +326,6 @@ COPY --from=rprengine /build/rendering-engine /app/services/rendering-engine
 # 阅读页提问的互动块：说明文件（前端生成、后端只读，ACP 桥按 RUST_API_OPENUI_DIR 找）和检查器（RUST_API_OPENUI_CHECK_DIR）
 COPY contracts/openui /app/contracts/openui
 COPY --from=openuicheck /build/openui-check /app/services/openui-check
-# 底座包（阶段事件、JSON 落盘、路径、本地密钥）：pipeline 依赖它。
-COPY backend/base /app/services/base
-# 公式包（LaTeX 登记表、公式检查）：pipeline 依赖它；登记表 json 随包数据装进去。
-COPY backend/math /app/services/math
-# 翻译包（retainpdf-translation）：pipeline 的翻译 worker 外壳调它；提示词随包数据装进去。
-COPY backend/translation /app/services/translation
-# 翻译 agent 包：核心只用标准库；接线 retainpdf_translation_agent_engine（translation.engine=agent）依赖翻译包。
-COPY backend/translation-agent /app/services/translation-agent
-# 普通翻译引擎：翻译包的引擎登记表按 translation.engine=legacy 加载它（依赖翻译包）。
-COPY backend/translation-classic /app/services/translation-classic
-# 表格 agent 包：核心只用标准库；接线 retainpdf_table_agent_engine 依赖翻译包；提示词随包数据装进去。
-COPY backend/table-agent /app/services/table-agent
-# 目录 agent 包：核心只用标准库；接线 retainpdf_toc_agent_engine 依赖翻译包；提示词随包数据装进去。
-COPY backend/toc-agent /app/services/toc-agent
-RUN pip install --no-cache-dir --no-deps /app/services/base /app/services/math /app/services/translation-agent /app/services/translation /app/services/translation-classic /app/services/table-agent /app/services/toc-agent /app/services/pipeline
 COPY backend/api/auth.local.example.json /app/services/api/auth.local.example.json
 COPY ops/deployment/docker/backend/entrypoint-app.sh /entrypoint.sh
 COPY ops/deployment/docker/backend/api-key.sh /usr/local/lib/retainpdf/api-key.sh

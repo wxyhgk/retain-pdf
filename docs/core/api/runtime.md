@@ -17,11 +17,11 @@
   一个阶段一个进程，由阶段 spec 文件驱动。双栏对照、水印、整本合并也在 Rust 里做。
   排版引擎没排成任务就失败，没有退路。渲染前的精修（含编辑部流程）是 `retainpdf-translation-refine`，手机版是 `retainpdf-layout-agent`。
 - 翻译（`translate-only`）也是 Rust：两个引擎，连同领域识别、目录、表格。
-- Python 的阶段用 `python -m retainpdf_pipeline.<stage>` 启动（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已废弃、忽略），参数一律是
-  `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr|translate-only|render-only`，
+- 后端没有 Python 也能装、能跑（2026-12-29）。不起任何 Python 进程；
+  `PYTHON_BIN`、`RUST_API_PYTHON_ENTRYPOINT_MODE` 设了也不用、不报错。
+- 阶段的参数一律是 `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr|translate-only|render-only`，
   spec 和 stdout 契约完全一样。
   `backend/pipeline/devtools/` 下的回归脚本不属于运行时契约。
-- 以后要把 Python worker 拆成独立服务也直接：对外 API 已经稳定，换的只是 Rust 怎么调 worker。
 
 阶段契约：
 
@@ -112,12 +112,12 @@ OCR 服务商：
 对外行为（字段、返回、状态码）见 [创建任务](../../api/01-任务/01-创建任务.md#上传)。内部：
 
 - PDF 解析、算哈希、落文件、写库在阻塞线程上跑，不占 async 执行线程。
-- 解析和 Python 修复各有容量，归一个应用级的 `UploadService` 管。主端口、第二个端口、单独上传、OCR 提交、打包提交从同一个 `AppState`
+- 解析和修复（`repair-pdf` 子进程）各有容量，归一个应用级的 `UploadService` 管。主端口、第二个端口、单独上传、OCR 提交、打包提交从同一个 `AppState`
   共用它。修复（含修完再解析）不占普通解析的名额。两段的等待共用一个有界队列，每次等待有期限；队列满、等超时回 503。
 - 开始解析之前断开，释放队列和输入预算；一旦开始解析，就算调用方断开也做完，名额归这份工作。断开不代表上传被拒了。
 - 等修复之前先放掉原始 PDF 字节。另有按 MiB 取整的输入预算，管住处理层留着的缓冲：暂时用完回 503；单个 PDF 超过整个预算回 413。
   这不是总 RSS 上限：multipart 缓冲在准入之前，解码后的解析内存另算。
-- Python 修复 60 秒时限，超时杀掉并回收直接子进程。修复工具不在、超时回 503；修不好、页数超限回 400。Python 的 stdout/stderr 不回给客户端。
+- 修复 60 秒时限，超时杀掉并回收直接子进程。修复工具不在、超时回 503；修不好、页数超限回 400。子进程的 stdout/stderr 不回给客户端。
 - 失败的上传只清自己新建的目录。上传记录和文档记录在一个 SQLite 事务里发布；按内容哈希去重、原始输入哈希的语义不变。
 - 同步的 PDF 解析隔离且限并发，但不会被墙钟时限强行打断。进程崩溃、清理没权限仍可能在磁盘上留孤儿；这不是文件系统和数据库的分布式事务。
 

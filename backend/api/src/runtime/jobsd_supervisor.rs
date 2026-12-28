@@ -291,7 +291,6 @@ mod tests {
         let mut app = AppConfig::from_desktop(
             root.join("resources"),
             root.join("data"),
-            "python3".into(),
             0,
             1,
             "test".into(),

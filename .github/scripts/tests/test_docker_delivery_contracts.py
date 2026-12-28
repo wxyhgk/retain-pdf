@@ -352,7 +352,7 @@ def test_app_rust_builder_matches_the_runtime_debian_release():
     assert "@sha256:" in stages["chef"], "第三方镜像要按 digest 钉死"
     assert stages["planner"] == "FROM chef"
     assert stages["builder"] == "FROM chef"
-    assert "-bookworm" in stages["chef"] and "-bookworm" in stages["runtime"]
+    assert "-bookworm" in stages["chef"] and stages["runtime"] == "FROM debian:bookworm-slim"
 
 
 def test_app_rust_builder_needs_no_openssl():
@@ -526,6 +526,25 @@ def test_backend_image_ships_the_rpr_engine():
     copies = [line for line in dockerfile.splitlines() if line.startswith("COPY --from=rprengine ")]
     assert copies == ["COPY --from=rprengine /build/rendering-engine /app/services/rendering-engine"]
     assert "RETAIN_RPR_ENGINE_DIR=/app/services/rendering-engine" in dockerfile
+
+
+def test_backend_image_runs_without_python():
+    """后端镜像里没有 Python（2026-12-29）；扫描件的小模型构建时取，校验值和后端认的是同一份。"""
+    import re
+
+    dockerfile = _text("ops/deployment/docker/backend/Dockerfile.app")
+    runtime = _dockerfile_stage_body(dockerfile, "runtime")
+    commands = [line for line in runtime.splitlines() if not line.startswith("#")]
+    assert not [line for line in commands if re.search(r"python|\bpip\b", line, re.I)]
+    for script in ("entrypoint-app.sh", "api-key.sh"):
+        assert "python" not in _text(f"ops/deployment/docker/backend/{script}").lower()
+
+    assert "COPY --from=ocrmodels /opt/ocr-models /app/ocr-models" in runtime
+    assert "RETAINPDF_OCR_MODEL_DIR=/app/ocr-models" in runtime
+    pinned = re.findall(r"([0-9a-f]{64})  (PP-OCRv6_\w+\.onnx)", _text("ops/deployment/fetch-ocr-models.sh"))
+    loader = _text("backend/packages/retainpdf-ocr-model/src/lib.rs")
+    assert len(pinned) == 2
+    assert all(f'("{name}", "{sha256}")' in loader for sha256, name in pinned)
 
 
 def test_rpr_engine_copy_is_pinned_and_complete():

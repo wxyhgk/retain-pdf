@@ -135,10 +135,6 @@ fn start(ctx: &Ctx, args: &ServeArgs) -> Result<ExitCode> {
 
     let mut command = Command::new(&layout.rust_api);
     command.envs(env).current_dir(&options.data_dir).stdin(Stdio::null());
-    // 源码布局的 PYTHONHOME 别被外面的带偏；安装包要的话 backend_env 给了
-    if layout.python_home.is_none() {
-        command.env_remove("PYTHONHOME");
-    }
     let address = format!("http://{}:{}", if options.host == "0.0.0.0" { "127.0.0.1" } else { &options.host }, options.port);
 
     if !args.detach {

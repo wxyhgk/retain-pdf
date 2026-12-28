@@ -1,5 +1,7 @@
 # Python 依赖单一事实来源
 
+后端运行时、Docker 镜像都不装 Python 了（2026-12-29），下面这些依赖给开发、测试、CI 和还带着 Python 的桌面安装包用。
+
 Python 后端按可部署单元维护依赖：
 
 - Pipeline：[`backend/pipeline/pyproject.toml`](../../../backend/pipeline/pyproject.toml)
@@ -11,7 +13,7 @@ Python 后端按可部署单元维护依赖：
 - 各服务运行时依赖：对应成员的 `project.dependencies`
 - 各服务测试依赖：对应成员的 `project.optional-dependencies.test`
 - 可选功能的依赖：成员的其他 extra。现在只有 pipeline 的 `scan-ocr`（`rapidocr`、`onnxruntime`，扫描件的公式编号截图识别，2026-11-26）：
-  后端工作区依赖 `retainpdf-pipeline[scan-ocr]`，开发环境、CI、Docker（`uv export` 工作区）都装；生成的 Docker 清单带上它，
+  后端工作区依赖 `retainpdf-pipeline[scan-ocr]`，开发环境、CI 都装；生成的 `requirements-app.txt`、`requirements-test.txt` 带上它（镜像已不用），
   桌面清单只放必装依赖（没装时这一步自己跳过）
 - Python 版本：
   `project.requires-python`

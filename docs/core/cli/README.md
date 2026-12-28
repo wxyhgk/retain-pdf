@@ -159,9 +159,9 @@ retainpdf agent key path|rotate     AI 专用密钥在哪（不打印钥匙）�
 
 - **认布局**（`backend/cli/src/launch.rs`）：
   - **安装包**：命令行在桌面版的 `Resources/backend/bin/retainpdf`（「设置 → 更新 → 安装命令行工具」链出去的就是它），旁边是 `rust_api`、`retain-jobsd`、
-    `retainpdf-pipeline`，上一层有自带的 Python、Typst、字体、流水线脚本；Node 用桌面版自己的 Electron（`Contents/MacOS/RetainPDF`）。
-  - **源码检出**：命令行在 `target/<debug|release>/`，Python 是 `backend/.venv`（`UV_PROJECT_ENVIRONMENT` 能指别处），要先
-    `cargo build -p retainpdf-api -p retainpdf-runnerd`。
+    上一层有 Typst、字体、`config/`，自带了 Python 就传给后端，没带也能起；Node 用桌面版自己的 Electron（`Contents/MacOS/RetainPDF`）。
+  - **源码检出**：命令行在 `target/<debug|release>/`，要先
+    `cargo build -p retainpdf-api -p retainpdf-runnerd`。不要 `backend/.venv`。
   - `--backend-root` 直接指定（安装包的 `Resources/backend` 或源码的 `backend/`）。
 - **环境变量**照桌面版的 `frontend/desktop/src/main/backend-env.js`（安装包）和 `ops/development/dev_stack.py`（源码）拼，改一边对着改另一边；
   `[backend]` 里的同时任务数、同步间隔、备份间隔作为默认值（环境变量里已经给了的不盖），同桌面版。任务在进程里跑（同桌面版，不起单独的 jobsd）。

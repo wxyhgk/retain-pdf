@@ -71,7 +71,7 @@ jobs 的依赖装配由 `app/jobs.rs` 完成；依赖定义在任务包的 `deps
   - `config/auth.rs`
     `auth.local.json`、`RUST_API_KEYS`、`RUST_API_AGENT_KEYS`（AI 专用密钥的环境变量；后端自己发的那把在 `agent_key.rs`，存在 `<数据目录>/auth/agent-key`）、`RUST_API_MAX_RUNNING_JOBS`、`RUST_API_SIMPLE_PORT`。
   - `config/server.rs`
-    `PYTHON_BIN`、`RUST_API_BIND_HOST`、`RUST_API_PORT`。
+    `RUST_API_BIND_HOST`、`RUST_API_PORT`。
   - `config/upload.rs`
     `RUST_API_UPLOAD_MAX_BYTES`、`RUST_API_UPLOAD_MAX_PAGES`。
   - `config/provider.rs`

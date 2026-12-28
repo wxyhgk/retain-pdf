@@ -130,6 +130,16 @@ def test_web_uses_the_generated_key_only_in_place_of_the_placeholder(tmp_path: P
     assert "WARNING" in missing.stderr
 
 
+def test_blank_entries_beside_the_placeholder_do_not_count_as_keys(tmp_path: Path) -> None:
+    key_dir = tmp_path / "key"
+    key_dir.mkdir()
+    env = {**_base_env(), "RETAINPDF_SHARED_KEY_DIR": str(key_dir)}
+    for keys in ([PLACEHOLDER, ""], ["", f" {PLACEHOLDER} "]):
+        auth = tmp_path / "auth.local.json"
+        auth.write_text(json.dumps({"api_keys": keys, "max_running_jobs": 4}, indent=2), encoding="utf-8")
+        assert re.fullmatch(r"[0-9a-f]{64}", _run_app(auth, env).stdout), keys
+
+
 def test_placeholder_literal_matches_the_bundle_and_the_backend() -> None:
     auth = json.loads(_text("ops/deployment/docker/delivery/docker/auth.local.json"))
     assert auth["api_keys"] == [PLACEHOLDER]

@@ -9,9 +9,11 @@
 RETAINPDF_PLACEHOLDER_API_KEY="replace-with-your-backend-key"
 
 retainpdf_auth_file_has_only_placeholder() {
-  python3 -I -c 'import json, sys
-keys = [k.strip() for k in json.load(open(sys.argv[1], encoding="utf-8")).get("api_keys", []) if isinstance(k, str) and k.strip()]
-sys.exit(0 if keys == [sys.argv[2]] else 1)' "$1" "$RETAINPDF_PLACEHOLDER_API_KEY" 2>/dev/null
+  # 只有这一把：去掉空白和空字符串以后，正好是 "api_keys":["<占位 key>"]
+  case "$(tr -d '[:space:]' < "$1" | sed 's/"",//g; s/,""//g')" in
+    *'"api_keys":["'"$RETAINPDF_PLACEHOLDER_API_KEY"'"]'*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 retainpdf_resolve_api_key() {

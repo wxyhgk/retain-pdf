@@ -41,7 +41,13 @@ uploads/downloads, both credential stores, and caches. Persist the whole
 volume; copying only the SQLite file is not sufficient to preserve resumable
 artifacts.
 
-The application, pipeline workers, and Typst run as the
+The image has no Python: every stage runs inside `rust_api` itself, and Node runs the
+typesetting engine and the Word export. The small OCR models for scanned pages
+(`/app/ocr-models`, Apache-2.0) are fetched at build time by
+`ops/deployment/fetch-ocr-models.sh` and checked against pinned SHA-256 values; if
+PyPI is slow, pass a mirror with `--build-arg RETAINPDF_OCR_MODELS_URL=...`.
+
+The application, its stage workers, and Typst run as the
 unprivileged `retainpdf` user (`10001:10001`). Fresh named volumes inherit the
 correct ownership from the image. Before reusing a bind mount or a volume
 created by an older root-running image, migrate it once:

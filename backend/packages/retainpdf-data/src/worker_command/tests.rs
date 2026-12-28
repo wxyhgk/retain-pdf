@@ -34,7 +34,6 @@ fn test_config() -> Arc<AppConfig> {
         downloads_dir,
         jobs_db_path: data_root.join("db").join("jobs.db"),
         output_root,
-        python_bin: "python".to_string(),
         worker_command: "retainpdf-worker".to_string(),
         bind_host: "127.0.0.1".to_string(),
         port: 41000,

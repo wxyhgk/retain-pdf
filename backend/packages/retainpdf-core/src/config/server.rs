@@ -2,7 +2,6 @@ use super::env_vars::{env_string, env_u16, env_u64_allow_zero};
 
 #[derive(Clone, Debug)]
 pub struct ServerRuntimeConfig {
-    pub python_bin: String,
     pub bind_host: String,
     pub port: u16,
     pub shutdown_grace_secs: u64,
@@ -19,7 +18,6 @@ pub const DEFAULT_SHUTDOWN_GRACE_SECS: u64 = 3;
 impl ServerRuntimeConfig {
     pub fn from_env() -> Self {
         Self {
-            python_bin: env_string("PYTHON_BIN", "python"),
             // Default to loopback-only: binding 0.0.0.0 by default combined with
             // a single static API key would expose the API to the network
             // unintentionally (single-mode CORS and the Host check are in
@@ -32,9 +30,8 @@ impl ServerRuntimeConfig {
         }
     }
 
-    pub fn from_desktop(python_bin: String, port: u16) -> Self {
+    pub fn from_desktop(port: u16) -> Self {
         Self {
-            python_bin,
             bind_host: "127.0.0.1".to_string(),
             port,
             shutdown_grace_secs: shutdown_grace_secs_from_env(),

@@ -97,7 +97,7 @@
 别人给的地址（OCR 回复里的图片）下载前过 `retainpdf-net-guard`：只连公网和用户配置的那台服务商主机，跳转、域名解析以后都查；`retainpdf-http`、`retainpdf-runner` 都用它。
 扫描件上找字、认字的小模型在 `retainpdf-ocr-model`：自己读 ONNX、在 CPU 上推理，同一张图认出来的和 rapidocr 3.10.0 一样
 （缩放照 OpenCV 的通用算法；OpenCV 在 arm 上取整不同，Mac 上对比会有个别像素差 1）；模型文件不进仓库，
-测试设 `RETAINPDF_OCR_MODEL_DIR`（见 [本地启动](../api/local-dev.md#常用环境变量)）才跑真模型，没设就跳过那几条。
+用 `ops/deployment/fetch-ocr-models.sh` 取，测试设 `RETAINPDF_OCR_MODEL_DIR`（见 [本地启动](../api/local-dev.md#常用环境变量)）才跑真模型，没设就跳过那几条。
 
 `retainpdf-layout-agent` 是重排 agent 和用它做的手机版（渲染任务带 `params.phone`，由 `retainpdf-worker` 的 `render-only` 直接起）：给模型一个工作目录和
 五样通用工具（读、写、改、列文件，`render`），由它写 Typst 把选的几页排成手机上看的单栏，看页图、自己改。**会调模型、要花钱**，页数、请求次数、token、时间的上限

@@ -144,7 +144,6 @@ def _main(resources):
                RUST_API_JOBS_MODE="in_process", RUST_API_JOBS_SUPERVISE="false", RUST_API_AI_SUPERVISE="false",
                RETAIN_MODEL_EXECUTOR_ENABLED="1", RETAIN_MODEL_WORKER_ENABLED="1", RETAIN_MODEL_EXECUTOR_URL=base,
                RETAIN_TRANSLATION_OPTIMIZATION=args.strategy,
-               PYTHON_BIN=str(ROOT / "backend/.venv/bin/python"),
                PYTHONPATH=str(ROOT / "backend/pipeline"), PATH=str(ROOT / "backend/.venv/bin") + os.pathsep + env.get("PATH", ""))
     job_id = None  # 任务编号由服务器分配，提交后从返回里取
     report = {"job_id": job_id, "pages": "all" if args.all_pages else [1, 2], "workers": args.workers, "model": translation["model"], "transport": "rust", "status": "starting"}

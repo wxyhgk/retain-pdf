@@ -3,6 +3,7 @@
 - [20261228-后端全面转成Rust.md](20261228-后端全面转成Rust.md)：用户的决定、现状、替换顺序、自己写的包
 - [20261228-排版实际要搬多少.md](20261228-排版实际要搬多少.md)：4.5 万行里主路线用到的部分、先后、旧 Typst 路线的取舍
 - [20261228-超大书的时间和消耗.md](20261228-超大书的时间和消耗.md)：6574 页的书慢在哪、贵在哪，量到的数和先后
+- [20261229-剩下的Python包谁在用.md](20261229-剩下的Python包谁在用.md)：后端运行时不用 Python 以后，剩下 8 个包还被谁用、建议、要用户定的
 
 ## 进度
 
@@ -18,6 +19,7 @@
 | `translation-replay` | 已换（2026-12-29，`retainpdf-translate` 的 `replay.rs`；后端程序的同名子命令）。Python 版挪到 `devtools/`，只给 promptfoo 用；后端不再调 `retainpdf-pipeline` |
 | `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检、手机版（`retainpdf-layout-agent`）、渲染前的精修和编辑部（`retainpdf-translation-refine`，Python 的已删）也是 Rust。旧的 Typst 排版路线 2026-12-28 整条删了，引擎排不了任务就失败，不退回 Python；翻译时提前做渲染准备的辅助进程去掉了 |
 | `layout-docx`；封面、页预览、上传时修坏文件（原来是后端里夹带的 Python 脚本） | 已换（2026-12-28，`retainpdf-render` 的 `word.rs`；后端程序的 `layout-docx`、`page-image`、`repair-pdf` 子命令） |
+| 启动、安装 | 源码启动、打包启动、Docker 镜像都不要 Python（2026-12-29）；小 OCR 模型改由 `ops/deployment/fetch-ocr-models.sh` 取。桌面安装包还带着，等前端先去掉启动检查 |
 | `book`、`translate-from-ocr`（本地一个进程串到底） | 已删（2026-12-28，跟 Python 排版一起；整条链路由后端任务跑） |
 
 和 Python 版对照的结果（本机真实文件）：
