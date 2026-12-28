@@ -1,6 +1,7 @@
 use crate::{run, Spec};
 use retainpdf_json::{array, object, parse_bytes, to_string, Style, Value};
 use retainpdf_net::{Body, Cancel, Failure, Http, Request, Response};
+use retainpdf_normalize::passes::ocr_model::{OcrModel, Unavailable};
 use retainpdf_py::read_json;
 use retainpdf_translation_core::artifacts::DispatchGate;
 use std::path::{Path, PathBuf};
@@ -47,6 +48,16 @@ impl Body for Whole {
     }
 }
 
+pub(crate) fn reply(request: &Request, status: u16, answer: &Value) -> Response {
+    Response {
+        status,
+        reason: String::new(),
+        url: request.url.clone(),
+        headers: vec![("content-type".into(), "application/json".into())],
+        body: Box::new(Whole(Some(to_string(answer, &Style::utf8(None)).into_bytes()))),
+    }
+}
+
 impl Http for Model {
     fn send(&self, request: &Request, _: &Cancel) -> Result<Response, Failure> {
         let body = parse_bytes(request.body.as_deref().unwrap()).unwrap();
@@ -57,13 +68,7 @@ impl Http for Model {
             (200, object! { "content" => Self::answer(&body), "stop_reason" => "end_turn", "usage" => usage })
         };
         self.sent.lock().unwrap().push(body);
-        Ok(Response {
-            status,
-            reason: String::new(),
-            url: request.url.clone(),
-            headers: vec![("content-type".into(), "application/json".into())],
-            body: Box::new(Whole(Some(to_string(&answer, &Style::utf8(None)).into_bytes()))),
-        })
+        Ok(reply(request, status, &answer))
     }
 }
 
@@ -117,12 +122,16 @@ impl Job {
 
     fn run(&self, engine: &str, model: &Arc<Model>) -> Result<(), String> {
         let gate = Arc::new(DispatchGate::default());
-        run(&self.spec(engine), model.clone(), &gate).map_err(|error| error.to_string())
+        run(&self.spec(engine), model.clone(), &gate, &no_ocr).map_err(|error| error.to_string())
     }
 
     fn read(&self, name: &str) -> Value {
         read_json(Path::new(&self.0.join(name))).unwrap()
     }
+}
+
+pub(crate) fn no_ocr() -> Result<&'static dyn OcrModel, Unavailable> {
+    Err(Unavailable { reason: "ocr_engine_unavailable".into(), detail: String::new() })
 }
 
 impl Drop for Job {
@@ -163,7 +172,6 @@ fn a_refused_key_stops_the_job_and_a_good_one_picks_it_up() {
 #[test]
 fn the_classic_engine_translates_a_whole_job_too() {
     let (job, model) = (Job::new("iron"), Arc::new(Model::default()));
-    assert_eq!(job.spec("legacy").unsupported(), None);
     job.run("", &model).unwrap();
     assert!(!model.sent.lock().unwrap().is_empty(), "没写就是普通引擎");
     for page in ["translated/page-001.json", "translated/page-002.json"] {

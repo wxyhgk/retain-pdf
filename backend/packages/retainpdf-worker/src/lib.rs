@@ -26,7 +26,7 @@ type Command = fn(&[OsString]) -> Option<ExitCode>;
 
 /// 命令行是 worker 子命令就跑它，返回退出码；不是就返回 `None`，照常当服务起。
 ///
-/// 阶段：`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`，`translate-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
+/// 阶段：`<程序> normalize-ocr|provider-ocr|translate-only|prewarm-domain|render-only --spec <文件>`。
 /// 按需生成文件的几个见 `files.rs`，改一块译文、失败诊断见 `translate.rs`。
 pub fn run_if_requested() -> Option<ExitCode> {
     run(std::env::args_os().skip(1).collect())
@@ -35,12 +35,12 @@ pub fn run_if_requested() -> Option<ExitCode> {
 /// 同上，参数由调用方给（不含程序名）。
 pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
     let command: Command = match args.first()?.to_str()? {
-        "normalize-ocr" => |args| stage(args, |spec, _| normalize_ocr(spec)),
-        "provider-ocr" => |args| stage(args, |spec, _| provider_ocr(spec)),
-        "translate-only" => |args| stage(args, |spec, python| translate::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
-        "prewarm-domain" => |args| stage(args, |spec, _| translate::prewarm(spec)),
+        "normalize-ocr" => |args| stage(args, normalize_ocr),
+        "provider-ocr" => |args| stage(args, provider_ocr),
+        "translate-only" => |args| stage(args, |spec| translate::run(spec).map_err(|error| eprintln!("{error}")).is_ok()),
+        "prewarm-domain" => |args| stage(args, translate::prewarm),
         "render-only" => |args| {
-            stage(args, |spec, _| {
+            stage(args, |spec| {
                 render::phone(spec).unwrap_or_else(|| render::run(spec).map_err(|error| eprintln!("{error}")).is_ok())
             })
         },
@@ -70,13 +70,12 @@ pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
 }
 
 /// 阶段的参数都在 spec 文件里。出错的原因由阶段自己打印，返回假。
-fn stage(args: &[OsString], run: fn(&Path, Option<&Path>) -> bool) -> Option<ExitCode> {
-    let (spec, python) = match args {
-        [flag, spec] if flag == "--spec" => (spec, None),
-        [flag, spec, other, python] if flag == "--spec" && other == "--python" => (spec, Some(Path::new(python))),
-        _ => return None,
-    };
-    Some(if run(Path::new(spec), python) { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+fn stage(args: &[OsString], run: fn(&Path) -> bool) -> Option<ExitCode> {
+    let [flag, spec] = args else { return None };
+    if flag != "--spec" {
+        return None;
+    }
+    Some(if run(Path::new(spec)) { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
 fn say(line: &str) {

@@ -2,6 +2,7 @@
 use crate::passes::pdf::{Pdf, TextBlock, TextChar, TextLine, TextSpan, TraceSpan, Word};
 use crate::py::{Error, Result};
 use retainpdf_image::Image;
+pub use retainpdf_pdf::{Sheet, Text};
 use retainpdf_pdf::{Document, Picturing, Ref};
 use std::path::Path;
 
@@ -41,6 +42,14 @@ impl SourcePdf {
     pub fn render(&self, page: usize, scale: f64, clip: Option<[f64; 4]>) -> Result<Image> {
         let options = Picturing { scale, clip, substitute: &retainpdf_standard_fonts::substitute };
         self.document.picture(self.page(page)?, &options).map_err(error)
+    }
+
+    /// 画了东西的副本，每项是第几页、画什么；字用自带的无衬线字体。
+    pub fn with_notes(&self, notes: &[(usize, Sheet)]) -> Result<Self> {
+        let font = retainpdf_standard_fonts::sans().ok_or_else(|| Error::runtime("no font to draw with"))?;
+        let mut document = self.document.clone();
+        document.draw(notes, &font).map_err(error)?;
+        Self::new(document)
     }
 
     fn page(&self, index: usize) -> Result<Ref> {

@@ -196,6 +196,17 @@ fn shapes_list_what_is_drawn_and_where() {
     );
 }
 
+#[test]
+fn text_takes_the_colour_of_its_sheet() {
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rendering-engine/engine/data/fonts/fallback/DejaVuSansMono.ttf");
+    let font = Font::parse(std::fs::read(font).unwrap(), 0).unwrap();
+    let mut document = Document::parse(pdf("", "", "")).unwrap();
+    let texts = vec![Text { x: 10.0, baseline: 60.0, size: 40.0, text: "H".into() }];
+    document.draw(&[(0, Sheet { texts, ink: [1.0, 0.0, 0.0], ..Sheet::default() })], &font).unwrap();
+    let image = document.picture(document.page_ids().unwrap()[0], &Picturing::default()).unwrap();
+    assert!((10..35).any(|x| at(&image, x, 55) == RED));
+}
+
 /// 往页面上写字：位置对、搜得到，两种字体都行；转过的页也按看到的样子写。
 #[test]
 fn drawn_text_lands_where_asked_and_can_be_searched() {
@@ -207,7 +218,7 @@ fn drawn_text_lands_where_asked_and_can_be_searched() {
             let source = String::from_utf8(pdf("0.5 0 0 0.5 9 9 cm", "", "")).unwrap().replace("/Resources<<>>", &page);
             let mut document = Document::parse(source.into_bytes()).unwrap();
             let text = |x, text: &str| Text { x, baseline: 60.0, size: 20.0, text: text.into() };
-            let sheet = Sheet { fills: vec![([5.0, 70.0, 25.0, 90.0], [1.0, 0.0, 0.0])], texts: vec![text(10.0, "Hé"), text(50.0, "H€\u{4e00}")] };
+            let sheet = Sheet { fills: vec![([5.0, 70.0, 25.0, 90.0], [1.0, 0.0, 0.0])], texts: vec![text(10.0, "Hé"), text(50.0, "H€\u{4e00}")], ..Sheet::default() };
             document.draw(&[(0, sheet)], &font).unwrap();
 
             let document = Document::parse(document.to_bytes()).unwrap();

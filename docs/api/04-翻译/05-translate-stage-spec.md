@@ -7,10 +7,10 @@
 Rust 会启动：
 
 ```bash
-<后端程序> translate-only --spec <job_root>/specs/translate.spec.json --python <PYTHON_BIN>
+<后端程序> translate-only --spec <job_root>/specs/translate.spec.json
 ```
 
-两个引擎都由后端程序自己翻；只有打开实验开关 `RETAINPDF_TOC_CONTEXT` 时它才换成 `<PYTHON_BIN> -m retainpdf_pipeline.translate --spec …`。
+两个引擎都由后端程序自己翻，不起 Python（2026-12-29 起不再带 `--python`）。
 
 ## Spec 结构
 

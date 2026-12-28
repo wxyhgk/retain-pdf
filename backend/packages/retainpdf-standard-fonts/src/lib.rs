@@ -43,6 +43,11 @@ pub fn substitute(font: &PdfFont) -> Option<Arc<Font>> {
     load(choose(&font.name, font.flags, font.style.fixed_pitch, bold, italic))
 }
 
+/// 自己要写几个字时用的无衬线正体。
+pub fn sans() -> Option<Arc<Font>> {
+    load(SANS)
+}
+
 fn load(index: usize) -> Option<Arc<Font>> {
     static LOADED: [OnceLock<Option<Arc<Font>>>; 14] = [const { OnceLock::new() }; 14];
     LOADED[index].get_or_init(|| Font::parse(FILES[index].to_vec(), 0).map(Arc::new)).clone()

@@ -39,6 +39,9 @@ RetainPDF 的目录 agent：一本书的目录一次翻完，逐条检查，正�
 
 ## 认上下文（R2，2026-11-28）
 
+任务里跑的是 Rust 版（2026-12-29 起）：核心在 `retainpdf-toc-agent` 的 `context`，拆目录、检测文字行在 `retainpdf-normalize`，接线在
+`retainpdf-translate` 的 `toc_context.rs`。规则、提示词、结果文件都一样，下面写的是 Python 版的文件；扫描件的小模型见 `RETAINPDF_OCR_MODEL_DIR`。
+
 原位替换只换标题的字，要先搞清楚哪几段字是同一条、每段字是什么。方案见
 [R2：认上下文的 agent](../../docs/ops/planning/toc-agent/20261128-R2：认上下文的agent.md)。
 
