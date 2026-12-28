@@ -7,6 +7,8 @@
 //! - `dict([[1, 2]])` 的键不是字符串时，按写成 JSON 以后的样子存。
 #![forbid(unsafe_code)]
 
+pub mod difflib;
+pub mod hash;
 pub mod unicode;
 mod unicode_tables;
 

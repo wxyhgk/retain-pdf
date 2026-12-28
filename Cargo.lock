@@ -1915,6 +1915,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-ocr-model"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-normalize",
+ "retainpdf-pdf",
+]
+
+[[package]]
 name = "retainpdf-pdf"
 version = "0.1.0"
 dependencies = [
@@ -2073,6 +2082,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-table-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-toc-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-translation-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-translation-core"
 version = "0.1.0"
 dependencies = [
@@ -2089,6 +2125,7 @@ name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
  "retainpdf-normalize",
+ "retainpdf-ocr-model",
  "retainpdf-stage-base",
 ]
 
