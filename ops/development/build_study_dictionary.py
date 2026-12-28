@@ -8,7 +8,7 @@ ECDICT：https://github.com/skywind3000/ECDICT ，MIT 许可，``ecdict.csv`` �
 
 每行 ``种类 \\t 英文 \\t 标签 \\t 原形 \\t 中文义项（逗号分隔）``。同样的输入生成的文件逐字节一样。
 
-用法：``python -I backend/pipeline/devtools/build_study_dictionary.py <ecdict.csv>``
+用法：``python -I ops/development/build_study_dictionary.py <ecdict.csv>``
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import lzma
 import re
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[2] / "packages" / "retainpdf-study" / "lexicon" / "words.tsv.xz"
+OUTPUT = Path(__file__).resolve().parents[2] / "backend" / "packages" / "retainpdf-study" / "lexicon" / "words.tsv.xz"
 MAX_SENSE_CHARS = 8
 _NOISE = re.compile(r"\[[^\]]*\]|\([^)]*\)|（[^）]*）|【[^】]*】|<[^>]*>|\b[a-z]+\.")
 _SPLIT = re.compile(r"[,;，；、\s:：/]+")

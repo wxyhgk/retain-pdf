@@ -1,6 +1,6 @@
 """生成导出文件右下角的水印「logo + RetainPDF」（2026-11-20）。改了 logo、字样、颜色才重新跑，产物提交进仓库。
 
-    backend/.venv/bin/python backend/pipeline/devtools/build_watermark_stamp.py
+    backend/.venv/bin/python ops/development/build_watermark_stamp.py
 
 产出：
 - `backend/packages/retainpdf-files/assets/watermark.pdf`：一页纯矢量的水印，后端盖 PDF 用。字样用 Typst 导出 SVG 时画成了路径，
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import fitz
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 LOGO_SVG = REPO_ROOT / "resources" / "brand" / "RetainPDF-logo.svg"
 PACKAGES = REPO_ROOT / "backend" / "packages"
 STAMP_PDF = PACKAGES / "retainpdf-files" / "assets" / "watermark.pdf"

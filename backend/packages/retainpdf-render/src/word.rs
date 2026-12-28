@@ -30,7 +30,7 @@ const MATH_FONT_FAMILY: &str = "Cambria Math";
 const USUAL_SIZE: f64 = 10.5;
 /// 往下找字号最多缩到几成，再装不下就让它超一点。
 const LEAST_SHARE: f64 = 0.6;
-/// 透明底的水印，`devtools/build_watermark_stamp.py` 生成。
+/// 透明底的水印，`ops/development/build_watermark_stamp.py` 生成。
 const WATERMARK: &[u8] = include_bytes!("../assets/watermark.png");
 
 pub struct Options {

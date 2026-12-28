@@ -172,7 +172,7 @@ normal retry chain takes over 30 seconds.
 Run the repository code counter from the project root:
 
 ```bash
-python backend/pipeline/devtools/count_code.py
+python ops/development/count_code.py
 ```
 
 Useful options:

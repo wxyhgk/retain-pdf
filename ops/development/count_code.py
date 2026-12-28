@@ -390,7 +390,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "root",
         nargs="?",
-        default=Path(__file__).resolve().parents[3],
+        default=Path(__file__).resolve().parents[2],
         type=Path,
         help="repository root to scan; defaults to the RetainPDF checkout",
     )

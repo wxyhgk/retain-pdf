@@ -30,7 +30,7 @@ Regenerate with:
 ## External Commands
 
 - `typst`
-  refs: `devtools/architecture_checks/translation_field_writers.py`, `devtools/architecture_checks/translation_source_readers.py`, `devtools/build_watermark_stamp.py`, `devtools/job_debug_runner.py`, `devtools/promptfoo/capture_case.py`, `devtools/promptfoo/replay.py`
+  refs: `devtools/architecture_checks/translation_field_writers.py`, `devtools/architecture_checks/translation_source_readers.py`, `devtools/job_debug_runner.py`, `devtools/promptfoo/capture_case.py`, `devtools/promptfoo/replay.py`, `devtools/replay_translation_item.py`
 
 ## Package Map
 
