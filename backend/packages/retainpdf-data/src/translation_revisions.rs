@@ -5,7 +5,7 @@
 //! (retainpdf-runner)在 workflow 结束、attempt 收尾之后才知道,所以对账逻辑下沉到两边都能
 //! 调用的这一层。api 层的 `live_translation/revisions.rs` 只剩错误映射和接口视图。
 //!
-//! Python(`translation-revise`)持锁原子改写页文件与 checkpoint,并在
+//! `translation-revise` 子进程持锁原子改写页文件与 checkpoint,并在
 //! `revisions.v1.jsonl` 里记下每次修订后的页哈希。这里以 checkpoint 为准对账:
 //! checkpoint 里某页的 page_hash 出现在修订日志里(证明它来自修订,而不是一次没
 //! 登记完的 worker 提交),就把它登记进数据库(`Db::publish_translation_revision`)。
