@@ -94,27 +94,6 @@ def run_merge_translated_artifacts() -> int:
     return 0
 
 
-def run_merge_translated_pdf() -> int:
-    from retainpdf_pipeline.render.tools.merge_translated_pdf import main
-
-    main()
-    return 0
-
-
-def run_side_by_side_pdf() -> int:
-    from retainpdf_pipeline.render.tools.side_by_side_pdf import main
-
-    main()
-    return 0
-
-
-def run_watermark_pdf() -> int:
-    from retainpdf_pipeline.render.output.watermark.pdf import main
-
-    main()
-    return 0
-
-
 def run_diagnose_failure() -> int:
     from retainpdf_pipeline.entrypoints.diagnose_failure_with_ai import main
 
@@ -152,18 +131,6 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "merge-translated-artifacts": (
         run_merge_translated_artifacts,
         "merge per-range translation JSON, OCR pages and images into one job-shaped directory",
-    ),
-    "merge-translated-pdf": (
-        run_merge_translated_pdf,
-        "stitch per-range translated PDFs into one full-length PDF",
-    ),
-    "side-by-side-pdf": (
-        run_side_by_side_pdf,
-        "build a left/right source-vs-translated PDF",
-    ),
-    "watermark-pdf": (
-        run_watermark_pdf,
-        "stamp the RetainPDF watermark on every page of a PDF",
     ),
     "layout-docx": (
         run_layout_docx,

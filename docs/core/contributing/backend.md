@@ -23,9 +23,20 @@
 | `backend/packages/retainpdf-config` | `retainpdf-config` | `retainpdf_config` | |
 | `backend/packages/retainpdf-proc` | `retainpdf-proc` | `retainpdf_proc` | |
 | `backend/packages/retainpdf-runner` | `retainpdf-runner` | `retainpdf_runner` | |
+| `backend/packages/retainpdf-flate` | `retainpdf-flate` | `retainpdf_flate` | |
+| `backend/packages/retainpdf-json` | `retainpdf-json` | `retainpdf_json` | |
+| `backend/packages/retainpdf-regex` | `retainpdf-regex` | `retainpdf_regex` | |
+| `backend/packages/retainpdf-image` | `retainpdf-image` | `retainpdf_image` | |
+| `backend/packages/retainpdf-font` | `retainpdf-font` | `retainpdf_font` | |
+| `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
 | `backend/jobs` | `retainpdf-runnerd` | | `retain-jobsd` |
 | `backend/cli` | `retainpdf-cli` | | `retainpdf` |
 | `backend/relay` | `retainpdf-relay` | `retainpdf_relay` | `retainpdf-relay` |
+
+`retainpdf-flate`、`json`、`regex`、`image`、`font`、`pdf` 是后端转 Rust 用的底层包（2026-12-28 新建）：不用任何第三方包，
+禁止 unsafe，只许依赖它们彼此；方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
+`retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
+`RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
 
 `backend/relay`（2026-11-27 新建）是按页卖翻译的中转服务，单独部署在海外服务器上，不进桌面安装包，不依赖 rust_api 和其他包；说明见 [`backend/relay/README.md`](../../../backend/relay/README.md)。
 

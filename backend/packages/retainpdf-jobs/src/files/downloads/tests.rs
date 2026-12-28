@@ -147,31 +147,18 @@ async fn preview_validation_keeps_job_scope_before_parameter_errors() {
 
 #[tokio::test(flavor = "current_thread")]
 async fn downloads_carry_the_watermark_by_default_and_reuse_the_stamped_copy() {
-    // 2026-11-20：下载的译文 PDF 默认盖水印（retainpdf-pipeline watermark-pdf 按需生成、缓存），`?watermark=0` 取原版。
-    use std::os::unix::fs::PermissionsExt;
+    // 2026-11-20：下载的译文 PDF 默认盖水印（自己的 PDF 引擎按需生成、缓存），`?watermark=0` 取原版。
     let fixture = Fixture::new();
-    let pipeline = fixture.root.join("pipeline");
-    std::fs::write(
-        &pipeline,
-        "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$0.calls\"\nwhile [ $# -gt 0 ]; do\n  if [ \"$1\" = --output-pdf ]; then printf 'stamped pdf' > \"$2\"; fi\n  shift\ndone\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&pipeline, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let pipeline_command = pipeline.to_string_lossy().into_owned();
-    let downloads = crate::files::downloads::JobDownloads::new(
-        &fixture.db,
-        &fixture.root,
-        &fixture.root,
-        &fixture.generation,
-        &fixture.renderer,
-        &pipeline_command,
-    );
+    let original = retainpdf_api_base::test_fixtures::minimal_pdf_bytes(595, 842);
+    std::fs::write(fixture.root.join("jobs").join(JOB_ID).join("translated.pdf"), &original).unwrap();
+    let downloads = fixture.downloads();
     let stamped = downloads.open(JOB_ID, JobFile::TranslatedPdf { watermark: true }, Disposition::Inline).await.unwrap();
-    assert_eq!(std::fs::read(&stamped.path).unwrap(), b"stamped pdf");
+    let bytes = std::fs::read(&stamped.path).unwrap();
+    assert!(bytes.starts_with(b"%PDF-") && bytes.len() > original.len() + 1000, "没盖上水印");
+    let written = std::fs::metadata(&stamped.path).unwrap().modified().unwrap();
     let again = downloads.open(JOB_ID, JobFile::TranslatedPdf { watermark: true }, Disposition::Inline).await.unwrap();
     assert_eq!(again.path, stamped.path);
+    assert_eq!(std::fs::metadata(&again.path).unwrap().modified().unwrap(), written, "盖一次，之后用缓存");
     let plain = downloads.open(JOB_ID, JobFile::TranslatedPdf { watermark: false }, Disposition::Inline).await.unwrap();
-    assert_eq!(std::fs::read(&plain.path).unwrap(), b"translated");
-    let calls = std::fs::read_to_string(fixture.root.join("pipeline.calls")).unwrap();
-    assert_eq!(calls.lines().collect::<Vec<_>>(), ["watermark-pdf"], "盖一次，之后用缓存");
+    assert_eq!(std::fs::read(&plain.path).unwrap(), original);
 }

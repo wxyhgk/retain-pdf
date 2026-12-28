@@ -155,17 +155,11 @@ fn a_plan_referencing_an_unknown_job_is_an_error() {
 }
 
 #[test]
-fn plan_json_matches_the_python_contract() {
+fn the_pdf_plan_takes_local_pages_from_each_job() {
     let dir = Dir::new();
     let a = dir.file("a.pdf", b"a");
-    let json: serde_json::Value = serde_json::from_str(
-        &plan_json(&[PageSource::Original, job("a", 3)], &jobs([cov("a", &a, &[2, 3, 4, 5])])).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(
-        json,
-        serde_json::json!({ "pages": [null, { "pdf": a, "index": 3 }] })
-    );
+    let plan = pdf_plan(&[PageSource::Original, job("a", 3)], &jobs([cov("a", &a, &[2, 3, 4, 5])])).unwrap();
+    assert_eq!(plan, [None, Some(retainpdf_pdf::PageSource { pdf: a, index: 3 })]);
 }
 
 #[test]
@@ -409,7 +403,7 @@ fn counting_pipeline(dir: &Path) -> PathBuf {
     std::fs::write(
         &path,
         format!(
-            "#!/bin/sh\necho \"$1\" >> \"{calls}\"\nsleep 0.5\ncase \"$1\" in\n  merge-translated-artifacts) mkdir -p \"$5/translated\" ;;\n  merge-translated-pdf) printf pdf > \"$7\" ;;\nesac\n",
+            "#!/bin/sh\necho \"$1\" >> \"{calls}\"\nsleep 0.5\ncase \"$1\" in\n  merge-translated-artifacts) mkdir -p \"$5/translated\" ;;\nesac\n",
             calls = dir.join("calls").display(),
         ),
     )

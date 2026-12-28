@@ -27,7 +27,8 @@ fn hex_digit(byte: u8) -> Option<u8> {
 
 impl<'a> Lexer<'a> {
     pub fn new(buf: &'a [u8], pos: usize) -> Self {
-        Self { buf, pos }
+        // 坏的交叉引用会给出文件以外的位置
+        Self { buf, pos: pos.min(buf.len()) }
     }
 
     pub fn peek(&self) -> Option<u8> {

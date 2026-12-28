@@ -2,7 +2,7 @@
 //!
 //! 分层，只往下依赖：
 //! - `object`、`lexer`：对象和语法；
-//! - `flate`、`filters`、`crypt`：压缩、流过滤器、解密；
+//! - `filters`、`crypt`：流过滤器、解密（压缩在 `retainpdf-flate`）；
 //! - `document`：打开（交叉引用、对象流、损坏修复）、页面树；`write`：写出；
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
 //! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）。
@@ -15,7 +15,6 @@ mod crypt_tables;
 mod dedupe;
 mod document;
 mod filters;
-mod flate;
 mod graft;
 mod lexer;
 mod merge;

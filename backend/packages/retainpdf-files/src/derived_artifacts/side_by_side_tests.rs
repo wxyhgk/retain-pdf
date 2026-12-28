@@ -103,20 +103,20 @@ fn fake_pdf_builder() {
 }
 
 #[test]
-fn uses_the_installed_pipeline_command() {
-    let deps = DerivedArtifactDeps::with_pipeline_command(
-        "python3",
-        "/opt/retainpdf/bin/retainpdf-pipeline",
-    );
-    let command = side_by_side_command(deps);
-    assert_eq!(
-        command.get_program(),
-        "/opt/retainpdf/bin/retainpdf-pipeline"
-    );
-    assert_eq!(
-        command.get_args().collect::<Vec<_>>(),
-        vec![std::ffi::OsStr::new("side-by-side-pdf")]
-    );
+fn a_failed_or_crashed_pdf_step_keeps_the_old_file_and_leaves_no_leftovers() {
+    let fixture = Fixture::new();
+    let output = fixture.0.join("output.pdf");
+    std::fs::write(&output, b"old").unwrap();
+    let missing = fixture.0.join("missing.pdf");
+    let error = build_in_process(&output, "side-by-side", &[], |temporary| {
+        retainpdf_pdf::side_by_side(&missing, &missing, temporary)
+    })
+    .unwrap_err();
+    assert!(format!("{error:?}").contains("failed to build side-by-side: cannot read"), "{error:?}");
+    let error = build_in_process(&output, "side-by-side", &[], |_| panic!("boom")).unwrap_err();
+    assert!(format!("{error:?}").contains("the PDF engine crashed"), "{error:?}");
+    assert_eq!(std::fs::read(&output).unwrap(), b"old");
+    assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 1, "留下了临时文件");
 }
 
 #[test]

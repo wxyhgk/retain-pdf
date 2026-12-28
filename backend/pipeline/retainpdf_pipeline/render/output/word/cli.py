@@ -1,7 +1,6 @@
 """`retainpdf-pipeline layout-docx` —— 把保留排版的译文导出成 Word。
 
-参数名刻意和 `side-by-side-pdf` 对齐（`--output-docx` 对 `--output-pdf`），因为 Rust
-那边是同一套 `build_with_command` 在拼命令行。
+参数由后端（`retainpdf-files` 的 `word.rs`）拼。
 """
 
 from __future__ import annotations

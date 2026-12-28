@@ -33,7 +33,7 @@ OCR        Rust 自己提交、轮询、下载（MinerU、Paddle 官方 HTTP）
 refine 和质检（`render/__main__.py` 的说明）。
 
 辅助任务走安装后的命令 `retainpdf-pipeline <子命令>`（命令名可用 `RUST_API_PIPELINE_COMMAND` 改）：
-`merge-translated-artifacts`、`merge-translated-pdf`（书库合并）、`side-by-side-pdf`、`layout-docx`（衍生产物）、
+`merge-translated-artifacts`（书库合并）、`layout-docx`（衍生产物）、
 `translation-revise`（改一条译文）、`translation-replay`（重翻一条，默认不写回）、`diagnose-failure`（失败诊断）。
 `RUST_API_PYTHON_ENTRYPOINT_MODE` 已退役，设了也只告警。
 

@@ -205,6 +205,10 @@ impl Dict {
         self.0.iter_mut().for_each(|(_, value)| value.map_refs(change));
     }
 
+    pub(crate) fn sort(&mut self) {
+        self.0.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+
     pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut Object> {
         self.0.iter_mut().map(|(_, value)| value)
     }

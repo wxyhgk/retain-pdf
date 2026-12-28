@@ -1,10 +1,10 @@
 //! 合并译文：同一本书的多个范围任务合成一个整本长度、「长得和普通任务一样」的目录。
 //!
-//! 计划由 `plan::merge_plan` 算，各任务的产物路径由 `sources` 读出。产物分两半，各交给一个 Python 子命令：
+//! 计划由 `plan::merge_plan` 算，各任务的产物路径由 `sources` 读出。产物分两半：
 //!
-//! - `merge-translated-artifacts`：译文 JSON + manifest、OCR 规范化文档、图片，页号改写成
+//! - Python 子命令 `merge-translated-artifacts`：译文 JSON + manifest、OCR 规范化文档、图片，页号改写成
 //!   文档页号。阅读器选区、Word 导出、AI 问答、全文搜索读的是这些。
-//! - `merge-translated-pdf`：以源 PDF 为底本「移植」译文页。看 PDF 的出口读这个。
+//! - 自己的 PDF 引擎 `retainpdf_pdf::merge_pages`：以源 PDF 为底本「移植」译文页。看 PDF 的出口读这个。
 //!
 //! 这里只管缓存键、调子进程、原子发布。
 //!
@@ -147,20 +147,19 @@ pub(crate) fn merge_fingerprint(
         .collect())
 }
 
-/// 交给 Python 的计划：`{"pages": [null | {"pdf": 绝对路径, "index": n}, …]}`。
-fn plan_json(plan: &[PageSource], jobs: &JobInputs) -> Result<String, AppError> {
+/// 每页换成哪份译文 PDF 的第几页，`None` 保留原文。
+fn pdf_plan(plan: &[PageSource], jobs: &JobInputs) -> Result<Vec<Option<retainpdf_pdf::PageSource>>, AppError> {
     let referenced = referenced_jobs(plan, jobs)?;
-    let pages: Vec<serde_json::Value> = plan
+    Ok(plan
         .iter()
         .map(|source| match source {
-            PageSource::Original => serde_json::Value::Null,
-            PageSource::Job { job_id, local_index } => serde_json::json!({
-                "pdf": referenced[job_id.as_str()].output_pdf,
-                "index": local_index,
+            PageSource::Original => None,
+            PageSource::Job { job_id, local_index } => Some(retainpdf_pdf::PageSource {
+                pdf: referenced[job_id.as_str()].output_pdf.clone(),
+                index: *local_index,
             }),
         })
-        .collect();
-    Ok(serde_json::json!({ "pages": pages }).to_string())
+        .collect())
 }
 
 /// 交给 `merge-translated-artifacts` 的计划。
@@ -237,7 +236,7 @@ fn run_step(
     Ok(())
 }
 
-/// 全进程同时最多几个合并在生成。一次合并跑两个 Python 子进程。
+/// 全进程同时最多几个合并在生成。一次合并要把几份 PDF 读进内存，还跑一个 Python 子进程。
 const MAX_CONCURRENT_BUILDS: usize = 2;
 
 /// 正在生成的合并目录（按目录路径，也就是按书和指纹）。
@@ -304,7 +303,7 @@ pub(crate) fn ensure_merged_translation(
     )));
     std::fs::create_dir(&building.0)?;
     let staged = MergedTranslation { root: building.0.clone() };
-    let pdf_plan = building.0.with_extension("pdf-plan.json");
+    let pdf_plan = pdf_plan(plan, jobs)?;
     let artifacts_plan = building.0.with_extension("artifacts-plan.json");
     let result = (|| {
         std::fs::File::create(&artifacts_plan)?
@@ -321,28 +320,15 @@ pub(crate) fn ensure_merged_translation(
                 building.0.as_os_str(),
             ],
         )?;
-        std::fs::File::create(&pdf_plan)?.write_all(plan_json(plan, jobs)?.as_bytes())?;
         std::fs::create_dir_all(staged.output_pdf().parent().expect("rendered dir"))?;
-        run_step(
-            &building.0,
-            "merged-pdf",
-            deps,
-            "merge-translated-pdf",
-            &[
-                "--source-pdf".as_ref(),
-                source_pdf.as_os_str(),
-                "--plan".as_ref(),
-                pdf_plan.as_os_str(),
-                "--output-pdf".as_ref(),
-                staged.output_pdf().as_os_str(),
-            ],
-        )?;
+        retainpdf_files::run_pdf_engine("merged-pdf", || {
+            retainpdf_pdf::merge_pages(source_pdf, &pdf_plan, &staged.output_pdf())
+        })?;
         if !staged.output_pdf().is_file() || !staged.translations_dir().is_dir() {
             return Err(AppError::internal("merged translation is incomplete"));
         }
         Ok::<(), AppError>(())
     })();
-    let _ = std::fs::remove_file(&pdf_plan);
     let _ = std::fs::remove_file(&artifacts_plan);
     result?;
     match std::fs::rename(&building.0, &root) {
