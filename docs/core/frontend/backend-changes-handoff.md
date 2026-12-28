@@ -12,6 +12,27 @@
 
 ---
 
+## 前端现在要做的，按先后（2026-12-29）
+
+后端运行时已经全是 Rust，用户定了删掉旧 Python 代码，只剩前端几处还读着 Python 目录。前两件卡着删除，先做；其余不接也不会坏。
+这些改动还没推到 GitHub，从本地 `main` 切分支。
+
+1. **两条测试别再读 Python 目录**（小，可以单独合）。`backend/pipeline`、`backend/math` 删掉以前要改完：
+
+   | 文件、行 | 旧写法 | 新写法 |
+   |---|---|---|
+   | `frontend/web/tests/reader/latex-command-registry.test.mjs:33` | 读 `backend/math/retainpdf_math/latex_commands.json` | 读 `backend/packages/retainpdf-math/src/latex_commands.json`，两份内容一样 |
+   | `frontend/web/tests/book-detail/job-failure-categories.test.mjs:20` | 从 `structured_errors.py` 的 `_failure_category_for` 抽分类 | 从 `backend/packages/retainpdf-core/src/models/job/failure.rs` 的 `infer_failure_category` 抽。分支有 `=> "auth",` 和 `=> {` 换行再写 `"environment"` 两种，都要抽到；「抽不到就红」的保护留着 |
+
+   顺带看一下 `job-failure-model.ts:40` 的注释、`frontend/web/scripts/frontend-status-smoke.mjs` 里的 `backend/pipeline` 路径。
+2. **桌面安装包去掉 Python**，见下面同名一节。启动检查什么时候改都行；打包脚本要和后端的打包流程、校验脚本同一次合进 `main`，不然打包会红。
+   前端做好后推分支、开草稿 PR、先不合，把分支名告诉后端会话，`.github/`、`ops/` 那一半由后端补在同一个分支上。
+3. 去掉「Typst（旧）」引擎选项和渲染字体选择：现在选了没有效果，见「去掉旧的 Typst 排版路线」。
+4. 「重翻这一段」跨栏、跨页整段写回。
+5. 识别得不好的页给提示。
+6. 设置里加「翻译完自动生成学习版」的开关。
+7. 手机版。花用户自己 key 的钱；用户定过，第一版不能用订阅额度。
+
 ## 桌面安装包去掉 Python（2026-12-29，feat/no-python-runtime）
 
 后端运行时不再要 Python：`rust_api`、`retain-jobsd`、`retainpdf serve` 没有 Python 也能起，任务全程是 Rust 和 Node。
