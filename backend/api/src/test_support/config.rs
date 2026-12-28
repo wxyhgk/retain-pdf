@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::config::AppConfig;
 
@@ -85,7 +85,7 @@ impl TestDirs {
             jobs_db_path: self.jobs_db_path.clone(),
             output_root: self.output_root.clone(),
             python_bin: "python3".to_string(),
-            worker_command: "retainpdf-worker".to_string(),
+            worker_command: worker_script(&self.root),
             pipeline_command: "retainpdf-pipeline".to_string(),
             bind_host: "127.0.0.1".to_string(),
             port: 41000,
@@ -111,4 +111,40 @@ impl TestDirs {
             origin_policy: Default::default(),
         }
     }
+}
+
+/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、学习版、手机版这些真 worker 也是这么交的）；
+/// 画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+pub(crate) fn worker_script(root: &Path) -> String {
+    let path = root.join("retainpdf-worker");
+    let script = format!(
+        "#!/bin/sh\n# <程序> translate-only|render-only --spec <文件> --python <程序>\n\
+         case \"$1\" in\n\
+         translate-only|render-only) exec \"$5\" -m \"retainpdf_pipeline.${{1%-only}}\" --spec \"$3\" ;;\n\
+         page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
+         esac\nexit 127\n",
+        std::env::current_exe().expect("test program").display()
+    );
+    write_script(&path, &script);
+    path.to_string_lossy().into_owned()
+}
+
+fn write_script(path: &Path, script: &str) {
+    fs::write(path, script).expect("write script");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("make script executable");
+    }
+}
+
+const WORKER_ARGS: &str = "RETAIN_TEST_WORKER_ARGS";
+
+/// 平时什么都不做；[`worker_script`] 带着参数起这个测试程序时，跑真的 worker 子命令。
+#[test]
+fn worker_entry() {
+    let Ok(args) = std::env::var(WORKER_ARGS) else { return };
+    let code = retainpdf_worker::run(args.lines().map(Into::into).collect()).expect("worker command");
+    // `ExitCode` 取不出数，后端认的只有这几个
+    std::process::exit((0..=3).find(|known| code == std::process::ExitCode::from(*known)).map_or(1, i32::from));
 }

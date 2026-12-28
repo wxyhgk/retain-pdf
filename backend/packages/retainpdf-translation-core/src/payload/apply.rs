@@ -193,21 +193,22 @@ fn join_prefix(prefix: &str, tail: &str) -> String {
 }
 
 /// 一页的结果（块编号或组的单元编号 → 结果）全部写回。
-pub fn apply_translated_text_map(payload: &mut [Value], translated: &Object) -> Result<()> {
+pub fn apply_translated_text_map<T: BorrowMut<Value>>(payload: &mut [T], translated: &Object) -> Result<()> {
     let mut next_source = HashMap::new();
     let mut group_units = HashMap::new();
     for (index, item) in payload.iter().enumerate() {
+        let item = (*item).borrow();
         let item_id = item.text("item_id")?.into_owned();
         let unit_id = existing_group_unit_id(item)?;
         if !unit_id.is_empty() && translated.contains_key(&item_id) {
             group_units.insert(item_id.clone(), unit_id);
         }
-        next_source.insert(item_id, payload.get(index + 1).map(own_source).transpose()?.unwrap_or_default());
+        next_source.insert(item_id, payload.get(index + 1).map(|next| own_source(next.borrow())).transpose()?.unwrap_or_default());
     }
     refresh_translation_units(payload, false)?;
     let mut in_groups = Vec::new();
     for (index, item) in payload.iter().enumerate() {
-        let unit_id = effective_translation_unit_id(item)?;
+        let unit_id = effective_translation_unit_id((*item).borrow())?;
         if is_group_unit_id(&unit_id) {
             in_groups.push((unit_id, index));
         }
@@ -215,10 +216,11 @@ pub fn apply_translated_text_map(payload: &mut [Value], translated: &Object) -> 
     let groups: HashMap<_, _> = grouped(in_groups).into_iter().collect();
     for (unit_id, result) in translated.iter().filter(|(id, _)| is_group_unit_id(id)) {
         let Some(members) = groups.get(unit_id) else { continue };
-        let last = members.last().map(|&index| payload[index].text("item_id")).transpose()?.unwrap_or_default().into_owned();
+        let last = members.last().map(|&index| payload[index].borrow().text("item_id")).transpose()?.unwrap_or_default().into_owned();
         apply_group_translated_entry(payload, members, result, &next_source[&last])?;
     }
     for item in payload {
+        let item = item.borrow_mut();
         let Some(item_id) = item.field("item_id")?.as_str().map(str::to_owned) else { continue };
         if let Some(result) = translated.get(&item_id) {
             let unit_id = group_units.get(&item_id).map_or("", |id| id);

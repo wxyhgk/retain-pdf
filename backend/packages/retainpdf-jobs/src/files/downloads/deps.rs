@@ -9,8 +9,7 @@ pub(crate) struct DownloadJobsDeps<'a> {
     pub(crate) data_root: &'a Path,
     pub(crate) downloads_dir: &'a Path,
     pub(crate) download_generation: &'a Arc<DownloadGeneration>,
-    pub(crate) python_bin: &'a str,
-    pub(crate) pipeline_command: &'a str,
+    pub(crate) worker_command: &'a str,
 }
 
 /// An admitted blocking task owns only the resources needed to read or generate
@@ -20,8 +19,7 @@ pub(crate) struct OwnedDownloadJobsDeps {
     data_root: PathBuf,
     downloads_dir: PathBuf,
     download_generation: Arc<DownloadGeneration>,
-    python_bin: String,
-    pipeline_command: String,
+    worker_command: String,
 }
 
 impl DownloadJobsDeps<'_> {
@@ -31,8 +29,7 @@ impl DownloadJobsDeps<'_> {
             data_root: self.data_root.into(),
             downloads_dir: self.downloads_dir.into(),
             download_generation: self.download_generation.clone(),
-            python_bin: self.python_bin.into(),
-            pipeline_command: self.pipeline_command.into(),
+            worker_command: self.worker_command.into(),
         }
     }
 }
@@ -44,8 +41,7 @@ impl OwnedDownloadJobsDeps {
             data_root: &self.data_root,
             downloads_dir: &self.downloads_dir,
             download_generation: &self.download_generation,
-            python_bin: &self.python_bin,
-            pipeline_command: &self.pipeline_command,
+            worker_command: &self.worker_command,
         }
     }
 }

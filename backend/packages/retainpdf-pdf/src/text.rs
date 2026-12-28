@@ -73,9 +73,9 @@ pub struct Word {
     pub line: usize,
 }
 
-const EMPTY: Rect = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+pub(crate) const EMPTY: Rect = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
 
-fn join(into: &mut Rect, other: &Rect) {
+pub(crate) fn join(into: &mut Rect, other: &Rect) {
     *into = [into[0].min(other[0]), into[1].min(other[1]), into[2].max(other[2]), into[3].max(other[3])];
 }
 
@@ -163,6 +163,16 @@ impl Device<'_> for Runs {
 }
 
 impl TextPage {
+    /// 每行的字后面跟一个换行。
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        for line in self.blocks.iter().flat_map(|block| &block.lines) {
+            out.extend(line.spans.iter().flat_map(|span| &span.chars).map(|ch| ch.c));
+            out.push('\n');
+        }
+        out
+    }
+
     /// 按空白切成词，带着在第几块、第几行。
     pub fn words(&self) -> Vec<Word> {
         let mut words = Vec::new();
@@ -266,7 +276,7 @@ fn extent(font: &PdfFont, size: f64, matrix: &Matrix) -> (f64, f64) {
     (ascent, descent)
 }
 
-fn char_box(matrix: &Matrix, font: &PdfFont, size: f64, advance: f64) -> Rect {
+pub(crate) fn char_box(matrix: &Matrix, font: &PdfFont, size: f64, advance: f64) -> Rect {
     let (ascent, descent) = extent(font, size, matrix);
     let corners = if font.vertical {
         [(0.0, 0.0), (1.0, 0.0), (0.0, advance), (1.0, advance)]

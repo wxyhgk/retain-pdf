@@ -27,22 +27,6 @@ def run_book() -> int:
     )
 
 
-def run_provider_ocr() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.ocr.ocr_provider.provider_pipeline",
-        default_stage="provider",
-        provider="ocr",
-    )
-
-
-def run_provider_case() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.ocr.ocr_provider.provider_pipeline",
-        default_stage="provider",
-        provider="ocr",
-    )
-
-
 def run_normalize_ocr() -> int:
     return _run_structured(
         "retainpdf_pipeline.ocr.document_schema.normalize_pipeline",
@@ -94,18 +78,8 @@ def run_diagnose_failure() -> int:
     return 0
 
 
-def run_layout_docx() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.render.output.word.cli",
-        default_stage="rendering",
-        provider="rendering",
-    )
-
-
 COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "book": (run_book, "normalize, translate, and render a document"),
-    "provider-ocr": (run_provider_ocr, "run the configured OCR provider only"),
-    "provider-case": (run_provider_case, "run the provider-backed full workflow"),
     "normalize-ocr": (run_normalize_ocr, "normalize an OCR provider payload"),
     "translate-from-ocr": (
         run_translate_from_ocr,
@@ -120,10 +94,6 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "translation-replay": (
         run_replay_translation_item,
         "translate one item again and print the candidate (writes nothing without --commit)",
-    ),
-    "layout-docx": (
-        run_layout_docx,
-        "export the layout-preserving translation as a DOCX",
     ),
     "diagnose-failure": (
         run_diagnose_failure,

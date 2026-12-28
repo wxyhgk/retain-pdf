@@ -1,6 +1,6 @@
 //! OCR 期间先做识别领域（辅助进程，不是任务阶段）。
 //!
-//! 提交 OCR 后拉起 `python -m retainpdf_pipeline.translate.entrypoints.domain_prewarm`：识别领域只读源 PDF 前两页的文本层，
+//! 提交 OCR 后拉起 `<后端程序> prewarm-domain`（普通引擎的任务是 Python 的 `domain_prewarm`，和它的翻译同一版）：识别领域只读源 PDF 前两页的文本层，
 //! 不依赖 OCR，结果按（模型, 预览文本）存进各任务共用的缓存；翻译阶段到时命中缓存，不再串行等这一个请求
 //! （2026-10-30 Jensen 第 12 章：OCR 跑了 37 秒，翻译开始后又等了 6.6 秒识别领域）。
 //!
@@ -35,7 +35,7 @@ pub(super) struct DomainPrewarmProcess {
     started: Instant,
 }
 
-/// 要不要拉起：只有学术模式（识别领域只在 sci 下做）、走 Python 请求、有翻译 key 的任务。
+/// 要不要拉起：只有学术模式（识别领域只在 sci 下做）、自己发请求、有翻译 key 的任务。
 ///
 /// 选了页的不拉起（2026-11-26，S15）：预热读的是整份上传的前两页，翻译阶段读的是切出来的子 PDF 的前两页，
 /// 缓存按预览文本认，两边对不上，预热那一次请求白花钱，翻译照样自己再问一次。

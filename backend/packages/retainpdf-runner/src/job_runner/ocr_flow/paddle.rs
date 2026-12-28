@@ -300,6 +300,7 @@ async fn run_paddle_poll_loop(
             persist_provider_result(job, provider_result_json_path, &payload).await?;
             let (image_progress, image_progress_rx) = watch::channel(ImageProgress::default());
             let mut last_reported = ImageProgress::default();
+            let image_downloads = client.image_downloads()?;
             let materialized = watch_transfer(
                 deps,
                 job,
@@ -307,7 +308,8 @@ async fn run_paddle_poll_loop(
                 materialize_paddle_markdown_artifacts(
                     &payload,
                     job_root,
-                    client.http_client(),
+                    &image_downloads,
+                    &client.base_url,
                     &image_progress,
                 ),
                 IMAGE_PROGRESS_INTERVAL,

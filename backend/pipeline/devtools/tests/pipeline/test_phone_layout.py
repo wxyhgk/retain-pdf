@@ -375,24 +375,19 @@ def test_only_the_jobs_own_work_dir_is_removed(tmp_path: Path) -> None:
     assert not phone_layout.remove_work_dir(job) and (job / "phone").is_file()
 
 
-# ---- 普通渲染和学习版不受影响 ----
+# ---- 普通渲染不受影响 ----
 
-STUDY = {"source_translations_dir": "/tmp/source/translated", "level": "cet6"}
-
-
-@pytest.mark.parametrize("params", [{}, {"study": STUDY}])
-def test_other_renders_never_reach_the_phone_layout(spec, monkeypatch, params) -> None:
-    path = spec(phone=None, **params)
-    loaded = RenderStageSpec.load(path)
-    assert loaded.params.phone is None and (loaded.params.study is not None) == ("study" in params)
+def test_other_renders_never_reach_the_phone_layout(spec, monkeypatch) -> None:
+    path = spec(phone=None)
+    assert RenderStageSpec.load(path).params.phone is None
     order: list[str] = []
     monkeypatch.setattr(sys, "argv", ["worker", "--spec", str(path)])
     monkeypatch.setattr(phone_layout, "run_phone_layout", lambda _spec: order.append("phone"))
-    for name, label in (("build_study_version_for_render_spec", "study"), ("refine_translation_for_render_spec", "refine"),
+    for name, label in (("refine_translation_for_render_spec", "refine"),
                         ("render_only_main", "render"), ("refresh_translation_qa_for_render_spec", "qa")):
         monkeypatch.setattr(render_only_pipeline, name, lambda *_args, label=label: order.append(label))
     render_only_pipeline.main()
-    assert order == ["study", "refine", "render", "qa"]
+    assert order == ["refine", "render", "qa"]
 
     order.clear()
     spec()

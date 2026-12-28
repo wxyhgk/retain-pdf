@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::STANDARD;
@@ -7,7 +7,7 @@ use base64::Engine;
 use futures_util::stream::{self, StreamExt};
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
-use reqwest::Client;
+use retainpdf_net_guard::{GetError, Guarded};
 use serde_json::Value;
 use tokio::sync::watch;
 
@@ -42,13 +42,14 @@ struct ImageTask<'a> {
     raw_payload: &'a Value,
 }
 
-/// `http` 必须是带超时的客户端（ocr_flow 传的是 PaddleClient 的那个：有超时、
-/// 不走系统代理）。之前这里用 `Client::new()`，没有超时，一张图卡住整个任务就
-/// 无限挂起。
+/// `http` 用 `PaddleClient::image_downloads` 的：有超时（没有的话一张图卡住整个任务就无限挂起），
+/// 不走系统代理。图片的名字、地址都是服务商给的：名字会写到 `md/images/` 外面的、地址不是公网的
+/// （`base_url` 那台主机除外）跳过，这一页别的照旧。
 pub(super) async fn materialize_paddle_markdown_artifacts(
     payload: &Value,
     job_root: &Path,
-    http: &Client,
+    http: &Guarded,
+    base_url: &str,
     progress: &watch::Sender<ImageProgress>,
 ) -> Result<Option<PathBuf>> {
     let Some(layout_results) = payload
@@ -98,6 +99,10 @@ pub(super) async fn materialize_paddle_markdown_artifacts(
                     &remapped_text,
                     page_idx + 1,
                 );
+                if !stays_inside(&target_rel) {
+                    tracing::warn!(page = page_idx + 1, "skipped a paddle image: its name points outside md/images");
+                    continue;
+                }
                 let markdown_rel = PathBuf::from("images").join(&target_rel);
                 image_tasks.push(ImageTask {
                     target_path: images_root.join(&target_rel),
@@ -122,7 +127,7 @@ pub(super) async fn materialize_paddle_markdown_artifacts(
         return Ok(None);
     }
 
-    write_markdown_images(http, dedupe_image_tasks(image_tasks), progress).await?;
+    write_markdown_images(http, &retainpdf_net_guard::host(base_url), dedupe_image_tasks(image_tasks), progress).await?;
 
     tokio::fs::create_dir_all(&markdown_dir).await?;
     let full_md_path = markdown_dir.join("full.md");
@@ -152,7 +157,8 @@ fn dedupe_image_tasks(tasks: Vec<ImageTask<'_>>) -> Vec<ImageTask<'_>> {
 /// 以 [`IMAGE_DOWNLOAD_CONCURRENCY`] 并发下载 / 解码并写盘，任意一张失败即整体
 /// 失败（和原来串行版本的语义一致）。每写完一张就更新 `progress`。
 async fn write_markdown_images(
-    http: &Client,
+    http: &Guarded,
+    trusted: &str,
     tasks: Vec<ImageTask<'_>>,
     progress: &watch::Sender<ImageProgress>,
 ) -> Result<()> {
@@ -163,7 +169,7 @@ async fn write_markdown_images(
     // 让整个 transport future 失去 Send。
     let pending: Vec<_> = tasks
         .into_iter()
-        .map(|task| write_markdown_image(http, task))
+        .map(|task| write_markdown_image(http, trusted, task))
         .collect();
     let mut writes = stream::iter(pending).buffer_unordered(IMAGE_DOWNLOAD_CONCURRENCY);
     let mut done = 0;
@@ -175,8 +181,17 @@ async fn write_markdown_images(
     Ok(())
 }
 
-async fn write_markdown_image(http: &Client, task: ImageTask<'_>) -> Result<()> {
-    let image_bytes = decode_markdown_image_payload(http, task.raw_payload).await?;
+/// 每段都是普通的名字，拼起来还在 `md/images/` 里。
+fn stays_inside(target: &Path) -> bool {
+    !target.as_os_str().is_empty()
+        && !target.to_string_lossy().contains('\0')
+        && target.components().all(|part| matches!(part, Component::Normal(_)))
+}
+
+async fn write_markdown_image(http: &Guarded, trusted: &str, task: ImageTask<'_>) -> Result<()> {
+    let Some(image_bytes) = decode_markdown_image_payload(http, trusted, task.raw_payload).await? else {
+        return Ok(());
+    };
     if let Some(parent) = task.target_path.parent() {
         tokio::fs::create_dir_all(parent).await?;
     }
@@ -321,23 +336,29 @@ fn is_page_prefix(value: &str) -> bool {
     !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit())
 }
 
-async fn decode_markdown_image_payload(http: &Client, raw_payload: &Value) -> Result<Vec<u8>> {
+/// `None`：地址不许连。
+async fn decode_markdown_image_payload(
+    http: &Guarded,
+    trusted: &str,
+    raw_payload: &Value,
+) -> Result<Option<Vec<u8>>> {
     let payload = raw_payload
         .as_str()
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .ok_or_else(|| anyhow!("empty paddle markdown image payload"))?;
 
-    if payload.starts_with("http://") || payload.starts_with("https://") {
-        let response = http
-            .get(payload)
-            .send()
-            .await
-            .with_context(|| format!("failed to download markdown image {payload}"))?
-            .error_for_status()
-            .with_context(|| format!("markdown image returned error status: {payload}"))?;
-        let bytes = response.bytes().await?;
-        return Ok(bytes.to_vec());
+    if !payload.starts_with("data:") && payload.contains("://") {
+        let host = retainpdf_net_guard::host(payload);
+        return match http.get(payload, trusted).await {
+            Ok(response) => Ok(Some(response.bytes().await.map_err(|err| err.without_url())?.to_vec())),
+            Err(GetError::Refused) => {
+                tracing::warn!(host, "skipped a paddle image: not a public http(s) address");
+                Ok(None)
+            }
+            // 地址里有签名，只说主机
+            Err(GetError::Failed(reason)) => Err(anyhow!("failed to download markdown image from {host}: {reason}")),
+        };
     }
 
     if payload.starts_with("data:") {
@@ -346,11 +367,13 @@ async fn decode_markdown_image_payload(http: &Client, raw_payload: &Value) -> Re
             .ok_or_else(|| anyhow!("invalid data-url markdown image payload"))?;
         return STANDARD
             .decode(encoded)
+            .map(Some)
             .context("failed to decode data-url markdown image payload");
     }
 
     STANDARD
         .decode(payload)
+        .map(Some)
         .context("failed to decode base64 markdown image payload")
 }
 
@@ -375,7 +398,7 @@ mod tests {
             ]
         });
 
-        let full_md = materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), &progress())
+        let full_md = materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), "", &progress())
             .await
             .expect("materialize")
             .expect("markdown path");
@@ -406,7 +429,7 @@ mod tests {
             ]
         });
 
-        let full_md = materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), &progress())
+        let full_md = materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), "", &progress())
             .await
             .expect("materialize")
             .expect("markdown path");
@@ -421,12 +444,8 @@ mod tests {
     }
 
     /// 和 PaddleClient 同样形状的客户端：有超时、不走系统代理。
-    fn test_http() -> Client {
-        Client::builder()
-            .timeout(std::time::Duration::from_secs(2))
-            .no_proxy()
-            .build()
-            .expect("client")
+    fn test_http() -> Guarded {
+        Guarded::new(|| reqwest::Client::builder().timeout(std::time::Duration::from_secs(2))).expect("client")
     }
 
     fn progress() -> watch::Sender<ImageProgress> {
@@ -492,7 +511,7 @@ mod tests {
         let payload = payload_with_url_images(&base, 9);
         let (tx, rx) = watch::channel(ImageProgress::default());
 
-        materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), &tx)
+        materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), &base, &tx)
             .await
             .expect("materialize")
             .expect("markdown path");
@@ -515,12 +534,42 @@ mod tests {
 
         let result = tokio::time::timeout(
             std::time::Duration::from_secs(10),
-            materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), &progress()),
+            materialize_paddle_markdown_artifacts(&payload, &root, &test_http(), &base, &progress()),
         )
         .await
         .expect("应当在客户端超时内返回，而不是挂起");
 
         assert!(result.is_err(), "卡住的插图应当报错");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// 名字跑到外面的、地址在内网的跳过；正文和别的图照旧。
+    #[tokio::test]
+    async fn materialize_skips_unsafe_names_and_addresses_and_keeps_the_page() {
+        let base = serve_images(false).await;
+        let inner = base.replace("127.0.0.1", "localhost");
+        let root = std::env::temp_dir().join(format!("rust-api-paddle-md-{}", fastrand::u64(..)));
+        let good = STANDARD.encode(PNG_1X1);
+        let payload = json!({ "layoutParsingResults": [{ "markdown": {
+            "text": "before <img src=\"imgs/good.png\" /> after",
+            "images": {
+                "imgs/good.png": good, "../../../../evil.png": good, "page-1/../../../evil.png": good,
+                "a\\..\\..\\..\\evil.png": good, "imgs/inner.png": format!("{inner}/x.png"),
+                "imgs/file.png": "file:///etc/hosts",
+            }
+        }}]});
+
+        let full_md = materialize_paddle_markdown_artifacts(&payload, &root.join("job"), &test_http(), &base, &progress())
+            .await
+            .expect("materialize")
+            .expect("markdown path");
+        let content = std::fs::read_to_string(&full_md).unwrap();
+        assert!(content.contains("before ![Image](images/page-1/imgs/good.png) after"), "{content}");
+        let images: Vec<_> = std::fs::read_dir(root.join("job/md/images/page-1/imgs")).unwrap().map(|file| file.unwrap().file_name()).collect();
+        assert_eq!(images, ["good.png"]);
+        assert_eq!(std::fs::read_dir(root.join("job/md")).unwrap().count(), 2);
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
+
         let _ = std::fs::remove_dir_all(root);
     }
 }

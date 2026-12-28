@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
-use reqwest::{multipart, Client, Response};
+use reqwest::{multipart, Client, ClientBuilder, Response};
+use retainpdf_net_guard::Guarded;
 use serde_json::{json, Value};
 
 use crate::config::PaddleRuntimeConfig;
@@ -381,10 +382,10 @@ impl PaddleClient {
         Ok(PaddleJsonlDownload { response })
     }
 
-    /// 带超时、不走系统代理的同一个 HTTP 客户端，给 ocr_flow 下载 markdown 插图用。
-    /// 之前插图用的是 `Client::new()`：没有超时，一张图卡住整个任务就无限挂起。
-    pub fn http_client(&self) -> &Client {
-        &self.http
+    /// 给 ocr_flow 下载 markdown 插图用：超时和其他请求一样（没有超时的话，一张图卡住整个任务就无限挂起），
+    /// 图片地址是回复里给的，只许连公网和 `base_url` 那台主机。
+    pub fn image_downloads(&self) -> Result<Guarded> {
+        Ok(Guarded::new(|| client_builder(&self.runtime))?)
     }
 
     fn auth_header(&self) -> String {
@@ -460,13 +461,15 @@ fn submitted_job_id(envelope: PaddleSubmitEnvelope) -> Result<PaddleTrace<String
     })
 }
 
-fn build_http_client(runtime: &PaddleRuntimeConfig) -> Client {
+fn client_builder(runtime: &PaddleRuntimeConfig) -> ClientBuilder {
     Client::builder()
         .connect_timeout(Duration::from_secs(runtime.request_timeout_secs))
         .timeout(Duration::from_secs(runtime.request_timeout_secs))
         .no_proxy()
-        .build()
-        .expect("reqwest client")
+}
+
+fn build_http_client(runtime: &PaddleRuntimeConfig) -> Client {
+    client_builder(runtime).build().expect("reqwest client")
 }
 
 fn is_retryable_transport_error(err: &reqwest::Error) -> bool {

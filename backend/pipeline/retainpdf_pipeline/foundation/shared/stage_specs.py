@@ -9,9 +9,6 @@ from retainpdf_pipeline.foundation.config import fonts
 from retainpdf_pipeline.foundation.config.layout import DEFAULT_TOC_MODE
 from retainpdf_pipeline.foundation.config.layout import normalize_toc_mode
 from retainpdf_pipeline.foundation.shared.job_dirs import JobDirs, resolve_job_dirs
-from retainpdf_pipeline.ocr.ocr_provider_config import (
-    paddle_default_model,
-)
 
 NORMALIZE_STAGE_SCHEMA_VERSION = "normalize.stage.v1"
 TRANSLATE_STAGE_SCHEMA_VERSION = "translate.stage.v1"
@@ -28,7 +25,6 @@ LEGACY_RENDER_ENGINE_ALIASES = {"rpr": RENDER_ENGINE_RPR_FIT}
 # 默认排版路线：自研引擎测量定字号、直接写 PDF（与 Rust retainpdf-core DEFAULT_RENDER_ENGINE 一致）。
 # 引擎不可用或失败时照旧回退 Typst 路线。
 DEFAULT_RENDER_ENGINE = RENDER_ENGINE_RPR_FIT
-PROVIDER_STAGE_SCHEMA_VERSION = "provider.stage.v1"
 BOOK_STAGE_SCHEMA_VERSION = "book.stage.v1"
 
 # Rust 侧 `retainpdf-core/src/models/defaults.rs::default_batch_size` 的兜底值。
@@ -182,7 +178,7 @@ def _optional_path(value: Any) -> Path | None:
 
 
 def _preparation_and_reviewer_fields(payload: dict[str, Any]) -> dict[str, str]:
-    """三种 spec（translate / provider / book）共用的译前准备、reviewer、接口协议、思考深度与翻译引擎字段。
+    """两种 spec（translate / book）共用的译前准备、reviewer、接口协议、思考深度与翻译引擎字段。
 
     preparation 在这里只做 strip/lower，取值归一化（未知值 -> off）由
     translate 层的 normalize_preparation_mode 负责，与 context_mode 等字段一致。
@@ -525,27 +521,6 @@ class RenderStageRefineParams:
 
 
 @dataclass(frozen=True)
-class RenderStageStudyParams:
-    """学习版（英语学习）：渲染前先从 ``source_translations_dir`` 生成换好词的译文，放进 ``inputs.translations_dir``。"""
-
-    source_translations_dir: Path
-    level: str
-    general: bool
-    terms: bool
-
-    @classmethod
-    def from_payload(cls, payload: Any) -> RenderStageStudyParams | None:
-        if not isinstance(payload, dict):
-            return None
-        return cls(
-            source_translations_dir=Path(_require_text(payload, "source_translations_dir")).resolve(),
-            level=_require_text(payload, "level"),
-            general=bool(payload.get("general", True)),
-            terms=bool(payload.get("terms", True)),
-        )
-
-
-@dataclass(frozen=True)
 class RenderStagePhoneParams:
     """手机版（2026-12-26）：把选的几页排成手机上看的单栏，不做普通渲染。页码都从 1 数。
 
@@ -605,8 +580,6 @@ class RenderStageParams:
     # 翻译模型的接口协议与思考深度（精修用）。旧 spec 没有：openai / auto。
     api_protocol: str = "openai"
     thinking: str = "auto"
-    # 学习版：只有新建的学习版任务第一次渲染时有；它自己重新排版时没有（译文已经换好了）。
-    study: RenderStageStudyParams | None = None
     # 手机版：有它就不做普通渲染（runtime/pipeline/phone_layout.py）。
     phone: RenderStagePhoneParams | None = None
 
@@ -705,7 +678,6 @@ class RenderStageSpec:
             toc_mode=normalize_toc_mode(params_payload.get("toc_mode")),
             api_protocol=str(params_payload.get("api_protocol", "openai") or "openai").strip().lower(),
             thinking=str(params_payload.get("thinking", "auto") or "auto").strip().lower(),
-            study=RenderStageStudyParams.from_payload(params_payload.get("study")),
             phone=RenderStagePhoneParams.from_payload(params_payload.get("phone")),
         )
         return cls(
@@ -714,282 +686,6 @@ class RenderStageSpec:
             job=job,
             inputs=inputs,
             params=params,
-        )
-
-    @property
-    def job_dirs(self) -> JobDirs:
-        return resolve_job_dirs(self.job.job_root)
-
-
-@dataclass(frozen=True)
-class ProviderStageSource:
-    file_url: str
-    file_path: Path | None
-
-
-@dataclass(frozen=True)
-class ProviderStageOcrParams:
-    provider: str
-    credential_ref: str
-    model_version: str
-    paddle_api_url: str
-    paddle_model: str
-    is_ocr: bool
-    disable_formula: bool
-    disable_table: bool
-    language: str
-    page_ranges: str
-    data_id: str
-    no_cache: bool
-    cache_tolerance: int
-    extra_formats: str
-    poll_interval: int
-    poll_timeout: int
-    options: dict[str, Any]
-    # OCR 和翻译并行时 Rust 写 true：能按片的服务商按片提交、做完一片公布一片（Paddle，paddle_chunked.py）。旧 spec 没有这个 key。
-    stream_pages: bool = False
-
-
-@dataclass(frozen=True)
-class ProviderStageTranslationParams:
-    start_page: int
-    end_page: int
-    batch_size: int
-    workers: int
-    mode: str
-    math_mode: str
-    skip_title_translation: bool
-    classify_batch_size: int
-    rule_profile_name: str
-    custom_rules_text: str
-    glossary_id: str
-    glossary_name: str
-    glossary_resource_entry_count: int
-    glossary_inline_entry_count: int
-    glossary_overridden_entry_count: int
-    glossary_entries: list[dict[str, Any]]
-    context_mode: str
-    glossary_mode: str
-    memory_mode: str
-    model: str
-    base_url: str
-    credential_ref: str
-    # 译前准备档位与审校模型配置位。旧 spec 没有这些 key，一律按默认值（off / 空串）读。
-    preparation: str
-    reviewer_model: str
-    reviewer_base_url: str
-    reviewer_credential_ref: str
-    api_protocol: str
-    thinking: str
-    reviewer_api_protocol: str
-    reviewer_thinking: str
-    # 翻译引擎：legacy（现有流程，默认）/ agent（retainpdf-translation-agent）。旧 spec 没有这个 key，按 legacy 读
-    engine: str = "legacy"
-    # 表格翻译：keep（默认，表格保留原文）/ translate（表格 agent，translate/tables_stage.py）。旧 spec 没有，按 keep 读
-    tables: str = "keep"
-    # 目录：agent（默认，目录 agent，translate/toc_stage.py）/ translate。旧 spec 没有，按 agent 读
-    toc: str = "agent"
-
-
-@dataclass(frozen=True)
-class ProviderStageRenderParams:
-    render_mode: str
-    compile_workers: int
-    typst_font_family: str
-    pdf_compress_dpi: int
-    translated_pdf_name: str
-    body_font_size_factor: float
-    body_leading_factor: float
-    inner_bbox_shrink_x: float
-    inner_bbox_shrink_y: float
-    inner_bbox_dense_shrink_x: float
-    inner_bbox_dense_shrink_y: float
-    font_unify_mode: str
-    source_cleanup_strategy: str
-    engine: str = DEFAULT_RENDER_ENGINE
-    toc_mode: str = DEFAULT_TOC_MODE
-
-
-@dataclass(frozen=True)
-class ProviderStageSpec:
-    schema_version: str
-    stage: str
-    job: StageJobRef
-    source: ProviderStageSource
-    ocr: ProviderStageOcrParams
-    translation: ProviderStageTranslationParams
-    render: ProviderStageRenderParams
-
-    @classmethod
-    def load(cls, path: Path) -> ProviderStageSpec:
-        spec_path = path.resolve()
-        if not spec_path.exists():
-            raise RuntimeError(f"stage spec not found: {spec_path}")
-        payload = _load_json(spec_path)
-        schema_version = _require_text(payload, "schema_version")
-        if schema_version != PROVIDER_STAGE_SCHEMA_VERSION:
-            raise RuntimeError(
-                f"unsupported provider stage schema_version: {schema_version}"
-            )
-        stage = _require_text(payload, "stage")
-        if stage != "provider":
-            raise RuntimeError(f"unexpected stage spec kind: {stage}")
-        job_payload = _require_object(payload, "job")
-        source_payload = _require_object(payload, "source")
-        ocr_payload = _require_object(payload, "ocr")
-        translation_payload = _require_object(payload, "translation")
-        render_payload = _require_object(payload, "render")
-        job = StageJobRef(
-            job_id=_require_text(job_payload, "job_id"),
-            job_root=Path(_require_text(job_payload, "job_root")).resolve(),
-            workflow=_require_text(job_payload, "workflow"),
-        )
-        file_url = str(source_payload.get("file_url", "") or "").strip()
-        file_path = _optional_path(source_payload.get("file_path"))
-        if not file_url and file_path is None:
-            raise RuntimeError(
-                "provider stage spec requires source.file_url or source.file_path"
-            )
-        source = ProviderStageSource(file_url=file_url, file_path=file_path)
-        ocr = ProviderStageOcrParams(
-            provider=str(ocr_payload.get("provider", "mineru") or "mineru")
-            .strip()
-            .lower(),
-            credential_ref=str(ocr_payload.get("credential_ref", "") or ""),
-            model_version=str(ocr_payload.get("model_version", "vlm") or "vlm"),
-            paddle_api_url=str(ocr_payload.get("paddle_api_url", "") or ""),
-            paddle_model=str(
-                ocr_payload.get("paddle_model", paddle_default_model())
-                or paddle_default_model()
-            ),
-            is_ocr=bool(ocr_payload.get("is_ocr", False)),
-            disable_formula=bool(ocr_payload.get("disable_formula", False)),
-            disable_table=bool(ocr_payload.get("disable_table", False)),
-            language=str(ocr_payload.get("language", "ch") or "ch"),
-            page_ranges=str(ocr_payload.get("page_ranges", "") or ""),
-            data_id=str(ocr_payload.get("data_id", "") or ""),
-            no_cache=bool(ocr_payload.get("no_cache", False)),
-            cache_tolerance=int(ocr_payload.get("cache_tolerance", 900) or 900),
-            extra_formats=str(ocr_payload.get("extra_formats", "") or ""),
-            poll_interval=int(ocr_payload.get("poll_interval", 5) or 5),
-            poll_timeout=int(ocr_payload.get("poll_timeout", 1800) or 1800),
-            options=dict(ocr_payload.get("options") or {})
-            if isinstance(ocr_payload.get("options"), dict)
-            else {},
-            stream_pages=bool(ocr_payload.get("stream_pages", False)),
-        )
-        glossary_entries = translation_payload.get("glossary_entries") or []
-        if not isinstance(glossary_entries, list):
-            raise RuntimeError(
-                "stage spec field 'translation.glossary_entries' must be a list"
-            )
-        translation = ProviderStageTranslationParams(
-            start_page=_int_field(translation_payload, "start_page", 0),
-            end_page=_int_field(translation_payload, "end_page", -1),
-            batch_size=_int_field(
-                translation_payload, "batch_size", DEFAULT_TRANSLATION_BATCH_SIZE
-            ),
-            workers=int(translation_payload.get("workers", 1) or 1),
-            mode=str(translation_payload.get("mode", "sci") or "sci"),
-            math_mode=str(
-                translation_payload.get("math_mode", "direct_typst") or "direct_typst"
-            ),
-            skip_title_translation=bool(
-                translation_payload.get("skip_title_translation", False)
-            ),
-            classify_batch_size=int(
-                translation_payload.get("classify_batch_size", 12) or 12
-            ),
-            rule_profile_name=str(
-                translation_payload.get("rule_profile_name", "general_sci")
-                or "general_sci"
-            ),
-            custom_rules_text=str(
-                translation_payload.get("custom_rules_text", "") or ""
-            ),
-            glossary_id=str(translation_payload.get("glossary_id", "") or ""),
-            glossary_name=str(translation_payload.get("glossary_name", "") or ""),
-            glossary_resource_entry_count=int(
-                translation_payload.get("glossary_resource_entry_count", 0) or 0
-            ),
-            glossary_inline_entry_count=int(
-                translation_payload.get("glossary_inline_entry_count", 0) or 0
-            ),
-            glossary_overridden_entry_count=int(
-                translation_payload.get("glossary_overridden_entry_count", 0) or 0
-            ),
-            glossary_entries=glossary_entries,
-            context_mode=str(
-                translation_payload.get("context_mode", "needed") or "needed"
-            )
-            .strip()
-            .lower(),
-            glossary_mode=str(
-                translation_payload.get("glossary_mode", "matched") or "matched"
-            )
-            .strip()
-            .lower(),
-            memory_mode=str(
-                translation_payload.get("memory_mode", "matched") or "matched"
-            )
-            .strip()
-            .lower(),
-            model=str(translation_payload.get("model", "") or ""),
-            base_url=str(translation_payload.get("base_url", "") or ""),
-            credential_ref=str(translation_payload.get("credential_ref", "") or ""),
-            **_preparation_and_reviewer_fields(translation_payload),
-        )
-        render = ProviderStageRenderParams(
-            render_mode=str(render_payload.get("render_mode", "typst") or "typst"),
-            compile_workers=int(render_payload.get("compile_workers", 0) or 0),
-            typst_font_family=str(
-                render_payload.get("typst_font_family", "") or ""
-            ).strip()
-            or fonts.TYPST_DEFAULT_FONT_FAMILY,
-            pdf_compress_dpi=int(render_payload.get("pdf_compress_dpi", 0) or 0),
-            translated_pdf_name=str(
-                render_payload.get("translated_pdf_name", "") or ""
-            ),
-            body_font_size_factor=float(
-                render_payload.get("body_font_size_factor", 1.0) or 1.0
-            ),
-            body_leading_factor=float(
-                render_payload.get("body_leading_factor", 1.0) or 1.0
-            ),
-            inner_bbox_shrink_x=float(
-                render_payload.get("inner_bbox_shrink_x", 0.0) or 0.0
-            ),
-            inner_bbox_shrink_y=float(
-                render_payload.get("inner_bbox_shrink_y", 0.0) or 0.0
-            ),
-            inner_bbox_dense_shrink_x=float(
-                render_payload.get("inner_bbox_dense_shrink_x", 0.0) or 0.0
-            ),
-            inner_bbox_dense_shrink_y=float(
-                render_payload.get("inner_bbox_dense_shrink_y", 0.0) or 0.0
-            ),
-            font_unify_mode=str(
-                render_payload.get("font_unify_mode", "role_min") or "role_min"
-            )
-            .strip()
-            .lower(),
-            source_cleanup_strategy=str(
-                render_payload.get("source_cleanup_strategy", "pikepdf_text_strip")
-                or "pikepdf_text_strip"
-            )
-            .strip()
-            .lower(),
-            engine=normalize_render_engine(render_payload.get("engine")),
-            toc_mode=normalize_toc_mode(render_payload.get("toc_mode")),
-        )
-        return cls(
-            schema_version=schema_version,
-            stage=stage,
-            job=job,
-            source=source,
-            ocr=ocr,
-            translation=translation,
-            render=render,
         )
 
     @property

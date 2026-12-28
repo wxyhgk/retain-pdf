@@ -64,7 +64,8 @@ fn broken_html_never_fails() {
 
 #[test]
 fn symbol_fonts_give_the_glyphs_seen_on_the_page() {
-    let cases = [("ABCDEF+AdvP4C4E74", '\u{4}', '×'), ("AdvEls-ent5", '1', '°'), ("AdvPi1", 'D', 'Δ'), ("Times-Roman", 'D', 'D')];
+    let cases = [("ABCDEF+AdvP4C4E74", '\u{4}', '×'), ("AdvEls-ent5", '1', '°'), ("AdvPi1", 'D', 'Δ'),
+        ("KMECPI+Universal-GreekwithMathPi", 'd', 'δ'), ("Times-Roman", 'D', 'D')];
     for (font, raw, shown) in cases {
         assert_eq!(fix_symbol_char(font, raw), shown, "{font}");
     }

@@ -1,0 +1,21 @@
+[package]
+name = "retainpdf-translate"
+version = "0.1.0"
+edition = "2021"
+description = "翻译阶段：照后端写的说明翻一本书，连带目录、符号表、表格，写出翻译总结"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。发请求的 Http 由外面给。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-model-client = { path = "../retainpdf-model-client" }
+retainpdf-model-wire = { path = "../retainpdf-model-wire" }
+retainpdf-net = { path = "../retainpdf-net" }
+retainpdf-image = { path = "../retainpdf-image" }
+retainpdf-normalize = { path = "../retainpdf-normalize" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }
+retainpdf-table-agent = { path = "../retainpdf-table-agent" }
+retainpdf-toc-agent = { path = "../retainpdf-toc-agent" }
+retainpdf-translation-agent-engine = { path = "../retainpdf-translation-agent-engine" }
+retainpdf-translation-core = { path = "../retainpdf-translation-core" }
+retainpdf-translation-workflow = { path = "../retainpdf-translation-workflow" }

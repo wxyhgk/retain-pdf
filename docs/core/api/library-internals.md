@@ -87,7 +87,7 @@ OCR 阶段的 spec 里只有 `env:...` 这样的引用，不含凭据库引用�
 
 学习版（`origin = study`，2026-12-25）：任务带 `render.study`，自动模式按任务设置排除它（`translation_version_jobs_not_in_auto`），
 要整段中文的地方（全文索引、书文件夹）用 `document_text_translation_version` 换成来源版本。生成入口 `retainpdf-library` 的 `study.rs`，
-换词在 Python `retainpdf_pipeline/study`。见 [学习版第一步](../../ops/planning/study-version/20261225-学习版第一步.md)。
+换词在 `retainpdf-study`（渲染进程里先跑）。见 [学习版第一步](../../ops/planning/study-version/20261225-学习版第一步.md)。
 
 手机版（任务带 `render.phone`，2026-12-26）不是译文版本：归这本书所有、书的任务列表里有，但不上书卡、不进任何版本、不参与合并阅读和翻译覆盖、
 不进全文索引，也不能当学习版和重新排版的来源。判断一律问 `JobRecord::is_phone_layout()`。它的用量算进这本书，但不当估价的参照。

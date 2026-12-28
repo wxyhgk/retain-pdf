@@ -36,25 +36,34 @@ COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
 COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
 COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
 COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-render ./backend/packages/retainpdf-render
 COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
+COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
+COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
+COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
+COPY backend/packages/retainpdf-standard-fonts ./backend/packages/retainpdf-standard-fonts
+COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
+COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
+COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
 COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
-COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
-COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
-COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
 COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf-translation-classic
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
+COPY backend/packages/retainpdf-translation-refine ./backend/packages/retainpdf-translation-refine
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
 COPY backend/packages/retainpdf-translation-agent-engine ./backend/packages/retainpdf-translation-agent-engine
+COPY backend/packages/retainpdf-translate ./backend/packages/retainpdf-translate
 COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
+COPY backend/packages/retainpdf-xz ./backend/packages/retainpdf-xz
+COPY backend/packages/retainpdf-study ./backend/packages/retainpdf-study
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
 COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
@@ -93,25 +102,34 @@ COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
 COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
 COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
 COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-render ./backend/packages/retainpdf-render
 COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
+COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
+COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
+COPY backend/packages/retainpdf-ocr ./backend/packages/retainpdf-ocr
+COPY backend/packages/retainpdf-standard-fonts ./backend/packages/retainpdf-standard-fonts
+COPY backend/packages/retainpdf-http ./backend/packages/retainpdf-http
+COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
+COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
 COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
-COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
-COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
-COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
 COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf-translation-classic
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
+COPY backend/packages/retainpdf-translation-refine ./backend/packages/retainpdf-translation-refine
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
 COPY backend/packages/retainpdf-translation-agent-engine ./backend/packages/retainpdf-translation-agent-engine
+COPY backend/packages/retainpdf-translate ./backend/packages/retainpdf-translate
 COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
 COPY backend/packages/retainpdf-worker ./backend/packages/retainpdf-worker
+COPY backend/packages/retainpdf-xz ./backend/packages/retainpdf-xz
+COPY backend/packages/retainpdf-study ./backend/packages/retainpdf-study
 COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
 COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
 COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
@@ -201,7 +219,7 @@ RUN set -eux; \
       cp -R "/tmp/typst/${name}/." "/opt/typst-packages/preview/${name}/${version}/"; \
     done
 
-# 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，Python 流水线会起它。
+# 保留排版的 Word 导出由 retainpdf2doc（Node 包）生成，后端会起它。
 # 它的 dist/ 不进版本库，所以镜像里得自己构建一次。
 # 产物是 esbuild 打出的自包含 .mjs（与架构无关），所以钉在构建机架构上只跑一次；
 # 这个阶段的 node 二进制是构建机架构的，**不能**拷进运行时镜像——运行时的 node

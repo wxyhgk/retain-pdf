@@ -15,7 +15,8 @@ use crate::{Error, Result};
 /// 规范的上限是 8388607，超过的一律当坏数据。
 const MAX_ID: u32 = 8_388_607;
 
-#[derive(Default)]
+/// 复制很便宜：流的数据是共享的。
+#[derive(Clone, Default)]
 pub struct Document {
     pub(crate) objects: BTreeMap<Ref, Object>,
     /// 文件尾字典里有用的几项：`Root`、`Info`、`ID`。
@@ -225,6 +226,11 @@ impl Document {
             }
         }
         out
+    }
+
+    /// 一页的内容流解开以后有多大，不算表单里的。
+    pub fn content_size(&self, page: Ref) -> usize {
+        self.page_content(page).len()
     }
 
     /// 顺时针转多少度：0、90、180、270。

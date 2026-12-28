@@ -1,7 +1,7 @@
 # 翻译 worker 外壳
 
 翻译本身在独立包 [`retainpdf-translation`](../../../translation/README.md)（`backend/translation`，`import retainpdf_translation`）。
-这里只剩 Rust 启动翻译 worker 用的外壳，模块名 `retainpdf_pipeline.translate` 写在 `retainpdf-runner` 的进程约定里，不要改。
+普通引擎的任务由 Rust 的 `translate-only` 转交到这里；agent 引擎整个在 Rust（`backend/packages/retainpdf-translate`）。这里只剩启动翻译 worker 用的外壳，模块名 `retainpdf_pipeline.translate` 写在 `retainpdf-runner` 的进程约定里，不要改。
 
 | 文件 | 作用 |
 | --- | --- |

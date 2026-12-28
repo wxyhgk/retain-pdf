@@ -1,0 +1,10 @@
+[package]
+name = "retainpdf-standard-fonts"
+version = "0.1.0"
+edition = "2021"
+description = "PDF 里没有内嵌字体时拿来画字的标准字体"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-font = { path = "../retainpdf-font" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }

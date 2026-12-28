@@ -14,7 +14,7 @@ macro_rules! cjk {
 pub(super) use cjk;
 
 /// 一对 `$` 之间，不跨行。`$$` 不算定界符：紧挨着的两段公式「$x$$^{24}$」会被认成一大段。
-pub(super) fn math() -> &'static Regex {
+pub fn math() -> &'static Regex {
     regex!(r"(?<!\\)\$(?:\\.|[^$\\\n])+(?<!\\)\$")
 }
 

@@ -131,9 +131,9 @@ fn download_title(document: &DocumentRecord) -> String {
     )
 }
 
-fn locate(db: &Db, data_root: &Path, python_bin: &str, document_id: &str, file: &DocumentFile) -> Result<FileDownload, AppError> {
+fn locate(db: &Db, data_root: &Path, worker_command: &str, document_id: &str, file: &DocumentFile) -> Result<FileDownload, AppError> {
     let (document, source_pdf) = document_source(db, data_root, document_id)?;
-    let artifact_deps = DerivedArtifactDeps::new(python_bin);
+    let artifact_deps = DerivedArtifactDeps::new(worker_command);
     match file {
         DocumentFile::SourcePdf => {
             Ok(FileDownload::new(source_pdf, "application/pdf", None).with_inline_name(download_title(&document)))
@@ -185,10 +185,10 @@ pub async fn open_document_file(
     let key = file.generation_key(document_id);
     let db = deps.db.clone();
     let data_root = deps.data_root.to_path_buf();
-    let python_bin = deps.python_bin.to_owned();
+    let worker_command = deps.worker_command.to_owned();
     let document_id = document_id.to_owned();
     let mut download = generation
-        .run(key, move || locate(&db, &data_root, &python_bin, &document_id, &file))
+        .run(key, move || locate(&db, &data_root, &worker_command, &document_id, &file))
         .await?;
     // 原文默认带文件名在浏览器里打开；按调用方要的方式改。
     match disposition {

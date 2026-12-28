@@ -1,7 +1,7 @@
 """pipeline-stdout.v1 契约锁（生产者侧）。
 
 后端测试镜像在 backend-root/contracts/pipeline-stdout.v1.schema.json；本测试保证
-python worker 的发射面与契约一致：常量文件与 schema 双向对齐、每个契约
+worker（Python 的和 Rust 的）的发射面与契约一致：常量文件与 schema 双向对齐、每个契约
 标签在源码里有真实发射点、artifact_published 的 key 不超出契约。
 消费者侧锁在 rust_api crates/retainpdf-runner stdout_parser/contract_lock.rs。
 改协议先改 schema，两端测试同步变绿才算完成。
@@ -23,7 +23,7 @@ SCHEMA = json.loads(
     (SCHEMA_ROOT / "pipeline-stdout.v1.schema.json").read_text(encoding="utf-8")
 )
 
-# 发射点扫描范围：真实 worker 代码（devtools 工具脚本不算协议生产者）
+# 发射点扫描范围：真实 worker 代码，Python 的和已经改成 Rust 的（devtools 工具脚本不算协议生产者）
 EMIT_SCAN_DIRS = [
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "services",
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "entrypoints",
@@ -31,12 +31,16 @@ EMIT_SCAN_DIRS = [
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "translate",
     BACKEND_ROOT / "translation" / "retainpdf_translation",
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "render",
+    BACKEND_ROOT / "packages" / "retainpdf-ocr" / "src",
+    BACKEND_ROOT / "packages" / "retainpdf-normalize" / "src",
 ]
+# 只有 MinerU 的 Python 直跑打过，2026-12-28 删了；解析那一侧还认，契约照旧留着。
+NO_LONGER_EMITTED = {"batch_id", "full_zip_url", "upload done: ", ": state="}
 
 
 def _iter_emit_sources():
     for base in EMIT_SCAN_DIRS:
-        for path in base.rglob("*.py"):
+        for path in (*base.rglob("*.py"), *base.rglob("*.rs")):
             if "__pycache__" in path.parts:
                 continue
             yield path, path.read_text(encoding="utf-8")
@@ -72,7 +76,7 @@ def test_every_artifact_label_has_emit_site() -> None:
     names_by_value = _constant_names_by_value()
     sources = list(_iter_emit_sources())
 
-    for label in SCHEMA["artifact_labels"]:
+    for label in set(SCHEMA["artifact_labels"]) - NO_LONGER_EMITTED:
         constant_name = names_by_value.get(label)
         found = False
         for path, text in sources:
@@ -85,7 +89,7 @@ def test_every_artifact_label_has_emit_site() -> None:
                 found = True
                 break
         assert found, (
-            f"契约标签 `{label}` 在 python 侧无发射点——若已改名/删除，"
+            f"契约标签 `{label}` 在 worker 里没有发射点——若已改名/删除，"
             f"必须同步 schema 与 rust 侧锁"
         )
 
@@ -152,13 +156,15 @@ def test_metric_and_state_lines_have_emit_sites() -> None:
     for entry in SCHEMA["metric_lines"]:
         prefix = entry["example"].split(":", 1)[0]
         found = any(f'"{prefix}: ' in text or f"'{prefix}: " in text for _, text in sources)
-        assert found, f"指标行 `{prefix}: ...` 在 python 侧无发射点"
+        assert found, f"指标行 `{prefix}: ...` 在 worker 里没有发射点"
 
     separator = SCHEMA["provider_state_lines"]["separator"]
-    found = any(separator in text for _, text in sources)
-    assert found, f"provider 状态行分隔符 `{separator}` 在 python 侧无发射点"
+    found = separator in NO_LONGER_EMITTED or any(separator in text for _, text in sources)
+    assert found, f"provider 状态行分隔符 `{separator}` 在 worker 里没有发射点"
 
     for rule in SCHEMA["stage_prefix_rules"]:
         prefix = rule["prefix"]
+        if prefix in NO_LONGER_EMITTED:
+            continue
         found = any(f'"{prefix}' in text for _, text in sources)
-        assert found, f"阶段前缀行 `{prefix}...` 在 python 侧无发射点"
+        assert found, f"阶段前缀行 `{prefix}...` 在 worker 里没有发射点"

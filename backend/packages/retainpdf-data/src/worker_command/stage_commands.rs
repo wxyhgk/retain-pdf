@@ -10,11 +10,10 @@ use super::entrypoints::{
     domain_prewarm_command as build_domain_prewarm_entrypoint,
     normalize_ocr_command as build_normalize_entrypoint,
     render_only_command as build_render_only_entrypoint,
-    render_prepare_command as build_render_prepare_entrypoint,
     translate_only_command as build_translate_only_entrypoint,
 };
 use super::stage_specs::{
-    write_domain_prewarm_stage_spec, write_normalize_stage_spec, write_render_prepare_stage_spec, write_render_stage_spec,
+    write_domain_prewarm_stage_spec, write_normalize_stage_spec, write_render_stage_spec,
     write_translate_stage_spec,
 };
 
@@ -53,12 +52,6 @@ pub enum WorkerStageCommand<'a> {
         refine: RenderRefine,
         /// 新建的学习版：从这个目录的译文换词，放进 `translations_dir`，再渲染。
         study_source_dir: Option<&'a Path>,
-    },
-    /// 与翻译并行的渲染准备（辅助进程，不是任务阶段：不改任务状态，失败不影响任务）。
-    RenderPrepare {
-        source_json_path: &'a Path,
-        source_pdf_path: &'a Path,
-        translations_dir: &'a Path,
     },
     /// OCR 期间先做识别领域（辅助进程，同上；它要调翻译模型，由调用方注入翻译 key）。
     DomainPrewarm { source_pdf_path: &'a Path },
@@ -117,23 +110,9 @@ pub fn build_worker_stage_command(
             &refine,
             study_source_dir,
         ),
-        WorkerStageCommand::RenderPrepare {
-            source_json_path,
-            source_pdf_path,
-            translations_dir,
-        } => {
-            let spec_path = write_render_prepare_stage_spec(
-                request,
-                job_paths,
-                source_json_path,
-                source_pdf_path,
-                translations_dir,
-            )?;
-            Ok(build_render_prepare_entrypoint(config, &spec_path))
-        }
         WorkerStageCommand::DomainPrewarm { source_pdf_path } => {
             let spec_path = write_domain_prewarm_stage_spec(request, job_paths, source_pdf_path)?;
-            Ok(build_domain_prewarm_entrypoint(config, &spec_path))
+            Ok(build_domain_prewarm_entrypoint(config, &request.translation.engine, &spec_path))
         }
     }
 }
