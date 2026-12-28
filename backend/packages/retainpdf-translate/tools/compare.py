@@ -4,7 +4,7 @@
     PYTHONPATH=backend/base:…:backend/toc-agent python compare.py --data <data/jobs> --work <临时目录> 任务号[:选项,选项] …
 
 选项：`openai`、`responses`（默认 Anthropic）、`tables`、`symbols`（造几条符号表）、`other`（文档放在别的任务里，要补拆目录）、`stream`（跟着 OCR）、
-`resume`（停在半路再接着跑）、`cross`（同上，接着跑的换成另一版）、`reviewer`、`glossary`、`classic`（普通引擎；另可加 `placeholder` 公式换成占位符、`prepared` 译前准备）、`bad`（假模型多出错）、`fast`（多路并发，只比产物有没有）。
+`resume`（停在半路再接着跑）、`cross`（同上，接着跑的换成另一版）、`reviewer`、`glossary`、`classic`（普通引擎；另可加 `placeholder` 公式换成占位符、`prepared` 译前准备）、`bad`（假模型多出错）、`context-rules`、`context-model`（翻译前核对目录页的实验开关）、`fast`（多路并发，只比产物有没有）。
 
 目录和领域识别同时跑时，Python 版两个线程打印的行偶尔粘在一起（文字和换行分两次写），标准输出会报不一样；加 `--full` 看整行。
 """
@@ -80,6 +80,9 @@ class Model:
         body = json.loads(raw)
         plain = re.sub(r"(data:image/png;base64,|\"data\": ?\")[A-Za-z0-9+/=]{99,}", r"\1图", raw.decode())
         plain = near(plain)
+        if r'\"frags\"' in plain:
+            # 坐标、字号只有一位小数，两边偶尔舍入到两头；差多少在 toc-context.v1.json 里比
+            plain = re.sub(r'(\\"[xs]\\": )[\d.]+', r"\1…", plain)
         key = hashlib.sha256(plain.encode()).hexdigest()
         with self.lock:
             self.sent.append((path, plain))
@@ -94,6 +97,7 @@ class Model:
         system = messages[0]["content"] if messages and messages[0]["role"] == "system" else ""
         for start, make in (
             ("你在翻译一本书的目录", self.toc.titles), ("你在翻译一篇论文或一本书的符号表", self.toc.titles),
+            ("你在核对一页书的目录", self.toc.context),
             ("你核对、修正科技文献里一张表格", self.table.structure), ("你把科技文献里的一张表格", self.table.cells),
         ):
             if system.startswith(start):
@@ -249,15 +253,16 @@ def publish_stream(root: Path) -> None:
     writer.publish(document, done=True)
 
 
-def run(which: str, spec: Path, base: Path, model: Model, stop_after: int | None = None) -> tuple[int, str, str, float]:
+def run(which: str, spec: Path, base: Path, model: Model, stop_after: int | None = None, context: str = "") -> tuple[int, str, str, float]:
     root = spec.parent.parent
     env = {
         **os.environ, "OUTPUT_ROOT": str(base / "out"), "RETAIN_TRANSLATION_API_KEY": "sk-fake", "PYTHONUNBUFFERED": "1",
         "RETAIN_USAGE_LEDGER": str(base / "ledger.jsonl"), "RETAIN_USAGE_JOB_ID": "job-new", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1",
+        "RETAINPDF_TOC_CONTEXT": context,
     }
     command = [sys.executable, "-u", "-c", PYTHON, "--spec", str(spec)]
     if which == "rust":
-        command = [str(WORKER), "translate-only", "--spec", str(spec), "--python", sys.executable]
+        command = [str(WORKER), "translate-only", "--spec", str(spec)]
     model.hang_after = stop_after
     started = time.time()
     process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -284,13 +289,31 @@ def scrub(value):
     if isinstance(value, list):
         slow = value and isinstance(value[0], dict) and "elapsed_ms" in value[0]  # 按耗时排的
         return sorted(map(scrub, value), key=str) if slow else [scrub(item) for item in value]
-    return IDS.sub("编号", re.sub(r"\d+\.\d+s\b", "…s", value)) if isinstance(value, str) else value
+    return IDS.sub("编号", re.sub(r"\d+\.\d+s\b|(?<=，约 )\d+(?= 秒后重试)", "…s", value)) if isinstance(value, str) else value
 
 
 def loosen(files: dict) -> dict:
     """文档里有新取的坐标时，坐标、按内容算的哈希（请求缓存的文件名也是）都不比。"""
     clean = lambda text: re.sub(r"[0-9a-f]{24,}(编号)?", "编号", near(text))  # noqa: E731
     return {clean(name): [clean(x) for x in value] if isinstance(value, list) else clean(value) for name, value in files.items()}
+
+
+def same(name: str, a, b) -> bool:
+    """目录页的坐标差百分之几、字体名 PyMuPDF 只留 31 个字，都算一样。"""
+    if a == b or not isinstance(a, str) or not isinstance(b, str) or not re.search(r"(toc-context\.v1|document\.v1|/page-\d+)\.json$", name):
+        return a == b
+    a, b = (re.sub(r'("font": "[^"]{31})[^"]*', r"\1", text) for text in (a, b))
+    number = r"-?\d+(?:\.\d+)?"
+    pairs = zip(re.findall(number, a), re.findall(number, b))
+    return re.sub(number, "", a) == re.sub(number, "", b) and all(abs(float(x) - float(y)) < 0.11 for x, y in pairs)
+
+
+POOL = re.compile(r'"http_pool_(?:size|cap)": \d+, ')
+
+
+def unpooled(files: dict) -> dict:
+    """开头已经建好了连接时，Python 版不记连接池大小。"""
+    return {name: POOL.sub("", value) if name.endswith("translation_diagnostics.json") else value for name, value in files.items()}
 
 
 def calm(files: dict) -> dict:
@@ -302,8 +325,7 @@ def calm(files: dict) -> dict:
             value = [re.sub(r'"seq": \d+', '"seq": …', row) for row in value if '"stage_transition"' in row
                      or not re.search(r'"translation_batches"|"translation_tail_retry"|"pipeline_checkpoint"|^book: (?:final )?flush', row)]
         elif name.endswith("translation_diagnostics.json"):
-            # 译前准备先建好了连接时，Python 版不记连接池大小
-            value = re.sub(r'"(?:result_flush|writeback|checkpoint_timing)[a-z_]*": \{.*?\}|"slow_request_samples": \[.*?\]|"http_pool_(?:size|cap)": \d+, ', "…", value).replace("…", "")
+            value = re.sub(r'"(?:result_flush|writeback|checkpoint_timing)[a-z_]*": \{.*?\}|"slow_request_samples": \[.*?\]|' + POOL.pattern, "…", value).replace("…", "")
         elif "checkpoint" in name:
             value = re.sub(r'(generation(?:-|": ))\d+|"changed_item_ids": \[[^]]*\]|"(?:parameters_sha256|fingerprint)": "[^"]*"', r"\1…", value)
         out[re.sub(r"generation-\d+", "generation-…", name)] = value
@@ -366,6 +388,7 @@ def main() -> int:
         options = set(filter(None, options.split(",")))
         model = Model(args.seed, 1.0 if "bad" in options else 0.15, "classic" in options)
         port = serve(model)
+        context = next((name.split("-")[1] for name in options if name.startswith("context-")), "")
         results = {}
         for which in ("py", "rust"):
             base = args.work / "run"  # 两边在同一个位置跑，路径也逐字节比
@@ -375,13 +398,15 @@ def main() -> int:
             model.reset()
             legs = []
             if options & {"resume", "cross"}:
-                legs.append(run(which, spec, base, model, stop_after=5))
+                legs.append(run(which, spec, base, model, 5, context))
             second = {"py": "rust", "rust": "py"}[which] if "cross" in options else which
-            legs.append(run(second, spec, base, model))
+            legs.append(run(second, spec, base, model, context=context))
             results[which] = (legs, list(model.sent), snapshot(base))
         (py_legs, py_sent, py_files), (rust_legs, rust_sent, rust_files) = results["py"], results["rust"]
-        if options & {"tables", "other"}:
+        if options & {"tables", "other"} or context:
             py_files, rust_files = loosen(py_files), loosen(rust_files)
+        if context:
+            py_files, rust_files = unpooled(py_files), unpooled(rust_files)
         if "classic" in options:
             py_files, rust_files = calm(py_files), calm(rust_files)
         problems = []
@@ -395,11 +420,11 @@ def main() -> int:
                     odd = [x for x in a if x not in b], [x for x in b if x not in a]
                     problems.append(f"{name} {len(a)}/{len(b)}，只有一边有的 {len(odd[0])}/{len(odd[1])} " + (first_difference(odd[0][0][1], odd[1][0][1]) if all(odd) else ""))
             for name in sorted(set(py_files) | set(rust_files)):
-                if py_files.get(name) != rust_files.get(name):
+                if not same(name, py_files.get(name), rust_files.get(name)):
                     problems.append(f"文件 {name} " + first_difference(py_files.get(name), rust_files.get(name)))
             for leg, (a, b) in enumerate(zip(py_legs, rust_legs)):
                 a, b = sorted(lines(a[1])), sorted(lines(b[1]))
-                if options & {"tables", "other"}:
+                if options & {"tables", "other"} or context:
                     a, b = loosen({"": a})[""], loosen({"": b})[""]
                 if "classic" in options:
                     a, b = sorted(calm({"": a})[""]), sorted(calm({"": b})[""])

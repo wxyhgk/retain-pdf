@@ -13,8 +13,8 @@ backend/translation/retainpdf_translation/
 流水线里的 `backend/pipeline/retainpdf_pipeline/translate/` 只剩 worker 外壳（`__main__.py`、`entrypoints/`、
 `translation_stage.py`）：外壳读 spec、建任务目录，
 再调翻译包的 `retainpdf_translation.public`。翻译包只依赖 `retainpdf_base`、`retainpdf_math`，不 import 流水线。
-2026-12-28 起任务里的翻译由 Rust 版（`<后端程序> translate-only`，`backend/packages/retainpdf-translate`）启动：两个引擎都由它自己做完，
-只有打开实验开关 `RETAINPDF_TOC_CONTEXT` 时转交给 `python -m retainpdf_pipeline.translate --spec ...`。两边的断点、产物、事件一样，删掉 Python 版之前改一边要改两边。
+2026-12-28 起任务里的翻译由 Rust 版（`<后端程序> translate-only`，`backend/packages/retainpdf-translate`）启动：全由它自己做完，
+不再转给 `python -m retainpdf_pipeline.translate`，那份只给对照和测试用。两边的断点、产物、事件一样，删掉 Python 版之前改一边要改两边。
 翻译的测试仍在 `backend/pipeline/devtools/tests/translation`。
 
 2026-11-20 起翻译拆成底座和引擎（[方案](../../ops/planning/translation-package/20261120-翻译包拆成底座和两个引擎.md)）：
@@ -50,7 +50,7 @@ document.v1.json
 
 外部和 stage worker 不应直接拼翻译内部模块，优先走这些入口：
 
-- `<后端程序> translate-only --spec <job_root>/specs/translate.spec.json --python <程序>`；Python 版 `python -m retainpdf_pipeline.translate --spec …`
+- `<后端程序> translate-only --spec <job_root>/specs/translate.spec.json`；Python 版 `python -m retainpdf_pipeline.translate --spec …`
   `translate.stage.v1` worker，要求 `--spec <job_root>/specs/translate.spec.json`。
 - `<后端程序> prewarm-domain --spec <job_root>/specs/domain-prewarm.spec.json`；Python 版 `python -m retainpdf_pipeline.translate.entrypoints.domain_prewarm --spec …`
   OCR 期间先做识别领域的辅助进程（`domain_prewarm.stage.v1`，不是任务阶段）：提交 OCR 后由 Rust 拉起（只在学术模式、
@@ -60,7 +60,7 @@ document.v1.json
 - `backend/translation/retainpdf_translation/public`
   翻译包对外的门面；worker 外壳 `backend/pipeline/retainpdf_pipeline/translate/translation_stage.py` 通过这里进入翻译执行。
 
-要用 Python 时固定用配置的 `PYTHON_BIN` 启动上述模块入口，不再回退到旧脚本。
+后端不再起上面的 Python 入口，手动对照时才用。
 `retainpdf-pipeline translate-only` 仍可用于手动调用相同的翻译阶段。
 
 当前 stage spec 里的 `start_page` / `end_page` 是 0 基页码，`end_page=0` 表示只处理第一页，不能被当成未设置值。

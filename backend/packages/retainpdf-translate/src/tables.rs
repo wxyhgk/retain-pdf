@@ -3,9 +3,9 @@
 //! 结构不可信但修得了的表先让模型看着原表截图把结构修好，修不好照旧跳过。后翻的表用得上术语表、正文、前面的表定下的译法。
 //! 续跑时同一张表直接用上次的结果。Key 被拒就停下整个任务；别的错只让这张表保留原文。
 use crate::chat::Chat;
+use crate::screenshot;
 use retainpdf_json::{object, to_string, Object, Style, Value};
 use retainpdf_model_client::{Client, Result};
-use retainpdf_model_wire::image_part;
 use retainpdf_normalize::passes::pdf::Pdf;
 use retainpdf_normalize::source_pdf::SourcePdf;
 use retainpdf_normalize::tables::{build_table_model, table_structure};
@@ -20,12 +20,9 @@ use retainpdf_translation_workflow::engine::Endpoint;
 use std::collections::HashMap;
 use std::path::Path;
 
-/// 截图长边多少像素；小表最多放大几倍，字太大反而看不全。
+/// 截图长边多少像素。
 const LONG_SIDE: f64 = 1000.0;
-const MAX_ZOOM: f64 = 4.0;
 const MARGIN: f64 = 3.0;
-/// 模型执行器一张图最多收 4 MB。
-const MAX_IMAGE_BYTES: usize = 3_500_000;
 
 pub struct Tables<'a> {
     pub client: &'a Client,
@@ -243,13 +240,5 @@ fn take_screenshot(pdf: &SourcePdf, page: usize, bbox: &Value) -> py::Result<Val
     let [x0, y0, x1, y1] = <[f64; 4]>::try_from(sides).map_err(|_| py::Error::value("bbox needs 4 numbers"))?;
     let [width, height] = pdf.page_size(page)?;
     let clip = [(x0 - MARGIN).max(0.0), (y0 - MARGIN).max(0.0), (x1 + MARGIN).min(width), (y1 + MARGIN).min(height)];
-    let longest = (clip[2] - clip[0]).max(clip[3] - clip[1]).max(1.0);
-    let mut dpi = (72.0 * (LONG_SIDE / longest).min(MAX_ZOOM)).round_ties_even().max(36.0);
-    loop {
-        let image = retainpdf_image::png::encode(&pdf.render(page, dpi / 72.0, Some(clip))?);
-        if image.len() <= MAX_IMAGE_BYTES || dpi <= 36.0 {
-            return image_part(&image, "image/png");
-        }
-        dpi = (dpi * 0.7).max(36.0);
-    }
+    screenshot::take(pdf, page, clip, LONG_SIDE)
 }

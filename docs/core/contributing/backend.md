@@ -86,7 +86,7 @@
 `retainpdf-http` 的 `ModelHttp`。后端起的就是它（`<后端程序> ask-agent`、`ask-agent summarize`），pi 也读它的提示词（`assets/`）。改了跑 `cargo test -p retainpdf-ask-agent`，
 再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的和 Python 版对一遍（Python 版已删，取删掉以前的提交）；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
 
-`retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`translate-only`、`prewarm-domain`、`render-only`，后面跟 `--spec <文件>`；翻译另带 `--python <程序>`）再起一份自己，
+`retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`translate-only`、`prewarm-domain`、`render-only`，后面跟 `--spec <文件>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
 阶段的实现在各自的包里（归一化是 `retainpdf-normalize`，OCR 是 `retainpdf-ocr`，翻译是 `retainpdf-translate`，渲染是 `retainpdf-render`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
 它还带几个按需生成文件的子命令：`layout-docx`（导出 Word）、`page-image`（封面、页预览）、`repair-pdf`（上传时修坏文件），在它的 `files.rs`；

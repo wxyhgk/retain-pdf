@@ -575,7 +575,7 @@ fn erase_and_check(document: &mut Document, position: usize, plan: &PagePlan, fo
     document.erase(page, &Erase { chars: replaced.iter().flat_map(|entry| entry.erased.iter().copied()).collect(), lines: Vec::new() });
     let fills: Vec<([f64; 4], [f64; 3])> = replaced.iter().flat_map(|entry| &entry.covers).map(|(rect, color)| ([rect.x0, rect.y0, rect.x1, rect.y1], *color)).collect();
     if !fills.is_empty() {
-        document.draw(&[(position, Sheet { fills, texts: Vec::new() })], font).map_err(text_of)?;
+        document.draw(&[(position, Sheet { fills, ..Sheet::default() })], font).map_err(text_of)?;
     }
 
     let page = document.page_ids().map_err(text_of)?[position];
@@ -844,7 +844,7 @@ impl Plan {
             checks.insert(&*index.to_string(), summary);
             let entries: Vec<Entry> = page.replaced().cloned().collect();
             placed.insert(&*index.to_string(), entries.iter().map(|entry| Value::from(&*entry.id)).collect::<Value>());
-            sheets.push((position, Sheet { fills: Vec::new(), texts: entries.iter().flat_map(|entry| &entry.lines).flat_map(|line| line.runs(font)).collect() }));
+            sheets.push((position, Sheet { texts: entries.iter().flat_map(|entry| &entry.lines).flat_map(|line| line.runs(font)).collect(), ..Sheet::default() }));
             placements.push(Placement { page: *index, entries });
         }
         document.draw(&sheets, font).map_err(text_of)?;

@@ -1,12 +1,14 @@
 //! 翻译阶段从头到尾。标准输出每行 `label: value`，由 `retainpdf-runner` 的 `stdout_parser` 读，不能改写法。
 use crate::spec::Spec;
 use crate::toc::{self, Fixing};
+use crate::toc_context::{self, Checking, Mode};
 use crate::toc_upgrade::{self, REPORT};
 use crate::{tables, tables::Tables};
 use retainpdf_json::{object, Object, Value};
 use retainpdf_model_client::{Client, Error, ExecutorRoute, Result, Settings, DEFAULT_BASE_URL};
 use retainpdf_model_wire::openai_base;
 use retainpdf_net::Http;
+use retainpdf_normalize::passes::ocr_model::Loader;
 use retainpdf_normalize::schema::reporting::{build_normalization_summary, load_normalization_report};
 use retainpdf_py::{len_or_zero, path_text, read_json, str_repr, truthy, Py};
 use retainpdf_stage_base::contracts::{self as label, PIPELINE_SUMMARY_FILE_NAME};
@@ -25,8 +27,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-/// 翻完一本书。`gate` 关上以后不再发新请求，见 [`retainpdf_translation_workflow::shutdown`]。
-pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>) -> Result<()> {
+/// 翻完一本书。`ocr` 是认扫描件用的小模型；`gate` 关上以后不再发新请求，见 [`retainpdf_translation_workflow::shutdown`]。
+pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loader) -> Result<()> {
     spec.check_dirs()?;
     let events = Events::from(EventWriter::new(&spec.job_id, &spec.dir(JobDir::Logs), "", StdoutSink)?);
     events.stage_transition(Event { stage: "startup", message: "translate-only worker 已启动", ..Event::default() })?;
@@ -63,6 +65,16 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>) -> Result
 
     let started = Instant::now();
     let endpoint = request.translator.clone();
+    match Mode::from_env().filter(|_| spec.translates_toc) {
+        // 边识别边翻，文档还没出全
+        Some(_) if request.ocr_dir.is_some() => log!("toc context: skipped while following the OCR stream"),
+        Some(mode) => {
+            let (source_pdf, output_dir) = (&*spec.source_pdf, &*spec.request.output_dir);
+            let checking = Checking { mode, client: &client, endpoint: &endpoint, document: &document, source_pdf, output_dir };
+            toc_context::check(&checking, ocr);
+        }
+        None => {}
+    }
     let fixing = Fixing {
         client: &client,
         endpoint: &endpoint,

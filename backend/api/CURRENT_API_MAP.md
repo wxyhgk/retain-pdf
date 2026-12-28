@@ -58,7 +58,7 @@
 
 - `<后端程序> provider-ocr --spec <job_root>/specs/provider.spec.json`（Rust，`retainpdf-ocr`）
 - `<后端程序> normalize-ocr --spec <job_root>/specs/normalize.spec.json`（Rust，`retainpdf-normalize`）
-- `<后端程序> translate-only --spec <job_root>/specs/translate.spec.json --python <程序>`（Rust，`retainpdf-translate`；普通引擎转给 Python）
+- `<后端程序> translate-only --spec <job_root>/specs/translate.spec.json`（Rust，`retainpdf-translate`）
 - `retainpdf-pipeline render-only --spec <job_root>/specs/render.spec.json`
 
 其余几个 Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；`backend/pipeline/retainpdf_pipeline/entrypoints/run_*.py` 只留给手工运行。
@@ -238,7 +238,7 @@ Rust 根据 workflow 选择运行计划：
 当前生产主链使用这些 stage worker：
 
 - `<后端程序> normalize-ocr --spec specs/normalize.spec.json`（Rust）
-- `<后端程序> translate-only --spec specs/translate.spec.json --python <程序>`（Rust；普通引擎转给 Python）
+- `<后端程序> translate-only --spec specs/translate.spec.json`（Rust）
 - `retainpdf-pipeline render-only --spec specs/render.spec.json`
 
 Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；

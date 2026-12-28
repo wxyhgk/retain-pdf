@@ -14,7 +14,7 @@
 | `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`） |
 | `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份和 `provider-case` 已删；`normalize-ocr` 的 Python 版还给回填脚本、测试用 |
 | `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份已删，pi 改读 Rust 包的提示词 |
-| `translate-only`、领域预热 | 已换（2026-12-28，`retainpdf-translate`；后端程序的 `translate-only`、`prewarm-domain` 子命令），只有实验开关 `RETAINPDF_TOC_CONTEXT` 还转给 Python |
+| `translate-only`、领域预热 | 已换（2026-12-28，`retainpdf-translate`；后端程序的 `translate-only`、`prewarm-domain` 子命令）；实验开关 `RETAINPDF_TOC_CONTEXT` 2026-12-29 也换了，不再转给 Python，`--python` 参数去掉了 |
 | `translation-revise`、`diagnose-failure` | 已换（2026-12-28，`retainpdf-translate` 的 `revise.rs`、`diagnose.rs`；后端程序的同名子命令）。失败诊断拿不到 Key，实际没启用，Python 版一直这样：后端给 `RETAIN_TRANSLATION_API_KEY`，它读 `DEEPSEEK_API_KEY`；接上要花用户的钱，等用户定 |
 | `translation-replay` | 已换（2026-12-29，`retainpdf-translate` 的 `replay.rs`；后端程序的同名子命令）。Python 版挪到 `devtools/`，只给 promptfoo 用；后端不再调 `retainpdf-pipeline` |
 | `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检、手机版（`retainpdf-layout-agent`）、渲染前的精修和编辑部（`retainpdf-translation-refine`，Python 的已删）也是 Rust。旧的 Typst 排版路线 2026-12-28 整条删了，引擎排不了任务就失败，不退回 Python；翻译时提前做渲染准备的辅助进程去掉了 |
@@ -47,6 +47,9 @@
   表格、符号表、译前准备、边识别边翻、停下再接着翻、两版互相接着翻，32 个的请求、落盘的文件、事件、用量台账一致；1 个带表格的有一格
   从 PDF 里取的字差一个角标，跟着多问了 3 次。引擎自己另外比过一万多个请求，剩下的差别都是谁先谁后造成的。
   106 页一路翻 143 → 112 秒，250 页 24 路翻 26 → 19 秒（假模型立刻回）。
+- 翻译前核对目录页（`RETAINPDF_TOC_CONTEXT`，默认关）：13 个真实任务和从 10 本真书抽出来的目录页，`rules`、`model` 两档接同一个假模型，
+  有文字层的请求、改过的文档一致，坐标偶尔差 0.01 点；有一页的一行 PyMuPDF 拆成两段、Rust 是一段。扫描件两边解码、缩放的像素不同，
+  小模型找到的框、认出的字有零星出入。截图上的行号和框对着看过，一样。
 - 改一块译文：40 个真实任务的副本各改 33 次（单块、整段、各种拒绝），输出、退出码、落盘的文件一致；失败诊断接假模型，7 种回答一致。
 - 公式处理 1178 万次调用、失败归类 20 万次，和 Python 版零差别。
 - 提问 agent：两边接同一个假模型、假后端，828 个场景只有 4 个不同（GBK 报错正文、上下文长度写错时的退出码两类），

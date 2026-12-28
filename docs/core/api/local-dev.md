@@ -85,9 +85,9 @@ Docker 中 `ops/deployment/docker/delivery/docker/auth.local.json` 的 `api_keys
 - `RUST_API_SCRIPTS_DIR`：pipeline 包根目录，保留给运行路径和辅助工具配置。
 - `RUST_API_PYTHON_ENTRYPOINT_MODE`：已废弃，不再选择 worker 模式；开发启动器不再传递该变量。
 - `RUST_API_PIPELINE_COMMAND`：2026-12-29 起没有用了，设了也不读。
-- `PYTHON_BIN`：Python 可执行文件，可以不设：后端启动、跑任务都不用 Python（2026-12-29），只有打开实验开关 `RETAINPDF_TOC_CONTEXT` 时翻译才起它。
+- `PYTHON_BIN`：2026-12-29 起没有用了，设了也不读；后端启动、跑任务都不用 Python。
 - `RUST_API_WORKER_COMMAND`：跑已经换成 Rust 的阶段（`provider-ocr`、`normalize-ocr`、`translate-only`、`render-only`）、重翻一条、改一条译文、失败诊断、导出 Word、画封面和页预览、修坏 PDF 的程序，默认就是后端自己（`rust_api`、`retain-jobsd`）；一般不用设。
-- `RETAINPDF_OCR_MODEL_DIR`：归一化在扫描件上认公式编号、拆目录用的小模型放在哪个目录，要有 `PP-OCRv6_det_small.onnx`、`PP-OCRv6_rec_small.onnx`
+- `RETAINPDF_OCR_MODEL_DIR`：归一化在扫描件上认公式编号、拆目录（还有翻译前核对目录页的实验开关）用的小模型放在哪个目录，要有 `PP-OCRv6_det_small.onnx`、`PP-OCRv6_rec_small.onnx`
   两个文件（约 31 MB），sha256 对不上不用；`sh ops/deployment/fetch-ocr-models.sh <目录>` 下载并校验（从 PyPI 上 rapidocr 3.10.0 的 wheel 里取，要 curl、unzip，
   镜像地址用 `RETAINPDF_OCR_MODELS_URL` 换）。`dev.sh up` 自动取到 `~/.cache/retainpdf/ocr-models`。没设就跳过这一步，`derived.formula_numbers.ocr_crop.skipped`
   记 `ocr_engine_unavailable`；设了但文件不对记 `ocr_model_unavailable`；归一化照常。Docker 镜像已经设好，桌面版没带模型、不设。

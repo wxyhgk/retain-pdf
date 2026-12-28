@@ -269,7 +269,7 @@ fn translate_only_command_uses_translation_stage_command() {
     );
 
     assert_eq!(cmd[..2], ["retainpdf-worker", "translate-only"]);
-    assert_eq!(arg_value(&cmd, "--python"), Some("python"), "普通引擎交给它");
+    assert!(!contains(&cmd, "--python"), "没有 Python 版可退");
     assert!(contains(&cmd, "--spec"));
     assert!(!contains(&cmd, "--source-json"));
     assert!(!contains(&cmd, "--api-key"));
