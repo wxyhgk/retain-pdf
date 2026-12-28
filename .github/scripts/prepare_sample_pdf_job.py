@@ -20,7 +20,6 @@ from retainpdf_pipeline.foundation.shared.job_dirs import create_job_dirs
 
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 DEFAULT_MODEL = "deepseek-chat"
-DEFAULT_MINERU_MODEL_VERSION = "vlm"
 DEFAULT_OUTPUT_ROOT = REPO_ROOT / "data" / "github-actions"
 
 
@@ -29,20 +28,14 @@ def parse_args() -> argparse.Namespace:
         description="Prepare a GitHub Actions sample PDF translation job and emit a stage spec.",
     )
     parser.add_argument(
-        "--mode",
-        choices=["book", "mineru"],
-        required=True,
-        help="book = source PDF + normalized document.v1.json; mineru = source PDF only.",
-    )
-    parser.add_argument(
         "--source-pdf",
         required=True,
         help="HTTP(S) URL or repo-relative/local path to the source PDF.",
     )
     parser.add_argument(
         "--source-json",
-        default="",
-        help="For book mode: HTTP(S) URL or repo-relative/local path to document.v1.json.",
+        required=True,
+        help="HTTP(S) URL or repo-relative/local path to document.v1.json.",
     )
     parser.add_argument(
         "--output-root",
@@ -87,18 +80,6 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=layout.INNER_BBOX_DENSE_SHRINK_Y,
     )
-    parser.add_argument("--mineru-model-version", default=DEFAULT_MINERU_MODEL_VERSION)
-    parser.add_argument("--mineru-is-ocr", action="store_true")
-    parser.add_argument("--mineru-disable-formula", action="store_true")
-    parser.add_argument("--mineru-disable-table", action="store_true")
-    parser.add_argument("--mineru-language", default="ch")
-    parser.add_argument("--mineru-page-ranges", default="")
-    parser.add_argument("--mineru-data-id", default="")
-    parser.add_argument("--mineru-no-cache", action="store_true")
-    parser.add_argument("--mineru-cache-tolerance", type=int, default=900)
-    parser.add_argument("--mineru-extra-formats", default="")
-    parser.add_argument("--mineru-poll-interval", type=int, default=5)
-    parser.add_argument("--mineru-poll-timeout", type=int, default=1800)
     return parser.parse_args()
 
 
@@ -224,72 +205,6 @@ def _book_stage_spec(args: argparse.Namespace, job_root: Path, source_pdf_path: 
     }
 
 
-def _mineru_stage_spec(args: argparse.Namespace, job_root: Path, source_pdf_path: Path) -> dict:
-    translated_pdf_name = args.translated_pdf_name.strip() or _default_translated_pdf_name(source_pdf_path)
-    return {
-        "schema_version": "mineru.stage.v1",
-        "stage": "mineru",
-        "job": {
-            "job_id": job_root.name,
-            "job_root": str(job_root),
-            "workflow": "github_actions_mineru",
-        },
-        "source": {
-            "file_url": "",
-            "file_path": str(source_pdf_path),
-        },
-        "ocr": {
-            "credential_ref": "env:MINERU_API_TOKEN",
-            "model_version": args.mineru_model_version,
-            "is_ocr": args.mineru_is_ocr,
-            "disable_formula": args.mineru_disable_formula,
-            "disable_table": args.mineru_disable_table,
-            "language": args.mineru_language,
-            "page_ranges": args.mineru_page_ranges,
-            "data_id": args.mineru_data_id,
-            "no_cache": args.mineru_no_cache,
-            "cache_tolerance": args.mineru_cache_tolerance,
-            "extra_formats": args.mineru_extra_formats,
-            "poll_interval": args.mineru_poll_interval,
-            "poll_timeout": args.mineru_poll_timeout,
-        },
-        "translation": {
-            "start_page": args.start_page,
-            "end_page": args.end_page,
-            "batch_size": args.batch_size,
-            "workers": args.workers,
-            "mode": args.translation_mode,
-            "math_mode": args.math_mode,
-            "skip_title_translation": args.skip_title_translation,
-            "classify_batch_size": args.classify_batch_size,
-            "rule_profile_name": args.rule_profile_name,
-            "custom_rules_text": args.custom_rules_text,
-            "glossary_id": "",
-            "glossary_name": "",
-            "glossary_resource_entry_count": 0,
-            "glossary_inline_entry_count": 0,
-            "glossary_overridden_entry_count": 0,
-            "glossary_entries": [],
-            "model": args.model,
-            "base_url": args.base_url,
-            "credential_ref": "env:RETAIN_TRANSLATION_API_KEY",
-        },
-        "render": {
-            "render_mode": args.render_mode,
-            "compile_workers": args.compile_workers,
-            "typst_font_family": args.typst_font_family,
-            "pdf_compress_dpi": args.pdf_compress_dpi,
-            "translated_pdf_name": translated_pdf_name,
-            "body_font_size_factor": args.body_font_size_factor,
-            "body_leading_factor": args.body_leading_factor,
-            "inner_bbox_shrink_x": args.inner_bbox_shrink_x,
-            "inner_bbox_shrink_y": args.inner_bbox_shrink_y,
-            "inner_bbox_dense_shrink_x": args.inner_bbox_dense_shrink_x,
-            "inner_bbox_dense_shrink_y": args.inner_bbox_dense_shrink_y,
-        },
-    }
-
-
 def main() -> int:
     args = parse_args()
     job_dirs = create_job_dirs(Path(args.output_root).resolve(), _build_job_id(args.job_id))
@@ -298,22 +213,14 @@ def main() -> int:
         job_dirs.source_dir,
         "source.pdf",
     )
-    source_json_path: Path | None = None
-    source_json_origin = ""
-    if args.mode == "book":
-        if not args.source_json.strip():
-            raise RuntimeError("--source-json is required when --mode=book")
-        source_json_path, source_json_origin = _materialize_input(
-            args.source_json,
-            job_dirs.ocr_dir,
-            "document.v1.json",
-        )
-
-    spec_payload = (
-        _book_stage_spec(args, job_dirs.root, source_pdf_path, source_json_path)
-        if args.mode == "book"
-        else _mineru_stage_spec(args, job_dirs.root, source_pdf_path)
+    if not args.source_json.strip():
+        raise RuntimeError("--source-json is required")
+    source_json_path, source_json_origin = _materialize_input(
+        args.source_json,
+        job_dirs.ocr_dir,
+        "document.v1.json",
     )
+    spec_payload = _book_stage_spec(args, job_dirs.root, source_pdf_path, source_json_path)
     spec_path = Path(args.spec_path).expanduser() if args.spec_path.strip() else job_dirs.artifacts_dir / "sample-translate.spec.json"
     if not spec_path.is_absolute():
         spec_path = (REPO_ROOT / spec_path).resolve()
@@ -321,13 +228,13 @@ def main() -> int:
 
     translated_pdf_name = spec_payload["render"]["translated_pdf_name"]
     metadata = {
-        "mode": args.mode,
+        "mode": "book",
         "job_id": job_dirs.root.name,
         "job_root": str(job_dirs.root),
         "spec_path": str(spec_path),
         "source_pdf_path": str(source_pdf_path),
         "source_pdf_origin": source_pdf_origin,
-        "source_json_path": str(source_json_path) if source_json_path else "",
+        "source_json_path": str(source_json_path),
         "source_json_origin": source_json_origin,
         "translated_pdf_name": translated_pdf_name,
         "expected_output_pdf": str((job_dirs.rendered_dir / translated_pdf_name).resolve()),
