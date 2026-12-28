@@ -5,7 +5,11 @@
         python tools/compare.py <放 document.v1.json 副本的目录> <临时目录> [--seeds 3] [--only 文件名里的字] [--show]
 
 假模型按（请求内容，第几次发）决定怎么答，两边的线程谁先谁后都不影响；一部分回答是坏的：限流、5xx、断线、超时、内容审核、截断、
-残缺 JSON、漏条目、多条目、占位符丢了、照抄原文、空的、边想边改。Python 版删掉以后这个脚本一起删。
+残缺 JSON、漏条目、多条目、占位符丢了、照抄原文、空的、边想边改。每个场景翻两遍，第二遍两边都接着 Python 留下的断点和缓存。
+Python 版删掉以后这个脚本一起删。
+
+几处不同是时间造成的，不算错：没翻成的块只换了失败原因时不会单独落盘，写不写得进页文件看落盘的时机；原文一模一样的两块同时问，
+谁拿到第几次的回答不一定；走执行器时有一块不行就整份停下，几路一起跑时停在哪里不一定。
 """
 from __future__ import annotations
 
@@ -58,7 +62,19 @@ def source_of(user):
     return user
 
 
-def answer(messages, dice, bad):
+KINDS = ["drop", "502", "review", "english", "same", "empty", "dollar", "shell", "lost", "half", "wrapped", "cut"]
+
+
+def ailment_of(messages, seed, rate):
+    """有的块不管问几次都是同一种毛病，这样才走得到最后那几步抢救。"""
+    source = source_of(messages[-1]["content"])
+    dice = random.Random(f"{seed}/{source[:200]}")
+    if isinstance(rate, str):
+        return rate if dice.random() < 0.8 else ""
+    return dice.choice(KINDS) if dice.random() < rate else ""
+
+
+def answer(messages, dice, bad, ailment=""):
     system, user = messages[0]["content"], messages[-1]["content"]
     if "segment_id" in system:
         asked = json.loads(user)
@@ -98,6 +114,13 @@ def answer(messages, dice, bad):
         return "{}"
     source = source_of(user)
     good = translate(source, dice)
+    if ailment and "repair" not in system and dice.random() < 0.9:
+        half = len(source) // 2
+        return {
+            "english": good + " the remaining sentences of this paragraph were left in English by the model without any reason at all",
+            "same": source, "empty": "", "dollar": good + " $x_1", "shell": '{"translated_text": "' + good[:20], "lost": translate(source, dice, 0),
+            "half": translate(source[:half], dice) + source[half:], "cut": translate(source[:half], dice), "wrapped": json.dumps({"translated_text": good}, ensure_ascii=False),
+        }.get(ailment, good)
     if not bad:
         return good
     return dice.choice([
@@ -122,14 +145,16 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         sent = json.loads(body)
         rate = self.server.rate
+        ailment = ailment_of(sent["messages"], self.server.seed, self.server.sick)
         if "operation_id" in sent:
-            text = answer(sent["messages"], dice, dice.random() < rate)
+            text = answer(sent["messages"], dice, dice.random() < rate, ailment)
             state = {"status": "succeeded", "result": {"content": text}} if text else {"status": "failed", "result": {"error": "x"}}
             return self.send(200, {"operation_id": sent["operation_id"], "unit_id": sent["unit_id"], **state}, {})
-        trouble = dice.random() < rate / 2
+        trouble = dice.random() < rate / 2 or ailment in ("drop", "502", "review")
         status, stop, headers = 200, "stop", {}
         if trouble:
             kind = dice.choice(["drop", "hang", "429", "500", "502", "400", "review", "long", "cut", "filter", "odd", "half"])
+            kind = ailment if ailment in ("drop", "502", "review") else kind
             if kind == "drop":
                 return
             if kind == "hang":
@@ -143,13 +168,13 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == "400":
                 status, reply = 400, {"error": {"message": "bad things"}}
             elif kind == "review":
-                status, reply = 400, {"error": {"code": "1301", "message": "系统检测到输入或生成内容可能包含不安全或敏感内容"}}
+                status, reply = 400, {"error": {"code": "data_inspection_failed", "message": "Input data may contain inappropriate content."}}
             elif kind == "long":
                 status, reply = 400, {"error": {"message": "maximum context length is 8192 tokens", "code": "context_length_exceeded"}}
             elif kind == "odd":
                 reply = {"choices": []}
         if not trouble or kind in ("cut", "filter", "half"):
-            text = answer(sent["messages"], dice, dice.random() < rate)
+            text = answer(sent["messages"], dice, dice.random() < rate, ailment)
             if trouble:
                 stop = {"cut": "length", "filter": "content_filter", "half": "insufficient_system_resource"}[kind]
                 text = text[:len(text) * 2 // 3]
@@ -217,7 +242,10 @@ VOLATILE = re.compile(r"_ms\b|_ms_|elapsed|duration|latency|timing|_at$|inflight
 
 
 def scrub(text, folder):
-    text = TIME.sub("时间", text.replace(str(folder), "目录"))
+    # 第二遍里有第一遍留下的文件，写着 Python 那边的目录
+    for side in (folder, folder.with_name("python")):
+        text = text.replace(str(side), "目录")
+    text = TIME.sub("时间", text)
     text = re.sub(r"0x[0-9a-f]{6,}", "0x", text)
     text = re.sub(r"port=\d+|127\.0\.0\.1:\d+", "端口", text)
     text = re.sub(r"read timeout=\d+", "read timeout", text)
@@ -233,7 +261,7 @@ def steady(value):
 def collect(folder, seen, log):
     out = {"请求": collections.Counter({body.decode(): count for body, count in seen.items()})}
     known = {}
-    files = [p for p in sorted(folder.rglob("*")) if p.is_file() and p.name not in ("config.json", "log.txt") and not {".translation-checkpoints", "stream"} & {*p.parts}]
+    files = [p for p in sorted(folder.rglob("*")) if p.is_file() and p.name not in ("config.json", "log1.txt", "log2.txt") and not {".translation-checkpoints", "stream"} & {*p.parts}]
     # 断点里写着页文件的哈希，时间换掉以后哈希也跟着换
     for path in sorted(files, key=lambda p: ("checkpoint" in p.name, str(p))):
         name, text = str(path.relative_to(folder)), path.read_text(errors="replace")
@@ -313,6 +341,36 @@ def feed(server, document, ocr, done):
 GLOSSARY = [{"source": "energy", "target": "能量"}, {"source": "density", "target": "密度", "level": "strict"}, {"source": "DFT", "target": "DFT", "level": "preserve"}]
 
 
+def swell(file, to, dice):
+    """一部分段落加长、多塞公式、改成和别的段一样，走到长段拆开、公式太多拆开、重复只问一次那几条路。"""
+    document = json.loads(file.read_text())
+    blocks = [block for page in document["pages"] for block in page["blocks"] if block["type"] == "text" and block.get("lines")]
+    for block in blocks:
+        spans, kind = block["lines"][-1]["spans"], dice.randrange(8)
+        if kind == 0:
+            spans *= dice.choice([2, 5])
+        elif kind == 3:
+            block["lines"] *= 5000 // max(1, len(block["text"])) + 1
+        elif kind == 4:
+            spans.append({**spans[0], "type": "text", "text": "Similar results were reported elsewhere [12], and later work extended them to other systems [13,14] and [15]."})
+        elif kind == 1:
+            one = spans[0]
+            for at in range(dice.randrange(3, 30)):
+                spans.append({**one, "type": "inline_formula", "text": f"x_{{{at}}}"})
+                spans.append({**one, "type": "text", "text": dice.choice(["and the measured value of", "is larger than", "with"])})
+        elif kind == 2:
+            other = dice.choice(blocks)
+            block["lines"] = json.loads(json.dumps(other["lines"]))
+        else:
+            continue
+        block["segments"] = [span for line in block["lines"] for span in line["spans"]]
+        block["text"] = " ".join(f"${span['text']}$" if span["type"] == "inline_formula" else span["text"] for span in block["segments"])
+        block["content"]["text"] = block["text"]
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_text(json.dumps(document, ensure_ascii=False))
+    return to
+
+
 def scenarios(folder, args):
     for file in sorted(Path(folder).glob("*.json")):
         if args.only and args.only not in file.name:
@@ -320,9 +378,10 @@ def scenarios(folder, args):
         for seed in range(args.seeds):
             dice = random.Random(f"{file.name}/{seed}")
             is_executor = dice.random() < args.executor
-            rate = dice.choice([0, 0.15, 0.4, 0.8])
+            rate = dice.choice([0, 0.05, 0.05, 0.15, 0.4, 0.8])
+            document = swell(file, Path(args.work) / f"{file.stem}-{seed}.json", dice) if dice.random() < args.swell else file
             yield f"{file.stem}-{seed}", {
-                "document": str(file), "ocr_dir": "", "model": "fake-model", 
+                "document": str(document), "ocr_dir": "", "model": "fake-model", 
                 # 走执行器时有一块不行就整份停下，几路一起跑就看谁先谁后了
                 "workers": 1 if is_executor and (rate or seed % 2) else dice.choice([1, 3, 6, 6, 20, 20]),
                 "batch_size": dice.choice([1, 1, 4, 8]), "mode": dice.choice(["fast", "sci"]),
@@ -330,7 +389,7 @@ def scenarios(folder, args):
                 "context_mode": dice.choice(["needed", "off", "all"]), "memory_mode": dice.choice(["matched", "broad", "off"]),
                 "glossary": GLOSSARY if dice.random() < 0.5 else [],
                 "follow": dice.random() < args.follow, "executor": is_executor,
-            }, rate, {
+            }, rate, dice.choice([0, 0.2, 0.7, dice.choice(KINDS)]), {
                 "RETAIN_TRANSLATION_LIVE_MEMORY_UPDATES": dice.choice(["", "1"]),
                 "RETAIN_TRANSLATION_OPTIMIZATION": dice.choice(["baseline", "page_local_v1"]),
             }
@@ -344,6 +403,7 @@ def main():
     parser.add_argument("--only", default="")
     parser.add_argument("--follow", type=float, default=0.2, help="多大比例的场景边 OCR 边翻")
     parser.add_argument("--executor", type=float, default=0.2, help="多大比例的场景走模型执行器")
+    parser.add_argument("--swell", type=float, default=0.5, help="多大比例的场景把段落加长、多塞公式")
     parser.add_argument("--show", action="store_true", help="出错时打印两边的日志")
     args = parser.parse_args()
     ThreadingHTTPServer.request_queue_size = 256
@@ -352,7 +412,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     bad = requests = 0
     rounds = ((f"{name} 第 {again + 1} 遍", name, again, *rest) for name, *rest in scenarios(args.documents, args) for again in range(2))
-    for title, name, again, config, rate, env in rounds:
+    for title, name, again, config, rate, sick, env in rounds:
         sides = []
         if again:
             # 两边都接着 Python 留下的断点、缓存往下翻
@@ -370,7 +430,7 @@ def main():
             it = {**config, "base_url": f"{base}/v1", "output_dir": str(job / "translated"), "logs_dir": str(job / "logs"),
                   "ocr_dir": str(job / "ocr") if config["follow"] else ""}
             (folder / "config.json").write_text(json.dumps(it, ensure_ascii=False))
-            server.seen, server.rate, server.last = collections.Counter(), rate, time.monotonic()
+            server.seen, server.rate, server.sick, server.last = collections.Counter(), rate, sick, time.monotonic()
             server.seed = int(hashlib.sha256(title.encode()).hexdigest()[:8], 16)
             command = [sys.executable, __file__, "--python"] if side == "python" else [str(RUST)]
             clean = {k: v for k, v in os.environ.items() if not k.startswith(("RETAIN_", "RUST_API", "OUTPUT_ROOT", "PDF_TRANSLATOR", "DEEPSEEK"))}
@@ -386,7 +446,7 @@ def main():
             done.set()
             if config["follow"] and not again:
                 feeder.join()
-            (folder / "log.txt").write_text(ran.stdout + "\n=== stderr\n" + ran.stderr)
+            (folder / f"log{again + 1}.txt").write_text(ran.stdout + "\n=== stderr\n" + ran.stderr)
             if ran.returncode:
                 print(f"{title} {side} 退出 {ran.returncode}\n{ran.stderr[-1500:]}")
             sides.append(collect(folder, server.seen, ran.stdout))
@@ -394,7 +454,7 @@ def main():
         requests += sum(a["请求"].values())
         wrong = [key for key in dict.fromkeys([*a, *b]) if a.get(key) != b.get(key)]
         bad += bool(wrong)
-        print(f"{'不同' if wrong else '一致'} {title} 坏回答 {rate} {config['math_mode']}{' 边 OCR 边翻' * config['follow']}{' 执行器' * config['executor']} workers={config['workers']} batch={config['batch_size']} 请求 {sum(a['请求'].values())}/{sum(b['请求'].values())} 文件 {len(a)} {json.loads((folder / 'result.json').read_text()).get('error', '')}")
+        print(f"{'不同' if wrong else '一致'} {title} 坏回答 {rate} 有毛病的块 {sick} {config['math_mode']}{' 边 OCR 边翻' * config['follow']}{' 执行器' * config['executor']} workers={config['workers']} batch={config['batch_size']} 请求 {sum(a['请求'].values())}/{sum(b['请求'].values())} 文件 {len(a)} {json.loads((folder / 'result.json').read_text()).get('error', '')}")
         for key in wrong[:8 if args.show else 4]:
             print(f" {key}")
             print("\n".join(difference(a.get(key), b.get(key))))
