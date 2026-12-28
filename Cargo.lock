@@ -1847,6 +1847,7 @@ name = "retainpdf-pdf"
 version = "0.1.0"
 dependencies = [
  "retainpdf-flate",
+ "retainpdf-font",
 ]
 
 [[package]]
