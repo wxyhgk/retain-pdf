@@ -27,6 +27,7 @@ members = [
   "backend/packages/retainpdf-normalize",
   "backend/packages/retainpdf-math",
   "backend/packages/retainpdf-stage-base",
+  "backend/packages/retainpdf-translation-agent",
   "backend/packages/retainpdf-worker",
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
