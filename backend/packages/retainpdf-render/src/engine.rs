@@ -1,4 +1,5 @@
-//! 起排版引擎（`backend/rendering-engine`，Node 写的）：`node <引擎>/engine/bin/rpr-fit.js --input … --out-dir …`。
+//! 起排版引擎（`backend/rendering-engine`，Node 写的）：`node <引擎>/engine/bin/rpr-fit.js --input … --out-dir …`；
+//! 表格用 `rpr-table.js`，写法一样。
 //!
 //! 成功时引擎在输出目录留下 `overlay.pdf`、`report.json`，退出码 0；失败时标准错误最后一行是 `{"error": "…"}`。
 
@@ -15,6 +16,7 @@ const MIN_NODE: [u64; 3] = [22, 8, 0];
 /// 引擎排版用的 npm 包：公式、字体。
 const NODE_PACKAGES: [&str; 2] = ["mathjax-full", "fontkit"];
 const DEFAULT_TIMEOUT: u64 = 1800;
+const TABLE_TIMEOUT: u64 = 300;
 /// 译文 PDF 的正文用细一号的思源宋体：阅读器的字体平滑会加粗，常规体看着比网页上粗（2026-11-28 用户看样张定的）。
 const DEFAULT_WEIGHT: u32 = 300;
 const REGULAR: u32 = 400;
@@ -78,7 +80,7 @@ impl Engine {
     /// 引擎目录看 `RETAIN_RPR_ENGINE_DIR`，没设用仓库里的；Node 看 `RETAINPDF_NODE_BIN`（桌面端指向 Electron），再看 PATH。
     pub fn find() -> Result<Self, Failure> {
         let dir = env("RETAIN_RPR_ENGINE_DIR").map_or_else(|| root_dir().join("backend/rendering-engine"), |dir| expand_home(&dir));
-        let entry = entry(&dir);
+        let entry = script(&dir, FIT);
         if !entry.is_file() {
             return Err(Failure::new("engine_not_installed", format!("找不到排版引擎 {}（RETAIN_RPR_ENGINE_DIR 没设时用仓库里的 backend/rendering-engine）", entry.display())));
         }
@@ -136,11 +138,22 @@ impl Engine {
         if widths.is_file() && self.fonts.iter().any(|dir| dir.join(&font).is_file()) { weight } else { REGULAR }
     }
 
+    /// 排正文。
     pub fn run(&self, input: &Path, out_dir: &Path) -> Result<Run, Failure> {
+        let seconds = env("RETAIN_RPR_ENGINE_TIMEOUT_SECONDS").and_then(|raw| raw.parse().ok()).unwrap_or(DEFAULT_TIMEOUT).max(1);
+        self.start(FIT, &["--output", "pdf"], input, out_dir, seconds)
+    }
+
+    /// 排表格，一张表一页。
+    pub fn run_tables(&self, input: &Path, out_dir: &Path) -> Result<Run, Failure> {
+        self.start("rpr-table.js", &[], input, out_dir, TABLE_TIMEOUT)
+    }
+
+    fn start(&self, name: &str, options: &[&str], input: &Path, out_dir: &Path, seconds: u64) -> Result<Run, Failure> {
         let unusable = |error: std::io::Error| Failure::new("engine_not_runnable", format!("排版引擎无法启动：{error}"));
         std::fs::create_dir_all(out_dir).map_err(unusable)?;
         let mut command = self.node();
-        command.arg(entry(&self.dir)).arg("--input").arg(input).arg("--out-dir").arg(out_dir).args(["--output", "pdf"]).current_dir(out_dir);
+        command.arg(script(&self.dir, name)).arg("--input").arg(input).arg("--out-dir").arg(out_dir).args(options).current_dir(out_dir);
         for dir in &self.fonts {
             command.arg("--font-path").arg(dir);
         }
@@ -148,7 +161,6 @@ impl Engine {
             REGULAR => {}
             weight => _ = command.args(["--pdf-font-weight", &weight.to_string()]),
         }
-        let seconds = env("RETAIN_RPR_ENGINE_TIMEOUT_SECONDS").and_then(|raw| raw.parse().ok()).unwrap_or(DEFAULT_TIMEOUT).max(1);
         let started = Instant::now();
         let out = output(command, Duration::from_secs(seconds)).map_err(|why| Failure::new("engine_not_runnable", format!("排版引擎无法启动：{why}")))?;
         let elapsed = started.elapsed().as_secs_f64();
@@ -176,8 +188,10 @@ impl Engine {
     }
 }
 
-fn entry(dir: &Path) -> PathBuf {
-    dir.join("engine/bin/rpr-fit.js")
+const FIT: &str = "rpr-fit.js";
+
+fn script(dir: &Path, name: &str) -> PathBuf {
+    dir.join("engine/bin").join(name)
 }
 
 fn node_in_path() -> Option<PathBuf> {

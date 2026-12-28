@@ -1,11 +1,11 @@
-//! 对比用：`book <原 pdf> <document.v1.json> <工作目录> <输出 pdf> [模式]`，标准输入每行 `[页号, [译文块…]]`。输出一行诊断。
+//! 对比用：`book <原 pdf> <document.v1.json> <工作目录> <输出 pdf> [模式] [译文目录]`，标准输入每行 `[页号, [译文块…]]`。输出一行诊断。
 
 use std::io::Read;
 use std::time::Instant;
 
 use retainpdf_json::{to_string, Style, Value};
 use retainpdf_pdf::Document;
-use retainpdf_render::{base, book::Book, engine::Engine, page::Page};
+use retainpdf_render::{base, book::Book, engine::Engine, page::Page, tables};
 use retainpdf_stage_base::events::Events;
 
 fn main() {
@@ -35,9 +35,17 @@ fn main() {
         work_dir: args[2].as_ref(),
         events: &Events::none(),
     };
-    match book.render(&Engine::find().unwrap(), "now") {
-        Ok(made) => {
+    let engine = Engine::find().unwrap();
+    match book.render(&engine, "now") {
+        Ok(mut made) => {
             lap("book");
+            if let Some(text) = args.get(5).and_then(|dir| std::fs::read_to_string(format!("{dir}/tables.v1.json")).ok()) {
+                let known = retainpdf_json::parse(&text).unwrap();
+                let size = made.diagnostics.get("rpr_fit_body_font").and_then(|font| font["shared"].as_f64());
+                let out = tables::apply(&mut made.document, &tables::translated(&known), &made.positions, size, &engine, args[2].as_ref()).unwrap();
+                made.diagnostics.insert("table_overlay", out.summary);
+                lap("tables");
+            }
             made.document.save(args[3].as_ref()).unwrap();
             lap("save");
             println!("{}", to_string(&Value::from(made.diagnostics), &Style::utf8(None)));

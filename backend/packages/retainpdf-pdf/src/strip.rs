@@ -3,16 +3,22 @@
 //! 字占多大地方是估的（每个字按半个字高宽），不看字体：区域是整段的框，差一点不影响，换来不依赖字体能不能读。
 //! 有的文件把字画成填色的小路径，落在区域里的也删。表单（`Do`）里的字在它的副本里删，别处还在用原来那个。
 //! 区域是 PDF 自己的坐标（左下角是原点）。
+//!
+//! 要一个字一个字地删（同一行里标题删掉、点线和页码留着）用 [`Erase`]：按字体算每个字在哪，慢一点。
 
+use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use retainpdf_font::{apply, multiply, Matrix};
 
 use crate::content::{Operation, Operators};
 use crate::document::Document;
-use crate::interpret::IDENTITY;
+use crate::fonts::{Code, PdfFont};
+use crate::interpret::{page_matrix, IDENTITY};
 use crate::object::{Dict, Object, Ref, Stream};
-use crate::write::write_name;
+use crate::text::char_box;
+use crate::write::{number, write_name, write_object};
 
 type Rect = [f64; 4];
 
@@ -28,6 +34,20 @@ pub struct StripAreas {
     pub remove: Vec<Rect>,
     /// 公式、保留原文的块：和 `remove` 重叠时听它的。
     pub keep: Vec<Rect>,
+}
+
+/// 一个字一个字地删。坐标是看到的样子，左上角是原点。
+#[derive(Debug, Default, Clone)]
+pub struct Erase {
+    /// 中心落在里面的字。
+    pub chars: Vec<Rect>,
+    /// 整条落在里面的线条、色块。
+    pub lines: Vec<Rect>,
+}
+
+enum Rule<'a> {
+    Areas(&'a StripAreas),
+    Erase(&'a Erase),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +102,8 @@ struct TextState {
     word_space: f64,
     stretch: f64,
     rise: f64,
+    /// 只有一个字一个字地删才要。
+    face: Option<Arc<PdfFont>>,
 }
 
 /// 一次画字有几个字、几个空格、`TJ` 里的位移加起来多少。
@@ -128,13 +150,14 @@ struct State {
     line: Matrix,
     leading: f64,
     font: TextState,
-    saved: Vec<(Matrix, TextState)>,
+    line_width: f64,
+    saved: Vec<(Matrix, TextState, f64)>,
 }
 
 impl State {
     fn new(ctm: Matrix) -> Self {
-        let font = TextState { size: 12.0, char_space: 0.0, word_space: 0.0, stretch: 1.0, rise: 0.0 };
-        Self { ctm, text: IDENTITY, line: IDENTITY, leading: 0.0, font, saved: Vec::new() }
+        let font = TextState { size: 12.0, char_space: 0.0, word_space: 0.0, stretch: 1.0, rise: 0.0, face: None };
+        Self { ctm, text: IDENTITY, line: IDENTITY, leading: 0.0, font, line_width: 1.0, saved: Vec::new() }
     }
 
     fn move_line(&mut self, x: f64, y: f64) {
@@ -146,11 +169,11 @@ impl State {
     fn apply(&mut self, op: &Operation<'_>) -> bool {
         let count = op.operands.len();
         match op.name {
-            b"q" => self.saved.push((self.ctm, self.font.clone())),
+            b"q" => self.saved.push((self.ctm, self.font.clone(), self.line_width)),
             // 多出来的 `Q` 不理：退回最初的坐标会让后面全部对不上
             b"Q" => {
-                if let Some((ctm, font)) = self.saved.pop() {
-                    (self.ctm, self.font) = (ctm, font);
+                if let Some(saved) = self.saved.pop() {
+                    (self.ctm, self.font, self.line_width) = saved;
                 }
             }
             b"cm" if count >= 6 => self.ctm = multiply(&op.numbers(), &self.ctm),
@@ -166,12 +189,13 @@ impl State {
             }
             b"T*" => self.move_line(0.0, -self.leading),
             b"TL" if count >= 1 => self.leading = op.number(0),
-            b"Tf" if count >= 2 => self.font.size = op.number(1).max(0.1),
+            b"Tf" if count >= 2 => self.font.size = op.number(1),
             b"Tc" if count >= 1 => self.font.char_space = op.number(0),
             b"Tw" if count >= 1 => self.font.word_space = op.number(0),
             b"Tz" if count >= 1 => self.font.stretch = (op.number(0) / 100.0).max(0.01),
             b"Ts" if count >= 1 => self.font.rise = op.number(0),
-            b"cm" | b"Tm" | b"Td" | b"TD" | b"TL" | b"Tf" | b"Tc" | b"Tw" | b"Tz" | b"Ts" | b"Tr" => {}
+            b"w" if count >= 1 => self.line_width = op.number(0),
+            b"w" | b"cm" | b"Tm" | b"Td" | b"TD" | b"TL" | b"Tf" | b"Tc" | b"Tw" | b"Tz" | b"Ts" | b"Tr" => {}
             _ => return false,
         }
         true
@@ -179,7 +203,8 @@ impl State {
 
     /// 这次画的字从哪里起、大概占哪一块（页面坐标）；然后走到它后面。
     fn show(&mut self, shown: &Shown) -> ((f64, f64), Rect) {
-        let TextState { size, char_space, word_space, stretch, rise } = self.font;
+        let TextState { size, char_space, word_space, stretch, rise, .. } = self.font;
+        let size = size.max(0.1);
         let glyph = multiply(&[size * stretch, 0.0, 0.0, size, 0.0, rise], &multiply(&self.text, &self.ctm));
         let (x, y) = (glyph[4], glyph[5]);
         let height = glyph[3].abs().max(glyph[1].abs()).max(size).max(2.0);
@@ -187,6 +212,91 @@ impl State {
         let advance = shown.chars as f64 * (size * 0.5 + char_space) + shown.spaces as f64 * word_space - shown.shift * size / 1000.0;
         self.text = multiply(&[1.0, 0.0, 0.0, 1.0, (advance * stretch).max(1.0), 0.0], &self.text);
         ((x, y), [x, y - height * 0.35, x + width, y + height * 1.05])
+    }
+}
+
+impl TextState {
+    /// 画完这个字往前走多少（没乘横向拉伸）。
+    fn step(&self, code: &Code) -> f64 {
+        let word_space = if code.length == 1 && code.code == 32 { self.word_space } else { 0.0 };
+        code.advance * self.size + self.char_space + word_space
+    }
+}
+
+impl State {
+    fn forward(&mut self, step: f64, font: &PdfFont) {
+        let (x, y) = if font.vertical { (0.0, step) } else { (step * self.font.stretch, 0.0) };
+        self.text = multiply(&[1.0, 0.0, 0.0, 1.0, x, y], &self.text);
+    }
+
+    /// 这个字的中心（页面坐标）。
+    fn center(&self, code: &Code, font: &PdfFont) -> (f64, f64) {
+        let TextState { size, stretch, rise, .. } = self.font;
+        let mut matrix = multiply(&multiply(&[size * stretch, 0.0, 0.0, size, 0.0, rise], &self.text), &self.ctm);
+        if font.vertical {
+            matrix = multiply(&[1.0, 0.0, 0.0, 1.0, -code.vertical_origin.0, -code.vertical_origin.1], &matrix);
+        }
+        let size = (matrix[0] * matrix[3] - matrix[1] * matrix[2]).abs().sqrt();
+        let bbox = char_box(&matrix, font, size, code.advance);
+        ((bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0)
+    }
+
+    /// 画这一串，`chars` 里的字不画、换成一样长的位移。没有要删的回 `None`；不管删不删都走到它后面。
+    fn show_without(&mut self, operands: &[Object], chars: &[Rect]) -> Option<Vec<u8>> {
+        let font = self.font.face.clone()?;
+        let single;
+        let items = match operands.last()? {
+            Object::Array(items) => items,
+            string => {
+                single = [string.clone()];
+                &single[..]
+            }
+        };
+        let mut kept: Vec<Object> = Vec::new();
+        let mut shift = 0.0;
+        let mut removed = false;
+        let flush = |kept: &mut Vec<Object>, shift: &mut f64| {
+            if *shift != 0.0 {
+                kept.push(Object::Real((std::mem::take(shift) * 1e3).round() / 1e3));
+            }
+        };
+        for item in items {
+            let Object::String(bytes) = item else {
+                let moved = item.as_f64().unwrap_or(0.0);
+                shift += moved;
+                self.forward(-moved * self.font.size / 1000.0, &font);
+                continue;
+            };
+            let (mut at, mut run) = (0, 0..0);
+            for code in font.decode(bytes) {
+                let next = (at + code.length).min(bytes.len());
+                let center = self.center(&code, &font);
+                let step = self.font.step(&code);
+                self.forward(step, &font);
+                if self.font.size != 0.0 && chars.iter().any(|area| contains(area, center)) {
+                    if !run.is_empty() {
+                        kept.push(Object::String(bytes[run].to_vec()));
+                    }
+                    run = next..next;
+                    shift -= step * 1000.0 / self.font.size;
+                    removed = true;
+                } else {
+                    flush(&mut kept, &mut shift);
+                    run = if run.is_empty() { at..next } else { run.start..next };
+                }
+                at = next;
+            }
+            if !run.is_empty() {
+                kept.push(Object::String(bytes[run].to_vec()));
+            }
+        }
+        flush(&mut kept, &mut shift);
+        removed.then(|| {
+            let mut out = Vec::new();
+            write_object(&mut out, &Object::Array(kept));
+            out.extend_from_slice(b" TJ\n");
+            out
+        })
     }
 }
 
@@ -214,11 +324,15 @@ impl Path {
         }
     }
 
-    /// 可能是一个字的大小才回它的范围。
-    fn glyph_rect(&self) -> Option<Rect> {
+    fn rect(&self) -> Option<Rect> {
         let first = *self.points.first()?;
         let start = [first.0, first.1, first.0, first.1];
-        let rect = self.points.iter().fold(start, |r, p| [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)]);
+        Some(self.points.iter().fold(start, |r, p| [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)]))
+    }
+
+    /// 可能是一个字的大小才回它的范围。
+    fn glyph_rect(&self) -> Option<Rect> {
+        let rect = self.rect()?;
         let (width, height) = (rect[2] - rect[0], rect[3] - rect[1]);
         (width > 0.0 && height > 0.0 && height <= MAX_GLYPH_PATH[0] && width * height <= MAX_GLYPH_PATH[1]).then_some(rect)
     }
@@ -226,22 +340,57 @@ impl Path {
 
 struct Stripper<'a> {
     document: &'a Document,
-    areas: &'a StripAreas,
+    rule: Rule<'a>,
     forms: bool,
+    fonts: HashMap<Ref, Arc<PdfFont>>,
     /// 正在里面的表单，防自己套自己。
     active: Vec<Ref>,
     operations: usize,
 }
 
 impl Stripper<'_> {
-    fn hits_text(&self, origin: (f64, f64), rect: &Rect) -> bool {
-        let hit = |areas: &[Rect]| areas.iter().any(|area| covers_text(area, origin, rect));
-        hit(&self.areas.remove) && !hit(&self.areas.keep)
+    fn hits(&self, is_hit: impl Fn(&Rect) -> bool) -> bool {
+        matches!(self.rule, Rule::Areas(areas) if areas.remove.iter().any(&is_hit) && !areas.keep.iter().any(&is_hit))
     }
 
-    fn hits_path(&self, rect: &Rect) -> bool {
-        let hit = |areas: &[Rect]| areas.iter().any(|area| crosses(rect, area));
-        hit(&self.areas.remove) && !hit(&self.areas.keep)
+    /// 这条路径不画了。
+    fn drops_path(&self, path: &Path, operator: &[u8], state: &State) -> bool {
+        match self.rule {
+            Rule::Areas(_) => matches!(operator, b"f" | b"F" | b"f*") && path.glyph_rect().is_some_and(|rect| self.hits(|area| crosses(&rect, area))),
+            Rule::Erase(erase) => {
+                // 很粗的线常拿来当底色，粗的那一半也要在里面才算
+                let [a, b, c, d, ..] = state.ctm;
+                let is_stroked = matches!(operator, b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*");
+                let reach = if is_stroked { state.line_width * (a * d - b * c).abs().sqrt() / 2.0 } else { 0.0 };
+                let inside = |rect: Rect| {
+                    let (low, high) = ((rect[0] - reach, rect[1] - reach), (rect[2] + reach, rect[3] + reach));
+                    erase.lines.iter().any(|area| contains(area, low) && contains(area, high))
+                };
+                operator != b"n" && path.rect().is_some_and(inside)
+            }
+        }
+    }
+
+    /// 走过一次画字：不删回 `None`，删了回换成什么。
+    fn show(&self, op: &Operation<'_>, state: &mut State) -> Option<Vec<u8>> {
+        match self.rule {
+            Rule::Erase(erase) => state.show_without(&op.operands, &erase.chars),
+            Rule::Areas(_) => {
+                let (origin, rect) = state.show(&Shown::of(&op.operands));
+                self.hits(|area| covers_text(area, origin, &rect)).then(Vec::new)
+            }
+        }
+    }
+
+    fn face(&mut self, op: &Operation<'_>, resources: &Object) -> Option<Arc<PdfFont>> {
+        let document = self.document;
+        let object = document.lookup(resources.as_dict()?, "Font").as_dict()?.get(op.name_at(0)?)?;
+        let load = || Some(Arc::new(PdfFont::load(document, document.resolve(object).as_dict()?)));
+        let Object::Ref(id) = object else { return load() };
+        if !self.fonts.contains_key(id) {
+            self.fonts.insert(*id, load()?);
+        }
+        self.fonts.get(id).cloned()
     }
 
     fn rewrite(&mut self, data: &[u8], resources: &Object, ctm: Matrix) -> Rewritten {
@@ -260,6 +409,9 @@ impl Stripper<'_> {
                 out.content.push(b'\n');
             };
             if state.apply(&op) {
+                if op.name == b"Tf" && matches!(self.rule, Rule::Erase(_)) {
+                    state.font.face = self.face(&op, resources);
+                }
                 keep(&mut out, part);
                 continue;
             }
@@ -285,19 +437,19 @@ impl Stripper<'_> {
                     if next_line {
                         state.move_line(0.0, -state.leading);
                     }
-                    let (origin, rect) = state.show(&Shown::of(&op.operands));
-                    if !self.hits_text(origin, &rect) {
+                    let Some(rest) = self.show(&op, &mut state) else {
                         keep(&mut out, part);
                         continue;
-                    }
+                    };
                     out.removed += 1;
                     // 字删了，换行、字距的改动要留下，后面的字才不会错位
                     if quoted {
-                        out.content.extend(format!("{} Tw {} Tc\n", crate::write::number(op.number(0)), crate::write::number(op.number(1))).bytes());
+                        out.content.extend(format!("{} Tw {} Tc\n", number(op.number(0)), number(op.number(1))).bytes());
                     }
                     if next_line {
                         out.content.extend_from_slice(b"T*\n");
                     }
+                    out.content.extend_from_slice(&rest);
                 }
                 b"m" | b"l" | b"c" | b"v" | b"y" | b"h" | b"re" => {
                     path.record(&op, &state.ctm);
@@ -309,8 +461,7 @@ impl Stripper<'_> {
                 }
                 b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*" | b"S" | b"s" | b"n" if !path.parts.is_empty() => {
                     let path = std::mem::take(&mut path);
-                    let filled = matches!(op.name, b"f" | b"F" | b"f*");
-                    let remove = filled && path.glyph_rect().is_some_and(|rect| self.hits_path(&rect));
+                    let remove = self.drops_path(&path, op.name, &state);
                     out.removed += usize::from(remove);
                     if !remove || path.clips {
                         path.parts.into_iter().for_each(|part| keep(&mut out, part));
@@ -363,10 +514,20 @@ impl Document {
 
     /// 删掉这一页 `areas` 里的字。`forms`：要不要连表单里的一起删。什么都没删就一个字节也不动。
     pub fn strip_text(&mut self, page: Ref, areas: &StripAreas, forms: bool) -> Stripped {
+        self.rewrite_page(page, Rule::Areas(areas), forms, IDENTITY)
+    }
+
+    /// 一个字一个字地删；同一次画字里没点到的留在原处。
+    pub fn erase(&mut self, page: Ref, erase: &Erase) -> Stripped {
+        let view = page_matrix(self, page).0;
+        self.rewrite_page(page, Rule::Erase(erase), true, view)
+    }
+
+    fn rewrite_page(&mut self, page: Ref, rule: Rule<'_>, forms: bool, view: Matrix) -> Stripped {
         let resources = self.inherited(page, "Resources").clone();
         let content = self.page_content(page);
-        let mut stripper = Stripper { document: self, areas, forms, active: Vec::new(), operations: 0 };
-        let rewritten = stripper.rewrite(&content, &resources, IDENTITY);
+        let mut stripper = Stripper { document: self, rule, forms, fonts: HashMap::new(), active: Vec::new(), operations: 0 };
+        let rewritten = stripper.rewrite(&content, &resources, view);
         let done = Stripped { removed: rewritten.removed, forms: rewritten.form_count() };
         if done.removed > 0 {
             let resources = self.with_forms(resources, rewritten.forms);

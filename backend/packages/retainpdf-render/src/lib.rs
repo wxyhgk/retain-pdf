@@ -30,6 +30,7 @@ mod parallel;
 pub mod payload;
 mod place;
 pub mod rect;
+pub mod tables;
 pub mod toc;
 pub mod tokens;
 pub mod typography;

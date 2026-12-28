@@ -49,7 +49,7 @@ pub use fonts::PdfFont;
 pub use paint::{Picturing, Substitute};
 pub use place::{overlay, restore_regions, Region, side_by_side, watermark};
 pub use shapes::{Drawing, Shape, ShapeKind};
-pub use strip::{StripAreas, Stripped};
+pub use strip::{Erase, StripAreas, Stripped};
 pub use text::{Block, Char, Line, Run, Span, TextPage, Word};
 
 /// 出错原因，给人看的一句话。
