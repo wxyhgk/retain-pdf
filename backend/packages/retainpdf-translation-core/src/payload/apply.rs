@@ -240,8 +240,8 @@ pub fn apply_reconstructed_unit_text(item: &mut Value, text: &str) -> Result<()>
 /// 修订一块（人工、agent、精修），给的是成品译文。`is_single_unit` 时单元的译文一起改；
 /// 组里的一块改完，要再用 [`join_unit_text`] 拼出整组译文、对每一块调 [`apply_revised_unit_text`]。
 pub fn apply_revised_member_text(item: &mut Value, protected: &str, is_single_unit: bool) -> Result<()> {
-    let own = restore(protected, item, OWN_MAPS)?;
     item.set("protected_translated_text", protected)?;
+    let own = restore(protected, item, OWN_MAPS)?;
     item.set("translated_text", own)?;
     if is_single_unit {
         let unit = restore(protected, item, UNIT_MAPS)?;
