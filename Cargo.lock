@@ -1782,10 +1782,13 @@ name = "retainpdf-http"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "hyper",
  "reqwest",
+ "retainpdf-net",
  "retainpdf-net-guard",
  "retainpdf-ocr",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -2004,7 +2007,6 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.2.17",
- "hyper",
  "libc",
  "once_cell",
  "reqwest",
@@ -2012,6 +2014,7 @@ dependencies = [
  "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-http",
  "retainpdf-json",
  "retainpdf-model-client",
  "retainpdf-net",
@@ -2172,12 +2175,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-translate"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-normalize",
+ "retainpdf-py",
+ "retainpdf-stage-base",
+ "retainpdf-table-agent",
+ "retainpdf-toc-agent",
+ "retainpdf-translation-agent-engine",
+ "retainpdf-translation-core",
+ "retainpdf-translation-workflow",
+]
+
+[[package]]
 name = "retainpdf-translation-agent"
 version = "0.1.0"
 dependencies = [
  "retainpdf-json",
  "retainpdf-py",
  "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-translation-agent-engine"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-agent",
+ "retainpdf-translation-core",
+ "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
 ]
 
 [[package]]
@@ -2230,6 +2271,7 @@ dependencies = [
  "retainpdf-json",
  "retainpdf-model-client",
  "retainpdf-model-wire",
+ "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
  "retainpdf-stage-base",
@@ -2250,7 +2292,10 @@ dependencies = [
  "retainpdf-render",
  "retainpdf-stage-base",
  "retainpdf-study",
+ "retainpdf-translate",
+ "retainpdf-translation-core",
  "retainpdf-translation-services",
+ "retainpdf-translation-workflow",
 ]
 
 [[package]]

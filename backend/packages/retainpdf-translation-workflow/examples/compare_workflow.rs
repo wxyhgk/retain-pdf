@@ -278,7 +278,7 @@ fn begin(dir: &Path, case: &Value) -> Value {
     let dir = dir.join("begin/translated");
     let [mut document, computed, glossary, prepared] = ["document", "fixed", "glossary", "prepared"].map(|key| case[key].clone());
     let [glossary, prepared] = [glossary, prepared].map(|entries| glossary_from_values(list(&entries)));
-    let fixed = fixed_translations::or_none(computed.as_object().cloned().ok_or_else(|| Error::runtime("模型不在")));
+    let fixed = fixed_translations::or_none(computed.as_object().cloned().ok_or_else(|| Error::runtime("模型不在").into()));
     let applied = fixed_translations::apply(&mut document, &fixed).map(|count| count as i64);
     let terms = fixed_translations::book_terms(&document, &glossary).map(|terms| {
         let all = fixed_translations::with_book_terms(&terms, &prepared);

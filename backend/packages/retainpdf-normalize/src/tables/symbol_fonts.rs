@@ -13,9 +13,9 @@ const FONTS: [(&str, &str); 10] = [
     ("AdvEls-ent5", "1°p∝"),
     ("AdvEls-ent6", "Q="),
     ("AdvEls-ent7", "B∼E≈"),
-    // Universal、MathematicalPi 字体。
+    // Universal、MathematicalPi 字体。Python 版里 `…MathP` 少一个 i：MuPDF 的字体名连子集前缀最多 31 个字，这里拿到的是全名。
     ("MathematicalPi-Six", "/∠"),
-    ("Universal-GreekwithMathP", ";∼DΔ[≡dδkκÞ≠"),
+    ("Universal-GreekwithMathPi", ";∼DΔ[≡dδkκÞ≠"),
     ("Universal-NewswithCommPi", "8′9″"),
 ];
 

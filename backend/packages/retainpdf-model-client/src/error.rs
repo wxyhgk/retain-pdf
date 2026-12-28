@@ -181,7 +181,7 @@ impl Error {
     }
 
     /// 连不上、断了、超时。
-    pub(crate) fn is_connection(&self) -> bool {
+    pub fn is_connection(&self) -> bool {
         matches!(self.kind(), "ConnectionError" | "SSLError" | "ProxyError" | "ConnectTimeout" | "ReadTimeout" | "Timeout")
     }
 
@@ -338,7 +338,7 @@ impl Error {
     }
 
     /// 凭据被拒后整份停下时抛的。说明放最前：失败摘录只取前面一段。
-    fn credential_rejected(&self) -> Self {
+    pub fn credential_rejected(&self) -> Self {
         let status = status_text(self);
         let what = self.rejection().map(Rejection::describe).unwrap_or_default();
         let head = match self.rejection().map(|rejection| rejection.kind) {

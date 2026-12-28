@@ -26,6 +26,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        // plain 文件：每页的文字
+        "plain" => {
+            let document = Document::open(path(1))?;
+            for page in document.page_ids()? {
+                print!("{}\u{c}", document.text_page(page)?.text());
+            }
+        }
         // clip 文件 页号 x0,y0,x1,y1：每段一行；runs 文件 页号：每段一行
         "clip" => {
             let document = Document::open(path(1))?;

@@ -58,9 +58,8 @@ fn model_job() -> JobRuntimeState {
         "model-job".into(),
         input,
         vec![
-            "python".into(),
-            "-m".into(),
-            "retainpdf_pipeline.translate".into(),
+            "retainpdf-worker".into(),
+            "translate-only".into(),
         ],
     )
     .into_runtime()

@@ -1,5 +1,5 @@
 //! 发 HTTP 请求的接口，提问 agent 和翻译的模型请求层共用。实现方只管连接、TLS、代理、超时；
-//! 状态码、正文怎么读由用它的包定。真的实现在 `retainpdf-providers` 的 `acp::ask_http`。
+//! 状态码、正文怎么读由用它的包定。真的实现在 `retainpdf-http` 的 `ModelHttp`。
 //!
 //! 失败的说法照 Python：模型请求是 `requests` 的（[`Failure::of_model`]），后端请求是 `urllib` 的（[`Failure::of_backend`]）。
 //! 报错文字会给用户看，也有代码按里面的词分类，不能随便改。

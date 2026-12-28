@@ -28,6 +28,9 @@ pub trait Engine {
         Object::new()
     }
 
+    /// 改掉这个引擎不认的参数，最先调。
+    fn adapt(&self, _request: &mut Request) {}
+
     /// 能边 OCR 边翻。不能的话 OCR 做完才叫它，[`Run::stream`] 是空的。
     fn follows_ocr(&self) -> bool {
         false

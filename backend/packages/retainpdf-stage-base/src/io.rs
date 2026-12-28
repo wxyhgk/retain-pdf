@@ -44,20 +44,33 @@ fn retry_replace(
     rename()
 }
 
-/// 换名之后同步目录，断电后新名字也在。目录打不开（Windows）就跳过。
+/// macOS 上标准库的同步是 `F_FULLFSYNC`，一次十几毫秒，几百页的断点光等它就要一分钟；
+/// 改成同步写（`O_SYNC`，和 Python 的 `os.fsync` 一样只推到硬盘），一次不到半毫秒。
+#[cfg(unix)]
+const DURABLE_FLAGS: i32 = if cfg!(target_os = "macos") { 0x80 } else { 0 };
+
+/// 换名之后同步目录，断电后新名字也在。目录打不开（Windows）就跳过；
+/// macOS 也跳过：APFS 的换名是一个事务，断电后不是旧文件就是新文件，不会坏。
 pub fn fsync_parent_dir(path: &Path) {
+    if cfg!(target_os = "macos") {
+        return;
+    }
     if let Ok(dir) = File::open(parent(path)) {
         _ = dir.sync_all();
     }
 }
 
-fn create_temporary(target: &Path) -> Result<(File, PathBuf)> {
+#[cfg_attr(not(unix), allow(unused_variables))]
+fn create_temporary(target: &Path, is_durable: bool) -> Result<(File, PathBuf)> {
     let dir = parent(target);
     std::fs::create_dir_all(dir).map_err(|error| Error::os(&error, dir))?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(if is_durable { DURABLE_FLAGS } else { 0 });
+    }
     let name = target.file_name().unwrap_or_default().to_string_lossy();
     loop {
         // 每个 RandomState 的种子都不一样。
@@ -74,12 +87,13 @@ fn create_temporary(target: &Path) -> Result<(File, PathBuf)> {
 /// `write` 往临时文件里写，写完再换上 `path`；失败时临时文件删掉，旧文件不动。
 /// `is_durable` 时换名前同步文件、换名后同步目录。换上去的文件权限是 0600，和 Python 的 `mkstemp` 一样。
 pub fn atomic_write(path: &Path, is_durable: bool, write: impl FnOnce(&mut dyn Write) -> Result<()>) -> Result<()> {
-    let (file, temporary) = create_temporary(path)?;
-    let mut out = BufWriter::new(&file);
+    let (file, temporary) = create_temporary(path, is_durable)?;
+    // 同步写的每一块都要等硬盘，缓冲大一点
+    let mut out = BufWriter::with_capacity(1 << 20, &file);
     let written = write(&mut out).and_then(|()| {
         out.flush()?;
         drop(out);
-        if is_durable {
+        if is_durable && cfg!(not(target_os = "macos")) {
             file.sync_all()?;
         }
         Ok(())
