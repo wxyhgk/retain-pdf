@@ -73,7 +73,7 @@ fn config(options: &Value, data: &Value, domain: &Value) -> Value {
     let config = policy::build_book_policy(config, data, true, infer).expect("只有读文档会出错");
     array![
         config.to_json(), result(config.domain_guidance()), config.rule_guidance(), result(config.document_domain_guidance()),
-        result(policy::ocr_preview_text(data))
+        result(policy::ocr_preview_text(data)), config.math_guidance()
     ]
 }
 

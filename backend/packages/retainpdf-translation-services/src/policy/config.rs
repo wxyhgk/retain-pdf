@@ -80,6 +80,19 @@ impl PolicyConfig {
         Ok(parts.iter().filter(|part| !part.is_empty()).map(String::as_str).collect::<Vec<_>>().join("\n\n"))
     }
 
+    /// 公式怎么写。用占位符时底座的提示词里已经说了，是空的。
+    pub fn math_guidance(&self) -> &'static str {
+        match self.math_mode.as_str() {
+            "direct_typst" => {
+                "Math output mode: direct_typst.\n\
+                 When the source contains formulas, output the final translated text directly with inline math preserved \
+                 using `$...$` spans when needed.\n\
+                 Do not emit placeholder tokens, JSON shells, labels, or explanations."
+            }
+            _ => "",
+        }
+    }
+
     /// 全部字段。断点的指纹按它算，所以早就不用的几项也得写上，一个都不能少。
     pub fn to_json(&self) -> Object {
         let mut out = Object::new();
@@ -113,7 +126,7 @@ pub fn build_book_policy(
     if config.infers_domain {
         let preview = ocr_preview_text(data)?;
         config.domain_context = infer_domain(&preview).unwrap_or_else(|error| {
-            println!("sci domain inference skipped: {}: {error}", error.kind);
+            retainpdf_stage_base::log!("sci domain inference skipped: {}: {error}", error.kind);
             let empty = ["domain", "summary", "translation_guidance"].map(|key| (key, ""));
             empty.into_iter().chain([("preview_text", preview.as_str())]).collect()
         });

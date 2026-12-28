@@ -23,8 +23,11 @@ from compare import EMPTY, mutate, run  # noqa: E402
 from retainpdf_translation.core.payload import load_translations, save_translations  # noqa: E402
 from retainpdf_translation.services.policy import build_translation_policy_config  # noqa: E402
 from retainpdf_translation.services.terms import normalize_glossary_entries  # noqa: E402
-from retainpdf_translation.workflow import revision  # noqa: E402
+from retainpdf_translation.workflow import fixed_translations, page_policies, pages as page_files, revision  # noqa: E402
 from retainpdf_translation.workflow.checkpoint import resume, session as session_module  # noqa: E402
+from retainpdf_translation.workflow.execution_plan import _with_book_terms  # noqa: E402
+from retainpdf_translation.workflow.page_range import resolve_page_range  # noqa: E402
+from retainpdf_translation.workflow.scheduling import allocation  # noqa: E402
 from retainpdf_translation.workflow.checkpoint.identity import build_translation_identity, legacy_translation_identities  # noqa: E402
 
 CHECKPOINT = "translation-checkpoint.v1.json"
@@ -188,8 +191,56 @@ def revise(folder, case):
     return {"revise": out}
 
 
+def allocate(folder, family, counts):
+    workers, batched, single, slow = counts
+    cap = allocation._slow_worker_cap(max(1, workers), slow)
+    queues = allocation._allocate_translation_queue_workers(workers, batched_fast_count=batched, single_fast_count=single, single_slow_count=slow, slow_worker_limit=cap)
+    limits = [allocation.adaptive_floor_limit(workers), allocation.provider_adaptive_initial_limit(workers=workers, provider_family=family), cap]
+    return [[*queues.values(), *limits], allocation.prefix_cache_warmup_enabled(family)]
+
+
+def begin(folder, case):
+    folder = folder / "begin/translated"
+    document, computed = case["document"], case["fixed"]
+    glossary, prepared = normalize_glossary_entries(case["glossary"]), normalize_glossary_entries(case["prepared"])
+
+    def compute(_document):
+        if computed is None:
+            raise RuntimeError("模型不在")
+        return computed
+
+    def terms():
+        found = normalize_glossary_entries(fixed_translations.book_terms(document, glossary))
+        return [[entry_json(entry) for entry in entries] for entries in (found, _with_book_terms(found, prepared) or [])]
+
+    fixed = fixed_translations.finish_fixed_translations(fixed_translations.start_fixed_translations(compute, document))
+    applied = run(fixed_translations.apply_fixed_translations, document, fixed)
+    found = run(terms)
+    write_files(folder, case["files"])
+    progress = []
+
+    def go():
+        start, stop = resolve_page_range(len(document["pages"] if isinstance(document["pages"], list) else []), case["start"], case["end"])
+        paths, book = page_files.load_page_payloads(data=document, output_dir=folder, page_indices=range(start, stop + 1), math_mode=case["math_mode"])
+        policy = build_translation_policy_config(mode="sci", math_mode="direct_typst", skip_title_translation=case["skip"])
+        page_policies.apply_page_policies(
+            page_payloads=book, mode="sci", classify_batch_size=1, workers=1, api_key="", model="", base_url="", skip_title_translation=case["skip"],
+            sci_cutoff_page_idx=None, sci_cutoff_block_idx=None, policy_config=policy, progress_callback=lambda at, total, page, _count: progress.append([at, total, page]))
+        page_policies.finalize_page_payloads(page_payloads=book, translation_paths=paths)
+        return [page_policies.build_page_summaries(translated_pages_map=book, translation_paths=paths), {str(page): items for page, items in book.items()}]
+
+    done = run(go)
+    files = listing(folder, True)
+    shutil.rmtree(folder, ignore_errors=True)
+    return [fixed, applied, document, found, done, progress, files]
+
+
+def entry_json(entry):
+    return {"source": entry.source, "target": entry.target, "level": entry.level, "match_mode": entry.match_mode, "context": entry.context or None, "note": entry.note}
+
+
 def expected(folder, name, *args):
-    return {"checkpoint": checkpoint, "identity": identity, "revise": revise}[name](folder, *args)
+    return {"allocate": allocate, "begin": begin, "checkpoint": checkpoint, "identity": identity, "revise": revise}[name](folder, *args)
 
 
 # ── 造输入 ──────────────────────────────────────────────────────────────────
@@ -343,7 +394,35 @@ def revision_case(rng, number, folder, scratch):
     return case
 
 
+def begin_case(rng, document):
+    document = copy.deepcopy(document)
+    at = rng.randrange(len(document["pages"]))
+    document["pages"] = document["pages"][at:at + rng.randint(1, 5)]
+    for index, page in enumerate(document["pages"]):
+        page["page_index"] = index
+    blocks = [block for page in document["pages"] for block in page["blocks"]]
+    fixed = {}
+    for block in rng.sample(blocks, min(len(blocks), rng.randint(0, 9))):
+        fixed[block["block_id"]] = rng.choice(["分析受众", " 受 众。", "audience", "", "  ", "速度.", "半径。。"])
+        term = rng.choice(["", "radius of the shell", "Radius of the  shell.", "ab", "电子 速度 v", "x " * 9, "ﬁeld Straße", block.get("text", "")[:40], None])
+        block["metadata"] = rng.choice([{"fixed_translation_term_source": term}, {**(block.get("metadata") or {}), "fixed_translation_term_source": term}, None])
+    text = " ".join(str(block.get("text", "")) for block in blocks[:5]) + " radius of the shell"
+    glossary, prepared = ([{"source": source, "target": "已有"} for source in rng.sample(["RADIUS of the shell", "ab", "ﬁeld STRASSE", "x"], rng.randint(0, 3))] for _ in range(2))
+    return {"document": mutate(rng, document, ["blocks", "metadata", "text", "bbox", "pages"]) if rng.random() < 0.3 else document, "fixed": rng.choice([fixed, fixed, fixed, None]),
+            "glossary": glossary + compare.glossary_entries(rng, text), "prepared": prepared, "start": rng.choice([0, 0, -1, 1]), "end": rng.choice([-1, -1, 0, 1, 9]),
+            "math_mode": rng.choice(["direct_typst", "direct_typst", "placeholder"]), "skip": rng.random() < 0.3, "files": rng.choice([{}, {}, {"page-001-deepseek.json": "[]"}, {"page-001.json": "[]"}, {"page-001.json": "{"}])}
+
+
 def build(root, rng, count):
+    requests = [["allocate", rng.choice(["", "deepseek_official", "other"]), [rng.choice([0, 1, 2, 3, 8, 9, 24, 25, 32, 33, 64, 200]), *(rng.choice([0, 0, 1, 2, 5, 40, 300]) for _ in range(3))]] for _ in range(count * 10)]
+    documents = sorted(root.glob("*/ocr/normalized/document.v1.json"))
+    documents = [json.loads(path.read_text(encoding="utf-8")) for path in rng.sample(documents, min(len(documents), 25))]
+    documents = [document for document in documents if document.get("pages")]
+    requests += [["begin", begin_case(rng, rng.choice(documents))] for _ in range(count)]
+    return requests + build_stored(root, rng, count)
+
+
+def build_stored(root, rng, count):
     folders = [path.parent for path in sorted(root.glob(f"*/translated/{CHECKPOINT}")) if len(list(path.parent.glob("page-*.json"))) <= 400]
     folders = [folder for folder in folders if json.loads((folder / CHECKPOINT).read_text(encoding="utf-8"))["pages"]]
     print(f"{len(folders)} 个有断点的任务")

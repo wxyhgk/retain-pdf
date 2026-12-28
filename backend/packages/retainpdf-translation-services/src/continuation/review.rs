@@ -62,7 +62,7 @@ pub fn review_continuations(
     let count = pairs.len();
     let pairs: Vec<_> = pairs.into_iter().filter(|pair| pair.is_at_boundary).collect();
     if pairs.len() != count {
-        println!("book: continuation review filtered {count} -> {} boundary pairs", pairs.len());
+        retainpdf_stage_base::log!("book: continuation review filtered {count} -> {} boundary pairs", pairs.len());
     }
     if pairs.is_empty() {
         finalize_orchestration_metadata(&mut flat(book))?;
@@ -87,10 +87,10 @@ pub fn review_continuations(
         None => true,
     });
     if remembered > 0 {
-        println!("book: continuation review reused={remembered} decided pairs");
+        retainpdf_stage_base::log!("book: continuation review reused={remembered} decided pairs");
     }
     if !approved.is_empty() || unsure.len() != count {
-        println!(
+        retainpdf_stage_base::log!(
             "book: continuation review short-circuit auto_join={} skip_review={} remaining_review={}",
             approved.len(), count - unsure.len() - approved.len(), unsure.len()
         );
@@ -107,7 +107,7 @@ pub fn review_continuations(
     if applied > 0 {
         save(book)?;
         let source = if is_reviewed { "pairs" } else { "auto-joined pairs" };
-        println!("book: continuation review approved={applied} items from {source}={}", approved.len());
+        retainpdf_stage_base::log!("book: continuation review approved={applied} items from {source}={}", approved.len());
     }
     Ok(applied)
 }

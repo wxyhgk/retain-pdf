@@ -206,7 +206,7 @@ impl Store {
             if entry.file_name() != OsStr::new(&keep) && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 if let Err(error) = fs::remove_dir_all(entry.path()) {
                     let shown = path_text(&entry.path());
-                    eprintln!("translation checkpoint: cannot prune old snapshot {shown}: {error}");
+                    retainpdf_stage_base::log_error!("translation checkpoint: cannot prune old snapshot {shown}: {error}");
                 }
             }
         }

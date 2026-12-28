@@ -24,6 +24,7 @@ from retainpdf_translation.core.orchestration.abstract_groups import annotate_ab
 from retainpdf_translation.services import continuation as continuations  # noqa: E402
 from retainpdf_translation.services.continuation import orchestrator  # noqa: E402
 from retainpdf_translation.services import finalization  # noqa: E402
+from retainpdf_translation.services.context.session_context import build_translation_context_from_policy  # noqa: E402
 from retainpdf_translation.services.context.windows import annotate_translation_context_windows  # noqa: E402
 from retainpdf_translation.services.results.applier import TranslationResultApplier, expand_duplicate_results  # noqa: E402
 from retainpdf_translation.services.agents.review_artifact import build_translation_review  # noqa: E402
@@ -75,7 +76,7 @@ def config(options, data, domain):
         made = build_book_translation_policy_config(
             data=data, mode=options["mode"], math_mode=options["math_mode"], skip_title_translation=False, source_pdf_path=Path("x"), api_key="", model="", base_url="",
             output_dir=Path("x"), rule_profile_name=options["rule"], custom_rules_text=options["custom"])
-    return [vars(made), run(lambda: made.domain_guidance), made.rule_guidance, run(lambda: made.document_domain_guidance), run(extract_ocr_preview_text, data)]
+    return [vars(made), run(lambda: made.domain_guidance), made.rule_guidance, run(lambda: made.document_domain_guidance), run(extract_ocr_preview_text, data), build_translation_context_from_policy(build_translation_policy_config(mode="fast", math_mode=options["math_mode"], skip_title_translation=False)).extra_guidance]
 
 
 def continuation(book, known, workers, fails):

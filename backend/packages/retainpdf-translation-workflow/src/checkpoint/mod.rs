@@ -108,7 +108,7 @@ impl<'a> Session<'a> {
                     let message = "Translation checkpoint fingerprint mismatch within the same attempt";
                     return Err(Error::runtime(format!("{message} ({reason})")));
                 }
-                println!("book: translation checkpoint fingerprint upgraded to the input-only identity");
+                retainpdf_stage_base::log!("book: translation checkpoint fingerprint upgraded to the input-only identity");
             }
             replay(previous, sink)?;
         }

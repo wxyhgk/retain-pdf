@@ -101,7 +101,7 @@ impl<'a> Flusher<'a> {
         self.stats.pages += pages;
         self.stats.save += elapsed;
         self.stats.max_pages = self.stats.max_pages.max(pages);
-        println!("book: {label} pages={pages} in {:.2}s", elapsed.as_secs_f64());
+        retainpdf_stage_base::log!("book: {label} pages={pages} in {:.2}s", elapsed.as_secs_f64());
         if let Some(on_flush) = &mut self.on_flush {
             let started = Instant::now();
             let result = on_flush(book, &self.dirty);

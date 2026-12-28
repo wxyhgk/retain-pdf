@@ -7,10 +7,12 @@ use retainpdf_translation_core::payload::{load_translations, save_translations};
 use retainpdf_translation_core::terms::glossary_from_values;
 use retainpdf_translation_core::{ItemsByPage, Pages};
 use retainpdf_translation_services::policy::PolicyConfig;
+use retainpdf_translation_workflow::checkpoint::{Changes, Inputs, Opened, Phase, Session, Store};
+use retainpdf_translation_workflow::concurrency::{allocate_workers, floor_limit, initial_limit, slow_worker_limit, warms_prefix_cache, Queues};
 use retainpdf_translation_workflow::revision::{
     preview_revision, revise_translation_item, split_unit_translation, Failure, Request,
 };
-use retainpdf_translation_workflow::checkpoint::{Changes, Inputs, Opened, Phase, Session, Store};
+use retainpdf_translation_workflow::{fixed_translations, page_policies, pages};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, BufRead, Write};
@@ -262,10 +264,57 @@ fn revise(dir: &Path, case: &Value) -> Value {
     object! { "revise" => out }
 }
 
+fn allocate(family: &str, counts: &[Value]) -> Value {
+    let [workers, batched_fast, single_fast, single_slow] = [0, 1, 2, 3].map(|at| counts[at].as_i64().unwrap_or_default().max(0) as usize);
+    let queues = allocate_workers(workers, Queues { batched_fast, single_fast, single_slow });
+    let limits = [floor_limit(workers), initial_limit(workers, family), slow_worker_limit(workers.max(1), single_slow)];
+    let queues = [queues.batched_fast, queues.single_fast, queues.single_slow];
+    let numbers: Value = queues.into_iter().chain(limits).map(|count| count as i64).collect();
+    array![numbers, warms_prefix_cache(family)]
+}
+
+/// 定译写进文档，术语，再把每页的译文文件摆好。
+fn begin(dir: &Path, case: &Value) -> Value {
+    let dir = dir.join("begin/translated");
+    let [mut document, computed, glossary, prepared] = ["document", "fixed", "glossary", "prepared"].map(|key| case[key].clone());
+    let [glossary, prepared] = [glossary, prepared].map(|entries| glossary_from_values(list(&entries)));
+    let fixed = fixed_translations::or_none(computed.as_object().cloned().ok_or_else(|| Error::runtime("模型不在")));
+    let applied = fixed_translations::apply(&mut document, &fixed).map(|count| count as i64);
+    let terms = fixed_translations::book_terms(&document, &glossary).map(|terms| {
+        let all = fixed_translations::with_book_terms(&terms, &prepared);
+        let [terms, all] = [terms, all].map(|terms| terms.iter().map(|term| Value::from(term.to_json())).collect::<Value>());
+        array![terms, all]
+    });
+    write_files(&dir, &case["files"]);
+    let mut progress = Vec::new();
+    let mut config = PolicyConfig::new("sci", "direct_typst", case["skip"] == true.into(), "", "");
+    config.domain_context = Object::new();
+    let done = (|| {
+        let range = pages::resolve_page_range(
+            document["pages"].as_array().unwrap_or_default().len(),
+            case["start"].as_i64().unwrap_or_default(),
+            case["end"].as_i64().unwrap_or_default(),
+        )?;
+        let (paths, mut book) = pages::load_pages(&document, &dir, range, text(&case["math_mode"]))?;
+        page_policies::apply_page_policies(&mut book, &config, &mut |at, total, page| {
+            progress.push(array![at as i64, total as i64, page]);
+        })?;
+        page_policies::join_continuations(&mut book, &paths)?;
+        let summaries = pages::page_summaries(&book, &paths)?;
+        let book: Object = book.into_iter().map(|(page, items)| (page.to_string(), Value::from(items))).collect();
+        Ok(array![summaries, book])
+    })();
+    let files = listing(&dir, true);
+    _ = fs::remove_dir_all(&dir);
+    array![fixed, result(applied), document, result(terms), result(done), progress, files]
+}
+
 fn call(dir: &Path, d: &Value) -> Value {
     match text(&d[0]) {
         "checkpoint" => checkpoint(dir, &d[1]),
         "revise" => revise(dir, &d[1]),
+        "allocate" => allocate(text(&d[1]), &list(&d[2]).to_vec()),
+        "begin" => begin(dir, &d[1]),
         "identity" => identity(dir, &d[1]),
         name => panic!("没有 {name}"),
     }

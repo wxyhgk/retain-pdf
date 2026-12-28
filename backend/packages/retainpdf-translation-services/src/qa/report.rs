@@ -267,7 +267,7 @@ pub fn refresh_after_render(job_root: &Path, translations_dir: Option<&Path>) ->
 
 fn write_report(on_error: &str, build: impl FnOnce() -> Result<(PathBuf, Value)>) -> Option<PathBuf> {
     if !is_enabled() {
-        println!("translation qa: disabled by {SWITCH}");
+        retainpdf_stage_base::log!("translation qa: disabled by {SWITCH}");
         return None;
     }
     let written = build().and_then(|(job_root, report)| {
@@ -275,7 +275,7 @@ fn write_report(on_error: &str, build: impl FnOnce() -> Result<(PathBuf, Value)>
         save_json_atomic(&path, &report, Layout::Indent(2), true)?;
         let summary = report.field("summary")?;
         let severities = summary.field("by_severity")?;
-        println!(
+        retainpdf_stage_base::log!(
             "translation qa: units={} violations={} critical={} major={} minor={} -> {}",
             retainpdf_py::str(summary.field("checked_unit_count")?),
             retainpdf_py::str(summary.field("violation_count")?),
@@ -286,7 +286,7 @@ fn write_report(on_error: &str, build: impl FnOnce() -> Result<(PathBuf, Value)>
         );
         Ok(path)
     });
-    written.map_err(|error| println!("translation qa: {on_error} {}: {}", error.kind, error.message)).ok()
+    written.map_err(|error| retainpdf_stage_base::log!("translation qa: {on_error} {}: {}", error.kind, error.message)).ok()
 }
 
 /// 用任务目录里的文件算，不存。`translations_dir` 不给是 `translated/`。

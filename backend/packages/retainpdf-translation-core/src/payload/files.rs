@@ -131,6 +131,6 @@ fn log_suspects(path: &Path, payload: &[Value]) -> Result<()> {
     let more = if found.len() > 8 { format!(" … (+{})", found.len() - 8) } else { String::new() };
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let shown = found[..found.len().min(8)].join(", ");
-    println!("translation load: {name} keeps {} suspect translations as is: {shown}{more}", found.len());
+    retainpdf_stage_base::log!("translation load: {name} keeps {} suspect translations as is: {shown}{more}", found.len());
     Ok(())
 }
