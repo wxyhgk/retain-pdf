@@ -328,6 +328,34 @@ fn a_template_keeps_translations_when_the_ocr_result_changes() {
 }
 
 #[test]
+fn a_manifest_only_points_inside_its_directory() {
+    let dir = std::env::temp_dir().join(format!("retainpdf-manifest-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("page-001.json"), "[]").unwrap();
+    let refused = |schema: &str, pages: &str| {
+        let manifest = format!(r#"{{"schema": "{schema}", "schema_version": 1, "pages": {pages}}}"#);
+        std::fs::write(translation_manifest_path(&dir), manifest).unwrap();
+        load_translation_manifest(&dir).map_or_else(|error| error.to_string(), |pages| format!("{} 页", pages.len()))
+    };
+    let first = r#"{"page_index": 0, "path": "page-001.json"}"#;
+    let v1 = "translation_manifest_v1";
+    assert_eq!(refused(v1, &format!("[{first}]")), "1 页");
+    for (schema, pages, reason) in [
+        ("other_v1", "[]".to_owned(), "Unsupported translation manifest schema: other_v1"),
+        (v1, "{}".into(), "Invalid translation manifest pages"),
+        (v1, "[1]".into(), "Invalid translation manifest page entry"),
+        (v1, r#"[{"page_index": 0}]"#.into(), "page 0 is missing path"),
+        (v1, r#"[{"page_index": 0, "path": "/etc/hosts"}]"#.into(), "uses absolute payload path"),
+        (v1, r#"[{"page_index": 0, "path": "../page-001.json"}]"#.into(), "escapes translations_dir"),
+        (v1, format!("[{first}, {first}]"), "uplicate"),
+    ] {
+        let error = refused(schema, &pages);
+        assert!(error.contains(reason), "{pages}: {error}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn revised_texts_are_joined_without_a_space_between_chinese() {
     assert_eq!(join_unit_text(&["前半句", "后半句", " and ", "more"]), "前半句后半句 and more");
 }

@@ -1,5 +1,5 @@
 //! 不发请求的部分：读回答、说明和术语、重来的队列。
-use retainpdf_json::{object, Value};
+use retainpdf_json::{object, parse, Value};
 use retainpdf_model_client::structured::*;
 use retainpdf_model_client::{payload, review_retry_delay, ControlContext, GlossaryMode, TailItem, TailQueue, Timeouts};
 use retainpdf_translation_core::terms::{GlossaryEntry, Level, MatchMode};
@@ -71,4 +71,16 @@ fn the_tail_queue_keeps_each_block_once() {
     queue.push(TailItem { priority: 1, ..TailItem::transport("b", 3) });
     assert_eq!(queue.drain().iter().map(|item| item.job).collect::<Vec<_>>(), [3, 1]);
     assert!(queue.is_empty());
+}
+
+/// `strict` 要求每一层写全 `required`、不许有别的字段（`agent_repair` 没开，写法也一样）；照规矩补过一遍还是原样，就是本来就合规矩。
+#[test]
+fn every_answer_schema_is_strict_already() {
+    let refine = include_str!("../../retainpdf-translation-refine/assets/schemas.json");
+    for schemas in [include_str!("../assets/schemas.json"), refine] {
+        for (name, format) in parse(schemas).unwrap().as_object().unwrap().iter() {
+            let schema = &format["json_schema"]["schema"];
+            assert_eq!(&retainpdf_model_wire::strict_json_schema(schema), schema, "{name}");
+        }
+    }
 }
