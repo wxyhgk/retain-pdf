@@ -195,3 +195,20 @@ fn reject(item: &Value, translated: &str, issues: Vec<Issue>) -> error::Result<(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stray_backticks_go_but_code_fences_stay() {
+        let item = retainpdf_json::object! { "item_id" => "a", "source_text" => "Run git status first." };
+        let text = |translated: &str| {
+            let payload = retainpdf_json::object! { "decision" => "translate", "translated_text" => translated };
+            canonicalize(&item, &payload).unwrap().text("translated_text").unwrap().to_string()
+        };
+        assert_eq!(text("先运行 `git status`。"), "先运行 git status。");
+        let fenced = "```json\n{\"answer\": \"先运行\"}\n```";
+        assert_eq!(text(fenced), fenced);
+    }
+}
