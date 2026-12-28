@@ -141,3 +141,25 @@ impl Connection {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_reviewer_uses_the_translators_settings_where_it_has_none() {
+        let read = |thinking: &str| {
+            let config = object! {
+                "model" => "m", "base_url" => "https://x.test/v1", "api_protocol" => "anthropic", "thinking" => "off",
+                "reviewer_thinking" => thinking,
+            };
+            Config::read(&config).connections().unwrap()
+        };
+        let shown = |to: &Connection| (to.to.model.clone(), to.is_inherited, to.protocol.clone(), to.thinking.clone());
+        let expected = |is_inherited, thinking: &str| ("m".to_owned(), is_inherited, "anthropic".to_owned(), thinking.to_owned());
+        let (reviewer, fixer) = read("");
+        assert_eq!((shown(&reviewer), shown(&fixer)), (expected(true, "off"), expected(false, "off")));
+        let (reviewer, fixer) = read("high");
+        assert_eq!((shown(&reviewer), shown(&fixer)), (expected(true, "high"), expected(false, "off")));
+    }
+}
