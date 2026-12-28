@@ -11,7 +11,7 @@ use crate::text::Rect;
 use crate::write::{flate_stream, number};
 use crate::{Error, Result};
 
-/// 一段连着画的黑字。
+/// 一段连着画的字。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Text {
     pub x: f64,
@@ -26,6 +26,8 @@ pub struct Sheet {
     /// 框和颜色（0–1）。
     pub fills: Vec<(Rect, [f64; 3])>,
     pub texts: Vec<Text>,
+    /// 字的颜色，默认黑。
+    pub ink: [f64; 3],
 }
 
 /// 嵌好的字体：字体对象，每个字在里面是几号。
@@ -53,7 +55,9 @@ impl Document {
             let mut resources = Dict::new();
             if let Some(Embedded(font, codes)) = embedded.as_ref().filter(|_| !sheet.texts.is_empty()) {
                 resources.set("Font", Object::Dict(Dict::new().with("F", Object::Ref(*font))));
-                content.push_str("BT 0 g\n");
+                // 黑字用灰度的黑，印刷时只用黑墨
+                let ink = if sheet.ink == [0.0; 3] { "0 g".to_owned() } else { sheet.ink.map(number).join(" ") + " rg" };
+                content.push_str(&format!("BT {ink}\n"));
                 for text in &sheet.texts {
                     let codes: String = text.text.chars().filter_map(|c| codes.get(&c)).map(|code| format!("{code:04X}")).collect();
                     content.push_str(&format!("/F {} Tf 1 0 0 1 {} {} Tm <{codes}> Tj\n", short(text.size), short(text.x), short(seen.height - text.baseline)));

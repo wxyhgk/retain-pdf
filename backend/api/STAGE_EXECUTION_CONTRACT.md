@@ -51,12 +51,11 @@
 脚本入口仅作为未安装包环境的兼容回退；`process_contract` 同时识别两种命令形态，
 因此成功产物校验不会因为启动方式变化而被绕过。
 
-翻译命令多带 `--python <程序>`：普通引擎（`params.engine` 不是 `agent`）还只有 Python 版，Rust 看 spec 就知道，整个进程换成
-`python -m retainpdf_pipeline.translate --spec …`，停止信号和退出码照旧是它的。
+2026-12-29 起都不带 `--python <程序>`：翻译原来有几样要转给 Python 版，最后一样（实验开关 `RETAINPDF_TOC_CONTEXT`）也由 Rust 做了。
 
-渲染只用一个引擎（`rpr_fit`），不带 `--python`；引擎用不了或没排成任务就失败，不退回别的引擎（2026-12-28 起）。
+渲染只用一个引擎（`rpr_fit`）；引擎用不了或没排成任务就失败，不退回别的引擎（2026-12-28 起）。
 学习版先从来源任务的译文生成换好英文词的译文目录（`retainpdf-study`），生成不了任务就失败。渲染成功后重算译文质检（学习版不算），
-算不出来只记一行日志。Python 进程和 worker 在同一个进程组，取消时一起停。
+算不出来只记一行日志。
 
 2026-12-28 以前翻译时还有一个辅助进程提前做渲染准备（`render_prepare.stage.v1`），渲染换成 Rust 后准备只要几秒，去掉了。
 旧任务的缓存 `artifacts/render_prepare/` 照旧按 `RUST_API_DERIVED_CACHE_RETENTION_DAYS` 回收。

@@ -95,7 +95,6 @@ pub struct AppConfig {
 
 #[derive(Clone, Copy, Debug)]
 pub struct WorkerCommandRuntimeConfig<'a> {
-    pub python_bin: &'a str,
     pub worker_command: &'a str,
 }
 
@@ -146,7 +145,6 @@ impl AppConfig {
 
     pub fn worker_command_runtime(&self) -> WorkerCommandRuntimeConfig<'_> {
         WorkerCommandRuntimeConfig {
-            python_bin: &self.python_bin,
             worker_command: &self.worker_command,
         }
     }

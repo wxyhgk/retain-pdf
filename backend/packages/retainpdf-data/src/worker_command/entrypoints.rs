@@ -10,15 +10,11 @@ pub(super) fn provider_ocr_command(
     worker_command(config, "provider-ocr", spec_path)
 }
 
-/// 翻译是 Rust 的：`<后端程序> translate-only --spec ... --python ...`（`retainpdf-worker`）。
-/// 只有打开了实验开关 `RETAINPDF_TOC_CONTEXT` 时才用后面那个 Python 起 `retainpdf_pipeline.translate`。
 pub(super) fn translate_only_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,
 ) -> Vec<String> {
-    let mut command = worker_command(config, "translate-only", spec_path);
-    command.extend(["--python".into(), config.python_bin.to_string()]);
-    command
+    worker_command(config, "translate-only", spec_path)
 }
 
 /// 渲染只有 Rust 版：`<后端程序> render-only --spec ...`（`retainpdf-worker`），学习版、手机版、精修也走它。

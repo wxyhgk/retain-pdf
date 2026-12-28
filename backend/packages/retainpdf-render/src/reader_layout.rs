@@ -445,7 +445,7 @@ mod tests {
         if heading {
             texts.push(text(120.0, "INTRODUCTION"));
         }
-        document.draw(&[(0, Sheet { fills: vec![([0.0, 100.0, 300.0, 140.0], stripe)], texts })], &font).unwrap();
+        document.draw(&[(0, Sheet { fills: vec![([0.0, 100.0, 300.0, 140.0], stripe)], texts, ..Sheet::default() })], &font).unwrap();
         document
     }
 

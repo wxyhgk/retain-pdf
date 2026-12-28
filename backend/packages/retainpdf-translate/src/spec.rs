@@ -126,13 +126,6 @@ impl Spec {
         })
     }
 
-    /// 这一版还做不了的，说明是什么。
-    pub fn unsupported(&self) -> Option<String> {
-        // 实验开关，默认关着；认上下文要在目录页截图上写行号，还没搬
-        let context = std::env::var("RETAINPDF_TOC_CONTEXT").unwrap_or_default().trim().to_lowercase();
-        (self.translates_toc && matches!(&*context, "rules" | "model")).then(|| "RETAINPDF_TOC_CONTEXT".into())
-    }
-
     /// 翻译、审校的连接，登记以后各处按「地址 + 模型」查协议。
     pub(crate) fn connections(&self) -> [Connection<'_>; 2] {
         fn connect<'a>(endpoint: &'a Endpoint, [protocol, thinking]: &'a [String; 2]) -> Connection<'a> {
