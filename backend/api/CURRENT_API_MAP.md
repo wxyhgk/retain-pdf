@@ -56,7 +56,6 @@
 
 代码主入口（`retainpdf-pipeline` console-mode 为主）：
 
-- `retainpdf-pipeline provider-case --spec <job_root>/specs/provider.spec.json`
 - `<后端程序> provider-ocr --spec <job_root>/specs/provider.spec.json`（Rust，`retainpdf-ocr`）
 - `<后端程序> normalize-ocr --spec <job_root>/specs/normalize.spec.json`（Rust，`retainpdf-normalize`）
 - `retainpdf-pipeline translate-only --spec <job_root>/specs/translate.spec.json`
@@ -107,10 +106,10 @@
 
 - Rust 写 spec：
   - [`../packages/retainpdf-data/src/worker_command.rs`](../packages/retainpdf-data/src/worker_command.rs)
-- Python 按 provider 分发：
-  - [`backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py`](../pipeline/retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py)
+- `provider-ocr` 按 provider 分发（Rust）：
+  - [`backend/packages/retainpdf-ocr`](../packages/retainpdf-ocr/README.md)
 
-注意：生产主链的 `book` job 不再以 `retainpdf-pipeline provider-case` 作为初始命令。`book` job 创建时只保存
+注意：`book` job 创建时只保存
 `book-workflow-rust-orchestrated` 占位命令，真正执行由 Rust `job_runner` 串联 OCR child、normalize、
 translate、render stage。
 
@@ -200,7 +199,7 @@ Rust 根据 workflow 选择运行计划：
 - `DATA_ROOT/jobs/<job_id>/specs/translate.spec.json`
 - `DATA_ROOT/jobs/<job_id>/specs/render.spec.json`
 
-`provider.spec.json` / `provider.stage.v1` 用于 OCR-only provider worker 和 legacy provider-case/local helper。
+`provider.spec.json` / `provider.stage.v1` 只给 `provider-ocr` 用。
 当前 `book` orchestrator 仍然走 Rust 内部 OCR child transport，再进入 normalize/translate/render stage。
 
 渲染策略也在 `render` 中集中配置。当前默认：
@@ -245,9 +244,6 @@ Rust 根据 workflow 选择运行计划：
 
 Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；
 `retainpdf-pipeline` 命令和 `python -m` 消费同一份 stage spec，产物校验不依赖物理脚本路径。
-
-`retainpdf-pipeline provider-case` 仍保留 legacy/local wrapper 用于本地一次性验证 provider-backed 全流程；不要把它当成
-Rust API 生产主链入口。
 
 ## 6. 当前最重要的产物目录
 
@@ -306,15 +302,11 @@ Rust API 生产主链入口。
 - Rust job_runner 按 workflow 编排
 - Python stage worker 只执行单 stage
 
-保留的 local / legacy wrapper：
-
-- `retainpdf-pipeline provider-case`（只在本地用）
-
 当前原则：
 
 - 主入口认 Rust `job_runner`
 - 主协议认 `normalize.stage.v1`、`translate.stage.v1`、`render.stage.v1`
-- `provider.stage.v1` 仅作为 legacy provider-case/local helper 契约
+- `provider.stage.v1` 只有 `provider-ocr` 读
 - 主 summary 文件认 `pipeline_summary.json`
 
 ## 9. 当前事件与失败收口
@@ -393,9 +385,9 @@ Rust API 生产主链入口。
 
 - [`../packages/retainpdf-data/src/worker_command.rs`](../packages/retainpdf-data/src/worker_command.rs)
 
-### 看 Python provider 总入口怎么分发
+### 看 `provider-ocr` 怎么按 provider 分发
 
-- [`backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py`](../pipeline/retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py)
+- [`backend/packages/retainpdf-ocr`](../packages/retainpdf-ocr/README.md)
 
 ### 看 stage spec 长什么样
 

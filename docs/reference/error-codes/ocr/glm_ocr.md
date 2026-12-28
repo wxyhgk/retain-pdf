@@ -19,7 +19,7 @@ OCR 服务商。接口主机：`open.bigmodel.cn`、`api.z.ai`。数据：[`back
 
 ## RetainPDF 怎么处理
 
-Python：glm_ocr_api.py 的 parse_pdf 经 retry.py 的 request_with_retry 发请求：408/429/5xx 和网络错误重试 5 次，退避起步 15 秒，认 Retry-After，429 累计等待有上限；429 先看业务码，FAIL_FAST_CODES（1113、1308–1321 等）第一次就停（#164，2026-11-23 已修）；其余 4xx 抛 GlmOcrRequestRejected 不重试；5xx 用完重试后驱动把这一片拆成逐页再发。
+retainpdf-ocr 的 glm/api.rs 发请求：408/429/5xx 和网络错误重试 5 次，退避起步 15 秒，认 Retry-After，429 累计等待有上限；429 先看业务码，1113、1308–1321 等第一次就停（#164，2026-11-23 已修）；其余 4xx 不重试；5xx 用完重试后把这一片拆成逐页再发，一页都没认出来时任务失败。
 
 共 32 条：有缺口 0 条（高 0、中 0、低 0），碰不到 0 条。缺口按用户影响排的总表见[索引](../README.md#缺口汇总)。
 
@@ -64,23 +64,23 @@ Python：glm_ocr_api.py 的 parse_pdf 经 retry.py 的 request_with_retry 发请
 
 ## 相关代码
 
-- [`backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py`](../../../../backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py)
-- [`backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/glm_ocr_api.py`](../../../../backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/glm_ocr_api.py)
-- [`backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/glm_ocr_driver.py`](../../../../backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/glm_ocr_driver.py)
-- [`backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py`](../../../../backend/pipeline/retainpdf_pipeline/ocr/provider_failures.py)
-- [`backend/pipeline/retainpdf_pipeline/ocr/retry.py`](../../../../backend/pipeline/retainpdf_pipeline/ocr/retry.py)
+- [`backend/packages/retainpdf-ocr/src/failures.rs`](../../../../backend/packages/retainpdf-ocr/src/failures.rs)
+- [`backend/packages/retainpdf-ocr/src/glm/api.rs`](../../../../backend/packages/retainpdf-ocr/src/glm/api.rs)
+- [`backend/packages/retainpdf-ocr/src/glm/chunks.rs`](../../../../backend/packages/retainpdf-ocr/src/glm/chunks.rs)
+- [`backend/packages/retainpdf-ocr/src/retry.rs`](../../../../backend/packages/retainpdf-ocr/src/retry.rs)
+- [`backend/packages/retainpdf-stage-base/src/failure/mod.rs`](../../../../backend/packages/retainpdf-stage-base/src/failure/mod.rs)
 
 ## 备注
 
 - GLM-OCR 共用智谱通用码表（见 llm/zhipu）；这里收了 GLM-OCR 碰得到的码，含义同智谱表，处理方式按 GLM-OCR 这条代码路径写。
-- 1214 与 data URI 前缀的关系官方没写：官方只说 file 支持 URL 或 base64；'裸 base64 会 400/1214、必须带 data:application/pdf;base64, 前缀' 是仓库 glm_ocr_api.py 文档串里记的实测经验（外部 CLI，2026-10-16），code 1214 本身含义（参数值不合法）来自官方码表
+- 1214 与 data URI 前缀的关系官方没写：官方只说 file 支持 URL 或 base64；'裸 base64 会 400/1214、必须带 data:application/pdf;base64, 前缀' 是实测经验（外部 CLI，2026-10-16），code 1214 本身含义（参数值不合法）来自官方码表
 - 1210/1211/1213/1220 在 GLM-OCR 下的具体触发场景（页码参数、模型名、缺 file、Key 无权限）是按通用含义和 layout_parsing 参数推断，官方没有 OCR 专门说明；仓库对 429 以外的 4xx 一律不重试（GlmOcrRequestRejected），没有逐码区分
 - 限制：单图 ≤10MB、PDF ≤50MB、支持 PDF/JPG/PNG；页数上限中文 API 参考和中英文指南都写 100 页，但 Z.ai 英文 API 参考写的是 30 页，二者不一致；仓库按 100 页封顶（GLM_OCR_MAX_PAGES_PER_REQUEST=100），默认每片 10 页（RETAIN_GLM_OCR_CHUNK_PAGES），所以实际不受这个分歧影响
 - 超出大小或页数时会返回哪个业务码，官方没写（推测为 12xx 参数类，未证实，未收录）
 - 可选参数 start_page_id/end_page_id（最小 1）可指定解析页段；request_id 6-64 字符，user_id 6-128 字符
 - 错误体结构不一致：Z.ai layout-parsing 的 OpenAPI 写的是顶层 {code: int, message}，而 Z.ai/智谱错误码页写的是 {error: {code: string, message}}；仓库 _error_code 只读 error.code，若真返回顶层 code 会读不到业务码（会退回按 HTTP 状态处理）
 - 官方只有同步接口，没有 GLM-OCR 的异步/轮询版本；也没写并发和限速，仓库经验是 3 路并发 × 100 页必遇 429，串行 + 退避可过
-- 仓库还记了一条官方未写的经验：某些超大图纸页会稳定 HTTP 500，拆成单页再发可能通过（GlmOcrServerError，glm_ocr_driver._page_by_page_chunk）
+- 仓库还记了一条官方未写的经验：某些超大图纸页会稳定 HTTP 500，拆成单页再发可能通过（retainpdf-ocr 的 glm/chunks.rs）
 - 价格：智谱 0.2 元/百万 tokens（输入输出同价）；Z.ai $0.03/百万 tokens
 
 ## 出处

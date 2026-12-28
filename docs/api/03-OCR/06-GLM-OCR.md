@@ -124,4 +124,4 @@ token 是智谱返回的 `usage`（逐页重试的片是各页加起来）。命
 书和全部的用量汇总里显示成「OCR 识别」（译前准备一组），花费按上面的价换成美元估算，见
 [模型用量](../11-用量/01-模型用量.md#估算花费)。这之前的任务没记，OCR 那部分不在汇总里。
 
-实现见 `backend/pipeline/retainpdf_pipeline/ocr/ocr_provider/README.md` 的「智谱 GLM-OCR」一节。
+实现见 `backend/packages/retainpdf-ocr/README.md` 的「GLM-OCR」一节。

@@ -181,7 +181,6 @@ production 代码在 translation 外部引用本模块时，默认只允许：
 
 - `runtime/pipeline/**`
 - `render/**`
-- `ocr/ocr_provider/**`
 - `ocr/mineru_provider/**`
 - `ocr/document_schema/**`
 

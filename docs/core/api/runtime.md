@@ -18,7 +18,7 @@
 - Python worker：翻译、渲染，由阶段 spec 文件驱动；正在一个个换成 Rust。
 - Python 的阶段用 `python -m retainpdf_pipeline.<stage>` 启动（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已废弃、忽略），参数一律是
   `--spec <job_root>/specs/*.spec.json`，不再拼长命令行。手工跑用 `rust_api provider-ocr|normalize-ocr`、`retainpdf-pipeline translate-only` / `render-only`，
-  spec 和 stdout 契约完全一样；`retainpdf-pipeline provider-case` 只给本地手工跑，不是生产编排路径。
+  spec 和 stdout 契约完全一样。
   `backend/pipeline/devtools/` 下的回归脚本不属于运行时契约。
 - 以后要把 Python worker 拆成独立服务也直接：对外 API 已经稳定，换的只是 Rust 怎么调 worker。
 

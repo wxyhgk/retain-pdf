@@ -35,7 +35,6 @@
 当前 fixture：
 
 - `generic_flat_ocr.minimal.json`
-- `paddle_complex_ocr.golden.json`
 - `mineru_middle_v3.golden.json`
 - `mineru_content_list_v2.golden.json`
 
@@ -43,33 +42,8 @@
 层级，同时覆盖 abstract 正文语义、行内/行间公式、list 聚合、discarded block、
 image/table asset path。它不包含真实论文内容或远程 API 响应，可以离线长期回归。
 
-## Paddle Complex Offline Golden
-
-`paddle_complex_ocr.golden.json` 是不联网、不调用 Paddle/LLM 的端到端回归样本。
-它由 `generate_paddle_complex_ocr_golden.py` 生成，覆盖：
-
-- 标题、章节标题与长正文
-- 双栏布局和 provider reading order
-- 行内公式及 provider layout bbox
-- 块级公式
-- 表格、表题与双向 caption relation
-- 两张图片、两个图注，其中一张使用 HTML `<img>`，另一张使用标准 Markdown 图片语法
-- `document.v1` 的 block id、page index、bbox、asset id，以及 Reader region / AI citation 所需的源侧定位字段
-
-重新生成和验收：
-
-```bash
-cd backend/pipeline
-python devtools/tests/document_schema/fixtures/generate_paddle_complex_ocr_golden.py
-python -m pytest -q devtools/tests/document_schema/test_paddle_ocr_only_golden.py
-```
-
-测试会从 synthetic Paddle raw 走真实 OCR runner，生成并验证 raw JSON、
-`document.v1.json`、normalization report、`md/full.md` 和图片资产。测试中的
-provider submit/poll/download 均为内存 stub，不需要 token，也不会消耗额度。
-
-这个离线用例有意不覆盖 Rust API 的 `/reader/regions` 响应组装、浏览器中的
-PDF overlay、citation 点击滚动、高亮绘制和鉴权图片请求；这些需要独立的 API / 浏览器 E2E。
+Paddle 的整页样本（双栏、公式、表、图注）在 Rust 那边：`backend/packages/retainpdf-ocr/tests/fixtures/paddle_complex_ocr.golden.json`，
+由 `tests/paddle_golden.rs` 从头跑到尾。
 
 ## Fixture 侧 Checklist
 

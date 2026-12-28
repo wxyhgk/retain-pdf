@@ -249,7 +249,7 @@ const CATALOGUE: &[(&str, FailureRecovery)] = &[
     }),
 
     // —— OCR 服务商有明确说法的失败（2026-11-23，fix/ocr-provider-codes）：OCR 阶段，没有产物可复用 ——
-    // 两边都会产生：Rust 按 OCR 诊断的分类（job_failure_ocr_provider.rs），Python 按业务码（ocr/provider_failures.py）。
+    // 两处产生：整份提交按 OCR 诊断的分类（job_failure_ocr_provider.rs），按片识别按业务码（retainpdf-ocr 的 failures.rs）。
     ("ocr_file_rejected", FailureRecovery {
         resume_from: None,
         hint: "OCR 服务商拒收了这份文件（空文件、损坏、太大、页数太多或格式不支持），原样重试没用。\

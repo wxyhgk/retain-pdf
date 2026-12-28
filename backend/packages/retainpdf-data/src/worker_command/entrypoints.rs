@@ -5,20 +5,6 @@ use std::path::Path;
 
 use super::command_builder::CommandBuilder;
 
-#[cfg(test)]
-pub(super) fn provider_case_command(
-    config: &WorkerCommandRuntimeConfig<'_>,
-    spec_path: &Path,
-) -> Vec<String> {
-    let mut cmd = CommandBuilder::new(
-        config.python_bin,
-        "retainpdf_pipeline.ocr",
-        Some("provider-case"),
-    );
-    cmd.path_arg("--spec", spec_path);
-    cmd.finish()
-}
-
 pub(super) fn provider_ocr_command(
     config: &WorkerCommandRuntimeConfig<'_>,
     spec_path: &Path,

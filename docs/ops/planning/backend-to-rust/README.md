@@ -10,10 +10,10 @@
 | `side-by-side-pdf`、`watermark-pdf`、`merge-translated-pdf` | 已换（2026-12-28，`retainpdf-pdf`） |
 | `merge-translated-artifacts` | 已换（2026-12-28，`retainpdf-library` 的 `merge/artifacts.rs`，用 `retainpdf-json`） |
 | `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`） |
-| `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份只剩 `provider-case` 在用：手动触发的 `.github/workflows/translate-sample-pdf.yml` 选 `mineru` 时跑它，删 Python 前先把这一步改掉 |
+| `provider-ocr` | 已换（2026-12-28，`retainpdf-ocr`，发请求在 `retainpdf-http`；`retainpdf-worker` 起）。Python 那份和 `provider-case` 已删；`normalize-ocr` 的 Python 版还给回填脚本、测试用 |
 | `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份等重排 agent、pi 不再用它的模型请求层和提示词再删 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
-| `render-only`、`layout-docx`、`book`、`provider-case` | 未开始 |
+| `render-only`、`layout-docx`、`book` | 未开始 |
 
 和 Python 版对照的结果（本机真实文件）：
 

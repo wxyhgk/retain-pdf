@@ -23,7 +23,6 @@ def _run_stage(*args: str) -> subprocess.CompletedProcess[str]:
 def test_ocr_help_lists_workers() -> None:
     proc = _run_stage("retainpdf_pipeline.ocr", "--help")
     assert proc.returncode == 0
-    assert "provider-ocr" in proc.stdout
     assert "normalize-ocr" in proc.stdout
 
 
@@ -139,8 +138,8 @@ def test_render_and_translate_import_crash_emit_structured_failure(tmp_path: Pat
 def test_console_import_crash_emits_structured_failure(tmp_path: Path) -> None:
     proc = _run_with_broken_module(
         tmp_path,
-        "retainpdf_pipeline.ocr.ocr_provider.provider_pipeline",
+        "retainpdf_pipeline.ocr.document_schema.normalize_pipeline",
         "retainpdf_pipeline.entrypoints.console",
-        "provider-ocr",
+        "normalize-ocr",
     )
-    _assert_import_crash_is_structured(proc, "provider")
+    _assert_import_crash_is_structured(proc, "normalization")
