@@ -17,6 +17,7 @@ import re
 import sqlite3
 import sys
 import time
+from copy import deepcopy
 from typing import Any, Iterable
 
 
@@ -33,7 +34,6 @@ from retainpdf_pipeline.ocr.document_schema.normalize_pipeline import write_norm
 from retainpdf_pipeline.ocr.document_schema.reporting import build_normalization_summary
 from retainpdf_base.io import atomic_write_bytes
 from retainpdf_base.io import save_json_atomic
-from retainpdf_pipeline.ocr.ocr_provider.paddle_runner import apply_cli_normalization_report_semantics
 from retainpdf_translation.public import load_translation_manifest
 
 
@@ -473,7 +473,26 @@ def _preserve_official_cli_report_semantics(spec: NormalizeStageSpec, report: di
     if not model_type:
         precision = str(meta.get("cliGeometryPrecision", "") or "").strip().lower()
         model_type = "ocr" if precision == "block_bbox" else "doc_parsing"
-    return apply_cli_normalization_report_semantics(report, model_type=model_type)
+    return _apply_cli_report_semantics(report, model_type=model_type)
+
+
+def _apply_cli_report_semantics(report: dict, *, model_type: str) -> dict:
+    """官方 CLI 的 doc_parsing 只有整页的框：重建的报告照旧标成不完整（和 Rust 的 paddle/cli.rs 一样）。"""
+    annotated = deepcopy(report)
+    precision = "block_bbox" if model_type == "ocr" else "page_bbox"
+    annotated.update(transport="official_cli", cli_model_type=model_type, geometry_precision=precision)
+    if precision == "block_bbox":
+        return annotated
+    warning = (
+        "PaddleOCR CLI doc_parsing output omits prunedResult/bbox; "
+        "text geometry is represented only by its containing page"
+    )
+    validation = annotated.get("validation")
+    for target in (annotated, validation) if isinstance(validation, dict) else (annotated,):
+        warnings = list(target.get("warnings") or [])
+        target["complete"] = False
+        target["warnings"] = warnings if warning in warnings else [*warnings, warning]
+    return annotated
 
 
 def _write_normalized_artifacts_with_rollback(

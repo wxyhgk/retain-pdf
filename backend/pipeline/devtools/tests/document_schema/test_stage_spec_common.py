@@ -9,8 +9,6 @@ from retainpdf_pipeline.foundation.shared.job_dirs import resolve_job_dirs
 from retainpdf_pipeline.foundation.shared.stage_specs import build_stage_invocation_metadata
 from retainpdf_pipeline.foundation.shared.stage_specs import BookStageSpec
 from retainpdf_pipeline.foundation.shared.stage_specs import BOOK_STAGE_SCHEMA_VERSION
-from retainpdf_pipeline.foundation.shared.stage_specs import ProviderStageSpec
-from retainpdf_pipeline.foundation.shared.stage_specs import PROVIDER_STAGE_SCHEMA_VERSION
 from retainpdf_pipeline.foundation.shared.stage_specs import TranslateStageSpec
 from retainpdf_pipeline.foundation.shared.stage_specs import TRANSLATE_STAGE_SCHEMA_VERSION
 from retainpdf_pipeline.foundation.shared.stage_specs import RenderStageSpec
@@ -109,22 +107,6 @@ def test_stage_spec_loaders_preserve_zero_end_page(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    provider_path = specs_dir / "provider.spec.json"
-    provider_path.write_text(
-        json.dumps(
-            {
-                "schema_version": PROVIDER_STAGE_SCHEMA_VERSION,
-                "stage": "provider",
-                "job": job,
-                "source": {"file_url": "", "file_path": str(source_pdf)},
-                "ocr": {"provider": "paddle", "credential_ref": "", "page_ranges": "1"},
-                "translation": translation,
-                "render": {key: value for key, value in render.items() if key not in {"start_page", "end_page", "model", "base_url", "credential_ref"}},
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
     book_path = specs_dir / "book.spec.json"
     book_path.write_text(
         json.dumps(
@@ -144,13 +126,10 @@ def test_stage_spec_loaders_preserve_zero_end_page(tmp_path: Path) -> None:
     assert TranslateStageSpec.load(translate_path).params.end_page == 0
     assert RenderStageSpec.load(render_path).params.end_page == 0
     assert RenderStageSpec.load(render_path).params.font_unify_mode == "off"
-    assert ProviderStageSpec.load(provider_path).translation.end_page == 0
-    assert ProviderStageSpec.load(provider_path).render.font_unify_mode == "off"
     assert BookStageSpec.load(book_path).translation.end_page == 0
     assert BookStageSpec.load(book_path).render.font_unify_mode == "off"
     # render.engine 缺省 = 默认路线 rpr_fit（旧 spec 没有这个 key）
     assert RenderStageSpec.load(render_path).params.engine == "rpr_fit"
-    assert ProviderStageSpec.load(provider_path).render.engine == "rpr_fit"
     assert BookStageSpec.load(book_path).render.engine == "rpr_fit"
 
 

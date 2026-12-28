@@ -6,6 +6,9 @@ mod mineru;
 mod mineru_content_list_v2;
 mod paddle;
 
+/// 图片块的标签、图片的引用路径，裁图的一方照着放。
+pub use glm_ocr::{image_key as glm_ocr_image_key, is_image as is_glm_ocr_image};
+
 use crate::py::Result;
 use retainpdf_json::Value;
 

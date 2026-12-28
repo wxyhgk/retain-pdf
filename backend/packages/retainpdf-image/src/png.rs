@@ -268,13 +268,9 @@ fn filter(data: &[u8], stride: usize, bpp: usize) -> Vec<u8> {
 
 fn chunk(out: &mut Vec<u8>, name: &[u8; 4], body: &[u8]) {
     out.extend((body.len() as u32).to_be_bytes());
-    let start = out.len();
     out.extend_from_slice(name);
     out.extend_from_slice(body);
-    let table: [u32; 256] =
-        std::array::from_fn(|i| (0..8).fold(i as u32, |c, _| if c & 1 == 1 { 0xEDB8_8320 ^ c >> 1 } else { c >> 1 }));
-    let crc = out[start..].iter().fold(!0u32, |c, b| table[(c as u8 ^ b) as usize] ^ c >> 8);
-    out.extend((!crc).to_be_bytes());
+    out.extend(retainpdf_flate::crc32(&[name, body]).to_be_bytes());
 }
 
 #[cfg(test)]

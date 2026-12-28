@@ -41,8 +41,7 @@ impl<'a> JobDownloads<'a> {
         data_root: &'a Path,
         downloads_dir: &'a Path,
         download_generation: &'a Arc<DownloadGeneration>,
-        python_bin: &'a str,
-        pipeline_command: &'a str,
+        worker_command: &'a str,
     ) -> Self {
         Self {
             deps: DownloadJobsDeps {
@@ -50,8 +49,7 @@ impl<'a> JobDownloads<'a> {
                 data_root,
                 downloads_dir,
                 download_generation,
-                python_bin,
-                pipeline_command,
+                worker_command,
             },
         }
     }

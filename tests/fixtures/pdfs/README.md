@@ -64,13 +64,13 @@ CI 不读取这里的任何 PDF，它们只服务下面的手动脚本。
 
 ## 本地回归脚本
 
-完整跑 OCR、翻译、渲染：
+完整跑 OCR、翻译、渲染走后端：先有一个开着的后端（或 `retainpdf serve --detach`），再
 
 ```bash
-RETAIN_TRANSLATION_API_KEY=... uv run --project backend \
-  python backend/pipeline/devtools/run_golden_flow.py \
-  --sample-id editable-paper-formula
+retainpdf translate tests/fixtures/pdfs/1.pdf
 ```
+
+然后用下面的脚本检查那个任务。
 
 查看当前可用样本：
 
@@ -90,8 +90,7 @@ uv run --project backend \
 
 ```bash
 uv run --project backend python backend/pipeline/devtools/run_golden_flow.py \
-  --job-root data/jobs/<job-id> \
-  --skip-run
+  --job-root data/jobs/<job-id>
 ```
 
 脚本会检查：

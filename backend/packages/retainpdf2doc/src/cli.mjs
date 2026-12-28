@@ -2,7 +2,7 @@
 /**
  * `retainpdf2doc <spec.json> <out.docx>`
  *
- * Python 侧的 `retainpdf-pipeline layout-docx` 起的就是这个。参数刻意只有两个位置参数
+ * 后端程序的 `layout-docx` 子命令（`retainpdf-render` 的 `word.rs`）起的就是这个。参数刻意只有两个位置参数
  * ——所有排版决策都在规格 JSON 里，命令行不该再有第二处可以配的地方。
  *
  * 失败时往 stderr 打一行人话 + 一行 JSON。上游（Rust 的 `build_with_command`）会把

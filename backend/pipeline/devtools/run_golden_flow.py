@@ -7,7 +7,6 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,40 +18,30 @@ PIPELINE_ROOT = Path(__file__).resolve().parents[1]
 if str(PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINE_ROOT))
 
-from retainpdf_pipeline.foundation.shared.job_dirs import create_job_dirs
 from retainpdf_translation.artifacts.io import aggregate_payload_diagnostics
 
 
 DEFAULT_SAMPLE = REPO_ROOT / "tests" / "fixtures" / "pdfs" / "1.pdf"
 GOLDEN_SAMPLE_ROOT = REPO_ROOT / "tests" / "fixtures" / "pdfs"
 GOLDEN_MANIFEST = GOLDEN_SAMPLE_ROOT / "manifest.csv"
-PROVIDER_ENTRYPOINT = ("retainpdf_pipeline.ocr", "provider-case")
 RENDER_ENTRYPOINT_MODULE = "retainpdf_pipeline.render"
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run and verify a RetainPDF golden OCR->translation->render flow.",
+        description="Verify a finished golden job, optionally rendering it again. Run the job itself with `retainpdf translate`.",
     )
     parser.add_argument("--pdf", type=str, default=str(DEFAULT_SAMPLE), help="Source PDF path.")
     parser.add_argument("--sample-id", type=str, default="", help="Golden sample id from tests/fixtures/pdfs/manifest.csv.")
     parser.add_argument("--list-samples", action="store_true", help="List configured golden PDF samples and exit.")
     parser.add_argument("--check-manifest", action="store_true", help="Validate the golden PDF manifest and exit.")
-    parser.add_argument("--job-id", type=str, default="", help="Optional job id. Default uses golden-fullflow timestamp.")
-    parser.add_argument("--job-root", type=str, default="", help="Verify or render an existing job root.")
-    parser.add_argument("--output-root", type=str, default=str(REPO_ROOT / "data" / "jobs"))
-    parser.add_argument("--provider", type=str, default="paddle", choices=["paddle", "mineru"])
-    parser.add_argument("--provider-credential-ref", type=str, default="env:RETAIN_PADDLE_API_TOKEN")
-    parser.add_argument("--translation-credential-ref", type=str, default="env:RETAIN_TRANSLATION_API_KEY")
+    parser.add_argument("--job-root", type=str, default="", help="Job root to verify or render.")
     parser.add_argument("--model", type=str, default="deepseek-flash")
     parser.add_argument("--base-url", type=str, default="https://api.deepseek.com/v1")
-    parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--compile-workers", type=int, default=4)
     parser.add_argument("--render-mode", type=str, default="auto")
     parser.add_argument("--pdf-compress-dpi", type=int, default=0)
-    parser.add_argument("--skip-run", action="store_true", help="Only verify an existing job.")
     parser.add_argument("--render-only", action="store_true", help="Render an existing translated job, then verify.")
-    parser.add_argument("--no-render", action="store_true", help="Run provider flow but do not run extra render-only fallback.")
     parser.add_argument("--bbox-item", type=str, default="p001-b013", help="Item id to check Typst placement against OCR bbox.")
     return parser.parse_args()
 
@@ -130,10 +119,6 @@ def _print_samples() -> None:
     print(json.dumps(available, ensure_ascii=False, indent=2))
 
 
-def _job_id() -> str:
-    return f"golden-fullflow-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-
-
 def _load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -141,62 +126,6 @@ def _load_json(path: Path) -> Any:
 def _save_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-
-def _provider_spec(args: argparse.Namespace, job_root: Path, source_pdf: Path) -> dict:
-    return {
-        "schema_version": "provider.stage.v1",
-        "stage": "provider",
-        "job": {
-            "job_id": job_root.name,
-            "job_root": str(job_root),
-            "workflow": "book",
-        },
-        "source": {
-            "file_path": str(source_pdf),
-            "file_url": "",
-        },
-        "ocr": {
-            "provider": args.provider,
-            "credential_ref": args.provider_credential_ref,
-            "model_version": "vlm",
-            "paddle_api_url": "",
-            "paddle_model": "PaddleOCR-VL-1.6",
-            "is_ocr": False,
-            "disable_formula": False,
-            "disable_table": False,
-            "language": "ch",
-            "page_ranges": "",
-            "data_id": "",
-            "no_cache": False,
-            "cache_tolerance": 900,
-            "extra_formats": "",
-            "poll_interval": 5,
-            "poll_timeout": 1800,
-        },
-        "translation": {
-            "start_page": 0,
-            "end_page": -1,
-            "batch_size": 1,
-            "workers": args.workers,
-            "mode": "sci",
-            "math_mode": "direct_typst",
-            "skip_title_translation": False,
-            "classify_batch_size": 8,
-            "rule_profile_name": "general_sci",
-            "custom_rules_text": "",
-            "glossary_id": "",
-            "glossary_name": "",
-            "glossary_resource_entry_count": 0,
-            "glossary_inline_entry_count": 0,
-            "glossary_overridden_entry_count": 0,
-            "glossary_entries": [],
-            "model": args.model,
-            "base_url": args.base_url,
-            "credential_ref": args.translation_credential_ref,
-        },
-        "render": _render_params(args, "golden-fullflow-translated.pdf"),
-    }
 
 
 def _render_params(args: argparse.Namespace, translated_pdf_name: str) -> dict:
@@ -332,12 +261,6 @@ def _verify_typst_bbox(job_root: Path, item_id: str) -> dict:
     return {"item_id": item_id, "actual_xy": actual, "expected_xy": expected_xy}
 
 
-def _ensure_job(args: argparse.Namespace) -> Path:
-    if args.job_root:
-        return Path(args.job_root).resolve()
-    return create_job_dirs(Path(args.output_root), args.job_id.strip() or _job_id()).root
-
-
 def main() -> None:
     args = parse_args()
     if args.check_manifest:
@@ -348,17 +271,12 @@ def main() -> None:
         _print_samples()
         return
 
-    job_root = _ensure_job(args)
+    if not args.job_root:
+        raise SystemExit("--job-root is required: translate the sample with `retainpdf translate`, then point here")
+    job_root = Path(args.job_root).resolve()
     specs_dir = job_root / "specs"
     specs_dir.mkdir(parents=True, exist_ok=True)
     source_pdf = _sample_pdf(args.sample_id) if args.sample_id else Path(args.pdf).resolve()
-
-    if not args.skip_run and not args.render_only:
-        for subdir in ("source", "ocr", "translated", "rendered", "artifacts", "logs"):
-            (job_root / subdir).mkdir(parents=True, exist_ok=True)
-        provider_spec = specs_dir / "provider.golden.spec.json"
-        _save_json(provider_spec, _provider_spec(args, job_root, source_pdf))
-        _run([sys.executable, "-m", *PROVIDER_ENTRYPOINT, "--spec", str(provider_spec)], env=os.environ.copy())
 
     if args.render_only:
         render_spec = specs_dir / "render.golden.spec.json"

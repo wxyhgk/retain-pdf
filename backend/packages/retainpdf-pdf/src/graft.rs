@@ -18,6 +18,11 @@ fn stays_behind(object: &Object) -> bool {
 }
 
 impl Graft {
+    /// 来源的 `from` 就是 `target` 里的 `to`，指着它的引用照指，内容由调用方放。
+    pub fn place(&mut self, from: Ref, to: Ref) {
+        self.moved.insert(from, to);
+    }
+
     pub fn copy(&mut self, target: &mut Document, source: &Document, object: &Object) -> Object {
         let mut queue = Vec::new();
         let mut copied = object.clone();

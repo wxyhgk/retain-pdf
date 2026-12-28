@@ -12,7 +12,7 @@ dependencies = [
   "PyMuPDF==1.26.5",
   # 10.x 而不是 7.2.0：**7.2.0 的 macOS wheel 只有 x86_64**，Apple Silicon 上
   # `uv sync --locked` 必须从源码编译，而那要 qpdf 头文件 —— 于是 dev_stack 起不来、
-  # test:api 跑不了，Word 导出（走 retainpdf-pipeline layout-docx）整个不可用。
+  # test:api 跑不了。
   #
   # 代码本来就兼容：这个仓库实际装的一直是 10.13（建环境的人绕过了 lockfile），
   # 而 devtools 全套 2236 条、Rust 全量 945 条、pikepdf 专项 66 条都在它上面绿。
@@ -55,7 +55,6 @@ reader-fonts = [
 test = [
   "pytest==9.0.3",
   # 只用来在测试里检查产出的 docx；文档现在由 retainpdf2doc（Node）生成。
-  "python-docx==1.1.2",
 ]
 
 [project.scripts]
@@ -83,5 +82,3 @@ namespaces = true
 "retainpdf_pipeline.ocr.document_schema" = ["*.json"]
 # 学习版的词库（ECDICT 整理，devtools/build_study_dictionary.py 生成）和它的许可
 "retainpdf_pipeline.study" = ["lexicon/*"]
-# 导出水印（devtools/build_watermark_stamp.py 生成）：PDF 盖矢量那份，Word 放透明底位图
-"retainpdf_pipeline.render.output.watermark" = ["*.png"]

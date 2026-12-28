@@ -1,7 +1,8 @@
 //! 画成像素。和 PyMuPDF 的逐页对照在开发时用 `examples/pdf.rs draw` 跑，这里钉住各种画法的规则。
 
 use retainpdf_image::Image;
-use retainpdf_pdf::{Document, Picturing};
+use retainpdf_font::Font;
+use retainpdf_pdf::{Document, Picturing, Sheet, Text};
 
 /// 一页 100×100 的 PDF。`objects` 从 10 号起。
 fn pdf(content: &str, resources: &str, objects: &str) -> Vec<u8> {
@@ -166,5 +167,57 @@ fn damaged_pages_never_panic() {
         let started = std::time::Instant::now();
         picture(bytes.clone());
         assert!(started.elapsed().as_secs() < 20, "太慢：{}", String::from_utf8_lossy(&bytes));
+    }
+}
+
+#[test]
+fn shapes_list_what_is_drawn_and_where() {
+    use retainpdf_pdf::ShapeKind::{Fill, Image, Stroke};
+    let image = "/XObject<</I 10 0 R>>";
+    let object = "10 0 obj<</Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Length 1>>stream\nx\nendstream endobj";
+    let content = "2 w 10 10 30 20 re S 100 100 m 150 140 l S 5 5 m 10 10 20 20 re f q 50 0 0 40 100 200 cm /I Do Q 0 0 9 9 re n";
+    let document = Document::parse(format!(
+        "%PDF-1.7\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n\
+         3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Resources<<{image}>>>>endobj\n\
+         4 0 obj<</Length {}>>stream\n{content}\nendstream endobj\n{object}\ntrailer<</Root 1 0 R>>",
+        content.len()
+    ).into_bytes()).unwrap();
+    let shapes = document.shapes(document.page_ids().unwrap()[0]).unwrap();
+    let shapes: Vec<_> = shapes.iter().map(|shape| (shape.kind, shape.bbox)).collect();
+    // 斜线按尖角上限（10 倍线宽）外扩，横平竖直的只外扩一半线宽；没画线的起点不算
+    assert_eq!(
+        shapes,
+        [
+            (Stroke, [9.0, 269.0, 41.0, 291.0]),
+            (Stroke, [80.0, 140.0, 170.0, 220.0]),
+            (Fill, [10.0, 270.0, 30.0, 290.0]),
+            (Image, [100.0, 60.0, 150.0, 100.0]),
+        ]
+    );
+}
+
+/// 往页面上写字：位置对、搜得到，两种字体都行；转过的页也按看到的样子写。
+#[test]
+fn drawn_text_lands_where_asked_and_can_be_searched() {
+    let fonts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rendering-engine/engine/data/fonts/fallback");
+    for name in ["LibertinusSerif-Regular.otf", "DejaVuSansMono.ttf"] {
+        let font = Font::parse(std::fs::read(fonts.join(name)).unwrap(), 0).unwrap();
+        for rotate in [0, 90] {
+            let page = format!("/Resources<<>>/Rotate {rotate}");
+            let source = String::from_utf8(pdf("0.5 0 0 0.5 9 9 cm", "", "")).unwrap().replace("/Resources<<>>", &page);
+            let mut document = Document::parse(source.into_bytes()).unwrap();
+            let text = |x, text: &str| Text { x, baseline: 60.0, size: 20.0, text: text.into() };
+            let sheet = Sheet { fills: vec![([5.0, 70.0, 25.0, 90.0], [1.0, 0.0, 0.0])], texts: vec![text(10.0, "Hé"), text(50.0, "H€\u{4e00}")] };
+            document.draw(&[(0, sheet)], &font).unwrap();
+
+            let document = Document::parse(document.to_bytes()).unwrap();
+            let page = document.page_ids().unwrap()[0];
+            let words = document.text_page(page).unwrap().words();
+            let found: Vec<(&str, i64)> = words.iter().map(|word| (&*word.text, word.bbox[0].round() as i64)).collect();
+            assert_eq!(found, [("Hé", 10), ("H€", 50)], "{name} 转 {rotate}：字体里没有的字跳过");
+            let image = document.picture(page, &Picturing::default()).unwrap();
+            assert_eq!((at(&image, 15, 80), at(&image, 30, 80)), ([255, 0, 0], [255; 3]));
+            assert!((10..25).any(|x| at(&image, x, 55)[0] < 90), "{name} 转 {rotate}：H 的竖画在基线上面");
+        }
     }
 }

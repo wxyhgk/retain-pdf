@@ -12,14 +12,14 @@ use std::time::{Duration, Instant};
 fn make_service(
     db: Db,
     uploads_dir: PathBuf,
-    python_bin: &str,
+    worker_command: &str,
     processing: UploadProcessingConfig,
 ) -> UploadService {
     UploadService::new(
         Arc::new(db),
         UploadServiceConfig {
             uploads_dir,
-            python_bin: python_bin.into(),
+            worker_command: worker_command.into(),
             upload_max_bytes: 0,
             upload_max_pages: 0,
             min_free_disk_bytes: 0,
@@ -36,7 +36,7 @@ async fn disconnected_store_caller_keeps_admission_until_worker_exits() {
     let service = make_service(
         db,
         uploads.clone(),
-        "/synthetic-missing-python",
+        "/synthetic-missing-worker",
         UploadProcessingConfig {
             parse_workers: 1,
             repair_workers: 1,
@@ -193,7 +193,7 @@ async fn upload_waiting_for_repair_releases_parse_and_original_buffer() {
     let service = make_service(
         db,
         uploads.clone(),
-        "/synthetic-missing-python",
+        "/synthetic-missing-worker",
         UploadProcessingConfig {
             parse_workers: 1,
             repair_workers: 1,
@@ -271,7 +271,7 @@ async fn concurrent_stores_share_buffer_budget_and_recover_after_publication() {
     let service = make_service(
         Db::new(root.join("db/jobs.db"), root.clone()),
         uploads.clone(),
-        "unused-python",
+        "unused-worker",
         UploadProcessingConfig {
             parse_workers: 1,
             repair_workers: 1,
@@ -337,7 +337,7 @@ async fn cancelling_store_while_waiting_for_parse_releases_all_reservations() {
     let service = make_service(
         db,
         uploads.clone(),
-        "unused-python",
+        "unused-worker",
         UploadProcessingConfig {
             parse_workers: 1,
             repair_workers: 1,

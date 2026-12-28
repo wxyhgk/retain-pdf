@@ -7,7 +7,7 @@ run-name: >-
   workflow_dispatch:
     inputs:
       mode:
-        description: "book = PDF + document.v1.json; mineru = PDF only"
+        description: "book = PDF + document.v1.json; mineru = PDF only, through rust_api and the retainpdf CLI"
         required: true
         default: "book"
         type: choice
@@ -24,7 +24,7 @@ run-name: >-
         default: ""
         type: string
       translation_mode:
-        description: "Translation mode"
+        description: "For book mode: translation mode"
         required: true
         default: "sci"
         type: choice
@@ -33,7 +33,7 @@ run-name: >-
           - sci
           - precise
       math_mode:
-        description: "Math translation mode"
+        description: "For book mode: math translation mode"
         required: true
         default: "direct_typst"
         type: choice
@@ -41,7 +41,7 @@ run-name: >-
           - direct_typst
           - placeholder
       render_mode:
-        description: "Rendered PDF mode"
+        description: "For book mode: rendered PDF mode"
         required: true
         default: "typst"
         type: choice
@@ -70,7 +70,7 @@ run-name: >-
         default: "-1"
         type: string
       translated_pdf_name:
-        description: "Optional output PDF file name"
+        description: "For book mode: optional output PDF file name"
         required: false
         default: ""
         type: string
@@ -85,14 +85,9 @@ run-name: >-
         default: "1"
         type: string
       pdf_compress_dpi:
-        description: "Final PDF compression DPI, 0 disables compression"
+        description: "For book mode: final PDF compression DPI, 0 disables compression"
         required: true
         default: "200"
-        type: string
-      mineru_language:
-        description: "For mineru mode only"
-        required: true
-        default: "ch"
         type: string
 
 permissions:
@@ -104,7 +99,6 @@ concurrency:
 
 env:
   RETAIN_TRANSLATION_API_KEY: ${{ secrets.RETAIN_TRANSLATION_API_KEY }}
-  MINERU_API_TOKEN: ${{ secrets.MINERU_API_TOKEN }}
   TYPST_VERSION: "0.15.1"
   CMARKER_VERSION: "0.1.10"
   MITEX_VERSION: "0.2.7"
@@ -112,6 +106,7 @@ env:
 
 jobs:
   translate-sample:
+    if: inputs.mode == 'book'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -134,10 +129,6 @@ jobs:
         run: |
           if [ -z "$RETAIN_TRANSLATION_API_KEY" ]; then
             echo "RETAIN_TRANSLATION_API_KEY secret is required." >&2
-            exit 1
-          fi
-          if [ "${{ inputs.mode }}" = "mineru" ] && [ -z "$MINERU_API_TOKEN" ]; then
-            echo "MINERU_API_TOKEN secret is required when mode=mineru." >&2
             exit 1
           fi
 
@@ -198,7 +189,6 @@ jobs:
         id: prepare
         shell: bash
         env:
-          INPUT_MODE: ${{ inputs.mode }}
           INPUT_SOURCE_PDF: ${{ inputs.source_pdf }}
           INPUT_SOURCE_JSON: ${{ inputs.source_json }}
           INPUT_TRANSLATION_MODE: ${{ inputs.translation_mode }}
@@ -212,12 +202,10 @@ jobs:
           INPUT_WORKERS: ${{ inputs.workers }}
           INPUT_BATCH_SIZE: ${{ inputs.batch_size }}
           INPUT_PDF_COMPRESS_DPI: ${{ inputs.pdf_compress_dpi }}
-          INPUT_MINERU_LANGUAGE: ${{ inputs.mineru_language }}
         run: |
           metadata_path="$RUNNER_TEMP/translate-sample-metadata.json"
           cmd=(
             python .github/scripts/prepare_sample_pdf_job.py
-            --mode "$INPUT_MODE"
             --source-pdf "$INPUT_SOURCE_PDF"
             --output-root "$GITHUB_WORKSPACE/data/github-actions"
             --metadata-path "$metadata_path"
@@ -231,11 +219,8 @@ jobs:
             --batch-size "$INPUT_BATCH_SIZE"
             --workers "$INPUT_WORKERS"
             --pdf-compress-dpi "$INPUT_PDF_COMPRESS_DPI"
-            --mineru-language "$INPUT_MINERU_LANGUAGE"
+            --source-json "$INPUT_SOURCE_JSON"
           )
-          if [ -n "$INPUT_SOURCE_JSON" ]; then
-            cmd+=(--source-json "$INPUT_SOURCE_JSON")
-          fi
           if [ -n "$INPUT_TRANSLATED_PDF_NAME" ]; then
             cmd+=(--translated-pdf-name "$INPUT_TRANSLATED_PDF_NAME")
           fi
@@ -266,12 +251,7 @@ jobs:
 
       - name: Run translation pipeline
         shell: bash
-        run: |
-          if [ "${{ steps.prepare.outputs.mode }}" = "book" ]; then
-            retainpdf-pipeline book --spec "${{ steps.prepare.outputs.spec_path }}"
-          else
-            retainpdf-pipeline provider-case --spec "${{ steps.prepare.outputs.spec_path }}"
-          fi
+        run: retainpdf-pipeline book --spec "${{ steps.prepare.outputs.spec_path }}"
 
       - name: Publish run summary
         if: always() && steps.prepare.outputs.metadata_path != ''
@@ -310,3 +290,109 @@ jobs:
             ${{ steps.prepare.outputs.artifacts_dir }}/**
             ${{ steps.prepare.outputs.translated_dir }}/translation-manifest.json
             ${{ steps.prepare.outputs.logs_dir }}/**
+
+  # 和用户用的是同一条路：起后端，用命令行交任务、等完成、下载结果。
+  translate-through-backend:
+    if: inputs.mode == 'mineru'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MINERU_API_TOKEN: ${{ secrets.MINERU_API_TOKEN }}
+      RETAINPDF_HOME: ${{ github.workspace }}/data/github-actions/home
+      RETAINPDF_DATA_DIR: ${{ github.workspace }}/data/github-actions/backend
+      RETAINPDF_OUT: ${{ github.workspace }}/data/github-actions/out
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare embedded backend package
+        id: backend
+        uses: ./.github/actions/prepare-backend-source
+
+      - name: Validate required secrets and pages
+        shell: bash
+        env:
+          START_PAGE: ${{ inputs.start_page }}
+          END_PAGE: ${{ inputs.end_page }}
+        run: |
+          for name in RETAIN_TRANSLATION_API_KEY MINERU_API_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "$name secret is required when mode=mineru." >&2
+              exit 1
+            fi
+          done
+          if [ "$END_PAGE" -ge 0 ]; then
+            echo "PAGES=$((START_PAGE + 1))-$((END_PAGE + 1))" >> "$GITHUB_ENV"
+          elif [ "$START_PAGE" -gt 0 ]; then
+            echo "end_page is required when start_page is not 0 and mode=mineru." >&2
+            exit 1
+          fi
+
+      - name: Setup uv
+        # astral-sh/setup-uv v9.0.0
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: "0.11.19"
+          python-version: "3.11"
+
+      - name: Install locked Python workspace
+        run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.backend.outputs.source_root }} -> target
+
+      - name: Setup Typst
+        uses: ./.github/actions/setup-test-typst
+
+      - name: Build the backend and the command line
+        run: >-
+          cargo build --locked --release --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml"
+          -p retainpdf-api -p retainpdf-runnerd -p retainpdf-cli
+
+      - name: Translate
+        shell: bash
+        env:
+          SOURCE_PDF: ${{ inputs.source_pdf }}
+          RETAINPDF_TRANSLATION_PROVIDER: custom
+          RETAINPDF_TRANSLATION_MODEL: ${{ inputs.model }}
+          RETAINPDF_TRANSLATION_BASE_URL: ${{ inputs.base_url }}
+          RETAINPDF_TRANSLATION_API_KEY: ${{ secrets.RETAIN_TRANSLATION_API_KEY }}
+          RETAINPDF_TRANSLATION_WORKERS: ${{ inputs.workers }}
+          RETAINPDF_OCR_PROVIDER: mineru
+          RETAINPDF_OCR_TOKEN: ${{ secrets.MINERU_API_TOKEN }}
+          BATCH_SIZE: ${{ inputs.batch_size }}
+        run: |
+          retainpdf="$RETAIN_PDF_SOURCE_ROOT/target/release/retainpdf"
+          mkdir -p "$RETAINPDF_HOME" "$RETAINPDF_DATA_DIR" "$RETAINPDF_OUT"
+          case "$SOURCE_PDF" in
+            http://*|https://*)
+              pdf="$RUNNER_TEMP/source.pdf"
+              curl --fail --location --retry 3 --output "$pdf" -- "$SOURCE_PDF"
+              ;;
+            *) pdf="$SOURCE_PDF" ;;
+          esac
+          "$retainpdf" config set translation.batch_size "$BATCH_SIZE"
+          "$retainpdf" serve --detach
+          "$retainpdf" translate "$pdf" ${PAGES:+--pages "$PAGES"} --timeout 3600 --out "$RETAINPDF_OUT"
+
+      - name: Stop the backend
+        if: always()
+        run: '"$RETAIN_PDF_SOURCE_ROOT/target/release/retainpdf" serve stop --force || true'
+
+      # 只收结果和日志：数据库、auth/、home/ 里有密钥
+      - name: Upload translated PDF and job artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: translated-sample-mineru-${{ github.run_id }}
+          if-no-files-found: warn
+          path: |
+            ${{ env.RETAINPDF_OUT }}/**
+            ${{ env.RETAINPDF_DATA_DIR }}/jobs/*/artifacts/**
+            ${{ env.RETAINPDF_DATA_DIR }}/jobs/*/logs/**

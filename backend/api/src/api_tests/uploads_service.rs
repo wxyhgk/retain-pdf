@@ -9,7 +9,7 @@ use std::sync::Arc;
 struct UploadTestConfig {
     data_root: PathBuf,
     uploads_dir: PathBuf,
-    python_bin: String,
+    worker_command: String,
 }
 struct UploadTestState {
     db: Arc<Db>,
@@ -30,7 +30,7 @@ fn test_state(name: &str) -> UploadTestState {
         config: UploadTestConfig {
             data_root,
             uploads_dir,
-            python_bin: "python".into(),
+            worker_command: "/never-start-worker".into(),
         },
     }
 }
@@ -41,14 +41,14 @@ async fn store_pdf_upload(
     uploads_dir: &std::path::Path,
     upload_max_bytes: u64,
     upload_max_pages: u32,
-    python_bin: &str,
+    worker_command: &str,
     input: UploadedPdfInput,
 ) -> Result<crate::models::domain::UploadRecord, AppError> {
     UploadService::new(
         Arc::new(db.clone()),
         UploadServiceConfig {
             uploads_dir: uploads_dir.to_path_buf(),
-            python_bin: python_bin.into(),
+            worker_command: worker_command.into(),
             upload_max_bytes,
             upload_max_pages,
             min_free_disk_bytes: 0,
@@ -98,7 +98,7 @@ async fn store_pdf_upload_rejects_non_pdf_filename() {
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "notes.txt".to_string(),
             bytes: b"not a pdf".to_vec(),
@@ -124,7 +124,7 @@ async fn store_pdf_upload_rejects_oversize_before_creating_upload_directory() {
         &state.config.uploads_dir,
         8,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "oversize.pdf".to_string(),
             bytes: upload_bytes,
@@ -158,7 +158,7 @@ async fn store_pdf_upload_rejects_path_traversal_filename() {
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "../../../../tmp/evil.pdf".to_string(),
             bytes: build_test_pdf_bytes(),
@@ -184,7 +184,7 @@ async fn store_pdf_upload_rejects_absolute_path_filename() {
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "/etc/evil.pdf".to_string(),
             bytes: build_test_pdf_bytes(),
@@ -207,7 +207,7 @@ async fn store_pdf_upload_rejects_nul_byte_in_filename() {
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "evil.pdf\0.pdf".to_string(),
             bytes: build_test_pdf_bytes(),
@@ -230,7 +230,7 @@ async fn store_pdf_upload_rejects_backslash_traversal_filename() {
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "..\\..\\evil.pdf".to_string(),
             bytes: build_test_pdf_bytes(),
@@ -248,12 +248,13 @@ async fn store_pdf_upload_rejects_backslash_traversal_filename() {
 #[tokio::test]
 async fn store_pdf_upload_repairs_bad_xref_pdf() {
     let state = test_state("store-upload-repair-bad-xref");
+    let worker = crate::test_support::config::worker_script(&state.config.data_root);
     let upload = store_pdf_upload(
         state.db.as_ref(),
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &worker,
         UploadedPdfInput {
             filename: "bad-xref.pdf".to_string(),
             bytes: build_pdf_with_bad_xref_bytes(),
@@ -276,7 +277,7 @@ async fn store_pdf_upload_reclaims_files_on_invalid_pdf_and_database_failure() {
         &state.config.uploads_dir,
         0,
         0,
-        "/synthetic-missing-python",
+        "/synthetic-missing-worker",
         UploadedPdfInput {
             filename: "broken.pdf".into(),
             bytes: b"not a pdf".to_vec(),
@@ -303,7 +304,7 @@ async fn store_pdf_upload_reclaims_files_on_invalid_pdf_and_database_failure() {
         &state.config.uploads_dir,
         0,
         0,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "valid.pdf".into(),
             bytes: build_test_pdf_bytes(),
@@ -349,7 +350,7 @@ async fn store_pdf_upload_reclaims_files_when_page_limit_is_exceeded() {
         &state.config.uploads_dir,
         0,
         1,
-        &state.config.python_bin,
+        &state.config.worker_command,
         UploadedPdfInput {
             filename: "two.pdf".into(),
             bytes,

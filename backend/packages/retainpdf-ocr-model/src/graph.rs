@@ -4,7 +4,7 @@ use crate::onnx::{Attribute, Model, Node};
 use crate::tensor::{erf, sigmoid, softmax, Tensor};
 use crate::Result;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 enum Op {
     Conv { groups: usize, window: Window },
@@ -47,7 +47,7 @@ struct Step {
 pub struct Graph {
     steps: Vec<Step>,
     /// 每个中间结果占一格，0 是输入，权重事先放好。
-    slots: Vec<Option<Rc<Tensor>>>,
+    slots: Vec<Option<Arc<Tensor>>>,
     output: usize,
 }
 
@@ -58,7 +58,7 @@ impl Graph {
         let mut places = HashMap::from([(std::mem::take(&mut model.input), 0)]);
         for (name, tensor) in model.weights.drain() {
             places.insert(name, slots.len());
-            slots.push(Some(Rc::new(tensor)));
+            slots.push(Some(Arc::new(tensor)));
         }
         let weights = slots.len();
         let mut steps: Vec<Step> = Vec::new();
@@ -87,19 +87,19 @@ impl Graph {
 
     pub fn run(&self, input: Tensor) -> Result<Tensor> {
         let mut slots = self.slots.clone();
-        slots[0] = Some(Rc::new(input));
+        slots[0] = Some(Arc::new(input));
         for step in &self.steps {
             let take = |(slot, is_last): &(usize, bool)| if *is_last { slots[*slot].take() } else { slots[*slot].clone() };
             let inputs = step.inputs.iter().map(take).collect::<Option<Vec<_>>>().ok_or("计算图的顺序不对")?;
             let output = step.op.run(inputs).map_err(|error| format!("{}：{error}", step.name))?;
-            slots[step.output] = Some(Rc::new(output));
+            slots[step.output] = Some(Arc::new(output));
         }
         slots[self.output].take().map(owned).ok_or_else(|| "模型没有算出结果".into())
     }
 }
 
-fn owned(tensor: Rc<Tensor>) -> Tensor {
-    Rc::try_unwrap(tensor).unwrap_or_else(|tensor| (*tensor).clone())
+fn owned(tensor: Arc<Tensor>) -> Tensor {
+    Arc::try_unwrap(tensor).unwrap_or_else(|tensor| (*tensor).clone())
 }
 
 impl Op {
@@ -179,15 +179,15 @@ impl Op {
         })
     }
 
-    fn run(&self, mut inputs: Vec<Rc<Tensor>>) -> Result<Tensor> {
+    fn run(&self, mut inputs: Vec<Arc<Tensor>>) -> Result<Tensor> {
         if inputs.is_empty() {
             return Err("没有输入".into());
         }
         if let Op::Concat { axis } = self {
-            return Tensor::concat(&inputs.iter().map(Rc::as_ref).collect::<Vec<_>>(), *axis);
+            return Tensor::concat(&inputs.iter().map(Arc::as_ref).collect::<Vec<_>>(), *axis);
         }
         let first = inputs.remove(0);
-        let rest = |at: usize| inputs.get(at).map(Rc::as_ref).ok_or("少了输入");
+        let rest = |at: usize| inputs.get(at).map(Arc::as_ref).ok_or("少了输入");
         match self {
             Op::Conv { groups, window } => conv(&first, rest(0)?, *groups, window),
             Op::ConvTranspose(window) => conv_transpose(&first, rest(0)?, window),

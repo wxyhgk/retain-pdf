@@ -4,8 +4,13 @@ version = "0.1.0"
 edition = "2021"
 description = "阶段 worker：后端程序带着子命令再起一份自己，跑一个阶段就退出"
 
-# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。发 HTTP 请求的第三方包只在 retainpdf-http 里。
 [dependencies]
+retainpdf-http = { path = "../retainpdf-http" }
+retainpdf-image = { path = "../retainpdf-image" }
 retainpdf-normalize = { path = "../retainpdf-normalize" }
+retainpdf-ocr = { path = "../retainpdf-ocr" }
 retainpdf-ocr-model = { path = "../retainpdf-ocr-model" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }
+retainpdf-render = { path = "../retainpdf-render" }
 retainpdf-stage-base = { path = "../retainpdf-stage-base" }

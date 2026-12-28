@@ -166,3 +166,12 @@ GLM-OCR 不限、`always`、借 `open.bigmodel.cn` 的 key；Local OCR 不限、
 - 表单字段从 `credential` 和 `options` 生成；`client_settable: false` 的选项不要做成输入框，也不要发。
 - `credential` 为 `null` 时不展示凭据输入。
 - provider-specific 非密钥参数写入 `ocr.options`。
+
+## Paddle 回复里的图片（2026-12-28）
+
+Paddle 的结果里每张图给名字和地址（或 base64），下载到 `md/images/`。下面两种图跳过，这页的文字和别的图照旧，日志里写哪一页、为什么，
+按片识别时进度里还有一句「PaddleOCR 有 N 张图没有保存」：
+
+- 名字会写到 `md/images/` 外面的（带 `..`、绝对路径）。
+- 地址不是公网 http(s) 的：本机、内网、链路本地（云主机的元数据服务）等，跳转以后、域名解析以后也查。用户配置的 `paddle_api_url`
+  那台主机不管在哪都可以，自己搭在内网的服务照常用；它的图片放在另一台内网主机上的下载不到。

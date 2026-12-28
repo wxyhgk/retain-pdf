@@ -76,6 +76,7 @@ fn count_worker_starts(deps: &mut ProcessRuntimeDeps) -> PathBuf {
     let mut config = (*deps.config).clone();
     config.pipeline_command = script.to_string_lossy().into_owned();
     config.python_bin = script.to_string_lossy().into_owned();
+    config.worker_command = script.to_string_lossy().into_owned();
     deps.config = Arc::new(config);
     started
 }

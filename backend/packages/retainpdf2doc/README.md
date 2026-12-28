@@ -6,12 +6,12 @@ RetainPDF 排版规格 → 保留排版的 Word 文档，公式是**原生可编
 retainpdf2doc <spec.json> <output.docx>
 ```
 
-正常不直接调它——`retainpdf-pipeline layout-docx` 会算好规格再起它。
+正常不直接调它——后端程序的 `layout-docx` 子命令（`retainpdf-render` 的 `word.rs`）会算好规格再起它。
 
 ## 这条缝为什么在这里
 
-排版规格（页面尺寸、每个块的位置、收敛后的字号和基线间距）由 Python 侧的
-`retainpdf_pipeline` 算，那是几千行逻辑，搬不动也不该搬。这个包只管「规格 → 文档」。
+排版规格（页面尺寸、每个块的位置、收敛后的字号和基线间距）由
+`backend/packages/retainpdf-render/src/word.rs` 算。这个包只管「规格 → 文档」。
 规格的形状见 `src/spec.mjs`。
 
 ## 为什么不继续用 Python

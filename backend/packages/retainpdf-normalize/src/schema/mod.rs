@@ -14,5 +14,5 @@ pub mod version;
 pub mod vocabulary;
 
 pub use adapt::{
-    adapt_path, adapt_payload, detect_ocr_provider, detect_ocr_provider_with_report, AdaptOptions,
+    adapt_path, adapt_payload, build, detect_ocr_provider, detect_ocr_provider_with_report, AdaptOptions,
 };

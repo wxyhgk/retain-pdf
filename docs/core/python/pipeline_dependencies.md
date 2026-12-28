@@ -23,15 +23,14 @@ Regenerate with:
 - `retainpdf_translation`
 - `retainpdf_translation_agent`
 - `retainpdf_translation_classic`
-- `urllib3`
 
 ## Test-only Python Packages
 
 - `certifi`
-- `docx`
 - `pytest`
 - `retainpdf_toc_agent`
 - `retainpdf_translation_agent_engine`
+- `urllib3`
 
 ## External Commands
 
@@ -47,13 +46,12 @@ Regenerate with:
 | `PIL` | `Pillow` | yes | yes | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/ocr/document_schema/toc_scan_lines.py`, `retainpdf_pipeline/render/layout/inline_content/fallback/png_renderer.py` |
 | `brotli` | `brotli` | yes | no | `retainpdf_pipeline/render/output/rpr_fit/reader_layout.py` |
 | `certifi` | `certifi` | no | yes | `devtools/tests/translation/test_agent_flow.py` |
-| `docx` | `docx` | no | yes | `devtools/tests/rendering/test_word_export.py` |
 | `fitz` | `PyMuPDF` | yes | yes | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py`, `retainpdf_pipeline/ocr/document_schema/pdf_geometry.py`, `retainpdf_pipeline/ocr/document_schema/pdf_text_recovery.py` |
 | `fontTools` | `fontTools` | yes | yes | `retainpdf_pipeline/foundation/config/fonts.py`, `retainpdf_pipeline/render/output/rpr_fit/reader_layout.py` |
 | `pikepdf` | `pikepdf` | yes | yes | `retainpdf_pipeline/render/document/link_relocation.py`, `retainpdf_pipeline/render/document/pikepdf_outline.py`, `retainpdf_pipeline/render/document/pikepdf_overlay.py` |
 | `pytest` | `pytest` | no | yes | `devtools/tests/agent_lab/test_agent_lab.py`, `devtools/tests/agent_lab/test_sample_conference.py`, `devtools/tests/agent_lab/test_sample_essay.py` |
 | `rapidocr` | `rapidocr` | yes | no | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py` |
-| `requests` | `requests` | yes | yes | `retainpdf_pipeline/ocr/mineru_provider/mineru_api.py`, `retainpdf_pipeline/ocr/ocr_provider/glm_ocr_api.py`, `retainpdf_pipeline/ocr/ocr_provider/paddle_api.py` |
+| `requests` | `requests` | yes | yes | `devtools/tools/mineru_api_example.py` |
 | `retainpdf_base` | `retainpdf_base` | yes | yes | `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/foundation/config/__init__.py`, `retainpdf_pipeline/foundation/shared/job_dirs.py` |
 | `retainpdf_layout_agent` | `retainpdf_layout_agent` | yes | no | `retainpdf_pipeline/runtime/pipeline/phone_layout.py` |
 | `retainpdf_layout_agent_engine` | `retainpdf_layout_agent_engine` | yes | no | `retainpdf_pipeline/runtime/pipeline/phone_layout.py` |
@@ -66,7 +64,7 @@ Regenerate with:
 | `retainpdf_translation_agent` | `retainpdf_translation_agent` | yes | yes | `devtools/agent_lab/__main__.py`, `devtools/agent_lab/metrics.py`, `devtools/agent_lab/pages.py` |
 | `retainpdf_translation_agent_engine` | `retainpdf_translation_agent_engine` | no | yes | `devtools/tests/translation/test_agent_flow.py`, `devtools/tests/translation/test_agent_openai.py`, `devtools/tests/translation/test_fixed_translations.py` |
 | `retainpdf_translation_classic` | `retainpdf_translation_classic` | yes | yes | `retainpdf_pipeline/runtime/pipeline/render_only_pipeline.py` |
-| `urllib3` | `urllib3` | yes | yes | `retainpdf_pipeline/ocr/retry.py` |
+| `urllib3` | `urllib3` | no | yes | `devtools/tests/translation/test_translation_shutdown_drain.py` |
 
 ## Dependency Sources
 

@@ -1,5 +1,5 @@
 //! 删掉区域里的字：删对、留对、后面的字不错位。
-use retainpdf_pdf::{Dict, Document, Object, Ref, Stream, StripAreas, Stripped};
+use retainpdf_pdf::{Dict, Document, Erase, Object, Ref, Stream, StripAreas, Stripped};
 
 fn stream(dict: Dict, content: &str) -> Object {
     Object::Stream(Stream { dict, data: content.as_bytes().to_vec().into() })
@@ -94,4 +94,64 @@ fn form_inside_itself_ends() {
         stream.dict.set("Resources", Object::Dict(form));
     }
     assert_eq!(document.strip_text(page, &areas(&[TOP], &[]), true), Stripped { removed: 1, forms: 1 });
+}
+
+#[test]
+fn images_without_a_size_become_empty_forms() {
+    let mut document = Document::parse(
+        b"%PDF-1.7\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n\
+          3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj\n\
+          4 0 obj<</Subtype/Image/Width 1/Height 1/Length 1>>stream\nx\nendstream endobj\n\
+          5 0 obj<</Subtype/Image/Width 0/Height 1/Length 1>>stream\nx\nendstream endobj\ntrailer<</Root 1 0 R>>"
+            .to_vec(),
+    )
+    .unwrap();
+    assert_eq!(document.replace_broken_images(), 1);
+    let subtype = |id| document.get(id).as_dict().unwrap().get("Subtype").and_then(|name| name.as_name()).unwrap().to_vec();
+    assert_eq!((subtype(4), subtype(5)), (b"Image".to_vec(), b"Form".to_vec()));
+}
+
+/// 等宽字体，10 点大、每个字宽 6：第一行 12 个字，从 x=10 到 82，基线离页顶 100。
+const COURIER: &str = "BT /F 10 Tf 10 700 Td [(Title) -100 (...42)] TJ (next) Tj ET";
+
+fn courier(content: &str) -> (Document, Ref) {
+    let (mut document, page) = page(content, &[]);
+    let font = Dict::new().with("Type", Object::name("Font")).with("Subtype", Object::name("Type1")).with("BaseFont", Object::name("Courier"));
+    let fonts = Dict::new().with("F", Object::Dict(font));
+    document.get_mut(page).unwrap().as_dict_mut().unwrap().set("Resources", Object::Dict(Dict::new().with("Font", Object::Dict(fonts))));
+    (document, page)
+}
+
+fn starts(document: &Document, page: Ref) -> Vec<(String, f64)> {
+    let words = document.text_page(page).unwrap().words();
+    words.into_iter().map(|word| (word.text.clone(), (word.bbox[0] * 100.0).round() / 100.0)).collect()
+}
+
+#[test]
+fn erasing_a_title_leaves_its_dots_and_page_number_in_place() {
+    let (mut document, page) = courier(COURIER);
+    let before = starts(&document, page);
+    let title = Erase { chars: vec![[8.0, 90.0, 40.5, 104.0]], lines: Vec::new() };
+    assert_eq!(document.erase(page, &title), Stripped { removed: 1, forms: 0 });
+    assert_eq!(page_content(&document, page), "BT\n/F 10 Tf\n10 700 Td\n[-3100(...42)] TJ\n(next) Tj\nET\n");
+    assert_eq!(before[0], ("Title".to_string() + "...42next", 10.0));
+    assert_eq!(starts(&document, page), [("...42next".to_string(), 41.0)], "后面的字一点没挪");
+}
+
+#[test]
+fn erasing_goes_by_the_middle_of_each_character() {
+    let (mut document, page) = courier("BT /F 10 Tf 10 700 Td (abcd) Tj ET");
+    // b 的中心在 19，c 的在 25；框碰到 a、d 的边也不删它们
+    document.erase(page, &Erase { chars: vec![[14.0, 90.0, 28.5, 104.0]], lines: Vec::new() });
+    assert_eq!(page_content(&document, page), "BT\n/F 10 Tf\n10 700 Td\n[(a)-1200(d)] TJ\nET\n");
+    let same = document.erase(page, &Erase { chars: vec![[300.0, 90.0, 400.0, 104.0]], lines: Vec::new() });
+    assert_eq!(same, Stripped::default());
+}
+
+#[test]
+fn only_lines_wholly_inside_are_erased() {
+    let (mut document, page) = courier("20 700 m 80 700 l S 20 690 m 300 690 l S 20 680 50 5 re f q 40 w 20 695 m 80 695 l S Q");
+    let table = Erase { chars: Vec::new(), lines: vec![[10.0, 90.0, 100.0, 125.0]] };
+    assert_eq!(document.erase(page, &table).removed, 2);
+    assert_eq!(page_content(&document, page), "20 690 m\n300 690 l\nS\nq\n40 w\n20 695 m\n80 695 l\nS\nQ\n");
 }
