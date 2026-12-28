@@ -5,12 +5,12 @@ use retainpdf_py::{Error, Result};
 use retainpdf_translation_core::hash::sha256;
 use retainpdf_translation_core::payload::{load_translations, save_translations};
 use retainpdf_translation_core::terms::glossary_from_values;
-use retainpdf_translation_core::Pages;
+use retainpdf_translation_core::{ItemsByPage, Pages};
 use retainpdf_translation_services::policy::PolicyConfig;
 use retainpdf_translation_workflow::revision::{
     preview_revision, revise_translation_item, split_unit_translation, Failure, Request,
 };
-use retainpdf_translation_workflow::checkpoint::{Changes, Inputs, ItemsByPage, Opened, Phase, Session, Store};
+use retainpdf_translation_workflow::checkpoint::{Changes, Inputs, Opened, Phase, Session, Store};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, BufRead, Write};

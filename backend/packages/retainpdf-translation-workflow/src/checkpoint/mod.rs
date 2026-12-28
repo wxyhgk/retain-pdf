@@ -9,7 +9,6 @@ mod timings;
 
 pub use identity::Inputs;
 pub(crate) use progress::project_progress;
-pub use progress::ItemsByPage;
 pub(crate) use store::SNAPSHOTS_DIR_NAME;
 pub use store::{Store, TRANSLATION_CHECKPOINT_FILE_NAME};
 pub use timings::Timings;
@@ -18,7 +17,7 @@ use retainpdf_json::{object, Object, Value};
 use retainpdf_py::{dict, int_or, list, Error, Py, Result};
 use retainpdf_stage_base::events::EventSink;
 use retainpdf_stage_base::time::{micros, to_micros};
-use retainpdf_translation_core::Pages;
+use retainpdf_translation_core::{ItemsByPage, Pages};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;

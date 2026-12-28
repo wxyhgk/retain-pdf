@@ -5,10 +5,14 @@ use retainpdf_py::{Error, Py, Result};
 use retainpdf_translation_core::orchestration::{annotate_abstract_translation_groups, annotate_payload_layout_zones};
 use retainpdf_translation_core::payload::flat;
 use retainpdf_translation_core::terms::glossary_from_values;
-use retainpdf_translation_core::Pages;
+use retainpdf_translation_core::{ItemsByPage, Pages};
 use retainpdf_translation_services::continuation::{
     annotate_continuations, review_continuations, ContinuationReview, ContinuationSummary, Decisions, PairBatch,
 };
+use retainpdf_translation_services::context::annotate_context_windows;
+use retainpdf_translation_services::finalization::{recover_untranslated, FinalRecovery, RecoveryRequest};
+use retainpdf_translation_services::glossary_usage::{summarize_glossary_usage, GlossarySource};
+use retainpdf_translation_services::results::{Duplicate, ResultApplier};
 use retainpdf_translation_services::policy::{self, PolicyConfig};
 use retainpdf_translation_services::validation::{self, Issue, Reviewer};
 use std::io::{self, BufRead, Write};
@@ -123,10 +127,68 @@ fn continuation(book: &Value, known: &Value, workers: usize, fails: bool) -> Val
     array![result(done), out, unpages(book)]
 }
 
+fn windows(book: &Value, mode: &str) -> Value {
+    let mut book = pages(book);
+    array![result(annotate_context_windows(&mut book, mode).map(|count| count as i64)), unpages(book)]
+}
+
+fn usage(glossary: &Value, book: &Value, options: &Value) -> Value {
+    let source = GlossarySource {
+        id: text(&options[0]), name: "名字", resource_entries: 3, inline_entries: options[1].as_i64().unwrap_or(0), overridden_entries: -1,
+    };
+    result(summarize_glossary_usage(&glossary_from_values(&list(glossary)), &pages(book), source))
+}
+
+fn by_page(items: &ItemsByPage) -> Value {
+    items.iter().map(|(page, ids)| array![*page, ids.iter().map(String::as_str).collect::<Value>()]).collect()
+}
+
+fn apply(book: &Value, batches: &Value, duplicates: &Value) -> Value {
+    let mut book = pages(book);
+    let copies = |copies: &Value| {
+        list(copies).iter().map(|copy| Duplicate { item_id: text(&copy[0]).into(), page_idx: copy[1].as_i64() }).collect()
+    };
+    let duplicates = list(duplicates).iter().map(|d| (text(&d[0]).to_owned(), copies(&d[1]))).collect();
+    let mut out = Vec::new();
+    let done = (|| {
+        let mut applier = ResultApplier::new(&book, duplicates)?;
+        for batch in list(batches) {
+            let (expanded, changed) = applier.apply(&mut book, batch.as_object().expect("是对象"))?;
+            out.push(array![expanded, by_page(&changed)]);
+        }
+        Ok(Value::Null)
+    })();
+    array![result(done), out, unpages(book)]
+}
+
+/// 假模型：按原文长短答好的、空的、英文的，或者报错。
+fn recover(book: &Value) -> Value {
+    let mut book = pages(book);
+    let mut progress = Vec::new();
+    let ask = |request: &RecoveryRequest| match request.user.chars().count() % 5 {
+        0 => Err(Error::runtime("boom")),
+        1 => Ok(" ".into()),
+        2 => Ok(request.user.clone()),
+        _ => Ok(format!("译文{}", request.system.chars().count() + request.label.len())),
+    };
+    let recovery = FinalRecovery {
+        ask: &ask,
+        target_language: "简体中文",
+        workers: 1,
+        on_progress: &mut |done, total, id| progress.push(array![done as i64, total as i64, id]),
+    };
+    let done = recover_untranslated(&mut book, recovery).map(|summary| array![summary.to_json(), by_page(&summary.touched)]);
+    array![result(done), progress, unpages(book)]
+}
+
 fn call(_dir: &Path, d: &Value) -> Value {
     let (a, b, c) = (&d[1], &d[2], &d[3]);
     match text(&d[0]) {
         "continuation" => continuation(a, b, c.as_i64().expect("几个") as usize, d[4] == true.into()),
+        "windows" => windows(a, text(b)),
+        "usage" => usage(a, b, c),
+        "apply" => apply(a, b, c),
+        "recover" => recover(a),
         "review" => review(a, b, c),
         "leaks" => leaks(text(a), text(b)),
         "policies" => policies(a, b.as_bool() == Some(true)),

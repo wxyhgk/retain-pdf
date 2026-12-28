@@ -35,3 +35,6 @@ pub use retainpdf_py::{Error, Result};
 
 /// 译文文件，页码（从 0 数）→ 这一页的块。
 pub type Pages = std::collections::BTreeMap<i64, Vec<retainpdf_json::Value>>;
+
+/// 页 → 块号，说的是哪些块改了。
+pub type ItemsByPage = std::collections::BTreeMap<i64, std::collections::BTreeSet<String>>;

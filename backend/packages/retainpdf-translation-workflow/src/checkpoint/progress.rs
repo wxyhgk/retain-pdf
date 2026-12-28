@@ -4,12 +4,9 @@ use retainpdf_json::{object, Object, Value};
 use retainpdf_py::{dict, int, items_or_empty, or_empty, str, truthy, Error, Py, Result};
 use retainpdf_translation_core::artifacts::{has_translation_artifact, is_blocking_untranslated, item_final_status};
 use retainpdf_translation_core::payload::{pending_translation_items, translation_item_fingerprint, Pending};
-use retainpdf_translation_core::Pages;
+use retainpdf_translation_core::{ItemsByPage, Pages};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-
-/// 页 → 块号。
-pub type ItemsByPage = BTreeMap<i64, BTreeSet<String>>;
 
 /// 每页最后一次报给后端的页哈希；没报过是 null。
 const PUBLISHED_HASH: &str = "published_page_hash";

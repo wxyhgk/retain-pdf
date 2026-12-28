@@ -1,6 +1,7 @@
 //! 规则拿不准的一对对，把握大的直接连，剩下的问模型。模型只是顾问，问不到就照规则的。
 use super::rules::{break_score, is_head, is_tail, join_score, Part};
 use super::REVIEW_JOINED;
+use crate::pool;
 use retainpdf_json::{object, to_string, Style, Value};
 use retainpdf_py::{squeeze, truthy, Py, Result};
 use retainpdf_translation_core::orchestration::{annotate_payload_layout_zones, finalize_orchestration_metadata};
@@ -8,8 +9,6 @@ use retainpdf_translation_core::payload::flat;
 use retainpdf_translation_core::value::{bbox, get_or, grouped};
 use retainpdf_translation_core::{prompts, Pages};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
 
 const BATCH_SIZE: usize = 24;
 
@@ -141,44 +140,14 @@ fn ask_model(
         }
         Ok(())
     };
-    if workers <= 1 || count == 1 {
-        for (index, batch) in batches.iter().enumerate() {
-            record(batch, ask(batch)?)?;
-            on_progress(index + 1, count);
+    let mut done = 0;
+    pool::run(&batches, workers, |batch| ask(batch), |batch, answer, has_failed| {
+        record(batch, answer)?;
+        done += 1;
+        if !has_failed {
+            on_progress(done, count);
         }
-        return Ok(());
-    }
-    let next = AtomicUsize::new(0);
-    let (sender, answers) = mpsc::channel();
-    std::thread::scope(|scope| {
-        for _ in 0..workers.min(count) {
-            let (sender, batches, next) = (sender.clone(), &batches, &next);
-            scope.spawn(move || {
-                while let Some(batch) = batches.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    if sender.send((batch, ask(batch))).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
-        drop(sender);
-        let (mut done, mut failure) = (0, None);
-        for (batch, answer) in answers {
-            match answer {
-                Ok(answer) => {
-                    record(batch, answer)?;
-                    done += 1;
-                    if failure.is_none() {
-                        on_progress(done, count);
-                    }
-                }
-                Err(error) => {
-                    next.store(count, Ordering::Relaxed);
-                    failure.get_or_insert(error);
-                }
-            }
-        }
-        failure.map_or(Ok(()), Err)
+        Ok(())
     })
 }
 
