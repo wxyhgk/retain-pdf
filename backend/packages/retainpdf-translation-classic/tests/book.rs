@@ -292,3 +292,31 @@ fn one_block_alone_says_why_it_failed_and_is_not_asked_again() {
     assert_eq!((done.unwrap()["translated_text"].as_str().unwrap(), asked), (&*chinese("apple"), 1));
     assert_eq!(ask(200).1, 0, "缓存里有了");
 }
+
+/// 拿不准接不接的一对只问一次模型：连不上时照规则的来，下次再问；判过的存着，重跑不再问。
+#[test]
+fn an_unsure_pair_across_pages_is_asked_until_decided() {
+    let job = Job::new("unsure", &[]);
+    let first = "The apple tree grows slowly in cold regions and rarely bears fruit before its tenth year of life";
+    let document = document(&[&[PLUM, first], &["Pear trees prefer a warm valley and need careful pruning at the end of every single winter.", PLUM]]);
+    std::fs::write(job.dir.join("document.json"), to_string(&document, &Default::default())).unwrap();
+    let is_pair = |question: &str| question.contains("prev_text");
+    let count = move |asked: &[String]| asked.iter().filter(|question| is_pair(question)).count();
+    let run = |status: u16, decision: &'static str| {
+        for name in ["translation-checkpoint.v1.json", "page-001.json", "page-002.json"] {
+            _ = std::fs::remove_file(job.dir.join("translated").join(name));
+        }
+        let (finished, asked) = job.translate(1, None, move |question, _| match is_pair(question) {
+            true if decision == "说不清" => (200, decision.into()),
+            true => (status, format!("{{\"decisions\": [{{\"pair_id\": \"pair-001-001\", \"decision\": \"{decision}\"}}]}}")),
+            false => (200, "这种树在寒冷的地方长得很慢，要经常浇水，每年冬末都需要仔细修剪一次。".into()),
+        });
+        let groups = finished.unwrap().pages.values().flatten().filter(|item| !item["continuation_group"].as_str().unwrap_or("").is_empty()).count();
+        (groups, count(&asked))
+    };
+    let (groups, asked) = run(502, "join");
+    assert!(groups == 0 && asked >= 1, "{groups} {asked}");
+    assert_eq!(run(200, "说不清").0, 0, "答得认不出来也照规则的来");
+    assert_eq!(run(200, "join"), (2, 1));
+    assert_eq!(run(200, "break"), (2, 0), "判过了不再问");
+}
