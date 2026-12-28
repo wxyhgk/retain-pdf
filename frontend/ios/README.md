@@ -40,7 +40,7 @@ xcodebuild -exportArchive -archivePath /tmp/RetainPDF.xcarchive -exportPath /tmp
 swift test --package-path frontend/ios/RetainKit      # 几秒；CI 也跑这个，再编一遍 App
 
 cargo build -p retainpdf-api                          # 界面测试要真后端
-PATH=$PWD/backend/.venv/bin:$PATH node frontend/ios/devtools/test-desktop.mjs    # 开着别关，看到 READY 再跑下面的
+node frontend/ios/devtools/test-desktop.mjs    # 开着别关，看到 READY 再跑下面的
 xcodebuild test -project frontend/ios/RetainPDF.xcodeproj -scheme RetainPDF \
   -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M4)'
 ```

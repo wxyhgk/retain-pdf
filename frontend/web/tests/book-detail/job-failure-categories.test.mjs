@@ -17,16 +17,23 @@ import { fileURLToPath } from "node:url";
 import { failureAdvice } from "../../src/features/book-detail/domain/job-failure-model.ts";
 
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8");
-const STRUCTURED = "../../../../backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py";
+const FAILURE_RS = "../../../../backend/packages/retainpdf-core/src/models/job/failure.rs";
 
-/** 从 `_failure_category_for` 的函数体里抽出它会返回的全部分类。 */
+/** 从 `infer_failure_category` 的函数体里抽出它会返回的全部分类。 */
 function producedCategories() {
-  const source = read(STRUCTURED);
-  const from = source.indexOf("def _failure_category_for");
+  const source = read(FAILURE_RS);
+  const from = source.indexOf("fn infer_failure_category(");
   // 抽取失效时必须红，不能静默返回空集合然后恒真 —— 空集合上的「都覆盖了」是恒等式。
-  assert.notEqual(from, -1, "_failure_category_for 改名或搬走了 —— 这条门禁失去了取值来源");
-  const body = source.slice(from, source.indexOf("\ndef ", from + 1));
-  const values = [...new Set([...body.matchAll(/return "([a-z_]+)"/g)].map((m) => m[1]))];
+  assert.notEqual(from, -1, "infer_failure_category 改名或搬走了 —— 这条门禁失去了取值来源");
+  const end = source.indexOf("\n}\n", from);
+  assert.notEqual(end, -1, "找不到 infer_failure_category 的结尾");
+  const body = source.slice(from, end).replace(/\/\/.*$/gm, "");
+  // 分支有 `=> "auth",` 和 `=> {` 换行再写 `"environment"` 两种。
+  const arms = [...body.matchAll(/=>\s*(?:\{\s*)?"([a-z_]+)"/g)].map((m) => m[1]);
+  // 除了转去看阶段的那一条（`=> match failed_stage…`），每个分支都要抽到。
+  const nested = [...body.matchAll(/=>\s*match\b/g)].length;
+  assert.equal(arms.length + nested, [...body.matchAll(/=>/g)].length, "有分支的写法没认出来，抽取逻辑要跟着改");
+  const values = [...new Set(arms)];
   assert.ok(values.length >= 8, `只抽到 ${values.length} 个分类，抽取逻辑失效了`);
   return values.sort();
 }

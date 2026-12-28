@@ -34,10 +34,10 @@ export type FailureAdvice = {
   settingsAction?: string;
 };
 
-/** 键必须覆盖 Python 侧 `_failure_category_for` 发得出的全部取值。
+/** 键必须覆盖后端 `infer_failure_category` 发得出的全部取值。
  *
  * 取值不是我们这边定的 —— 产生方是
- * `backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py`。
+ * `backend/packages/retainpdf-core/src/models/job/failure.rs`。
  * 第一版这里只写了 5 个，而产生方发 9 个，于是「API Key 错了」会被说成
  * 「可以先重试一次」，用户照着点必然再失败一次。
  *

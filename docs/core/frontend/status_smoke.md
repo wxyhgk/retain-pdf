@@ -36,15 +36,15 @@ docs/ops/reports/frontend-status-smoke-latest.json
 1. 命令行参数
 2. 环境变量
 3. `frontend/web/runtime-config.local.js`
-4. `backend/pipeline/.env/*.env`
+4. `$RETAIN_PDF_ENV_DIR` 下的 `*.env`（没设是 `backend/pipeline/.env/`，和后端一样；没有这个目录就跳过）
 
 默认读取：
 
 - API Base: `frontend/web/runtime-config.local.js` / `frontend/web/runtime-config.js`
 - `X-API-Key`: `frontend/web/runtime-config.local.js`
-- Paddle token: `backend/pipeline/.env/paddle.env`
-- MinerU token: `backend/pipeline/.env/mineru.env`
-- 翻译 API key: `backend/pipeline/.env/deepseek.env`
+- Paddle token: `paddle.env`
+- MinerU token: `mineru.env`
+- 翻译 API key: `deepseek.env`
 
 ## 常用示例
 
