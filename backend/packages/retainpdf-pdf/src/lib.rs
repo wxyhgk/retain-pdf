@@ -7,7 +7,7 @@
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
 //! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；
 //! - `raster`、`canvas`、`color`、`function`、`shading`、`picture`、`paint`：把页面画成像素；
-//! - `merge`、`place`：成品功能（整本合并、双栏对照、水印）。
+//! - `merge`、`place`、`select`：成品功能（整本合并、双栏对照、水印、取几页另成一份）。
 //!
 //! 输入是用户给的任意文件：解析不许 panic，嵌套、解压大小都有上限。
 #![forbid(unsafe_code)]
@@ -32,6 +32,7 @@ mod paint;
 mod picture;
 mod place;
 mod raster;
+mod select;
 mod shading;
 mod text;
 mod write;
