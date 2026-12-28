@@ -30,6 +30,7 @@
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
 | `backend/packages/retainpdf-translation-agent` | `retainpdf-translation-agent` | `retainpdf_translation_agent` | |
+| `backend/packages/retainpdf-toc-agent` | `retainpdf-toc-agent` | `retainpdf_toc_agent` | |
 | `backend/packages/retainpdf-image` | `retainpdf-image` | `retainpdf_image` | |
 | `backend/packages/retainpdf-font` | `retainpdf-font` | `retainpdf_font` | |
 | `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
@@ -43,8 +44,8 @@
 禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）是 `backend/math`、`backend/base` 的 Rust 版，翻译改成 Rust 时用；
 方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
 
-`retainpdf-translation-agent` 是翻译 agent 核心 `backend/translation-agent/retainpdf_translation_agent` 的 Rust 版，还没接进流程，正在用的仍是 Python 版：提示词、请求、断点、请求缓存逐字节一样，
-两边要一起改。改了跑 `cargo test -p <包>`，再用包里的 `tools/compare.py` 拿同一个假模型对照两边（用法在文件开头）。
+`retainpdf-translation-agent`、`retainpdf-toc-agent` 是翻译 agent、目录 agent 的核心（`backend/translation-agent/retainpdf_translation_agent`、
+`backend/toc-agent/retainpdf_toc_agent`）的 Rust 版，还没接进流程，正在用的仍是 Python 版：提示词、请求、结果、断点、请求缓存逐字节一样，两边要一起改。改了跑 `cargo test -p <包>`，再用包里的 `tools/compare.py` 拿同一个假模型对照两边（用法在文件开头）。
 `retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
 

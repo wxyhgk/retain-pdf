@@ -2014,6 +2014,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-toc-agent"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-translation-agent"
 version = "0.1.0"
 dependencies = [
