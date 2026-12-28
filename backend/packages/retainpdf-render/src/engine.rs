@@ -182,7 +182,7 @@ impl Engine {
             None if out.is_timeout => return Err(Failure::new("engine_timeout", format!("排版引擎超时（{seconds} 秒）"))),
             // 桌面版的字体是按需下载的，没下好引擎只会报一句找不到字体。
             _ if self.body_font().is_none() => {
-                return Err(Failure::new("fonts_missing", "没有思源宋体，可能还没下载好：检查网络，在设置里重新下载字体后再渲染"));
+                return Err(Failure::new("fonts_missing", "没有思源宋体，多半是还没下载好：检查网络后重新渲染，会自动再下一次"));
             }
             code => {
                 let code = code.map_or_else(|| "被中断".to_owned(), |code| format!("退出码 {code}"));
