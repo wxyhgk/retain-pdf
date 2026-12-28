@@ -91,7 +91,8 @@ fn explain(error: Error) -> Error {
             let source = if body["error"].as_object().is_some() { &body["error"] } else { &body };
             failures::glm_rejection(&mut rejected, status, &code, prefix(strip(&str_or_empty(&source["message"])), 200));
             rejected.tag("glm_ocr", Some(status), &code);
-            // 没写明的状态码（413 这类），归类时从响应体里找服务商的话
+            // 没写明的状态码（413 这类），归类时从响应体里找服务商的话；它的文字不进错误经过
+            rejected.trace = format!("{}: {}", rejected.kind, rejected.message);
             rejected.context = Some(error);
             rejected.into()
         }

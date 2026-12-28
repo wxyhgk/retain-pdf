@@ -13,6 +13,7 @@ use retainpdf_normalize::passes::pdf::Pdf;
 use retainpdf_py::{
     dict, float, float_repr, int_or, is_number, list, max, min, read_json, str, str_or_empty, strip, truthy, Py,
 };
+use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::events::Event;
 use retainpdf_stage_base::io::{save_json, Layout};
 use std::collections::HashMap;
@@ -152,21 +153,30 @@ fn call(job: &Job, model: &str, model_type: &str, source: &Path) -> Result<Run> 
     std::fs::create_dir_all(&resources).map_err(|error| retainpdf_py::Error::os(&error, &resources))?;
     let variables = HashMap::from([("PADDLEOCR_ACCESS_TOKEN", job.credential.clone())]);
     let finished = process::run(&command, &dir, &variables, timeout)?;
-    write(&dir.join("stdout.log"), process::text(&finished.stdout))?;
-    write(&dir.join("stderr.log"), process::text(&finished.stderr))?;
+    let is_timeout = finished.code.is_none();
+    for (name, output) in [("stdout.log", &finished.stdout), ("stderr.log", &finished.stderr)] {
+        let text = if is_timeout { String::from_utf8_lossy(output).into() } else { process::text(output) };
+        write(&dir.join(name), text)?;
+    }
     let logs = dir.display();
     match finished.code {
         Some(0) => {}
         Some(code) => return Err(runtime(format!("PaddleOCR CLI failed with exit code {code}; logs={logs}"))),
-        None => return Err(runtime(format!("PaddleOCR CLI timed out after {timeout:.0}s; logs={logs}"))),
+        None => {
+            let cause = ErrorInfo::new("TimeoutExpired", format!("Command {command:?} timed out after {timeout} seconds"));
+            let message = format!("PaddleOCR CLI timed out after {timeout:.0}s; logs={logs}");
+            return Err(ErrorInfo { cause: Some(cause.into()), ..ErrorInfo::new("RuntimeError", message) }.into());
+        }
     }
     let result = dir.join("result.json");
     let shown = result.display();
     if !result.is_file() {
         return Err(runtime(format!("PaddleOCR CLI completed without writing result JSON: {shown}")));
     }
-    let payload =
-        read_json(&result).map_err(|error| runtime(format!("invalid PaddleOCR CLI result JSON: {shown}: {}", error.message)))?;
+    let payload = read_json(&result).map_err(|error| {
+        let message = format!("invalid PaddleOCR CLI result JSON: {shown}: {}", error.message);
+        ErrorInfo { cause: Some(crate::Error::from(error)), ..ErrorInfo::new("RuntimeError", message) }
+    })?;
     if payload.as_object().is_none() {
         return Err(runtime(format!("PaddleOCR CLI result must be a JSON object: {shown}")));
     }
