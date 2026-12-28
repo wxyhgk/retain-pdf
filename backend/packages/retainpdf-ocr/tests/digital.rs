@@ -12,8 +12,8 @@ fn prose(page: usize) -> String {
     [
         line("F", 7.0, (20.0, 285.0), &format!("Reference Manual, v{page}")),
         line("F", 9.0, (20.0, 240.0), &format!("Chapter {page} tells how the tool reads")),
-        line("F", 9.0, (20.0, 229.0), "every design it is given.")
-        , line("M", 8.0, (30.0, 200.0), "read_design top -all"),
+        line("F", 9.0, (20.0, 229.0), "every design it is given."),
+        line("M", 8.0, (30.0, 200.0), "read_design top -all"),
         line("F", 7.0, (90.0, 12.0), &(page + 1).to_string()),
     ]
     .concat()
@@ -73,6 +73,22 @@ fn pages_that_need_eyes_are_left_to_ocr() {
         assert!(!digital.has(1), "{at}");
         assert_eq!(digital.count(), 3, "{at}");
     }
+}
+
+/// 从左上角起几条横线、几条竖线。
+fn ruled(rules: &[f64], walls: &[f64]) -> String {
+    let across = rules.iter().map(|y| format!("20 {y} m 180 {y} l S "));
+    across.chain(walls.iter().map(|x| format!("{x} 180 m {x} 250 l S "))).collect::<String>() + &prose(1)
+}
+
+#[test]
+fn a_box_around_a_note_is_not_a_table() {
+    let has = |page: String| read(&[prose(0), page, prose(2), prose(3)]).has(1);
+    assert!(has(ruled(&[180.0, 250.0], &[20.0, 180.0])));
+    // 中间有竖线、有横线，或者只画三条横线的
+    assert!(!has(ruled(&[180.0, 250.0], &[20.0, 90.0, 180.0])));
+    assert!(!has(ruled(&[180.0, 215.0, 250.0], &[20.0, 180.0])));
+    assert!(!has(ruled(&[180.0, 215.0, 250.0], &[])));
 }
 
 #[test]

@@ -243,7 +243,7 @@ fn read(document: &Document, page: Ref) -> Option<Vec<Row>> {
 
 /// 没有图、没有画出来的表格。
 fn has_no_pictures(shapes: &[Shape], rows: &[Row], width: f64, height: f64) -> bool {
-    let (mut strokes, mut rules, mut walls) = (0, 0, 0);
+    let (mut strokes, mut rules, mut walls) = (0, Vec::new(), Vec::new());
     for shape in shapes {
         let [x0, y0, x1, y1] = shape.bbox;
         let (wide, high) = (x1.min(width) - x0.max(0.0), y1.min(height) - y0.max(0.0));
@@ -261,9 +261,11 @@ fn has_no_pictures(shapes: &[Shape], rows: &[Row], width: f64, height: f64) -> b
                 if high <= 3.0 {
                     // 画在字底下的短线是下划线、链接
                     let under_text = rows.iter().any(|row| y0 > row.bbox[1] && y0 < row.bbox[3] + 2.0 && x0 > row.bbox[0] - 2.0 && x1 < row.bbox[2] + 2.0);
-                    rules += usize::from(wide > 20.0 && !under_text);
+                    if wide > 20.0 && !under_text {
+                        rules.push([(y0 + y1) / 2.0, x0, x1]);
+                    }
                 } else if wide <= 3.0 {
-                    walls += usize::from(high > 12.0);
+                    walls.push([(x0 + x1) / 2.0, y0, y1]);
                 } else if wide > 20.0 && high > 12.0 {
                     // 框里全是代码的是代码的底色，别的像图、像表
                     let mut inside = rows.iter().filter(|row| row.baseline > y0 && row.baseline < y1 && row.bbox[0] >= x0 - 2.0 && row.bbox[2] <= x1 + 2.0).peekable();
@@ -278,7 +280,33 @@ fn has_no_pictures(shapes: &[Shape], rows: &[Row], width: f64, height: f64) -> b
             _ => {}
         }
     }
-    strokes < MANY_STROKES && rules < 3 && walls < 2
+    strokes < MANY_STROKES && !has_grid(joined(rules), joined(walls))
+}
+
+/// 一条横线或竖线：[在哪, 从哪, 到哪]。
+type Rule = [f64; 3];
+
+/// 一段段接着画的线连成一条。
+fn joined(mut rules: Vec<Rule>) -> Vec<Rule> {
+    rules.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    let mut out: Vec<Rule> = Vec::new();
+    for rule in rules {
+        match out.iter_mut().rev().find(|own| (own[0] - rule[0]).abs() < 1.0 && rule[1] < own[2] + 2.0 && own[1] < rule[2] + 2.0) {
+            Some(own) => (own[1], own[2]) = (own[1].min(rule[1]), own[2].max(rule[2])),
+            None => out.push(rule),
+        }
+    }
+    out
+}
+
+/// 线画出了格子：有线从框的中间隔开，或者三条以上不挨着竖线的横线。只有外框的是提示框，不是表格。
+fn has_grid(rules: Vec<Rule>, walls: Vec<Rule>) -> bool {
+    let touches = |line: &Rule, at: f64| line[1] - 2.0 < at && at < line[2] + 2.0;
+    let splits = |line: &Rule, others: &[Rule]| {
+        others.iter().any(|other| touches(line, other[0]) && other[1] + 5.0 < line[0] && line[0] < other[2] - 5.0)
+    };
+    let open = rules.iter().filter(|rule| !walls.iter().any(|wall| touches(rule, wall[0]) && touches(wall, rule[0]))).count();
+    open >= 3 || rules.iter().any(|rule| splits(rule, &walls)) || walls.iter().any(|wall| splits(wall, &rules))
 }
 
 /// 页边上的一行：在哪、写的什么（不看数字，页码会变）、是不是最靠外的。
