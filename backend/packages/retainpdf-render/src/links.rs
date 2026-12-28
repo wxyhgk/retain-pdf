@@ -226,7 +226,7 @@ pub fn relocate(output: &mut Document, source: &Document, blocks: &[Block], posi
     let mut result = Relocated::default();
     let mut moves: HashMap<(usize, usize), MovedLink> = HashMap::new();
     let Ok(patterns) = Patterns::new() else { return Ok(result) };
-    let mut by_page: BTreeMap<usize, Vec<&Block>> = BTreeMap::new();
+    let mut by_page: BTreeMap<usize, Vec<&Block>> = positions.keys().map(|page| (*page, Vec::new())).collect();
     let mut groups: HashMap<&str, Vec<&Block>> = HashMap::new();
     for block in blocks {
         by_page.entry(block.page).or_default().push(block);

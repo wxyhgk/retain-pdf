@@ -2091,6 +2091,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-normalize",
  "retainpdf-ocr-model",
+ "retainpdf-render",
  "retainpdf-stage-base",
 ]
 

@@ -9,6 +9,8 @@ render 阶段不能 import translate（阶段解耦），所以跨阶段编排�
 3. 成功后再调 retainpdf_translation.public 的 QA 重算入口。
 有 ``params.phone``（手机版，2026-12-26）时上面几步都不做，整个交给 ``phone_layout.py``：让模型把选的几页排成单栏。
 学习版（自己重新排版时也一样）不精修、不算 QA：正文里的英文是有意放的，两边都会当成漏翻。
+普通渲染从 2026-12-28 起由后端自己的 Rust worker 做（``retainpdf-worker``），它做不了的才整个交到这里，做完再带
+``--refresh-qa`` 回来重算 QA。
 精修和 QA 失败都只记日志 / 报告，不影响渲染结果。
 """
 from __future__ import annotations
@@ -133,7 +135,18 @@ def make_phone_layout_for_render_spec(spec_path: Path | None) -> bool:
     return True
 
 
+def _only_refreshes_qa_from_argv() -> bool:
+    """``--refresh-qa``：译文 PDF 已经由后端的 Rust 渲染 worker 做好，这里只重算 QA。"""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--refresh-qa", action="store_true")
+    args, _unknown = parser.parse_known_args()
+    return args.refresh_qa
+
+
 def main() -> None:
+    if _only_refreshes_qa_from_argv():
+        refresh_translation_qa_for_render_spec(_spec_path_from_argv())
+        return
     if make_phone_layout_for_render_spec(_optional_spec_path_from_argv()):
         return
     build_study_version_for_render_spec(_optional_spec_path_from_argv())

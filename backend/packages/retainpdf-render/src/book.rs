@@ -192,7 +192,7 @@ impl Book<'_> {
             drawings.insert(&*index.to_string(), found.map_err(broken)?);
         }
         for (name, key) in [("rpr_fit_raster_pages", "raster"), ("rpr_fit_dense_pages", "dense")] {
-            let pages: Value = wanted.iter().map(|(index, _)| *index).filter(|index| drawings.get(&*index.to_string()).is_some_and(|page| retainpdf_py::truthy(&page[key]))).map(|index| Value::from(index as i64)).collect();
+            let pages: Value = wanted.iter().map(|(index, _)| *index).filter(|index| drawings.get(&index.to_string()).is_some_and(|page| retainpdf_py::truthy(&page[key]))).map(|index| Value::from(index as i64)).collect();
             diagnostics.insert(name, pages);
         }
         let size = write(&self.work_dir.join("drawings.json"), &drawings.into())?;

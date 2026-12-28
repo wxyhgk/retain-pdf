@@ -229,7 +229,7 @@ fn version(dir: &Path) -> String {
     let package = std::fs::read_to_string(dir.join("engine/package.json")).ok().and_then(|text| parse(&text).ok());
     let version = package.and_then(|package| Some(package.text("version").ok()?.into_owned())).unwrap_or_default();
     let upstream = std::fs::read_to_string(dir.join("UPSTREAM")).unwrap_or_default();
-    let commit = upstream.lines().filter_map(|line| line.split_once('=')).filter(|(key, _)| key.trim() == "commit").last();
+    let commit = upstream.lines().filter_map(|line| line.split_once('=')).filter(|(key, _)| key.trim() == "commit").next_back();
     match commit.map(|(_, commit)| commit.trim().chars().take(12).collect::<String>()) {
         Some(commit) if !commit.is_empty() && !version.is_empty() => format!("{version}+{commit}"),
         _ => version,

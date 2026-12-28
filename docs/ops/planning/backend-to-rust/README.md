@@ -13,7 +13,8 @@
 | `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份等重排 agent、pi 不再用它的模型请求层和提示词再删 |
 | `provider-ocr` | 下一步 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
-| `render-only`、`layout-docx`、`book`、`provider-case` | 未开始 |
+| `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版、手机版、refine、Typst 退路和渲染后的译文质检还转给 Python；翻译时提前做渲染准备的辅助进程去掉了 |
+| `layout-docx`、`book`、`provider-case` | 未开始 |
 
 和 Python 版对照的结果（本机真实文件）：
 
@@ -25,6 +26,9 @@
   另外 1392 份原始结果只比适配器，全部逐字节一致。722 页的书 75 → 11 秒。
 - 去字（排版第一步，还没接上）：80 份、10705 页，删掉的个数、剩下的文字全部一致；4 页有裁剪边的像素差，是 Python 版把裁剪标记
   挪错了位置。47 → 14 秒。
+- 渲染整个阶段：40 个真实任务（80 页以内）各跑一遍，退出码、事件、产物种类全部一致，558 → 240 秒。剩下的差别看过都是 Rust 更对：
+  首行缩进（公式多的行 Python 会认错，5 处里 4 处 Rust 对，另 1 处改了）、有一份目录页的链接（Python 擦字时丢掉一半）、
+  有一份表格能配上的格子（Python 只配上一半）；另有零星抗锯齿像素。
 - 公式处理 1178 万次调用、失败归类 20 万次，和 Python 版零差别。
 - 提问 agent：两边接同一个假模型、假后端，828 个场景只有 4 个不同（GBK 报错正文、上下文长度写错时的退出码两类），
   另有 750 段随机工具对话、250 个真实服务商域名场景、90 个请求体零差别；真模型试过 haiku、qwen。

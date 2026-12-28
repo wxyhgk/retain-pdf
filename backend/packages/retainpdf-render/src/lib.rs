@@ -13,6 +13,7 @@
 //! - `book`：整本正文排好、查公式、放好链接；`fit_report`：排得挤不挤的报告。
 //! - `toc_replace`：目录页只换标题；`toc`：目录标题的末行留给页码；`tables`：翻译过的表格放回原表框里。
 //! - `reader_layout`：阅读页照着画字的版面。
+//! - `stage`：渲染阶段本身，照 spec 从头跑到写出 PDF；`translations`：读翻译阶段交过来的译文。
 
 #![forbid(unsafe_code)]
 
@@ -36,8 +37,10 @@ mod pixels;
 mod place;
 pub mod reader_layout;
 pub mod rect;
+pub mod stage;
 pub mod tables;
 pub mod toc;
 pub mod toc_replace;
 pub mod tokens;
+pub mod translations;
 pub mod typography;

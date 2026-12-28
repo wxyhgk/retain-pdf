@@ -1,0 +1,138 @@
+//! 整个渲染阶段：真起排版引擎（没有 Node 的机器跳过那一条），一页小 PDF 从译文做到成品。
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use retainpdf_json::{object, parse, to_string, Object, Style, Value};
+use retainpdf_pdf::Document;
+use retainpdf_render::engine::Engine;
+use retainpdf_render::stage::{run, Spec};
+use retainpdf_stage_base::events::{EventWriter, Events};
+
+struct Job(PathBuf);
+
+fn list(items: impl IntoIterator<Item = Value>) -> Value {
+    items.into_iter().collect()
+}
+
+fn write(path: &Path, value: &Value) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, to_string(value, &Style::utf8(None))).unwrap();
+}
+
+fn read(path: PathBuf) -> Value {
+    parse(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+impl Job {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("retainpdf-render-stage-{}-{name}", std::process::id()));
+        _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("source")).unwrap();
+        std::fs::write(root.join("source/paper.pdf"), pdf()).unwrap();
+        let bbox = || list([60.0, 80.0, 540.0, 110.0].map(Value::from));
+        let fields = [
+            ("item_id", "p001-b000"), ("block_id", "p001-b000"), ("block_type", "text"), ("block_kind", "text"), ("layout_role", "paragraph"),
+            ("semantic_role", "body"), ("structure_role", "body"), ("raw_block_type", "text"), ("normalized_sub_type", "body"), ("asset_id", ""),
+            ("source_text", "Atoms emit light."), ("translated_text", "原子发出光。"), ("math_mode", "direct_typst"), ("final_status", "translated"),
+        ];
+        let mut item: Object = fields.into_iter().collect();
+        for (key, value) in [("policy_translate", Value::from(true)), ("should_translate", true.into()), ("reading_order", 0_i64.into()), ("page_idx", 0_i64.into()), ("block_idx", 0_i64.into()), ("bbox", bbox())] {
+            item.insert(key, value);
+        }
+        write(&root.join("translated/page-001.json"), &list([item.into()]));
+        let page = object! { "page_index" => 0_i64, "path" => "page-001.json" };
+        write(&root.join("translated/translation-manifest.json"), &object! { "schema" => "translation_manifest_v1", "schema_version" => 1_i64, "pages" => list([page]) });
+        let block = object! {
+            "block_id" => "p001-b000", "page_index" => 0_i64, "order" => 0_i64, "type" => "text", "sub_type" => "body", "bbox" => bbox(),
+            "text" => "Atoms emit light.", "lines" => list([]), "segments" => list([]), "tags" => list([]),
+        };
+        let page = object! { "page_index" => 0_i64, "page" => 1_i64, "width" => 600.0, "height" => 800.0, "unit" => "pt", "blocks" => list([block]) };
+        write(&root.join("ocr/normalized/document.v1.json"), &object! { "schema" => "normalized_document_v1", "page_count" => 1_i64, "pages" => list([page]) });
+        Self(root)
+    }
+
+    fn spec(&self, params: Object) -> retainpdf_py::Result<Spec> {
+        let path = |name: &str| self.0.join(name).display().to_string();
+        let mut all: Object = [("engine", "rpr_fit"), ("render_mode", "auto"), ("typst_font_family", "Source Han Serif SC")].into_iter().collect();
+        params.into_iter().for_each(|(key, value)| _ = all.insert(key, value));
+        let spec = object! {
+            "schema_version" => "render.stage.v1", "stage" => "render",
+            "job" => object! { "job_id" => "j", "job_root" => path(""), "workflow" => "book" },
+            "inputs" => object! { "source_pdf" => path("source/paper.pdf"), "translations_dir" => path("translated") },
+            "params" => all,
+        };
+        let file = self.0.join("specs/render.spec.json");
+        write(&file, &spec);
+        Spec::load(&file)
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn pdf() -> Vec<u8> {
+    let content = "BT /F 12 Tf 60 700 Td (Atoms emit light.) Tj ET";
+    format!(
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj \
+         3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F 5 0 R>>>>/Contents 4 0 R>>endobj \
+         4 0 obj<</Length {}>>stream\n{content}\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj trailer<</Root 1 0 R>>",
+        content.len()
+    ).into_bytes()
+}
+
+#[test]
+fn a_page_goes_from_translation_to_pdf() {
+    if let Err(missing) = Engine::find() {
+        eprintln!("跳过：{}", missing.message);
+        return;
+    }
+    let job = Job::new("whole");
+    let spec = job.spec(Object::new()).unwrap();
+    assert_eq!(spec.unsupported(), None);
+    let lines = Mutex::new(Vec::new());
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    run(&spec, &events, &|line| lines.lock().unwrap().push(line.to_owned())).unwrap();
+
+    let made = Document::open(&job.0.join("rendered/paper-translated.pdf")).unwrap();
+    let words: String = made.text_page(made.page_ids().unwrap()[0]).unwrap().words().iter().map(|word| word.text.clone()).collect();
+    assert_eq!(words, "原子发出光。");
+
+    let summary = read(job.0.join("artifacts/pipeline_summary.json"));
+    assert_eq!((summary["pages_processed"].as_i64(), summary["effective_render_mode"].as_str()), (Some(1), Some("overlay")));
+    assert_eq!(summary["render_engine"]["effective"].as_str(), Some("rpr_fit"));
+    assert_eq!(read(job.0.join("artifacts/fit_report.v1.json"))["status"].as_str(), Some("ok"));
+    // 后端从这几行读产物在哪
+    let lines = lines.into_inner().unwrap();
+    for label in ["events jsonl: ", "output pdf: ", "summary: ", "pages processed: 1", "total time: "] {
+        assert!(lines.iter().any(|line| line.starts_with(label)), "{label} {lines:?}");
+    }
+    let log = std::fs::read_to_string(job.0.join("logs/pipeline_events.jsonl")).unwrap();
+    let steps: Vec<String> = log.lines().map(|line| parse(line).unwrap()).map(|event| event["message"].as_str().unwrap().to_owned()).collect();
+    assert_eq!((&*steps[0], &**steps.last().unwrap()), ("render-only worker 已启动", "render-only 阶段完成"));
+    assert!(steps.iter().any(|step| step == "渲染准备：正在分析页面结构（1/4）"));
+}
+
+#[test]
+fn what_rust_cannot_do_yet_is_named() {
+    let job = Job::new("unsupported");
+    let what = |key: &str, value: Value| job.spec([(key, value)].into_iter().collect()).unwrap().unsupported().map(str::to_owned);
+    assert_eq!(what("engine", "typst".into()).as_deref(), Some("engine \"typst\""));
+    assert_eq!(what("render_mode", "dual".into()).as_deref(), Some("render mode \"dual\""));
+    assert_eq!(what("typst_font_family", "LXGW WenKai".into()).as_deref(), Some("font \"lxgw wenkai\""));
+    assert_eq!(what("study", object! { "level" => "cet4" }).as_deref(), Some("study"));
+    assert_eq!(what("phone", object! { "pages" => list([]) }).as_deref(), Some("phone"));
+    assert_eq!(what("refine", object! { "mode" => "review" }).as_deref(), Some("refine"));
+    assert_eq!(what("refine", object! { "mode" => "off" }), None);
+    assert_eq!(what("pdf_compress_dpi", 150_i64.into()).as_deref(), Some("pdf_compress_dpi"));
+}
+
+#[test]
+fn missing_inputs_say_which() {
+    let job = Job::new("missing");
+    std::fs::remove_file(job.0.join("source/paper.pdf")).unwrap();
+    assert!(job.spec(Object::new()).unwrap_err().to_string().starts_with("source pdf not found: "));
+}

@@ -4,29 +4,34 @@
 //! 标准输出每行 `label: value`，由 `retainpdf-runner` 的 `stdout_parser` 读。
 #![forbid(unsafe_code)]
 
+mod render;
+
 use retainpdf_normalize::{passes::ocr_model::OcrModel, py, stage};
 use retainpdf_ocr_model::SmallOcr;
 use retainpdf_stage_base::error::ErrorInfo;
 use retainpdf_stage_base::failure::{report_failure, Worker};
 use std::cell::OnceCell;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 /// 命令行是 worker 子命令（`<程序> normalize-ocr --spec <文件>`）就跑它，返回退出码；不是就返回 `None`，照常当服务起。
+/// `render-only` 后面还能跟 `--python <程序>`：Rust 版做不了的交给它。
 pub fn run_if_requested() -> Option<ExitCode> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let stage: fn(&Path) -> Result<(), String> = match args.first()?.to_str()? {
-        "normalize-ocr" => normalize_ocr,
+    let stage: fn(&Path, Option<&Path>) -> Result<(), String> = match args.first()?.to_str()? {
+        "normalize-ocr" => |spec, _| normalize_ocr(spec),
+        "render-only" => render::run,
         _ => return None,
     };
-    let [_, flag, spec] = &args[..] else { return Some(usage()) };
-    if flag != "--spec" {
-        return Some(usage());
-    }
+    let (spec, python) = match &args[1..] {
+        [flag, spec] if flag == "--spec" => (spec, None),
+        [flag, spec, other, python] if flag == "--spec" && other == "--python" => (spec, Some(PathBuf::from(python))),
+        _ => return Some(usage()),
+    };
     // 嵌套很深的坏文件要的栈比主线程多
     let spec = Path::new(spec).to_owned();
-    let done = std::thread::Builder::new().stack_size(64 << 20).spawn(move || stage(&spec)).map(|thread| thread.join());
+    let done = std::thread::Builder::new().stack_size(64 << 20).spawn(move || stage(&spec, python.as_deref())).map(|thread| thread.join());
     Some(match done {
         Ok(Ok(Ok(()))) => ExitCode::SUCCESS,
         Ok(Ok(Err(error))) => {
@@ -43,7 +48,7 @@ pub fn run_if_requested() -> Option<ExitCode> {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("usage: <program> normalize-ocr --spec <file>");
+    eprintln!("usage: <program> normalize-ocr|render-only --spec <file> [--python <program>]");
     ExitCode::from(2)
 }
 

@@ -166,6 +166,6 @@ pub fn fit_report(report: &Value, mode: &str, seconds: f64, formulas: &Formulas,
 /// 摘要里去掉一串串编号，放进任务记录。
 pub fn short_summary(report: &Value) -> Object {
     let mut short = report["summary"].as_object().cloned().unwrap_or_default();
-    ["overflow_item_ids", "emergency_item_ids"].iter().for_each(|key| _ = short.remove(*key));
+    ["overflow_item_ids", "emergency_item_ids"].iter().for_each(|key| _ = short.remove(key));
     short
 }

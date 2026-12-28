@@ -181,13 +181,17 @@ pub fn indents(document: &Document, page: Ref, items: &[Item<'_>], text: &TextPa
     let widths = items.iter().filter(|item| item.block.kind() == "text" && !item.is_annotation());
     let usual_width = median(widths.map(|item| item.bbox.map_or(0.0, |bbox| bbox.width())).collect()).unwrap_or(0.0);
     let size = usual_size(items);
-    let rows: Vec<Rect> = text
+    let rows: Vec<Row> = text
         .blocks
         .iter()
         .flat_map(|block| &block.lines)
         .filter(|line| line.spans.iter().any(|span| span.chars.iter().any(|char| !is_space(char.c))))
-        .map(|line| Rect::new(line.bbox[0], line.bbox[1], line.bbox[2], line.bbox[3]))
-        .filter(|line| !line.is_empty())
+        .filter(|line| line.bbox[0] < line.bbox[2] && line.bbox[1] < line.bbox[3])
+        .map(|line| {
+            let chars = line.spans.iter().flat_map(|span| &span.chars).filter(|char| !is_space(char.c));
+            let middle = median(chars.map(|char| (char.bbox[1] + char.bbox[3]) / 2.0).collect()).unwrap_or_default();
+            Row { left: line.bbox[0], right: line.bbox[2], top: line.bbox[1], middle }
+        })
         .collect();
     let (mut found, mut looks) = (vec![0.0; items.len()], Vec::new());
     for (index, item) in items.iter().enumerate() {
@@ -260,20 +264,27 @@ fn accepted(lefts: &[f64], least: f64, size: f64) -> f64 {
     if indent < least { 0.0 } else { round(indent.min((size * 2.2).max(8.0)), 2) }
 }
 
+/// 文字层里的一行。
+struct Row {
+    left: f64,
+    right: f64,
+    top: f64,
+    /// 多数字的中线：行里有大求和号时，上下沿的中点会跑到别处。
+    middle: f64,
+}
+
 /// 文字层里这一块每行从哪开始；不到两行是没盖住这一块。
-fn row_lefts(bbox: &Rect, rows: &[Rect]) -> Option<Vec<f64>> {
+fn row_lefts(bbox: &Rect, rows: &[Row]) -> Option<Vec<f64>> {
     let area = bbox.pad(2.0, 2.0);
-    let is_inside = |row: &&Rect| {
-        (area.x0..=area.x1).contains(&((row.x0 + row.x1) / 2.0)) && (area.y0..=area.y1).contains(&((row.y0 + row.y1) / 2.0))
-    };
-    let mut inside: Vec<&Rect> = rows.iter().filter(is_inside).collect();
-    inside.sort_by(|a, b| a.y0.total_cmp(&b.y0).then(a.x0.total_cmp(&b.x0)));
+    let is_inside = |row: &&Row| (area.x0..=area.x1).contains(&((row.left + row.right) / 2.0)) && (area.y0..=area.y1).contains(&row.middle);
+    let mut inside: Vec<&Row> = rows.iter().filter(is_inside).collect();
+    inside.sort_by(|a, b| a.top.total_cmp(&b.top).then(a.left.total_cmp(&b.left)));
     let mut lefts: Vec<(f64, f64)> = Vec::new();
     for row in inside {
         match lefts.last_mut() {
             // 同一行换了字体、有上下标会断成几段
-            Some((left, top)) if (*top - row.y0).abs() < 2.0 => *left = left.min(row.x0),
-            _ => lefts.push((row.x0, row.y0)),
+            Some((left, top)) if (*top - row.top).abs() < 2.0 => *left = left.min(row.left),
+            _ => lefts.push((row.left, row.top)),
         }
     }
     (lefts.len() >= 2).then(|| lefts.into_iter().map(|(left, _)| left).collect())
@@ -311,4 +322,18 @@ fn ink_lefts(picture: &retainpdf_image::Image, bbox: &Rect) -> Vec<usize> {
 /// 给别的模块用：去掉两头空白的编号。
 pub(crate) fn id(item: &Value) -> Result<String> {
     Ok(strip(&item.text("item_id")?).to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tall_sign_does_not_push_its_row_out_of_the_block() {
+        let row = |left: f64, top: f64, middle: f64| Row { left, right: left + 340.0, top, middle };
+        let rows = [row(174.6, 294.3, 316.0), row(156.8, 321.4, 328.0), row(174.6, 334.8, 340.0)];
+        let lefts = row_lefts(&Rect::new(154.0, 311.0, 519.0, 334.0), &rows).unwrap();
+        assert_eq!(lefts, [174.6, 156.8]);
+        assert_eq!(accepted(&lefts, 5.0, 10.0), 17.8);
+    }
 }
