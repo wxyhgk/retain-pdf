@@ -1,0 +1,145 @@
+{
+  "domain_context_response": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "domain_context_response",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "translation_guidance": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "summary",
+          "translation_guidance"
+        ]
+      }
+    }
+  },
+  "continuation_review_response": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "continuation_review_response",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "pair_id": {
+                  "type": "string"
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "join",
+                    "break"
+                  ]
+                }
+              },
+              "required": [
+                "pair_id",
+                "decision"
+              ]
+            }
+          }
+        },
+        "required": [
+          "decisions"
+        ]
+      }
+    }
+  },
+  "garbled_reconstruction_response": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "garbled_reconstruction_response",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "translated_text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "translated_text"
+        ]
+      }
+    }
+  },
+  "translation_single_decision_response": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "translation_single_decision_response",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "translated_text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "translated_text"
+        ]
+      }
+    }
+  },
+  "formula_segment_response": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "formula_segment_response",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "segment_id": {
+                  "type": "string"
+                },
+                "translated_text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "segment_id",
+                "translated_text"
+              ]
+            }
+          }
+        },
+        "required": [
+          "segments"
+        ]
+      }
+    }
+  }
+}

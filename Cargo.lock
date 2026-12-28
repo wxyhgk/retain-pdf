@@ -1638,6 +1638,17 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-flate",
  "retainpdf-json",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-blocks"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
  "retainpdf-py",
  "retainpdf-regex",
 ]
@@ -1875,6 +1886,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-model-client"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
+]
+
+[[package]]
+name = "retainpdf-model-wire"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-net"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-py",
+]
+
+[[package]]
 name = "retainpdf-net-guard"
 version = "0.1.0"
 dependencies = [
@@ -1963,6 +2004,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.2.17",
+ "hyper",
  "libc",
  "once_cell",
  "reqwest",
@@ -1970,8 +2012,14 @@ dependencies = [
  "retainpdf-ask-agent",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-json",
+ "retainpdf-model-client",
+ "retainpdf-net",
  "retainpdf-proc",
+ "retainpdf-py",
  "retainpdf-relay",
+ "retainpdf-stage-base",
+ "retainpdf-translation-core",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2101,6 +2149,18 @@ dependencies = [
  "retainpdf-json",
  "retainpdf-py",
  "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-translation-core"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-json",
+ "retainpdf-math",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
 ]
 
 [[package]]

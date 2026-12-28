@@ -1,0 +1,14 @@
+[package]
+name = "retainpdf-translation-core"
+version = "0.1.0"
+edition = "2021"
+description = "翻译的公共部分：译文文件、翻译单元、占位符、术语、上下文、诊断、提示词"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-blocks = { path = "../retainpdf-blocks" }
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-math = { path = "../retainpdf-math" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }

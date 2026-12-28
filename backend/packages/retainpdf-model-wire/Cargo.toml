@@ -1,0 +1,12 @@
+[package]
+name = "retainpdf-model-wire"
+version = "0.1.0"
+edition = "2021"
+description = "模型接口的线上写法：OpenAI Chat、OpenAI Responses、Anthropic 三种协议的地址、请求头、消息、思考字段"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-net = { path = "../retainpdf-net" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }

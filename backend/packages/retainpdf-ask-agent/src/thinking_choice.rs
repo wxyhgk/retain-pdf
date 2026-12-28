@@ -1,7 +1,7 @@
 //! 记住用户上次选的思考档位：`{"version": 1, "levels": {"<协议>|<地址>|<模型>": "<档位>"}}`。
 //! 几个 agent 同时写，后写的赢；读不了、写不了都当没有，不影响提问。
 use crate::py::strip;
-use crate::text::random_hex;
+use crate::wire::random_hex;
 use retainpdf_json::{object, parse, to_string, Object, Style, Value};
 use std::io::Write as _;
 use std::path::Path;
