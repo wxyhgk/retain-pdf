@@ -39,10 +39,14 @@ COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
 COPY backend/packages/retainpdf-render ./backend/packages/retainpdf-render
 COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
+COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
+COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
+COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
+COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
 COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
@@ -89,10 +93,14 @@ COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
 COPY backend/packages/retainpdf-render ./backend/packages/retainpdf-render
 COPY backend/packages/retainpdf-py ./backend/packages/retainpdf-py
 COPY backend/packages/retainpdf-normalize ./backend/packages/retainpdf-normalize
+COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
+COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
+COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-math ./backend/packages/retainpdf-math
 COPY backend/packages/retainpdf-stage-base ./backend/packages/retainpdf-stage-base
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
+COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
 COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
@@ -106,6 +114,8 @@ COPY backend/contracts/job-data.v1.schema.json ./backend/contracts/job-data.v1.s
 # OCR 服务商清单：retainpdf-core 和 retainpdf-config 编译时嵌入（清单是服务商的唯一来源）。
 COPY backend/config/ocr_providers.json ./backend/config/ocr_providers.json
 COPY backend/config/runtime_assets.json ./backend/config/runtime_assets.json
+# 翻译的提示词：retainpdf-translation-core 编译时嵌入，和 Python 版用同一份文件。
+COPY backend/translation/retainpdf_translation/prompts ./backend/translation/retainpdf_translation/prompts
 # COPY 保留构建上下文里的 mtime，可能比 cook 产物还旧；touch 一遍保证工作区
 # crate 一定按真实源码重编，而不是沿用 cook 阶段的空壳。
 RUN find database backend -name '*.rs' -exec touch {} + \

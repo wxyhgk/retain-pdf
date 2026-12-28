@@ -17,7 +17,7 @@ fn declared(code: &str, message: &str) -> ErrorInfo {
 }
 
 fn response(status: i64, url: &str, body: &str) -> Option<Response> {
-    Some(Response { status: Some(status), url: url.into(), body: body.into() })
+    Some(Response { status: Some(status), url: url.into(), body: body.into(), ..Response::default() })
 }
 
 #[test]

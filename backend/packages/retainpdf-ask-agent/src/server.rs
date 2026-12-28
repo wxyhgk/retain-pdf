@@ -14,7 +14,7 @@ use crate::openui::{wanted_sections, OpenUiTools, CHECK_CALLS_PER_TURN, CHECK_TO
 use crate::py::{self, prefix, strip, Py};
 use crate::selection::{has_preamble, selection_from_meta, selection_text, with_anchor};
 use crate::stream::{Event, Model, Options, ThinkingOptions};
-use crate::text::random_hex;
+use crate::wire::random_hex;
 use crate::tools::{lock, ToolResult, Tools};
 use crate::wire::{extend, is_type, text_part};
 use crate::{Error, Result};

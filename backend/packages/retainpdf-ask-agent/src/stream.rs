@@ -6,19 +6,19 @@
 //! 消息是中性写法（OpenAI Chat 的样子）。一问之内工具来回的写法：
 //! - `{"role": "assistant", "content", "tool_calls": [{"id", "name", "arguments"}], "native"}`
 //! - `{"role": "tool", "tool_call_id", "name", "content", "images": [{"mime_type", "data"}], "is_error"}`
-use crate::http::{Body, Cancel, Failure, Http, Request, Response};
+use crate::http::{decode, Body, Cancel, Failure, Http, Request, Response, Url};
 use crate::py::{self, prefix, strip, Py};
-use crate::text::{random_hex, Url};
 use crate::thinking_probe;
 use crate::wire::{self, count, data_url, expect_str, is_type, mark_cache, text_part, Candidates, Headers, Protocol, ThinkingMenu};
 use crate::{Error, Result};
 use retainpdf_json::{array, object, parse, to_string, Object, Style, Value};
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READ_TIMEOUT: Duration = Duration::from_secs(180);
+static OPENCODE_SESSION: LazyLock<String> = LazyLock::new(|| format!("retainpdf-{}", wire::dashed(&wire::random_hex())));
 const IMAGES_NOTE: &str = "上面工具取回的页图：";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -192,7 +192,7 @@ impl ModelClient {
             let mut response = match self.http.send(&request, cancel) {
                 Ok(response) => response,
                 Err(Failure::Cancelled) => return Ok(Lines::ended(request, cancel)),
-                Err(failure) => return Err(failure.of_model(&request, false)),
+                Err(failure) => return Err(failure.of_model(&request, false).into()),
             };
             // 多半是不认这种思考写法
             if response.status == 400 && index < last {
@@ -200,9 +200,9 @@ impl ModelClient {
             }
             if response.status >= 400 {
                 return match response.read_all() {
-                    Ok(body) => Err(http_error(response.status, &response.content_type, body)),
+                    Ok(body) => Err(http_error(response.status, response.header("Content-Type"), body)),
                     Err(Failure::Cancelled) => Ok(Lines::ended(request, cancel)),
-                    Err(failure) => Err(failure.of_model(&request, true)),
+                    Err(failure) => Err(failure.of_model(&request, true).into()),
                 };
             }
             return Ok(Lines { body: Some(response.body), request, cancel: cancel.clone(), buffer: Vec::new(), ready: Vec::new() });
@@ -229,19 +229,8 @@ impl Model for ModelClient {
     }
 }
 
-/// 没写字符集的 `text/*` 按 Latin-1 读，和 `requests` 一样。
-fn error_text(content_type: &str, body: &[u8]) -> String {
-    let content_type = content_type.to_lowercase();
-    let charset = content_type.split_once("charset=").map(|(_, rest)| rest.split(';').next().unwrap_or("").trim_matches([' ', '"', '\'']));
-    match charset {
-        Some("iso-8859-1" | "latin-1" | "latin1") => body.iter().copied().map(char::from).collect(),
-        None if content_type.contains("text") => body.iter().copied().map(char::from).collect(),
-        _ => String::from_utf8_lossy(body).into_owned(),
-    }
-}
-
 fn http_error(status: u16, content_type: &str, body: Vec<u8>) -> Error {
-    let text = error_text(content_type, &body);
+    let text = decode(content_type, &body);
     let detail = match parse(&text) {
         Ok(payload) => {
             let error = &payload["error"];
@@ -312,7 +301,7 @@ impl Lines {
                     self.body = None;
                     return Ok(None);
                 }
-                Err(failure) => return Err(failure.of_model(&self.request, true)),
+                Err(failure) => return Err(failure.of_model(&self.request, true).into()),
             };
             if let Some(end) = end {
                 let bytes: Vec<u8> = self.buffer.drain(..end).collect();
@@ -377,7 +366,7 @@ fn or<'a>(text: &'a str, fallback: &'a str) -> &'a str {
 }
 
 fn new_call_id() -> String {
-    format!("call_{}", &random_hex()[..12])
+    format!("call_{}", &wire::random_hex()[..12])
 }
 
 fn add(block: &mut Object, key: &str, more: &str) {
@@ -508,7 +497,7 @@ impl ModelClient {
         let (prefix, suffix) = split_tool_turns(messages);
         let mut bodies = Vec::new();
         for fields in with_summaries(candidates) {
-            let mut body = wire::anthropic_body(&self.connection.model, prefix, &fields, self.cache_system)?;
+            let mut body = wire::anthropic_body(&self.connection.model, prefix, &fields, wire::Shape::default(), self.cache_system)?;
             let max_tokens = body.get("max_tokens").and_then(Value::as_i64).unwrap_or(0);
             let max_tokens = self.max_output_tokens.unwrap_or(max_tokens.max(effort_floor(&fields)));
             body.insert("max_tokens", max_tokens);
@@ -706,7 +695,7 @@ impl ModelClient {
             body
         };
         let url = wire::chat_url(&self.connection.base_url);
-        let headers = wire::openai_headers(&self.connection.api_key, &self.connection.base_url);
+        let headers = wire::openai_headers(&self.connection.api_key, &self.connection.base_url, &OPENCODE_SESSION);
         let mut usage = Object::new();
         let mut calls: BTreeMap<i64, PartialCall> = BTreeMap::new();
         let mut reasoning = String::new();
@@ -801,7 +790,7 @@ impl ModelClient {
         let prefix = wire::merge_system(prefix);
         let mut bodies = Vec::new();
         for fields in candidates {
-            let mut body = wire::responses_body(&self.connection.model, &prefix, fields)?;
+            let mut body = wire::responses_body(&self.connection.model, &prefix, fields, wire::Shape::default())?;
             body.insert("stream", true);
             if let Some(reasoning) = body.get_mut("reasoning").and_then(Value::as_object_mut) {
                 let effort = reasoning.get("effort").unwrap_or(&Value::Null);
@@ -827,7 +816,7 @@ impl ModelClient {
             bodies.push(body);
         }
         let url = wire::responses_url(Protocol::Responses.base_url(&self.connection.base_url));
-        let headers = wire::openai_headers(&self.connection.api_key, &self.connection.base_url);
+        let headers = wire::openai_headers(&self.connection.api_key, &self.connection.base_url, &OPENCODE_SESSION);
         let mut called = false;
         self.post(&url, &headers, bodies, cancel)?.each(|event, data| {
             match event {
@@ -876,5 +865,5 @@ impl ModelClient {
 pub(crate) fn fetch_json(http: &dyn Http, request: &Request) -> Result<(u16, Value)> {
     let mut response: Response = http.send(request, &Cancel::new()).map_err(|failure| failure.of_model(request, false))?;
     let body = response.read_all().map_err(|failure| failure.of_model(request, true))?;
-    Ok((response.status, if response.status == 200 { parse(&error_text(&response.content_type, &body))? } else { Value::Null }))
+    Ok((response.status, if response.status == 200 { parse(&decode(response.header("Content-Type"), &body))? } else { Value::Null }))
 }

@@ -83,7 +83,7 @@ impl Http for Recorded {
 
 fn reply(status: i64, content_type: &str, content: &[u8]) -> Response {
     let parts: Vec<Vec<u8>> = content.chunks(if content.len() < 50_000 { 7 } else { 4096 }).map(<[u8]>::to_vec).collect();
-    Response { status: status as u16, content_type: content_type.into(), body: Box::new(Parts(parts.into_iter())) }
+    Response::new(status as u16, content_type, Box::new(Parts(parts.into_iter())))
 }
 
 struct Input(Receiver<Vec<u8>>, Vec<u8>);

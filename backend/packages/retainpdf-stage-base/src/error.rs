@@ -50,7 +50,15 @@ pub struct ErrorInfo {
 pub struct Response {
     pub status: Option<i64>,
     pub url: String,
+    pub headers: Vec<(String, String)>,
     pub body: String,
+}
+
+impl Response {
+    /// 不分大小写，去掉两头空白；没有是空串。
+    pub fn header(&self, name: &str) -> &str {
+        self.headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map_or("", |(_, value)| retainpdf_py::strip(value))
+    }
 }
 
 impl ErrorInfo {
