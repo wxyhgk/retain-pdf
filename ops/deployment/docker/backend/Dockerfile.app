@@ -33,6 +33,12 @@ COPY backend/packages/retainpdf-files ./backend/packages/retainpdf-files
 COPY backend/packages/retainpdf-platform ./backend/packages/retainpdf-platform
 COPY backend/packages/retainpdf-providers ./backend/packages/retainpdf-providers
 COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
+COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
+COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
+COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
+COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
+COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
 RUN cargo chef prepare --recipe-path recipe.json
 
 # 不装 libssl-dev / pkg-config：依赖树走 rustls + ring，没有 openssl / native-tls
@@ -65,6 +71,12 @@ COPY backend/packages/retainpdf-files ./backend/packages/retainpdf-files
 COPY backend/packages/retainpdf-platform ./backend/packages/retainpdf-platform
 COPY backend/packages/retainpdf-providers ./backend/packages/retainpdf-providers
 COPY backend/packages/retainpdf-proc ./backend/packages/retainpdf-proc
+COPY backend/packages/retainpdf-flate ./backend/packages/retainpdf-flate
+COPY backend/packages/retainpdf-json ./backend/packages/retainpdf-json
+COPY backend/packages/retainpdf-regex ./backend/packages/retainpdf-regex
+COPY backend/packages/retainpdf-image ./backend/packages/retainpdf-image
+COPY backend/packages/retainpdf-font ./backend/packages/retainpdf-font
+COPY backend/packages/retainpdf-pdf ./backend/packages/retainpdf-pdf
 # 编译期 include_str! 读入的契约文件（job_data 的数据集登记表），不在任何工作区成员目录里。
 COPY backend/contracts/job-data.v1.schema.json ./backend/contracts/job-data.v1.schema.json
 # OCR 服务商清单：retainpdf-core 和 retainpdf-config 编译时嵌入（清单是服务商的唯一来源）。
