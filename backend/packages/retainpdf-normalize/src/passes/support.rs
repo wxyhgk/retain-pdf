@@ -35,6 +35,20 @@ pub fn child_object<'a>(value: &'a mut Value, key: &str) -> Result<&'a mut Objec
     child.object_mut()
 }
 
+/// 同上，后面紧跟着调的是 `.get()`、`.setdefault()` 这样的方法 `method`：报错的类型不一样。
+pub fn child_dict<'a>(value: &'a mut Value, key: &str, method: &str) -> Result<&'a mut Value> {
+    if value.find(key)?.is_none() {
+        value.object_mut()?.insert(key, Object::new());
+    }
+    match value.get_mut(key) {
+        Some(child @ Value::Object(_)) => Ok(child),
+        other => {
+            let name = py::type_name(other.as_deref().unwrap_or(&Value::Null));
+            Err(Error::attribute(format!("'{name}' object has no attribute '{method}'")))
+        }
+    }
+}
+
 /// `value.get(key) == text`
 pub fn is(value: &Value, key: &str, text: &str) -> Result<bool> {
     Ok(value.field(key)?.as_str() == Some(text))
@@ -48,14 +62,14 @@ pub fn in_set(value: &Value, set: &[&str]) -> Result<bool> {
     }
 }
 
-/// 不是 `None` 就给出来（`isinstance(x, dict)`）。
-pub fn dict_field<'a>(value: &'a Value, key: &str) -> Result<Option<&'a Value>> {
-    Ok(Some(value.field(key)?).filter(|found| found.as_object().is_some()))
-}
-
 /// `len(text)`
 pub fn width(text: &str) -> usize {
     text.chars().count()
+}
+
+/// `counts = value.setdefault(key, {}); counts[name] = int(counts.get(name, 0)) + by`
+pub fn count(value: &mut Value, key: &str, name: &str, by: i64) -> Result<()> {
+    add(child_dict(value, key, "get")?.object_mut()?, name, by)
 }
 
 /// `counts[key] = int(counts.get(key, 0)) + by`
@@ -152,4 +166,60 @@ pub fn rounded(bbox: &Bbox, digits: usize) -> Bbox {
 
 pub fn value(bbox: &Bbox) -> Value {
     bbox.iter().copied().collect()
+}
+
+/// 按几个小数从小到大排，一样的保持原来的先后；有 NaN 也不会出错。
+pub fn sort_by_floats<T, const N: usize>(items: Vec<T>, key: impl Fn(&T) -> [f64; N]) -> Vec<T> {
+    let mut order: Vec<([f64; N], usize)> = items.iter().enumerate().map(|(index, item)| (key(item), index)).collect();
+    // 比小数不会失败。
+    let _ = py::sort(&mut order, |(a, _), (b, _)| Ok(a.iter().zip(b).find(|(a, b)| a != b).is_some_and(|(a, b)| a < b)));
+    let mut items: Vec<Option<T>> = items.into_iter().map(Some).collect();
+    order.into_iter().filter_map(|(_, index)| items[index].take()).collect()
+}
+
+/// `sorted(values)[len(values) // 2]`，一个都没有是 0。
+pub fn middle(values: impl IntoIterator<Item = f64>) -> f64 {
+    let values = sort_by_floats(values.into_iter().collect(), |value| [*value]);
+    values.get(values.len() / 2).copied().unwrap_or(0.0)
+}
+
+/// `x[key]`，没有就报 `KeyError`。
+pub fn item<'a>(value: &'a Value, key: &str) -> Result<&'a Value> {
+    value.find(key)?.ok_or_else(|| Error { kind: "KeyError", message: format!("'{key}'") })
+}
+
+/// 当四个数拆开用的框（`x0, y0, x1, y1 = value`）：个数、类型不对就报错。
+pub fn four(value: &Value) -> Result<Bbox> {
+    let items = py::items(value)?;
+    match items.as_ref() {
+        [a, b, c, d] => {
+            let mut out = [0.0; 4];
+            for (slot, item) in out.iter_mut().zip([a, b, c, d]) {
+                if !py::is_number(item) {
+                    return Err(Error::type_error(format!("must be real number, not {}", py::type_name(item))));
+                }
+                *slot = py::float(item)?;
+            }
+            Ok(out)
+        }
+        items if items.len() < 4 => {
+            Err(Error::value(format!("not enough values to unpack (expected 4, got {})", items.len())))
+        }
+        _ => Err(Error::value("too many values to unpack (expected 4)")),
+    }
+}
+
+/// `x.get(key) or [0, 0, 0, 0]`
+pub fn four_or_zero(value: &Value, key: &str) -> Result<Bbox> {
+    let found = value.field(key)?;
+    if py::truthy(found) {
+        four(found)
+    } else {
+        Ok([0.0; 4])
+    }
+}
+
+/// `str(x.get(key) or "").lower()`
+pub fn lower(value: &Value, key: &str) -> Result<String> {
+    Ok(value.text(key)?.to_lowercase())
 }
