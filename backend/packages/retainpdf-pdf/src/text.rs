@@ -18,13 +18,17 @@ const SAME_PLACE: f64 = 0.1;
 const SPACE: f64 = 0.15;
 const LONGEST_GAP: f64 = 0.8;
 const BASELINE: f64 = 0.8;
-const NEXT_LINE: f64 = 1.4;
+const NEXT_LINE: f64 = 1.5;
+/// 起笔的位置比上一行行首靠右不到这么多点，算没有缩进。
+const ALIGNED: f64 = 0.5;
 
 pub type Rect = [f64; 4];
 
 #[derive(Debug, Clone)]
 pub struct Char {
     pub c: char,
+    /// 内容流里的字符码。
+    pub code: u32,
     pub origin: (f64, f64),
     pub bbox: Rect,
     /// 不可见的字（扫描件上的识别层，或完全透明）。
@@ -132,9 +136,10 @@ struct Pen {
     at: (f64, f64),
     start: (f64, f64),
     direction: (f64, f64),
-    size: f64,
     vertical: bool,
     c: char,
+    /// 第几个文本对象。
+    object: usize,
 }
 
 struct Builder {
@@ -152,7 +157,7 @@ enum Step {
 }
 
 impl Builder {
-    fn step(&self, start: (f64, f64), direction: (f64, f64), size: f64, vertical: bool) -> Step {
+    fn step(&self, start: (f64, f64), direction: (f64, f64), size: f64, vertical: bool, object: usize) -> Step {
         let Some(pen) = &self.pen else { return Step::Block };
         let along = pen.direction.0 * direction.0 + pen.direction.1 * direction.1;
         if pen.vertical != vertical || along < 0.95 {
@@ -170,11 +175,23 @@ impl Builder {
             }
             return Step::Line;
         }
-        if drop.abs() <= NEXT_LINE {
-            return Step::Line;
+        if drop.abs() > NEXT_LINE {
+            return Step::Block;
         }
-        Step::Block
+        // 往右缩进、又是新的一段文本对象：另起一段
+        let line = self.blocks.last().and_then(|block| block.lines.last());
+        let first = line.and_then(|line| line.spans.first()).and_then(|span| span.chars.first());
+        let indented = first.is_some_and(|first| start.0 - first.origin.0 > ALIGNED);
+        if object != pen.object && !vertical && indented {
+            return Step::Block;
+        }
+        Step::Line
     }
+}
+
+/// 这个字后面空出来的地方要不要补空格：西文要，中日韩文字和数学符号不要。
+fn spaced(c: char) -> bool {
+    c != ' ' && matches!(u32::from(c), 0..=0x6ff | 0x2000..=0x20cf)
 }
 
 fn normalized(x: f64, y: f64) -> (f64, f64) {
@@ -182,21 +199,21 @@ fn normalized(x: f64, y: f64) -> (f64, f64) {
     if length > 0.0 { (x / length, y / length) } else { (1.0, 0.0) }
 }
 
-/// 字框的上下沿：字体写得太矮的，按比例撑到一个字高。
-fn extent(font: &PdfFont) -> (f64, f64) {
+/// 字框的上下沿：字体写得不足一个字高的，按比例撑到一个字号。
+fn extent(font: &PdfFont, size: f64, matrix: &Matrix) -> (f64, f64) {
     let (ascent, descent) = (font.ascent, font.descent);
-    let height = ascent - descent;
     if ascent < 1e-3 {
         return (0.9, -0.1);
     }
-    if height < 1.0 && height > 0.0 {
+    if ascent - descent < 1.0 {
+        let height = (ascent - descent) * matrix[2].hypot(matrix[3]) / size;
         return (ascent / height, descent / height);
     }
     (ascent, descent)
 }
 
-fn char_box(matrix: &Matrix, font: &PdfFont, advance: f64) -> Rect {
-    let (ascent, descent) = extent(font);
+fn char_box(matrix: &Matrix, font: &PdfFont, size: f64, advance: f64) -> Rect {
+    let (ascent, descent) = extent(font, size, matrix);
     let corners = if font.vertical {
         [(0.0, 0.0), (1.0, 0.0), (0.0, advance), (1.0, advance)]
     } else {
@@ -221,7 +238,7 @@ impl Device for Builder {
         let start = (matrix[4], matrix[5]);
         let end = if font.vertical { apply(matrix, 0.0, glyph.advance) } else { apply(matrix, glyph.advance, 0.0) };
         let direction = if font.vertical { normalized(-matrix[2], -matrix[3]) } else { normalized(matrix[0], matrix[1]) };
-        let bbox = char_box(matrix, font, glyph.advance);
+        let bbox = char_box(matrix, font, size, glyph.advance);
         // 页面外的不要
         if bbox[0] >= self.width || bbox[2] <= 0.0 || bbox[1] >= self.height || bbox[3] <= 0.0 {
             return;
@@ -233,16 +250,16 @@ impl Device for Builder {
             let (start, bbox) = if index == 0 {
                 (start, bbox)
             } else {
-                (end, char_box(&[matrix[0], matrix[1], matrix[2], matrix[3], end.0, end.1], font, 0.0))
+                (end, char_box(&[matrix[0], matrix[1], matrix[2], matrix[3], end.0, end.1], font, size, 0.0))
             };
-            self.push(c, start, end, bbox, direction, size, font, invisible);
+            self.push(c, glyph.code.code, start, end, bbox, direction, size, font, invisible, glyph.object);
         }
     }
 }
 
 impl Builder {
     #[allow(clippy::too_many_arguments)]
-    fn push(&mut self, c: char, start: (f64, f64), end: (f64, f64), bbox: Rect, direction: (f64, f64), size: f64, font: &Arc<PdfFont>, invisible: bool) {
+    fn push(&mut self, c: char, code: u32, start: (f64, f64), end: (f64, f64), bbox: Rect, direction: (f64, f64), size: f64, font: &Arc<PdfFont>, invisible: bool, object: usize) {
         // 重影（同一个字稍微错开再画一遍当粗体）只留一个
         if let Some(pen) = self.pen.as_ref().filter(|pen| pen.c == c) {
             let shift = (start.0 - pen.start.0).hypot(start.1 - pen.start.1);
@@ -250,10 +267,9 @@ impl Builder {
                 return;
             }
         }
-        let step = self.step(start, direction, size, font.vertical);
-        match step {
-            Step::Block => self.blocks.push(Block { bbox: EMPTY, lines: Vec::new() }),
-            _ => {}
+        let step = self.step(start, direction, size, font.vertical, object);
+        if matches!(step, Step::Block) {
+            self.blocks.push(Block { bbox: EMPTY, lines: Vec::new() });
         }
         let block = self.blocks.last_mut().expect("a block was just added");
         if matches!(step, Step::Block | Step::Line) {
@@ -266,12 +282,12 @@ impl Builder {
         }
         let span = line.spans.last_mut().expect("a span was just added");
         if let (Step::Space, Some(pen)) = (&step, &self.pen) {
-            if c != ' ' && pen.c != ' ' {
+            if c != ' ' && spaced(pen.c) {
                 let bbox = [pen.at.0.min(bbox[0]), bbox[1], pen.at.0.max(bbox[0]), bbox[3]];
-                span.chars.push(Char { c: ' ', origin: pen.at, bbox, invisible });
+                span.chars.push(Char { c: ' ', code: 32, origin: pen.at, bbox, invisible });
             }
         }
-        span.chars.push(Char { c, origin: start, bbox, invisible });
-        self.pen = Some(Pen { at: end, start, direction, size, vertical: font.vertical, c });
+        span.chars.push(Char { c, code, origin: start, bbox, invisible });
+        self.pen = Some(Pen { at: end, start, direction, vertical: font.vertical, c, object });
     }
 }

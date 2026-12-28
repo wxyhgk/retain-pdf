@@ -189,7 +189,7 @@ fn inflate_blocks(input: &mut BitReader<'_>, out: &mut Vec<u8>) -> Option<()> {
                         18 => (0, 11 + input.take(7)?),
                         length => (length as u8, 1),
                     };
-                    lengths.extend(std::iter::repeat(value).take(repeat as usize));
+                    lengths.extend(std::iter::repeat_n(value, repeat as usize));
                 }
                 lengths.truncate(literals + distances);
                 let (literal_lengths, distance_lengths) = lengths.split_at(literals);

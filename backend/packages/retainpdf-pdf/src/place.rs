@@ -50,7 +50,7 @@ fn view(document: &Document, page: Ref) -> View {
     View { width: width * unit, height: height * unit, matrix: then(matrix, [unit, 0.0, 0.0, unit, 0.0, 0.0]) }
 }
 
-fn content_streams<'a>(document: &'a Document, page: Ref) -> Vec<(&'a Object, &'a Stream)> {
+fn content_streams(document: &Document, page: Ref) -> Vec<(&Object, &Stream)> {
     let contents = document.get(page).as_dict().and_then(|d| d.get("Contents")).unwrap_or(document.get(0));
     let items = match document.resolve(contents) {
         Object::Array(items) => items.iter().collect(),

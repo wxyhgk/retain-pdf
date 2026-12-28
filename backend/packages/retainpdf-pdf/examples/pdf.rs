@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             for ch in &span.chars {
                                 let [x0, y0, x1, y1] = ch.bbox;
                                 let (x, y) = ch.origin;
-                                println!("{index}\t{b}\t{l}\t{}\t{}\t{}\t{x}\t{y}\t{x0}\t{y0}\t{x1}\t{y1}\t{}", span.font.name, span.size, ch.c as u32, u8::from(ch.invisible));
+                                println!("{index}\t{b}\t{l}\t{}\t{}\t{}\t{x}\t{y}\t{x0}\t{y0}\t{x1}\t{y1}\t{}\t{}", span.font.name, span.size, ch.c as u32, u8::from(ch.invisible), ch.code);
                             }
                         }
                     }

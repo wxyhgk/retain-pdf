@@ -10,6 +10,9 @@ use crate::cmap::CMap;
 use crate::document::Document;
 use crate::object::{Dict, Object, Stream};
 
+/// 下沿写得比这还低的当没写。
+const LOWEST_DESCENT: f64 = -2.0;
+
 /// 一个字符码解出来的东西。长度都以字高为 1。
 #[derive(Debug, Clone, Default)]
 pub struct Code {
@@ -139,7 +142,7 @@ impl PdfFont {
         let holder = descendant.filter(|_| composite).unwrap_or(dict);
         let empty = Dict::new();
         let descriptor = document.lookup(holder, "FontDescriptor").as_dict().unwrap_or(&empty);
-        let full_name = text_of(document.lookup(dict, "BaseFont").as_name());
+        let full_name = text_of(document.lookup(holder, "BaseFont").as_name());
         let name = match full_name.split_once('+') {
             Some((prefix, rest)) if prefix.len() == 6 => rest,
             _ => full_name,
@@ -205,14 +208,14 @@ impl PdfFont {
                 Some(program.advance(glyph)? * program.font_matrix(glyph)[0])
             };
             let advance = listed.or_else(own).or_else(|| Some(standard.as_ref()?.width(code, name.unwrap_or("")) / 1000.0));
-            let text = to_unicode.text(u32::from(code)).map(str::to_string);
-            let text = text.or_else(|| encoding::name_to_unicode(name?)).or_else(|| fallback_text(program.as_deref(), glyph));
+            let text = to_unicode.text(u32::from(code)).map(|text| if text == "\u{fffd}" { char::from(code).to_string() } else { text.to_string() });
+            let text = text.or_else(|| name_text(name?)).or_else(|| fallback_text(program.as_deref(), glyph));
             Code {
                 code: u32::from(code),
                 length: 1,
                 cid: u32::from(code),
                 glyph,
-                text: text.unwrap_or_default(),
+                text: text.unwrap_or_else(|| char::from(code).to_string()),
                 advance: advance.unwrap_or(0.0),
                 vertical_origin: (0.0, 0.0),
             }
@@ -238,27 +241,67 @@ impl PdfFont {
     }
 }
 
-fn fallback_text(program: Option<&Font>, glyph: Option<u16>) -> Option<String> {
-    encoding::name_to_unicode(program?.glyph_name(glyph?)?)
+/// TeX 数学字体用的、不在 Adobe 字形表里的名字。
+const MATH_NAMES: &[(&str, char)] = &[
+    ("angbracketleft", '\u{27e8}'),
+    ("angbracketright", '\u{27e9}'),
+    ("arrowbothv", '\u{2195}'),
+    ("bardbl", '\u{2225}'),
+    ("circlecopyrt", '\u{20dd}'),
+    ("circledot", '\u{2299}'),
+    ("circlemultiplytext", '\u{2297}'),
+    ("circleplustext", '\u{2295}'),
+    ("epsilon1", '\u{3f5}'),
+    ("greatermuch", '\u{226b}'),
+    ("latticetop", '\u{22a4}'),
+    ("lessmuch", '\u{226a}'),
+    ("logicalnot", '\u{ac}'),
+    ("negationslash", '\u{338}'),
+    ("owner", '\u{220b}'),
+    ("phi1", '\u{3d5}'),
+    ("pi1", '\u{3d6}'),
+    ("planckover2pi", '\u{210f}'),
+    ("planckover2pi1", '\u{210f}'),
+    ("precedesequal", '\u{2aaf}'),
+    ("prime", '\u{2032}'),
+    ("rho1", '\u{3f1}'),
+    ("sigma1", '\u{3c2}'),
+    ("similarequal", '\u{2243}'),
+    ("theta1", '\u{3d1}'),
+    ("triangleinv", '\u{25bd}'),
+    ("trianglerightsld", '\u{25b6}'),
+    ("turnstileleft", '\u{22a2}'),
+    ("vector", '\u{20d7}'),
+];
+
+/// 字形名对应的文字。
+fn name_text(name: &str) -> Option<String> {
+    let math = MATH_NAMES.binary_search_by_key(&name, |entry| entry.0).ok().map(|at| MATH_NAMES[at].1.to_string());
+    math.or_else(|| encoding::name_to_unicode(name))
 }
 
-/// 字的上下沿。内嵌字体用字体文件自己写的，没有再看描述。
+fn fallback_text(program: Option<&Font>, glyph: Option<u16>) -> Option<String> {
+    name_text(program?.glyph_name(glyph?)?)
+}
+
+/// 字的上下沿：先看字体描述，没写再看字体文件。
 fn vertical_extent(document: &Document, descriptor: &Dict, program: Option<&Font>, standard: Option<&Standard>) -> (f64, f64) {
+    let number = |key| document.lookup(descriptor, key).as_f64().unwrap_or(0.0);
+    let (ascent, descent) = (number("Ascent") / 1000.0, number("Descent").abs() / -1000.0);
+    if ascent > 0.0 && descent > LOWEST_DESCENT {
+        return (ascent, descent);
+    }
     if let Some(standard) = standard {
         return (standard.ascent, standard.descent);
     }
-    if let Some(program) = program {
+    if let Some(program) = program.filter(|program| program.kind() == Kind::TrueType) {
         let metrics = program.metrics();
-        if metrics.ascent != 0 || metrics.descent != 0 {
-            let em = f64::from(metrics.units_per_em.max(1));
+        let em = f64::from(metrics.units_per_em.max(1));
+        if metrics.ascent != 0 {
             return (f64::from(metrics.ascent) / em, f64::from(metrics.descent) / em);
         }
     }
-    let bbox = document.numbers::<4>(document.lookup(descriptor, "FontBBox"));
-    match bbox {
-        Some([_, low, _, high]) if high > low => (high / 1000.0, low / 1000.0),
-        _ => (0.8, -0.2),
-    }
+    (0.8, -0.2)
 }
 
 /// 单字节字体每个码的字形名。
