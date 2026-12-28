@@ -15,6 +15,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FRONTEND_ROOT = path.resolve(__dirname, "..");
 const REPO_ROOT = path.resolve(FRONTEND_ROOT, "../..");
+// 和后端找密钥文件的地方一样（retainpdf-stage-base 的 secrets.rs）；目录不在就当没有。
+const ENV_DIR = process.env.RETAIN_PDF_ENV_DIR || path.join(REPO_ROOT, "backend/pipeline/.env");
 const DEFAULT_API_BASE = "http://127.0.0.1:41000";
 const DEFAULT_EXPECTED_LABELS = [
   "第 1/4 步 · OCR 解析",
@@ -33,12 +35,12 @@ Options:
   --x-api-key <key>          X-API-Key header, default from frontend/web/runtime-config.local.js
   --workflow <name>          book | translate | ocr, default book
   --ocr-provider <name>      paddle | mineru | local, default paddle
-  --ocr-token <token>        OCR provider token, default from env or backend/pipeline/.env
-  --model-api-key <key>      Translation API key, default from env or backend/pipeline/.env/deepseek.env
+  --ocr-token <token>        OCR provider token, default from env or $RETAIN_PDF_ENV_DIR/<provider>.env
+  --model-api-key <key>      Translation API key, default from env or $RETAIN_PDF_ENV_DIR/deepseek.env
   --model <name>             Default deepseek-flash
   --base-url <url>           Default https://api.deepseek.com/v1
   --page-ranges <ranges>     Optional page ranges, e.g. 1-3
-  --ocr-options <json>       Provider options JSON (the backend rejects a `command` key with 400)
+  --ocr-options <json>       Provider options JSON (the backend rejects a "command" key with 400)
   --timeout-seconds <n>      Job runtime timeout payload field, default 1800
   --poll-ms <n>              Detail polling interval, default 1000
   --max-wait-ms <n>          Max local wait before abort, default 1800000
@@ -150,11 +152,11 @@ function envFileCandidatesForKey(key) {
     case "xApiKey":
       return [];
     case "paddleToken":
-      return [path.join(REPO_ROOT, "backend/pipeline/.env/paddle.env")];
+      return [path.join(ENV_DIR, "paddle.env")];
     case "mineruToken":
-      return [path.join(REPO_ROOT, "backend/pipeline/.env/mineru.env")];
+      return [path.join(ENV_DIR, "mineru.env")];
     case "deepseekApiKey":
-      return [path.join(REPO_ROOT, "backend/pipeline/.env/deepseek.env")];
+      return [path.join(ENV_DIR, "deepseek.env")];
     default:
       return [];
   }
