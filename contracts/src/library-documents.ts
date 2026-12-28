@@ -382,7 +382,7 @@ export interface RenderInput {
   source_cleanup_strategy?:
     "pikepdf_text_strip" | "bbox_text_strip" | "legacy" | "redact_restore_formulas";
   /**
-   * RENDER_ENGINES：rpr_fit = 自研排版引擎，字号由引擎按测量决定、直接写 PDF（默认）；typst = 原 Typst 路线；rpr = 旧取值，照旧接受、按 rpr_fit 渲染（2026-11-02 起）。引擎不可用或失败时回退 typst
+   * RENDER_ENGINES：rpr_fit = 自研排版引擎，字号由引擎按测量决定、直接写 PDF（默认，唯一的引擎）；typst、rpr = 旧取值，照旧接受、按 rpr_fit 渲染（Typst 路线 2026-12-28 去掉）。引擎不可用或没排成任务失败，不回退
    */
   engine?: "typst" | "rpr" | "rpr_fit";
   /**

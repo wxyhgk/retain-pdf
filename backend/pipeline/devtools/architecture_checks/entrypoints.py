@@ -18,9 +18,7 @@ ENTRYPOINT_IMPORT_ALLOWLIST: dict[Path, tuple[str, ...]] = {
         "from collections.abc import",
         "from retainpdf_pipeline.foundation.shared.structured_errors import",
         "from retainpdf_pipeline.ocr.document_schema.normalize_pipeline import",
-        "from retainpdf_pipeline.runtime.pipeline.render_only_pipeline import",
         "from retainpdf_pipeline.entrypoints.revise_translation_item import",
-        "from retainpdf_pipeline.translate.entrypoints.from_ocr_pipeline import",
         "from retainpdf_pipeline.translate.entrypoints.translate_only_pipeline import",
     ),
     Path("diagnose_failure_with_ai.py"): (
@@ -60,9 +58,7 @@ def check_stage_spec_contract_checker(errors: list[str]) -> None:
         return
     text = read_text(STAGE_SPEC_CONTRACT_CHECK)
     for loader_name in (
-        "BookStageSpec",
         "NormalizeStageSpec",
-        "RenderStageSpec",
         "TranslateStageSpec",
     ):
         if loader_name not in text:

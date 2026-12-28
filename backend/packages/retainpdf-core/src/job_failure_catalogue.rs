@@ -120,6 +120,16 @@ const CATALOGUE: &[(&str, FailureRecovery)] = &[
         resume_from: Some(ResumeFrom::Render),
         hint: "翻译结果完好，只需重跑渲染，不会重复调用 OCR 或翻译接口。",
     }),
+    ("render_engine_failed", FailureRecovery {
+        resume_from: Some(ResumeFrom::Render),
+        hint: "排版引擎没排成。翻译结果完好，只需重跑渲染，不会重复调用 OCR 或翻译接口。",
+    }),
+    ("render_engine_unavailable", FailureRecovery {
+        resume_from: Some(ResumeFrom::Render),
+        hint: "排版引擎没装好或 Node 起不来。翻译结果完好、重跑渲染不会重复计费，\
+               但要先按失败详情里的建议装好再重试，否则会再失败一次。",
+    }),
+    // 下面两种现在只有手机版会产生，加上旧任务里存着的。
     ("typst_dependency_download_failed", FailureRecovery {
         resume_from: Some(ResumeFrom::Render),
         hint: "排版依赖下载失败，通常是网络问题。翻译结果完好，只需重跑渲染。",

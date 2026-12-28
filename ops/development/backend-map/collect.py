@@ -54,7 +54,7 @@ FLOW = [
      ["backend/translation", "backend/translation-classic", "backend/pipeline/retainpdf_pipeline/translate"]),
     ("render", "排版", "把译文放回版面，生成 PDF；学习版、手机版也在这一步", ["translate"],
      ["POST /api/v1/documents/:document_id/study-version", "POST /api/v1/documents/:document_id/phone-layouts", "fonts.rs"], ["jobs", "files"],
-     ["backend/rendering-engine", "backend/pipeline/retainpdf_pipeline/render"]),
+     ["backend/rendering-engine", "backend/packages/retainpdf-render"]),
     ("read", "阅读", "阅读页：对照、笔记、高亮、提问", ["render"], ["jobs/reader.rs", "ask_sessions.rs"], ["library", "jobs", "providers"],
      ["backend/packages/retainpdf-jobs/src/reader"]),
     ("download", "下载", "成品 PDF、Word、整包", ["render"], ["jobs/files.rs"], ["files", "jobs"], ["backend/packages/retainpdf-files"]),

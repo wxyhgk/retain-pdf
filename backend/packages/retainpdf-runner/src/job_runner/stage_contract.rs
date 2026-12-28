@@ -37,8 +37,8 @@ pub(super) struct TranslationReadyInputs {
 /// 渲染要用的 OCR 归一化文档：任务记录里写的那份（文件在才算）。
 ///
 /// 渲染端以前只按「译文目录的上一级 ocr/normalized/document.v1.json」推算。译文被复制进新任务、
-/// OCR 文档还留在原任务时（例：重新渲染出的新任务），推算落到新任务下空的 ocr/，rpr_fit 找不到
-/// 文档、回退 Typst。所以把记录里的准确路径交给渲染端。
+/// OCR 文档还留在原任务时（例：重新渲染出的新任务），推算落到新任务下空的 ocr/，引擎找不到
+/// 文档就排不成。所以把记录里的准确路径交给渲染端。
 pub(super) fn normalized_document_for_render(artifacts: Option<&JobArtifacts>, data_root: &Path) -> Option<PathBuf> {
     let artifacts = artifacts?;
     optional_file(

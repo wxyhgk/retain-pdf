@@ -10,7 +10,6 @@ HOME="${HOME:-$RUST_API_DATA_ROOT/runtime-home}"
 TMPDIR="${TMPDIR:-/tmp/retainpdf}"
 XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-CMARKER_VERSION="${CMARKER_VERSION:-0.1.10}"
 MITEX_VERSION="${MITEX_VERSION:-0.2.7}"
 
 ensure_writable_directory() {
@@ -58,7 +57,7 @@ do
   ensure_writable_directory "$directory"
 done
 
-for pkg in "cmarker/$CMARKER_VERSION" "mitex/$MITEX_VERSION"; do
+for pkg in "mitex/$MITEX_VERSION"; do
   target="$TYPST_PACKAGE_CACHE_PATH/preview/$pkg"
   source="${TYPST_PACKAGE_PATH:-}/preview/$pkg"
   if [ ! -d "$target" ] && [ -d "$source" ]; then

@@ -12,6 +12,46 @@
 
 ---
 
+## 去掉旧的 Typst 排版路线（2026-12-28，feat/drop-typst）
+
+排版只剩新引擎（`rpr_fit`），排不了任务就失败、写明原因，不再退回 Typst。接口照收旧值、不报错：
+`engine=typst`、别的字体、`render_mode=dual`、`pdf_compress_dpi` 都按新引擎排，字体一律思源宋体，逐个值见
+[渲染参数](../../api/05-渲染/01-渲染参数.md#旧的-typst-排版路线2026-12-28-去掉)。不改前端不会坏，只是选了 Typst、别的字体没有效果。
+
+**要去掉的两处**
+
+1. 引擎选项里的「Typst」。只剩一个引擎，整个下拉框都可以去掉。
+   - `frontend/web/src/features/ingest/ui/components/TranslationOptionsPanel.tsx`：旧写法 `job-render-engine` 下拉框有「默认（新引擎）」「新引擎」「Typst（旧）」，
+     提示写「出问题自动退回 Typst」；新写法删掉整个下拉框和 `ENGINE_HINTS`。
+   - `frontend/web/src/features/ingest/domain/workflow-preferences.ts` 的 `RenderEngine`、`normalizeRenderEngine`：旧写法认 `"typst"`；
+     新写法去掉（浏览器里存的 `typst` 当没选）。
+   - `frontend/web/src/features/ingest/domain/workflow/payload.ts` 的 `renderEngineFields`：旧写法 `rpr_fit`、`typst` 时发 `engine`；新写法不发 `engine`。
+   - `frontend/web/src/features/book-detail/ui/panels/translate/TranslationStageActions.tsx`（「引擎：Typst（旧）」）和
+     `frontend/web/src/features/book-detail/ui/use-book-detail-stage-actions.ts` 的 `engineOverride`：旧写法重新渲染带 `overrides.render.engine`；
+     新写法删掉下拉框，不带。
+2. 渲染字体设置只剩思源宋体，设置项可以去掉。
+   - `frontend/web/src/features/settings/ui/ThemeAppearancePanel.tsx` 的 `FontSelector`、`RPR_ENGINE_FONTS`、`usesRprEngine`：旧写法选字体、选别的提示会退回 Typst；
+     新写法删掉。
+   - `frontend/web/src/features/settings/domain/render-font.ts` 和 `payload.ts` 的 `resolveStoredFontFamily`：旧写法把浏览器里存的字体写进 `typst_font_family`；
+     新写法不发这个字段，或固定 `Source Han Serif SC`。
+
+**跟着改的字和测试**
+
+- `frontend/web/guide/ingest.md`（「排不好时自动退回旧的 Typst」）、`frontend/web/guide/settings.md`（「选了别的字体会退回旧的 Typst 排版」）。
+- `frontend/packages/reader/src/extensions/builtin/html-page.tsx`、`frontend/packages/reader/src/shared/data/render-layout.ts`：`unsupported_render`
+  后端不再给，契约里还留着这个值，这句话可以删。`not_engine_route` 只会在旧任务上出现，点「补排」就用新引擎重排。
+- `frontend/web/tests/ingest/workflow-payload.test.mjs`「排版引擎：默认不发 engine…」那一条。
+
+**新的失败码**：`render_engine_unavailable`（引擎用不了：没有 Node、依赖没装，不能直接重试）、`render_engine_failed`（没排成，可以重试；
+桌面版思源宋体还没下载好也是它，说明里会写）。文案后端给全了，前端照旧显示 `summary`、`suggestion` 就行。
+
+**桌面打包**
+
+- `frontend/desktop/src/main/python-runtime.js`、`frontend/desktop/scripts/prepare-app.mjs` 启动和打包时检查能不能 `import pikepdf`。
+  后端运行时已经不用它，只因为这两处还留着依赖。把检查去掉以后告诉后端，后端再从依赖里删（安装包能再小一截）。
+- `frontend/desktop/requirements-desktop-*.txt` 是后端脚本生成的，这次重新生成过，少了 brotli、fonttools。
+- `backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py` 没动位置：前端测试 `job-failure-categories.test.mjs` 读它。
+
 ## 「重翻这一段」：跨栏、跨页的段落要整段写回（2026-12-27，fix/replay-item）
 
 只增不改。以前重翻跨栏的段落，候选是整段译文，填进一块的编辑框、存进一块，另一块的旧译文还在，读起来重复。

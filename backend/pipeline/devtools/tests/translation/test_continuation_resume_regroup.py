@@ -398,8 +398,6 @@ def test_a_unit_translated_together_stays_together_when_an_untranslated_block_jo
 
 def test_a_block_moved_out_of_its_unit_keeps_only_its_own_slice(tmp_path: Path) -> None:
     """拆不回原来的单元（a 没跟着进新组）：b 挪出来以后单元译文换成它自己那一段，渲染不再拿整组译文。"""
-    from retainpdf_pipeline.render.layout.model.render_text import render_protected_translation_text
-
     a, b = _unit_translated_together(empty_second_slice=False)
     unit_text = a["translation_unit_protected_translated_text"]
     a["continuation_group"] = ""
@@ -411,7 +409,6 @@ def test_a_block_moved_out_of_its_unit_keeps_only_its_own_slice(tmp_path: Path) 
 
     assert b["continuation_group"] == "" and b["continuation_decision"] == KEPT_TRANSLATED_DECISION
     assert b["translation_unit_protected_translated_text"] == b["protected_translated_text"] != unit_text
-    assert render_protected_translation_text(b) == b["protected_translated_text"]
     assert _pending(flat, tmp_path) == {c["item_id"]}
 
 

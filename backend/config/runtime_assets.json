@@ -1,6 +1,6 @@
 {
   "schema": "runtime_assets.v1",
-  "comment": "按需下载的运行时资源（字体、Typst）。发成 npm 包，国外走 npmjs、国内走 npmmirror；缓存在 <数据目录>/runtime-assets/<编号>/<版本>/。Rust（retainpdf-platform 的 runtime_assets）和 Python（retainpdf_pipeline.foundation.config.runtime_assets）都读这一份。发包脚本见 ops/runtime-assets/。",
+  "comment": "按需下载的运行时资源（字体、Typst）。发成 npm 包，国外走 npmjs、国内走 npmmirror；缓存在 <数据目录>/runtime-assets/<编号>/<版本>/。Rust（retainpdf-data 的 runtime_assets）读这一份。发包脚本见 ops/runtime-assets/。",
   "registries": [
     {"name": "npmmirror", "url": "https://registry.npmmirror.com", "preferred_time_zones": ["Asia/Shanghai", "Asia/Chongqing", "Asia/Harbin", "Asia/Urumqi", "Asia/Hong_Kong", "Asia/Macau", "Asia/Taipei"]},
     {"name": "npmjs", "url": "https://registry.npmjs.org"}

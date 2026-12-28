@@ -12,7 +12,7 @@ PIPELINE_ROOT = Path(__file__).resolve().parents[1]
 if str(PIPELINE_ROOT) not in sys.path:
     sys.path.append(str(PIPELINE_ROOT))
 
-from retainpdf_pipeline.foundation.shared.stage_specs import RENDER_STAGE_SCHEMA_VERSION
+from devtools.render_worker import render_command
 from retainpdf_pipeline.foundation.shared.stage_specs import TRANSLATE_STAGE_SCHEMA_VERSION
 from retainpdf_translation_classic.workflow.batching.batching import _is_low_risk_batchable_item
 from retainpdf_translation.services.context.execution_context import context_with_memory_guidance
@@ -333,7 +333,7 @@ def _build_render_spec(job_root: Path, *, translated_pdf_name: str, render_mode:
     spec_dir.mkdir(parents=True, exist_ok=True)
     spec_path = spec_dir / "render.stage.devtools.json"
     payload = {
-        "schema_version": RENDER_STAGE_SCHEMA_VERSION,
+        "schema_version": "render.stage.v1",
         "stage": "render",
         "job": {
             "job_id": job_root.name,
@@ -349,9 +349,6 @@ def _build_render_spec(job_root: Path, *, translated_pdf_name: str, render_mode:
             "start_page": 0,
             "end_page": -1,
             "render_mode": render_mode,
-            "compile_workers": 0,
-            "typst_font_family": "",
-            "pdf_compress_dpi": 0,
             "translated_pdf_name": translated_pdf_name,
             "body_font_size_factor": 1.0,
             "body_leading_factor": 1.0,
@@ -398,13 +395,7 @@ def retranslate_job(
 
 def rerender_job(job_root: Path, *, translated_pdf_name: str, render_mode: str) -> int:
     spec_path = _build_render_spec(job_root, translated_pdf_name=translated_pdf_name, render_mode=render_mode)
-    command = [
-        sys.executable,
-        "-m",
-        "retainpdf_pipeline.render",
-        "--spec",
-        str(spec_path),
-    ]
+    command = render_command(spec_path)
     print("running:", " ".join(command))
     return subprocess.run(command, cwd=str(PIPELINE_ROOT), check=False).returncode
 
@@ -428,7 +419,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--render-mode",
         default="auto",
-        help="Render mode passed to render_only pipeline. Render-only now resolves inputs through translation-manifest.json only.",
+        help="Render mode written into the render spec.",
     )
     parser.add_argument("--mode", default="sci", help="Translation mode for retranslate/full.")
     parser.add_argument("--math-mode", default="direct_typst", help="Math mode for retranslate/full.")

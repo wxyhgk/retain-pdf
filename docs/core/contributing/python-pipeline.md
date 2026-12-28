@@ -5,24 +5,22 @@
 总体分层：
 
 ```text
-entrypoints -> runtime/pipeline -> services/* -> foundation
+entrypoints -> ocr / translate -> foundation
 ```
 
 基本规则：
 
 - OCR provider raw payload 必须先进入 `document_schema`，产出 `document.v1`。
 - 翻译主链只消费 `document.v1` 和 translation stage spec。
-- 渲染主链只消费源 PDF、translation manifest、逐页翻译 payload 和 render stage spec。
-- `runtime/pipeline` 只负责编排，不吸收 provider、LLM、Typst、redaction 的细节。
-- `translation` 不 import `render`，也不消费 provider raw JSON。
-- `ocr_provider` 不 import `translate` 或 `render`。
+- 渲染在 Rust（`backend/packages/retainpdf-render`），只消费源 PDF、translation manifest、逐页翻译 payload 和 render stage spec。
+- `translation` 不消费 provider raw JSON。
 
 更细规则见 [Python 后端架构边界](../python/architecture.md)。
 
 ## 改动规则
 
 - 新逻辑优先放在已有分层目录，避免跨层 import。
-- 翻译、渲染、OCR provider 的边界按 `docs/core/python/architecture.md` 执行。
+- 翻译、OCR provider 的边界按 `docs/core/python/architecture.md` 执行。
 - 新增规则类逻辑时优先补最小回归测试，尤其是公式、术语、bbox、payload 变换。
 - 翻译一致性、术语表、公式保护、渲染策略应尽量通过稳定 manifest/spec 传递，不要靠跨模块读取内部临时文件。
 - 渲染和 PDF 处理改动要说明是否改变输出 PDF 内容、体积、首屏预览体验或可复制文本。
@@ -51,7 +49,7 @@ python3 "$BACKEND_ROOT/pipeline/devtools/check_pipeline_architecture.py"
 
 ```bash
 BACKEND_ROOT="$(python3 .github/scripts/resolve_backend_source.py --print-path)"
-uv run --project "$BACKEND_ROOT" python -m pytest "$BACKEND_ROOT/pipeline/devtools/tests/rendering" -q
+cargo test -p retainpdf-render -p retainpdf-worker
 python3 "$BACKEND_ROOT/pipeline/devtools/check_pipeline_architecture.py"
 ```
 

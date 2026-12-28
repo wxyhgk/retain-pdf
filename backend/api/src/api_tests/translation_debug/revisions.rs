@@ -5,7 +5,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -18,15 +17,10 @@ use crate::app::{build_app, build_state};
 use crate::config::AppConfig;
 use crate::db::documents::sha256_hex;
 use crate::models::{CreateJobInput, JobArtifacts, JobSnapshot, JobStatusKind, WorkflowKind};
-use crate::test_support::python::project_venv_bin;
 
 pub(super) const ITEM_ID: &str = "p001-b001";
 pub(super) const ORIGINAL_TEXT: &str = "谐振子是分子振动的模型体系。";
 pub(super) const REVISED_TEXT: &str = "谐振子是描述分子振动的模型体系。";
-
-pub(super) fn pipeline_source_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../pipeline")
-}
 
 /// 用指定的 `worker_command` 重建状态(测试要换成假子命令)。
 pub(super) fn state_with_worker_command(base: crate::AppState, command: String) -> crate::AppState {
@@ -221,30 +215,11 @@ pub(super) fn assert_keys_match(value: &Value, contract: &Value, definition: &st
     }
 }
 
-/// 渲染侧读取译文用的是 render/translation_loader.py:按 checkpoint 的 page_hash
-/// 校验每一页,对不上直接拒读。这里跑的就是它。
+/// 渲染读译文时按 checkpoint 的 page_hash 校验每一页，对不上直接拒读。这里跑的就是它。
 pub(super) fn render_loader_text(translated: &Path, item_id: &str) -> String {
-    let output = Command::new(project_venv_bin("python"))
-        .env("PYTHONPATH", pipeline_source_root())
-        .arg("-c")
-        .arg(
-            "import sys\n\
-             from pathlib import Path\n\
-             from retainpdf_pipeline.render.translation_loader import load_translated_pages\n\
-             pages = load_translated_pages(Path(sys.argv[1]))\n\
-             items = [i for page in pages.values() for i in page]\n\
-             print(next(i['translated_text'] for i in items if i['item_id'] == sys.argv[2]))",
-        )
-        .arg(translated)
-        .arg(item_id)
-        .output()
-        .expect("run render loader");
-    assert!(
-        output.status.success(),
-        "render loader failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).expect("utf8").trim().to_string()
+    let pages = retainpdf_render::translations::load(translated, None).expect("render loader");
+    let item = pages.values().flatten().find(|item| item["item_id"].as_str() == Some(item_id)).expect("item");
+    item["translated_text"].as_str().expect("translated_text").trim().to_string()
 }
 
 #[tokio::test]

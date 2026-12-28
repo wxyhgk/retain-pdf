@@ -22,13 +22,12 @@ if str(PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINE_ROOT))
 
 # ---------------------------------------------------------------------------
-# 必须排在任何 `retainpdf_pipeline` 的 import 之前。
+# 必须排在任何 `retainpdf_*` 的 import 之前。
 #
-# `foundation/config/paths.py` 在 import 时就把 OUTPUT_DIR 定下来，再由它派生出
-# TRANSLATIONS_DIR / TRANSLATION_UNIT_CACHE_DIR / ... 一串模块级常量，`foundation
-# /config/__init__.py`
-# 又把这些常量按值再导出一遍。也就是说，等测试跑起来再 monkeypatch
-# `paths.OUTPUT_DIR`，那些副本一个都跟不上——产物照旧落进仓库的 `data/`。
+# `retainpdf_base/paths.py` 在 import 时就把 OUTPUT_DIR 定下来，再由它派生出
+# TRANSLATIONS_DIR / TRANSLATION_UNIT_CACHE_DIR / ... 一串模块级常量。也就是说，
+# 等测试跑起来再 monkeypatch `paths.OUTPUT_DIR`，那些副本一个都跟不上——产物照旧
+# 落进仓库的 `data/`。
 #
 # 唯一能一次性管住全部副本（连同测试 spawn 出去的子进程）的时机，就是在第一次
 # import 之前把 OUTPUT_ROOT 指走。后面的 per-test fixture 再在这层之上做逐用例
@@ -38,7 +37,6 @@ _SESSION_OUTPUT_ROOT = Path(tempfile.mkdtemp(prefix="retainpdf-tests-output-root
 os.environ["OUTPUT_ROOT"] = str(_SESSION_OUTPUT_ROOT)
 os.environ.pop("RUST_API_OUTPUT_ROOT", None)
 
-from retainpdf_pipeline.foundation.config import layout  # noqa: E402
 from retainpdf_base import paths  # noqa: E402
 
 # 仓库里那个真正的 data/：守卫用它，不受 OUTPUT_ROOT 影响。
@@ -55,39 +53,17 @@ _OUTPUT_DIR_DERIVED = {
 }
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line(
-        "markers",
-        "needs_typst: 需要机器上真有 typst 可执行文件的集成用例。"
-        "只给真跑一遍排版的用例打——单元测试应当 stub 掉二进制定位，"
-        "而不是靠这个标记逃避。CI 有一步专门在装 typst 之前跑 "
-        "`-m \"not needs_typst\"`。",
-    )
-
-
 def pytest_unconfigure(config: pytest.Config) -> None:
     shutil.rmtree(_SESSION_OUTPUT_ROOT, ignore_errors=True)
-
-
-@pytest.fixture(autouse=True)
-def _isolate_render_state(monkeypatch: pytest.MonkeyPatch):
-    # render_only applies tuning in-process. Restore it after each test so a
-    # workflow test cannot change the baseline of subsequent layout tests.
-    for name, value in vars(layout).items():
-        if name.isupper() and isinstance(value, (bool, int, float, str)):
-            monkeypatch.setattr(layout, name, value)
 
 
 @pytest.fixture(autouse=True)
 def _isolate_output_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """每个用例一个独立的 OUTPUT_ROOT。
 
-    光「不写仓库」还不够：公式 PNG 缓存是按内容 hash 命中的，只要跨用例共享，
-    先跑的用例编译出来的 PNG 就会让后跑的用例跳过编译——本机和 CI 的用例顺序、
-    筛选条件一变，结论就不一样。逐用例隔离之后，每个用例都在空缓存上跑。
-
-    这条 fixture 依赖 `formula_cache_dir()` / `typst_overlay_dir()` 已经改成惰性
-    求值；还留在模块级常量里的路径，靠上面那段 import 前设 OUTPUT_ROOT 兜底。
+    光「不写仓库」还不够：缓存是按内容 hash 命中的，只要跨用例共享，先跑的用例写下的缓存
+    就会让后跑的用例跳过那一步，结论跟着用例顺序、筛选条件变。逐用例隔离之后，每个用例都
+    在空缓存上跑。
     """
     output_root = tmp_path / "output-root"
     monkeypatch.setenv("OUTPUT_ROOT", str(output_root))

@@ -5,7 +5,6 @@ from pathlib import Path
 
 from devtools.architecture_checks.common import imported_modules
 from devtools.architecture_checks.common import module_allowed
-from devtools.architecture_checks.common import translation_relative
 from devtools.architecture_checks.common import PACKAGE_ROOT
 from devtools.architecture_checks.common import parse_python_file
 from devtools.architecture_checks.common import read_text
@@ -15,11 +14,7 @@ from devtools.architecture_checks.translation_rules import DEVTOOLS_ROOT
 from devtools.architecture_checks.translation_rules import DEVTOOLS_TRANSLATION_INTERNAL_DIR_ALLOWLIST
 from devtools.architecture_checks.translation_rules import DEVTOOLS_TRANSLATION_INTERNAL_IMPORT_ALLOWLIST
 from devtools.architecture_checks.translation_rules import DOCUMENT_SCHEMA_ROOT
-from devtools.architecture_checks.translation_rules import FROM_OCR_ENTRYPOINT
-from devtools.architecture_checks.translation_rules import PIPELINE_ROOT
-from devtools.architecture_checks.translation_rules import RENDERING_ROOT
 from devtools.architecture_checks.translation_rules import TRANSLATE_ONLY_ENTRYPOINT
-from devtools.architecture_checks.translation_rules import TRANSLATION_RENDERING_IMPORT_EXCEPTIONS
 from devtools.architecture_checks.translation_rules import TRANSLATION_ROOT
 from devtools.architecture_checks.translation_rules import TRANSLATION_STAGE_PIPELINE
 
@@ -47,20 +42,6 @@ def check_translation_worker_protocol(errors: list[str]) -> None:
             "services/translation/entrypoints/translate_only_pipeline.py: translate-only worker must keep translation_diagnostics.json as stable diagnostics output"
         )
 
-    from_ocr_text = read_text(FROM_OCR_ENTRYPOINT)
-    if "PipelineEventWriter(" not in from_ocr_text:
-        errors.append(
-            "services/translation/entrypoints/from_ocr_pipeline.py: translate-from-ocr worker must initialize PipelineEventWriter"
-        )
-    if "STDOUT_LABEL_EVENTS_JSONL" not in from_ocr_text:
-        errors.append(
-            "services/translation/entrypoints/from_ocr_pipeline.py: translate-from-ocr worker must publish pipeline_events.jsonl via stdout contract"
-        )
-    if 'artifact_key="pipeline_events_jsonl"' not in from_ocr_text:
-        errors.append(
-            "services/translation/entrypoints/from_ocr_pipeline.py: translate-from-ocr worker must publish pipeline_events_jsonl artifact"
-        )
-
 
 def check_translation_pipeline_facade_boundary(errors: list[str]) -> None:
     text = read_text(TRANSLATION_STAGE_PIPELINE)
@@ -80,7 +61,6 @@ def check_translation_pipeline_facade_boundary(errors: list[str]) -> None:
         "from retainpdf_translation.artifacts import",
         "from retainpdf_translation.core import",
         "from retainpdf_translation.llm import",
-        "from retainpdf_pipeline.runtime.pipeline.book_translation_flow import",
     )
     for item in forbidden:
         if item in text:
@@ -91,10 +71,8 @@ def check_translation_pipeline_facade_boundary(errors: list[str]) -> None:
 
 def check_translation_public_surface_usage(errors: list[str]) -> None:
     guarded_roots = (
-        PIPELINE_ROOT,
         PACKAGE_ROOT / "ocr" / "mineru_provider",
         DOCUMENT_SCHEMA_ROOT,
-        RENDERING_ROOT,
     )
     allowed_prefixes = (
         "retainpdf_translation.public",
@@ -169,17 +147,3 @@ def check_translation_recovery_boundary(errors: list[str]) -> None:
         for module in imported_modules(recovery):
             if module_allowed(module, ("retainpdf_pipeline.ocr", "devtools", "retainpdf_ai")):
                 errors.append(f"{rel(recovery)}: translation recovery must consume normalized documents and mappings, not provider/AI/devtools implementations")
-
-
-def check_translation_rendering_separation(errors: list[str]) -> None:
-    for path in scan_py_files(TRANSLATION_ROOT):
-        exception_prefixes = TRANSLATION_RENDERING_IMPORT_EXCEPTIONS.get(translation_relative(path), ())
-        for module in imported_modules(path):
-            if not module.startswith("retainpdf_pipeline.render"):
-                continue
-            if module_allowed(module, exception_prefixes):
-                continue
-            errors.append(
-                f"{rel(path)}: translation layer must not import rendering services directly: '{module}'"
-            )
-            break

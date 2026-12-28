@@ -3,7 +3,8 @@
 pub fn category(code: &str, stage: &str) -> &'static str {
     match code {
         // 和上游、文档都无关，是这台机器的事。
-        "out_of_memory" | "runtime_environment_broken" | "path_too_long" | "local_permission_denied" => "environment",
+        "out_of_memory" | "runtime_environment_broken" | "path_too_long" | "local_permission_denied"
+        | "render_engine_unavailable" => "environment",
         // 都要去设置里改，前端按 auth 给「去设置」。
         "auth_failed" | "upstream_model_unavailable" | "upstream_region_unsupported" => "auth",
         "upstream_quota_exhausted" => "billing",
@@ -15,7 +16,7 @@ pub fn category(code: &str, stage: &str) -> &'static str {
         "ocr_file_rejected" | "upstream_bad_request" | "source_pdf_missing" | "source_pdf_open_failed" => "input",
         "json_decode_failed" | "document_schema_validation_failed" => "normalization",
         _ if stage == "normalization" => "normalization",
-        "typst_dependency_download_failed" | "render_failed" => "render",
+        "typst_dependency_download_failed" | "render_failed" | "render_engine_failed" => "render",
         _ if stage == "render" => "render",
         "placeholder_unstable" | "translation_protocol_shell" => "translation",
         _ if stage == "translation" => "translation",
@@ -66,7 +67,11 @@ pub fn suggestion(code: &str, category: &str, provider: &str) -> String {
         "placeholder_unstable" => "检查公式占位符保护链和当前批次输入，必要时缩小批次或切换保守模式。",
         "translation_protocol_shell" => "检查翻译提示词与模型返回；该错误通常表示模型输出了 JSON/协议外壳而不是纯译文。",
         "typst_dependency_download_failed" => "检查 Typst 依赖源网络连通性，必要时预热依赖或重试。",
-        "render_failed" => "检查渲染输入、字体和 Typst 编译日志，修正渲染问题后重试。",
+        "render_failed" => "检查渲染输入和字体，修正后重新渲染。",
+        "render_engine_unavailable" => {
+            "译文还在，不用重翻。安装包请升级到最新版或重新安装（Docker 请拉取最新镜像）；从源码运行的，装好 Node 22.8 以上，再在 backend/rendering-engine 下运行 npm ci --omit=dev。装好以后重新渲染，不会重复花钱。"
+        }
+        "render_engine_failed" => "译文还在，不用重翻，可以直接重新渲染，不会重复花钱。反复失败的话，把失败详情发给我们。",
         "json_decode_failed" => "检查 OCR 原始结果是否完整有效，必要时重新拉取或重新生成。",
         "document_schema_validation_failed" => "检查标准化输出是否满足 document.v1 契约，再重新执行后续阶段。",
         "source_pdf_missing" => "检查任务工作目录和源 PDF 路径，确认文件存在且可访问。",

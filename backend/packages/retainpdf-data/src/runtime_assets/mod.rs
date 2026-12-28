@@ -3,9 +3,9 @@
 //! 方案见 `docs/ops/planning/desktop-size/20261122-字体和Typst按需下载.md`。
 //!
 //! - 包里（或环境变量指定的地方）已经带着的不下：Docker 镜像、开发环境、还带着字体的旧安装包都和以前一样；
-//! - 下好的写进 `current.json`，Python 渲染时据此找字体和 typst（`retainpdf_pipeline.foundation.config.runtime_assets`）；
+//! - 下好的写进 `current.json`，渲染（`retainpdf-render`）据此找字体，手机版据此找 typst；
 //! - rust_api 和 retain-jobsd 两个进程都可能触发下载，用锁文件保证同一时间只有一个在下，进度写在 `progress.json`；
-//! - 下不下来不让任务卡住：渲染前最多等一会儿，还没有就用包里的后备字体（Python 那边决定）。
+//! - 下不下来不让任务卡住：渲染前最多等一会儿，还没有字体任务就失败、写明原因，下好了可以重试。
 
 mod download;
 mod manifest;
@@ -148,11 +148,11 @@ async fn ensure_specs(
     Ok(true)
 }
 
-/// 渲染前等资源的上限：50MB 在慢的网上也够下完；再慢就先用后备字体排，不让任务一直等。
+/// 渲染前等资源的上限：50MB 在慢的网上也够下完；再慢就不等了，不让任务一直挂着。
 pub const RENDER_WAIT: Duration = Duration::from_secs(300);
 
 /// 渲染前用：资源都有了就马上返回；没有就下（别的进程在下就等它），最多等 `timeout`。
-/// 返回时还缺的，调用方照常往下走（Python 用后备字体；缺 Typst 时只走默认排版）。
+/// 返回时还缺的，调用方照常往下走（没有思源宋体排版会失败、写明原因；Typst 只有手机版要）。
 pub async fn wait_for_runtime_assets(data_root: &Path, project_root: Option<&Path>, timeout: Duration) {
     if !downloads_enabled() {
         return;

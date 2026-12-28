@@ -26,11 +26,9 @@ def test_repository_paths_from_unrelated_working_directory(tmp_path, explicit_ro
         [sys.executable, "-c", """
 import json
 from retainpdf_base.paths import ROOT_DIR, BACKEND_ROOT, OUTPUT_DIR
-from retainpdf_pipeline.foundation.config.fonts import _default_fonts_dir
-print(json.dumps(list(map(str, [ROOT_DIR, BACKEND_ROOT, OUTPUT_DIR, _default_fonts_dir()]))))
+print(json.dumps(list(map(str, [ROOT_DIR, BACKEND_ROOT, OUTPUT_DIR]))))
 """], cwd=tmp_path, env=environment, text=True, capture_output=True, check=True,
     )
     assert json.loads(result.stdout) == [
         str(REPO_ROOT), str(REPO_ROOT / "backend"), str(REPO_ROOT / "data"),
-        str(REPO_ROOT / "resources/fonts"),
     ]

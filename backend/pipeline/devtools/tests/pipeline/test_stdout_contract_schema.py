@@ -25,17 +25,17 @@ SCHEMA = json.loads(
 
 # 发射点扫描范围：真实 worker 代码，Python 的和已经改成 Rust 的（devtools 工具脚本不算协议生产者）
 EMIT_SCAN_DIRS = [
-    REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "services",
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "entrypoints",
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "ocr",
     REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "translate",
     BACKEND_ROOT / "translation" / "retainpdf_translation",
-    REPO_SCRIPTS_ROOT / "retainpdf_pipeline" / "render",
     BACKEND_ROOT / "packages" / "retainpdf-ocr" / "src",
     BACKEND_ROOT / "packages" / "retainpdf-normalize" / "src",
+    BACKEND_ROOT / "packages" / "retainpdf-render" / "src",
+    BACKEND_ROOT / "packages" / "retainpdf-worker" / "src",
 ]
-# 只有 MinerU 的 Python 直跑打过，2026-12-28 删了；解析那一侧还认，契约照旧留着。
-NO_LONGER_EMITTED = {"batch_id", "full_zip_url", "upload done: ", ": state="}
+# 只有 MinerU 的 Python 直跑、Python 的渲染（save time）打过，2026-12-28 都删了；解析那一侧还认，契约照旧留着。
+NO_LONGER_EMITTED = {"batch_id", "full_zip_url", "upload done: ", ": state=", "save time"}
 
 
 def _iter_emit_sources():
@@ -85,7 +85,7 @@ def test_every_artifact_label_has_emit_site() -> None:
             if constant_name and constant_name in text:
                 found = True
                 break
-            if f'"{label}: ' in text or f"'{label}: " in text or f'f"{label}: ' in text:
+            if f'"{label}: ' in text or f"'{label}: " in text or f'("{label}", ' in text:
                 found = True
                 break
         assert found, (
@@ -155,7 +155,9 @@ def test_metric_and_state_lines_have_emit_sites() -> None:
 
     for entry in SCHEMA["metric_lines"]:
         prefix = entry["example"].split(":", 1)[0]
-        found = any(f'"{prefix}: ' in text or f"'{prefix}: " in text for _, text in sources)
+        if prefix in NO_LONGER_EMITTED:
+            continue
+        found = any(f'"{prefix}: ' in text or f"'{prefix}: " in text or f'("{prefix}", ' in text for _, text in sources)
         assert found, f"指标行 `{prefix}: ...` 在 worker 里没有发射点"
 
     separator = SCHEMA["provider_state_lines"]["separator"]

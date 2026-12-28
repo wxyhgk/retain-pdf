@@ -1,7 +1,7 @@
 //! 阅读页「HTML 页」照排版结果画用的版面（2026-11-28）：`/jobs/:id/reader/layout` 清单、`…/layout/pages/:index` 一页。
 //!
-//! 版面是 rpr_fit 引擎排的 `layout.json`（`rpr_layout_v1`），译文 PDF 的叠加层就是只从它画出来的。渲染时 Python
-//! （`render/output/rpr_fit/reader_layout.py`）按页存到译文 PDF 旁边的 `reader-layout/`：`manifest.json` 和
+//! 版面是 rpr_fit 引擎排的 `layout.json`（`rpr_layout_v1`），译文 PDF 的叠加层就是只从它画出来的。渲染时
+//! （`retainpdf-render` 的 `reader_layout.rs`）按页存到译文 PDF 旁边的 `reader-layout/`：`manifest.json` 和
 //! `pages/<页号>.json.gz`。这里只读，不拼别的路径：目录经 [`StoredFile::ReaderLayoutDir`] 拿，页文件名只认清单里写的、
 //! 形如 `pages/00012.json.gz` 的。
 //!
@@ -26,7 +26,7 @@ use crate::views::{
 
 const MANIFEST_FILE: &str = "manifest.json";
 const MANIFEST_SCHEMA: &str = "reader_layout_v1";
-/// 底图文件名，和 Python `reader_layout.py` 的 `BACKGROUND_FILE` 一致。
+/// 底图文件名，和 `retainpdf-render` 的 `reader_layout.rs` 一致。
 const BACKGROUND_FILE: &str = "background.pdf";
 /// 一页的 JSON 解压后最多这么大（防坏文件撑爆内存；一页正常几十 KB）。
 const MAX_PAGE_BYTES: u64 = 32 * 1024 * 1024;
@@ -34,7 +34,6 @@ const MAX_PAGE_BYTES: u64 = 32 * 1024 * 1024;
 /// 没有版面的原因。
 pub const REASON_NO_TRANSLATED_PDF: &str = "no_translated_pdf";
 pub const REASON_NOT_ENGINE_ROUTE: &str = "not_engine_route";
-pub const REASON_UNSUPPORTED_RENDER: &str = "unsupported_render";
 pub const REASON_MERGED_READING: &str = "merged_reading";
 pub const REASON_NOT_KEPT: &str = "not_kept";
 /// 任务在排队或在跑（比如正在补排）：跑完再看。
@@ -141,8 +140,8 @@ fn normalized_engine(job: &JobSnapshot) -> String {
     }
 }
 
-/// 引擎排不了的渲染设置（和 Python `render/workflow/engine_dispatch.py` 的 `_precheck` 一致）：双栏对照、字体不是思源宋体。
-fn engine_cannot_render(job: &JobSnapshot) -> bool {
+/// 当时引擎排不了、由 Typst 排的设置（2026-12-28 去掉 Typst 路线）：双栏对照、字体不是思源宋体。
+fn typst_only_settings(job: &JobSnapshot) -> bool {
     let render = job.render_options();
     let family = render.typst_font_family.trim().to_ascii_lowercase();
     render.render_mode.trim() == "dual"
@@ -243,20 +242,14 @@ pub(crate) fn load_reader_layout_view(data_root: &Path, job: &JobSnapshot, base_
         }
     }
     // 重新渲染要有译文 PDF 可重排
-    let can_generate = |switch_engine: bool| {
-        (has_pdf && !engine_cannot_render(job)).then(|| generate_request(base_url, job, switch_engine))
-    };
     if !has_pdf {
         return unavailable(REASON_NO_TRANSLATED_PDF, None);
     }
-    if engine_cannot_render(job) {
-        return unavailable(REASON_UNSUPPORTED_RENDER, None);
-    }
     let engine = normalized_engine(job);
-    if engine != DEFAULT_RENDER_ENGINE && engine != "rpr" {
-        return unavailable(REASON_NOT_ENGINE_ROUTE, can_generate(true));
+    if typst_only_settings(job) || engine != DEFAULT_RENDER_ENGINE && engine != "rpr" {
+        return unavailable(REASON_NOT_ENGINE_ROUTE, Some(generate_request(base_url, job, true)));
     }
-    unavailable(REASON_NOT_KEPT, can_generate(false))
+    unavailable(REASON_NOT_KEPT, Some(generate_request(base_url, job, false)))
 }
 
 /// 底图 PDF（`reader/layout/background`）：清单里写了才有，否则 404。按 PDF 发，支持分段读。

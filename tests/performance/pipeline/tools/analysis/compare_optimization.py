@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from support.paths import PIPELINE
 sys.path.insert(0, str(PIPELINE))
-from retainpdf_pipeline.render.translation_loader import load_translated_pages
+from devtools.tests.translated_pages import load_translated_pages
 from support.optimization_evidence import compare_evidence
 
 

@@ -16,7 +16,7 @@ use retainpdf_core::storage_paths::{
     resolve_translation_request_journal,
 };
 
-/// 版面目录名，和 Python `render/output/rpr_fit/reader_layout.py` 的 `READER_LAYOUT_DIR` 一致。
+/// 版面目录名，和 `retainpdf-render` 的 `reader_layout.rs` 一致。
 const READER_LAYOUT_DIR: &str = "reader-layout";
 
 /// 内部要读的产物。

@@ -1,23 +1,7 @@
 # source_cleanup 策略
 
-`render.source_cleanup_strategy` 控制渲染前如何处理原 PDF 里的原文。
+`render.source_cleanup_strategy` 控制渲染前如何处理原 PDF 里的原文。现在只有一种做法：按译文要盖住的框，从原 PDF 的内容流里删掉
+那些文字，公式框里的不删，再把译文叠上去。
 
-## 当前可选值
-
-- `pikepdf_text_strip`
-- `typst_fill`
-- `bbox_text_strip`
-- `legacy`
-- `redact_restore_formulas`
-
-## 当前语义
-
-- `pikepdf_text_strip`: 默认策略。先做 content-stream text-op 删除，再由 Typst 翻译块背景做视觉覆盖。
-- `typst_fill`: 不做物理删除，只用 Typst 背景块覆盖原文。
-- `bbox_text_strip`、`legacy`、`redact_restore_formulas`: 兼容别名，当前行为等同 `pikepdf_text_strip`。
-
-## 前端规则
-
-- 默认使用后端默认值，不需要普通用户理解策略细节。
-- 调试或高级设置里可以暴露 `typst_fill`，用于处理删除策略不适合的 PDF。
-- 不要把兼容别名作为新 UI 选项展示。
+收这几个值，结果都一样：`pikepdf_text_strip`（默认）、`bbox_text_strip`、`legacy`、`redact_restore_formulas`（旧名字）。
+别的值是 400。前端不用把它做成选项。

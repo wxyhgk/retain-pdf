@@ -181,7 +181,6 @@ RUN uv export \
 FROM --platform=$BUILDPLATFORM python:3.11-slim-bookworm AS typstsrc
 
 ARG TYPST_VERSION=0.15.1
-ARG CMARKER_VERSION=0.1.10
 ARG MITEX_VERSION=0.2.7
 ARG TARGETARCH
 ARG BUILDARCH
@@ -207,7 +206,7 @@ RUN set -eux; \
     && cp /tmp/typst/typst-${TYPST_ARCH}-unknown-linux-musl/typst /opt/typst/bin/typst
 
 RUN set -eux; \
-    for pkg in cmarker:${CMARKER_VERSION} mitex:${MITEX_VERSION}; do \
+    for pkg in mitex:${MITEX_VERSION}; do \
       name="${pkg%%:*}"; \
       version="${pkg##*:}"; \
       mkdir -p "/tmp/typst/${name}" "/opt/typst-packages/preview/${name}/${version}"; \
@@ -275,7 +274,6 @@ FROM node:22-bookworm-slim AS noderuntime
 
 FROM python:3.11-slim-bookworm AS runtime
 
-ARG CMARKER_VERSION=0.1.10
 ARG MITEX_VERSION=0.2.7
 ARG RETAINPDF_UID=10001
 ARG RETAINPDF_GID=10001
@@ -301,7 +299,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     RETAIN_PDF_TITLE_BOLD_FONT_PATH=/usr/local/share/fonts/source-han-serif/SourceHanSerifSC-Bold.otf \
     RETAIN_PDF_TYPST_FONT_DIRS=/usr/local/share/fonts/source-han-serif \
     RETAIN_PDF_TYPST_FONT_FAMILY="Source Han Serif SC" \
-    CMARKER_VERSION=${CMARKER_VERSION} \
     MITEX_VERSION=${MITEX_VERSION} \
     RUST_API_BIND_HOST=0.0.0.0 \
     RUST_API_PORT=41000 \

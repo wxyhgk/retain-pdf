@@ -154,6 +154,9 @@ fn an_error_can_carry_its_own_wording() {
     error.failure_code = "unknown".into();
     let failure = at(&error, "", "ocr");
     assert_eq!((failure.stage.as_str(), failure.code.as_str()), ("render", "render_failed"));
+    let engine = at(&declared("render_engine_unavailable", "找不到 node"), "render", "rendering");
+    assert_eq!((engine.category, engine.is_retryable), ("environment", false));
+    assert!(engine.suggestion.contains("npm ci --omit=dev"));
     assert_eq!(at(&declared("phone_layout_no_result", "typst error"), "render", "").summary, "模型没有排出能打开的手机版");
 }
 

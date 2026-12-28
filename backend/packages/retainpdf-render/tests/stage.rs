@@ -93,7 +93,6 @@ fn a_page_goes_from_translation_to_pdf() {
     }
     let job = Job::new("whole");
     let spec = job.spec(Object::new()).unwrap();
-    assert_eq!(spec.unsupported(), None);
     let lines = Mutex::new(Vec::new());
     let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
     run(&spec, &events, &|line| lines.lock().unwrap().push(line.to_owned())).unwrap();
@@ -103,6 +102,7 @@ fn a_page_goes_from_translation_to_pdf() {
     assert_eq!(words, "原子发出光。");
 
     let summary = read(job.0.join("artifacts/pipeline_summary.json"));
+    assert_eq!(summary["ignored_options"], list([]));
     assert_eq!((summary["pages_processed"].as_i64(), summary["effective_render_mode"].as_str()), (Some(1), Some("overlay")));
     assert_eq!(summary["render_engine"]["effective"].as_str(), Some("rpr_fit"));
     assert_eq!(read(job.0.join("artifacts/fit_report.v1.json"))["status"].as_str(), Some("ok"));
@@ -117,14 +117,30 @@ fn a_page_goes_from_translation_to_pdf() {
     assert!(steps.iter().any(|step| step == "渲染准备：正在分析页面结构（1/4）"));
 }
 
+/// Typst 路线去掉以前存的任务还能重新排：照新引擎排，不照做的写进总结。
 #[test]
-fn what_rust_cannot_do_yet_is_named() {
-    let job = Job::new("unsupported");
-    let what = |key: &str, value: Value| job.spec([(key, value)].into_iter().collect()).unwrap().unsupported().map(str::to_owned);
-    assert_eq!(what("engine", "typst".into()).as_deref(), Some("engine \"typst\""));
-    assert_eq!(what("render_mode", "dual".into()).as_deref(), Some("render mode \"dual\""));
-    assert_eq!(what("typst_font_family", "LXGW WenKai".into()).as_deref(), Some("font \"lxgw wenkai\""));
-    assert_eq!(what("pdf_compress_dpi", 150_i64.into()).as_deref(), Some("pdf_compress_dpi"));
+fn settings_of_the_old_route_are_ignored_and_reported() {
+    if let Err(missing) = Engine::find() {
+        eprintln!("跳过：{}", missing.message);
+        return;
+    }
+    let job = Job::new("old");
+    let old: Object = [
+        ("engine", Value::from("typst")), ("render_mode", "dual".into()), ("typst_font_family", "LXGW WenKai".into()),
+        ("pdf_compress_dpi", 150_i64.into()), ("source_cleanup_strategy", "typst_fill".into()),
+    ].into_iter().collect();
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    let lines = Mutex::new(Vec::new());
+    run(&job.spec(old).unwrap(), &events, &|line| lines.lock().unwrap().push(line.to_owned())).unwrap();
+    assert!(job.0.join("rendered/paper-translated.pdf").is_file());
+    let summary = read(job.0.join("artifacts/pipeline_summary.json"));
+    let row = |name: &str, given: &str, used: &str| object! { "name" => name, "given" => given, "used" => used };
+    assert_eq!(summary["ignored_options"], list([
+        row("engine", "typst", "rpr_fit"), row("render_mode", "dual", "auto"),
+        row("typst_font_family", "LXGW WenKai", "Source Han Serif SC"), row("pdf_compress_dpi", "150", "0"),
+    ]));
+    assert_eq!((summary["effective_render_mode"].as_str(), summary["pdf_compress_dpi"].as_i64()), (Some("overlay"), Some(0)));
+    assert!(lines.into_inner().unwrap().contains(&"render option ignored: engine=typst, using rpr_fit".to_owned()));
 }
 
 #[test]

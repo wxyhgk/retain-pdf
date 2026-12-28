@@ -27,12 +27,10 @@ use crate::page::Page;
 use crate::{reader_layout, tables, toc_replace, translations};
 
 const FIT_REPORT: &str = "fit_report.v1.json";
-/// 引擎认的字体名；`noto serif cjk sc` 是同一套字。
 const FONT: &str = "Source Han Serif SC";
-const FONTS: [&str; 2] = ["source han serif sc", "noto serif cjk sc"];
-const MODES: [&str; 4] = ["auto", "overlay", "typst", "typst_visual"];
-/// 都是“只删译文要盖住的字”的叫法。
-const CLEANUPS: [&str; 4] = ["pikepdf_text_strip", "bbox_text_strip", "legacy", "redact_restore_formulas"];
+/// 和 `FONT` 是同一套字，写它不算换了字体。
+const SAME_FONT: &str = "Noto Serif CJK SC";
+const MODES: [&str; 3] = ["overlay", "typst", "typst_visual"];
 /// `auto` 看几页。
 const SAMPLES: usize = 3;
 const STEPS: [(&str, &str); 4] = [
@@ -56,9 +54,8 @@ pub struct Spec {
     mode: String,
     output_name: String,
     cleanup: String,
-    compress_dpi: i64,
-    /// 这一版还做不了的，说明是什么。
-    unsupported: Option<String>,
+    /// 旧请求里写了、不照做的设置：名字、写的值、改成了什么。
+    ignored: Vec<(&'static str, String, &'static str)>,
 }
 
 #[derive(Debug)]
@@ -94,42 +91,22 @@ impl Spec {
         };
         let given = text("translated_pdf_name");
         let stem = source_pdf.file_stem().unwrap_or_default().to_string_lossy();
-        let mut spec = Self {
+        let cleanup = text("source_cleanup_strategy");
+        Ok(Self {
             job_id,
             job_root,
             first: params["start_page"].as_i64().and_then(|page| usize::try_from(page).ok()).unwrap_or(0),
             last: params["end_page"].as_i64().and_then(|page| usize::try_from(page).ok()),
             mode: text("render_mode"),
             output_name: if given.is_empty() { format!("{stem}-translated.pdf") } else { given },
-            cleanup: text("source_cleanup_strategy"),
-            compress_dpi: params["pdf_compress_dpi"].as_i64().unwrap_or(0),
-            unsupported: None,
+            // 几种写法都是“只删译文要盖住的字”
+            cleanup: if cleanup.is_empty() { "pikepdf_text_strip".into() } else { cleanup },
+            ignored: ignored(&text, params["pdf_compress_dpi"].as_i64().unwrap_or(0)),
             manifest: optional_path(&inputs, "translation_manifest"),
             source_pdf,
             translations_dir,
             document,
-        };
-        if spec.cleanup.is_empty() {
-            spec.cleanup = CLEANUPS[0].into();
-        }
-        spec.unsupported = spec.missing(&text("engine").to_lowercase(), &text("typst_font_family").to_lowercase());
-        Ok(spec)
-    }
-
-    fn missing(&self, engine: &str, font: &str) -> Option<String> {
-        match () {
-            _ if engine != "rpr_fit" => Some(format!("engine {engine:?}")),
-            _ if !MODES.contains(&&*self.mode) => Some(format!("render mode {:?}", self.mode)),
-            _ if !font.is_empty() && !FONTS.contains(&font) => Some(format!("font {font:?}")),
-            _ if !CLEANUPS.contains(&&*self.cleanup) => Some(format!("source cleanup {:?}", self.cleanup)),
-            _ if self.compress_dpi > 0 => Some("pdf_compress_dpi".into()),
-            _ => None,
-        }
-    }
-
-    /// 这一版还做不了的是什么；`None` 就能做。
-    pub fn unsupported(&self) -> Option<&str> {
-        self.unsupported.as_deref()
+        })
     }
 
     /// 译文是换过英文词的学习版。
@@ -146,10 +123,30 @@ impl Spec {
     }
 }
 
+/// 只有 Typst 路线（2026-12-28 去掉）才照做的设置。旧任务、旧请求里还有，不为它们失败。
+fn ignored(text: &dyn Fn(&str) -> String, compress_dpi: i64) -> Vec<(&'static str, String, &'static str)> {
+    let (engine, mode, font) = (text("engine"), text("render_mode"), text("typst_font_family"));
+    let is = |value: &str, known: &[&str]| value.is_empty() || known.iter().any(|name| name.eq_ignore_ascii_case(value));
+    let mut ignored = Vec::new();
+    if !is(&engine, &["rpr_fit"]) {
+        ignored.push(("engine", engine, "rpr_fit"));
+    }
+    if !is(&mode, &["auto"]) && !MODES.contains(&&*mode) {
+        ignored.push(("render_mode", mode, "auto"));
+    }
+    if !is(&font, &[FONT, SAME_FONT]) {
+        ignored.push(("typst_font_family", font, FONT));
+    }
+    if compress_dpi > 0 {
+        ignored.push(("pdf_compress_dpi", compress_dpi.to_string(), "0"));
+    }
+    ignored
+}
+
 /// 可编辑的叠在原页上；扫描件、满页是图的只输出译文页，底下垫图。
 fn effective_mode(spec: &Spec, source: &Document, log: &dyn Fn(&str)) -> Result<&'static str, Stop> {
-    if spec.mode != "auto" {
-        return Ok(MODES.into_iter().find(|mode| *mode == spec.mode).unwrap_or("overlay"));
+    if let Some(mode) = MODES.into_iter().find(|mode| *mode == spec.mode) {
+        return Ok(mode);
     }
     let ids = source.page_ids().map_err(stop)?;
     let end = spec.last.map_or(ids.len(), |last| ids.len().min(last + 1));
@@ -417,6 +414,9 @@ pub fn run(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<(), Stop>
     let events_path = events.writer().map(|writer| writer.path()).unwrap_or_default();
     events.stage_transition(Event { stage: "startup", message: "render-only worker 已启动", ..Event::default() })?;
     log(&format!("events jsonl: {}", events_path.display()));
+    for (name, given, used) in &spec.ignored {
+        log(&format!("render option ignored: {name}={given}, using {used}"));
+    }
     let message = "开始准备纯渲染阶段";
     events.stage_transition(Event { stage: "render_prepare", substage: "render_prepare", message, ..Event::default() })?;
 
@@ -435,7 +435,8 @@ pub fn run(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<(), Stop>
         "total_elapsed" => seconds,
         "render_mode" => &*spec.mode,
         "effective_render_mode" => done.mode,
-        "pdf_compress_dpi" => spec.compress_dpi,
+        "pdf_compress_dpi" => 0_i64,
+        "ignored_options" => spec.ignored.iter().map(|(name, given, used)| object! { "name" => *name, "given" => &**given, "used" => *used }).collect::<Value>(),
         "render_engine" => engine_summary(&done.diagnostics),
         "render_diagnostics" => done.diagnostics,
         "fit_report" => done.fit_report,

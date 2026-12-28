@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from retainpdf_pipeline.entrypoints import console
-from retainpdf_pipeline.render.translation_loader import load_translated_pages
+from devtools.tests.translated_pages import load_translated_pages
 from retainpdf_translation.public import RevisionOutcome
 from retainpdf_translation.public import RevisionRequest
 from retainpdf_translation.public import revise_translation_item

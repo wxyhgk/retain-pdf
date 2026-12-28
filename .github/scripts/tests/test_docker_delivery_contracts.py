@@ -511,7 +511,7 @@ def test_backend_image_ships_the_rpr_engine():
 
     引擎是纯 JS（engine/）加运行时 npm 依赖 mathjax-full 与 fontkit，同 retainpdf2doc 一样钉在
     构建机架构上装一次，整目录拷进运行时镜像，再用 RETAIN_RPR_ENGINE_DIR 告诉流水线；
-    node 用 noderuntime 那份。少了任何一环，rpr 路线都会悄悄回退 Typst。
+    node 用 noderuntime 那份。少了任何一环，译文 PDF 都排不出来。
     """
     dockerfile = _text("ops/deployment/docker/backend/Dockerfile.app")
     stages = _dockerfile_stages(dockerfile)
@@ -520,7 +520,7 @@ def test_backend_image_ships_the_rpr_engine():
     assert "COPY backend/rendering-engine/package.json backend/rendering-engine/package-lock.json" in section
     assert "npm ci --omit=dev --ignore-scripts" in section
     assert "COPY backend/rendering-engine/engine ./engine" in section
-    # 构建时自检：两个运行时依赖都装上了，引擎两个入口都能加载（缺 fontkit 会让引擎写 PDF 失败、回退 Typst）。
+    # 构建时自检：两个运行时依赖都装上了，引擎两个入口都能加载（缺 fontkit 引擎写不了 PDF）。
     assert "test -f node_modules/fontkit/package.json" in section
     assert 'require("fontkit")' in section
     copies = [line for line in dockerfile.splitlines() if line.startswith("COPY --from=rprengine ")]

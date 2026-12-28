@@ -69,6 +69,6 @@ def assert_unpublished(root):
     checkpoint = json.loads((output / "translation-checkpoint.v1.json").read_text())
     assert checkpoint["status"] == "in_progress"
     assert checkpoint["final_manifest"] is None
-    from retainpdf_pipeline.render.translation_loader import load_translated_pages
+    from devtools.tests.translated_pages import load_translated_pages
     with pytest.raises(RuntimeError, match="Translation manifest not found"):
         load_translated_pages(output)

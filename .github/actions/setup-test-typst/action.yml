@@ -1,5 +1,5 @@
 name: Setup test Typst
-description: Install the repository-pinned Linux Typst runtime for offline formula tests.
+description: Install the repository-pinned Linux Typst runtime for the phone layout tests.
 runs:
   using: composite
   steps:
@@ -18,7 +18,5 @@ runs:
         test -x "$typst_test_bin"
         "$typst_test_bin" --version
         echo "TYPST_BIN=$typst_test_bin" >> "$GITHUB_ENV"
-        # 也放进 PATH：agent 说明书里的例子直接写 `typst compile …`，AI 服务测试要求它在
-        # PATH 上能找到（test_the_board_examples_only_name_tools_that_exist）。流水线照旧
-        # 认 TYPST_BIN，两条路找到的是同一个二进制。
+        # 也放进 PATH：手机版先认 TYPST_BIN 再找 PATH，两条路找到的是同一个二进制。
         echo "$(dirname "$typst_test_bin")" >> "$GITHUB_PATH"

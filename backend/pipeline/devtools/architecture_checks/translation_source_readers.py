@@ -40,7 +40,7 @@ from devtools.architecture_checks.translation_rules import TRANSLATION_ROOT
 # **白名单只准缩不准扩**:数字对不上就报错,方向由报错信息点明
 #   —— 变多 = 新增了裸读取点(改代码);变少 = 完成了一次收敛(改这里的数字)。
 #
-# 范围:只扫 translate/ 域。render/ 和 ocr/ 里这几个键的**阶段契约副本**是有意的跨阶段
+# 范围:只扫 translate/ 域。ocr/ 里这几个键的**阶段契约副本**是有意的跨阶段
 # 复制(阶段之间禁止互相 import),由 stage_contract_duplicates.py 单独盯防,不归本检查管。
 
 

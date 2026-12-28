@@ -19,7 +19,7 @@
 - `pipeline_summary.pages_processed == 10`, `effective_render_mode == overlay`
 - 渲染后 PDF 页数 == 源 PDF 页数（由 harness 在运行时比对）
 
-复原方法：`golden_harness.py` 会把占位符重写为临时 `job_root` 的真实路径后再调 `run_render_only`。
+复原方法：`golden_harness.py` 会把占位符重写为临时 `job_root` 的真实路径后再起 `rust_api render-only`。
 
 ## specs/ 是契约基准，不只是快照
 

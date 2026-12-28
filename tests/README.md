@@ -36,7 +36,7 @@ Python 命令需要已安装测试依赖的解释器；推荐先执行
   `retainpdf-data` 的 stage spec 契约）、`backend/pipeline/devtools/tests` 和
   `ops/release/check_standalone.py` 都直接读它，改动前先看它自己的 README。
 - `fixtures/pdfs/`：真实 PDF 回归样本，只被手动脚本（`run_golden_flow.py`、
-  渲染速度基准、`golden_harness.py` 的源 PDF 兜底）使用，没有自动化测试读取。
+  `golden_harness.py` 的源 PDF 兜底）使用，没有自动化测试读取。
   新增样本必须同时登记到 `manifest.csv`，否则没有任何入口会用到它。
 
 真实供应商测试、远程 Windows 测试和发布不属于这些默认检查，必须单独指定。

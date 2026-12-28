@@ -31,19 +31,16 @@ propagates pytest's exit status.
 This is a curated offline test entrypoint, not a network sandbox. Tests must replace
 external services; subprocess probes must install their own network guards. It does
 not inherit provider keys, proxies, executor capabilities or pytest startup options.
-Only OS/runtime essentials and `TYPST_BIN` are retained; the runner creates a temporary
-`OUTPUT_ROOT` for default translation/domain/render caches and removes it on exit,
+Only OS/runtime essentials are retained; the runner creates a temporary
+`OUTPUT_ROOT` for default translation/domain caches and removes it on exit,
 including test failures and timeouts. Direct `pytest` calls bypass this runner-level
 isolation, so individual tests must still scope their own external dependencies.
 The runner does not launch `live_smoke.py` or promptfoo. Live evaluations require separate explicit
-authorization. The main `Tests` workflow runs the complete devtools suite in
-complementary non-Typst and Typst selections, then runs this entrypoint with
+authorization. The main `Tests` workflow runs the complete devtools suite, then runs this entrypoint with
 `--suite benchmarks`. The translation tests and architecture gates are already
 covered by the devtools suite. The manual `Translation Offline Order Check`
 workflow runs the full translation suite in reverse file order. Neither workflow
-requests provider secrets or launches a live evaluation. CI installs Typst 0.15.1
-for the real formula-compilation regression; locally install Typst or set
-`TYPST_BIN` to its executable.
+requests provider secrets or launches a live evaluation.
 
 Keep these layers separate: component tests locate individual rules; static golden
 fixtures lock complete messages and identities; capture replay checks saved-input
@@ -54,8 +51,8 @@ Never refresh golden expectations automatically to make a refactor pass.
 
 `tests/performance/pipeline/tests/test_translation_io_{success,failure,recovery}.py`
 exercise `translate_book_pipeline` against a two-page synthetic normalized document.
-Only model transports are replaced; final files are read by the real rendering
-consumer. The harness rejects unknown model protocols and never uses real provider
+Only model transports are replaced; final files are read back through the
+committed manifest, as the renderer does. The harness rejects unknown model protocols and never uses real provider
 credentials. Success covers legacy/Rust, workers 1/8, single items, a formula, a URL
 skip, and a cross-page group. Page selection uses independent pages without group
 hints. Domain/glossary configuration is not part of this fixture.
@@ -189,18 +186,3 @@ Useful options:
 - `--all` relaxes the default source and directory filters while still skipping `.git`, binary files, and files larger than 2 MiB.
 
 The default scan skips obvious dependencies, caches, build outputs, temporary data, and job data such as `node_modules/`, `target/`, `dist/`, `build/`, `__pycache__/`, `.venv/`, `data/jobs/`, and `tmp/`.
-
-## Render engine comparison (`render_compare/`)
-
-Renders sample jobs with `render.engine = typst` and `rpr` on copies (refine off, LLM credentials cleared,
-original job dirs hash-checked before/after) and writes side-by-side PNGs, a metrics table
-(`report/metrics.md` + `metrics.json`), line-count agreement and the most divergent blocks with crops.
-Samples / variants live in `render_compare/cases.json`. From the repo root:
-
-```bash
-UV_PROJECT_ENVIRONMENT=$HOME/Code/retain-pdf/backend/.venv \
-  uv run --no-sync --project backend python backend/pipeline/devtools/render_compare/render_compare.py \
-  --workdir <scratch dir> [--cases quantum-chem] [--report-only] [--all-pages]
-```
-
-Needs `backend/rendering-engine/node_modules` (`npm ci --omit=dev --ignore-scripts`), Node ≥ 22.8 and Typst on PATH.

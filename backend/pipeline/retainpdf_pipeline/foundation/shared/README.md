@@ -23,23 +23,7 @@
 
 - Stage worker / 编排层用它解析 spec、凭证引用和标准任务目录
 - OCR provider 实现层用它读取 token、环境配置和输出路径
-- 渲染层用它读取字体、压缩和版式参数
 - Rust/Python 编排层用它解析 `job_root/specs/*.spec.json`
-
-## 一个重要约定
-
-`foundation/config/layout.py` 里有一部分是“进程级可变调参”，例如：
-
-- `BODY_FONT_SIZE_FACTOR`
-- `BODY_LEADING_FACTOR`
-- `INNER_BBOX_SHRINK_X/Y`
-
-这些参数可以通过 `apply_layout_tuning(...)` 在运行时改写。
-
-这对 CLI 很方便，但也意味着：
-
-- 同一个进程里连续跑多个任务时，要注意参数是否互相影响
-- 如果后续继续去耦合，这一层是值得继续下刀的重点
 
 ## Stage Spec 与凭证约定
 
@@ -53,7 +37,6 @@
 - `translate.stage.v1`
 - `render.stage.v1`
 - `provider.stage.v1`
-- `book.stage.v1`
 
 附加约定：
 
@@ -68,7 +51,6 @@
 
 ## 使用建议
 
-- 新代码直接用 `foundation/config/` 下按职责拆分后的配置。
 - 上层脚本不要自己拼 `output/<job-id>/...` 路径，优先走 `job_dirs.py`
 - Python worker 只消费 stage spec，不再暴露业务长参数入口
 - 如果是阶段 worker，优先新增/消费 `stage_specs.py` 里的 schema，而不是继续扩 CLI 参数

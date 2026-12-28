@@ -178,7 +178,7 @@ fn phone_layout_failures_tell_people_to_start_again_from_the_book() {
     let cases = [
         ("upstream_model_unavailable", "检查模型名是否写对（或去服务商控制台开通该模型）、核对接口地址后，从翻译阶段续跑。"),
         ("upstream_region_unsupported", "换 API Key 没用：请换网络（出口地区）或换一个翻译服务商后，从翻译阶段续跑。"),
-        ("render_failed", "检查渲染输入、字体和 Typst 编译日志，修正渲染问题后重试。"),
+        ("render_failed", "检查渲染输入和字体，修正后重新渲染。"),
         ("connection_reset", "连接被中途断开，多半是网络不稳，可以直接重试；反复出现请换个网络或检查代理。"),
         ("auth_failed", "以后新加的一句：翻译做完了，只重跑渲染。"),
     ];

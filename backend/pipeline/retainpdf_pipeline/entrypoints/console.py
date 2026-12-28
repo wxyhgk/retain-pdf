@@ -19,14 +19,6 @@ def _run_structured(
     return 0
 
 
-def run_book() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.translate.entrypoints.from_ocr_pipeline",
-        default_stage="translation",
-        provider="translation",
-    )
-
-
 def run_normalize_ocr() -> int:
     return _run_structured(
         "retainpdf_pipeline.ocr.document_schema.normalize_pipeline",
@@ -35,27 +27,11 @@ def run_normalize_ocr() -> int:
     )
 
 
-def run_translate_from_ocr() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.translate.entrypoints.from_ocr_pipeline",
-        default_stage="translation",
-        provider="translation",
-    )
-
-
 def run_translate_only() -> int:
     return _run_structured(
         "retainpdf_pipeline.translate.entrypoints.translate_only_pipeline",
         default_stage="translation",
         provider="translation",
-    )
-
-
-def run_render_only() -> int:
-    return _run_structured(
-        "retainpdf_pipeline.runtime.pipeline.render_only_pipeline",
-        default_stage="rendering",
-        provider="rendering",
     )
 
 
@@ -73,14 +49,8 @@ def run_diagnose_failure() -> int:
 
 
 COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
-    "book": (run_book, "normalize, translate, and render a document"),
     "normalize-ocr": (run_normalize_ocr, "normalize an OCR provider payload"),
-    "translate-from-ocr": (
-        run_translate_from_ocr,
-        "translate and render from normalized OCR artifacts",
-    ),
     "translate-only": (run_translate_only, "translate normalized OCR artifacts"),
-    "render-only": (run_render_only, "render existing translation artifacts"),
     "translation-revise": (
         run_revise_translation_item,
         "validate and write back one translated item (stdin JSON request)",

@@ -3,8 +3,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -18,13 +16,13 @@ PIPELINE_ROOT = Path(__file__).resolve().parents[1]
 if str(PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINE_ROOT))
 
+from devtools.render_worker import render_command
 from retainpdf_translation.artifacts.io import aggregate_payload_diagnostics
 
 
 DEFAULT_SAMPLE = REPO_ROOT / "tests" / "fixtures" / "pdfs" / "1.pdf"
 GOLDEN_SAMPLE_ROOT = REPO_ROOT / "tests" / "fixtures" / "pdfs"
 GOLDEN_MANIFEST = GOLDEN_SAMPLE_ROOT / "manifest.csv"
-RENDER_ENTRYPOINT_MODULE = "retainpdf_pipeline.render"
 
 
 def parse_args() -> argparse.Namespace:
@@ -36,13 +34,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--list-samples", action="store_true", help="List configured golden PDF samples and exit.")
     parser.add_argument("--check-manifest", action="store_true", help="Validate the golden PDF manifest and exit.")
     parser.add_argument("--job-root", type=str, default="", help="Job root to verify or render.")
-    parser.add_argument("--model", type=str, default="deepseek-flash")
-    parser.add_argument("--base-url", type=str, default="https://api.deepseek.com/v1")
-    parser.add_argument("--compile-workers", type=int, default=4)
     parser.add_argument("--render-mode", type=str, default="auto")
-    parser.add_argument("--pdf-compress-dpi", type=int, default=0)
     parser.add_argument("--render-only", action="store_true", help="Render an existing translated job, then verify.")
-    parser.add_argument("--bbox-item", type=str, default="p001-b013", help="Item id to check Typst placement against OCR bbox.")
     return parser.parse_args()
 
 
@@ -131,9 +124,6 @@ def _save_json(path: Path, payload: dict) -> None:
 def _render_params(args: argparse.Namespace, translated_pdf_name: str) -> dict:
     return {
         "render_mode": args.render_mode,
-        "compile_workers": args.compile_workers,
-        "typst_font_family": "Source Han Serif SC",
-        "pdf_compress_dpi": args.pdf_compress_dpi,
         "translated_pdf_name": translated_pdf_name,
         "body_font_size_factor": 0.95,
         "body_leading_factor": 1.08,
@@ -163,9 +153,6 @@ def _render_spec(args: argparse.Namespace, job_root: Path) -> dict:
             **_render_params(args, "golden-fullflow-translated.pdf"),
             "start_page": 0,
             "end_page": -1,
-            "model": args.model,
-            "base_url": args.base_url,
-            "credential_ref": "",
         },
     }
 
@@ -177,9 +164,9 @@ def _single_pdf(path: Path) -> Path:
     return pdfs[0].resolve()
 
 
-def _run(cmd: list[str], *, env: dict[str, str] | None = None) -> None:
+def _run(cmd: list[str]) -> None:
     print("+ " + " ".join(cmd), flush=True)
-    subprocess.run(cmd, cwd=PIPELINE_ROOT, env=env, check=True)
+    subprocess.run(cmd, check=True)
 
 
 def _translated_pages(job_root: Path) -> dict[int, list[dict]]:
@@ -215,52 +202,6 @@ def _verify_pdf(job_root: Path, source_pdf: Path) -> Path:
     return output_pdf
 
 
-def _find_item_bbox(job_root: Path, item_id: str) -> list[float] | None:
-    def _normalize_id(value: str) -> str:
-        match = re.fullmatch(r"p(\d+)-b0*(\d+)", value)
-        if not match:
-            return value
-        return f"p{int(match.group(1)):03d}-b{int(match.group(2)):03d}"
-
-    target_id = _normalize_id(item_id)
-    document = _load_json(job_root / "ocr" / "normalized" / "document.v1.json")
-    for page in document.get("pages", []):
-        for block in page.get("blocks", []):
-            block_id = str(
-                block.get("id", "")
-                or block.get("block_id", "")
-                or block.get("item_id", "")
-                or ""
-            )
-            if _normalize_id(block_id) == target_id:
-                bbox = block.get("bbox", [])
-                return [float(v) for v in bbox] if len(bbox) == 4 else None
-    return None
-
-
-def _verify_typst_bbox(job_root: Path, item_id: str) -> dict:
-    expected = _find_item_bbox(job_root, item_id)
-    if not expected:
-        raise RuntimeError(f"cannot find OCR bbox for item: {item_id}")
-    typst_path = job_root / "rendered" / "typst" / "background-book" / "book-background-overlay.typ"
-    if not typst_path.exists():
-        raise RuntimeError(f"typst overlay not found: {typst_path}")
-    token = "item_" + item_id.replace("-", "_")
-    text = typst_path.read_text(encoding="utf-8")
-    start = text.find(token)
-    if start < 0:
-        raise RuntimeError(f"cannot find Typst block for item: {item_id}")
-    snippet = text[start : start + 1200]
-    match = re.search(r"place\(top \+ left, dx: ([0-9.]+)pt, dy: ([0-9.]+)pt", snippet)
-    if not match:
-        raise RuntimeError(f"cannot parse Typst place() for item: {item_id}")
-    actual = [float(match.group(1)), float(match.group(2))]
-    expected_xy = expected[:2]
-    if any(abs(a - b) > 0.01 for a, b in zip(actual, expected_xy)):
-        raise RuntimeError(f"Typst bbox mismatch for {item_id}: actual={actual}, expected={expected_xy}")
-    return {"item_id": item_id, "actual_xy": actual, "expected_xy": expected_xy}
-
-
 def main() -> None:
     args = parse_args()
     if args.check_manifest:
@@ -281,19 +222,17 @@ def main() -> None:
     if args.render_only:
         render_spec = specs_dir / "render.golden.spec.json"
         _save_json(render_spec, _render_spec(args, job_root))
-        _run([sys.executable, "-m", RENDER_ENTRYPOINT_MODULE, "--spec", str(render_spec)], env=os.environ.copy())
+        _run(render_command(render_spec))
 
     summary = _verify_unresolved(job_root)
     source_for_check = _single_pdf(job_root / "source") if (job_root / "source").exists() else source_pdf
     output_pdf = _verify_pdf(job_root, source_for_check)
-    bbox_check = _verify_typst_bbox(job_root, args.bbox_item)
 
     result = {
         "job_root": str(job_root),
         "output_pdf": str(output_pdf),
         "status_summary": summary.get("status_summary", {}),
         "unresolved_translation_count": summary.get("unresolved_translation_count", 0),
-        "bbox_check": bbox_check,
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

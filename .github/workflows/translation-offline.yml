@@ -31,8 +31,5 @@ jobs:
       - name: Install locked test dependencies
         run: uv sync --project "$RETAIN_PDF_SERVICES_ROOT" --locked --all-extras
 
-      - name: Setup Typst for offline formula tests
-        uses: ./.github/actions/setup-test-typst
-
       - name: Offline translation regression in reverse file order
         run: uv run --project "$RETAIN_PDF_SERVICES_ROOT" python "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/run_translation_tests.py" --reverse

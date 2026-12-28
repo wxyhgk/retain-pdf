@@ -23,7 +23,7 @@ pub(super) async fn run_render_job_from_artifacts(
     }
     let (mut job, render_inputs) = prepare_render_job_from_artifacts(&deps.persist, job)?;
     let job_paths = crate::storage_paths::build_job_paths(&deps.persist.output_root, &job.job_id)?;
-    // 安装包不带字体、Typst 时（桌面端打开了按需下载），渲染前等它们下好；没好就用后备字体照常排。
+    // 安装包不带字体、Typst 时（桌面端打开了按需下载），渲染前等它们下好；等不到，排版会失败并写明缺字体。
     retainpdf_data::runtime_assets::wait_for_runtime_assets(
         &deps.persist.data_root,
         Some(&deps.config.project_root),

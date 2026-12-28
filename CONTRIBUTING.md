@@ -1,13 +1,13 @@
 # 贡献指南
 
-感谢你愿意参与 RetainPDF。这个项目包含 Rust API、数据库、Python OCR/翻译/渲染流水线、静态前端、桌面端和 Docker 交付。贡献时最重要的是：边界清楚、改动可验证、问题可复现。
+感谢你愿意参与 RetainPDF。这个项目包含 Rust API、数据库、Python 翻译流水线、排版引擎、静态前端、桌面端和 Docker 交付。贡献时最重要的是：边界清楚、改动可验证、问题可复现。
 
 ## 贡献方向
 
 - 前端与桌面端：任务状态、对照阅读、术语表 UI、下载体验和 Electron bundle 同步。
 - Rust API：任务管理、图书馆接口、产物下载、事件流、reader、断点恢复和权限边界。
 - 数据库与持久化：job/artifact/event/glossary 记录、schema 兼容、旧数据恢复和存储路径。
-- Python 流水线：OCR 归一化、翻译一致性、公式保护、渲染、PDF 处理和失败诊断。
+- Python 流水线：OCR 归一化、翻译一致性、公式保护和失败诊断（排版在 Rust 的 `backend/packages/retainpdf-render`）。
 - 专业测试：真实样本回归、边界用例、fixture、自动化脚本、性能基准和验收清单。
 - AI 辅助开发：推荐使用 Codex 或 Claude Code，按项目边界拆任务、生成测试、做代码审查和文档更新。
 - Docker、CI、文档和维护者发布流程。
