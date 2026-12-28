@@ -253,7 +253,7 @@ fn revise(dir: &Path, case: &Value) -> Value {
                     std::hint::spin_loop();
                 }
             });
-            let done = outcome(revise_translation_item(root, &request));
+            let done = outcome(revise_translation_item(root, &request, &|| false));
             is_done.store(true, std::sync::atomic::Ordering::Relaxed);
             done
         });

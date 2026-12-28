@@ -2285,6 +2285,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-http",
  "retainpdf-image",
+ "retainpdf-json",
  "retainpdf-normalize",
  "retainpdf-ocr",
  "retainpdf-ocr-model",

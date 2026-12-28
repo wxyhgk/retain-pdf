@@ -114,14 +114,16 @@ impl TestDirs {
 }
 
 /// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、学习版、手机版这些真 worker 也是这么交的）；
-/// 画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+/// 画页面图、修 PDF、改译文是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+/// 改译文的结果在标准输出，测试程序自己打的那几行滤掉。
 pub(crate) fn worker_script(root: &Path) -> String {
     let path = root.join("retainpdf-worker");
     let script = format!(
         "#!/bin/sh\n# <程序> translate-only|render-only --spec <文件> --python <程序>\n\
          case \"$1\" in\n\
          translate-only|render-only) exec \"$5\" -m \"retainpdf_pipeline.${{1%-only}}\" --spec \"$3\" ;;\n\
-         page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
+         page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{0}' --exact test_support::config::worker_entry ;;\n\
+         translation-revise) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" '{0}' --exact test_support::config::worker_entry | sed -n 's/^[^{{]*{{/{{/p'; exit ;;\n\
          esac\nexit 127\n",
         std::env::current_exe().expect("test program").display()
     );

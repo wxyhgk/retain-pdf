@@ -111,7 +111,13 @@ fn restore(store: &Store, checkpoint: &Value) -> Result<()> {
 
 impl Publication {
     /// 写回改过的页。`records` 是要追加的修订，代号、页哈希在这里补上；返回新代号和第一条。
-    pub(super) fn commit(mut self, store: &Store, revised: Pages, mut records: Vec<Value>) -> Outcome<(i64, Value)> {
+    pub(super) fn commit(
+        mut self,
+        store: &Store,
+        revised: Pages,
+        mut records: Vec<Value>,
+        is_stopped: &dyn Fn() -> bool,
+    ) -> Outcome<(i64, Value)> {
         let dir = store.dir();
         let generation = self.generation + 1;
         let (mut pages, mut old_hashes, mut hashes) = (Vec::new(), Object::new(), Object::new());
@@ -155,12 +161,17 @@ impl Publication {
         };
         atomic_write_bytes(&dir.join(INTENT_FILE_NAME), to_string(&intent, &Style::utf8(None)).as_bytes(), true)?;
 
+        let go_on = || if is_stopped() { Err(Error::runtime("translation revision was stopped")) } else { Ok(()) };
         let written = (|| {
             for (path, _, new) in &pages {
+                go_on()?;
                 atomic_write_bytes(path, new, true)?;
             }
+            go_on()?;
             self.advance(store, generation)?;
-            append(dir, &undo.revisions, &records)
+            go_on()?;
+            append(dir, &undo.revisions, &records)?;
+            go_on()
         })();
         if let Err(error) = written {
             undo.run(store)?;

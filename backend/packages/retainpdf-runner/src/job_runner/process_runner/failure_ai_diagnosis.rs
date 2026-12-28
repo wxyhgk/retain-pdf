@@ -107,7 +107,6 @@ pub(super) async fn maybe_attach_ai_failure_diagnosis(
         .env("RUST_API_DATA_ROOT", config.data_root)
         .env("RUST_API_OUTPUT_ROOT", config.output_root)
         .env("OUTPUT_ROOT", config.output_root)
-        .env("PYTHONUNBUFFERED", "1")
         .envs(crate::storage_paths::usage_ledger_env(
             config.output_root,
             &job.job_id,
@@ -164,7 +163,9 @@ pub(super) async fn maybe_attach_ai_failure_diagnosis(
         return;
     }
 
-    let Ok(response) = serde_json::from_str::<FailureAiDiagnosisResponse>(&stdout) else {
+    // 前面几行是请求的日志，结果在最后一行
+    let result = stdout.lines().last().unwrap_or_default();
+    let Ok(response) = serde_json::from_str::<FailureAiDiagnosisResponse>(result) else {
         return;
     };
     if response.status.as_deref() != Some("ok") {
@@ -205,7 +206,7 @@ pub(super) async fn maybe_attach_ai_failure_diagnosis(
 fn failure_ai_diagnosis_command(
     config: &crate::config::FailureAiDiagnosisRuntimeConfig<'_>,
 ) -> Command {
-    let mut command = Command::new(config.pipeline_command);
+    let mut command = Command::new(config.worker_command);
     command.arg("diagnose-failure");
     command
 }
@@ -216,9 +217,9 @@ mod command_tests {
     use std::path::Path;
 
     #[test]
-    fn does_not_require_the_source_wrapper() {
+    fn the_backend_program_diagnoses() {
         let config = crate::config::FailureAiDiagnosisRuntimeConfig {
-            pipeline_command: "/opt/retainpdf/bin/retainpdf-pipeline",
+            worker_command: "/opt/retainpdf/bin/rust_api",
             project_root: Path::new("/app"),
             data_root: Path::new("/data"),
             output_root: Path::new("/data/jobs"),
@@ -228,7 +229,7 @@ mod command_tests {
         let command = command.as_std();
         assert_eq!(
             command.get_program(),
-            "/opt/retainpdf/bin/retainpdf-pipeline"
+            "/opt/retainpdf/bin/rust_api"
         );
         assert_eq!(
             command.get_args().collect::<Vec<_>>(),
