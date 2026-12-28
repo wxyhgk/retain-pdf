@@ -1,0 +1,11 @@
+[package]
+name = "retainpdf-table-agent"
+version = "0.1.0"
+edition = "2021"
+description = "表格 agent 的核心：看截图修表格结构、逐格翻译和校验、全书表格的术语记忆、整表译文；调模型由接线传进来"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }

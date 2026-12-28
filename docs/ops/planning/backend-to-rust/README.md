@@ -10,6 +10,7 @@
 | `side-by-side-pdf`、`watermark-pdf`、`merge-translated-pdf` | 已换（2026-12-28，`retainpdf-pdf`） |
 | `merge-translated-artifacts` | 已换（2026-12-28，`retainpdf-library` 的 `merge/artifacts.rs`，用 `retainpdf-json`） |
 | `normalize-ocr` | 已换（2026-12-28，`retainpdf-normalize`；后端程序带 `normalize-ocr` 子命令起自己，见 `retainpdf-worker`）。Python 那份 `provider-ocr` 还在用，等它换完一起删 |
+| `ask-agent`（阅读页提问，原来是 `python -m retainpdf_ask_agent`） | 已换（2026-12-28，`retainpdf-ask-agent`；后端程序的 `ask-agent` 子命令）。Python 那份等重排 agent、pi 不再用它的模型请求层和提示词再删 |
 | `provider-ocr` | 下一步 |
 | `translation-revise`、`translation-replay`、`translate-only`、`translate-from-ocr`、`diagnose-failure` | 未开始 |
 | `render-only`、`layout-docx`、`book`、`provider-case` | 未开始 |
@@ -25,4 +26,6 @@
 - 去字（排版第一步，还没接上）：80 份、10705 页，删掉的个数、剩下的文字全部一致；4 页有裁剪边的像素差，是 Python 版把裁剪标记
   挪错了位置。47 → 14 秒。
 - 公式处理 1178 万次调用、失败归类 20 万次，和 Python 版零差别。
+- 提问 agent：两边接同一个假模型、假后端，828 个场景只有 4 个不同（GBK 报错正文、上下文长度写错时的退出码两类），
+  另有 750 段随机工具对话、250 个真实服务商域名场景、90 个请求体零差别；真模型试过 haiku、qwen。
 - 坏文件：随机破坏 6 万次没有崩溃；RC4、AES-128、AES-256 加密（空密码）都能读。

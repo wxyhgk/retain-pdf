@@ -42,6 +42,7 @@ mod text;
 mod tidy;
 mod write;
 
+pub use crypt::sha256;
 pub use document::Document;
 pub use draw::{Sheet, Text};
 pub use links::{Link, MovedLink};

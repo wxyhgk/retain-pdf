@@ -26,9 +26,14 @@ members = [
   "backend/packages/retainpdf-render",
   "backend/packages/retainpdf-py",
   "backend/packages/retainpdf-normalize",
+  "backend/packages/retainpdf-ask-agent",
   "backend/packages/retainpdf-math",
   "backend/packages/retainpdf-stage-base",
   "backend/packages/retainpdf-blocks",
+  "backend/packages/retainpdf-translation-agent",
+  "backend/packages/retainpdf-toc-agent",
+  "backend/packages/retainpdf-table-agent",
+  "backend/packages/retainpdf-ocr-model",
   "backend/packages/retainpdf-worker",
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
@@ -41,7 +46,7 @@ members = [
 [profile.dev.package."*"]
 opt-level = 2
 
-# 自己写的计算包（解压、JSON、正则、图片、字体、PDF、归一化）也一样：不优化慢十倍以上，开发栈里处理一本书要几分钟。
+# 自己写的计算包（解压、JSON、正则、图片、字体、PDF、归一化、小模型）也一样：不优化慢十倍以上，开发栈里处理一本书要几分钟。
 [profile.dev.package.retainpdf-flate]
 opt-level = 2
 [profile.dev.package.retainpdf-json]
@@ -55,4 +60,6 @@ opt-level = 2
 [profile.dev.package.retainpdf-pdf]
 opt-level = 2
 [profile.dev.package.retainpdf-normalize]
+opt-level = 2
+[profile.dev.package.retainpdf-ocr-model]
 opt-level = 2

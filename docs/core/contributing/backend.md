@@ -31,10 +31,15 @@
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
 | `backend/packages/retainpdf-blocks` | `retainpdf-blocks` | `retainpdf_blocks` | |
+| `backend/packages/retainpdf-translation-agent` | `retainpdf-translation-agent` | `retainpdf_translation_agent` | |
+| `backend/packages/retainpdf-toc-agent` | `retainpdf-toc-agent` | `retainpdf_toc_agent` | |
+| `backend/packages/retainpdf-table-agent` | `retainpdf-table-agent` | `retainpdf_table_agent` | |
 | `backend/packages/retainpdf-image` | `retainpdf-image` | `retainpdf_image` | |
 | `backend/packages/retainpdf-font` | `retainpdf-font` | `retainpdf_font` | |
 | `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
+| `backend/packages/retainpdf-ask-agent` | `retainpdf-ask-agent` | `retainpdf_ask_agent` | |
 | `backend/packages/retainpdf-normalize` | `retainpdf-normalize` | `retainpdf_normalize` | |
+| `backend/packages/retainpdf-ocr-model` | `retainpdf-ocr-model` | `retainpdf_ocr_model` | |
 | `backend/packages/retainpdf-worker` | `retainpdf-worker` | `retainpdf_worker` | |
 | `backend/jobs` | `retainpdf-runnerd` | | `retain-jobsd` |
 | `backend/cli` | `retainpdf-cli` | | `retainpdf` |
@@ -44,12 +49,23 @@
 禁止 unsafe，只许依赖它们彼此；`retainpdf-math`（公式处理）、`retainpdf-stage-base`（事件、原子写、用量台账、失败归类等各阶段的底座）是 `backend/math`、`backend/base` 的 Rust 版，翻译改成 Rust 时用；
 `retainpdf-blocks`（块是正文、标题还是图注，读归一化文档，取要翻的块）是翻译 `core` 和渲染 `render/semantics` 两份相同代码的唯一一份 Rust 版，两边都依赖它；
 方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
+
+`retainpdf-translation-agent`、`retainpdf-toc-agent`、`retainpdf-table-agent` 是翻译 agent、目录 agent、表格 agent 的核心
+（`backend/translation-agent/retainpdf_translation_agent`、`backend/toc-agent/retainpdf_toc_agent`、`backend/table-agent/retainpdf_table_agent`）的 Rust 版，还没接进流程，正在用的仍是 Python 版：提示词、请求、结果、断点、请求缓存逐字节一样，两边要一起改。改了跑 `cargo test -p <包>`，再用包里的 `tools/compare.py` 拿同一个假模型对照两边（用法在文件开头）。
 `retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
+
+`retainpdf-ask-agent` 是阅读页提问的自带 agent 的 Rust 版（ACP 服务端、读书和记忆的工具、三种协议的流式模型请求），不带第三方包；发请求的真实现是
+`retainpdf-providers` 的 `acp/ask_http.rs`。后端起的就是它（`<后端程序> ask-agent`、`ask-agent summarize`）。Python 版 `backend/ask-agent` 只剩重排 agent 用它的模型请求层、
+pi 用它的提示词，两边要一样：改了任一边跑 `cargo test -p retainpdf-ask-agent`，
+再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的对一遍；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
 
 `retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `normalize-ocr --spec <文件>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
 阶段的实现在各自的包里（归一化是 `retainpdf-normalize`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
+扫描件上找字、认字的小模型在 `retainpdf-ocr-model`：自己读 ONNX、在 CPU 上推理，同一张图认出来的和 rapidocr 3.10.0 一样
+（缩放照 OpenCV 的通用算法；OpenCV 在 arm 上取整不同，Mac 上对比会有个别像素差 1）；模型文件不进仓库，
+测试设 `RETAINPDF_OCR_MODEL_DIR`（见 [本地启动](../api/local-dev.md#常用环境变量)）才跑真模型，没设就跳过那几条。
 
 `backend/relay`（2026-11-27 新建）是按页卖翻译的中转服务，单独部署在海外服务器上，不进桌面安装包，不依赖 rust_api 和其他包；说明见 [`backend/relay/README.md`](../../../backend/relay/README.md)。
 
