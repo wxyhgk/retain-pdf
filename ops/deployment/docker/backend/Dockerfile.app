@@ -50,6 +50,7 @@ COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
+COPY backend/packages/retainpdf-translation-agent-engine ./backend/packages/retainpdf-translation-agent-engine
 COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model
@@ -106,6 +107,7 @@ COPY backend/packages/retainpdf-translation-classic ./backend/packages/retainpdf
 COPY backend/packages/retainpdf-translation-services ./backend/packages/retainpdf-translation-services
 COPY backend/packages/retainpdf-translation-workflow ./backend/packages/retainpdf-translation-workflow
 COPY backend/packages/retainpdf-translation-agent ./backend/packages/retainpdf-translation-agent
+COPY backend/packages/retainpdf-translation-agent-engine ./backend/packages/retainpdf-translation-agent-engine
 COPY backend/packages/retainpdf-toc-agent ./backend/packages/retainpdf-toc-agent
 COPY backend/packages/retainpdf-table-agent ./backend/packages/retainpdf-table-agent
 COPY backend/packages/retainpdf-ocr-model ./backend/packages/retainpdf-ocr-model

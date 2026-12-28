@@ -4,6 +4,7 @@
 //! - `object`、`lexer`：对象和语法；
 //! - `filters`、`crypt`：流过滤器、解密（压缩在 `retainpdf-flate`）；
 //! - `document`：打开（交叉引用、对象流、损坏修复）、页面树；`write`：写出；
+//! - `info`：书名、页码标签；
 //! - `graft`、`dedupe`：跨文档搬对象、合并相同的资源；
 //! - `content`、`cmap`、`fonts`、`interpret`：执行内容流；`text`：按行、按块取文字；
 //! - `raster`、`canvas`、`color`、`function`、`shading`、`picture`、`paint`：把页面画成像素；
@@ -24,6 +25,7 @@ mod filters;
 mod fonts;
 mod function;
 mod graft;
+mod info;
 mod interpret;
 mod lexer;
 mod merge;

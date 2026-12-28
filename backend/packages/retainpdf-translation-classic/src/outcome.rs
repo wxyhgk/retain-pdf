@@ -9,7 +9,7 @@ use crate::placeholders::formula_count;
 use crate::segments::{translates_by_segment, window_count, Split};
 
 /// 换成占位符的原文；没有就是空的。
-pub fn protected_source(item: &Value) -> Result<&str> {
+pub fn protected_source(item: &Value) -> retainpdf_py::Result<&str> {
     for key in ["translation_unit_protected_source_text", "protected_source_text"] {
         let value = item.field(key)?;
         if truthy(value) {
@@ -102,6 +102,7 @@ pub fn attach(mut payload: Value, item: &Value, cx: &ControlContext, route: Rout
 }
 
 /// 没翻成，或者故意保留原文。
+#[derive(Clone)]
 pub struct Ending<'a> {
     pub path: &'a [&'a str],
     pub reason: &'a str,

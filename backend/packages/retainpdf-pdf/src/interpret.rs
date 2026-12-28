@@ -6,7 +6,7 @@ use std::sync::Arc;
 use retainpdf_font::{apply, multiply, Matrix, Segment};
 
 use crate::canvas::{invert, Blend, Canvas, Style};
-use crate::cmap::utf16;
+use crate::info::text_string;
 use crate::color::Space;
 use crate::content::{Operation, Operators};
 use crate::document::Document;
@@ -897,14 +897,5 @@ impl Interpreter<'_, '_> {
         if self.draws {
             self.paint_glyph(&glyph, state);
         }
-    }
-}
-
-/// PDF 里给人看的字符串：UTF-16（带 BOM）、UTF-8（带 BOM），否则当 Latin-1。
-fn text_string(bytes: &[u8]) -> String {
-    match bytes {
-        [0xfe, 0xff, rest @ ..] => utf16(rest),
-        [0xef, 0xbb, 0xbf, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
-        _ => bytes.iter().map(|byte| char::from(*byte)).collect(),
     }
 }

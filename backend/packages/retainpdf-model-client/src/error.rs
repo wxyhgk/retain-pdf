@@ -181,7 +181,7 @@ impl Error {
     }
 
     /// 连不上、断了、超时。
-    pub(crate) fn is_connection(&self) -> bool {
+    pub fn is_connection(&self) -> bool {
         matches!(self.kind(), "ConnectionError" | "SSLError" | "ProxyError" | "ConnectTimeout" | "ReadTimeout" | "Timeout")
     }
 
