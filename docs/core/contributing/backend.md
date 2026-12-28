@@ -26,6 +26,7 @@
 | `backend/packages/retainpdf-flate` | `retainpdf-flate` | `retainpdf_flate` | |
 | `backend/packages/retainpdf-json` | `retainpdf-json` | `retainpdf_json` | |
 | `backend/packages/retainpdf-regex` | `retainpdf-regex` | `retainpdf_regex` | |
+| `backend/packages/retainpdf-render` | `retainpdf-render` | `retainpdf_render` | |
 | `backend/packages/retainpdf-py` | `retainpdf-py` | `retainpdf_py` | |
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
@@ -45,6 +46,10 @@
 | `backend/packages/retainpdf-pdf` | `retainpdf-pdf` | `retainpdf_pdf` | |
 | `backend/packages/retainpdf-ask-agent` | `retainpdf-ask-agent` | `retainpdf_ask_agent` | |
 | `backend/packages/retainpdf-normalize` | `retainpdf-normalize` | `retainpdf_normalize` | |
+| `backend/packages/retainpdf-ocr` | `retainpdf-ocr` | `retainpdf_ocr` | |
+| `backend/packages/retainpdf-standard-fonts` | `retainpdf-standard-fonts` | `retainpdf_standard_fonts` | |
+| `backend/packages/retainpdf-http` | `retainpdf-http` | `retainpdf_http` | |
+| `backend/packages/retainpdf-net-guard` | `retainpdf-net-guard` | `retainpdf_net_guard` | |
 | `backend/packages/retainpdf-ocr-model` | `retainpdf-ocr-model` | `retainpdf_ocr_model` | |
 | `backend/packages/retainpdf-worker` | `retainpdf-worker` | `retainpdf_worker` | |
 | `backend/jobs` | `retainpdf-runnerd` | | `retain-jobsd` |
@@ -72,9 +77,12 @@
 pi 用它的提示词，两边要一样：改了任一边跑 `cargo test -p retainpdf-ask-agent`，
 再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的对一遍；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
 
-`retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `normalize-ocr --spec <文件>`）再起一份自己，
+`retainpdf-worker` 是阶段 worker 的入口：`rust_api`、`retain-jobsd` 带着子命令（现在有 `provider-ocr`、`normalize-ocr`、`render-only`，后面跟 `--spec <文件>`；渲染另带 `--python <程序>`）再起一份自己，
 跑一个阶段就退出，取消、超时照旧直接结束这个进程。默认起正在跑的这个程序，`RUST_API_WORKER_COMMAND` 可以换成别的。
-阶段的实现在各自的包里（归一化是 `retainpdf-normalize`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
+阶段的实现在各自的包里（归一化是 `retainpdf-normalize`，OCR 是 `retainpdf-ocr`，渲染是 `retainpdf-render`），改了跑 `cargo test -p <包>`；标准输出的每一行后端都要解析，不能随便改写法。
+画 PDF 页面时没内嵌的标准字体由 `retainpdf-standard-fonts` 代替（自带约 340 KB 字体），画给人或模型看的图都要把它填进 `Picturing::substitute`，不填字会缺。
+`retainpdf-ocr` 不用第三方包，发请求经过它的 `http::Http` 接口；用 reqwest 的实现单独在 `retainpdf-http`，超时、跳转、报错的名字都照 Python 的 `requests`。
+别人给的地址（OCR 回复里的图片）下载前过 `retainpdf-net-guard`：只连公网和用户配置的那台服务商主机，跳转、域名解析以后都查；`retainpdf-http`、`retainpdf-runner` 都用它。
 扫描件上找字、认字的小模型在 `retainpdf-ocr-model`：自己读 ONNX、在 CPU 上推理，同一张图认出来的和 rapidocr 3.10.0 一样
 （缩放照 OpenCV 的通用算法；OpenCV 在 arm 上取整不同，Mac 上对比会有个别像素差 1）；模型文件不进仓库，
 测试设 `RETAINPDF_OCR_MODEL_DIR`（见 [本地启动](../api/local-dev.md#常用环境变量)）才跑真模型，没设就跳过那几条。

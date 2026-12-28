@@ -51,10 +51,9 @@ RUST_DEFAULTS_RS = (
     REPO_ROOT / "backend" / "packages" / "retainpdf-core" / "src" / "models" / "defaults.rs"
 )
 
-# checker 支持的 stage（SPEC_LOADERS）里，fixture 实际带了这几份 spec。
+# checker 支持的 stage（SPEC_LOADERS）里，fixture 实际带了这几份 spec；provider.spec.json 只有 Rust 读，检查器跳过。
 FIXTURE_SPEC_NAMES = (
     "normalize.spec.json",
-    "provider.spec.json",
     "render.spec.json",
     "translate.spec.json",
 )

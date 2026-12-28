@@ -1707,6 +1707,7 @@ dependencies = [
  "reqwest",
  "retainpdf-core",
  "retainpdf-db",
+ "retainpdf-net-guard",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1774,6 +1775,17 @@ dependencies = [
  "retainpdf-data",
  "rusqlite",
  "serde",
+]
+
+[[package]]
+name = "retainpdf-http"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "reqwest",
+ "retainpdf-net-guard",
+ "retainpdf-ocr",
+ "tokio",
 ]
 
 [[package]]
@@ -1904,6 +1916,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-net-guard"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "tokio",
+]
+
+[[package]]
 name = "retainpdf-normalize"
 version = "0.1.0"
 dependencies = [
@@ -1912,6 +1932,20 @@ dependencies = [
  "retainpdf-pdf",
  "retainpdf-py",
  "retainpdf-regex",
+ "retainpdf-standard-fonts",
+]
+
+[[package]]
+name = "retainpdf-ocr"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-normalize",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
 ]
 
 [[package]]
@@ -2031,6 +2065,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-render"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-blocks",
+ "retainpdf-flate",
+ "retainpdf-font",
+ "retainpdf-image",
+ "retainpdf-json",
+ "retainpdf-math",
+ "retainpdf-pdf",
+ "retainpdf-py",
+ "retainpdf-regex",
+ "retainpdf-stage-base",
+]
+
+[[package]]
 name = "retainpdf-runner"
 version = "0.1.0"
 dependencies = [
@@ -2045,6 +2095,7 @@ dependencies = [
  "reqwest",
  "retainpdf-core",
  "retainpdf-data",
+ "retainpdf-net-guard",
  "retainpdf-proc",
  "rusqlite",
  "serde",
@@ -2079,6 +2130,14 @@ dependencies = [
  "retainpdf-json",
  "retainpdf-py",
  "retainpdf-regex",
+]
+
+[[package]]
+name = "retainpdf-standard-fonts"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-font",
+ "retainpdf-pdf",
 ]
 
 [[package]]
@@ -2171,8 +2230,11 @@ dependencies = [
 name = "retainpdf-worker"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-http",
  "retainpdf-normalize",
+ "retainpdf-ocr",
  "retainpdf-ocr-model",
+ "retainpdf-render",
  "retainpdf-stage-base",
 ]
 

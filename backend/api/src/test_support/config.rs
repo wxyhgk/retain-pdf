@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::config::AppConfig;
 
@@ -85,7 +85,7 @@ impl TestDirs {
             jobs_db_path: self.jobs_db_path.clone(),
             output_root: self.output_root.clone(),
             python_bin: "python3".to_string(),
-            worker_command: "retainpdf-worker".to_string(),
+            worker_command: worker_script(&self.root),
             pipeline_command: "retainpdf-pipeline".to_string(),
             bind_host: "127.0.0.1".to_string(),
             port: 41000,
@@ -111,4 +111,18 @@ impl TestDirs {
             origin_policy: Default::default(),
         }
     }
+}
+
+/// 顶替后端程序的 worker 子命令：渲染照它的命令行交给 Python（学习版、手机版这些真 worker 也是这么交的），别的不会。
+fn worker_script(root: &Path) -> String {
+    let path = root.join("retainpdf-worker");
+    let script = "#!/bin/sh\n# <程序> render-only --spec <文件> --python <程序>\n\
+                  [ \"$1\" = render-only ] && exec \"$5\" -m retainpdf_pipeline.render --spec \"$3\"\nexit 127\n";
+    fs::write(&path, script).expect("write worker script");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("make worker script executable");
+    }
+    path.to_string_lossy().into_owned()
 }

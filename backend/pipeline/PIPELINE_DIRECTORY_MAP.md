@@ -14,17 +14,16 @@
 在 `backend/packages/retainpdf-data/src/worker_command/entrypoints.rs` 里拼：
 
 ```text
-OCR        Rust 自己提交、轮询、下载（MinerU、Paddle 官方 HTTP）
-           或 python -m retainpdf_pipeline.ocr provider-ocr     本地命令型 OCR、Paddle 官方 CLI、
-             -> ocr/ocr_provider/provider_pipeline.py          OCR 和翻译并行（目前只有 GLM-OCR）
-规范化     python -m retainpdf_pipeline.ocr normalize-ocr
-             -> ocr/document_schema/normalize_pipeline.py
+OCR        <后端程序> provider-ocr --spec …     GLM-OCR、按片并行的 Paddle、Paddle 官方 CLI、命令型 OCR（Rust，retainpdf-ocr）
+           其余由 Rust 自己提交、轮询、下载（MinerU、Paddle 官方 HTTP）
+规范化     <后端程序> normalize-ocr --spec …    （Rust，retainpdf-normalize；Python 版在 ocr/document_schema/，回填和测试用）
 领域预热   python -m retainpdf_pipeline.translate.entrypoints.domain_prewarm
 翻译       python -m retainpdf_pipeline.translate
              -> translate/entrypoints/translate_only_pipeline.py
                 -> translate/translation_stage.py -> retainpdf_translation
-渲染准备   python -m retainpdf_pipeline.render.workflow.prepare_stage
-渲染       python -m retainpdf_pipeline.render
+渲染       rust_api render-only（Rust，`backend/packages/retainpdf-render`）；只有它不会的才转给
+           python -m retainpdf_pipeline.render               学习版、手机版、refine、别的引擎，和 rpr_fit 没排成时的退路；
+                                                             带 --refresh-qa 时只重算译文质检
              -> runtime/pipeline/render_only_pipeline.py      学习版先换词，渲染前跑 refine、渲染后刷新译文质检
                 -> render/workflow/render_only.py -> render/render_stage.py
 ```
@@ -43,8 +42,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 
 - `book` / `translate-from-ocr`：`translate/entrypoints/from_ocr_pipeline.py` -> `runtime/pipeline/book_pipeline.py`，
   在一个进程里串起 normalized OCR -> 翻译 -> 渲染。
-- `provider-case`：OCR 到渲染一条龙。
-- `provider-ocr`、`normalize-ocr`、`translate-only`、`render-only`：和上面生产阶段同一套实现，方便单独跑一段。
+- `normalize-ocr`、`translate-only`、`render-only`：和上面生产阶段同一套实现，方便单独跑一段。
 
 子命令的分发在 [`retainpdf_pipeline/entrypoints/console.py`](./retainpdf_pipeline/entrypoints/console.py)。
 
@@ -53,7 +51,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 - 改命令行入口：
   [`retainpdf_pipeline/entrypoints/`](./retainpdf_pipeline/entrypoints)，以及各阶段的 `__main__.py`
 - 改 OCR 服务商接入：
-  [`retainpdf_pipeline/ocr/ocr_provider/`](./retainpdf_pipeline/ocr/ocr_provider)
+  [`backend/packages/retainpdf-ocr`](../packages/retainpdf-ocr/README.md)（Rust）
 - 改统一 OCR 契约：
   [`retainpdf_pipeline/ocr/document_schema/`](./retainpdf_pipeline/ocr/document_schema)
 - 改翻译主链：独立包 [`backend/translation/`](../translation/README.md)；
@@ -105,26 +103,10 @@ refine 和质检（`render/__main__.py` 的说明）。
   - [`reporting.py`](./retainpdf_pipeline/ocr/document_schema/reporting.py)
     规范化报告的读取和摘要。
 
-### `retainpdf_pipeline/ocr/ocr_provider/`
-
-- 作用：
-  `provider-ocr` 的入口和服务商分发。
-- 进入条件：
-  改服务商分发、Python 侧的 Paddle / GLM-OCR 调用、OCR 流式公布时进这里。
-- 关键文件：
-  - [`provider_pipeline.py`](./retainpdf_pipeline/ocr/ocr_provider/provider_pipeline.py)
-    `python -m retainpdf_pipeline.ocr provider-ocr` 的实现。
-  - [`drivers.py`](./retainpdf_pipeline/ocr/ocr_provider/drivers.py)
-    按 spec 里的服务商分发。
-  - [`paddle_api.py`](./retainpdf_pipeline/ocr/ocr_provider/paddle_api.py)
-    Paddle 异步 API 接入。
-  - [`paddle_normalize.py`](./retainpdf_pipeline/ocr/ocr_provider/paddle_normalize.py)
-    Paddle 的规范化文档落盘；几何在 `document_schema/pdf_geometry.py`。
-
 ### `retainpdf_pipeline/ocr/mineru_provider/`
 
 - 作用：
-  MinerU 的 Python 实现：产物路径和文件名约定（规范化阶段在用），以及手动跑 `provider-ocr` 时的提交、下载。
+  MinerU 压缩包解开以后的文件：找版面 JSON、把图片放到按页取图的目录（规范化阶段在用）。
   生产上 MinerU 的提交、轮询、下载由 Rust 做（`retainpdf-runner` 的 `ocr_flow/mineru*.rs`）。
 
 ### `retainpdf_pipeline/translate/`（翻译 worker 外壳）
@@ -199,7 +181,7 @@ refine 和质检（`render/__main__.py` 的说明）。
 - “这是原始 OCR 适配或 schema 变化吗？”
   先看 `retainpdf_pipeline/ocr/document_schema/`
 - “这是服务商接入问题吗？”
-  先看 Rust 的 `ocr_flow/`（MinerU、Paddle HTTP），再看 `retainpdf_pipeline/ocr/ocr_provider/`（GLM-OCR、Paddle CLI、本地命令）
+  先看 Rust 的 `ocr_flow/`（MinerU、Paddle HTTP），再看 `backend/packages/retainpdf-ocr`（GLM-OCR、按片的 Paddle、Paddle CLI、本地命令）
 - “这是翻译结果不对吗？”
   先看翻译包 `backend/translation/retainpdf_translation/`；worker 外壳在 `retainpdf_pipeline/translate/`
 - “这是 PDF 渲染不对吗？”
@@ -220,4 +202,4 @@ refine 和质检（`render/__main__.py` 的说明）。
    知道改哪里。
 3. [`retainpdf_pipeline/runtime/pipeline/README.md`](./retainpdf_pipeline/runtime/pipeline/README.md)
    渲染进程的前后处理和本地串联。
-4. 再按模块进入 `ocr/ocr_provider/`、`ocr/document_schema/`、`render/` 的 README，以及翻译包的 README。
+4. 再按模块进入 `ocr/document_schema/`、`render/` 的 README，以及翻译包的 README。

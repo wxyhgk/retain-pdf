@@ -1,0 +1,18 @@
+[package]
+name = "retainpdf-render"
+version = "0.1.0"
+edition = "2021"
+description = "把译文排回 PDF：去原文的字、准备底稿、交给排版引擎"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-blocks = { path = "../retainpdf-blocks" }
+retainpdf-flate = { path = "../retainpdf-flate" }
+retainpdf-font = { path = "../retainpdf-font" }
+retainpdf-image = { path = "../retainpdf-image" }
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-math = { path = "../retainpdf-math" }
+retainpdf-pdf = { path = "../retainpdf-pdf" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-stage-base = { path = "../retainpdf-stage-base" }

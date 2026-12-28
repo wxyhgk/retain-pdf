@@ -122,15 +122,12 @@ ocr_provider / mineru
 
 禁止方向：
 
-- `ocr_provider` 不 import `translate`。
-- `ocr_provider` 不 import `render`。
-- `translation` 和 `rendering` 不 import `ocr.ocr_provider` 或 `ocr.mineru_provider`。
+- `translation` 和 `rendering` 不 import `ocr.mineru_provider`。
 
 ## 公共入口
 
 上层优先只调用这些入口：
 
-- `ocr.ocr_provider.provider_pipeline`
 - `ocr.document_schema.normalize_pipeline`
 - `translate.workflow`
 - `render.workflow.execute_render_plan`

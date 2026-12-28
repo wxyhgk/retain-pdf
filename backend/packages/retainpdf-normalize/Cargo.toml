@@ -11,3 +11,4 @@ retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }
+retainpdf-standard-fonts = { path = "../retainpdf-standard-fonts" }

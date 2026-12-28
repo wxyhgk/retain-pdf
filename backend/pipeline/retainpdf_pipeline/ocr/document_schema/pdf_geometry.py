@@ -1,4 +1,4 @@
-"""归一化文档对齐到原文 PDF 的几何处理，各家服务商通用（2026-10-29 从 `ocr_provider/paddle_normalize.py` 挪到这里）。
+"""归一化文档对齐到原文 PDF 的几何处理，各家服务商通用。
 
 - `rescale_document_geometry_to_pdf`：按位置配页，把每页的坐标从 OCR 自己的单位等比缩放到原文 PDF 的点；
   缩放完，含替换字符 `�` 的块用原文 PDF 文字层恢复（`pdf_text_recovery.py`，PR #157）；还没有编号的行间公式从文字层找编号

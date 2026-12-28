@@ -23,14 +23,18 @@ members = [
   "backend/packages/retainpdf-flate",
   "backend/packages/retainpdf-json",
   "backend/packages/retainpdf-regex",
+  "backend/packages/retainpdf-render",
   "backend/packages/retainpdf-py",
   "backend/packages/retainpdf-normalize",
+  "backend/packages/retainpdf-math",
+  "backend/packages/retainpdf-stage-base",
+  "backend/packages/retainpdf-ocr",
+  "backend/packages/retainpdf-http",
+  "backend/packages/retainpdf-net-guard",
+  "backend/packages/retainpdf-ask-agent",
   "backend/packages/retainpdf-net",
   "backend/packages/retainpdf-model-wire",
   "backend/packages/retainpdf-model-client",
-  "backend/packages/retainpdf-ask-agent",
-  "backend/packages/retainpdf-math",
-  "backend/packages/retainpdf-stage-base",
   "backend/packages/retainpdf-blocks",
   "backend/packages/retainpdf-translation-core",
   "backend/packages/retainpdf-translation-services",
@@ -44,6 +48,7 @@ members = [
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
   "backend/packages/retainpdf-pdf",
+  "backend/packages/retainpdf-standard-fonts",
 ]
 
 # 调试构建里第三方库（serde_json、sha2、图像 / PDF 处理……）也开优化：开发栈跑的是调试构建，
@@ -66,6 +71,8 @@ opt-level = 2
 [profile.dev.package.retainpdf-pdf]
 opt-level = 2
 [profile.dev.package.retainpdf-normalize]
+opt-level = 2
+[profile.dev.package.retainpdf-ocr]
 opt-level = 2
 [profile.dev.package.retainpdf-ocr-model]
 opt-level = 2

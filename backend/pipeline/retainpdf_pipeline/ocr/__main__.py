@@ -13,18 +13,14 @@ from retainpdf_pipeline.foundation.shared.structured_errors import run_imported_
 
 # worker 名 → (模块, 默认失败阶段)
 WORKERS: dict[str, tuple[str, str]] = {
-    "provider-ocr": ("retainpdf_pipeline.ocr.ocr_provider.provider_pipeline", "provider"),
-    "provider-case": ("retainpdf_pipeline.ocr.ocr_provider.provider_pipeline", "provider"),
     "normalize-ocr": ("retainpdf_pipeline.ocr.document_schema.normalize_pipeline", "normalization"),
 }
 
 
 def _usage() -> str:
     return (
-        "usage: python -m retainpdf_pipeline.ocr <provider-ocr|provider-case|normalize-ocr> [args]\n"
+        "usage: python -m retainpdf_pipeline.ocr <normalize-ocr> [args]\n"
         "\n"
-        "  provider-ocr   run the configured OCR provider only\n"
-        "  provider-case  run the provider-backed full workflow\n"
         "  normalize-ocr  normalize an OCR provider payload\n"
     )
 

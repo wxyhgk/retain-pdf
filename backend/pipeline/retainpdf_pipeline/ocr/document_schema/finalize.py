@@ -1,7 +1,4 @@
-"""适配器出来的文档对齐到原文 PDF 的最后几步，各条归一化路径共用（见 `finalize_normalized_document`）。
-
-单独成模块、只依赖缩放和校验：`normalize_pipeline` 会导入 MinerU 的模块，MinerU 的 Python 直跑（`job_flow`）又要用这一步，
-放在 `normalize_pipeline` 里会循环导入。缩放和补行 2026-10-29 起在 `pdf_geometry.py`（以前在 `ocr_provider/paddle_normalize.py`）。
+"""适配器出来的文档对齐到原文 PDF 的最后几步（见 `finalize_normalized_document`）；缩放和补行在 `pdf_geometry.py`。
 """
 
 from __future__ import annotations
