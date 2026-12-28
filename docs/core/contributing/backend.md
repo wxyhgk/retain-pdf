@@ -37,6 +37,7 @@
 | `backend/packages/retainpdf-model-wire` | `retainpdf-model-wire` | `retainpdf_model_wire` | |
 | `backend/packages/retainpdf-model-client` | `retainpdf-model-client` | `retainpdf_model_client` | |
 | `backend/packages/retainpdf-translation-agent` | `retainpdf-translation-agent` | `retainpdf_translation_agent` | |
+| `backend/packages/retainpdf-translation-agent-engine` | `retainpdf-translation-agent-engine` | `retainpdf_translation_agent_engine` | |
 | `backend/packages/retainpdf-toc-agent` | `retainpdf-toc-agent` | `retainpdf_toc_agent` | |
 | `backend/packages/retainpdf-table-agent` | `retainpdf-table-agent` | `retainpdf_table_agent` | |
 | `backend/packages/retainpdf-image` | `retainpdf-image` | `retainpdf_image` | |
