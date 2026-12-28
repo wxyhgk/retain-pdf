@@ -7,6 +7,7 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::config::AppConfig;
@@ -113,15 +114,16 @@ impl TestDirs {
     }
 }
 
-/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、学习版、手机版这些真 worker 也是这么交的）；
-/// 画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
+/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、精修这些真 worker 也是这么交的）；
+/// 手机版、画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
 pub(crate) fn worker_script(root: &Path) -> String {
     let path = root.join("retainpdf-worker");
     let script = format!(
         "#!/bin/sh\n# <程序> translate-only|render-only --spec <文件> --python <程序>\n\
-         case \"$1\" in\n\
+         what=\"$1\"; grep -q '\"job_pages\"' \"$3\" 2>/dev/null && what=phone\n\
+         case \"$what\" in\n\
          translate-only|render-only) exec \"$5\" -m \"retainpdf_pipeline.${{1%-only}}\" --spec \"$3\" ;;\n\
-         page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
+         phone|page-image|repair-pdf) {WORKER_ARGS}=\"$(printf '%s\\n' \"$@\")\" exec '{}' --exact test_support::config::worker_entry ;;\n\
          esac\nexit 127\n",
         std::env::current_exe().expect("test program").display()
     );
@@ -144,6 +146,8 @@ const WORKER_ARGS: &str = "RETAIN_TEST_WORKER_ARGS";
 #[test]
 fn worker_entry() {
     let Ok(args) = std::env::var(WORKER_ARGS) else { return };
+    // 测试框架先打了半行 `test … ... `，隔开它：后端按行读标准输出
+    _ = writeln!(std::io::stdout());
     let code = retainpdf_worker::run(args.lines().map(Into::into).collect()).expect("worker command");
     // `ExitCode` 取不出数，后端认的只有这几个
     std::process::exit((0..=3).find(|known| code == std::process::ExitCode::from(*known)).map_or(1, i32::from));

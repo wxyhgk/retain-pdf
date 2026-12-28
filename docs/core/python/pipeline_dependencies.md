@@ -14,8 +14,6 @@ Regenerate with:
 - `rapidocr`
 - `requests`
 - `retainpdf_base`
-- `retainpdf_layout_agent`
-- `retainpdf_layout_agent_engine`
 - `retainpdf_math`
 - `retainpdf_table_agent`
 - `retainpdf_table_agent_engine`
@@ -53,8 +51,6 @@ Regenerate with:
 | `rapidocr` | `rapidocr` | yes | no | `retainpdf_pipeline/ocr/document_schema/formula_number_ocr.py` |
 | `requests` | `requests` | yes | yes | `devtools/tools/mineru_api_example.py` |
 | `retainpdf_base` | `retainpdf_base` | yes | yes | `retainpdf_pipeline/entrypoints/replay_translation_item.py`, `retainpdf_pipeline/foundation/config/__init__.py`, `retainpdf_pipeline/foundation/shared/job_dirs.py` |
-| `retainpdf_layout_agent` | `retainpdf_layout_agent` | yes | no | `retainpdf_pipeline/runtime/pipeline/phone_layout.py` |
-| `retainpdf_layout_agent_engine` | `retainpdf_layout_agent_engine` | yes | no | `retainpdf_pipeline/runtime/pipeline/phone_layout.py` |
 | `retainpdf_math` | `retainpdf_math` | yes | yes | `retainpdf_pipeline/render/layout/inline_content/__init__.py`, `retainpdf_pipeline/render/layout/inline_content/core/inline_math.py`, `retainpdf_pipeline/render/layout/inline_content/core/markdown.py` |
 | `retainpdf_table_agent` | `retainpdf_table_agent` | yes | no | `retainpdf_pipeline/translate/tables_stage.py` |
 | `retainpdf_table_agent_engine` | `retainpdf_table_agent_engine` | yes | no | `retainpdf_pipeline/translate/tables_stage.py` |

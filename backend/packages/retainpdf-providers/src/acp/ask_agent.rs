@@ -10,7 +10,7 @@ pub fn run_ask_agent_if_requested() -> Option<ExitCode> {
     (args.next()? == *super::BUILTIN_AGENT_COMMAND).then(|| ask_agent_main(args.next().is_some_and(|arg| arg == *"summarize")))
 }
 
-/// 当子进程跑：标准输入输出上说 ACP，`summarize` 是压缩一段对话；配置、密钥都在环境变量里，和 `python -m retainpdf_ask_agent` 一样。
+/// 当子进程跑：标准输入输出上说 ACP，`summarize` 是压缩一段对话；配置、密钥都在环境变量里，和以前的 `python -m retainpdf_ask_agent` 一样。
 pub fn ask_agent_main(summarize: bool) -> ExitCode {
     let env = std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?))).collect();
     let (input, output, http) = (std::io::stdin(), std::io::stdout(), Arc::new(ModelHttp::default()));

@@ -1,6 +1,6 @@
 /**
- * 回答里的互动块（OpenUI，2026-11-26）：`openui_spec`、`openui_check` 两个工具，语义和 Python 自带 agent 的
- * `backend/ask-agent/retainpdf_ask_agent/openui.py`、本机 agent 的 `retainpdf mcp` 一样（方案
+ * 回答里的互动块（OpenUI，2026-11-26）：`openui_spec`、`openui_check` 两个工具，语义和自带 agent 的
+ * `backend/packages/retainpdf-ask-agent/src/openui.rs`、本机 agent 的 `retainpdf mcp` 一样（方案
  * docs/ops/planning/reader-ask/20261126-互动块后端实现.md）。
  *
  * - 说明文件（前端生成、后端只读）：`RETAIN_OPENUI_PROMPT` 指向 `contracts/openui/ask-openui-prompt.v1.json`；读不到就不注册这两个工具。
@@ -19,7 +19,7 @@ import type { ToolResult } from "./book.ts";
 export const SPEC_TOOL = "openui_spec";
 export const CHECK_TOOL = "openui_check";
 export const OPENUI_TOOLS = [SPEC_TOOL, CHECK_TOOL];
-// 每一问最多取几次说明、检查几次（和 Python 版 openui.py 一样）
+// 每一问最多取几次说明、检查几次（和自带 agent 一样）
 export const SPEC_CALLS_PER_TURN = 2;
 export const CHECK_CALLS_PER_TURN = 3;
 export const MAX_PROGRAM_CHARS = 40_000;

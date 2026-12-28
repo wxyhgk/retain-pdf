@@ -47,7 +47,7 @@ test("a correct program passes", () => {
   assert.equal(result.statements, 4);
 });
 
-// 前端演示模式的那段程序（frontend/web/src/platform/mock/ask-agent.ts 的 MOCK_OPENUI_BLOCK，抄一份做夹具；Python、Rust 的测试也用它）
+// 前端演示模式的那段程序（frontend/web/src/platform/mock/ask-agent.ts 的 MOCK_OPENUI_BLOCK，抄一份做夹具；Rust 的测试也用它）
 const MOCK_BLOCK = readFileSync(resolve(here, "fixtures", "good-program.txt"), "utf8");
 
 test("the frontend demo block passes, fenced as openui-lang or openui", () => {

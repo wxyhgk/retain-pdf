@@ -1,11 +1,11 @@
 /**
- * retainpdf-pi 的记忆和对话上下文（2026-11-26 第二期），和 Python 自带 agent 的 `retainpdf_ask_agent/memory.py` 同一套：
+ * retainpdf-pi 的记忆和对话上下文（2026-11-26 第二期），和自带 agent 的 `memory.rs` 同一套：
  * 经后端接口读写，库是正本。方案 docs/ops/planning/reader-ask/20261126-主对话副对话和记忆.md。
  *
  * - 开会话时取上下文（桥给了 `RETAIN_ASK_CONVERSATION_ID`）：`GET /ai/ask-conversations/{id}/context`。记忆那段（`memory_text`）
  *   由 `index.ts` 放进系统提示词的一节；摘要和最近几轮写成一段文字，放在这个会话第一问的最前面（pi 的会话历史塞不进去，
  *   和本机 agent 用 `context.text` 一个道理）。取不到当没有前文。
- * - 两个工具（有后端地址和密钥就给，不要书）：`remember`、`search_memories`，说明和 Python 版一字不差（测试钉着）。
+ * - 两个工具（有后端地址和密钥就给，不要书）：`remember`、`search_memories`，说明和自带 agent 一字不差（测试钉着）。
  *   每一问最多记 3 次、查 2 次（额度在 `index.ts` 的 RoundGuard）。
  * - 「让 AI 使用记忆」总开关：每次调这两个工具前看一眼，关着就不发请求、回「用户关掉了记忆」。
  * - pi-acp 不转发我们的 `_meta`，「已记住（撤销）」小条前端按对话的新记忆取（`GET /ai/memories?source_conversation_id=…`）。
@@ -21,7 +21,7 @@ export const SEARCH_PER_TURN = 2;
 export const MAX_MEMORY_CHARS = 500;
 export const DEFAULT_SEARCH_LIMIT = 8;
 export const MAX_SEARCH_LIMIT = 20;
-// scope=all 时一起查的对话摘要：最多给几份、每份最多几个字（2026-11-26 第二期，和 Python 版一样）
+// scope=all 时一起查的对话摘要：最多给几份、每份最多几个字（2026-11-26 第二期，和自带 agent 一样）
 export const MAX_SUMMARY_HITS = 3;
 export const SUMMARY_HIT_CHARS = 400;
 const SUMMARY_KIND_LABELS: Record<string, string> = { side: "副对话的结论", compaction: "以前对话的摘要" };

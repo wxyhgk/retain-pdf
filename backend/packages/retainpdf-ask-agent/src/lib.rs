@@ -26,7 +26,7 @@ pub mod tools;
 mod wire;
 
 pub use backend::Call;
-pub use error::{Error, Result};
+pub use error::{Error, Rejected, Result};
 pub use retainpdf_net as http;
 pub use retainpdf_py as py;
 pub use run::{run, run_summarize, Env};

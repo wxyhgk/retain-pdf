@@ -10,8 +10,6 @@
     "rapidocr",
     "requests",
     "retainpdf_base",
-    "retainpdf_layout_agent",
-    "retainpdf_layout_agent_engine",
     "retainpdf_math",
     "retainpdf_table_agent",
     "retainpdf_table_agent_engine",
@@ -48,8 +46,6 @@
       "devtools/tests/document_schema/test_stage_spec_render.py",
       "devtools/tests/document_schema/test_stage_spec_translate.py",
       "devtools/tests/entrypoints/test_translation_test_runner.py",
-      "devtools/tests/pipeline/test_pdf_links.py",
-      "devtools/tests/pipeline/test_phone_layout.py",
       "devtools/tests/rendering/mitex_probe.py",
       "devtools/tests/rendering/test_abstract_group_render.py",
       "devtools/tests/rendering/test_angstrom_sanitize.py",
@@ -254,7 +250,6 @@
       "retainpdf_pipeline/render/workflow/route_visual_profile.py",
       "retainpdf_pipeline/render/workflow/translation_records.py",
       "retainpdf_pipeline/runtime/pipeline/book_pipeline.py",
-      "retainpdf_pipeline/runtime/pipeline/phone_layout.py",
       "retainpdf_pipeline/translate/entrypoints/from_ocr_pipeline.py",
       "retainpdf_pipeline/translate/translation_stage.py"
     ],
@@ -434,7 +429,6 @@
         "retainpdf_pipeline/render/visual_profile/sampler.py",
         "retainpdf_pipeline/render/visual_profile/text_spans.py",
         "retainpdf_pipeline/render/workflow/modes.py",
-        "retainpdf_pipeline/runtime/pipeline/phone_layout.py",
         "retainpdf_pipeline/translate/tables_stage.py",
         "retainpdf_pipeline/translate/toc_context_stage.py",
         "retainpdf_pipeline/translate/toc_upgrade_stage.py"
@@ -477,8 +471,6 @@
         "devtools/tests/document_schema/test_toc_pages.py",
         "devtools/tests/ocr_viewer/test_ocr_viewer.py",
         "devtools/tests/pdf_fixtures.py",
-        "devtools/tests/pipeline/test_pdf_links.py",
-        "devtools/tests/pipeline/test_phone_layout.py",
         "devtools/tests/rendering/test_angstrom_sanitize.py",
         "devtools/tests/rendering/test_background_image_detect.py",
         "devtools/tests/rendering/test_bbox_text_strip_document.py",
@@ -561,12 +553,10 @@
         "retainpdf_pipeline/render/source_cleanup/pdf/document.py",
         "retainpdf_pipeline/render/source_cleanup/pdf/stream_engine.py",
         "retainpdf_pipeline/render/source_cleanup/pdf/text_ops.py",
-        "retainpdf_pipeline/render/source_cleanup/pdf/xobject_ops.py",
-        "retainpdf_pipeline/runtime/pipeline/pdf_links.py"
+        "retainpdf_pipeline/render/source_cleanup/pdf/xobject_ops.py"
       ],
       "devtool_files": [],
       "test_files": [
-        "devtools/tests/pipeline/test_pdf_links.py",
         "devtools/tests/rendering/test_bbox_text_strip_document.py",
         "devtools/tests/rendering/test_bbox_text_strip_executor.py",
         "devtools/tests/rendering/test_bbox_text_strip_form_xobject.py",
@@ -612,8 +602,6 @@
         "devtools/tests/entrypoints/test_repository_paths.py",
         "devtools/tests/entrypoints/test_translation_test_runner.py",
         "devtools/tests/ocr_viewer/test_ocr_viewer.py",
-        "devtools/tests/pipeline/test_pdf_links.py",
-        "devtools/tests/pipeline/test_phone_layout.py",
         "devtools/tests/rendering/test_angstrom_sanitize.py",
         "devtools/tests/rendering/test_bbox_text_strip_executor.py",
         "devtools/tests/rendering/test_bbox_text_strip_form_xobject.py",
@@ -816,8 +804,6 @@
         "retainpdf_pipeline/render/workflow/prewarm_entry.py",
         "retainpdf_pipeline/render/workflow/render_only.py",
         "retainpdf_pipeline/runtime/pipeline/book_pipeline.py",
-        "retainpdf_pipeline/runtime/pipeline/pdf_links.py",
-        "retainpdf_pipeline/runtime/pipeline/phone_layout.py",
         "retainpdf_pipeline/services/pipeline_shared/summary.py",
         "retainpdf_pipeline/translate/entrypoints/domain_prewarm.py",
         "retainpdf_pipeline/translate/entrypoints/from_ocr_pipeline.py",
@@ -857,28 +843,6 @@
       ],
       "runtime_required": true,
       "devtool_required": true
-    },
-    {
-      "import_name": "retainpdf_layout_agent",
-      "package_name": "retainpdf_layout_agent",
-      "runtime_files": [
-        "retainpdf_pipeline/runtime/pipeline/phone_layout.py"
-      ],
-      "devtool_files": [],
-      "test_files": [],
-      "runtime_required": true,
-      "devtool_required": false
-    },
-    {
-      "import_name": "retainpdf_layout_agent_engine",
-      "package_name": "retainpdf_layout_agent_engine",
-      "runtime_files": [
-        "retainpdf_pipeline/runtime/pipeline/phone_layout.py"
-      ],
-      "devtool_files": [],
-      "test_files": [],
-      "runtime_required": true,
-      "devtool_required": false
     },
     {
       "import_name": "retainpdf_math",

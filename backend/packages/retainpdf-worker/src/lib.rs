@@ -39,7 +39,11 @@ pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
         "provider-ocr" => |args| stage(args, |spec, _| provider_ocr(spec)),
         "translate-only" => |args| stage(args, |spec, python| translate::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
         "prewarm-domain" => |args| stage(args, |spec, _| translate::prewarm(spec)),
-        "render-only" => |args| stage(args, |spec, python| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok()),
+        "render-only" => |args| {
+            stage(args, |spec, python| {
+                render::phone(spec).unwrap_or_else(|| render::run(spec, python).map_err(|error| eprintln!("{error}")).is_ok())
+            })
+        },
         "layout-docx" => files::layout_docx,
         "page-image" => files::page_image,
         "repair-pdf" => files::repair_pdf,

@@ -434,39 +434,6 @@ class RenderStageInputs:
 
 
 @dataclass(frozen=True)
-class RenderStagePhoneParams:
-    """手机版（2026-12-26）：把选的几页排成手机上看的单栏，不做普通渲染。页码都从 1 数。
-
-    ``document_pages`` 是书的第几页（给人和模型看），``job_pages`` 是来源任务里的第几页（取数据用），一一对应。
-    """
-
-    document_pages: tuple[int, ...]
-    job_pages: tuple[int, ...]
-
-    @classmethod
-    def from_payload(cls, payload: Any) -> RenderStagePhoneParams | None:
-        if payload is None:
-            return None
-        # 写了但不对就报错，不能当没写：那样会排出一整本普通译文
-        if not isinstance(payload, dict):
-            raise RuntimeError("render stage spec: params.phone must be an object")
-        pages = {}
-        for name in ("document_pages", "job_pages"):
-            value = payload.get(name)
-            if (
-                not isinstance(value, list)
-                or not value
-                or any(isinstance(page, bool) or not isinstance(page, int) or page < 1 for page in value)
-                or len(set(value)) != len(value)
-            ):
-                raise RuntimeError(f"render stage spec: params.phone.{name} must be a list of distinct page numbers")
-            pages[name] = tuple(value)
-        if len(pages["document_pages"]) != len(pages["job_pages"]):
-            raise RuntimeError("render stage spec: params.phone page lists must have the same length")
-        return cls(**pages)
-
-
-@dataclass(frozen=True)
 class RenderStageParams:
     start_page: int
     end_page: int
@@ -489,11 +456,6 @@ class RenderStageParams:
     engine: str = DEFAULT_RENDER_ENGINE
     # 目录页怎么排：reflow（默认，整条重排）/ replace（原位替换，只换标题的字）。旧 spec 没有：reflow
     toc_mode: str = DEFAULT_TOC_MODE
-    # 翻译模型的接口协议与思考深度（手机版重排用）。旧 spec 没有：openai / auto。
-    api_protocol: str = "openai"
-    thinking: str = "auto"
-    # 手机版：有它就不做普通渲染（runtime/pipeline/phone_layout.py）。
-    phone: RenderStagePhoneParams | None = None
 
 
 @dataclass(frozen=True)
@@ -587,9 +549,6 @@ class RenderStageSpec:
             credential_ref=str(params_payload.get("credential_ref", "") or ""),
             engine=normalize_render_engine(params_payload.get("engine")),
             toc_mode=normalize_toc_mode(params_payload.get("toc_mode")),
-            api_protocol=str(params_payload.get("api_protocol", "openai") or "openai").strip().lower(),
-            thinking=str(params_payload.get("thinking", "auto") or "auto").strip().lower(),
-            phone=RenderStagePhoneParams.from_payload(params_payload.get("phone")),
         )
         return cls(
             schema_version=schema_version,

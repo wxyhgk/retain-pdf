@@ -1,6 +1,6 @@
-//! 读一本书（AI 控制树的 `/book` 那几个节点，2026-11-29）：照搬自带 agent 的 `backend/ask-agent/retainpdf_ask_agent/tools.py`
-//! （pi 的 `backend/pi-agent/extension/book.ts` 是它的拷贝）——截断上限、页码换算、给模型的字都一样。
-//! 两边对同一份书出同一段字，`tests/fixtures/ai_control/book_cases.json` 钉着（Rust 和 Python 各跑一遍）。
+//! 读一本书（AI 控制树的 `/book` 那几个节点，2026-11-29）：照搬自带 agent 的 `retainpdf-ask-agent` 的 `tools.rs`
+//! （pi 的 `backend/pi-agent/extension/book.ts` 也是）——截断上限、页码换算、给模型的字都一样。
+//! 两边对同一份书出同一段字，`tests/fixtures/ai_control/book_cases.json` 钉着。
 //!
 //! 书的块是 `GET /jobs/{job_id}/reader/regions` 那一份（阅读页用的同一份），按 JSON 读，和 Python 读到的一模一样。
 //! 字数按字符算（Python 的 `len`）；不分大小写用 `to_lowercase`（Python 是 `casefold`，只有 ß 这类个别字母不同）。

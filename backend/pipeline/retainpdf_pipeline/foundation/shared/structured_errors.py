@@ -630,7 +630,7 @@ def classify_exception(exc: BaseException, *, default_stage: str, provider: str 
     def network_text(tokens: tuple[str, ...]) -> bool:
         return not local_denied and any(token in lowered for token in tokens)
 
-    # 手机版自己写明的几种（runtime/pipeline/phone_layout.py）最先：说明里会带模型写的东西和 Typst 的报错，不能按文字猜。
+    # 手机版自己写明的几种（现在由 Rust 的 retainpdf-layout-agent 报）最先：说明里会带模型写的东西和 Typst 的报错，不能按文字猜。
     if declared == "phone_layout_model_no_vision":
         error_type = "phone_layout_model_no_vision"
         summary = "这个模型看不了图，做不了手机版"
