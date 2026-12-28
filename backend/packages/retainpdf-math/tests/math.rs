@@ -204,6 +204,24 @@ fn broken_macros_raise_like_python() {
 #[test]
 fn registry_is_consistent() {
     assert!(!latex_commands().is_empty());
+    let table = retainpdf_json::parse(include_str!("../src/latex_commands.json")).unwrap();
+    for entry in table["commands"].as_array().unwrap() {
+        let name = entry["name"].as_str().unwrap();
+        assert!(entry["sample"].as_str().unwrap().contains(&format!(r"\{name}")), "{name} 的样例里没有这个命令");
+        for column in ["mitex_native", "pipeline", "mathjax"] {
+            assert!(matches!(entry[column].as_str(), Some("supported" | "unsupported")), "{name} 的 {column}");
+        }
+        let renders = entry["pipeline"].as_str() == Some("supported");
+        // 不许模型替换的命令：排得出来，也不能算成别人的等价写法或预期里的消失
+        if entry["never_degrade"].as_bool() == Some(true) {
+            let folded = entry["equivalent_to"].as_str().is_some_and(|target| !target.is_empty());
+            assert!(renders && !folded && entry["drift_expected"].as_bool() != Some(true), "{name}");
+        }
+        // 靠清洗规则才排得出来的要写明是哪条，不然那条规则会被当成没用的删掉
+        if renders && entry["mitex_native"].as_str() == Some("unsupported") {
+            assert!(entry["handled_by"].as_str().is_some_and(|rule| !rule.is_empty()), "{name} 没写 handled_by");
+        }
+    }
     for entry in latex_commands() {
         assert!(std::ptr::eq(command(&entry.name).unwrap(), entry), "{} 重复登记", entry.name);
         assert!(entry.name.bytes().all(|byte| byte.is_ascii_alphabetic()), "{}", entry.name);

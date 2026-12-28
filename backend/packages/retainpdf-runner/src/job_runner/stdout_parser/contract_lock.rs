@@ -3,7 +3,7 @@
 //! 后端测试镜像在 backend-root/contracts/pipeline-stdout.v1.schema.json；本测试保证
 //! rust 解析器与契约逐项一致：标签集合相等、artifact_published key 集合相等、
 //! 指标/状态/前缀行的契约示例真的能驱动解析器落值。改协议先改 schema，
-//! 两端（此处 + scripts/devtools/tests/pipeline）测试同步变绿才算完成。
+//! 两端（此处 + `retainpdf-stage-base` 的 `tests/stdout_contract.rs`）测试同步变绿才算完成。
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;

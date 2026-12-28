@@ -218,10 +218,9 @@ fn assert_object_has_keys(value: &serde_json::Value, keys: &[&str]) {
 
 /// translate spec 的 params key 集合以固化的黄金 fixture 为准。
 ///
-/// 用 fixture 而不是测试里再抄一份列表，是为了把 Rust 和 Python 串成一条链：
-/// Rust 改了 params，这条断言先红，逼着更新 fixture；fixture 一更新，
-/// Python 侧 devtools/tests/test_stage_spec_contract.py 的
-/// TranslateStageParams 字段比对接着红，逼着 loader 跟上。
+/// 用 fixture 而不是测试里再抄一份列表，是为了把写的和读的串成一条链：
+/// 这里改了 params，这条断言先红，逼着更新 fixture；fixture 一更新，
+/// `retainpdf-translate` 的 `the_golden_spec_loads_and_every_param_is_read` 接着红，逼着读的跟上。
 /// 两边各自抄一份常量的话，谁也拦不住另一边漏改。
 fn golden_translate_params_keys() -> Vec<String> {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -249,7 +248,7 @@ fn assert_object_keys_exactly(value: &serde_json::Value, keys: &[String]) {
     assert_eq!(
         actual, expected,
         "stage spec key set drifted from tests/fixtures/golden-jobs/chem-6ada81-10p; \
-             refresh the fixture and the Python loader together"
+             refresh the fixture and retainpdf-translate/src/spec.rs together"
     );
 }
 
@@ -730,7 +729,7 @@ fn translate_and_provider_specs_pass_preparation_and_reviewer_as_env_reference()
 }
 
 #[test]
-fn stage_specs_keep_python_loader_contract_keys() {
+fn stage_specs_keep_loader_contract_keys() {
     let config = test_config();
     let mut request = build_request(WorkflowKind::Book);
     request.job_id = "job-command-test".to_string();

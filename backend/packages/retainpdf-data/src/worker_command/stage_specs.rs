@@ -173,7 +173,7 @@ pub(crate) fn write_translate_stage_spec(
             // prewarm 整体挪进了 render 阶段（见 translate_only_pipeline 里那段
             // "Stage decoupling" 注释），translate 侧从 loader 到 stage 函数一路
             // 接住却一个都不用——四层死字段。字段已删；params 的 key 集合现在由
-            // stage_specs_keep_python_loader_contract_keys 对齐黄金 fixture 钉死。
+            // stage_specs_keep_loader_contract_keys 对齐黄金 fixture 钉死。
         },
     });
     let content = serde_json::to_string_pretty(&payload)?;

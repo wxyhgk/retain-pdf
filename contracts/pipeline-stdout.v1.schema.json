@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "retainpdf/contracts/pipeline-stdout/v1",
   "title": "services/api ↔ services/pipeline workers stdout 行协议",
-  "description": "services/api 的 retainpdf-runner 逐行解析 pipeline 子进程 stdout 来驱动任务状态机。本文件是该行协议的单一真值：生产者（services/pipeline workers）与消费者（services/api/crates/retainpdf-runner 的 job_runner/stdout_parser）各配一侧契约测试；改协议必须同步上游 schema、后端镜像和两端实现。行分七类：带标签工件行、结构化 artifact_published JSONL 事件、durable stage 观察、durable checkpoint 观察、指标行、provider 状态行、阶段前缀行。",
+  "description": "services/api 的 retainpdf-runner 逐行解析 pipeline 子进程 stdout 来驱动任务状态机。本文件是该行协议的单一真值：生产者（retainpdf-worker 等 Rust 包，测试在 retainpdf-stage-base 的 tests/stdout_contract.rs）与消费者（services/api/crates/retainpdf-runner 的 job_runner/stdout_parser）各配一侧契约测试；改协议必须同步上游 schema、后端镜像和两端实现。行分七类：带标签工件行、结构化 artifact_published JSONL 事件、durable stage 观察、durable checkpoint 观察、指标行、provider 状态行、阶段前缀行。",
   "labeled_line_format": "<label>: <value>",
   "artifact_labels": {
     "job root": { "artifact_field": "job_root" },
@@ -53,7 +53,8 @@
     "markdown_raw": "rust 经 storage_paths::ARTIFACT_KEY_MARKDOWN_RAW 与约定 md/full.md 解析，不写入 JobArtifacts 字段",
     "translation_diagnostics_json": "rust 经 storage_paths::resolve_translation_diagnostics 按约定解析路径，不消费此事件",
       "translation_debug_index_json": "rust 经 storage_paths::resolve_translation_debug_index 按约定解析路径，不消费此事件",
-      "translation_review_json": "翻译审阅工件，rust 不消费；仅记录于 pipeline_events.jsonl 供检视"
+      "translation_review_json": "翻译审阅工件，rust 不消费；仅记录于 pipeline_events.jsonl 供检视",
+      "fit_report_json": "排版引擎的 fit 报告，rust 不消费；仅记录于 pipeline_events.jsonl 供检视"
     }
   },
   "checkpoint_event": {
