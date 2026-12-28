@@ -81,7 +81,7 @@ def test_modules_must_live_in_the_right_package(tmp_path, monkeypatch) -> None:
     (classic / "workflow").mkdir(parents=True)
     (base / "workflow" / "book_flow.py").write_text("", encoding="utf-8")  # 普通翻译留在了底座
     (classic / "workflow" / "execution_runner.py").write_text("", encoding="utf-8")  # 底座的模块跑进了普通翻译包
-    (base / "workflow" / "execution.py").write_text("from retainpdf_translation_classic.public import translate_table\n", encoding="utf-8")
+    (base / "workflow" / "execution.py").write_text("from retainpdf_translation_classic.workflow.book_flow import translate_book\n", encoding="utf-8")
     monkeypatch.setattr(gate, "TRANSLATION_ROOT", base)
     monkeypatch.setattr(gate, "TRANSLATION_CLASSIC_PACKAGE_ROOT", classic)
     monkeypatch.setattr(gate, "rel", lambda path: path)
@@ -90,7 +90,7 @@ def test_modules_must_live_in_the_right_package(tmp_path, monkeypatch) -> None:
     assert len(errors) == 3, errors
     assert any("book_flow" in error and "belongs in retainpdf_translation_classic" in error for error in errors)
     assert any("execution_runner" in error and "is not a classic engine module" in error for error in errors)
-    assert any("retainpdf_translation_classic.public" in error for error in errors), "底座连普通翻译的门面也不许 import"
+    assert any("execution.py" in error and "must not import" in error and "workflow.book_flow" in error for error in errors), "底座不许 import 普通翻译"
 
 
 @pytest.mark.parametrize("name", sorted(engines.ENGINES))

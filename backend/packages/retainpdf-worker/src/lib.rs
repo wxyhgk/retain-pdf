@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod files;
+mod refine;
 mod render;
 mod translate;
 

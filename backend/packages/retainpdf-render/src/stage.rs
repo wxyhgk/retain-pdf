@@ -112,15 +112,12 @@ impl Spec {
         if spec.cleanup.is_empty() {
             spec.cleanup = CLEANUPS[0].into();
         }
-        spec.unsupported = spec.missing(&params, &text("engine").to_lowercase(), &text("typst_font_family").to_lowercase());
+        spec.unsupported = spec.missing(&text("engine").to_lowercase(), &text("typst_font_family").to_lowercase());
         Ok(spec)
     }
 
-    fn missing(&self, params: &Value, engine: &str, font: &str) -> Option<String> {
-        // 学习版不精修：换进去的英文词会被改回来
-        let refines = !matches!(strip(&str_or_empty(&params["refine"]["mode"])), "" | "off") && !self.is_study();
+    fn missing(&self, engine: &str, font: &str) -> Option<String> {
         match () {
-            _ if refines => Some("refine".into()),
             _ if engine != "rpr_fit" => Some(format!("engine {engine:?}")),
             _ if !MODES.contains(&&*self.mode) => Some(format!("render mode {:?}", self.mode)),
             _ if !font.is_empty() && !FONTS.contains(&font) => Some(format!("font {font:?}")),

@@ -127,7 +127,7 @@ AI 服务一起删了，产品里只留 Studio 的 AI。
 - `retainpdf_pipeline/render`
   翻译 JSON 到 PDF（含 `render_stage.py`、`translation_loader.py`、`render_inputs.py` 阶段门面）。
 - `retainpdf_pipeline/runtime/pipeline`
-  `render_only_pipeline.py`：Python 渲染进程的入口（渲染前 refine、渲染后刷新质检）；生产上主路线是 Rust（`retainpdf-render`），
+  `render_only_pipeline.py`：Python 渲染进程的入口（渲染后刷新质检）；生产上主路线是 Rust（`retainpdf-render`），
   它不会的才转到这里；
   `book_pipeline.py`：本地 `book` 串联。生产编排在 Rust 侧。
 - `retainpdf_pipeline/entrypoints`

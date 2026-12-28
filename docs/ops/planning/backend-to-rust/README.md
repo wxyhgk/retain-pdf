@@ -15,7 +15,7 @@
 | `translate-only`、领域预热 | agent 引擎已换（2026-12-28，`retainpdf-translate`；后端程序的 `translate-only`、`prewarm-domain` 子命令），普通引擎还转给 Python |
 | `translation-revise`、`diagnose-failure` | 已换（2026-12-28，`retainpdf-translate` 的 `revise.rs`、`diagnose.rs`；后端程序的同名子命令）。失败诊断拿不到 Key，实际没启用，Python 版一直这样：后端给 `RETAIN_TRANSLATION_API_KEY`，它读 `DEEPSEEK_API_KEY`；接上要花用户的钱，等用户定 |
 | `translation-replay`、`translate-from-ocr` | 未开始（`translation-replay` 等普通引擎换完） |
-| `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检、手机版（`retainpdf-layout-agent`）也是 Rust。refine、Typst 退路还转给 Python；翻译时提前做渲染准备的辅助进程去掉了 |
+| `render-only` | 主路线已换（2026-12-28，`retainpdf-render`；后端程序的 `render-only` 子命令）。学习版换词（`retainpdf-study`）、渲染后的译文质检、手机版（`retainpdf-layout-agent`）、渲染前的精修和编辑部（`retainpdf-translation-refine`，Python 的已删）也是 Rust。Typst 退路还转给 Python；翻译时提前做渲染准备的辅助进程去掉了 |
 | `layout-docx`；封面、页预览、上传时修坏文件（原来是后端里夹带的 Python 脚本） | 已换（2026-12-28，`retainpdf-render` 的 `word.rs`；后端程序的 `layout-docx`、`page-image`、`repair-pdf` 子命令） |
 | `book` | 未开始 |
 
