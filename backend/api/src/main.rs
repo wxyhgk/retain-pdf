@@ -1,3 +1,4 @@
+use std::process::ExitCode;
 use std::time::Duration;
 
 use retainpdf_api::config::{AppConfig, JOB_WORKER_THREAD_STACK_BYTES};
@@ -8,7 +9,10 @@ use retainpdf_api::{run_servers_with_shutdown, stop_owned_workers_after_shutdown
 ///
 /// InProcess 模式下 job 就跑在这个进程的 worker 线程上,与 jobsd 是同一条
 /// 调用链,所以同样需要——见 `JOB_WORKER_THREAD_STACK_BYTES`。
-fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<ExitCode> {
+    if let Some(code) = retainpdf_worker::run_if_requested() {
+        return Ok(code);
+    }
     init_tracing();
     // Windows：API 被强杀时管线、渲染这些孙进程跟着没（见 `kill_descendants_on_exit`）。失败只记日志，照常起。
     if let Err(error) = retainpdf_proc::kill_descendants_on_exit() {
@@ -25,7 +29,9 @@ fn main() -> anyhow::Result<()> {
     runtime.shutdown_timeout(Duration::from_secs(1));
     stop_owned_workers_after_shutdown(&config);
     // 数据库坏了时写明怎么从备份恢复（`Db::init` 已经写过的不重复）。
-    served.map_err(|error| retainpdf_data::db::backup::explain_damage(error, &config.data_root))
+    served
+        .map(|()| ExitCode::SUCCESS)
+        .map_err(|error| retainpdf_data::db::backup::explain_damage(error, &config.data_root))
 }
 
 /// 一条连接占一个文件描述符，数据库、上传、worker 的管道也要用。macOS 从图形界面起的进程软上限默认只有 256，
@@ -49,7 +55,7 @@ retainpdf_api=info,retainpdf_api_base=info,\
 retainpdf_accounts=info,retainpdf_files=info,retainpdf_glossaries=info,\
 retainpdf_ingest=info,retainpdf_jobs=info,retainpdf_library=info,retainpdf_platform=info,\
 retainpdf_providers=info,\
-retainpdf_config=info,retainpdf_core=info,retainpdf_data=info,retainpdf_db=info,retainpdf_runner=info,retainpdf_proc=info";
+retainpdf_config=info,retainpdf_core=info,retainpdf_data=info,retainpdf_db=info,retainpdf_runner=info,retainpdf_proc=info,retainpdf_worker=info";
 
 /// 日志格式：`RUST_LOG_FORMAT=json` 时每行一个 JSON 对象（`timestamp`、`level`、`target`、`fields`，
 /// 当前 span 在 `span`、外层的一串在 `spans`，请求编号就在 `request` span 的 `request_id` 里），给日志收集器用；

@@ -12,7 +12,7 @@
 mod parse;
 mod write;
 
-pub use parse::{parse, parse_bytes, Error, MAX_DEPTH};
+pub use parse::{parse, parse_bytes, parse_prefix, Error, MAX_DEPTH};
 pub use write::{to_string, to_writer, Style};
 
 use std::collections::HashMap;

@@ -49,9 +49,9 @@ def compare_docs(name, docs):
     out, pos = run("docs", packed), 0
     accepted = differ = messages = 0
     for number, (bits, data) in enumerate(docs):
-        ok, size = struct.unpack_from("<BI", out, pos)
-        got = out[pos + 5 : pos + 5 + size]
-        pos += 5 + size
+        ok, size = struct.unpack_from("<BQ", out, pos)
+        got = out[pos + 9 : pos + 9 + size]
+        pos += 9 + size
         want_ok, want = expected(data, bits)
         accepted += want_ok
         if ok != want_ok or (ok and got != want):

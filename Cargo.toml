@@ -23,6 +23,12 @@ members = [
   "backend/packages/retainpdf-flate",
   "backend/packages/retainpdf-json",
   "backend/packages/retainpdf-regex",
+  "backend/packages/retainpdf-py",
+  "backend/packages/retainpdf-normalize",
+  "backend/packages/retainpdf-math",
+  "backend/packages/retainpdf-stage-base",
+  "backend/packages/retainpdf-ocr-model",
+  "backend/packages/retainpdf-worker",
   "backend/packages/retainpdf-image",
   "backend/packages/retainpdf-font",
   "backend/packages/retainpdf-pdf",
@@ -32,4 +38,22 @@ members = [
 # 未优化的 JSON 解析和哈希比发布构建慢十倍，接口实测被拖到几百毫秒。只影响依赖，
 # 我们自己的代码照旧不优化、可调试；代价是第一次全量编译依赖慢一些。
 [profile.dev.package."*"]
+opt-level = 2
+
+# 自己写的计算包（解压、JSON、正则、图片、字体、PDF、归一化、小模型）也一样：不优化慢十倍以上，开发栈里处理一本书要几分钟。
+[profile.dev.package.retainpdf-flate]
+opt-level = 2
+[profile.dev.package.retainpdf-json]
+opt-level = 2
+[profile.dev.package.retainpdf-regex]
+opt-level = 2
+[profile.dev.package.retainpdf-image]
+opt-level = 2
+[profile.dev.package.retainpdf-font]
+opt-level = 2
+[profile.dev.package.retainpdf-pdf]
+opt-level = 2
+[profile.dev.package.retainpdf-normalize]
+opt-level = 2
+[profile.dev.package.retainpdf-ocr-model]
 opt-level = 2
