@@ -8,6 +8,7 @@ use std::collections::HashMap;
 pub(crate) struct Type1 {
     pub name: String,
     pub matrix: Option<Matrix>,
+    pub style: crate::Style,
     /// 码到字形名；`None` 是标准编码。
     encoding: Option<Vec<String>>,
     subrs: Vec<Vec<u8>>,
@@ -163,6 +164,13 @@ impl Type1 {
         let mut words = Words { data, at: 0 };
         while let Some(word) = words.next() {
             match word {
+                b"/Weight" => {
+                    let text = from(data, words.at).trim_ascii_start().strip_prefix(b"(").unwrap_or(b"");
+                    let end = text.iter().position(|b| *b == b')').unwrap_or(0);
+                    self.style.bold = crate::Style::heavy(&latin(&text[..end]));
+                }
+                b"/ItalicAngle" => self.style.italic = words.next().and_then(number).is_some_and(|angle| angle != 0.0),
+                b"/isFixedPitch" => self.style.fixed_pitch = words.next() == Some(b"true"),
                 b"/FontName" => self.name = words.next().map_or(String::new(), |w| latin(w.strip_prefix(b"/").unwrap_or(w))),
                 b"/FontMatrix" => {
                     let values: Vec<f64> = words.clone().skip(1).map_while(number).take(6).collect();

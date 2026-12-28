@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use retainpdf_font::{apply, Matrix};
+use retainpdf_font::{apply, multiply, Matrix};
 
 use crate::document::Document;
 use crate::fonts::PdfFont;
@@ -88,8 +88,13 @@ impl Span {
 impl Document {
     /// 一页的文字。
     pub fn text_page(&self, page: Ref) -> Result<TextPage> {
+        self.text_in(page, None)
+    }
+
+    /// 一页里 `clip` 碰到的字（左上角原点的页面坐标）。拼行、分块也只看这些字。
+    pub fn text_in(&self, page: Ref, clip: Option<Rect>) -> Result<TextPage> {
         let (_, width, height) = page_matrix(self, page);
-        let mut builder = Builder { width, height, blocks: Vec::new(), pen: None };
+        let mut builder = Builder { area: clip.unwrap_or([0.0, 0.0, width, height]), blocks: Vec::new(), pen: None };
         run_page(self, page, &IDENTITY, &mut builder)?;
         let mut blocks = builder.blocks;
         for block in &mut blocks {
@@ -105,6 +110,48 @@ impl Document {
             }
         }
         Ok(TextPage { width, height, blocks })
+    }
+
+    /// 按画的先后，一次显示一段；看得见看不见的都有，不拼行。
+    pub fn text_runs(&self, page: Ref) -> Result<Vec<Run>> {
+        let mut runs = Runs { runs: Vec::new(), last: None };
+        run_page(self, page, &IDENTITY, &mut runs)?;
+        Ok(runs.runs)
+    }
+}
+
+/// 同一个文本对象里、同一种字体字号画出来的一段。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    /// `Tr`：0 填充、1 描边、2 都有、3 不可见。
+    pub mode: i64,
+    pub opacity: f64,
+    pub bbox: Rect,
+    pub text: String,
+}
+
+struct Runs {
+    runs: Vec<Run>,
+    /// 上一个字的文本对象、字体、大小。
+    last: Option<(usize, *const PdfFont, [f64; 4])>,
+}
+
+impl Device<'_> for Runs {
+    fn glyph(&mut self, glyph: &ShownGlyph<'_>) {
+        let matrix = &glyph.matrix;
+        let size = (matrix[0] * matrix[3] - matrix[1] * matrix[2]).abs().sqrt();
+        if size == 0.0 || !size.is_finite() {
+            return;
+        }
+        let key = (glyph.object, Arc::as_ptr(glyph.font), [matrix[0], matrix[1], matrix[2], matrix[3]]);
+        if self.last != Some(key) || self.runs.last().is_some_and(|run| (run.mode, run.opacity) != (glyph.mode & 3, glyph.opacity)) {
+            self.runs.push(Run { mode: glyph.mode & 3, opacity: glyph.opacity, bbox: EMPTY, text: String::new() });
+            self.last = Some(key);
+        }
+        if let Some(run) = self.runs.last_mut() {
+            join(&mut run.bbox, &char_box(matrix, glyph.font, size, glyph.advance));
+            run.text.push_str(if glyph.code.text.is_empty() { "\u{fffd}" } else { &glyph.code.text });
+        }
     }
 }
 
@@ -143,8 +190,8 @@ struct Pen {
 }
 
 struct Builder {
-    width: f64,
-    height: f64,
+    /// 这块以外的字不要。
+    area: Rect,
     blocks: Vec<Block>,
     pen: Option<Pen>,
 }
@@ -227,6 +274,29 @@ fn char_box(matrix: &Matrix, font: &PdfFont, size: f64, advance: f64) -> Rect {
     bbox
 }
 
+/// 字的墨迹碰没碰到 `area`。空格这类没有墨迹的看原点在不在里面。
+fn touches(area: &Rect, bbox: &Rect, glyph: &ShownGlyph<'_>, size: f64) -> bool {
+    let overlaps = |b: &Rect| b[0] < area[2] && b[2] > area[0] && b[1] < area[3] && b[3] > area[1];
+    if bbox[0] >= area[0] && bbox[1] >= area[1] && bbox[2] <= area[2] && bbox[3] <= area[3] {
+        return true;
+    }
+    // 墨迹可以伸出字框，但伸不了太远；差得远的不用看轮廓
+    let reach = 4.0 * size;
+    if !overlaps(&[bbox[0] - reach, bbox[1] - reach, bbox[2] + reach, bbox[3] + reach]) {
+        return false;
+    }
+    let (Some(program), Some(index)) = (&glyph.font.program, glyph.code.glyph) else { return overlaps(bbox) };
+    let Some(mut outline) = program.outline(index) else { return overlaps(bbox) };
+    outline.transform(&multiply(&program.font_matrix(index), &glyph.matrix));
+    match outline.bounds() {
+        Some(ink) => overlaps(&ink),
+        None => {
+            let (x, y) = (glyph.matrix[4], glyph.matrix[5]);
+            (area[0]..=area[2]).contains(&x) && (area[1]..=area[3]).contains(&y)
+        }
+    }
+}
+
 impl Device<'_> for Builder {
     fn glyph(&mut self, glyph: &ShownGlyph<'_>) {
         let matrix = &glyph.matrix;
@@ -239,8 +309,7 @@ impl Device<'_> for Builder {
         let end = if font.vertical { apply(matrix, 0.0, glyph.advance) } else { apply(matrix, glyph.advance, 0.0) };
         let direction = if font.vertical { normalized(-matrix[2], -matrix[3]) } else { normalized(matrix[0], matrix[1]) };
         let bbox = char_box(matrix, font, size, glyph.advance);
-        // 页面外的不要
-        if bbox[0] >= self.width || bbox[2] <= 0.0 || bbox[1] >= self.height || bbox[3] <= 0.0 {
+        if !touches(&self.area, &bbox, glyph, size) {
             return;
         }
         let invisible = glyph.mode & 3 == 3 || glyph.opacity == 0.0;

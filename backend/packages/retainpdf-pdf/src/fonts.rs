@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use retainpdf_font::encoding::{self, Encoding};
-use retainpdf_font::{Font, Kind, Matrix};
+use retainpdf_font::{Font, Kind, Matrix, Style};
 
 use crate::cmap::CMap;
 use crate::document::Document;
@@ -39,6 +39,8 @@ pub struct PdfFont {
     pub descent: f64,
     /// 字体描述里的标志位（2 是等宽、2^1 衬线、2^6 斜体……照规范）。
     pub flags: i64,
+    /// 粗体、斜体、等宽。
+    pub style: Style,
     pub type3: Option<Type3>,
     codes: Codes,
 }
@@ -157,13 +159,21 @@ impl PdfFont {
         };
         let standard = if program.is_none() { standard_font(name) } else { None };
         let (ascent, descent) = vertical_extent(document, descriptor, program.as_deref(), standard.as_ref());
+        // 有内嵌字体看字体自己写的，没有才看名字和描述里的标志
+        let flags = document.lookup(descriptor, "Flags").as_int().unwrap_or(0);
+        let style = program.as_ref().map(|program| program.style()).unwrap_or_else(|| Style {
+            bold: name.contains("Bold") || flags & 1 << 18 != 0,
+            italic: name.contains("Italic") || name.contains("Oblique") || flags & 1 << 6 != 0,
+            fixed_pitch: name.starts_with("Courier") || flags & 1 != 0,
+        });
         let mut font = Self {
             name: name.to_string(),
             program: program.clone(),
             vertical: false,
             ascent,
             descent,
-            flags: document.lookup(descriptor, "Flags").as_int().unwrap_or(0),
+            flags,
+            style,
             type3: None,
             codes: Codes::Simple(Vec::new()),
         };

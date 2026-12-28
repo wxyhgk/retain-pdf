@@ -239,6 +239,20 @@ impl Cff {
         }
     }
 
+    pub fn style(&self, all: &[u8]) -> crate::Style {
+        let entries = parse_dict(self.data(all).get(self.top.clone()).unwrap_or(&[]));
+        let value = |op: u16| entries.iter().find(|entry| entry.0 == op).and_then(|entry| entry.1.first()).copied();
+        let text = |op: u16| value(op).and_then(|sid| self.string(all, sid as u16)).unwrap_or_default();
+        // 全名去掉家族名，剩下的是样式：`Helvetica Bold` → `Bold`
+        let (full, family) = (text(2), text(3));
+        let rest = full.strip_prefix(family.as_str()).unwrap_or("").trim_start_matches([' ', '-']);
+        crate::Style {
+            bold: crate::Style::heavy(&text(4)) || rest.starts_with("Bold") || rest.starts_with("Black"),
+            italic: value(0x0c02).unwrap_or(0.0) != 0.0,
+            fixed_pitch: value(0x0c01).unwrap_or(0.0) != 0.0,
+        }
+    }
+
     pub fn dict_index(&self, glyph: usize) -> usize {
         self.select.get(glyph).map_or(0, |i| usize::from(*i))
     }

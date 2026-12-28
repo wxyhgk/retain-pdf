@@ -26,6 +26,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        // clip 文件 页号 x0,y0,x1,y1：每段一行；runs 文件 页号：每段一行
+        "clip" => {
+            let document = Document::open(path(1))?;
+            let clip: Vec<f64> = args[3].split(',').map(|side| side.parse().unwrap()).collect();
+            let page = document.text_in(document.page_ids()?[args[2].parse::<usize>()?], clip.try_into().ok())?;
+            for (b, block) in page.blocks.iter().enumerate() {
+                for (l, line) in block.lines.iter().enumerate() {
+                    for span in &line.spans {
+                        let style = span.font.style;
+                        println!("{b}\t{l}\t{}\t{}\t{}", u8::from(style.bold) * 16 + u8::from(style.italic) * 2 + u8::from(style.fixed_pitch) * 8, span.font.name, span.text());
+                    }
+                }
+            }
+        }
+        "runs" => {
+            let document = Document::open(path(1))?;
+            for run in document.text_runs(document.page_ids()?[args[2].parse::<usize>()?])? {
+                println!("{}\t{}\t{:?}\t{}", run.mode, run.opacity, run.bbox, run.text.escape_debug());
+            }
+        }
         // draw 文件 页号 每点几个像素 输出.png
         "draw" => {
             let document = Document::open(path(1))?;

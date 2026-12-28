@@ -61,6 +61,20 @@ pub enum Kind {
     Unknown,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Style {
+    pub bold: bool,
+    pub italic: bool,
+    pub fixed_pitch: bool,
+}
+
+impl Style {
+    /// Type 1 和裸 CFF 用一个词写粗细。
+    fn heavy(weight: &str) -> bool {
+        weight == "Bold" || weight == "Black"
+    }
+}
+
 impl Font {
     /// `face` 是 TTC 里的第几个，别的字体填 0。认不出来是 `None`。
     pub fn parse(data: Vec<u8>, face: u32) -> Option<Self> {
@@ -90,6 +104,16 @@ impl Font {
         };
         font.cmaps = cmap::subtables(font.table(b"cmap"));
         Some(font)
+    }
+
+    /// 字体文件自己写的样式（不看名字，名字常常和样式对不上）。
+    pub fn style(&self) -> Style {
+        match (&self.sfnt, &self.shape) {
+            (Some(sfnt), _) => sfnt.style(&self.data),
+            (None, Shape::Cff(cff)) => cff.style(&self.data),
+            (None, Shape::Type1(font)) => font.style,
+            _ => Style::default(),
+        }
     }
 
     pub fn kind(&self) -> Kind {

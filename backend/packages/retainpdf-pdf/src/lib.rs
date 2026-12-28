@@ -42,7 +42,7 @@ pub use object::{Bytes, Dict, Object, Ref, Stream};
 pub use fonts::PdfFont;
 pub use paint::{Picturing, Substitute};
 pub use place::{side_by_side, watermark};
-pub use text::{Block, Char, Line, Span, TextPage, Word};
+pub use text::{Block, Char, Line, Run, Span, TextPage, Word};
 
 /// 出错原因，给人看的一句话。
 #[derive(Debug, Clone, PartialEq, Eq)]

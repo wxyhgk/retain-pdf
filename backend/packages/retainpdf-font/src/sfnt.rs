@@ -75,6 +75,18 @@ impl Sfnt {
         self.tables.iter().find(|t| t.0 == *tag).and_then(|t| data.get(t.1.clone())).unwrap_or(&[])
     }
 
+    /// 先看 `OS/2` 的 fsSelection，没有这张表才看 `head` 的 macStyle。
+    pub fn style(&self, data: &[u8]) -> crate::Style {
+        let fixed_pitch = u32(self.table(data, b"post"), 12).unwrap_or(0) != 0;
+        match u16(self.table(data, b"OS/2"), 62) {
+            Some(flags) => crate::Style { bold: flags & 32 != 0, italic: flags & (1 | 1 << 9) != 0, fixed_pitch },
+            None => {
+                let flags = u16(self.table(data, b"head"), 44).unwrap_or(0);
+                crate::Style { bold: flags & 1 != 0, italic: flags & 2 != 0, fixed_pitch }
+            }
+        }
+    }
+
     pub fn metrics(&self, data: &[u8]) -> Metrics {
         let [head, hhea, os2, post] = [b"head", b"hhea", b"OS/2", b"post"].map(|tag| self.table(data, tag));
         let modern = u16(os2, 0).unwrap_or(0) >= 2;

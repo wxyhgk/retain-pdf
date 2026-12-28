@@ -156,3 +156,16 @@ fn damaged_pages_never_panic() {
         }
     }
 }
+
+#[test]
+fn a_clip_keeps_the_letters_it_touches_and_runs_follow_the_drawing_order() {
+    let source = pdf("BT /F 10 Tf 100 700 Td (abc) Tj 0 -50 Td 3 Tr (low) Tj ET", "", "", "");
+    let document = Document::parse(source).unwrap();
+    let page = document.page_ids().unwrap()[0];
+    let text = |clip| blocks(&document.text_in(page, Some(clip)).unwrap());
+    // Helvetica：a 占 100–105.56
+    assert_eq!(text([106.0, 80.0, 300.0, 110.0]), ["bc"]);
+    assert_eq!(text([0.0, 120.0, 300.0, 200.0]), ["low"]);
+    let runs = document.text_runs(page).unwrap();
+    assert_eq!(runs.iter().map(|run| (run.mode, run.text.as_str())).collect::<Vec<_>>(), [(0, "abc"), (3, "low")]);
+}
