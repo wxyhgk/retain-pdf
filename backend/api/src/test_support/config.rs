@@ -114,7 +114,7 @@ impl TestDirs {
     }
 }
 
-/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（普通引擎、精修这些真 worker 也是这么交的）；
+/// 顶替后端程序的 worker 子命令：翻译、渲染照它的命令行交给 Python（精修这些真 worker 也是这么交的）；
 /// 手机版、画页面图、修 PDF 是真的，由这个测试程序自己跑（[`worker_entry`]）；别的不会。
 pub(crate) fn worker_script(root: &Path) -> String {
     let path = root.join("retainpdf-worker");
