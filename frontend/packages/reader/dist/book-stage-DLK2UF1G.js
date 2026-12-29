@@ -2,7 +2,7 @@ var $a = Object.defineProperty;
 var tn = (e, t, o) => t in e ? $a(e, t, { enumerable: !0, configurable: !0, writable: !0, value: o }) : e[t] = o;
 var st = (e, t, o) => tn(e, typeof t != "symbol" ? t + "" : t, o);
 import * as v from "three";
-import { Z as en, _ as sn, $ as on, a0 as Y0, a1 as an, a2 as nn } from "./ReaderApp-Bmdp5wCj.js";
+import { Z as en, _ as sn, $ as on, a0 as Y0, a1 as an, a2 as nn } from "./ReaderApp-v5Tsp9tP.js";
 import { RoomEnvironment as rn } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry as Fs } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 const Q = (e, t, o) => e < t ? t : e > o ? o : e, B = (e, t, o) => e + (t - e) * o, ln = (e, t, o) => Q((o - e) / (t - e), 0, 1), at = (e, t, o) => {
@@ -10045,4 +10045,4 @@ $h(Zo.prototype);
 export {
   Zo as BookStage
 };
-//# sourceMappingURL=book-stage-BPM5NvE9.js.map
+//# sourceMappingURL=book-stage-DLK2UF1G.js.map

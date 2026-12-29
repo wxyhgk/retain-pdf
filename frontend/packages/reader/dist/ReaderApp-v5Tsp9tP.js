@@ -3224,7 +3224,7 @@ function Oy(e) {
     return o && o !== r ? `${r}（${o}）` : r;
   }) : [];
 }
-const Dy = /* @__PURE__ */ new Set(["text", "formula"]);
+const Dy = /* @__PURE__ */ new Set(["text"]);
 function oo(e) {
   return Dy.has(e);
 }
@@ -8258,7 +8258,7 @@ function fk({ saved: e, onShow: t, onDone: n }) {
     e.error
   ] }) }, e.serial) : null;
 }
-const hk = pn(() => import("./ReaderAskPanel-D87EOYJI.js"));
+const hk = pn(() => import("./ReaderAskPanel-DwL9lExt.js"));
 function mk({
   port: e,
   notes: t,
@@ -8808,7 +8808,7 @@ function ya(e) {
   const t = _(!1);
   return e && (t.current = !0), t.current;
 }
-const Nk = pn(() => import("./AnnotationsPanel-C8NxON4D.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), bd = { id: gt, label: "笔记", short: "笔记", Icon: ar, needsJob: !1, outside: !0, width: 340 };
+const Nk = pn(() => import("./AnnotationsPanel-QvUb2Min.js").then((e) => ({ default: e.ReaderAnnotationsPanel }))), bd = { id: gt, label: "笔记", short: "笔记", Icon: ar, needsJob: !1, outside: !0, width: 340 };
 function Ik() {
   const e = je(), t = e.activePanel === bd.id;
   if (!ya(t)) return null;
@@ -9772,7 +9772,7 @@ function yS() {
   const n = sS(t), r = K(() => gS(t, n), [t, n]);
   return ot(r), null;
 }
-const bS = { id: "ink", title: "画笔", Component: yS }, wS = pn(() => import("./ReaderMarkdownPanel-BpJj_7xG.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ad = { id: "markdown", label: "Markdown", short: "MD", Icon: Nh, needsJob: !0 };
+const bS = { id: "ink", title: "画笔", Component: yS }, wS = pn(() => import("./ReaderMarkdownPanel-mNulBJ9p.js").then((e) => ({ default: e.ReaderMarkdownPanel }))), Ad = { id: "markdown", label: "Markdown", short: "MD", Icon: Nh, needsJob: !0 };
 function vS() {
   const e = je(), t = e.activePanel === Ad.id;
   if (!ya(t)) return null;
@@ -10123,7 +10123,7 @@ function WS(e) {
     o.current += 1;
   }, []), K(() => ({ marks: n, show: a, clear: s }), [n, a, s]);
 }
-const KS = pn(() => import("./QuizCard--nd5ORr5.js")), VS = pn(() => import("./QuizReview-BYUu9b2b.js")), XS = "(max-width: 899px)";
+const KS = pn(() => import("./QuizCard-DUymlsRT.js")), VS = pn(() => import("./QuizReview-CpTIRAzj.js")), XS = "(max-width: 899px)";
 function YS() {
   try {
     const e = tt();
@@ -11228,7 +11228,7 @@ function yE(e, t, { put: n, teachBlocked: r }) {
 const bE = () => {
   var e;
   return ((e = globalThis.matchMedia) == null ? void 0 : e.call(globalThis, "(max-width: 899px)").matches) ?? !1;
-}, wE = pn(() => import("./ReaderWhiteboardPanel-D7XbryuW.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), $s = { id: "whiteboard", label: "白板", short: "白板", Icon: $l, needsJob: !1 };
+}, wE = pn(() => import("./ReaderWhiteboardPanel-BHGlawPY.js").then((e) => ({ default: e.ReaderWhiteboardPanel }))), $s = { id: "whiteboard", label: "白板", short: "白板", Icon: $l, needsJob: !1 };
 function vE() {
   const e = je(), t = e.activePanel === $s.id, n = ya(t), { resetKey: r, regions: o, metadata: s, hoveredItemId: a, pdfDocuments: i, translatedPane: c, openPanel: l } = e, u = K(() => fE(), [r]), d = K(() => {
     try {
@@ -17625,7 +17625,7 @@ function wN({ book: e }) {
       things: B.desk.spots().map(({ x: me, y: ee, w: pe, h: le }) => ({ left: me - pe / 2, right: me + pe / 2, top: ee - le / 2, bottom: ee + le / 2 }))
     }), se = () => B == null ? void 0 : B.setBackground(getComputedStyle(te).backgroundColor), ue = new MutationObserver(se);
     (async () => {
-      const [{ BookStage: me }, ee] = await Promise.all([import("./book-stage-BPM5NvE9.js"), bN(n, t)]);
+      const [{ BookStage: me }, ee] = await Promise.all([import("./book-stage-DLK2UF1G.js"), bN(n, t)]);
       if (W) return;
       B = U.current = new me({
         canvas: te,
@@ -18375,4 +18375,4 @@ export {
   Vu as y,
   ms as z
 };
-//# sourceMappingURL=ReaderApp-Bmdp5wCj.js.map
+//# sourceMappingURL=ReaderApp-v5Tsp9tP.js.map

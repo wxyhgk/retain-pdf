@@ -78,6 +78,7 @@ const REVISION_REASON_MESSAGES: Record<string, string> = {
   job_running: "这本书正在处理（翻译或排版），等它跑完再改。",
   generation_mismatch: "这段译文刚被别处改过（精修或另一个窗口），重新打开再改。",
   checkpoint_locked: "译文文件正被占用（任务刚启动？），稍等再试。",
+  item_not_translatable: "这一块是公式、图、表或代码，译文里照原样保留，不能改。",
   read_only_job: "合并出来的阅读结果是只读的，要改得到原来那本书里改。",
 };
 
