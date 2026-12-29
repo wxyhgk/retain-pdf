@@ -234,11 +234,11 @@ const spending = (models) => bars(models.map((it) => ({ name: it.model, value: i
 /** 每档的线路：首选 → 备用，亮着的那家正在用。 */
 function lines(tiers) {
   return el("div", { className: "routes" }, ...tiers.tiers.map((it) => {
-    const using = it.routes.find((route) => route.usable);
+    const using = it.routes.find((route) => route.usable && !route.resting) || it.routes.find((route) => route.usable);
     const stops = it.routes.flatMap((route, at) => [
       at ? el("span", { className: "soft", textContent: "→" }) : null,
       el("span", { className: `stop ${route === using ? "using" : ""}` }, el("i", { className: `dot ${!route.usable ? "bad" : route === using ? "good" : ""}` }),
-        el("span", {}, el("b", { textContent: route.model }), el("small", { textContent: `${providerName(tiers, route)} · ${!route.usable ? "用不了" : route === using ? "正在用" : "备用"}` }))),
+        el("span", {}, el("b", { textContent: route.model }), el("small", { textContent: `${providerName(tiers, route)} · ${!route.usable ? "用不了" : route === using ? "正在用" : route.resting ? "太忙，先歇一会儿" : "备用"}` }))),
     ].filter(Boolean));
     const lonely = it.tier !== "ocr" && it.routes.length === 1;
     return el("div", {}, el("div", { className: "soft", textContent: TIER_NAMES[it.tier] }), el("div", { className: "stops" }, ...(stops.length ? stops : [el("span", { className: "warn", textContent: "还没配置" })]),
@@ -629,7 +629,7 @@ async function showTiers(data) {
     one.keyless ? null : small(one.key_tail === null ? "填 key" : "换 key", () => changeKey(one)),
     data.keyless?.key === one.key ? small("免 key 连接", () => keyless(data.keyless)) : null,
     hasKey(one) ? small("试一下", () => tryKey(one)) : null));
-  return [soft("首选的 key 失效或没钱了，自动换到下一家备用。正在翻的那本，只有接口相同的备用才能当场接上：智谱、千问、DeepSeek、OpenAI 之间能换，和 Anthropic 之间不能。"),
+  return [soft("首选不行了自动换下一家备用，正在翻的那本也当场接上，哪家换哪家都行。key 失效或没钱了，一直用备用，等它好了再换回来；限速、连着出错，歇一会儿就换回来。"),
     ...tiers, el("h2", { textContent: "各家的 key" }), el("div", { className: "card" }, ...keys),
     el("h2", { textContent: "单价（每百万 token）" }), soft("照各家官网 2026-12-29 的标价。涨价降价了在这里改，只影响以后的。"), priceTable(prices, inUse)];
 }
