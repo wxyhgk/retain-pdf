@@ -1862,6 +1862,14 @@ name = "retainpdf-json"
 version = "0.1.0"
 
 [[package]]
+name = "retainpdf-language"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-layout-agent"
 version = "0.1.0"
 dependencies = [
@@ -2226,6 +2234,7 @@ name = "retainpdf-translation-agent"
 version = "0.1.0"
 dependencies = [
  "retainpdf-json",
+ "retainpdf-language",
  "retainpdf-py",
  "retainpdf-regex",
 ]
@@ -2237,6 +2246,7 @@ dependencies = [
  "retainpdf-blocks",
  "retainpdf-http",
  "retainpdf-json",
+ "retainpdf-language",
  "retainpdf-model-client",
  "retainpdf-model-wire",
  "retainpdf-net",
@@ -2257,6 +2267,7 @@ dependencies = [
  "retainpdf-blocks",
  "retainpdf-http",
  "retainpdf-json",
+ "retainpdf-language",
  "retainpdf-math",
  "retainpdf-model-client",
  "retainpdf-model-wire",
@@ -2305,6 +2316,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-blocks",
  "retainpdf-json",
+ "retainpdf-language",
  "retainpdf-math",
  "retainpdf-py",
  "retainpdf-regex",

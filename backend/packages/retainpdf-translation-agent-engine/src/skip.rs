@@ -2,11 +2,11 @@
 use crate::input::{block_source, is_heading, should_translate};
 use retainpdf_blocks::Block;
 use retainpdf_json::Value;
+use retainpdf_language::{judge, Need};
 use retainpdf_pdf::Document;
 use retainpdf_py::{is_digits, repr, squeeze, Py, Result};
 use retainpdf_regex::regex;
 use retainpdf_stage_base::log;
-use retainpdf_translation_agent::nothing_to_translate;
 use retainpdf_translation_core::payload::mark_policy_skip;
 use retainpdf_translation_core::Pages;
 use std::collections::{BTreeMap, BTreeSet};
@@ -120,7 +120,8 @@ fn skip_nothing_to_translate(book: &mut Pages) -> Result<Value> {
         if !should_translate(item)? || !item.text("final_status")?.is_empty() || item.children("translation_unit_member_ids")?.len() > 1 {
             continue;
         }
-        if let Some(reason) = nothing_to_translate(&block_source(item)?) {
+        if let Need::Nothing(kind) = judge(&block_source(item)?) {
+            let reason = kind.label();
             skip(item, reason)?;
             let count = counts[reason].as_i64().unwrap_or_default();
             counts.set(reason, count + 1)?;

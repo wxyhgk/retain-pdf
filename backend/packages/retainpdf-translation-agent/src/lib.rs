@@ -35,7 +35,7 @@ mod typography;
 mod units;
 
 pub use agent::{Agent, Call, Options, Send, Usage, DEFAULT_MODEL, PROMPT_VERSION};
-pub use checks::{escape_currency, nothing_to_translate, CHECKS_VERSION};
+pub use checks::{escape_currency, CHECKS_VERSION};
 pub use contract::{BlockInput, BlockResult, Draft, Group, Issue, PageInput, Results, Severity, Status, CONTRACT_VERSION};
 pub use error::{Error, Result, Stop};
 pub use memory::{glossary_from_entries, Glossary, Term};

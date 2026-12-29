@@ -1,18 +1,16 @@
 //! 按原文长什么样，决定走哪条路、翻不成时能不能退回原文。
 use retainpdf_blocks::Block;
 use retainpdf_json::Value;
+use retainpdf_language::{judge, Need};
 use retainpdf_model_client::Limits;
 use retainpdf_py::{squeeze, strip, truthy, unicode, Py, Result};
 use retainpdf_regex::{regex, Flags};
 use retainpdf_translation_core::item::{is_group_unit_id, source_text};
 use retainpdf_translation_core::placeholders::{placeholder_sequence, strip_placeholders};
-use retainpdf_translation_core::text_rules::{
-    looks_like_code_literal, looks_like_hard_nontranslatable_metadata, looks_like_url_fragment,
-};
 use retainpdf_translation_services::validation::{must_translate, unit_source_text};
 use std::collections::HashSet;
 
-use crate::canonicalize::is_kept;
+use crate::canonicalize::{is_declared, is_kept};
 use crate::outcome::protected_source;
 use crate::placeholders::{formula_count, has_formulas};
 
@@ -45,7 +43,7 @@ pub fn is_long(item: &Value) -> Result<bool> {
 
 /// 回了空译文时，原文只是个很短的标记，留着就行。
 pub fn keeps_when_empty(item: &Value) -> Result<bool> {
-    if looks_like_hard_nontranslatable_metadata(item)? {
+    if has_nothing(item)? {
         return Ok(true);
     }
     let text = squeeze(protected_source(item)?);
@@ -160,14 +158,12 @@ pub fn is_echo(item: &Value, payload: &Value) -> Result<bool> {
     if !is_kept(payload) || block.kind() != "text" || block.is_reference_entry_or_legacy()? {
         return Ok(false);
     }
-    let source = strip_placeholders(unit_source_text(item)?)?;
-    let source = regex!(r"\$[^$]*\$", Flags::NONE).sub(" ", &source)?;
-    let source = strip(&source);
-    if source.is_empty() || looks_like_code_literal(source)? || looks_like_url_fragment(source)? {
-        return Ok(false);
-    }
-    // DFT、NMR 这类缩写不算英文单词
-    Ok(regex!(r"\b(?:[A-Za-z][a-z]{2,}|[A-Z]{4,})\b", Flags::NONE).search(source)?.is_some())
+    // 模型明说了原因的，不再问
+    Ok(!is_declared(payload) && !has_nothing(item)?)
+}
+
+fn has_nothing(item: &Value) -> Result<bool> {
+    Ok(matches!(judge(&strip_placeholders(unit_source_text(item)?)?), Need::Nothing(_)))
 }
 
 /// 译文像是漏了后半段时，后半段里没出现的引用；没漏是空的。

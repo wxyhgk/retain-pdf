@@ -1,6 +1,7 @@
 use super::items::units_of;
 use super::{fit, items_of, numbers, omission, references, style, terms, Severity, Violation};
 use retainpdf_json::{array, object, Object, Value};
+use retainpdf_language::{LEAST_FUNCTION_WORDS, LEAST_SENTENCE_WORDS};
 use retainpdf_py::{int, items_or_empty, or_empty, path_text, read_json, round, truthy, Error, Py, Result};
 use retainpdf_stage_base::io::{save_json_atomic, Layout};
 use retainpdf_stage_base::time::{micros, to_seconds};
@@ -211,9 +212,9 @@ fn config() -> Value {
         "thresholds" => object! {
             omission::CHECK => omission::thresholds(),
             style::CHECK_RESIDUE => object! {
-                "min_words" => style::LEAST_WORDS as i64,
+                "min_words" => LEAST_SENTENCE_WORDS as i64,
                 "major_words" => style::MAJOR_WORDS as i64,
-                "min_function_words" => style::LEAST_FUNCTION_WORDS as i64,
+                "min_function_words" => LEAST_FUNCTION_WORDS as i64,
             },
             references::CHECK => object! { "label_inconsistent_minority_share" => references::MINORITY_SHARE },
             style::CHECK_PUNCTUATION => object! { "rules" => rules },

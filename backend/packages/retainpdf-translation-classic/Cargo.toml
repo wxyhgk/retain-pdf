@@ -8,6 +8,7 @@ description = "普通翻译引擎：分批问模型、单块重试和抢救、�
 [dependencies]
 retainpdf-blocks = { path = "../retainpdf-blocks" }
 retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-language = { path = "../retainpdf-language" }
 retainpdf-math = { path = "../retainpdf-math" }
 retainpdf-model-client = { path = "../retainpdf-model-client" }
 retainpdf-model-wire = { path = "../retainpdf-model-wire" }

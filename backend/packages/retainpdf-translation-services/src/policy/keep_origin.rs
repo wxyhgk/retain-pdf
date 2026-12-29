@@ -1,12 +1,10 @@
 //! 不用问模型就知道该保留原文的块。
-use super::command_listing::looks_like_command_listing;
 use retainpdf_blocks::Block;
 use retainpdf_json::Value;
+use retainpdf_language::{judge, Need};
 use retainpdf_py::unicode::is_alnum;
-use retainpdf_py::{is_space, prefix, squeeze, str_or_empty, strip, words, Py, Result};
-use retainpdf_regex::{regex, Flags, Regex};
+use retainpdf_py::{squeeze, str_or_empty, strip, Py, Result};
 use retainpdf_translation_core::placeholders::strip_placeholders;
-use retainpdf_translation_core::text_rules::looks_like_hard_nontranslatable_metadata;
 use retainpdf_translation_core::value::{first_text, text};
 
 /// 为什么保留原文；要翻的是 `None`。
@@ -39,18 +37,11 @@ pub fn keep_origin_reason(item: &Value) -> Result<Option<&'static str>> {
     {
         return Ok(Some("non_textual_raw_block"));
     }
-    if looks_like_hard_nontranslatable_metadata(item)? {
-        return Ok(Some("hard_metadata_fragment"));
-    }
-    if is_long_list(&compact)? {
-        return Ok(Some("special_long_list_block"));
-    }
-    if is_hex_dump(source) {
-        return Ok(Some("protocol_hex_dump"));
-    }
-    // 看没换过占位符的原文：占位符里的下划线、括号会被当成代码。
-    if block.is_textual() && looks_like_command_listing(text(item.field("source_text")?, "split")?)? {
-        return Ok(Some("command_listing"));
+    // 单块看没换过占位符的原文：换过以后 Tcl 的 `$var` 就看不出来了。接续组看整组的。
+    let raw = text(item.field("source_text")?, "split")?;
+    let is_group = !item.trimmed("continuation_group")?.is_empty() || item.children("translation_unit_member_ids")?.len() > 1;
+    if let (true, Need::Nothing(kind)) = (block.is_textual(), judge(if is_group || raw.is_empty() { &compact } else { raw })) {
+        return Ok(Some(kind.label()));
     }
     let is_label = compact.chars().count() <= 4 && compact.replace(' ', "").chars().all(is_alnum);
     if is_label
@@ -88,44 +79,4 @@ fn labels(item: &Value) -> Result<Vec<String>> {
         labels.extend([diagnostics.trimmed("degradation_reason")?, diagnostics.trimmed("fallback_to")?]);
     }
     Ok(labels)
-}
-
-/// 每个词合多少个 `pattern`。
-fn density(pattern: &Regex, text: &str, words: usize) -> Result<f64> {
-    let count = pattern.finditer(text).try_fold(0, |count, found| found.map(|_| count + 1))?;
-    Ok(count as f64 / words as f64)
-}
-
-/// 长长的作者、单位、致谢名单。
-fn is_long_list(text: &str) -> Result<bool> {
-    let words = words(text).count();
-    if text.chars().count() < 900 || words < 130 {
-        return Ok(false);
-    }
-    let commas = text.matches(',').count() as f64 / words as f64;
-    let numbers = density(regex!(r"(?:^|\s)(?:\d{1,3}|[A-Z])[\.)]\s+"), text, words)?;
-    let superscripts = density(regex!(r"\$\s*\^\s*\{?[\d,\-\s]+\}?\s*\$"), text, words)?;
-    let names = density(regex!(r"\b[A-Z][a-zA-Z'\-]{2,}\b"), text, words)?;
-    let heading = regex!(
-        r"\b(data contributors?|contributors?|authors?|affiliations?|corresponding authors?|acknowledgements?)\b",
-        Flags::IGNORECASE
-    );
-    let has_heading = heading.search(prefix(text, 300))?.is_some();
-    Ok((has_heading && (commas >= 0.12 || superscripts >= 0.08))
-        || numbers >= 0.12
-        || (numbers >= 0.06 && commas >= 0.04)
-        || (superscripts >= 0.14 && commas >= 0.10)
-        || (commas >= 0.28 && names >= 0.50))
-}
-
-/// 协议报文、十六进制转储。
-fn is_hex_dump(text: &str) -> bool {
-    let tokens = text.split(is_space).filter(|token| !token.is_empty());
-    let (mut total, mut bytes) = (0, 0);
-    for token in tokens {
-        total += 1;
-        bytes += usize::from(token.len() == 2 && token.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    }
-    let ratio = bytes as f64 / f64::from(total.max(1));
-    total >= 24 && ((bytes >= 32 && ratio >= 0.55) || (bytes >= 128 && ratio >= 0.35))
 }

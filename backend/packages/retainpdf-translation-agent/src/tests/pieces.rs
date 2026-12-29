@@ -5,7 +5,7 @@ use crate::checks::{formula, meaning_flags, normalize_translation, restore_formu
 use crate::names::hyphenated_names;
 use crate::translationese::suspects;
 use crate::typography::fix_small_caps_opening;
-use crate::{escape_currency, nothing_to_translate};
+use crate::escape_currency;
 use retainpdf_regex::Lenient;
 
 #[test]
@@ -98,19 +98,6 @@ fn check_block_protects_marks_and_numbers() {
         ("The step should be parallel to the path.", "优化步长 должна 大致平行于路径。", "foreign_script"),
     ] {
         assert_eq!(problems(source, translation), [code], "{source}");
-    }
-}
-
-#[test]
-fn blocks_with_nothing_to_translate_get_a_reason() {
-    for text in ["35. Brown-Saracino 2014, 43.", "9. Abend 2014; Khurana 2007; Schleef 2005.", "Ibid., 45."] {
-        assert_eq!(nothing_to_translate(text), Some("skip_citation_only"), "{text}");
-    }
-    for text in ["$$E = mc^2$$", "https://press.princeton.edu/books", "12.3", "(a)", "`foo_bar()`", "[12, 14]", "DNA"] {
-        assert_eq!(nothing_to_translate(text), Some("skip_no_prose"), "{text}");
-    }
-    for text in ["THE INTERLOPER", "Introduction", "11. On this point, see Keenan 2013.", "中文段落", ""] {
-        assert_eq!(nothing_to_translate(text), None, "{text}");
     }
 }
 

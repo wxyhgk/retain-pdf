@@ -8,6 +8,7 @@ description = "翻译的服务层：校验译文、哪些块要翻、跨栏跨�
 [dependencies]
 retainpdf-blocks = { path = "../retainpdf-blocks" }
 retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-language = { path = "../retainpdf-language" }
 retainpdf-math = { path = "../retainpdf-math" }
 retainpdf-py = { path = "../retainpdf-py" }
 retainpdf-regex = { path = "../retainpdf-regex" }

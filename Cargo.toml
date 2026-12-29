@@ -25,6 +25,7 @@ members = [
   "backend/packages/retainpdf-json",
   "backend/packages/retainpdf-regex",
   "backend/packages/retainpdf-render",
+  "backend/packages/retainpdf-language",
   "backend/packages/retainpdf-py",
   "backend/packages/retainpdf-normalize",
   "backend/packages/retainpdf-math",

@@ -3,7 +3,7 @@ use crate::validation::is_direct_math;
 use retainpdf_blocks::Block;
 use retainpdf_json::Value;
 use retainpdf_py::{int, str, str_or_empty, strip, Error, Py, Result};
-use retainpdf_translation_core::text_rules::{looks_like_code_literal, looks_like_reference_entry_text};
+use retainpdf_language::{judge, looks_like_reference, Kind, Need};
 use retainpdf_translation_core::Pages;
 use std::collections::HashMap;
 
@@ -79,8 +79,8 @@ fn read(block: &Value, id: String, page: i64) -> Result<Item> {
         protected_source: or(block.text("protected_source_text")?, &source),
         protected_translated: or(block.text("protected_translated_text")?, &translated),
         skip_reason,
-        is_reference: shape.is_reference_entry_or_legacy()? || looks_like_reference_entry_text(&source)?,
-        is_code: shape.is_algorithm_like()? || looks_like_code_literal(&source)?,
+        is_reference: shape.is_reference_entry_or_legacy()? || looks_like_reference(&source),
+        is_code: shape.is_algorithm_like()? || matches!(judge(&source), Need::Nothing(Kind::Code | Kind::Dump)),
         is_direct_math: is_direct_math(block)?,
         source,
         translated,

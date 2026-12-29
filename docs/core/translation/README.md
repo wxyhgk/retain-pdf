@@ -197,6 +197,19 @@ OCR 做完的那一轮不扣、全部翻完，再走和整本一次翻一样的�
   （`ocr_stream.rs` 的 `clear_failed_ocr_stream`），因为两个进程谁先起来说不准。补标清单时的临时文件名每次不同（以前固定 `.manifest.json.tmp`）。
   眼下的执行路径碰不到这种情形（流式时父任务的 attempt 一建就是翻译阶段，续跑不重跑 OCR），是给以后「原地重跑 OCR」留的。
 
+### 一段里有没有要翻的话（2026-12-29）
+
+两种引擎、译文校验、质检、收尾补翻都问同一处：`retainpdf-language` 的 `judge(原文)`，别处不要再自己数英文词。
+
+- `Nothing`：没有话，不送模型，`final_status=kept_origin`，原因是标签：`skip_no_prose`（没有词：数字、符号、网址、缩写）、`skip_citation_only`（只有引注）、
+  `skip_code_text`（命令、代码）、`skip_hex_dump`、`skip_name_list`（长名单）、`skip_notice_line`（版权行）。
+- `Unsure`：有词但不成句（人名、书名、关键词、数据）。送模型；模型答「【保留原文】原因」就收下，只是原样交回的再问一次，还一样也收下。
+  诊断的 `keep_reason` 是模型给的原因，没给的是「模型原样交回」。
+- `Prose`：有整句的话，必须翻；原样交回、说不用翻都不收。
+
+译文查的是「要翻的话翻出来没有」（`leftover`）：整块没有中文是 `english_residue`，照抄了原文的整句是 `mixed_english_residue`（抄了哪几句在 `details.copied`）。
+译文里术语、软件名多不算。来历和核对的数据见 [决定](../../ops/planning/translation-package/20261229-一段里有没有要翻的话.md)。
+
 ### 普通引擎：一块翻不出来时（2026-12-29）
 
 - 一块的回答一直没法用（坏 JSON、短得不正常、丢了一半），只有这一块算失败，进最后的补译，整本接着翻。以前整本停下。
@@ -222,10 +235,9 @@ OCR 做完的那一轮不扣、全部翻完，再走和整本一次翻一样的�
 - 通读员定标题和书名的译法（`reader.rs`）：原文相同的标题只问一次，书名（`document.title`）另交译名 `book_title`；
   书名做标题、原文和已定标题一样的短块（书名页上被认成正文的大写书名、副标题、页眉章名）都用同一个译文（2026-11-20）。
 - 交给 agent 之前先把不该翻的块标成保留原文（`final_status=kept_origin`，不算没翻成）：被 OCR 认成标题的页眉（`skip_running_header`）、
-  书后索引（`skip_back_matter_index`）、没有要翻的话的块（2026-11-20 用户定）——只有引注的（"35. Brown-Saracino 2014, 43."，
-  `skip_citation_only`），去掉公式、代码、角标、网址后一个英文词都没有的（纯数字、符号、网址、代码、整块公式，`skip_no_prose`；全大写的词四个字母以上才算词）。
+  书后索引（`skip_back_matter_index`）、没有要翻的话的块（2026-11-20 用户定；哪些算见上面「一段里有没有要翻的话」）。
   标完当场存盘（整页都保留原文的页也存）。
-  规则在 agent 核心 `checks.rs` 的 `nothing_to_translate`。质检本来只查译好的块，失败、保留原文的块都不进 `qa_violations`。
+  质检本来只查译好的块，失败、保留原文的块都不进 `qa_violations`。
   这几个标签登记在 `retainpdf-translation-core` 的 `payload/policy.rs`（`ENGINE_KEEP_ORIGIN_LABELS`）：续跑时页面策略和模型定的
   `skip_model_keep_origin` 一样不打回「要翻」（`final_status=kept_origin` 且 `should_translate=False` 才算；2026-11-26，以前打回后
   断点报 regressed，每次重试都死在这里）。页面策略自己的 skip（标题、参考文献区……）续跑时照旧重判。
@@ -434,7 +446,7 @@ data/jobs/<job_id>/logs/pipeline_events.jsonl
 判断一个 item 为什么未翻译、降级或保留原文：
 
 1. 在 `translation_debug_index.json` 里找 item。
-2. 看 `translation_diagnostics` 的 `route_path`、`output_mode_path`、`error_trace`、`fallback_to`。
+2. 看 `translation_diagnostics` 的 `route_path`、`output_mode_path`、`error_trace`、`fallback_to`；保留原文的看 `degradation_reason`（规则定的）、`keep_reason`（模型说的）。
 3. 要复现就重翻这一块（`POST /api/v1/jobs/{job_id}/translations/{item_id}/replay`，或 `backend/devtools/translation_debug_api.py`），不要手改译文文件。
 4. 改提示词要批量比新旧译文，用 [promptfoo](../../../backend/devtools/promptfoo/README.md)。
 

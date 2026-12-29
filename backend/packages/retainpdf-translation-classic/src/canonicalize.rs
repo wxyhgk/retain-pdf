@@ -1,9 +1,10 @@
 //! 规整模型给的译文，再查能不能要。
-use retainpdf_json::Value;
+use retainpdf_json::{object, Value};
+use retainpdf_language::{is_copy, kept_reason};
 use retainpdf_math::direct_typst::normalize_direct_typst_translation;
 use retainpdf_model_client::payload::{normalize_decision, KEEP_ORIGIN_LABEL};
 use retainpdf_model_client::structured::unwrap_translation_shell;
-use retainpdf_py::{str_or_empty, strip, Py, Result};
+use retainpdf_py::{str_or_empty, strip, truthy, Py, Result};
 use retainpdf_regex::{regex, Flags, Match};
 use retainpdf_translation_services::validation::{
     is_direct_math, must_translate, review_placeholders, should_reject_keep_origin, unit_source_text, Issue, Reason, Rejection,
@@ -22,12 +23,33 @@ pub fn is_kept(payload: &Value) -> bool {
     normalize_decision(&str_or_empty(&payload["decision"])) == KEEP_ORIGIN_LABEL
 }
 
+/// 模型没说原因、只是把原文照抄回来时记的原因。
+const COPIED: &str = "模型原样交回";
+const DECLARED: &str = "模型说不用翻";
+
+/// 模型明说了整块为什么不用翻。
+pub fn is_declared(payload: &Value) -> bool {
+    let reason = str_or_empty(&payload["keep_reason"]);
+    is_kept(payload) && !reason.is_empty() && reason != COPIED
+}
+
+fn kept(reason: &str) -> Value {
+    object! { "decision" => KEEP_ORIGIN_LABEL, "translated_text" => "", "final_status" => "kept_origin", "keep_reason" => reason }
+}
+
 pub fn canonicalize(item: &Value, payload: &Value) -> Result<Value> {
     let id = item.text("item_id")?;
     let text = payload.text("translated_text")?;
     let mut text = drop_reminders(&unwrap_translation_shell(strip(&text), &id))?;
+    let is_settled = truthy(&payload["keep_reason"]) || truthy(&payload["translation_diagnostics"]);
+    if is_kept(payload) && !is_settled {
+        return Ok(kept(DECLARED));
+    }
     if is_kept(payload) || text.is_empty() {
         return Ok(rebuilt(payload, &text));
+    }
+    if let Some(reason) = kept_reason(&text) {
+        return Ok(kept(if reason.is_empty() { DECLARED } else { reason }));
     }
     let source = strip(unit_source_text(item)?);
     if let Some(repaired) = drop_repeated(source, &text)? {
@@ -39,8 +61,8 @@ pub fn canonicalize(item: &Value, payload: &Value) -> Result<Value> {
     }
     // 去重以后可能就空了，后面几步对空串都没有动作
     text = translate_leading_where(drop_echo(source, text))?;
-    if text == source && !text.is_empty() && !must_translate(item)? {
-        return Ok(rebuilt(&retainpdf_json::object! { "decision" => KEEP_ORIGIN_LABEL, "final_status" => payload["final_status"].clone() }, ""));
+    if is_copy(source, &text) && !must_translate(item)? {
+        return Ok(kept(COPIED));
     }
     if !text.is_empty() && is_direct_math(item)? {
         text = normalize_direct_typst_translation(&text);
@@ -199,6 +221,21 @@ fn reject(item: &Value, translated: &str, issues: Vec<Issue>) -> error::Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeping_the_original_always_has_a_reason() {
+        let kept = |source: &str, translated: &str| {
+            let item = object! { "item_id" => "a", "block_type" => "text", "block_kind" => "text", "source_text" => source };
+            let payload = canonicalize(&item, &object! { "decision" => "translate", "translated_text" => translated }).unwrap();
+            (validate(&item, &payload).is_ok(), payload.text("keep_reason").unwrap().to_string())
+        };
+        let nmr = "1H NMR (400 MHz) 7.26 (s, 1H) Yield 85 %";
+        assert_eq!(kept(nmr, "【保留原文】核磁数据"), (true, "核磁数据".into()));
+        assert_eq!(kept(nmr, nmr), (true, COPIED.into()));
+        let prose = "The final energy is evaluated at the end of the cycle.";
+        assert!(!kept(prose, "【保留原文】专名").0, "有整句的话，说不用翻也不行");
+        assert!(!kept(prose, prose).0);
+    }
 
     #[test]
     fn stray_backticks_go_but_code_fences_stay() {

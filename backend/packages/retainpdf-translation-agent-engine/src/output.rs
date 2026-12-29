@@ -1,12 +1,13 @@
 //! agent 的结果写回每页的记录。
 use crate::input::{block_source, should_translate, Marks};
 use retainpdf_json::{array, Object, Value};
+use retainpdf_language::{is_copy, judge, Need};
 use retainpdf_py::{Py, Result};
 use retainpdf_regex::regex;
 use retainpdf_translation_agent::{BlockResult, Results, Status};
 use retainpdf_translation_core::item::is_group_unit_id;
 use retainpdf_translation_core::payload::{
-    apply_revised_member_text, apply_revised_unit_text, flat, join_unit_text, mark_translation_failed, record_translation_diagnostics,
+    apply_revised_member_text, apply_revised_unit_text, flat, join_unit_text, mark_keep_origin, mark_translation_failed, record_translation_diagnostics,
 };
 use retainpdf_translation_core::Pages;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -56,6 +57,24 @@ pub fn write_back(book: &mut Pages, results: &Results, marks: &Marks) -> Result<
             mark_dead_letter(item, "agent_fallback_source", Some(result))?;
             continue;
         };
+        let source = block_source(item)?;
+        let is_alone = item.children("translation_unit_member_ids")?.len() <= 1;
+        if is_alone && is_copy(&source, translation) && judge(&source) != Need::Prose {
+            let note = result.issues.iter().find(|issue| issue.code == "kept_origin");
+            let reason = note.map_or("模型原样交回", |issue| &*issue.message).to_owned();
+            mark_keep_origin(item)?;
+            let updates: Object = [
+                ("route_path", array!["agent", "keep_origin"]),
+                ("final_status", "kept_origin".into()),
+                ("keep_reason", reason.into()),
+                ("agent_attempts", result.attempts.into()),
+                ("agent_issue_codes", issue_codes(Some(result))),
+            ]
+            .into_iter()
+            .collect();
+            record_translation_diagnostics(item, "agent", &updates)?;
+            continue;
+        }
         let unit_id = item.text("translation_unit_id")?.into_owned();
         let members = item.children("translation_unit_member_ids")?.into_owned();
         let is_member = is_group_unit_id(&unit_id) && members.len() > 1;

@@ -59,7 +59,6 @@ fn leaks(source: &str, translated: &str) -> Value {
         result(validation::self_correction_leak(source, translated)),
         result(validation::text_after_self_correction(source, translated)),
         result(validation::looks_like_protocol_shell(translated)),
-        result(validation::looks_like_english_prose(translated)),
         result(validation::review_placeholders("x", source, translated).map(issues)),
     ]
 }

@@ -126,7 +126,7 @@ GET    /api/v1/documents/:document_id/translation-versions  signed  library  by 
 PATCH  /api/v1/documents/:document_id/translation-versions/:version_id  signed  library  by web
 GET    /api/v1/documents/:document_id/usage  signed  jobs  by web
 GET    /api/v1/documents/:document_id/usage/estimate  signed  jobs  by web
-GET    /api/v1/fonts  signed  platform  by web
+GET    /api/v1/fonts  signed  platform  by none
 GET    /api/v1/glossaries  signed  glossaries  by web
 POST   /api/v1/glossaries  signed  glossaries  by web
 DELETE /api/v1/glossaries/:glossary_id  signed  glossaries  by web

@@ -27,6 +27,7 @@
 | `backend/packages/retainpdf-json` | `retainpdf-json` | `retainpdf_json` | |
 | `backend/packages/retainpdf-regex` | `retainpdf-regex` | `retainpdf_regex` | |
 | `backend/packages/retainpdf-render` | `retainpdf-render` | `retainpdf_render` | |
+| `backend/packages/retainpdf-language` | `retainpdf-language` | `retainpdf_language` | 原文里有没有要翻的话、译文里剩没剩没翻的话 |
 | `backend/packages/retainpdf-py` | `retainpdf-py` | `retainpdf_py` | |
 | `backend/packages/retainpdf-math` | `retainpdf-math` | `retainpdf_math` | |
 | `backend/packages/retainpdf-stage-base` | `retainpdf-stage-base` | `retainpdf_stage_base` | |
