@@ -369,7 +369,7 @@ const ordersOf = (account) => paged(async (before) => {
   return { rows: got.orders, more: got.more };
 }, (rows) => ordersTable(rows, !account));
 
-const ACTIONS = { login: "登录", create: "开户", renew: "续期", grant: "加额度", unbind: "换电脑（解绑）", active: "恢复", disabled: "停用", key: "换 key", tier: "改模型", keyless: "免 key 连接", price: "改单价" };
+const ACTIONS = { login: "登录", create: "开户", renew: "续期", grant: "加额度", note: "改名字", unbind: "换电脑（解绑）", active: "恢复", disabled: "停用", key: "换 key", tier: "改模型", keyless: "免 key 连接", price: "改单价" };
 function actionDetail({ action, detail }) {
   if (action === "create" || action === "renew") return planName(detail);
   if (action === "grant") return `${detail} 个`;
@@ -390,7 +390,7 @@ async function showLog() {
 }
 
 async function showAccounts() {
-  const search = el("input", { type: "search", id: "search", placeholder: "搜备注、电脑名、账号编号", value: wantedText, oninput: () => {
+  const search = el("input", { type: "search", id: "search", placeholder: "搜名字、电脑名、账号编号", value: wantedText, oninput: () => {
     wantedText = search.value;
     drawAccounts();
   } });
@@ -437,9 +437,9 @@ function factsOf(it) {
 
 function card(it) {
   return el("article", { className: `card${isOff(it) ? " off" : ""}` },
-    el("div", { className: "top" }, el("b", { textContent: it.note || "（没写备注）" }), el("span", { className: "soft", textContent: planName(it.plan) }), ...tagsOf(it)),
+    el("div", { className: "top" }, el("b", { textContent: it.note || "（没写名字）" }), el("span", { className: "soft", textContent: planName(it.plan) }), ...tagsOf(it)),
     factsOf(it),
-    el("div", { className: "acts" }, act("详情", () => detail(it.account_id)), act("续期", () => renew(it)), act("加额度", () => grant(it)),
+    el("div", { className: "acts" }, act("详情", () => detail(it.account_id)), act("续期", () => renew(it)), act("加额度", () => grant(it)), act("改名字", () => rename(it)),
       it.device_name === null ? null : act("换电脑", () => unbind(it)),
       isOff(it) ? act("恢复", () => setStatus(it, true)) : act("停用", () => setStatus(it, false), "danger")),
     el("div", { className: "soft", textContent: it.account_id }));
@@ -502,7 +502,7 @@ const change = (it, what, body = {}) => api("POST", `accounts/${encodeURICompone
 function create() {
   const note = el("input", { name: "note", maxLength: 60, placeholder: "比如群昵称", autocomplete: "off" });
   const plan = el("select", { name: "plan" }, ...plans.map((it) => planOption(it, "basic")));
-  ask("开新账户", [el("label", {}, "备注", note), el("label", {}, "套餐", plan)], "开户", async () => {
+  ask("开新账户", [el("label", {}, "客户名字", note), el("label", {}, "套餐", plan)], "开户", async () => {
     const made = await api("POST", "accounts", { plan: plan.value, note: note.value });
     handOver(made);
     reload();
@@ -554,6 +554,15 @@ function grant(it) {
     await change(it, "grant", { credits: Number(credits.value) });
     await done("已加上");
   });
+}
+
+function rename(it) {
+  const note = el("input", { name: "note", maxLength: 60, value: it.note, placeholder: "比如群昵称", autocomplete: "off" });
+  ask("改名字", [el("label", {}, "客户名字", note), soft("只有你看得到，用户那边不显示。")], "保存", async () => {
+    await change(it, "note", { note: note.value });
+    await done("改好了");
+  });
+  note.select();
 }
 
 function unbind(it) {

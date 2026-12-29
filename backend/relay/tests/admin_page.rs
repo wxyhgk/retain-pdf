@@ -76,7 +76,7 @@ async fn nothing_works_before_login_and_wrong_passwords_lock_the_address() {
     for (method, path) in [
         ("GET", "accounts".to_owned()), ("POST", "accounts".into()), ("POST", format!("accounts/{account}/renew")),
         ("POST", format!("accounts/{account}/grant")), ("POST", format!("accounts/{account}/unbind")),
-        ("POST", format!("accounts/{account}/status")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("GET", "orders".into()), ("GET", "days".into()), ("GET", "log".into()), ("GET", "costs".into()), ("POST", "prices".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
+        ("POST", format!("accounts/{account}/status")), ("POST", format!("accounts/{account}/note")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("GET", "orders".into()), ("GET", "days".into()), ("GET", "log".into()), ("GET", "costs".into()), ("POST", "prices".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
         ("POST", "tiers/classic/remove".into()), ("POST", "keys/anthropic".into()), ("POST", "keyless".into()),
     ] {
         for cookie in ["", "relay_admin=", "relay_admin=adm_guess"] {
@@ -117,6 +117,8 @@ async fn an_account_can_be_run_from_the_page() {
     let activate = Request::post("/v1/devices/activate").header("content-type", "application/json").body(Body::from(activated.to_string()));
     assert_eq!(page.router.clone().oneshot(activate.unwrap()).await.unwrap().status(), StatusCode::OK);
     assert_eq!(row().await["device_name"], "办公室");
+    assert_eq!(post(format!("accounts/{account}/note"), json!({ "note": " 李四 " })).await.0, StatusCode::OK);
+    assert_eq!(row().await["note"], "李四");
 
     assert_eq!(post(format!("accounts/{account}/grant"), json!({ "credits": 50 })).await.0, StatusCode::OK);
     assert_eq!(post(format!("accounts/{account}/renew"), json!({ "plan": "standard" })).await.0, StatusCode::OK);
@@ -133,11 +135,12 @@ async fn an_account_can_be_run_from_the_page() {
         (format!("accounts/{account}/grant"), json!({ "credits": 5001 }), StatusCode::BAD_REQUEST),
         ("accounts/acct_none/renew".into(), json!({ "plan": "basic" }), StatusCode::NOT_FOUND),
         ("accounts/acct_none/grant".into(), json!({ "credits": 5 }), StatusCode::NOT_FOUND),
+        ("accounts/acct_none/note".into(), json!({ "note": "x" }), StatusCode::NOT_FOUND),
         ("accounts/acct_none/status".into(), json!({ "active": true }), StatusCode::NOT_FOUND),
     ] {
         assert_eq!(post(path.clone(), body).await.0, wanted, "{path}");
     }
     let log = rusqlite::Connection::open(page.dir.join("relay.sqlite")).unwrap();
     let actions: String = log.query_row("SELECT group_concat(action, ' ') FROM admin_log", [], |row| row.get(0)).unwrap();
-    assert_eq!(actions, "login create grant renew unbind disabled");
+    assert_eq!(actions, "login create note grant renew unbind disabled");
 }
