@@ -12,8 +12,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{bad, failed, log, source, Login};
-use crate::keys::{key_problem, quiet_thinking, Provider};
-use crate::proxy::error;
+use crate::identity::{Credential, Federation, AUDIENCE, SUBJECT};
+use crate::keys::{key_problem, quiet_thinking, Provider, KEYLESS};
+use crate::proxy::{error, sign_anthropic, NO_TOKEN};
 use crate::secrets::redact;
 use crate::store::Route;
 use crate::AppState;
@@ -43,10 +44,15 @@ pub async fn list(State(state): State<AppState>) -> Response {
         }
         let providers: Vec<_> = state.providers.iter().map(|provider| json!({
             "id": provider.id, "label": provider.label, "ocr": provider.is_ocr(), "model": provider.model,
-            "key": provider.key_env, "key_tail": state.keys.tail(provider.key_env), "broken": state.keys.broken(provider.key_env),
+            "key": provider.key_env, "key_tail": state.keys.tail(provider.key_env), "keyless": state.keys.federation(provider.key_env).is_some(), "broken": state.keys.broken(provider.key_env),
             "used": used.iter().any(|key| key == provider.key_env),
         })).collect();
-        Ok(json!({ "tiers": tiers, "providers": providers }))
+        // 登记免 key 连接要照抄的内容：公钥、编号都不是密钥
+        let keyless = state.identity.as_ref().map(|identity| json!({
+            "key": KEYLESS, "issuer": identity.issuer(), "subject": SUBJECT, "audience": AUDIENCE, "public_keys": identity.public_keys(),
+            "federation": state.keys.federation(KEYLESS),
+        }));
+        Ok(json!({ "tiers": tiers, "providers": providers, "keyless": keyless }))
     };
     match run() {
         Ok(body) => Json(body).into_response(),
@@ -62,6 +68,59 @@ fn check_password(state: &AppState, password: &str, headers: &HeaderMap) -> Resu
         Login::Wrong => Err(bad("管理密码不对")),
         Login::Locked => Err(error(StatusCode::TOO_MANY_REQUESTS, "locked", "输错太多次，15 分钟后再试")),
     }
+}
+
+/// 这家现在用的凭证；没有、换不来都回给人看的话。
+async fn current(state: &AppState, provider: &Provider) -> Result<Credential, Response> {
+    match state.credential(provider.key_env).await {
+        Ok(Some(key)) => Ok(key),
+        Ok(None) => Err(bad("这家还没有 key，要先填一把")),
+        Err(failure) => {
+            state.keys.mark(provider.key_env, Some(NO_TOKEN));
+            Err(bad(&format!("{failure:#}")))
+        }
+    }
+}
+
+/// 里面有密码，不派生 `Debug`。
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeylessInput {
+    /// 空的表示停用，改回用 key。
+    federation: Option<Federation>,
+    password: String,
+}
+
+/// 开或停 Anthropic 的免 key 连接。开之前先真换一次凭证、真试一次模型。
+pub async fn set_keyless(State(state): State<AppState>, headers: HeaderMap, Json(input): Json<KeylessInput>) -> Response {
+    if let Err(response) = check_password(&state, &input.password, &headers) {
+        return response;
+    }
+    let Some(identity) = &state.identity else { return bad("这台服务器没有身份，用不了免 key 连接") };
+    let action = if let Some(federation) = &input.federation {
+        if let Some(problem) = federation.problem() {
+            return bad(problem);
+        }
+        let uses = match uses_of(&state, KEYLESS) {
+            Ok(uses) => uses,
+            Err(failure) => return failed(failure),
+        };
+        let key = match identity.token(federation).await {
+            Ok(value) => Credential { value, is_short_lived: true },
+            Err(failure) => return bad(&format!("没有开。{failure:#}")),
+        };
+        if let Err((_, reason)) = probe_all(&state, &uses, &key).await {
+            return bad(&format!("没有开。凭证换到了，但{reason}"));
+        }
+        "on"
+    } else {
+        "off"
+    };
+    if let Err(failure) = state.keys.set_federation(input.federation) {
+        return failed(failure);
+    }
+    _ = log(&state, "keyless", "", action, &headers);
+    Json(json!({ "ok": true })).into_response()
 }
 
 fn check_key(key: &str) -> Result<(), Response> {
@@ -85,7 +144,7 @@ fn uses_of<'a>(state: &'a AppState, key_env: &str) -> anyhow::Result<Vec<(&'a Pr
     Ok(uses)
 }
 
-async fn probe_all(state: &AppState, uses: &[(&Provider, String)], key: &str) -> Result<(), (Option<&'static str>, String)> {
+async fn probe_all(state: &AppState, uses: &[(&Provider, String)], key: &Credential) -> Result<(), (Option<&'static str>, String)> {
     for (provider, model) in uses {
         if let Err((problem, reason)) = probe(state, provider, model, key).await {
             return Err((problem, format!("拿 {} 的 {model} 试了一次，不行：{reason}", provider.label)));
@@ -118,7 +177,10 @@ pub async fn set_key(State(state): State<AppState>, Path(id): Path<String>, head
     };
     let new_key = input.key.trim();
     if new_key.is_empty() {
-        let Some(key) = state.keys.get(provider.key_env) else { return bad("这家还没有 key，要填一把") };
+        let key = match current(&state, provider).await {
+            Ok(key) => key,
+            Err(response) => return response,
+        };
         return match probe_all(&state, &uses, &key).await {
             Ok(()) => {
                 state.keys.mark(provider.key_env, None);
@@ -132,10 +194,13 @@ pub async fn set_key(State(state): State<AppState>, Path(id): Path<String>, head
             }
         };
     }
+    if state.keys.federation(provider.key_env).is_some() {
+        return bad("现在是免 key 连接，要改回用 key 先停用它");
+    }
     if let Err(response) = check_key(new_key) {
         return response;
     }
-    if let Err((_, reason)) = probe_all(&state, &uses, new_key).await {
+    if let Err((_, reason)) = probe_all(&state, &uses, &Credential { value: new_key.to_owned(), is_short_lived: false }).await {
         return bad(&format!("没有换。{reason}"));
     }
     if let Err(failure) = state.keys.set(provider.key_env, new_key) {
@@ -171,7 +236,10 @@ pub async fn change(State(state): State<AppState>, Path(tier): Path<String>, hea
     if model.is_empty() || model.len() > 100 || !model.bytes().all(|byte| byte.is_ascii_graphic()) {
         return bad("模型名不对");
     }
-    let Some(key) = state.keys.get(provider.key_env) else { return bad("这家还没有 key，先在下面填一把") };
+    let key = match current(&state, provider).await {
+        Ok(key) => key,
+        Err(response) => return response,
+    };
     let mut routes = match state.store.tier_routes(tier) {
         Ok(routes) => routes,
         Err(failure) => return failed(failure),
@@ -252,7 +320,7 @@ pub async fn recheck(state: &AppState) {
     names.sort_unstable();
     names.dedup();
     for name in names {
-        let (Some(key), Ok(uses)) = (state.keys.get(name), uses_of(state, name)) else { continue };
+        let (Ok(Some(key)), Ok(uses)) = (state.credential(name).await, uses_of(state, name)) else { continue };
         if probe_all(state, &uses, &key).await.is_ok() {
             tracing::info!("relay key {name} works again");
             state.keys.mark(name, None);
@@ -262,7 +330,7 @@ pub async fn recheck(state: &AppState) {
 
 /// 真发一个最小的请求。翻译的让它回一个字；OCR 交空文件：key 不对回 401，key 对了回「格式不支持」，不花钱。
 /// 不行时回（key 坏了的话是怎么坏的, 给人看的原因）。
-async fn probe(state: &AppState, provider: &Provider, model: &str, key: &str) -> Result<(), (Option<&'static str>, String)> {
+async fn probe(state: &AppState, provider: &Provider, model: &str, key: &Credential) -> Result<(), (Option<&'static str>, String)> {
     let base = &provider.base_url;
     let mut chat = serde_json::Map::new();
     chat.insert("model".into(), model.into());
@@ -273,9 +341,9 @@ async fn probe(state: &AppState, provider: &Provider, model: &str, key: &str) ->
         _ => quiet_thinking(base, &mut chat),
     }
     let request = match provider.protocol {
-        "anthropic" => state.client.post(format!("{base}/messages")).header("x-api-key", key).header("anthropic-version", "2023-06-01").json(&chat),
-        "openai" => state.client.post(format!("{base}/chat/completions")).bearer_auth(key).json(&chat),
-        _ => state.client.post(base).bearer_auth(key).json(&json!({ "model": model, "file": "" })),
+        "anthropic" => sign_anthropic(state.client.post(format!("{base}/messages")), key).header("anthropic-version", "2023-06-01").json(&chat),
+        "openai" => state.client.post(format!("{base}/chat/completions")).bearer_auth(&key.value).json(&chat),
+        _ => state.client.post(base).bearer_auth(&key.value).json(&json!({ "model": model, "file": "" })),
     };
     let response = request.timeout(PROBE_TIMEOUT).send().await.map_err(|_| (None, "连不上这家服务商".to_owned()))?;
     let status = response.status();
@@ -285,7 +353,7 @@ async fn probe(state: &AppState, provider: &Provider, model: &str, key: &str) ->
     if status.is_success() || (provider.is_ocr() && status == 400 && reply["error"]["code"] == "1214") {
         return Ok(());
     }
-    let message: String = redact(reply["error"]["message"].as_str().unwrap_or(""), &[key.to_owned()]).chars().take(200).collect();
+    let message: String = redact(reply["error"]["message"].as_str().unwrap_or(""), std::slice::from_ref(&key.value)).chars().take(200).collect();
     let problem = key_problem(status.as_u16(), &body);
     Err((problem, format!("{}（{}）{message}", problem.unwrap_or("对方报错"), status.as_u16())))
 }

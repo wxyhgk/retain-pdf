@@ -10,7 +10,8 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use tower::util::ServiceExt;
 
-use retainpdf_relay::keys::{Keys, Provider};
+use retainpdf_relay::identity::Identity;
+use retainpdf_relay::keys::{Keys, Provider, KEYLESS};
 use retainpdf_relay::secrets::hash_token;
 use retainpdf_relay::store::{Route, Store};
 use retainpdf_relay::{app, AppState};
@@ -21,6 +22,15 @@ const NEXT: &str = "good-key-9876543210-next";
 
 /// 假服务商：`good-key-…` 才认；模型叫 `no-such-model` 的回 404；报错里故意带上 key 原文。
 async fn upstream() -> String {
+    // 换凭证：规则叫 fdrl_good 的才给，每次给的不一样
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(1000));
+    let token = move |Json(body): Json<Value>| async move {
+        if body["federation_rule_id"] != "fdrl_good" || body["assertion"].as_str().unwrap().split('.').count() != 3 {
+            return (StatusCode::UNAUTHORIZED, Json(json!({ "error": { "message": "Authentication failed" } })));
+        }
+        let number = count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        (StatusCode::OK, Json(json!({ "access_token": format!("good-key-short-lived-{number}"), "expires_in": 600 })))
+    };
     let answer = |headers: HeaderMap, Json(body): Json<Value>| async move {
         let key = headers.get("x-api-key").or(headers.get("authorization")).unwrap().to_str().unwrap().replace("Bearer ", "");
         if !key.starts_with("good-key-") {
@@ -32,7 +42,7 @@ async fn upstream() -> String {
             _ => (StatusCode::OK, Json(json!({ "answered_with": key[key.len() - 4..], "usage": { "input_tokens": 1, "output_tokens": 1 } }))),
         }
     };
-    let router = Router::new().route("/a/messages", post(answer)).route("/a2/messages", post(answer)).route("/b/chat/completions", post(answer)).route("/ocr", post(answer));
+    let router = Router::new().route("/token", post(token)).route("/a/messages", post(answer)).route("/a2/messages", post(answer)).route("/b/chat/completions", post(answer)).route("/ocr", post(answer));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
@@ -66,6 +76,9 @@ impl Page {
         keys.set("TIERS_KEY_A", GOOD).unwrap();
         keys.set("TIERS_KEY_A2", "good-key-0123456789-spare").unwrap();
         let mut state = AppState::new(store.clone(), "https://relay.example.com".into()).unwrap().with_keys(keys.clone()).with_admin(&hash_token(PASSWORD));
+        let mut identity = Identity::open(&dir.join("identity.pem"), "https://relay.example.com").unwrap();
+        identity.token_url = format!("{base}/token");
+        state = state.with_identity(identity);
         state.providers = Arc::new([
             provider("a", "anthropic", "/a", "TIERS_KEY_A", "m"), provider("b", "openai", "/b", "TIERS_KEY_B", "m"),
             provider("ocr", "glm_ocr", "/ocr", "TIERS_KEY_B", "glm-ocr"),
@@ -234,4 +247,40 @@ async fn a_broken_key_hands_over_to_the_backup() {
     page.keys.mark("TIERS_KEY_A", Some("余额不足"));
     retainpdf_relay::admin::tiers::recheck(&page.state).await;
     assert_eq!(page.keys.broken("TIERS_KEY_A"), None);
+}
+
+/// Anthropic 不放长期 key：换来的短期凭证能用、只换一次、作废了就再换；登记错了不开；停用后回到 key。
+#[tokio::test]
+async fn anthropic_works_without_a_long_lived_key() {
+    let page = Page::new("keyless").await;
+    let base = page.store.route("classic").unwrap().unwrap().base_url;
+    let route = Route { key_env: KEYLESS.into(), ..page.store.route("classic").unwrap().unwrap() };
+    page.store.set_tier_routes("classic", &[route]).unwrap();
+    let mut page = page;
+    page.state.providers = Arc::new([Provider { id: "anthropic", label: "Anthropic", protocol: "anthropic", base_url: base, key_env: KEYLESS, model: "m" }]);
+    page.router = app(page.state.clone());
+
+    let organization = "00000000-0000-0000-0000-000000000000";
+    let set = |rule: &str, password: &str| json!({ "federation": { "organization_id": organization, "federation_rule_id": rule }, "password": password });
+    refused(page.post("keyless", set("fdrl_good", "wrong")).await, "密码不对");
+    refused(page.post("keyless", set("svac_good", PASSWORD)).await, "规则编号不对");
+    refused(page.post("keyless", set("fdrl_other", PASSWORD)).await, "没有认这台服务器");
+    assert!(!page.keys.has(KEYLESS), "没成的不留下");
+    assert_eq!(page.post("keyless", set("fdrl_good", PASSWORD)).await, DONE);
+    let shown = page.tiers().await;
+    assert_eq!((&shown["providers"][0]["keyless"], &shown["keyless"]["subject"]), (&json!(true), &json!("retainpdf-relay")));
+    assert!(!shown.to_string().contains("short-lived") && !shown.to_string().contains("PRIVATE"));
+    refused(page.key("anthropic", GOOD).await, "先停用");
+
+    let order = page.order(&page.device().await).await;
+    for _ in 0..3 {
+        assert_eq!(page.ask(&order).await, (StatusCode::OK, json!("1000")), "没过期就用同一把");
+    }
+    page.state.identity.as_ref().unwrap().forget("good-key-short-lived-1000").await;
+    assert_eq!(page.ask(&order).await.1, "1001");
+    assert!(Keys::open(&page.dir.join("keys.json")).unwrap().has(KEYLESS), "重启后还开着");
+
+    assert_eq!(page.post("keyless", json!({ "federation": null, "password": PASSWORD })).await, DONE);
+    assert_eq!(page.key("anthropic", GOOD).await, DONE);
+    assert_eq!(page.ask(&order).await.1, "tail");
 }
