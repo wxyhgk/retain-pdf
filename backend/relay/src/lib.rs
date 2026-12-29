@@ -7,6 +7,7 @@
 pub mod admin;
 pub mod api;
 pub mod billing;
+pub mod cost;
 pub mod identity;
 pub mod keys;
 pub mod proxy;
