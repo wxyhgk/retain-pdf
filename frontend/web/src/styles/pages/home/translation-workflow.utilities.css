@@ -322,6 +322,10 @@
   }
 }
 
+@utility translation-options-wide {
+  grid-column: 1 / -1;
+}
+
 @utility translation-options-actions {
   display: flex;
   justify-content: flex-end;

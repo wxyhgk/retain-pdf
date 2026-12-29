@@ -23,7 +23,7 @@ export function normalizeTranslationQuality(value: unknown): TranslationQuality 
 
 /**
  * 表格翻译（translation.tables，2026-11-22 接入，试验）。keep 一个字段都不发，后端缺省保留原文；
- * translate = 正文翻完后由表格 agent 逐张翻（只翻有文字层的表），译文只在阅读页，译文 PDF 里表格还是原文。
+ * translate = 正文翻完后由表格 agent 逐张翻（只翻有文字层的表），阅读页和译文 PDF 都换；排不进原来的框的表留原文。
  */
 export type TableTranslation = "keep" | "translate";
 
@@ -31,9 +31,20 @@ export function normalizeTableTranslation(value: unknown): TableTranslation {
   return value === "translate" ? "translate" : "keep";
 }
 
+/**
+ * 翻译要求（translation.custom_rules_text）：用户用自己的话写的语气、详略，普通和 Agent 都听。空的不影响翻译。
+ * 这里不去掉首尾空格，边打字边存，去了就打不出空格；发请求时再去。
+ */
+export const TRANSLATION_INSTRUCTIONS_MAX = 2000;
+
+export function normalizeTranslationInstructions(value: unknown): string {
+  return typeof value === "string" ? value.slice(0, TRANSLATION_INSTRUCTIONS_MAX) : "";
+}
+
 const WORKFLOW_PREFERENCE_SPECS = {
   translationQuality: { storageKey: "retainpdf.translationQuality", normalize: normalizeTranslationQuality },
   tableTranslation: { storageKey: "retainpdf.tableTranslation", normalize: normalizeTableTranslation },
+  instructions: { storageKey: "retainpdf.translationInstructions", normalize: normalizeTranslationInstructions },
 } as const satisfies Record<string, { storageKey: string; normalize: (value: unknown) => string }>;
 
 type Specs = typeof WORKFLOW_PREFERENCE_SPECS;
