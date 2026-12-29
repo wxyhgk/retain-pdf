@@ -48,6 +48,12 @@ fn a_sentence_cut_by_a_page_is_joined_and_a_finished_one_is_not() {
 }
 
 #[test]
+fn a_copyright_line_is_not_joined_to_the_next_page() {
+    let line = "© 2023 The Authors. Chemistry - A European Journal published by Wiley-VCH GmbH";
+    assert_eq!(groups(&book(&[line, "bromine exchange in 2 is not selective."])), ["", ""]);
+}
+
+#[test]
 fn an_unsure_pair_is_asked_once() {
     let texts = ["It shows the results", "Results of the test were good."];
     let mut first = book(&texts);

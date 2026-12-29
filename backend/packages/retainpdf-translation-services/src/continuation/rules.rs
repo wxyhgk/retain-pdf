@@ -1,6 +1,7 @@
 //! 两块是不是同一段话，被分栏、换页切开了：看标点、词、位置打分。
 use retainpdf_blocks::Block;
 use retainpdf_json::Value;
+use retainpdf_language::{judge, Kind, Need};
 use retainpdf_py::{float, int, prefix, squeeze, Py, Result};
 use retainpdf_regex::{regex, Flags};
 use retainpdf_translation_core::item::is_aggregate_geometry_member;
@@ -30,7 +31,7 @@ const SUSPICIOUS_END_WORDS: &[&str] = &[
 #[derive(Clone, Debug)]
 pub(super) struct Part {
     pub page: i64,
-    /// 能不能接：普通正文，不是摘要组，不是被识别成正文的图注。
+    /// 能不能接：普通正文，不是摘要组，不是被识别成正文的图注、版权行。
     pub is_eligible: bool,
     /// 自己的原文，空白并成一个。
     pub text: String,
@@ -61,7 +62,9 @@ impl Part {
             && !is_aggregate_geometry_member(item)?
             && regex!(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").search(&source)?.is_none()
             && regex!(r"(?<!\\)\$").findall(&text)?.len() % 2 == 0
-            && !looks_like_caption(&text)?;
+            && !looks_like_caption(&text)?
+            // 出版社印在页脚的版权行，挨着下一页的正文
+            && judge(&source) != Need::Nothing(Kind::Notice);
         Ok(Self {
             page: number(item, "page_idx", -1)?,
             is_eligible,

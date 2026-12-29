@@ -181,8 +181,10 @@ fn is_notice(text: &str) -> bool {
         r"\b(?:copyright|all rights reserved|trademarks?|registered and unregistered|intellectual property rights?)\b",
         Flags::IGNORECASE
     );
+    // 「© 2023 The Authors. … published by Wiley」这种出版社印在页脚的
+    let is_marked = regex!(r"^\W*(?:©|\(c\))\s*(?:19|20)\d\d\b", Flags::IGNORECASE).hits(text);
     text.chars().count() <= 220
-        && notice.hits(text)
+        && (is_marked || notice.hits(text))
         && regex!(r"[A-Za-z]+(?:[-'][A-Za-z]+)?").count(text) <= 32
         && !DISCLAIMERS.iter().any(|marker| lowered.contains(marker))
 }

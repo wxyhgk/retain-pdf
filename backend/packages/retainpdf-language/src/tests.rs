@@ -13,6 +13,7 @@ fn whole_blocks_without_any_language() {
         ("read_verilog -lockup on $spec", Kind::Code),
         ("```json {tp#test_module2/neg1/Z tp#test_module2/neg2/Z} ```", Kind::Code),
         ("Copyright 2023 Wiley-VCH GmbH. All rights reserved.", Kind::Notice),
+        ("© 2023 The Authors. Chemistry - A European Journal published by Wiley-VCH GmbH", Kind::Notice),
     ] {
         assert_eq!(judge(text), Need::Nothing(kind), "{text}");
     }
