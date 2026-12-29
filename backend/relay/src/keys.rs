@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use anyhow::{Context, Result};
+use chrono::{DateTime, Utc};
+use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Provider {
@@ -34,7 +36,7 @@ const PROVIDERS: &[(&str, &str, &str, &str, &str, &str)] = &[
     ("deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", "RELAY_KEY_DEEPSEEK", "deepseek-flash"),
     ("qwen", "通义千问（阿里云百炼）", "openai", "https://dashscope.aliyuncs.com/compatible-mode/v1", "RELAY_KEY_QWEN", "qwen3.8-flash"),
     ("zhipu", "智谱", "openai", "https://open.bigmodel.cn/api/paas/v4", "RELAY_KEY_ZHIPU", "glm-5.3-flash"),
-    ("openai", "OpenAI", "openai", "https://api.openai.com/v1", "RELAY_KEY_OPENAI", ""),
+    ("openai", "OpenAI", "openai", "https://api.openai.com/v1", "RELAY_KEY_OPENAI", "gpt-5.5"),
     ("zhipu-ocr", "智谱 GLM-OCR", "glm_ocr", "https://open.bigmodel.cn/api/paas/v4/layout_parsing", "RELAY_KEY_ZHIPU", "glm-ocr"),
 ];
 
@@ -68,6 +70,27 @@ pub struct Keys {
     /// 不给就只读环境变量，换不了。
     file: Option<PathBuf>,
     saved: Arc<RwLock<BTreeMap<String, String>>>,
+    /// 坏了的 key：名字 → 怎么坏的。只在内存里；换了、试通了就去掉。
+    broken: Arc<RwLock<BTreeMap<String, Broken>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Broken {
+    pub since: DateTime<Utc>,
+    pub reason: &'static str,
+}
+
+/// 这个回答是不是说 key 本身用不了（不认、欠费）。别的错（太快、参数不对、服务器出错）换一家也没道理，不算。
+pub fn key_problem(status: u16, body: &str) -> Option<&'static str> {
+    // Anthropic、OpenAI、百炼、智谱各自说没钱了的写法
+    const NO_MONEY: [&str; 4] = ["credit balance is too low", "insufficient_quota", "Arrearage", "\"1113\""];
+    match status {
+        200..=299 => None,
+        402 => Some("余额不足"),
+        _ if NO_MONEY.iter().any(|words| body.contains(words)) => Some("余额不足"),
+        401 | 403 => Some("对方不认这把 key"),
+        _ => None,
+    }
 }
 
 impl Keys {
@@ -78,7 +101,7 @@ impl Keys {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error).with_context(|| format!("read {}", file.display())),
         };
-        Ok(Self { file: Some(file.to_owned()), saved: Arc::new(RwLock::new(saved)) })
+        Ok(Self { file: Some(file.to_owned()), saved: Arc::new(RwLock::new(saved)), broken: Arc::default() })
     }
 
     /// 管理页上换过的优先，没有就看环境变量。
@@ -109,7 +132,29 @@ impl Keys {
         out.sync_all()?;
         std::fs::rename(&temp, file).with_context(|| format!("replace {}", file.display()))?;
         *saved = next;
+        self.mark(name, None);
         Ok(())
+    }
+
+    pub fn broken(&self, name: &str) -> Option<Broken> {
+        self.broken.read().unwrap_or_else(PoisonError::into_inner).get(name).cloned()
+    }
+
+    /// 记下这把 key 坏了（已经记着的保留最早的时间），或者好了。
+    pub fn mark(&self, name: &str, problem: Option<&'static str>) {
+        if problem.is_none() && self.broken(name).is_none() {
+            return;
+        }
+        let mut broken = self.broken.write().unwrap_or_else(PoisonError::into_inner);
+        match problem {
+            Some(reason) => broken.entry(name.to_owned()).or_insert_with(|| Broken { since: Utc::now(), reason }).reason = reason,
+            None => _ = broken.remove(name),
+        }
+    }
+
+    /// 有 key、没记着坏了。
+    pub fn is_usable(&self, name: &str) -> bool {
+        self.get(name).is_some() && self.broken(name).is_none()
     }
 }
 

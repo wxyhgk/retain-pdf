@@ -3,7 +3,7 @@
 //! 在公网上，所以：没配 `RELAY_ADMIN_PASSWORD_SHA256` 就整个没有（404）；同一个地址连错 5 次锁 15 分钟；会话只在内存里（重启要重新登录）、
 //! cookie 是 `HttpOnly; Secure; SameSite=Strict`；每次操作记一条 `admin_log`。模型的 key 能换、看不到原文（`tiers`）。
 
-mod tiers;
+pub mod tiers;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -103,6 +103,9 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/admin/api/accounts/:account/usage", get(usage))
         .route("/admin/api/tiers", get(tiers::list))
         .route("/admin/api/tiers/:tier", post(tiers::change))
+        .route("/admin/api/tiers/:tier/first", post(tiers::first))
+        .route("/admin/api/tiers/:tier/remove", post(tiers::remove))
+        .route("/admin/api/keys/:provider", post(tiers::set_key))
         .route("/admin/api/logout", post(logout))
         .layer(from_fn_with_state(state.clone(), signed_in));
     Router::new()
