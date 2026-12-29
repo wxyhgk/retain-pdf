@@ -7,10 +7,12 @@
 pub mod admin;
 pub mod api;
 pub mod billing;
+pub mod convert;
 pub mod cost;
 pub mod identity;
 pub mod keys;
 pub mod proxy;
+pub mod rest;
 pub mod secrets;
 pub mod store;
 
@@ -37,6 +39,8 @@ pub struct AppState {
     pub keys: keys::Keys,
     /// 免 key 连接用的身份；没有就只能用 key。
     pub identity: Option<identity::Identity>,
+    /// 限速、连着出错，正歇着的线路。
+    pub rests: rest::Rests,
     /// 管理页上能选的服务商。
     pub providers: std::sync::Arc<[keys::Provider]>,
     /// 管理页；没配密码是 `None`，`/admin` 整个没有。
@@ -46,7 +50,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(store: Store, public_url: String) -> anyhow::Result<Self> {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(900)).build()?;
-        Ok(Self { store, client, public_url, keys: keys::Keys::default(), identity: None, providers: keys::providers().into(), admin: None })
+        Ok(Self { store, client, public_url, keys: keys::Keys::default(), identity: None, rests: rest::Rests::default(), providers: keys::providers().into(), admin: None })
     }
 
     /// 这家现在用的凭证。没配回 `None`；免 key 连接换不来凭证是错。

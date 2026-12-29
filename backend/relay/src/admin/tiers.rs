@@ -37,7 +37,7 @@ pub async fn list(State(state): State<AppState>) -> Response {
             let routes = state.store.tier_routes(tier)?;
             let rows: Vec<_> = routes.iter().map(|route| json!({
                 "provider": provider_of(&state, route).map(|provider| provider.id), "model": route.model,
-                "usable": state.keys.is_usable(&route.key_env),
+                "usable": state.keys.is_usable(&route.key_env), "resting": state.rests.is_resting(route),
             })).collect();
             tiers.push(json!({ "tier": tier, "routes": rows }));
             used.extend(routes.into_iter().map(|route| route.key_env));
