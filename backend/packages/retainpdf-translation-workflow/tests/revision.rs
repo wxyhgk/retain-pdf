@@ -213,6 +213,31 @@ fn a_whole_paragraph_is_split_over_its_blocks_once() {
 }
 
 #[test]
+fn the_user_can_translate_a_block_that_was_kept_as_original() {
+    let kept = |id: &str, kind: &str| {
+        object! {
+            "item_id" => id, "block_kind" => kind, "structure_role" => "heading", "should_translate" => false, "source_text" => "SET UP",
+            "protected_source_text" => "SET UP", "translation_unit_id" => id, "classification_label" => "skip_model_keep_origin",
+            "skip_reason" => "skip_model_keep_origin", "final_status" => "kept_origin",
+        }
+    };
+    let root = committed("kept", Pages::from([(0, vec![kept("p001-b001", "text"), kept("p001-b002", "table")]), (1, vec![])]));
+    let user = Request { item_id: "p001-b001", translated_text: "安装", source: "user", scope: "item", ..Default::default() };
+    for request in [Request { source: "refine", ..user }, Request { source: "agent", ..user }, Request { item_id: "p001-b002", ..user }] {
+        let refused = refusal(revise_translation_item(&root, &request, &|| false));
+        assert_eq!(refused["reason"].as_str(), Some("item_not_translatable"), "{request:?}");
+    }
+    let done = revise_translation_item(&root, &user, &|| false).unwrap();
+    assert_eq!(done["outcome"].as_str(), Some("committed"));
+    let block = &blocks(&root)["p001-b001"];
+    assert_eq!((block["translated_text"].as_str(), block["final_status"].as_str()), (Some("安装"), Some("translated")));
+    assert_eq!(block["translation_unit_translated_text"].as_str(), Some("安装"));
+    assert_eq!((block["should_translate"].as_bool(), block["skip_reason"].as_str()), (Some(true), Some("")));
+    assert_eq!(revise_translation_item(&root, &user, &|| false).unwrap()["outcome"].as_str(), Some("unchanged"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_refused_revision_touches_no_file() {
     let root = oscillator("refused");
     let dir = root.join("translated");

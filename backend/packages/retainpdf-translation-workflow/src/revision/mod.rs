@@ -4,6 +4,7 @@
 mod commit;
 
 use crate::checkpoint::{now, Store};
+use retainpdf_blocks::Block;
 use retainpdf_json::{object, Object, Value};
 use retainpdf_py::{read_json, strip, truthy, Error, Py, Result};
 use retainpdf_stage_base::paths::resolve;
@@ -11,7 +12,7 @@ use retainpdf_translation_core::item::{is_group_unit_id, should_translate, sourc
 use retainpdf_translation_core::payload::{
     apply_revised_member_text, apply_revised_unit_text, join_unit_text,
     re_protect_restored_formulas, record_translation_diagnostics, split_group_protected_translation,
-    translation_unit_member_ids,
+    translation_unit_member_ids, mark_translation_required,
 };
 use retainpdf_translation_core::placeholders::placeholder_sequence;
 use retainpdf_translation_core::terms::{glossary_from_values, GlossaryEntry};
@@ -105,7 +106,7 @@ pub fn revise_translation_item(job_root: &Path, request: &Request, is_stopped: &
     }
     let is_unit = request.scope == "unit";
     let glossary = job_glossary(&job_root)?;
-    let mut prepared = prepare(&publication.book, request.item_id, request.translated_text, &glossary, is_unit)?;
+    let mut prepared = prepare(&publication.book, &request, &glossary, is_unit)?;
     let edits = &prepared.edits;
     let item = &edits[0];
     let item_view = object! {
@@ -199,7 +200,7 @@ pub struct Preview {
 /// 先看看改了是什么样，走的是写回时同一段代码、同一套校验。精修用它查改完有没有新的问题。
 pub fn preview_revision(job_root: &Path, book: &Pages, item_id: &str, translated_text: &str) -> Outcome<Preview> {
     let request = checked(&Request { item_id, translated_text, source: "refine", scope: "item", ..Default::default() })?;
-    let prepared = prepare(book, request.item_id, request.translated_text, &job_glossary(job_root)?, false)?;
+    let prepared = prepare(book, &request, &job_glossary(job_root)?, false)?;
     let ids = prepared.edits.iter().map(|edit| Ok(edit.before.text("item_id")?.into_owned()));
     let unit_ids = ids.collect::<Result<_>>()?;
     Ok(Preview { unit_ids, pages: prepared.pages })
@@ -358,21 +359,25 @@ impl Prepared<'_> {
 
 /// 在拷出来的页上改好、校验过；没过就一个字节都不写。
 fn prepare<'a>(
-    book: &'a Pages, item_id: &str, translated_text: &str,
-    glossary: &[GlossaryEntry], is_unit: bool,
+    book: &'a Pages, request: &Request, glossary: &[GlossaryEntry], is_unit: bool,
 ) -> Outcome<Prepared<'a>> {
-    let target = find_item(book, item_id)?;
+    let target = find_item(book, request.item_id)?;
     let (page, at, item) = target;
-    if !should_translate(item)? {
+    let is_kept = !should_translate(item)?;
+    // 保留原文的文字块（标题、人名……）用户可以自己写译文；公式、图、表、代码谁都不行，精修和 AI 照旧不碰
+    if is_kept && !(request.source == "user" && Block::of(item)?.is_textual()) {
         let message = "This block is kept as original by translation policy and cannot be revised";
         let extra = [("validation", summary(Vec::new(), 0))].into_iter().collect();
         return Err(refused_with("rejected", "item_not_translatable", message, extra));
     }
     let members = unit_members(book, item)?;
-    let mut new_text = protected_form(item, translated_text)?;
+    let mut new_text = protected_form(item, request.translated_text)?;
     let mut pages = Pages::new();
     for page in members.iter().map(|member| member.0).chain([page]) {
         pages.entry(page).or_insert_with(|| book[&page].clone());
+    }
+    if is_kept {
+        mark_translation_required(block(&mut pages, page, at), "")?;
     }
     let reviewed_text;
     if members.is_empty() {

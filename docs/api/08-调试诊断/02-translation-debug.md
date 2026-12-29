@@ -133,6 +133,8 @@ PATCH /api/v1/jobs/{job_id}/translations/{item_id}
 
 - 写之前用翻译时同一套校验（`review_translation_item`）检查新译文，只有 error 级问题挡住，warning 不挡。
 - 连续段（一段话跨块、跨页）的一个成员改了，整段重建，可能改到别的页。`scope: "item"` 时别的块的文字不动，所以不要把整段译文写进一块（会和别的块重复），整段用 `scope: "unit"`。
+- 保留原文的**文字**块（标题、人名、引注……）`source: "user"` 可以写译文（2026-12-29 起，以前一律拒绝）：写完它就是普通的已翻译块，
+  `should_translate` 变 `true`、`skip_reason` 清空。`agent`、`refine` 照旧不能改。
 - 文字和状态都没变时返回 `changed: false`，什么都不写、代次不动。
 - 写完后改过的页登记到边翻边看：`GET progress/pages/{page}` 返回新文字和 `page_hash`（成功、失败、取消的任务都一样），
   `progress/stream` 每改一页多一条 `translation_units_committed`。任务状态不变，不新建运行。登记结果在 `live_publication`：
@@ -149,7 +151,7 @@ PATCH /api/v1/jobs/{job_id}/translations/{item_id}
 
 | HTTP | `error.code` | `reason` |
 |---|---|---|
-| 400（2026-11-25 以前 422） | `TRANSLATION_REVISION_REJECTED` | `validation_failed`（带 `details.validation.issues`）、`item_not_translatable`（策略要这块保留原文） |
+| 400（2026-11-25 以前 422） | `TRANSLATION_REVISION_REJECTED` | `validation_failed`（带 `details.validation.issues`）、`item_not_translatable`（这块保留原文，不能改：公式、图、表、代码；或者 `source` 不是 `user`） |
 | 409 | `TRANSLATION_REVISION_CONFLICT` | `job_running`（任务排队或运行中）、`checkpoint_locked`、`generation_mismatch`（带 `current_generation`）、`text_mismatch`（带 `current_translated_text`，2026-11-25 起）、`translation_not_committed`、`publication_inconsistent`、`group_members_missing`、`translations_owned_by_another_job`（这个任务复用别的任务的译文，去改源任务，带 `source_job_id`）、`read_only_job`（合并阅读的虚拟任务 `merged-…`） |
 | 400 | `BAD_REQUEST` | 请求体有 PATCH 不收的字段（`unknown_field`，提示里写字段名）、不合 schema（`schema_mismatch`：缺 `source` 或取值不对，2026-11-24 以前是 `422 UNPROCESSABLE_ENTITY`）、不是 JSON（`invalid_json`）、文字超长 |
 | 404 | `NOT_FOUND` | 任务、条目不存在（普通）；还没有 manifest 时 `reason: "not_ready"` |
