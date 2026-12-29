@@ -16,7 +16,6 @@ import { isDocumentJobActive } from "./use-document-jobs.js";
 
 type RetryBody = Record<string, unknown> & {
   overrides?: Record<string, unknown> & {
-    render?: Record<string, unknown>;
     translation?: Record<string, unknown>;
   };
 };
@@ -140,9 +139,8 @@ export function useBookDetailStageActions({
 
   const retry = useCallback(async (
     stage: JobRetryStage,
-    { acceptDuplicateRisk = false, renderEngine = "", translationQuality = "", translationConnection = null }: {
+    { acceptDuplicateRisk = false, translationQuality = "", translationConnection = null }: {
       acceptDuplicateRisk?: boolean;
-      renderEngine?: string;
       /** 重新翻译换翻译方式（standard / terms / refined）；空 = 沿用原任务的。 */
       translationQuality?: string;
       /** 重新翻译换成设置里存的这条连接（地址、模型、key 整套换）；null = 沿用原任务的。 */
@@ -158,26 +156,18 @@ export function useBookDetailStageActions({
       // 主按钮负责（use-book-detail-resume.ts）。以前这里失败任务一律先试 POST /resume：
       // 那条请求少了接口前缀、一直 404 才被降级成显式重跑；前缀修好之后，点「重新渲染」
       // 会按续跑计划去重新翻译，和按钮说的不是一回事。
-      const engineOverride = stage === "render" && (renderEngine === "rpr_fit" || renderEngine === "typst")
-        ? renderEngine
-        : "";
       const quality = stage === "translation" ? retranslateOverrides(translationQuality) : null;
       const connection = stage === "translation" ? connectionOverrides(translationConnection) : null;
       const translationOverride = quality || connection ? { ...(quality || {}), ...(connection || {}) } : null;
       const body = (descriptor.action?.body || {}) as RetryBody;
       const result = await actions.retryJobStage(jobId, stage, {
         ...body,
-        // 不指定引擎、翻译方式时沿用任务原来的（后端把 overrides 按段合并进原任务的设置）。
-        ...(engineOverride || translationOverride
+        // 不指定翻译方式、模型时沿用任务原来的（后端把 overrides 按段合并进原任务的设置）。
+        ...(translationOverride
           ? {
             overrides: {
               ...(body.overrides || {}),
-              ...(engineOverride
-                ? { render: { ...(body.overrides?.render || {}), engine: engineOverride } }
-                : {}),
-              ...(translationOverride
-                ? { translation: { ...(body.overrides?.translation || {}), ...translationOverride } }
-                : {}),
+              translation: { ...(body.overrides?.translation || {}), ...translationOverride },
             },
           }
           : {}),

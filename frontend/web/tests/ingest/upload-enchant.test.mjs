@@ -57,7 +57,7 @@ test("选的模型只叠到上传提交（collectRunPayload）上：整套换掉
     defaultOcrProvider: () => "paddle",
     defaultPaddleToken: () => "",
     defaultModelApiKey: () => "",
-    readSubmitValues: () => ({ translationCredentialRef: "cred-1", preferences: { translationQuality: "standard", renderEngine: "auto" } }),
+    readSubmitValues: () => ({ translationCredentialRef: "cred-1", preferences: { translationQuality: "standard" } }),
     uploadTranslationOverride: override,
   });
   const plain = assembly(() => null).collectRunPayload();
@@ -146,7 +146,7 @@ test("选的 OCR 只给上传提交：collectRunPayload 换成那家和它的 To
     defaultModelApiKey: () => "",
     readSubmitValues: ({ ocrProvider } = {}) => {
       const provider = ocrProvider || "paddle";
-      return { ocrProvider: provider, ocrToken: tokens[provider], translationCredentialRef: "cred-1", preferences: { translationQuality: "standard", renderEngine: "auto" } };
+      return { ocrProvider: provider, ocrToken: tokens[provider], translationCredentialRef: "cred-1", preferences: { translationQuality: "standard" } };
     },
     uploadOcrProvider: () => "mineru",
   });

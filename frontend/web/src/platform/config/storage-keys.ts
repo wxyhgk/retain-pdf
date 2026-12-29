@@ -6,8 +6,6 @@ export const DEVELOPER_CONFIG_STORAGE_KEY = "retainpdf.developer.config.v1";
 /** jobs：当前正在轮询的任务 id（localStorage）。 */
 export const ACTIVE_JOB_STORAGE_KEY = "retainpdf.activeJobId";
 
-/** settings：渲染字体族（localStorage）。 */
-export const RENDER_FONT_STORAGE_KEY = "retainpdf.render.typst_font_family";
 
 /** app-update：更新检查结果缓存（localStorage）。 */
 export const UPDATE_CHECK_CACHE_STORAGE_KEY = "retainpdf:update-check:v1";

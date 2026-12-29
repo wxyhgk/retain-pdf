@@ -109,13 +109,9 @@ export function createWorkflowPayloadAssembly({
     return usesSubscription() ? subscriptionTranslation(translation) : translation;
   }
 
-  function buildRenderPayload(
-    developerConfig: WorkflowDeveloperConfig,
-    submitValues: WorkflowSubmitValues = currentWorkflowSubmitValues(),
-  ) {
+  function buildRenderPayload(developerConfig: WorkflowDeveloperConfig) {
     return buildRenderPayloadRequest({
       developerConfig,
-      preferences: submitValues.preferences,
       constants,
     });
   }
@@ -203,7 +199,7 @@ export function createWorkflowPayloadAssembly({
       payload.translation = withUploadModel(buildTranslationPayload(developerConfig, submitValues));
     }
     if (workflowUsesRenderStage(workflow)) {
-      payload.render = buildRenderPayload(developerConfig, submitValues);
+      payload.render = buildRenderPayload(developerConfig);
     }
     return payload;
   }

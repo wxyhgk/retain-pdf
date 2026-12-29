@@ -1,9 +1,7 @@
 // 设置 · 外观：主题皮肤切换（注册表驱动，后期加皮肤无需改本文件）
 // 真值：html[data-theme] + localStorage（@retainpdf/ui/theme）
-// 字体：渲染字体族（request.render.typst_font_family），持久化至 localStorage 并在创建任务时注入
 
 import { useEffect, useState } from "react";
-import { Select } from "@retainpdf/ui";
 import { cn } from "@/ui/lib/utils";
 import {
   getTheme,
@@ -11,137 +9,6 @@ import {
   setTheme,
   type ThemeId,
 } from "@retainpdf/ui/theme";
-import {
-  getStoredFontFamily,
-  setStoredFontFamily,
-  RENDER_FONT_STORAGE_KEY,
-} from "../domain/render-font.js";
-import { listFonts, type FontInfo } from "@retainpdf/api/fonts";
-import { API_PREFIX } from "@/platform/config/api-constants.js";
-
-const FALLBACK_FONTS: FontInfo[] = [
-  { family: "Source Han Serif SC", files: [], available: true },
-  { family: "Source Han Sans SC", files: [], available: true },
-];
-
-// 和后端 render/workflow/engine_dispatch.py 的 RPR_SUPPORTED_FONT_FAMILIES 一致：新排版引擎只有思源宋体的
-// 字宽表，选别的字体会悄悄退回 Typst。
-const RPR_ENGINE_FONTS: readonly string[] = ["source han serif sc", "noto serif cjk sc"];
-
-export function usesRprEngine(family: string): boolean {
-  return RPR_ENGINE_FONTS.includes(`${family || ""}`.trim().toLowerCase());
-}
-
-function FontSelector() {
-  const [fonts, setFonts] = useState<FontInfo[]>(FALLBACK_FONTS);
-  const [selected, setSelected] = useState<string>(() => getStoredFontFamily());
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      setError("");
-      try {
-        const list = await listFonts(API_PREFIX);
-        if (cancelled) return;
-        const normalized = Array.isArray(list) && list.length ? list : FALLBACK_FONTS;
-        // Ensure selected family is present even if backend didn't return it
-        const families = new Set(normalized.map((f) => f.family));
-        if (!families.has(selected)) {
-          // Keep selected in list so dropdown can display persisted value even before fetch
-          normalized.unshift({ family: selected, files: [], available: true });
-          // Deduplicate
-          const seen = new Set<string>();
-          const deduped: FontInfo[] = [];
-          for (const f of normalized) {
-            if (!seen.has(f.family)) {
-              seen.add(f.family);
-              deduped.push(f);
-            }
-          }
-          setFonts(deduped);
-        } else {
-          setFonts(normalized);
-        }
-      } catch (e: unknown) {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : `${e}`);
-        setFonts((prev) => (prev.length ? prev : FALLBACK_FONTS));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    // Sync if another tab/window changed font
-    const handler = (ev: Event) => {
-      const custom = ev as CustomEvent<{ family?: string }>;
-      const next = custom.detail?.family || getStoredFontFamily();
-      setSelected(next);
-    };
-    window.addEventListener("retainpdf:render-font-change" as unknown as string, handler as EventListener);
-    const storageHandler = (e: StorageEvent) => {
-      if (e.key === RENDER_FONT_STORAGE_KEY && e.newValue) setSelected(e.newValue);
-    };
-    window.addEventListener("storage", storageHandler);
-    return () => {
-      window.removeEventListener("retainpdf:render-font-change" as unknown as string, handler as EventListener);
-      window.removeEventListener("storage", storageHandler);
-    };
-  }, []);
-
-  function handleChange(value: string) {
-    const next = `${value || ""}`.trim();
-    if (!next) return;
-    setStoredFontFamily(next);
-    setSelected(next);
-  }
-
-  return (
-    <div className="app-settings-font" id="font-selector" data-testid="font-selector">
-      <h3 className="theme-appearance-group-title">渲染字体</h3>
-      <p className="app-settings-font-hint">
-        译文正文用的字体，随下次新建任务生效。目前只有思源宋体能用新的排版引擎；选其它字体会改用旧的
-        Typst 排版，版面效果差一些。
-      </p>
-      <label htmlFor="typst-font-family-select" className="sr-only">
-        渲染字体
-      </label>
-      <Select
-        className="app-settings-font-select"
-        id="typst-font-family-select"
-        data-testid="typst-font-family-select"
-        name="typst_font_family"
-        value={selected}
-        onChange={(e) => handleChange(e.target.value)}
-        disabled={loading && fonts.length === 0}
-      >
-        {fonts.map((f) => (
-          <option key={f.family} value={f.family}>
-            {f.family}
-            {f.available ? "" : " (不可用)"}
-          </option>
-        ))}
-      </Select>
-      {loading ? <p className="app-settings-font-hint">加载字体列表…</p> : null}
-      {error ? <p className="app-settings-font-hint is-warn">字体列表加载失败，已显示本地备选：{error}</p> : null}
-      <p className="app-settings-font-hint">已选：{selected}</p>
-      {usesRprEngine(selected) ? null : (
-        <p className="app-settings-font-hint is-warn" data-testid="font-legacy-engine-warning">
-          这个字体会让排版退回旧的 Typst 引擎。想用新引擎，请选思源宋体（Source Han Serif SC）。
-        </p>
-      )}
-    </div>
-  );
-}
 
 export function ThemeAppearancePanel() {
   const [active, setActive] = useState<ThemeId>(() => getTheme());
@@ -229,9 +96,6 @@ export function ThemeAppearancePanel() {
           </div>
         </div>
       ))}
-      <div className="theme-appearance-group" data-theme-series="font">
-        <FontSelector />
-      </div>
     </div>
   );
 }

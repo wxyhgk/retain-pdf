@@ -50,7 +50,7 @@ import type {
 
 type WorkflowViewPort = {
   selectedGlossaryId: () => string;
-  /** 用户偏好整张表（翻译质量、排版引擎……），由 ingest 给出，这里原样转交。 */
+  /** 用户偏好整张表（翻译质量、表格……），由 ingest 给出，这里原样转交。 */
   preferences?: () => Record<string, string>;
   isOcrOnly?: () => boolean;
   /** 上传弹窗这次选的 OCR，空 = 照设置里的。 */

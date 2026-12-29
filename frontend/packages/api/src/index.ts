@@ -21,7 +21,6 @@ export * from "./admin-platform.js";
 export * from "./usage.js";
 export * from "./search.js";
 export * from "./job-images.js";
-export * from "./fonts.js";
 export * from "./credentials.js";
 export type * from "./types.js";
 export { stripOcrSuffix } from "./utils/strip-ocr.js";

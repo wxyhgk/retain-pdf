@@ -76,7 +76,6 @@ export type BookDetailTranslationWorkflowProps = {
     stage: JobRetryStage,
     options?: {
       acceptDuplicateRisk?: boolean;
-      renderEngine?: string;
       translationQuality?: string;
       translationConnection?: TranslationConnection | null;
     },
