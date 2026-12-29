@@ -1,14 +1,15 @@
 //! 逐块校验模型交回的译文：错误的块会单独重翻一次；警告只记下来给人看；info 只用来算指标。
 use crate::contract::{Issue, Severity};
 use crate::memory::{find_terms, fold_dashes, Category, Named, TermStatus};
-use crate::text::{cell, is_lower, length, listed, rstrip};
+use crate::text::{cell, length, listed, rstrip};
 use retainpdf_json::Value;
+use retainpdf_language::{is_copy, judge, leftover, Leftover, Need};
 use retainpdf_py as py;
 use retainpdf_regex::{regex, Flags, Lenient, Regex};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// 判对判错的规则改了就升，正式流程据此不再沿用旧的进度和断点（请求缓存照用）。每一版改了什么见 Python 那边的 `checks.py`。
-pub const CHECKS_VERSION: &str = "translation-agent-checks-12";
+pub const CHECKS_VERSION: &str = "translation-agent-checks-13";
 /// 原文不到这么多字（去掉公式等）不查「太短」：短标题翻成中文本来就短。
 const SHORT_SOURCE: usize = 40;
 
@@ -33,13 +34,6 @@ fn citation() -> &'static Regex {
 
 fn footnote_mark() -> &'static Regex {
     regex!(r"\{\{fn:[^}]+\}\}")
-}
-
-/// 网址、邮箱、不带 http 的域名。
-fn url() -> &'static Regex {
-    regex!(
-        r"(?:https?://|www\.)\S+|\S+@\S+\.\w+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|edu|net|gov|io|info|ac|uk|cn|de|fr|jp)\b(?:/\S*)?"
-    )
 }
 
 /// 书名号、引号、括号里的。
@@ -305,34 +299,6 @@ pub fn prose_length(text: &str) -> usize {
     length(&py::squeeze(&without_marks(text)))
 }
 
-// ── 整块不用翻 ──────────────────────────────────────────────────────────────
-
-/// 整块只是引注（作者、年份、页码，或 Ibid.），没有要翻的话。
-fn is_citation_only(text: &str) -> bool {
-    const PAGES: &str = r"(?:\s*,\s*(?:pp?\.\s*)?[\divxlc]+(?:\s*[–-]\s*[\divxlc]+)?(?:n\d+)?)*";
-    // 作者：一个；两个（A and B）；三个以上（A, B, and C）；或 et al.
-    const AUTHORS: &str = r"[A-Z][\w'’.-]+(?:(?:\s*,\s*[A-Z][\w'’.-]+)*,?\s+(?:and|&)\s+[A-Z][\w'’.-]+|\s+et\s+al\.)?";
-    fn part() -> String {
-        format!(r"(?:(?i:see\s+(?:also\s+)?|cf\.\s+))?(?:{AUTHORS}\s+(?:\d{{4}}[a-z]?|n\.d\.){PAGES}|(?i:ibid)\.?{PAGES})")
-    }
-    regex!(&format!(r"^\s*(?:\d{{1,4}}\.?\s+)?{0}(?:\s*;\s*{0})*\s*\.?\s*$", part()))
-        .hits(py::strip(&footnote_mark().swap(" ", text)))
-}
-
-/// 整块没有要翻的话时给出原因：`skip_citation_only` 只有引注，`skip_no_prose` 去掉公式、代码、角标、网址以后一个英文词都没有。
-/// 原文有中文的不算。
-pub fn nothing_to_translate(text: &str) -> Option<&'static str> {
-    if py::strip(text).is_empty() || cjk().hits(text) {
-        None
-    } else if is_citation_only(text) {
-        Some("skip_citation_only")
-    } else {
-        // 四个字母以上的全大写词也算词（书名页的 "THE INTERLOPER"）；三个字母的多是缩写
-        let word = regex!(r"\b(?:[A-Za-z][a-z]{2,}|[A-Z]{4,})\b");
-        (!word.hits(&url().swap(" ", &without_marks(text)))).then_some("skip_no_prose")
-    }
-}
-
 // ── 校验 ────────────────────────────────────────────────────────────────────
 
 /// 只拿 ASCII 字母数字当边界：中文紧挨着数字（「图1.1」）照样认得。
@@ -415,19 +381,15 @@ pub fn check_block(source: &str, translation: Option<&str>) -> Vec<Issue> {
         issues.push(Issue::error("stray_english", format!("中文句子里夹着英文词：{shown}")));
     }
     let latin_word = regex!(r"[A-Za-z]{3,}");
-    // 原文没有要翻的英文词（样品名、缩写、网址）时，原样交回不算没翻
-    let is_prose = !cjk().hits(&plain_source) && prose_word().hits(&url().swap(" ", &plain_source)) && !is_citation_only(source);
-    if is_prose {
-        if py::strip(translation) == py::strip(source) {
+    // 原文没有要翻的话（样品名、缩写、网址）时，原样交回不算没翻
+    if !cjk().hits(&plain_source) && !matches!(judge(source), Need::Nothing(_)) {
+        if is_copy(source, translation) {
             issues.push(Issue::error("untranslated", "译文和原文一模一样"));
         } else if !has_chinese && latin_word.count(&plain_source) >= 3 {
             issues.push(Issue::error("no_chinese", "译文里没有中文"));
         } else {
-            // 书名号、引号、括号里的和大写开头的专名不算残留
-            let is_residue = |word: &&str| is_lower(word) && !["ocr", "pdf", "html", "iou", "doi", "arxiv"].contains(word);
-            let residue: Vec<&str> = latin_word.texts(&unquoted).into_iter().filter(is_residue).collect();
-            if residue.len() >= 6 {
-                issues.push(Issue::warn("english_residue", format!("译文里还有不少英文词：{}…", listed(&residue[..6]))));
+            if let Leftover::Sentences(copied) = leftover(source, translation) {
+                issues.push(Issue::warn("english_residue", format!("译文里还有没翻的整句：{}", listed(&copied))));
             }
         }
     }

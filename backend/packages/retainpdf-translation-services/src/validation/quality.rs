@@ -1,7 +1,8 @@
 //! 逐块检查译文：空的、公式坏了、漏译、串进上下文、没翻、占位符和术语对不上。
 use super::leaks::{looks_like_protocol_shell, self_correction_leak};
-use super::residue::{english_residue, is_direct_math, must_translate, unit_source_text, Residue};
+use super::residue::{is_direct_math, must_translate, unit_source_text, untranslated};
 use retainpdf_blocks::Block;
+use retainpdf_language::Leftover;
 use retainpdf_json::{object, Object, Value};
 use retainpdf_math::checks::{dropped_latex_commands, unbalanced_brace_math_spans};
 use retainpdf_math::render_check::{unrenderable_formulas, FormulaRenderer, NodeRenderer};
@@ -154,22 +155,17 @@ impl<'a> Reviewer<'a> {
             let leaked: Value = leaked.into_iter().take(5).collect();
             issues.push(Issue::new(id, "context_bleed", severity, message).with("leaked_math", leaked));
         }
-        issues.extend(english_residue(item, translated)?.map(|residue| match residue {
-            Residue::Untranslated => {
-                Issue::error(id, "english_residue", "Translated output still looks predominantly English")
+        match untranslated(item, translated)? {
+            Leftover::None => {}
+            Leftover::Whole => {
+                issues.push(Issue::error(id, "english_residue", "The source has sentences but none of them was translated"));
             }
-            Residue::Mixed => Issue::error(
-                id,
-                "mixed_english_residue",
-                "Translated output still contains long copied English residue spans",
-            ),
-            Residue::Heavy => Issue::warning(
-                id,
-                "english_residue_warning",
-                "Translated output still contains substantial English residue",
-            )
-            .not_retryable(),
-        }));
+            Leftover::Sentences(copied) => {
+                let message = "Translated output still contains sentences copied from the source";
+                let copied: Value = copied.into_iter().take(3).collect();
+                issues.push(Issue::error(id, "mixed_english_residue", message).with("copied", copied));
+            }
+        }
         Ok(())
     }
 

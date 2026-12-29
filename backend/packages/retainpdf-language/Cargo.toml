@@ -1,0 +1,10 @@
+[package]
+name = "retainpdf-language"
+version = "0.1.0"
+edition = "2021"
+description = "一段原文里有没有要翻的话、译文里还剩没剩没翻的话；两种翻译、质检、补翻都只问这里"
+
+# 不用任何第三方包；只许依赖本仓库的 retainpdf-*。
+[dependencies]
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }

@@ -2,8 +2,9 @@
 use super::text::{cjk, cjk_count, excerpt, mask_math, MASK};
 use super::{Item, Severity, Violation};
 use retainpdf_json::{object, Value};
-use retainpdf_py::{prefix, strip, unicode::{casefold, is_upper}, Result};
-use retainpdf_regex::{regex, Flags, Regex};
+use retainpdf_language::{judge, sentences, Need};
+use retainpdf_py::{prefix, Result};
+use retainpdf_regex::{regex, Regex};
 use retainpdf_translation_core::placeholders::strip_placeholders;
 use retainpdf_translation_core::value::around;
 use std::sync::LazyLock;
@@ -11,20 +12,7 @@ use std::sync::LazyLock;
 pub(super) const CHECK_RESIDUE: &str = "english_residue";
 pub(super) const CHECK_PUNCTUATION: &str = "punctuation";
 
-pub(super) const LEAST_WORDS: usize = 6;
 pub(super) const MAJOR_WORDS: usize = 12;
-/// 术语、软件名、数据集名里没有虚词，要有两个才算整句。
-pub(super) const LEAST_FUNCTION_WORDS: usize = 2;
-
-const FUNCTION_WORDS: &[&str] = &[
-    "the", "a", "an", "of", "and", "or", "to", "in", "on", "at", "by", "for", "with", "from", "as", "is", "are", "was", "were",
-    "be", "been", "being", "this", "that", "these", "those", "it", "its", "we", "our", "they", "their", "which", "who", "whose",
-    "when", "where", "if", "then", "than", "so", "not", "but", "can", "could", "may", "might", "must", "should", "will", "would",
-    "has", "have", "had", "do", "does", "did", "into", "onto", "over", "under", "about", "between", "through", "such", "each",
-];
-/// 人名里的小词。
-const NAME_PARTICLES: &[&str] =
-    &["van", "der", "den", "de", "von", "la", "le", "da", "di", "du", "del", "y", "et", "al"];
 
 pub(super) fn check(items: &[&Item], out: &mut Vec<Violation>) -> Result<()> {
     for item in items {
@@ -34,38 +22,11 @@ pub(super) fn check(items: &[&Item], out: &mut Vec<Violation>) -> Result<()> {
     Ok(())
 }
 
-/// 像整句的英文：（文字，几个词）。
-fn english_sentences(text: &str) -> Result<Vec<(String, usize)>> {
-    let text = strip_placeholders(&mask_math(text)?)?.replace(MASK, " ");
-    let text = regex!(r"(?:https?://|www\.)\S+|\b10\.\d{4,9}/\S+|\S+@\S+\.\w+", Flags::IGNORECASE).sub(" ", &text)?;
-    let text = regex!(r"[（(][^（）()]*[A-Za-z][^（）()]*[）)]").sub(" ", &text)?;
-    let code = regex!(
-        r"`[^`]*`|\b\w+\([^()]*\)|\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\b|\b\w*_\w*\b|\b[a-z]+[A-Z]\w*\b"
-    );
-    let text = code.sub(" ", &text)?;
-    let mut sentences = Vec::new();
-    for run in regex!(r"[A-Za-z][A-Za-z'’\-]*(?:[\s,;:]+[A-Za-z][A-Za-z'’\-]*)+").finditer(&text) {
-        let run = run?.as_str();
-        let words = regex!(r"[A-Za-z][A-Za-z'’\-]*").finditer(run).map(|word| Ok(word?.as_str())).collect::<Result<Vec<_>>>()?;
-        let (function, content): (Vec<&str>, Vec<&str>) =
-            words.iter().partition(|word| FUNCTION_WORDS.contains(&&*casefold(word)));
-        // 书名、机构名、作者名单，每个词都是大写开头。
-        let is_name = content
-            .iter()
-            .filter(|word| !NAME_PARTICLES.contains(&&*casefold(word)))
-            .all(|word| is_upper(prefix(word, 1)));
-        if words.len() >= LEAST_WORDS && function.len() >= LEAST_FUNCTION_WORDS && !is_name {
-            sentences.push((strip(run).to_owned(), words.len()));
-        }
-    }
-    Ok(sentences)
-}
-
 fn residue(item: &Item) -> Result<Option<Violation>> {
-    if item.is_reference || item.is_code {
+    if item.is_reference || item.is_code || judge(&strip_placeholders(&item.source)?) != Need::Prose {
         return Ok(None);
     }
-    let sentences = english_sentences(&item.translated)?;
+    let sentences = sentences(&strip_placeholders(&item.translated)?);
     let Some((longest, words)) = sentences.iter().rev().max_by_key(|(_, words)| words) else { return Ok(None) };
     let is_untranslated = cjk_count(&item.translated) == 0 && *words >= MAJOR_WORDS;
     let (kind, severity, message) = if is_untranslated {

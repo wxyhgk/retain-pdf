@@ -389,8 +389,13 @@ impl Single<'_> {
             extend(diagnostics, &outcome::formula_diagnostics(item)?);
         }
         payload.set("translation_diagnostics", diagnostics)?;
-        // 先查再还原；留了原文的句子里也有占位符
-        validate(item, &payload)?;
+        // 先查再还原；留了原文的句子里也有占位符。没翻成的那几句已经记成 `partially_translated`，不再当英文残留退掉
+        match validate(item, &payload) {
+            Err(error) if !missing.is_empty() && judge::cjk_count(&parts.join("")) > 0 && matches!(error.reason(), Some(Reason::EnglishResidue)) => {
+                validate_placeholders(item, &payload.text("translated_text")?)?;
+            }
+            other => other?,
+        }
         Ok(restore_terms(payload, item)?)
     }
 

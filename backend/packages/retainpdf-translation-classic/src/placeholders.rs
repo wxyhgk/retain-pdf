@@ -129,6 +129,9 @@ pub fn rebuilt(payload: &Value, text: &str) -> Value {
     if let (true, Some(out)) = (truthy(&payload["final_status"]), out.as_object_mut()) {
         out.insert("final_status", str_or_empty(&payload["final_status"]).into_owned());
     }
+    if let (true, Some(out)) = (truthy(&payload["keep_reason"]), out.as_object_mut()) {
+        out.insert("keep_reason", payload["keep_reason"].clone());
+    }
     out
 }
 

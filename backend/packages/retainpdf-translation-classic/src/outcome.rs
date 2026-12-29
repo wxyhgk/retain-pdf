@@ -55,13 +55,13 @@ fn term_diagnostics(item: &Value, cx: &ControlContext) -> Result<Object> {
     Ok(out)
 }
 
-/// 译文写进缓存的条件：完整翻好的才行。
+/// 译文写进缓存的条件：完整翻好的，或者模型说了不用翻的。
 pub fn is_cacheable(payload: &Value) -> bool {
     let status = str_or_empty(&payload["final_status"]).to_lowercase();
     let fallback = str_or_empty(&payload["translation_diagnostics"]["fallback_to"]).to_lowercase();
     truthy(payload)
         && !is_internal_placeholder_degraded(payload)
-        && matches!(strip(&status), "" | "translated")
+        && (matches!(strip(&status), "" | "translated") || truthy(&payload["keep_reason"]))
         && strip(&fallback) != "sentence_level"
 }
 
@@ -91,6 +91,9 @@ pub fn attach(mut payload: Value, item: &Value, cx: &ControlContext, route: Rout
     out.insert("output_mode_path", names(route.mode));
     out.insert("fallback_to", route.fallback);
     out.insert("degradation_reason", route.reason);
+    if truthy(&payload["keep_reason"]) {
+        out.insert("keep_reason", payload["keep_reason"].clone());
+    }
     out.insert("final_status", payload.find("final_status")?.cloned().unwrap_or("translated".into()));
     extend(&mut out, &formula_diagnostics(item)?);
     extend(&mut out, &term_diagnostics(item, cx)?);

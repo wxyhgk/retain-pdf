@@ -8,7 +8,10 @@ use retainpdf_py::{dict, list, or_empty, strip, truthy, Py, Result};
 pub const KEEP_ORIGIN_LABEL: &str = "skip_model_keep_origin";
 /// 精翻在页面策略之后自己标的保留原文。页面策略不会再标它们，续跑时不能打回「要翻」，不然断点会报 regressed。
 pub const ENGINE_KEEP_ORIGIN_LABELS: &[&str] =
-    &["skip_no_prose", "skip_citation_only", "skip_running_header", "skip_back_matter_index"];
+    &[
+        "skip_no_prose", "skip_citation_only", "skip_code_text", "skip_hex_dump", "skip_name_list", "skip_notice_line",
+        "skip_running_header", "skip_back_matter_index",
+    ];
 /// 以它们开头的标签，重新定策略时先清掉。
 pub const RESETTABLE_LABEL_PREFIXES: &[&str] = &["skip_", "code", "review", "translate"];
 

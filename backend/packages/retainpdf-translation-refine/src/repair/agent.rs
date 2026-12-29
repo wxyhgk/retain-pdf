@@ -220,7 +220,7 @@ fn candidates(items: &mut [&mut Value], glossary: &[GlossaryEntry]) -> Result<(V
 fn label(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "empty_translation" => "空译",
-        "english_residue" | "english_residue_warning" => "英文残留",
+        "english_residue" => "英文残留",
         "mixed_english_residue" => "中英夹杂",
         "glossary_term_missing" => "术语没用上",
         "protocol_shell_output" => "输出成了协议格式",

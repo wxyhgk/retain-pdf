@@ -44,7 +44,7 @@ fn on_item(it: &Value) -> Value {
         result(item::is_standalone_number(it)), result(item::is_aggregate_geometry_member(it)),
         result(payload::translation_item_fingerprint(it)), result(payload::effective_translation_unit_id(it)),
         result(payload::existing_group_unit_id(it)), result(payload::translation_unit_member_ids(it)),
-        result(payload::is_aggregate_geometry_group_unit(it)), result(text_rules::looks_like_hard_nontranslatable_metadata(it)),
+        result(payload::is_aggregate_geometry_group_unit(it)),
         result(text_rules::structure_style_hint(it)), result(artifacts::translation_artifact_text(it)),
         result(artifacts::has_repaired_translation_artifact(it, diagnostics)), result(artifacts::is_allowed_untranslated(it, diagnostics)),
         result(artifacts::item_final_status(it, diagnostics)), result(artifacts::is_blocking_untranslated(it, diagnostics)),
@@ -70,10 +70,7 @@ fn context(it: &Value) -> Result<Value> {
 fn on_text(it: &str) -> Value {
     let metadata = object! { "translation_diagnostics" => object! { "a" => 1 } };
     array![
-        result(text_rules::natural_word_count(it).map(|count| count as i64)), result(text_rules::looks_like_url_fragment(it)),
-        result(text_rules::looks_like_pure_email_fragment(it)), result(text_rules::looks_like_short_copyright_tail(it)),
-        result(text_rules::looks_like_hard_nontranslatable_text(it)), result(text_rules::looks_like_code_literal(it)),
-        result(text_rules::looks_like_reference_entry_text(it)), result(placeholders::strip_placeholders(it)),
+        result(placeholders::strip_placeholders(it)),
         result(placeholders::placeholder_sequence(it).map(Value::from_iter)), result(sanitize_prompt_context_text(it)),
         result(payload::salvage_reasoning_leak(it)),
         result(payload::normalize_result_entry(&it.into()).map(|(decision, text)| array![decision, text])),

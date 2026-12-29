@@ -10,6 +10,7 @@ use crate::runner::Journal;
 use crate::text::{cell, listed, lstrip};
 use crate::Result;
 use retainpdf_json::{array, object, parse, to_string, Object, Style, Value};
+use retainpdf_language::{judge, kept_reason, Need};
 use retainpdf_py::hash::sha256_hex;
 use retainpdf_py::{self as py, Py};
 use retainpdf_regex::{escape, regex, Flags, Lenient, Regex};
@@ -19,7 +20,7 @@ use std::time::Instant;
 
 pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 /// 每一版改了什么见 Python 那边的 `agent.py`。
-pub const PROMPT_VERSION: &str = "translation-agent-24";
+pub const PROMPT_VERSION: &str = "translation-agent-25";
 
 const SYSTEM_PROMPT: &str = include_str!("../assets/translate_system.txt");
 /// 人文社科、通俗读物接上一段译法。
@@ -346,7 +347,10 @@ impl<'a> Agent<'a> {
         self.retry_failed(&sheet, &mut results, &mut notes, 2, |_| true)?;
         // 第一次根本没交的块，那次不算一次尝试：重翻后还不合格的再翻一次
         self.retry_failed(&sheet, &mut results, &mut notes, 3, |id| missing.contains(id))?;
-        results.iter_mut().filter(|result| result.status == Status::Error).for_each(salvage);
+        for result in results.iter_mut().filter(|result| result.status == Status::Error) {
+            let source = sheet.page.blocks.iter().find(|block| block.id == result.id).map_or("", |block| &block.text);
+            salvage(result, source);
+        }
         results.extend(sheet.fixed());
         for result in results.iter_mut().filter(|result| result.status == Status::Error) {
             let reason = result.issues.iter().find(|issue| issue.is_error()).map_or(String::new(), |issue| issue.code.to_string());
@@ -460,8 +464,18 @@ fn keeps_number(text: &str, number: &str) -> bool {
     start.strip_prefix(number).is_some_and(|rest| !rest.starts_with(|char| py::digit(char).is_some()))
 }
 
+/// 模型说整块不用翻，原因写在这条提示里。
+const KEPT: &str = "kept_origin";
+
 /// 重翻后只剩这些错，译文本身没坏：降成警告保留译文（术语交给术语专员或人）。
-fn salvage(result: &mut BlockResult) {
+fn salvage(result: &mut BlockResult, source: &str) {
+    // 不成句的（人名、书名、命令）问了两次都原样交回：信它
+    if judge(source) != Need::Prose {
+        for issue in result.issues.iter_mut().filter(|issue| ["untranslated", "no_chinese"].contains(&&*issue.code)) {
+            issue.severity = Severity::Warn;
+        }
+        result.status = Status::of(&result.issues);
+    }
     let is_about_terms = |issue: &Issue| {
         ["term_mismatch", "keep_original_lost", "abbr_first_use", "name_mismatch", "name_first_use"].contains(&&*issue.code)
     };
@@ -546,6 +560,11 @@ impl<'a> Sheet<'a> {
         let mut notes = HashMap::new();
         for (id, text) in translations {
             let source = self.page.blocks.iter().find(|block| block.id == *id).map_or("", |block| &block.text);
+            if let Some(reason) = kept_reason(text) {
+                notes.insert(id.clone(), Issue::info(KEPT, if reason.is_empty() { "没说原因" } else { reason }));
+                *text = source.to_owned();
+                continue;
+            }
             let (fixed, restored) = restore_formulas(source, text);
             *text = fixed;
             if !restored.is_empty() {
@@ -560,6 +579,10 @@ impl<'a> Sheet<'a> {
         &self, block: &BlockInput, text: Option<&str>, restored: &HashMap<String, Issue>,
         exceptions: &HashMap<String, HashSet<String>>,
     ) -> Vec<Issue> {
+        // 模型说整块不用翻，原文也没有整句的话：收下，不再查别的
+        if let Some(note) = restored.get(&block.id).filter(|note| note.code == KEPT && judge(&block.text) != Need::Prose) {
+            return vec![note.clone()];
+        }
         let mut issues = check_block(&block.text, text);
         issues.extend(restored.get(&block.id).cloned());
         let is_footnote = block.class == "footnote";
