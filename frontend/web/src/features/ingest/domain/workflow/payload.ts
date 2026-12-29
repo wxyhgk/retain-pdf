@@ -69,7 +69,7 @@ export interface BuildTranslationPayloadOptions {
   modelApiKey?: string;
   translationCredentialRef?: string;
   selectedGlossaryId?: string;
-  /** 用户偏好（workflow-preferences.ts）。这里用 translationQuality（缺省按 standard）和 tableTranslation（缺省保留原文）。 */
+  /** 用户偏好（workflow-preferences.ts）。这里用 translationQuality（缺省按 standard）、tableTranslation（缺省保留原文）和 instructions（缺省没有要求）。 */
   preferences?: Partial<WorkflowPreferences>;
   constants: WorkflowPayloadConstants;
 }
@@ -148,7 +148,7 @@ export function buildTranslationPayload({
     batch_size: developerConfig.batchSize,
     classify_batch_size: developerConfig.classifyBatchSize,
     rule_profile_name: constants.DEFAULT_RULE_PROFILE,
-    custom_rules_text: "",
+    custom_rules_text: `${preferences?.instructions || ""}`.trim(),
     // 下拉里「不使用术语表」这个选项的 value 就是空串，所以空串是**用户的选择**，
     // 不是「没设置过」。这里原本写 `selectedGlossaryId || developerConfig.glossaryId`，
     // 把两种含义混成一个，造成两个真实缺陷：

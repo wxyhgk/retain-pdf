@@ -3,10 +3,11 @@
 // DOM id "page-range-dialog" / "page-range-title" 为历史契约（测试与样式锚点），保留不改。
 
 import type { FormEvent } from "react";
-import { CloseIcon, DeepIcon, PagesIcon, SettingsIcon, TableIcon, TermsIcon } from "@retainpdf/icons";
+import { CloseIcon, DeepIcon, EditIcon, PagesIcon, SettingsIcon, TableIcon, TermsIcon } from "@retainpdf/icons";
 
-import { LegacyButton, Select } from "@retainpdf/ui";
+import { LegacyButton, Select, Textarea } from "@retainpdf/ui";
 import { useStoreSnapshot } from "@/ui/hooks/use-store.js";
+import { TRANSLATION_INSTRUCTIONS_MAX } from "../../domain/workflow-preferences.js";
 import { useIngestServices, useIngestWorkflowView } from "../workflow-view-context.js";
 
 const QUALITY_HINTS: Record<string, string> = {
@@ -17,7 +18,7 @@ const QUALITY_HINTS: Record<string, string> = {
 
 const TABLE_HINTS: Record<string, string> = {
   keep: "表格保留原文。",
-  translate: "试验：正文翻完后逐张翻表格，只翻有文字层的表；阅读页能看到，译文 PDF 里表格还是原文。会多花一些 token，用量页记在「表格翻译」。",
+  translate: "正文翻完后逐张翻表格，阅读页和译文 PDF 里都会换；扫描件里的表格翻不了。会多花一些 token，用量页记在「表格翻译」。",
 };
 
 /** hidePageRange：一次上传多本时每本整本处理，不给页码范围。 */
@@ -56,7 +57,7 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
           </h3>
           <p id="page-range-limit-text">
             {hidePageRange
-              ? "这一批每本都整本处理；术语表、翻译质量和表格对每本都一样。"
+              ? "这一批每本都整本处理；术语表、翻译质量、表格和翻译要求对每本都一样。"
               : "按需设置页码范围、术语表和翻译质量；页码留空表示处理整份 PDF。"}
           </p>
         </div>
@@ -173,6 +174,21 @@ export function TranslationOptionsPanel({ hidePageRange = false }: { hidePageRan
           <small id="job-table-translation-hint">
             {TABLE_HINTS[workflow.preferences.tableTranslation] || TABLE_HINTS.keep}
           </small>
+        </label>
+
+        <label className="translation-options-glossary translation-options-wide" htmlFor="job-translation-instructions">
+          <span>
+            <EditIcon className="h-4 w-4" aria-hidden="true" />
+            翻译要求
+          </span>
+          <Textarea
+            id="job-translation-instructions"
+            rows={2}
+            maxLength={TRANSLATION_INSTRUCTIONS_MAX}
+            placeholder="例如：用大白话翻，少用长句"
+            value={workflow.preferences.instructions}
+            onChange={(event) => workflowView.setPreference("instructions", event.target.value)}
+          />
         </label>
       </div>
 

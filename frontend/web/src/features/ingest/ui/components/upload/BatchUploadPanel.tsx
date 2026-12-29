@@ -107,7 +107,7 @@ export function BatchUploadPanel({
           type="button"
           className={`batch-upload-options secondary${ocrOnly ? " hidden" : ""}`}
           aria-expanded={optionsOpen}
-          title="设置术语表、翻译质量和表格"
+          title="设置术语表、翻译质量、表格和翻译要求"
           onClick={onToggleOptions}
           data-batch-action="options"
         >

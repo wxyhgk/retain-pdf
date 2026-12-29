@@ -530,3 +530,25 @@ test("workflow controller routes UI side effects through view port", async () =>
   assert.equal(calls.some(([kind]) => kind === "close-dialog"), true);
   assert.equal(calls.some(([kind, count]) => kind === "glossaries" && count === 1), true);
 });
+
+test("翻译要求进 custom_rules_text：去首尾空格，不写就是空串；记在本机，最多 2000 字", () => {
+  const base = { developerConfig: developerConfig(), translationCredentialRef: "cred_translation", selectedGlossaryId: "", constants };
+  assert.equal(buildTranslationPayload(base).custom_rules_text, "");
+  assert.equal(buildTranslationPayload({ ...base, preferences: { instructions: "  用大白话\n少用长句 " } }).custom_rules_text, "用大白话\n少用长句");
+  const store = new Map();
+  const original = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) };
+  try {
+    const view = createWorkflowViewFeature();
+    assert.equal(view.preferences().instructions, "");
+    view.setPreference("instructions", "plain ");
+    assert.equal(view.preferences().instructions, "plain ", "打字中的空格留着");
+    assert.equal(createWorkflowViewFeature().preferences().instructions, "plain ", "下一本还在");
+    view.setPreference("instructions", "长".repeat(2100));
+    assert.equal(view.preferences().instructions.length, 2000);
+    view.setPreference("instructions", "");
+    assert.equal(createWorkflowViewFeature().preferences().instructions, "", "清空就没了");
+  } finally {
+    globalThis.localStorage = original;
+  }
+});

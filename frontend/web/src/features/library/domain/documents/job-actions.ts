@@ -23,11 +23,11 @@ import type {
  *
  * 语义分工:「重试」用原任务配置,「重新翻译」用当前配置。但「当前配置」只能指
  * **这个页面真让用户改过的东西** —— 馆藏详情页只有凭据面板那条路(model /
- * base_url / api_key / workers),没有术语表选择器、没有自定义规则输入框。
+ * base_url / api_key / workers),没有术语表选择器、没有「翻译要求」输入框。
  *
- * buildTranslateConfig 复用的是上传弹窗的 payload 构造器,这三个字段在那里恒为
- * 空值(`glossary_id` 来自纯内存、不持久化的 selectedGlossaryId,初值 "";
- * 另两个是字面量)。而后端 stage_retry_overrides.rs 的 merge_json 是**逐键浅
+ * buildTranslateConfig 复用的是上传弹窗的 payload 构造器,这三个字段是给「添加 PDF」
+ * 填的(`glossary_id` 来自纯内存、不持久化的 selectedGlossaryId,初值 "";
+ * `custom_rules_text` 是弹窗里记住的「翻译要求」,给别的书写的也在)。而后端 stage_retry_overrides.rs 的 merge_json 是**逐键浅
  * 覆盖**,base 就是原任务的 translation —— 于是详情页点一下「重新翻译」,原任务
  * 用的术语表被静默清空,而用户在这个页面上压根没被问过这个问题。
  *

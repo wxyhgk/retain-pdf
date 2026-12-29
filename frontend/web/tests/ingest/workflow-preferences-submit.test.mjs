@@ -27,6 +27,11 @@ test("弹窗里改的偏好出现在提交载荷里", async () => {
     services.workflowView.setPreference("tableTranslation", "translate");
     assert.equal(workflowFeature.collectRunPayload().translation?.tables, "translate");
     services.workflowView.setPreference("tableTranslation", "keep");
+
+    assert.equal(workflowFeature.collectRunPayload().translation?.custom_rules_text, "");
+    services.workflowView.setPreference("instructions", "用大白话");
+    assert.equal(workflowFeature.collectRunPayload().translation?.custom_rules_text, "用大白话");
+    services.workflowView.setPreference("instructions", "");
   } finally {
     root.unmount();
     services.dispose();
