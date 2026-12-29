@@ -6,9 +6,9 @@ use axum::extract::State;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
-use crate::keys::quiet_thinking;
+use crate::keys::{key_problem, quiet_thinking};
 use crate::secrets::redact;
 use crate::store::{Order, Route};
 use crate::AppState;
@@ -152,18 +152,26 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
         return Err(error(StatusCode::UNAUTHORIZED, "order_closed", "this order is closed or expired"));
     }
     let tier = upstream.tier(&order);
-    let route = state
-        .store
-        .route(tier)
-        .map_err(internal)?
-        .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured"))?;
-    if route.protocol != upstream.protocol() {
+    // 这单开的时候定下的在前，然后是这一档现在的首选和备用；只有同一种协议的接得上
+    let mut routes: Vec<Route> = if tier == order.mode.as_str() { order.route.iter().cloned().collect() } else { Vec::new() };
+    for route in state.store.tier_routes(tier).map_err(internal)? {
+        if !routes.contains(&route) {
+            routes.push(route);
+        }
+    }
+    let Some(first) = routes.first() else {
+        return Err(error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured"));
+    };
+    if first.protocol != upstream.protocol() {
         return Err(error(
             StatusCode::BAD_REQUEST,
             "wrong_protocol",
-            &format!("this order's {tier} tier uses the {} protocol", route.protocol),
+            &format!("this order's {tier} tier uses the {} protocol", first.protocol),
         ));
     }
+    routes.retain(|route| route.protocol == upstream.protocol());
+    // 好的在前；都坏了照旧按先后试
+    routes.sort_by_key(|route| !state.keys.is_usable(&route.key_env));
     if upstream == Upstream::GlmOcr {
         if order.ocr_pages >= order.pages {
             return Err(error(StatusCode::TOO_MANY_REQUESTS, "order_page_limit_exceeded", "OCR pages reached this order's page count"));
@@ -171,43 +179,34 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
     } else if order.tokens_used >= order.token_budget {
         return Err(error(StatusCode::TOO_MANY_REQUESTS, "order_token_budget_exceeded", "this order used up its token budget"));
     }
-    let mut payload: Value = serde_json::from_slice(&body)
+    let payload: Value = serde_json::from_slice(&body)
         .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_request_error", "request body must be JSON"))?;
-    let Some(object) = payload.as_object_mut() else {
+    let Some(object) = payload.as_object() else {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request_error", "request body must be a JSON object"));
     };
-    // 模型由这一档定，客户端选不了
-    object.insert("model".to_string(), Value::String(route.model.clone()));
-    if upstream == Upstream::OpenAiChat {
-        quiet_thinking(&route.base_url, object);
-    }
-    let key = state.keys.get(&route.key_env).ok_or_else(|| {
-        tracing::error!("relay key {} is not set for tier {tier}", route.key_env);
-        error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured")
-    })?;
-
-    let mut request = state.client.post(upstream.url(&route)).json(&payload);
-    request = match upstream {
-        Upstream::AnthropicMessages => {
-            let version = headers.get("anthropic-version").cloned().unwrap_or_else(|| HeaderValue::from_static("2023-06-01"));
-            let mut request = request.header("x-api-key", key.as_str()).header("anthropic-version", version);
-            if let Some(beta) = headers.get("anthropic-beta") {
-                request = request.header("anthropic-beta", beta.clone());
-            }
-            request
+    let mut last = Err(error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured"));
+    for route in &routes {
+        let Some(key) = state.keys.get(&route.key_env) else {
+            tracing::error!("relay key {} is not set for tier {tier}", route.key_env);
+            continue;
+        };
+        let mut object = object.clone();
+        // 模型由这一档定，客户端选不了
+        object.insert("model".to_string(), Value::String(route.model.clone()));
+        if upstream == Upstream::OpenAiChat {
+            quiet_thinking(&route.base_url, &mut object);
         }
-        _ => request.bearer_auth(key.as_str()),
-    };
-    let response = request.send().await.map_err(|failure| {
-        let message = redact(&failure.to_string(), std::slice::from_ref(&key));
-        tracing::warn!("relay upstream request failed: {message}");
-        error(StatusCode::BAD_GATEWAY, "upstream_unreachable", &message)
-    })?;
-    let status = response.status();
-    let content_type = response.headers().get(header::CONTENT_TYPE).cloned();
-    let bytes = response.bytes().await.map_err(|failure| {
-        error(StatusCode::BAD_GATEWAY, "upstream_unreachable", &redact(&failure.to_string(), std::slice::from_ref(&key)))
-    })?;
+        let answer = send(state, upstream, headers, route, &key, &object).await?;
+        let problem = if answer.status.is_success() { None } else { key_problem(answer.status.as_u16(), &String::from_utf8_lossy(&answer.bytes)) };
+        if answer.status.is_success() || problem.is_some() {
+            state.keys.mark(&route.key_env, problem);
+        }
+        last = Ok((route, key, answer));
+        // key 坏了才换下一家；别的错换一家也没道理，原样回给客户端
+        let Some(problem) = problem else { break };
+        tracing::error!("relay key {} does not work: {problem}", route.key_env);
+    }
+    let (route, key, Answer { status, content_type, bytes }) = last?;
     let usage = if status.is_success() { usage_from_body(upstream, &bytes) } else { Usage::default() };
     state
         .store
@@ -223,6 +222,39 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
         reply.headers_mut().insert(header::CONTENT_TYPE, content_type);
     }
     Ok(reply)
+}
+
+struct Answer {
+    status: reqwest::StatusCode,
+    content_type: Option<HeaderValue>,
+    bytes: Bytes,
+}
+
+async fn send(
+    state: &AppState, upstream: Upstream, headers: &HeaderMap, route: &Route, key: &str, payload: &Map<String, Value>,
+) -> Result<Answer, Response> {
+    let known = [key.to_owned()];
+    let mut request = state.client.post(upstream.url(route)).json(payload);
+    request = match upstream {
+        Upstream::AnthropicMessages => {
+            let version = headers.get("anthropic-version").cloned().unwrap_or_else(|| HeaderValue::from_static("2023-06-01"));
+            let mut request = request.header("x-api-key", key).header("anthropic-version", version);
+            if let Some(beta) = headers.get("anthropic-beta") {
+                request = request.header("anthropic-beta", beta.clone());
+            }
+            request
+        }
+        _ => request.bearer_auth(key),
+    };
+    let unreachable = |failure: reqwest::Error| {
+        let message = redact(&failure.to_string(), &known);
+        tracing::warn!("relay upstream request failed: {message}");
+        error(StatusCode::BAD_GATEWAY, "upstream_unreachable", &message)
+    };
+    let response = request.send().await.map_err(unreachable)?;
+    let (status, content_type) = (response.status(), response.headers().get(header::CONTENT_TYPE).cloned());
+    let bytes = response.bytes().await.map_err(unreachable)?;
+    Ok(Answer { status, content_type, bytes })
 }
 
 #[cfg(test)]

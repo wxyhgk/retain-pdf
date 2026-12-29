@@ -125,7 +125,15 @@ async fn main() -> Result<()> {
             });
             let listener = tokio::net::TcpListener::bind(&listen).await?;
             tracing::info!("retainpdf-relay listening on {listen}");
-            axum::serve(listener, app(AppState::new(store, public_url)?.with_keys(keys).with_admin(&admin_password_sha256))).await?;
+            let state = AppState::new(store, public_url)?.with_keys(keys).with_admin(&admin_password_sha256);
+            let checker = state.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(600)).await;
+                    retainpdf_relay::admin::tiers::recheck(&checker).await;
+                }
+            });
+            axum::serve(listener, app(state)).await?;
         }
         Command::Admin { command } => admin(&store, &keys, command)?,
     }
@@ -163,7 +171,12 @@ fn admin(store: &Store, keys: &Keys, command: Admin) -> Result<()> {
             println!("ok");
         }
         Admin::TierShow => {
-            for route in store.routes()? {
+            // 每档首选在前，备用跟在后面
+            let mut routes = Vec::new();
+            for tier in ["classic", "agent", "ocr"] {
+                routes.extend(store.tier_routes(tier)?);
+            }
+            for route in routes {
                 let key_set = keys.get(&route.key_env).is_some();
                 println!(
                     "{:8} {:8} {} {} key_env={} ({}) per_page_tokens={}",

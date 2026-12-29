@@ -1,4 +1,5 @@
-//! 管理页换服务商、模型、key：先试再换，试不过就原样不动；key 不回给页面、不进库；换了马上生效。
+//! 管理页放多家的 key、给每档排首选和备用：先试再换，试不过就原样不动；key 不回给页面、不进库；换了马上生效；
+//! 首选的 key 坏了自动用备用，开着的单不跟着后台改。
 
 use std::sync::Arc;
 
@@ -31,7 +32,7 @@ async fn upstream() -> String {
             _ => (StatusCode::OK, Json(json!({ "answered_with": key[key.len() - 4..], "usage": { "input_tokens": 1, "output_tokens": 1 } }))),
         }
     };
-    let router = Router::new().route("/a/messages", post(answer)).route("/b/chat/completions", post(answer)).route("/ocr", post(answer));
+    let router = Router::new().route("/a/messages", post(answer)).route("/a2/messages", post(answer)).route("/b/chat/completions", post(answer)).route("/ocr", post(answer));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
@@ -43,6 +44,8 @@ struct Page {
     store: Store,
     router: Router,
     cookie: String,
+    keys: Keys,
+    state: AppState,
 }
 
 impl Drop for Page {
@@ -61,17 +64,19 @@ impl Page {
         let provider = |id, protocol, path: &str, key_env, model| Provider { id, label: id, protocol, base_url: format!("{base}{path}"), key_env, model };
         let keys = Keys::open(&dir.join("keys.json")).unwrap();
         keys.set("TIERS_KEY_A", GOOD).unwrap();
-        let mut state = AppState::new(store.clone(), "https://relay.example.com".into()).unwrap().with_keys(keys).with_admin(&hash_token(PASSWORD));
+        keys.set("TIERS_KEY_A2", "good-key-0123456789-spare").unwrap();
+        let mut state = AppState::new(store.clone(), "https://relay.example.com".into()).unwrap().with_keys(keys.clone()).with_admin(&hash_token(PASSWORD));
         state.providers = Arc::new([
             provider("a", "anthropic", "/a", "TIERS_KEY_A", "m"), provider("b", "openai", "/b", "TIERS_KEY_B", "m"),
             provider("ocr", "glm_ocr", "/ocr", "TIERS_KEY_B", "glm-ocr"),
+            provider("a2", "anthropic", "/a2", "TIERS_KEY_A2", "m"),
         ]);
         for (tier, limit) in [("classic", 1000), ("agent", 2000)] {
             let route = Route { tier: tier.into(), protocol: "anthropic".into(), base_url: format!("{base}/a"), model: "m".into(),
                 key_env: "TIERS_KEY_A".into(), per_page_tokens: limit };
             store.set_route(&route).unwrap();
         }
-        let mut page = Self { dir, store, router: app(state), cookie: String::new() };
+        let mut page = Self { dir, store, router: app(state.clone()), cookie: String::new(), keys, state };
         let login = page.send("POST", "/admin/api/login", &[], Some(json!({ "password": PASSWORD }))).await;
         page.cookie = login.2;
         page
@@ -89,10 +94,38 @@ impl Page {
         (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null), cookie)
     }
 
-    async fn change(&self, tier: &str, provider: &str, model: &str, key: &str) -> (StatusCode, String) {
-        let body = json!({ "provider": provider, "model": model, "key": key, "password": PASSWORD });
-        let (status, reply, _) = self.send("POST", &format!("/admin/api/tiers/{tier}"), &[], Some(body)).await;
+    /// 回 (状态, 报错)。
+    async fn post(&self, path: &str, body: Value) -> (StatusCode, String) {
+        let (status, reply, _) = self.send("POST", &format!("/admin/api/{path}"), &[], Some(body)).await;
         (status, reply["error"]["message"].as_str().unwrap_or("").to_owned())
+    }
+
+    async fn key(&self, provider: &str, key: &str) -> (StatusCode, String) {
+        self.post(&format!("keys/{provider}"), json!({ "key": key, "password": PASSWORD })).await
+    }
+
+    async fn change(&self, tier: &str, position: usize, provider: &str, model: &str) -> (StatusCode, String) {
+        self.post(&format!("tiers/{tier}"), json!({ "provider": provider, "model": model, "position": position })).await
+    }
+
+    /// 激活一台设备，回它的凭证。
+    async fn device(&self) -> String {
+        let (_, invite) = self.store.create_account("basic", 1, "", chrono::Utc::now()).unwrap();
+        let device = self.send("POST", "/v1/devices/activate", &[], Some(json!({ "invite_code": invite }))).await.1;
+        format!("Bearer {}", device["device_token"].as_str().unwrap())
+    }
+
+    /// 开一单普通翻译，回 (协议, 凭证)。
+    async fn order(&self, device: &str) -> (String, String) {
+        let order = self.send("POST", "/v1/orders", &[("authorization", device)], Some(json!({ "mode": "classic", "pages": 2 }))).await.1;
+        (order["protocol"].as_str().unwrap().to_owned(), order["order_token"].as_str().unwrap().to_owned())
+    }
+
+    /// 发一次翻译，回 (状态, 用的哪把 key 的末尾)。
+    async fn ask(&self, (protocol, token): &(String, String)) -> (StatusCode, Value) {
+        let path = if protocol == "anthropic" { "/relay/anthropic/v1/messages" } else { "/relay/openai/v1/chat/completions" };
+        let (status, reply, _) = self.send("POST", path, &[("x-api-key", token)], Some(json!({}))).await;
+        (status, reply["answered_with"].clone())
     }
 
     async fn tiers(&self) -> Value {
@@ -100,28 +133,29 @@ impl Page {
     }
 }
 
+fn refused((status, message): (StatusCode, String), part: &str) {
+    assert!(status == StatusCode::BAD_REQUEST && message.contains(part), "{status} {message}");
+}
+
+const DONE: (StatusCode, String) = (StatusCode::OK, String::new());
+
 #[tokio::test]
 async fn a_new_key_is_tried_first_and_used_at_once() {
     let page = Page::new("key").await;
-    let (_, invite) = page.store.create_account("basic", 1, "", chrono::Utc::now()).unwrap();
-    let device = page.send("POST", "/v1/devices/activate", &[], Some(json!({ "invite_code": invite }))).await.1;
-    let bearer = format!("Bearer {}", device["device_token"].as_str().unwrap());
-    let order = page.send("POST", "/v1/orders", &[("authorization", &bearer)], Some(json!({ "mode": "classic", "pages": 2 }))).await.1;
-    let token = order["order_token"].as_str().unwrap().to_owned();
-    let ask = || async { page.send("POST", "/relay/anthropic/v1/messages", &[("x-api-key", &token)], Some(json!({}))).await.1["answered_with"].clone() };
-    assert_eq!(ask().await, "tail");
+    let order = page.order(&page.device().await).await;
+    assert_eq!(page.ask(&order).await.1, "tail");
 
-    let (status, message) = page.change("classic", "a", "m", "wrong-key-0123456789").await;
+    let (status, message) = page.key("a", "wrong-key-0123456789").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(message.contains("不认这把 key") && !message.contains("wrong-key"), "{message}");
-    assert_eq!(ask().await, "tail", "试不过就原样不动");
+    refused(page.key("a", "short").await, "不像一把 key");
+    assert_eq!(page.ask(&order).await.1, "tail", "试不过就原样不动");
 
-    assert_eq!(page.change("classic", "a", "m", &format!(" {NEXT}\n")).await, (StatusCode::OK, String::new()));
-    assert_eq!(ask().await, "next", "没重启，开着的单接着用新的");
+    assert_eq!(page.key("a", &format!(" {NEXT}\n")).await, DONE);
+    assert_eq!(page.ask(&order).await.1, "next", "没重启，开着的单接着用新的");
     let shown = page.tiers().await;
-    assert_eq!((&shown["tiers"][0]["key_tail"], &shown["tiers"][1]["key_tail"], &shown["tiers"][0]["running"]), (&json!("next"), &json!("next"), &json!(1)));
+    assert_eq!(shown["providers"][0]["key_tail"], "next");
     assert!(!shown.to_string().contains(NEXT));
-    assert_eq!(page.store.route("classic").unwrap().unwrap().per_page_tokens, 1000, "每页上限不动");
 
     let file = page.dir.join("keys.json");
     assert_eq!(Keys::open(&file).unwrap().get("TIERS_KEY_A").as_deref(), Some(NEXT), "重启后还在");
@@ -131,31 +165,73 @@ async fn a_new_key_is_tried_first_and_used_at_once() {
         let bytes = std::fs::read(page.dir.join(name)).unwrap_or_default();
         assert!(!bytes.windows(NEXT.len()).any(|part| part == NEXT.as_bytes()), "{name} 里有 key 原文");
     }
+
+    let wrong = json!({ "key": NEXT, "password": "wrong" });
+    for _ in 0..5 {
+        refused(page.post("keys/a", wrong.clone()).await, "密码不对");
+    }
+    assert_eq!(page.key("a", GOOD).await.0, StatusCode::TOO_MANY_REQUESTS, "猜密码一样会锁");
 }
 
 #[tokio::test]
-async fn the_provider_can_be_switched_only_to_one_on_the_list() {
-    let page = Page::new("provider").await;
-    let refused = |(status, message): (StatusCode, String), part: &str| assert!(status == StatusCode::BAD_REQUEST && message.contains(part), "{status} {message}");
-    refused(page.change("classic", "b", "m", "").await, "还没有 key");
-    refused(page.change("classic", "b", "no-such-model", GOOD).await, "model not found");
-    refused(page.change("classic", "ocr", "glm-ocr", GOOD).await, "没有这家");
-    refused(page.change("ocr", "a", "m", "").await, "没有这家");
-    refused(page.change("classic", "https://evil.example", "m", "").await, "没有这家");
-    refused(page.change("classic", "a", "m", "short").await, "不像一把 key");
-    refused(page.change("classic", "a", "", "").await, "模型名不对");
-    assert_eq!(page.change("other", "a", "m", "").await.0, StatusCode::NOT_FOUND);
-    assert_eq!(page.tiers().await["providers"][1]["key_tail"], Value::Null, "没换成的不留下 key");
+async fn each_tier_takes_several_providers_from_the_list() {
+    let page = Page::new("list").await;
+    refused(page.change("classic", 1, "b", "m").await, "还没有 key");
+    assert_eq!(page.key("b", GOOD).await, DONE);
+    refused(page.change("classic", 1, "b", "no-such-model").await, "model not found");
+    refused(page.change("classic", 1, "ocr", "glm-ocr").await, "没有这家");
+    refused(page.change("ocr", 0, "a", "m").await, "没有这家");
+    refused(page.change("classic", 1, "https://evil.example", "m").await, "没有这家");
+    refused(page.change("classic", 1, "a", "m").await, "已经在里面");
+    refused(page.change("classic", 2, "b", "m").await, "重新打开");
+    refused(page.change("classic", 1, "b", "").await, "模型名不对");
+    assert_eq!(page.change("other", 0, "a", "m").await.0, StatusCode::NOT_FOUND);
 
-    assert_eq!(page.change("classic", "b", "m2", GOOD).await.0, StatusCode::OK);
-    assert_eq!(page.change("ocr", "ocr", "glm-ocr", "").await.0, StatusCode::OK, "同一把 key 不用再填");
-    let route = page.store.route("classic").unwrap().unwrap();
-    assert_eq!((route.protocol.as_str(), route.model.as_str(), route.per_page_tokens), ("openai", "m2", 1000));
-    assert_eq!(page.tiers().await["tiers"][2]["provider"], "ocr");
+    assert_eq!(page.change("classic", 1, "b", "m2").await, DONE);
+    assert_eq!(page.change("classic", 2, "a", "m3").await, DONE);
+    assert_eq!(page.change("ocr", 0, "ocr", "glm-ocr").await, DONE, "没配过的档也能配");
+    let models = || page.store.tier_routes("classic").unwrap().into_iter().map(|route| route.model).collect::<Vec<_>>();
+    assert_eq!(models(), ["m", "m2", "m3"]);
+    assert_eq!(page.post("tiers/classic/first", json!({ "position": 1 })).await, DONE);
+    assert_eq!(models(), ["m2", "m", "m3"]);
+    assert_eq!(page.post("tiers/classic/remove", json!({ "position": 2 })).await, DONE);
+    refused(page.post("tiers/classic/remove", json!({ "position": 0 })).await, "没有这个备用");
+    assert_eq!(models(), ["m2", "m"]);
+    let routes = page.store.tier_routes("classic").unwrap();
+    assert!(routes.iter().all(|route| route.per_page_tokens == 1000), "每页上限沿用原来的");
+    assert_eq!(page.store.tier_routes("agent").unwrap().len(), 1, "别的档不受影响");
+}
 
-    let wrong = json!({ "provider": "a", "model": "m", "password": "wrong" });
-    for _ in 0..5 {
-        assert_eq!(page.send("POST", "/admin/api/tiers/classic", &[], Some(wrong.clone())).await.0, StatusCode::BAD_REQUEST);
-    }
-    assert_eq!(page.change("classic", "a", "m", "").await.0, StatusCode::TOO_MANY_REQUESTS, "猜密码一样会锁");
+#[tokio::test]
+async fn a_broken_key_hands_over_to_the_backup() {
+    let page = Page::new("backup").await;
+    let device = page.device().await;
+    assert_eq!(page.key("b", NEXT).await, DONE);
+    assert_eq!(page.change("classic", 1, "b", "m").await, DONE);
+    let running = page.order(&device).await;
+    assert_eq!((running.0.as_str(), page.ask(&running).await.1), ("anthropic", json!("tail")));
+
+    // 首选的 key 被作废：撞上的那一次照实报错（备用是另一种协议，接不上），新单马上用备用
+    page.keys.set("TIERS_KEY_A", "revoked-key-0123456789").unwrap();
+    assert_eq!(page.ask(&running).await.0, StatusCode::UNAUTHORIZED);
+    let next = page.order(&device).await;
+    assert_eq!((next.0.as_str(), page.ask(&next).await), ("openai", (StatusCode::OK, json!("next"))));
+    let shown = page.tiers().await;
+    assert_eq!((&shown["providers"][0]["broken"]["reason"], &shown["tiers"][0]["routes"][0]["usable"]), (&json!("对方不认这把 key"), &json!(false)));
+
+    // 同一种协议的备用：同一次请求里就接上，用户没感觉
+    assert_eq!(page.change("classic", 2, "a2", "m").await, DONE);
+    assert_eq!(page.ask(&running).await, (StatusCode::OK, json!("pare")));
+
+    // 换上好的 key 就回到首选；开着的单照旧用开单时那家
+    assert_eq!(page.key("a", GOOD).await, DONE);
+    assert_eq!(page.tiers().await["providers"][0]["broken"], Value::Null);
+    assert_eq!(page.ask(&next).await.1, "next");
+    let last = page.order(&device).await;
+    assert_eq!((last.0.as_str(), page.ask(&last).await.1), ("anthropic", json!("tail")));
+
+    // 坏了的过一阵自己再试，好了就接着用
+    page.keys.mark("TIERS_KEY_A", Some("余额不足"));
+    retainpdf_relay::admin::tiers::recheck(&page.state).await;
+    assert_eq!(page.keys.broken("TIERS_KEY_A"), None);
 }

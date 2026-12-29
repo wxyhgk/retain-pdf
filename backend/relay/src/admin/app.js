@@ -58,6 +58,7 @@ async function load() {
   plans = data.plans;
   show("home");
   draw();
+  checkKeys().catch(() => {});
 }
 
 function draw() {
@@ -208,51 +209,99 @@ async function usage(it) {
 }
 
 const TIER_NAMES = { classic: "普通翻译", agent: "精翻", ocr: "OCR（识别 PDF）" };
-const keyText = (tail) => (tail === null ? "还没填 key" : `key 末尾 ${tail || "看不出"}`);
+const clock = (time) => new Date(time).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const small = (text, run, className = "") => el("button", { textContent: text, type: "button", className: `small ${className}`, onclick: run });
+
+/** 用着的 key 坏了，在首页上说。 */
+async function checkKeys() {
+  const { providers } = await api("GET", "tiers");
+  const broken = keysOf(providers).filter((one) => one.used && one.broken);
+  $("#alarm").hidden = broken.length === 0;
+  $("#alarm").textContent = broken.map((one) => `${one.label} 的 key 从 ${clock(one.broken.since)} 起用不了：${one.broken.reason}。点这里处理`).join("\n");
+}
+
+/** 几个服务商共用一把 key 的（智谱翻译和 OCR），只列一次。 */
+const keysOf = (providers) => providers.filter((one, at) => providers.findIndex((other) => other.key === one.key) === at);
 
 async function showTiers() {
   try {
     const data = await api("GET", "tiers");
-    const rows = data.tiers.map((it) => {
-      const provider = data.providers.find((one) => one.id === it.provider);
-      return el("div", { className: "tier" },
-        el("div", {}, el("b", { textContent: TIER_NAMES[it.tier] }),
-          el("div", { className: "soft", textContent: it.model ? `${provider?.label || "别的服务商"} · ${it.model}` : "还没配" }),
-          el("div", { className: it.key_tail === null ? "warn" : "soft", textContent: keyText(it.key_tail) })),
-        el("button", { textContent: "更换", type: "button", onclick: () => changeTier(it, data.providers) }));
+    const nameOfProvider = (id) => data.providers.find((one) => one.id === id)?.label || "别的服务商";
+    const tiers = data.tiers.map((it) => {
+      const can = data.providers.filter((one) => one.ocr === (it.tier === "ocr"));
+      const move = (what, position, text) => async () => {
+        try {
+          await api("POST", `tiers/${it.tier}/${what}`, { position });
+          toast(text);
+        } catch (failure) {
+          toast(failure.message);
+        }
+        await showTiers();
+      };
+      const lines = it.routes.map((route, at) => el("div", { className: "line" },
+        el("div", {}, el("span", { className: "soft", textContent: at === 0 ? "首选 " : `备用 ${at} ` }), `${nameOfProvider(route.provider)} · ${route.model}`,
+          route.usable ? null : el("span", { className: "warn", textContent: " 用不了" })),
+        small("更换", () => changeTier(it, at, can)),
+        at === 0 ? null : small("设为首选", move("first", at, "已设为首选")),
+        at === 0 ? null : small("去掉", move("remove", at, "已去掉"), "danger")));
+      // OCR 现在只有一家，没有备用可加
+      const canAdd = it.routes.length === 0 || (it.routes.length < 5 && it.tier !== "ocr");
+      return el("div", { className: "tier" }, el("b", { textContent: TIER_NAMES[it.tier] }), ...lines,
+        canAdd ? small(it.routes.length ? "加一家备用" : "配置", () => changeTier(it, it.routes.length, can)) : null);
     });
-    ask("模型和 key", rows);
+    const keys = keysOf(data.providers).map((one) => el("div", { className: "line" },
+      el("div", {}, one.label, el("div", { className: one.broken ? "warn" : "soft",
+        textContent: one.key_tail === null ? "还没填" : `末尾 ${one.key_tail || "看不出"}${one.broken ? `，${clock(one.broken.since)} 起用不了：${one.broken.reason}` : ""}` })),
+      small(one.key_tail === null ? "填 key" : "换 key", () => changeKey(one)),
+      one.key_tail === null ? null : small("试一下", () => tryKey(one))));
+    ask("模型和 key", [el("p", { className: "soft", textContent: "首选的 key 失效或没钱了，自动换到下一家备用。" }), ...tiers, el("h3", { textContent: "各家的 key" }), ...keys]);
   } catch (failure) {
     toast(failure.message);
   }
 }
 
-function changeTier(it, all) {
-  const providers = all.filter((one) => one.ocr === (it.tier === "ocr"));
-  const now = all.find((one) => one.id === it.provider);
-  const provider = el("select", {}, ...providers.map((one) => el("option", { value: one.id, selected: one.id === it.provider, textContent: one.label })));
-  const model = el("input", { required: true, maxLength: 100, autocomplete: "off", spellcheck: false, value: it.model || "" });
+const passwordInput = () => el("input", { type: "password", required: true, autocomplete: "current-password" });
+
+function changeKey(one) {
   // 不用 type=password：浏览器会把 key 当成登录密码记下来
-  const key = el("input", { className: "secret", maxLength: 400, autocomplete: "off", spellcheck: false });
-  const password = el("input", { type: "password", required: true, autocomplete: "current-password" });
-  const note = el("p", { className: "warn" });
-  const update = () => {
-    const chosen = providers.find((one) => one.id === provider.value);
-    key.placeholder = chosen.key_tail === null ? "这家还没有 key，要填一把" : `不填就接着用末尾 ${chosen.key_tail} 的那把`;
-    key.required = chosen.key_tail === null;
-    note.textContent = it.running && now && chosen.protocol !== now.protocol ? `有 ${it.running} 个任务正在跑，换成这家会让它们失败。` : "";
-  };
+  const key = el("input", { className: "secret", required: true, maxLength: 400, autocomplete: "off", spellcheck: false });
+  const password = passwordInput();
+  ask(`${one.key_tail === null ? "填" : "换"} ${one.label} 的 key`, [el("label", {}, "新的 key", key), el("label", {}, "管理密码（再输一次）", password),
+    para("会先拿它试一次，能用才换；马上生效，不用重启。")], "试一下并保存", async () => {
+    await api("POST", `keys/${one.id}`, { key: key.value, password: password.value });
+    toast("已保存");
+    await Promise.all([showTiers(), checkKeys()]);
+  });
+}
+
+function tryKey(one) {
+  const password = passwordInput();
+  ask(`试一下 ${one.label} 的 key`, [para("真发一个最小的请求，看还能不能用。"), el("label", {}, "管理密码（再输一次）", password)], "试一下", async () => {
+    try {
+      await api("POST", `keys/${one.id}`, { password: password.value });
+    } finally {
+      checkKeys().catch(() => {});
+    }
+    toast("能用");
+    await showTiers();
+  });
+}
+
+function changeTier(it, position, can) {
+  const now = it.routes[position];
+  const ready = can.filter((one) => one.key_tail !== null);
+  if (!ready.length) return toast("先在下面填一家的 key");
+  const provider = el("select", {}, ...ready.map((one) => el("option", { value: one.id, selected: one.id === now?.provider, textContent: one.label })));
+  const model = el("input", { required: true, maxLength: 100, autocomplete: "off", spellcheck: false, value: now?.model || "" });
   provider.onchange = () => {
-    model.value = provider.value === it.provider ? it.model : providers.find((one) => one.id === provider.value).model;
-    update();
+    model.value = provider.value === now?.provider ? now.model : ready.find((one) => one.id === provider.value).model;
   };
-  if (!it.provider) provider.onchange();
-  update();
-  ask(`更换「${TIER_NAMES[it.tier]}」`, [el("label", {}, "服务商", provider), el("label", {}, "模型", model), el("label", {}, "新的 key", key),
-    el("label", {}, "管理密码（再输一次）", password), note,
-    el("p", { className: "soft", textContent: "会先拿它试一次，能用才换；马上生效，不用重启。同一家的 key 几处共用，换一处就都换了。" })], "试一下并更换", async () => {
-    await api("POST", `tiers/${it.tier}`, { provider: provider.value, model: model.value, key: key.value, password: password.value });
-    toast("已更换");
+  if (!ready.some((one) => one.id === now?.provider)) provider.onchange();
+  const place = position === 0 ? "首选" : `备用 ${position}`;
+  ask(`${TIER_NAMES[it.tier]}的${place}`, [el("label", {}, "服务商（只列填好 key 的）", provider), el("label", {}, "模型", model),
+    para("会先试一次，能用才换。正在跑的任务接着用原来的，新任务用新的。")], "试一下并保存", async () => {
+    await api("POST", `tiers/${it.tier}`, { provider: provider.value, model: model.value, position });
+    toast("已保存");
     await showTiers();
   });
 }
@@ -276,6 +325,7 @@ $("#logout").onclick = async () => {
 };
 $("#new").onclick = create;
 $("#tiers").onclick = showTiers;
+$("#alarm").onclick = showTiers;
 $("#search").oninput = draw;
 load().catch((failure) => {
   show("login");

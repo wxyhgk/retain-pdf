@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::billing::{self, Mode, Settlement};
 use crate::secrets::{hash_token, new_token};
@@ -76,7 +76,9 @@ CREATE TABLE IF NOT EXISTS orders (
     anomaly TEXT,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
-    closed_at TEXT
+    closed_at TEXT,
+    -- 开单时定下的连接（Route 的 JSON，没有 key）：开着的单不跟着后台改。以前的单是 NULL，用这一档现在的
+    route TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_orders_open ON orders(status, expires_at);
 CREATE TABLE IF NOT EXISTS usage (
@@ -103,6 +105,17 @@ CREATE TABLE IF NOT EXISTS routes (
     key_env TEXT NOT NULL,
     per_page_tokens INTEGER NOT NULL DEFAULT 0
 );
+-- 每档的备用：首选的 key 坏了按 position 从小到大换（2026-12-29）。首选还在 routes 里。
+CREATE TABLE IF NOT EXISTS backup_routes (
+    tier TEXT NOT NULL CHECK (tier IN ('classic', 'agent', 'ocr')),
+    position INTEGER NOT NULL,
+    protocol TEXT NOT NULL CHECK (protocol IN ('anthropic', 'openai', 'glm_ocr')),
+    base_url TEXT NOT NULL,
+    model TEXT NOT NULL,
+    key_env TEXT NOT NULL,
+    per_page_tokens INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (tier, position)
+);
 -- 管理页上做过什么（登录、开户、续期……），只追加。
 CREATE TABLE IF NOT EXISTS admin_log (
     entry_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -126,7 +139,7 @@ pub struct Store {
     conn: Arc<Mutex<Connection>>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Route {
     pub tier: String,
     pub protocol: String,
@@ -162,6 +175,7 @@ pub struct Order {
     pub ocr_pages: i64,
     pub status: String,
     pub expires_at: DateTime<Utc>,
+    pub route: Option<Route>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -191,7 +205,6 @@ pub enum OpenOrder {
     NoPeriod,
     Insufficient { needed: i64, left: i64 },
     TooManyOpen,
-    NotConfigured,
 }
 
 pub enum CloseOrder {
@@ -391,11 +404,42 @@ impl Store {
         })
     }
 
-    /// 这一档还开着几单（换协议会断掉它们）。
-    pub fn open_orders_of(&self, mode: &str) -> Result<i64> {
+    /// 这一档的首选和备用，按先后。
+    pub fn tier_routes(&self, tier: &str) -> Result<Vec<Route>> {
         self.with(|conn| {
-            let sql = "SELECT COUNT(*) FROM orders WHERE status = 'open' AND mode = ?1 AND expires_at > ?2";
-            Ok(conn.query_row(sql, params![mode, now_text(Utc::now())], |row| row.get(0))?)
+            let mut stmt = conn.prepare(
+                "SELECT tier, protocol, base_url, model, key_env, per_page_tokens FROM (
+                     SELECT tier, protocol, base_url, model, key_env, per_page_tokens, 0 AS position FROM routes WHERE tier = ?1
+                     UNION ALL SELECT tier, protocol, base_url, model, key_env, per_page_tokens, position FROM backup_routes WHERE tier = ?1
+                 ) ORDER BY position",
+            )?;
+            let rows = stmt.query_map(params![tier], row_to_route)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 整个换掉这一档的首选（第一个）和备用。
+    pub fn set_tier_routes(&self, tier: &str, routes: &[Route]) -> Result<()> {
+        anyhow::ensure!(!routes.is_empty(), "a tier needs at least one route");
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute("DELETE FROM backup_routes WHERE tier = ?1", params![tier])?;
+            tx.execute("DELETE FROM routes WHERE tier = ?1", params![tier])?;
+            for (position, route) in routes.iter().enumerate() {
+                let (table, column, value) = if position == 0 { ("routes", "", "") } else { ("backup_routes", ", position", ", ?7") };
+                let sql = format!(
+                    "INSERT INTO {table} (tier, protocol, base_url, model, key_env, per_page_tokens{column}) VALUES (?1, ?2, ?3, ?4, ?5, ?6{value})"
+                );
+                let position = position as i64;
+                let mut values: Vec<&dyn rusqlite::ToSql> =
+                    vec![&tier, &route.protocol, &route.base_url, &route.model, &route.key_env, &route.per_page_tokens];
+                if position > 0 {
+                    values.push(&position);
+                }
+                tx.execute(&sql, &values[..])?;
+            }
+            tx.commit()?;
+            Ok(())
         })
     }
 
@@ -563,8 +607,7 @@ impl Store {
     }
 
     /// 开单：按 `页数 × 倍数` 预扣当期页额度，token 上限 `页数 × 这一档每页上限`。
-    pub fn open_order(&self, device: &Device, mode: Mode, pages: i64, job_ref: &str, now: DateTime<Utc>) -> Result<OpenOrder> {
-        let Some(route) = self.route(mode.as_str())? else { return Ok(OpenOrder::NotConfigured) };
+    pub fn open_order(&self, device: &Device, mode: Mode, pages: i64, job_ref: &str, route: &Route, now: DateTime<Utc>) -> Result<OpenOrder> {
         self.with(|conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let Some((period, _)) = current_period(&tx, &device.account_id, now)? else { return Ok(OpenOrder::NoPeriod) };
@@ -587,11 +630,11 @@ impl Store {
             let expires_at = now + Duration::hours(ORDER_TTL_HOURS);
             tx.execute(
                 "INSERT INTO orders (order_id, account_id, device_id, period_id, token_hash, mode, pages, credits_reserved,
-                     token_budget, job_ref, status, created_at, expires_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11, ?12)",
+                     token_budget, job_ref, status, created_at, expires_at, route)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11, ?12, ?13)",
                 params![
                     order_id, device.account_id, device.device_id, period, hash_token(&token), mode.as_str(), pages, needed,
-                    budget, job_ref, now_text(now), now_text(expires_at)
+                    budget, job_ref, now_text(now), now_text(expires_at), serde_json::to_string(route)?
                 ],
             )?;
             tx.execute(
@@ -607,7 +650,7 @@ impl Store {
                 credits_reserved: needed,
                 token_budget: budget,
                 expires_at: now_text(expires_at),
-                protocol: route.protocol,
+                protocol: route.protocol.clone(),
                 model: route.model.clone(),
             }))
         })
@@ -618,7 +661,7 @@ impl Store {
         self.with(|conn| {
             Ok(conn
                 .query_row(
-                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at, route
                      FROM orders WHERE token_hash = ?1",
                     params![hash_token(token)],
                     row_to_order,
@@ -683,7 +726,7 @@ impl Store {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let order = tx
                 .query_row(
-                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at, route
                      FROM orders WHERE order_id = ?1 AND account_id = ?2",
                     params![order_id, account_id],
                     row_to_order,
@@ -740,6 +783,10 @@ fn upgrade(conn: &mut Connection) -> Result<()> {
     if !has_key {
         tx.execute_batch("ALTER TABLE devices ADD COLUMN device_key_hash TEXT")?;
     }
+    let has_route: bool = tx.query_row("SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'route'", [], |row| row.get::<_, i64>(0))? > 0;
+    if !has_route {
+        tx.execute_batch("ALTER TABLE orders ADD COLUMN route TEXT")?;
+    }
     tx.commit()?;
     Ok(())
 }
@@ -747,7 +794,7 @@ fn upgrade(conn: &mut Connection) -> Result<()> {
 /// 还开着的单里符合 `filter`（只许写死的条件，`?1` 是 `value`）的。
 fn open_orders(tx: &rusqlite::Transaction<'_>, filter: &'static str, value: &str) -> Result<Vec<Order>> {
     let mut stmt = tx.prepare(&format!(
-        "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+        "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at, route
          FROM orders WHERE status = 'open' AND {filter}"
     ))?;
     let rows = stmt.query_map(params![value], row_to_order)?;
@@ -842,5 +889,6 @@ fn row_to_order(row: &rusqlite::Row<'_>) -> rusqlite::Result<Order> {
         ocr_pages: row.get(7)?,
         status: row.get(8)?,
         expires_at: parse_time(&expires),
+        route: row.get::<_, Option<String>>(10)?.and_then(|route| serde_json::from_str(&route).ok()),
     })
 }

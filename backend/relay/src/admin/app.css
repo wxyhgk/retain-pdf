@@ -35,6 +35,10 @@ table { width: 100%; border-collapse: collapse; }
 td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); font-weight: 400; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--main); color: var(--on-main); border-radius: 9px; padding: 8px 16px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.on { opacity: 1; }
-.tier { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.tier button { flex: none; }
+.tier { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.line { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 5px 0; }
+.line > div { flex: 1 1 180px; overflow-wrap: anywhere; }
+button.small { min-height: 32px; padding: 3px 10px; font-size: 14px; }
+dialog h3 { font-size: 15px; margin: 18px 0 0; }
+#alarm { width: 100%; margin-bottom: 12px; text-align: left; border-color: var(--bad); }
 .secret { -webkit-text-security: disc; }
