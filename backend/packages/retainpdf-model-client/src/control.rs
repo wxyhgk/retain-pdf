@@ -128,6 +128,8 @@ pub struct ControlContext {
     pub target_lang: String,
     pub target_language_name: String,
     pub domain_guidance: String,
+    /// 按本批原文挑出的任务记忆，不属于全书固定的领域说明。
+    pub memory_guidance: String,
     pub rule_guidance: String,
     /// 译前准备写的风格指南。
     pub style_guidance: String,
@@ -150,6 +152,7 @@ impl Default for ControlContext {
             target_lang: "zh-CN".into(),
             target_language_name: "简体中文".into(),
             domain_guidance: String::new(),
+            memory_guidance: String::new(),
             rule_guidance: String::new(),
             style_guidance: String::new(),
             extra_guidance: String::new(),
@@ -191,11 +194,16 @@ impl ControlContext {
     /// 全部说明，也用来算缓存的键。
     pub fn merged_guidance(&self) -> Result<String> {
         let terms = self.terms_guidance()?;
-        Ok(join([&self.domain_guidance, &self.rule_guidance, &self.style_guidance, &terms, &self.extra_guidance]))
+        Ok(join([&self.system_guidance(), &terms]))
     }
 
-    /// 放进 system 的部分，整次运行不变。术语每块不一样，放进来会让服务商的前缀缓存全打不中。
+    /// 直接翻公式的单段请求把匹配术语放到 user，系统说明仍带任务记忆。
     pub fn system_guidance(&self) -> String {
+        join([&self.stable_guidance(), &self.memory_guidance])
+    }
+
+    /// 全书共用的说明。任务记忆和匹配术语随批次变，放到缓存断点之后。
+    pub fn stable_guidance(&self) -> String {
         join([&self.domain_guidance, &self.rule_guidance, &self.style_guidance, &self.extra_guidance])
     }
 

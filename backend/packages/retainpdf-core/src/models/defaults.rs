@@ -31,9 +31,8 @@ pub(crate) fn default_end_page() -> i64 {
     -1
 }
 pub(crate) fn default_batch_size() -> i64 {
-    // 和翻译阶段读参数的默认(retainpdf-translate 的 spec.rs)对齐;
-    // 1 会禁用批翻译队列,使每个文本块独立发起请求。
-    8
+    // 普通翻译逐段请求，避免跨段串文、公式错位。
+    1
 }
 pub(crate) fn default_model_version() -> String {
     "vlm".to_string()

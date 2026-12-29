@@ -84,6 +84,11 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loa
     };
     let fix = spec.translates_toc.then(|| -> FixTranslations { Box::new(move |document| toc::fix(document, &fixing)) });
     let engine = engine(&spec.engine)?;
+    // 普通正文逐段请求。老客户端和已保存的任务仍可能传 8，不让它们把不同段落送进同一次翻译。
+    // 跨栏、跨页接续的同一段仍是一个单元，段间并发照旧。
+    if spec.engine == LEGACY {
+        request.batch_size = 1;
+    }
     let shared = Shared { client: &client, events: &events, sink: &StdoutSink, gate };
     let finished = execute(request, engine, shared, fix)?;
     if spec.translates_tables {

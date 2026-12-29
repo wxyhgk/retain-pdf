@@ -91,7 +91,7 @@ impl Translator<'_> {
     /// 回答就是译文。
     pub fn plain(&self, item: &Value, guidance: &str, cx: &ControlContext, how: How) -> Result<Value> {
         self.one(item, |unit| {
-            let messages = prompts::single(item, guidance, &cx.target_language_name)?;
+            let messages = prompts::single(item, guidance, cx)?;
             let content = self.request(&messages, 0.0, None, how, unit)?;
             let text = extract_single_translation(&content, &item.text("item_id")?)?;
             let payload = canonicalize(item, &result_entry("translate", &text))?;
@@ -103,7 +103,7 @@ impl Translator<'_> {
     /// 回答带 `<<<ITEM …>>>` 标签。
     pub fn tagged(&self, item: &Value, guidance: &str, cx: &ControlContext, how: How) -> Result<Value> {
         self.one(item, |unit| {
-            let messages = prompts::batch(std::slice::from_ref(item), guidance, &cx.target_language_name)?;
+            let messages = prompts::batch(std::slice::from_ref(item), guidance, cx)?;
             let mut result = parse(&self.request(&messages, 0.0, None, how, unit)?)?;
             check_members(std::slice::from_ref(item), &result)?;
             let payload = canonicalize(item, &result.remove(&item.text("item_id")?).unwrap_or_default())?;
@@ -136,7 +136,7 @@ impl Translator<'_> {
     }
 
     fn batch_once(&self, items: &[Value], guidance: &str, cx: &ControlContext, how: How, unit: Option<&Unit>) -> Result<Object> {
-        let messages = prompts::batch(items, guidance, &cx.target_language_name)?;
+        let messages = prompts::batch(items, guidance, cx)?;
         let mut truncated = None;
         let content = match self.request(&messages, 0.2, None, how, unit) {
             Ok(content) => content,

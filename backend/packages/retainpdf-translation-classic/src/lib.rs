@@ -57,7 +57,8 @@ pub fn translate_item(client: &Client, endpoint: &Endpoint, cx: &ControlContext,
         client,
         endpoint,
         run: &RunDiagnostics::new(settings, None),
-        cache: cache::Cache::new(translation_unit_cache_dir(), endpoint, &cx.mode)?,
+        // 用户点「重翻」得重新问一次，不能拿整书翻译的旧答案。重复重翻仍可复用单块结果。
+        cache: cache::Cache::new(translation_unit_cache_dir().join("replay"), endpoint, &cx.mode)?,
         memory_mode: "off",
         tail: TailQueue::default(),
     };
