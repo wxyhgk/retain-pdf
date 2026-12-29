@@ -20,7 +20,7 @@ function usage() {
   return [
     "usage: retainpdf2doc <spec.json> <output.docx>",
     "",
-    "  spec.json    排版规格（由 retainpdf-pipeline 生成，形状见 src/spec.mjs）",
+    "  spec.json    排版规格（由后端生成，形状见 src/spec.mjs）",
     "  output.docx  输出路径",
   ].join("\n");
 }

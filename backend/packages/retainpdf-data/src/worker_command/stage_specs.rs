@@ -173,7 +173,7 @@ pub(crate) fn write_translate_stage_spec(
             // prewarm 整体挪进了 render 阶段（见 translate_only_pipeline 里那段
             // "Stage decoupling" 注释），translate 侧从 loader 到 stage 函数一路
             // 接住却一个都不用——四层死字段。字段已删；params 的 key 集合现在由
-            // stage_specs_keep_python_loader_contract_keys 对齐黄金 fixture 钉死。
+            // stage_specs_keep_loader_contract_keys 对齐黄金 fixture 钉死。
         },
     });
     let content = serde_json::to_string_pretty(&payload)?;
@@ -310,7 +310,7 @@ pub(crate) fn write_render_stage_spec(
     Ok(spec_path)
 }
 
-/// OCR 期间先做识别领域的辅助进程（`retainpdf_pipeline.translate.entrypoints.domain_prewarm`）的 spec：只要源 PDF 和翻译模型参数。
+/// OCR 期间先做识别领域的辅助进程（`domain-prewarm` 子命令）的 spec：只要源 PDF 和翻译模型参数。
 /// 翻译阶段的 spec 要等 OCR 结果出来才写得了。key 只经 env 注入，这里只写 env 引用。
 pub(crate) fn write_domain_prewarm_stage_spec(
     request: &ResolvedJobSpec,

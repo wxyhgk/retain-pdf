@@ -42,14 +42,13 @@ DeepSeek 只按 HTTP 状态码区分错误，没有单独的业务码表；下�
 
 ## 相关代码
 
+- [`backend/packages/retainpdf-model-client/src/client.rs`](../../../../backend/packages/retainpdf-model-client/src/client.rs)
+- [`backend/packages/retainpdf-model-client/src/error.rs`](../../../../backend/packages/retainpdf-model-client/src/error.rs)
+- [`backend/packages/retainpdf-model-client/src/rejection.rs`](../../../../backend/packages/retainpdf-model-client/src/rejection.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs)
-- [`backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py`](../../../../backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py)
-- [`backend/translation-agent/retainpdf_translation_agent/agent.py`](../../../../backend/translation-agent/retainpdf_translation_agent/agent.py)
-- [`backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py`](../../../../backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py)
-- [`backend/translation/retainpdf_translation/llm/providers/deepseek/client.py`](../../../../backend/translation/retainpdf_translation/llm/providers/deepseek/client.py)
-- [`backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py`](../../../../backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py)
-- [`backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py`](../../../../backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py)
-- [`backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py`](../../../../backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py)
+- [`backend/packages/retainpdf-stage-base/src/failure/mod.rs`](../../../../backend/packages/retainpdf-stage-base/src/failure/mod.rs)
+- [`backend/packages/retainpdf-translation-agent-engine/src/openai.rs`](../../../../backend/packages/retainpdf-translation-agent-engine/src/openai.rs)
+- [`backend/packages/retainpdf-translation-agent/src/agent.rs`](../../../../backend/packages/retainpdf-translation-agent/src/agent.rs)
 
 ## 备注
 

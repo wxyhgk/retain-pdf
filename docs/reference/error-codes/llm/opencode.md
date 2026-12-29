@@ -41,15 +41,14 @@ OpenCode 没有统一的错误码文档。已文档化的形状只有两种：(1
 
 ## 相关代码
 
+- [`backend/packages/retainpdf-model-client/src/client.rs`](../../../../backend/packages/retainpdf-model-client/src/client.rs)
+- [`backend/packages/retainpdf-model-client/src/error.rs`](../../../../backend/packages/retainpdf-model-client/src/error.rs)
+- [`backend/packages/retainpdf-model-client/src/rejection.rs`](../../../../backend/packages/retainpdf-model-client/src/rejection.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs)
 - [`backend/packages/retainpdf-providers/src/upstream_limits.rs`](../../../../backend/packages/retainpdf-providers/src/upstream_limits.rs)
-- [`backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py`](../../../../backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py)
-- [`backend/translation-agent/retainpdf_translation_agent_engine/agent_flow.py`](../../../../backend/translation-agent/retainpdf_translation_agent_engine/agent_flow.py)
-- [`backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py`](../../../../backend/translation-agent/retainpdf_translation_agent_engine/agent_openai.py)
-- [`backend/translation/retainpdf_translation/llm/providers/deepseek/client.py`](../../../../backend/translation/retainpdf_translation/llm/providers/deepseek/client.py)
-- [`backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py`](../../../../backend/translation/retainpdf_translation/llm/providers/deepseek/transport.py)
-- [`backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py`](../../../../backend/translation/retainpdf_translation/llm/shared/upstream_error_codes.py)
-- [`backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py`](../../../../backend/translation/retainpdf_translation/llm/shared/upstream_resilience.py)
+- [`backend/packages/retainpdf-stage-base/src/failure/mod.rs`](../../../../backend/packages/retainpdf-stage-base/src/failure/mod.rs)
+- [`backend/packages/retainpdf-translation-agent-engine/src/lib.rs`](../../../../backend/packages/retainpdf-translation-agent-engine/src/lib.rs)
+- [`backend/packages/retainpdf-translation-agent-engine/src/openai.rs`](../../../../backend/packages/retainpdf-translation-agent-engine/src/openai.rs)
 
 ## 备注
 

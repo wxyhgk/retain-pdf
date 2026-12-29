@@ -1,4 +1,4 @@
-//! 两份报告。和 Python 版的对照在 `tools/compare_services.py`。
+//! 两份报告。
 use retainpdf_json::{array, object, Value};
 use retainpdf_py::read_json;
 use retainpdf_translation_core::terms::{GlossaryEntry, Level, MatchMode};

@@ -63,15 +63,14 @@ Rust API：
 npm run test:api
 ```
 
-Python：
+开发工具（评测、重放、脚本，要先 `uv sync --project backend --locked`）：
 
 ```bash
-BACKEND_ROOT="$(python3 .github/scripts/resolve_backend_source.py --print-path)"
-uv run --project "$BACKEND_ROOT" python -m pytest "$BACKEND_ROOT/pipeline/devtools/tests/translation" -q
-uv run --project "$BACKEND_ROOT" python -m pytest "$BACKEND_ROOT/pipeline/devtools/tests/document_schema" -q
-uv run --project "$BACKEND_ROOT" python -m pytest "$BACKEND_ROOT/pipeline/devtools/tests/rendering" -q
-python3 "$BACKEND_ROOT/pipeline/devtools/check_pipeline_architecture.py"
+backend/.venv/bin/python -m pytest -q backend/devtools/tests
+backend/.venv/bin/python -m pytest -q backend/api/scripts .github/scripts/tests
 ```
+
+更多入口见 [`tests/README.md`](../../../tests/README.md)。
 
 前端与桌面端：
 

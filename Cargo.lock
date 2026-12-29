@@ -2235,6 +2235,7 @@ name = "retainpdf-translation-agent-engine"
 version = "0.1.0"
 dependencies = [
  "retainpdf-blocks",
+ "retainpdf-http",
  "retainpdf-json",
  "retainpdf-model-client",
  "retainpdf-model-wire",

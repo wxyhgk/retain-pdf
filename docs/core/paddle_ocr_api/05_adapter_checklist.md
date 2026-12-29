@@ -22,15 +22,14 @@
 允许修改：
 
 - `docs/core/paddle_ocr_api/*`
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/*`
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/adapters.py`
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/providers.py`
-- `backend/pipeline/devtools/tests/document_schema/fixtures/*`
-- `backend/pipeline/devtools/tests/document_schema/regression_check.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/*`
+- `backend/packages/retainpdf-normalize/src/providers/mod.rs`
+- `backend/packages/retainpdf-normalize/src/schema/vocabulary.rs`
+- `backend/packages/retainpdf-normalize/tests/*`
 
 不要修改：
 
-- `backend/translation/retainpdf_translation/*`（翻译包）、`backend/pipeline/retainpdf_pipeline/translate/*`（翻译 worker 外壳）
+- `backend/packages/retainpdf-translat*`
 - `backend/packages/retainpdf-render`
 
 例外：
@@ -51,14 +50,8 @@
 
 ## 验收命令
 
-当前可执行回归入口是 pytest suite；`regression_check.py` 仍是 fixture/适配器诊断
-工具，但它引用了已移除的 translation 私有 helper，修复前不作为验收门禁。
-
 ```bash
-PYTHONPATH=backend/pipeline uv run --project backend \
-  python -m pytest backend/pipeline/devtools/tests/document_schema -q
-PYTHONPATH=backend/pipeline uv run --project backend \
-  python -m pytest backend/pipeline/devtools/tests/translation -q
+cargo test -p retainpdf-normalize
 ```
 
 ## 必查项

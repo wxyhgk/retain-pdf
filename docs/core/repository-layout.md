@@ -8,7 +8,7 @@
 | `frontend/web`、`frontend/desktop` | 网页与桌面入口 |
 | `frontend/packages` | 前端共享 UI、Reader、客户端及展示模型 |
 | `backend/api`、`backend/jobs` | HTTP 边界与任务进程调度 |
-| `backend/pipeline` | 独立可执行的文档流水线（AI 服务 `backend/ai` 2026-11-03 删了） |
+| `backend/devtools` | 评测、重放、核对脚本（Python，不进生产） |
 | `backend/packages` | 后端内部共享 Rust 库 |
 | `database/retainpdf-db` | 数据访问实现、迁移及其测试，不包含真实数据库文件 |
 | `contracts` | 跨端 JSON Schema 与生成 DTO 的唯一上游 |

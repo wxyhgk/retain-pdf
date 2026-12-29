@@ -62,7 +62,6 @@ load_env() {
   export RUST_API_KEYS
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
   use_macos_sdk
-  export PYTHONPATH="$REPO/backend/base:$REPO/backend/math:$REPO/backend/pipeline:$REPO/backend/translation:$REPO/backend/translation-agent:$REPO/backend/translation-classic:$REPO/backend/table-agent:$REPO/backend/toc-agent"
   use_ocr_models
 }
 

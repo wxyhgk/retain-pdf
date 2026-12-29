@@ -1,4 +1,4 @@
-//! 从 Python 的 `backend/toc-agent/tests/test_context.py` 搬来的断言。
+//! 从以前 Python 的 `backend/toc-agent/tests/test_context.py` 搬来的断言。
 use super::checks::check_draft;
 use super::tools::apply_actions;
 use super::*;

@@ -29,19 +29,17 @@ _CRATE_OF_MODULE = {
     "job_loading": "../packages/retainpdf-api-base",
 }
 
-# 失败分类由两个地方产生：Python 流水线的 structured_errors.py（worker 打出
-# `structured failure json:`，Rust 解析到就直接返回，本地检测分支一行都不跑）
-# 和 Rust 的 job_failure.rs（结构化 JSON 缺失时才兜底）。恢复目录当初只照着
+# 失败分类由两个地方产生：阶段子进程用的 retainpdf-stage-base（打出
+# `structured failure json:`，后端解析到就直接返回，自己的检测分支一行都不跑）
+# 和后端的 job_failure.rs（结构化 JSON 缺失时才兜底）。恢复目录当初只照着
 # 后者写，于是前者的 7 个取值全在吃「未识别的失败类型，重试会从头开始」——
 # 一句假话：恢复按钮根本不看分类，照样只重跑渲染。这条门禁把两份清单钉在一起。
 FAILURE_CATALOGUE_LABEL = "src/job_failure_catalogue.rs"
 FAILURE_CATALOGUE_PATH = (
     REPO_ROOT.parent / "packages" / "retainpdf-core" / "src" / "job_failure_catalogue.rs"
 )
-PYTHON_STRUCTURED_ERRORS = (
-    REPO_ROOT.parent / "pipeline" / "retainpdf_pipeline" / "foundation" / "shared" / "structured_errors.py"
-)
-PYTHON_FAILURE_CODE_PATTERN = re.compile(r'^\s*error_type = "([a-z0-9_]+)"', re.MULTILINE)
+STAGE_FAILURE_PATH = REPO_ROOT.parent / "packages" / "retainpdf-stage-base" / "src" / "failure" / "mod.rs"
+STAGE_FAILURE_CODE_PATTERN = re.compile(r'(?:\bverdict\(|_TOKENS, )"([a-z0-9_]+)"')
 CATALOGUE_KEY_PATTERN = re.compile(r'^\s*\("([a-z0-9_]+)", FailureRecovery \{', re.MULTILINE)
 
 ALL_SRC_ROOTS = (
@@ -1252,14 +1250,14 @@ UNCONDITIONAL_JOB_WRITE = "persist_runtime_job_with_resources("
 UNCONDITIONAL_JOB_WRITE_MARKER = "ALLOW-UNCONDITIONAL-JOB-WRITE:"
 
 
-def check_failure_catalogue_covers_python_codes(errors: list[str]) -> None:
+def check_failure_catalogue_covers_stage_codes(errors: list[str]) -> None:
     if not FAILURE_CATALOGUE_PATH.exists():
         errors.append(f"{FAILURE_CATALOGUE_LABEL}: 恢复目录不见了，失败分类将全部走兜底文案")
         return
-    if not PYTHON_STRUCTURED_ERRORS.exists():
+    if not STAGE_FAILURE_PATH.exists():
         errors.append(
-            f"{FAILURE_CATALOGUE_LABEL}: 找不到 Python 侧的失败分类来源"
-            f"（{PYTHON_STRUCTURED_ERRORS.name}），无法校验恢复目录覆盖率"
+            f"{FAILURE_CATALOGUE_LABEL}: 找不到阶段子进程的失败分类来源"
+            f"（{STAGE_FAILURE_PATH.name}），无法校验恢复目录覆盖率"
         )
         return
 
@@ -1273,19 +1271,19 @@ def check_failure_catalogue_covers_python_codes(errors: list[str]) -> None:
         )
         return
 
-    python_codes = set(
-        PYTHON_FAILURE_CODE_PATTERN.findall(PYTHON_STRUCTURED_ERRORS.read_text(encoding="utf-8"))
+    stage_codes = set(
+        STAGE_FAILURE_CODE_PATTERN.findall(STAGE_FAILURE_PATH.read_text(encoding="utf-8"))
     )
-    if not python_codes:
+    if not stage_codes:
         errors.append(
-            f"{FAILURE_CATALOGUE_LABEL}: 从 {PYTHON_STRUCTURED_ERRORS.name} 里一个 error_type "
-            f"都没解析出来——赋值写法变了而这条门禁没跟上"
+            f"{FAILURE_CATALOGUE_LABEL}: 从 {STAGE_FAILURE_PATH.name} 里一个失败码 "
+            f"都没解析出来——写法变了而这条门禁没跟上"
         )
         return
 
-    for code in sorted(python_codes - catalogue_keys):
+    for code in sorted(stage_codes - catalogue_keys):
         errors.append(
-            f'{FAILURE_CATALOGUE_LABEL}: structured_errors.py 会发出 "{code}"，但恢复目录里没有登记。'
+            f'{FAILURE_CATALOGUE_LABEL}: 阶段子进程会发出 "{code}"，但恢复目录里没有登记。'
             f"用户会看到「未识别的失败类型，重试会从头开始」——而这句话通常是假的，"
             f"恢复按钮并不看分类。在 CATALOGUE 里加一行。"
         )
@@ -1916,7 +1914,7 @@ def main() -> int:
     check_summary_loaders_boundary(errors)
     check_ocr_flow_boundaries(errors)
     check_unconditional_job_writes(errors)
-    check_failure_catalogue_covers_python_codes(errors)
+    check_failure_catalogue_covers_stage_codes(errors)
     check_job_runner_boundary(errors)
     check_worker_command_boundary(errors)
     check_protocol_docs(errors)

@@ -86,7 +86,7 @@ Rust 会启动：
 - `artifacts/translation_diagnostics.json`
 - `artifacts/translation_debug_index.json`
 - `artifacts/translation_review.json`
-- `artifacts/translation_qa.v1.json`：确定性 QA 报告（零 LLM 成本、只出报告）。环境变量 `RETAIN_TRANSLATION_QA=0` 关闭；生成失败只记日志，不影响任务。对已有任务离线重算：`python backend/pipeline/devtools/run_translation_qa.py --job-root <job_dir> [--output <path>]`。字段见 `backend/translation/retainpdf_translation/services/quality/qa/translation_qa.v1.schema.json`
+- `artifacts/translation_qa.v1.json`：确定性 QA 报告（零 LLM 成本、只出报告）。环境变量 `RETAIN_TRANSLATION_QA=0` 关闭；生成失败只记日志，不影响任务。字段见 `backend/packages/retainpdf-translation-services/src/qa/report.rs`
 - `artifacts/pipeline_summary.json`（2026-11-29 起多一个 `toc_upgrade`：补拆目录的结果，见下）
 
 ### 重翻时补拆目录（2026-11-29）

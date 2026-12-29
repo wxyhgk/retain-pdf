@@ -136,7 +136,6 @@ def test_tests_include_reusable_architecture_gate():
     source = (WORKFLOWS / "rust-api-architecture.yml").read_text()
     assert "  workflow_call: {}" in source
     assert 'python3 "$RETAIN_PDF_SERVICES_ROOT/api/scripts/check_architecture.py"' in source
-    assert 'python3 "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/check_pipeline_architecture.py"' in source
 
 
 @pytest.mark.parametrize("workflow", ["tests.yml", "rust-api-architecture.yml"])

@@ -1,4 +1,4 @@
-//! 用假模型整本翻一遍。和 Python 版的对照在 `tools/compare.py`。
+//! 用假模型整本翻一遍。
 use retainpdf_json::{array, object, parse, to_string, Object, Value};
 use retainpdf_model_client::{Client, Clock, ControlContext, ExecutorRoute, Result, Settings};
 use retainpdf_net::{Body, Cancel, Failure, Http, Request as HttpRequest, Response};

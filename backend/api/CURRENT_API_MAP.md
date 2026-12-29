@@ -2,7 +2,7 @@
 
 这份文档只回答一个问题：
 
-**现在这套 Rust API + Python worker，到底是怎么跑起来的。**
+**现在这套 Rust API + 阶段子进程，到底是怎么跑起来的。**
 
 不讲历史，不展开兼容细节，优先看当前正式主链。
 
@@ -36,7 +36,7 @@
 - job 创建 / 排队 / 状态机
 - SQLite 持久化
 - artifact / event 查询
-- 启动 Python worker
+- 启动阶段子进程
 
 代码主入口：
 
@@ -44,7 +44,7 @@
 - [`packages/retainpdf-jobs/src/*`](../packages/retainpdf-jobs/src)
 - [`../packages/retainpdf-runner/src/job_runner/*`](../packages/retainpdf-runner/src/job_runner)
 
-### Python 层
+### 阶段子进程
 
 职责：
 
@@ -54,14 +54,14 @@
 - 渲染
 - PDF merge / post-process
 
-代码主入口（`retainpdf-pipeline` console-mode 为主）：
+代码主入口（都是后端程序自己的子命令）：
 
 - `<后端程序> provider-ocr --spec <job_root>/specs/provider.spec.json`（Rust，`retainpdf-ocr`）
 - `<后端程序> normalize-ocr --spec <job_root>/specs/normalize.spec.json`（Rust，`retainpdf-normalize`）
 - `<后端程序> translate-only --spec <job_root>/specs/translate.spec.json`（Rust，`retainpdf-translate`）
-- `retainpdf-pipeline render-only --spec <job_root>/specs/render.spec.json`
+- `<后端程序> render-only --spec <job_root>/specs/render.spec.json`（Rust，`retainpdf-render`）
 
-其余几个 Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；`backend/pipeline/retainpdf_pipeline/entrypoints/run_*.py` 只留给手工运行。
+阶段都没有 Python 了（2026-12-29）；`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略。
 
 ## 2. 当前正式 workflow
 
@@ -115,13 +115,11 @@ translate、render stage。
 
 ## 4. 当前正式协议：Stage Spec
 
-Rust 和 Python worker 之间的正式协议已经不是长 CLI 参数，而是：
+后端和阶段子进程之间的正式协议已经不是长 CLI 参数，而是：
 
 ```bash
-retainpdf-pipeline <subcommand> --spec <job_root>/specs/<stage>.spec.json
+<后端程序> <subcommand> --spec <job_root>/specs/<stage>.spec.json
 ```
-
-Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；`backend/pipeline/retainpdf_pipeline/entrypoints/run_*.py` 只留给手工运行。
 
 当前正式 stage：
 
@@ -134,11 +132,9 @@ legacy/local helper stage：
 - `provider.stage.v1`
 - `book.stage.v1`
 
-对应 Python loader：
+写 spec 的在 [`retainpdf-data`](../packages/retainpdf-data/src/worker_command/stage_specs.rs)，读的在各阶段自己的包里。
 
-- [`backend/pipeline/retainpdf_pipeline/foundation/shared/stage_specs.py`](../pipeline/retainpdf_pipeline/foundation/shared/stage_specs.py)
-
-## 5. Rust 到 Python 的真实执行链
+## 5. 后端到阶段子进程的真实执行链
 
 以最重要的 `book` 为例：
 
@@ -218,7 +214,7 @@ Rust 根据 workflow 选择运行计划：
 - [`../packages/retainpdf-runner/src/job_runner/lifecycle.rs`](../packages/retainpdf-runner/src/job_runner/lifecycle.rs)
   负责 queued、执行槽位、workflow 分发
 
-### 第六步：Rust 启动 Python worker
+### 第六步：启动阶段子进程
 
 这里会把必要 env 注入进去：
 
@@ -239,10 +235,9 @@ Rust 根据 workflow 选择运行计划：
 
 - `<后端程序> normalize-ocr --spec specs/normalize.spec.json`（Rust）
 - `<后端程序> translate-only --spec specs/translate.spec.json`（Rust）
-- `retainpdf-pipeline render-only --spec specs/render.spec.json`
+- `<后端程序> render-only --spec specs/render.spec.json`（Rust）
 
-Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs/<stage>.spec.json` 启动 stage worker（`RUST_API_PYTHON_ENTRYPOINT_MODE` 已弃用并被忽略）；
-`retainpdf-pipeline` 命令和 `python -m` 消费同一份 stage spec，产物校验不依赖物理脚本路径。
+产物校验只看 stage spec，不看是哪个程序跑的。
 
 ## 6. 当前最重要的产物目录
 
@@ -299,7 +294,7 @@ Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs
 生产主链入口：
 
 - Rust job_runner 按 workflow 编排
-- Python stage worker 只执行单 stage
+- 阶段子进程只执行单 stage
 
 当前原则：
 
@@ -312,7 +307,7 @@ Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs
 
 当前正式事件流已经是：
 
-- Python worker 写 `DATA_ROOT/jobs/<job_id>/logs/pipeline_events.jsonl`
+- 阶段子进程写 `DATA_ROOT/jobs/<job_id>/logs/pipeline_events.jsonl`
 - Rust 查询层合并 DB events 和 `pipeline_events.jsonl`
 - 对 `book` / `translate` 这类会创建 OCR child 的主任务，`GET /api/v1/jobs/<job_id>/progress/events`（2026-10-18 起旧地址 `/events` 已删除）还会合并 `{job_id}-ocr` 的 OCR 子任务事件
 - OCR 子任务事件会映射成主任务 `job_id`；原始来源放在 `payload.source_job_id` 和 `payload.source_event`
@@ -370,7 +365,7 @@ Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs
 
 1. `workflow=book` 才是 provider-backed 全流程，不再是 `mineru`
 2. OCR provider 选择看 `ocr.provider`，不是看 workflow 名字
-3. Rust 和 Python 的稳定边界是 `--spec <stage>.spec.json`
+3. 后端和阶段子进程的稳定边界是 `--spec <stage>.spec.json`
 
 ## 11. 排查时先看哪几个文件
 
@@ -380,7 +375,7 @@ Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs
 
 - [`API_SPEC.md`](API_SPEC.md)
 
-### 看 Rust 到底起了哪个 Python 脚本
+### 看后端到底起了哪个子命令
 
 - [`../packages/retainpdf-data/src/worker_command.rs`](../packages/retainpdf-data/src/worker_command.rs)
 
@@ -390,7 +385,7 @@ Rust 层实际用 `python -m retainpdf_pipeline.<阶段> --spec <job_root>/specs
 
 ### 看 stage spec 长什么样
 
-- [`backend/pipeline/retainpdf_pipeline/foundation/shared/stage_specs.py`](../pipeline/retainpdf_pipeline/foundation/shared/stage_specs.py)
+- [`backend/packages/retainpdf-data/src/worker_command/stage_specs.rs`](../packages/retainpdf-data/src/worker_command/stage_specs.rs)
 
 ### 看最终主链结果
 

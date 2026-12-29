@@ -1,5 +1,5 @@
-//! 翻译的模型请求层碰上各家的回答、报错、流式、执行器状态时，发出去的请求、等几次、报什么错，和 Python 版录下来的一样。
-//! 用例由 `retainpdf-model-client/tools/compare.py --record` 录（一行一个场景：`[场景, 答案]`）；有意改行为时
+//! 翻译的模型请求层碰上各家的回答、报错、流式、执行器状态时，发出去的请求、等几次、报什么错，和以前的 Python 版录下来的一样。
+//! 用例一行一个场景：`[场景, 答案]`；有意改行为时
 //! `UPDATE_REQUESTS=1` 重写答案。
 use base64::Engine;
 use retainpdf_json::{object, parse, to_string, Style, Value};

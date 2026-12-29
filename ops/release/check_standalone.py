@@ -99,7 +99,6 @@ def _extract_tracked_snapshot(
 def _require_layout(root: Path) -> None:
     required = (
         *REQUIRED_FILES,
-        "backend/pipeline/devtools/extract_pipeline_requirements.py",
         "backend/contracts/check_parity.py",
         "ops/release/build_source_archive.py",
         "resources/fonts/README.md",
@@ -135,7 +134,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    for command in ("git", "uv", "cargo"):
+    for command in ("git", "cargo"):
         if shutil.which(command) is None:
             raise RuntimeError(f"required command is unavailable: {command}")
 
@@ -152,60 +151,9 @@ def main() -> int:
         env = os.environ.copy()
         for inherited_python_path in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
             env.pop(inherited_python_path, None)
-        env["UV_PROJECT_ENVIRONMENT"] = str(temp_root / "venv")
         env["CARGO_TARGET_DIR"] = str(temp_root / "cargo-target")
 
-        reports = temp_root / "dependency-reports"
-        _run(
-            [
-                "python3",
-                "pipeline/devtools/extract_pipeline_requirements.py",
-                "--services-root",
-                ".",
-                "--json-out",
-                str(reports / "pipeline_dependencies.json"),
-                "--markdown-out",
-                str(reports / "pipeline_dependencies.md"),
-                "--runtime-req-out",
-                str(reports / "pipeline_runtime_requirements.in"),
-                "--test-req-out",
-                str(reports / "pipeline_test_requirements.in"),
-            ],
-            cwd=backend,
-            env=env,
-            suppress_stdout=True,
-        )
         _run(["python3", "contracts/check_parity.py"], cwd=backend, env=env)
-        _run(["uv", "sync", "--locked", "--all-extras"], cwd=backend, env=env)
-        _run(
-            [
-                "uv",
-                "run",
-                "--locked",
-                "python",
-                "-c",
-                (
-                    "from pathlib import Path; "
-                    "import retainpdf_base, retainpdf_math, retainpdf_pipeline, retainpdf_translation; "
-                    "root = Path.cwd().resolve(); "
-                    "assert Path(retainpdf_base.__file__).resolve().is_relative_to(root); "
-                    "assert Path(retainpdf_math.__file__).resolve().is_relative_to(root); "
-                    "from retainpdf_math.registry import latex_commands; "
-                    "assert latex_commands(); "
-                    "assert Path(retainpdf_pipeline.__file__).resolve().is_relative_to(root); "
-                    "assert Path(retainpdf_translation.__file__).resolve().is_relative_to(root); "
-                    "from retainpdf_translation.prompt_loader import load_prompt; "
-                    "assert load_prompt('translation_system.txt')"
-                ),
-            ],
-            cwd=backend,
-            env=env,
-        )
-        _run(
-            ["uv", "run", "--locked", "retainpdf-pipeline", "--help"],
-            cwd=backend,
-            env=env,
-        )
         _run(
             [
                 "cargo",

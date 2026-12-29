@@ -36,7 +36,7 @@ def test_aligned_versions_resolve(tmp_path):
 
 
 def test_misaligned_versions_are_rejected(tmp_path):
-    make_repo(tmp_path, {"*": "4.2.7", "backend/pipeline/pyproject.toml": "4.2.6"})
+    make_repo(tmp_path, {"*": "4.2.7", "backend/pyproject.toml": "4.2.6"})
     with pytest.raises(ValueError, match="not aligned"):
         resolve_declared_version(tmp_path)
 
@@ -48,7 +48,7 @@ def test_non_semver_declared_version_is_rejected(tmp_path, version):
 
 
 def test_repository_versions_are_aligned():
-    """align application versions commit 会同时改这四处；main 上必须一直保持一致，
+    """align application versions commit 会同时改这三处；main 上必须一直保持一致，
     否则预构建拿不到声明版本，每次发版都只能回退到完整构建。"""
     versions = read_declared_versions(REPO_ROOT)
     assert len(set(versions.values())) == 1, versions

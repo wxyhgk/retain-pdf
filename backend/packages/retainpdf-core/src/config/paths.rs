@@ -4,15 +4,11 @@ use anyhow::{Context, Result};
 
 use super::env_vars::env_path;
 
-// console-mode 唯一入口：worker 脚本路径已删除，仅保留 replay 调试脚本所需的 scripts_dir。
-
 #[derive(Clone, Debug)]
 pub struct RuntimePathsConfig {
     pub project_root: PathBuf,
     pub rust_api_root: PathBuf,
     pub data_root: PathBuf,
-    /// `backend/pipeline`：流水线的源码目录（源码开发、安装包里都有）。
-    pub scripts_dir: PathBuf,
     pub uploads_dir: PathBuf,
     pub downloads_dir: PathBuf,
     pub jobs_db_path: PathBuf,
@@ -32,46 +28,27 @@ impl RuntimePathsConfig {
         let rust_api_root = env_path("RUST_API_ROOT").unwrap_or(default_rust_api_root);
         let default_project_root = infer_project_root(&rust_api_root)?;
         let project_root = env_path("RUST_API_PROJECT_ROOT").unwrap_or(default_project_root);
-        let scripts_dir =
-            env_path("RUST_API_SCRIPTS_DIR").unwrap_or_else(|| default_scripts_dir(&project_root));
-        Self::from_roots(project_root, rust_api_root, scripts_dir)
+        Self::from_roots(project_root, rust_api_root)
     }
 
     pub fn from_desktop(resource_root: PathBuf, data_root: PathBuf) -> Self {
-        let scripts_dir = resource_root.join("pipeline");
-        Self::from_roots_unchecked(
-            resource_root,
-            data_root.join("rust_api"),
-            data_root,
-            scripts_dir,
-        )
+        Self::from_roots_unchecked(resource_root, data_root.join("rust_api"), data_root)
     }
 
-    fn from_roots(
-        project_root: PathBuf,
-        rust_api_root: PathBuf,
-        scripts_dir: PathBuf,
-    ) -> Result<Self> {
+    fn from_roots(project_root: PathBuf, rust_api_root: PathBuf) -> Result<Self> {
         // Relative env paths (e.g. RUST_API_DATA_ROOT=../../data) must be
         // absolutized against the process cwd. Otherwise uploads_dir becomes
         // "../../data/uploads/..." and DB storage rejects parent-relative paths.
         let project_root = absolutize_path(&project_root);
         let rust_api_root = absolutize_path(&rust_api_root);
-        let scripts_dir = absolutize_path(&scripts_dir);
         let data_root = absolutize_path(&resolve_data_root(&project_root));
-        Ok(Self::from_roots_unchecked(
-            project_root,
-            rust_api_root,
-            data_root,
-            scripts_dir,
-        ))
+        Ok(Self::from_roots_unchecked(project_root, rust_api_root, data_root))
     }
 
     fn from_roots_unchecked(
         project_root: PathBuf,
         rust_api_root: PathBuf,
         data_root: PathBuf,
-        scripts_dir: PathBuf,
     ) -> Self {
         let uploads_dir = data_root.join("uploads");
         let downloads_dir = data_root.join("downloads");
@@ -83,7 +60,6 @@ impl RuntimePathsConfig {
             project_root,
             rust_api_root,
             data_root,
-            scripts_dir,
             uploads_dir,
             downloads_dir,
             jobs_db_path,
@@ -131,15 +107,6 @@ fn infer_project_root(rust_api_root: &Path) -> Result<PathBuf> {
     Ok(parent.to_path_buf())
 }
 
-fn default_scripts_dir(project_root: &Path) -> PathBuf {
-    // Product monorepo layout.
-    let services_pipeline = project_root.join("backend").join("pipeline");
-    if services_pipeline.exists() {
-        return services_pipeline;
-    }
-    project_root.join("pipeline")
-}
-
 fn resolve_data_root(project_root: &Path) -> PathBuf {
     env_path("RUST_API_DATA_ROOT")
         .or_else(|| env_path("RUST_API_DATA_DIR"))
@@ -181,7 +148,6 @@ mod layout_tests {
                 root.clone(),
                 api.clone(),
                 root.join("data"),
-                root.join("backend/pipeline"),
             );
             assert_eq!(config.auth_config_path, api.join("auth.local.json"));
         }
@@ -199,15 +165,12 @@ mod layout_tests {
     }
 
     #[test]
-    fn desktop_layout_retains_packaged_pipeline_and_user_data() {
+    fn desktop_layout_keeps_bundle_and_user_data_apart() {
         let config = RuntimePathsConfig::from_desktop(
             PathBuf::from("/bundle/resources"),
             PathBuf::from("/user/data"),
         );
-        assert_eq!(
-            config.scripts_dir,
-            PathBuf::from("/bundle/resources/pipeline")
-        );
+        assert_eq!(config.project_root, PathBuf::from("/bundle/resources"));
         assert_eq!(config.jobs_db_path, PathBuf::from("/user/data/db/jobs.db"));
         assert_eq!(
             config.auth_config_path,

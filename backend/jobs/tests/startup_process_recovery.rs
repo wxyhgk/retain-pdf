@@ -128,15 +128,12 @@ fn seed_crashed_runtime(db: &Db, worker_pid: u32) {
 
 fn spawn_jobsd(root: &Path, port: u16) -> KillOnDrop {
     let rust_api_root = root.join("rust_api");
-    let scripts_dir = root.join("scripts");
     fs::create_dir_all(&rust_api_root).expect("create rust api root");
-    fs::create_dir_all(&scripts_dir).expect("create scripts root");
     let binary = env!("CARGO_BIN_EXE_retain-jobsd");
     let child = Command::new(binary)
         .env("RUST_API_ROOT", &rust_api_root)
         .env("RUST_API_PROJECT_ROOT", root)
         .env("RUST_API_DATA_ROOT", root.join("data"))
-        .env("RUST_API_SCRIPTS_DIR", &scripts_dir)
         .env("RUST_API_KEYS", "process-test-key")
         .env("RUST_API_JOBS_HOST", "127.0.0.1")
         .env("RUST_API_JOBS_PORT", port.to_string())

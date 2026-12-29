@@ -1,4 +1,4 @@
-//! 从 Python 的 `backend/toc-agent/tests` 搬来的断言。整个过程两边逐字节对照见 `tools/compare.py`。
+//! 从以前 Python 的 `backend/toc-agent/tests` 搬来的断言。
 use crate::headings::heading_translation;
 use crate::titles::{check, tidy};
 use crate::*;
@@ -117,17 +117,4 @@ fn each_check_catches_its_problem() {
         assert_eq!(code(source, text), expected);
     }
     assert_eq!(tidy(" 「分析\n受众」 "), "分析 受众");
-}
-
-/// 提示词从 Python 抄来，Python 删掉以前两边要一样。
-#[test]
-fn prompts_are_the_same_as_in_python() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let python = dir.join("../../toc-agent/retainpdf_toc_agent/prompts");
-    if !python.exists() {
-        return; // 单独拿出来编译，或者 Python 已经删了
-    }
-    for name in ["toc_translate_system.txt", "symbol_translate_system.txt", "toc_context_system.txt"] {
-        assert_eq!(std::fs::read(dir.join("assets").join(name)).unwrap(), std::fs::read(python.join(name)).unwrap(), "{name}");
-    }
 }

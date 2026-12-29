@@ -22,5 +22,6 @@ tmp/
 **/runtime-config.local.js
 
 api/target/
+.env/*
 pipeline/.env/*
 testdata/

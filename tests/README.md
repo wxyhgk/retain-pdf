@@ -11,21 +11,17 @@
 | 网页 | `npm run test:web` | 是（Frontend Tests） |
 | 桌面 | `npm run verify:desktop` | 是（`desktop-frontend-sync.yml`；`tests.yml` 只跑 `test:desktop`） |
 | Rust 全工作区（含数据库） | `npm run test:api` | 是（Cargo Workspace Tests） |
-| 翻译离线（含本目录 `performance/pipeline/tests`） | `npm run test:translation` | 是（Offline translation regression） |
-| 翻译逆序 | `python3 backend/pipeline/devtools/run_translation_tests.py --reverse` | 否 |
+| 开发工具（agent_lab、promptfoo 等） | `backend/.venv/bin/python -m pytest backend/devtools/tests -q` | 是（Devtools tests） |
 | 上游协议 | `npm test --workspace=@retainpdf/contracts` | 是（Test and build @retainpdf/contracts） |
 | 协议镜像 | `python3 backend/contracts/check_parity.py --require-upstream` | 是（Check backend contract mirror parity） |
 | CI 与目录契约 | `python3 -m pytest .github/scripts/tests -q` | 是（Test backend source resolver） |
 | 运维工具 | `python3 -m pytest ops/development/tests ops/release/tests -q` | 是（Test ops tooling） |
-| 性能工具离线测试 | `python3 backend/pipeline/devtools/run_translation_tests.py --suite benchmarks` | 是（随「翻译离线」一起跑） |
+| 性能工具离线测试 | `backend/.venv/bin/python -m pytest tests/performance/pipeline/tests -q` | 是（Benchmark tool tests） |
 
 Python 命令需要已安装测试依赖的解释器；推荐先执行
-`uv sync --project backend --extra test --locked` 并使用对应环境。
-运行 Rust 的真实流水线集成测试时，需要该环境的 `retainpdf-pipeline` 在 PATH 中。
+`uv sync --project backend --locked` 并使用 `backend/.venv`。Rust 测试不需要 Python。
 
-性能工具测试要走 `run_translation_tests.py`：它清理供应商环境变量并隔离输出目录。
-直接 `pytest tests/performance/pipeline/tests` 只适合聚焦调试；也不要把它和别的
-测试目录放进同一次 pytest——它的 conftest 在 `pytest_configure` 里全局阻断网络，
+性能工具测试不要和别的测试目录放进同一次 pytest：它的 conftest 在 `pytest_configure` 里全局阻断网络，
 同进程里起 loopback 服务的用例会跟着失败。
 
 ## 目录
@@ -33,7 +29,7 @@ Python 命令需要已安装测试依赖的解释器；推荐先执行
 - `e2e/agent/`（已删）：AI 助手的 agent 端到端工具，2026-11-03 跟 RetainPDF 自己的 AI 服务一起删了。
 - `performance/pipeline/`：测速入口与离线对比工具，详见该目录 README。
 - `fixtures/golden-jobs/`：已脱敏的真实任务快照。Rust（`api_tests/golden_replay.rs`、
-  `retainpdf-data` 的 stage spec 契约）、`backend/pipeline/devtools/tests` 和
+  `retainpdf-data` 的 stage spec 契约）、`backend/devtools/tests` 和
   `ops/release/check_standalone.py` 都直接读它，改动前先看它自己的 README。
 - `fixtures/pdfs/`：真实 PDF 回归样本，只被手动脚本（`run_golden_flow.py`、
   `golden_harness.py` 的源 PDF 兜底）使用，没有自动化测试读取。

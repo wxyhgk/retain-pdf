@@ -30,7 +30,6 @@ def make_paths(tmp_path: Path) -> object:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("stub")
         path.chmod(0o755)
-    paths.pipeline.mkdir(parents=True, exist_ok=True)
     return paths
 
 
@@ -85,7 +84,6 @@ def test_prepare_runs_uv_before_cargo_with_fixed_roots(tmp_path: Path) -> None:
         "--project",
         str(paths.services),
         "--locked",
-        "--all-extras",
     ]
     assert cargo_call.args[0] == [
         "cargo",
@@ -137,7 +135,6 @@ def test_runtime_env_uses_absolute_commands_and_rust_supervision(tmp_path: Path)
     assert "PYTHON_BIN" not in env
     assert "RUST_API_PYTHON_ENTRYPOINT_MODE" not in env
     assert env["RUST_API_PROJECT_ROOT"] == str(paths.product)
-    assert env["RUST_API_SCRIPTS_DIR"] == str(paths.pipeline)
     assert env["RUST_API_DATA_ROOT"] == str((tmp_path / "state").resolve())
 
     # 后端不用 Python：没有虚拟环境也能起

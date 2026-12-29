@@ -1,6 +1,0 @@
-certifi
-pytest
-retainpdf_math
-retainpdf_toc_agent
-retainpdf_translation_agent_engine
-urllib3

@@ -37,8 +37,7 @@
 
 - 分支的草稿 PR 触发 Tests，按改动选择文档检查、前端检查或全量测试；全量包括下面那串命令、前端测试、契约，
   以及 `model_executor` 单线程再跑一遍。**PR 的 Tests 全绿才算过**，合并说明和开发记录的 validation 写 run 编号。
-- 改了翻译相关（见下面第一条）：再手动触发倒序跑一遍，`gh workflow run translation-offline.yml --ref <分支>`，也要绿。
-- 本地只跑快的：改代码时跑相关的那几个测试；提交前跑两项架构检查（几秒）。
+- 本地只跑快的：改代码时跑相关的那几个测试；提交前跑架构检查（几秒）。
 - **用真 Key、会花钱的测试（真模型、真 OCR）只在本地跑**，不放到 CI；跑之前照旧先问用户。
 - CI 跑不了、或要在本地复现 CI 的失败时，用下面这串命令（worktree 的环境见「本地环境的坑」）。
 
@@ -48,29 +47,17 @@
 ```bash
 python3 backend/api/scripts/check_architecture.py
 backend/.venv/bin/python -m pytest -q backend/api/scripts   # 架构检查等脚本自己的单测
-python3 backend/pipeline/devtools/check_pipeline_architecture.py
-backend/.venv/bin/python backend/pipeline/devtools/extract_pipeline_requirements.py --services-root backend --check
-python3 .github/scripts/sync_backend_python_requirements.py --repo-root . --services-root backend --check
+backend/.venv/bin/python -m pytest -q backend/devtools/tests   # 评测工具 agent_lab、promptfoo；会先编译两个 Rust 小程序
 backend/.venv/bin/python -m pytest -q .github/scripts/tests   # 文档相对链接、交付和 CI 约定；改了文档也要跑
 cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个包漏了 retainpdf-proc、retainpdf-runnerd、retainpdf-cli
 ```
 
-- 改了翻译包 `backend/translation/`、普通翻译引擎包 `backend/translation-classic/`（或它们的 worker 外壳 `backend/pipeline/retainpdf_pipeline/translate/`）：
-  CI 上就是上面的 `translation-offline.yml`；本地复现时跑
-  `backend/.venv/bin/python backend/pipeline/devtools/run_translation_tests.py`，再用 `--suite translation --reverse`
-  倒序跑一遍翻译单测（查模块之间互相污染）。`tests/performance` 的集成测试每个用例都在新进程里跑，顺序影响不到，
-  不用倒着再跑（2026-10-30 定，以前整套倒序再跑一遍）。
-  翻译的测试在 `backend/pipeline/devtools/tests/translation`，翻译包自己的冒烟测试在 `backend/translation/tests`。
-  它会连带跑 `tests/performance/pipeline/tests`；提示词快照有 sha256 守卫，改提示词只重录受影响的用例。
 - 改了 Rust 的翻译（`backend/packages/` 下的 `retainpdf-translat*`、`retainpdf-blocks`、`-math`、`-stage-base`、`-model-*`、`-toc-agent`、`-table-agent`、`-providers`）：
   跑改到的包和 `cargo test -p retainpdf-translate`。照 Python 版录下的用例在各包 `tests/*.jsonl`，有意改了行为才重写，看 diff 只该有预期的：
   `UPDATE_FLOWS=1 … -p retainpdf-translation-classic --test flows`、`UPDATE_RUNS=1 … -p retainpdf-translation-agent --test runs`、
   `UPDATE_REQUESTS=1 … -p retainpdf-providers --test model_requests`；`python_cases.jsonl` 改那一行。来历见 `docs/ops/planning/backend-to-rust/20261229-Python翻译测试对照.md`。
-- 改了翻译 agent 包 `backend/translation-agent/`：跑 `python -m pytest backend/translation-agent/tests`，以及测试系统的
-  `backend/pipeline/devtools/tests/agent_lab`（它调这个包）。核心 `retainpdf_translation_agent` 只许用标准库，测试里钉着；
-  接线 `retainpdf_translation_agent_engine` 依赖翻译包，它的测试在翻译测试里（`test_agent_flow.py`、`test_agent_openai.py`），跑翻译测试。
-- 改了表格 agent 包 `backend/table-agent/`：跑 `python -m pytest backend/table-agent/tests`（核心只许用标准库、提示词一字不改都钉着；
-  接线和底座取 JSON 的结果一致也在里面），再跑翻译测试（表格翻译阶段 `tables_stage.py` 的测试在那里）。
+- 改了评测工具 `backend/devtools/`（agent_lab、promptfoo），或它们起的翻译 agent、`translation-replay`：跑
+  `backend/.venv/bin/python -m pytest -q backend/devtools/tests`（假模型，不花钱）。
 - 改了阅读页提问的自带 agent `backend/packages/retainpdf-ask-agent/`（不带第三方包）：跑 `cargo test -p retainpdf-ask-agent`，
   再按 `tools/compare.py` 开头写的和 Python 版对一遍（Python 版 2026-12-28 删了，取删掉以前的提交）。后端的 ACP 桥（`retainpdf-providers` 的 `acp`）另跑 `cargo test -p retainpdf-providers acp`。
 - 改了「RetainPDF + pi」`backend/pi-agent/`（pi 扩展、包装脚本）：跑 `node --test backend/pi-agent/tests/`（提示词、工具说明和自带 agent
@@ -83,13 +70,11 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   没装检查器的依赖时真起检查器的几条会跳过。`contracts/openui/` 的两个文件是前端生成的，后端不改。
 - 改了重排 agent、手机版 `backend/packages/retainpdf-layout-agent/`：跑 `cargo test -p retainpdf-layout-agent -p retainpdf-worker`（真编译，本机没有 typst 会跳过几条；模型是假的，不花钱），
   再跑 `cargo test -p retainpdf-api phone_layout`（假模型真起 worker 走完整条接口）。它用提问 agent 的模型请求层（`retainpdf-ask-agent` 的 `stream.rs`），改那个文件两边的测试都跑。
-- 改了目录 agent 包 `backend/toc-agent/`：跑 `python -m pytest backend/toc-agent/tests`（核心只许用标准库、提示词和版本号钉着），
-  再跑翻译测试（定译接进翻译 `test_fixed_translations.py`、开关 `test_translation_toc_entries.py` 在那里）。
 - 跑不了的检查，在回复和合并说明里写明没跑、为什么。
 
 ## 本地环境的坑
 
-- Rust 包名统一是 `retainpdf-*`（`cargo -p` 用这个，代码里写 `retainpdf_*`），和 Python 的 `retainpdf-math`、`retainpdf-pipeline` 一样；
+- Rust 包名统一是 `retainpdf-*`（`cargo -p` 用这个，代码里写 `retainpdf_*`）；
   `backend/packages/`、`database/` 下的目录名就是包名。应用目录 `backend/api`、`backend/cli`、`backend/jobs` 和可执行文件名
   （`rust_api`、`retain-jobsd`、`retainpdf`）没改，对照表在 `docs/core/contributing/backend.md`。
 - worktree 里没有 `backend/.venv`，跑 Python 测试前指向主检出的环境：
@@ -98,7 +83,6 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
 - `model_executor` 的测试以前并行跑会偶发失败（测试用的超时太紧，2026-10-16 放宽了），合并前照旧再用 `--test-threads=1` 跑一遍（CI 的 Tests 里有这一步，本地复现时自己跑）：执行器本身的测试在 `retainpdf-providers` 包里，
   要搭整个应用的几个在 `retainpdf-api` 的 `api_tests::model_executor`。
 - 不要对整个已有文件跑 rustfmt（仓库没有整体格式化过）；从 stdin 喂给 `rustfmt --check` 永远返回 0，不能当检查用。
-- 本地多用户开发栈开着时，pipeline 测试收尾会报"测试污染了仓库的 data/ 目录"，是开发栈写的，CI 上不会出现。
 
 ## 接口快照与架构检查
 
@@ -113,7 +97,7 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   写明方法、地址、处理函数、多用户下谁能用（`public`/`signed`/`admin`/`closed`），`///` 写一句话说明，旧地址行尾写 `old "<新地址>"`。
   路由文件里直接写 `.route(` 会让测试红。接口目录（总目录 `docs/api/00-接口目录.md`，各组在 `docs/api/00-接口目录/` 下）和 `docs/routes.txt` 都从表生成（`UPDATE_ROUTES=1`）。
 - 每个接口写明谁负责、谁在用（2026-11-22）：表头 `owner: <领域>;`（8 个领域之一，个别条目行尾 `owner(…)` 另写），每条必写
-  `by(…)`：`web` 前端页面、`desktop` 桌面壳主进程、`worker` Python 流水线、`cli` 命令行、`ops` 运维调试、`multiuser` 只有已停的多用户版、`agent` AI agent（**有运行时效果**：AI 专用密钥只能调标了它的接口）、
+  `by(…)`：`web` 前端页面、`desktop` 桌面壳主进程、`worker` 阶段 worker、`cli` 命令行、`ops` 运维调试、`multiuser` 只有已停的多用户版、`agent` AI agent（**有运行时效果**：AI 专用密钥只能调标了它的接口）、
   `none` 还没有调用方。不写编译不过。说不出调用方就不加接口；后端先加、调用方随后接的写 `none`，并在交接记录里写清等谁接。
   登记的和实际调用对不对得上，用 `python3 ops/development/route_usage_report.py` 看（按接口计数在 `data/**/diagnostics/route-usage.json`）。
 - 加路由、加 service 前先读 `check_architecture.py` 的规则：处理函数文件（`src/routes/` 下）要 `use crate::services::…`，

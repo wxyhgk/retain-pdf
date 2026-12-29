@@ -82,10 +82,10 @@
 
 - `python3 backend/api/scripts/check_architecture.py`
 - `python3 -B -m unittest discover -s backend/api/scripts -p 'test_check_*.py'`
-- `uv run --project backend --locked --all-extras python backend/api/scripts/check_test_filters.py`
-- `uv run --project backend --locked --all-extras cargo build --locked -p retainpdf-api`
-- `uv run --project backend --locked --all-extras cargo test --locked -p retainpdf-runner --lib job_runner::process_runner::tests::execute_process_job_injects_provider_and_translation_envs -- --exact`
-- `uv run --project backend --locked --all-extras cargo test --locked -p retainpdf-api --lib api_tests::jobs_security::job_detail_and_events_routes_redact_secrets -- --exact`
+- `python3 backend/api/scripts/check_test_filters.py`
+- `cargo build --locked -p retainpdf-api`
+- `cargo test --locked -p retainpdf-runner --lib job_runner::process_runner::tests::execute_process_job_injects_provider_and_translation_envs -- --exact`
+- `cargo test --locked -p retainpdf-api --lib api_tests::jobs_security::job_detail_and_events_routes_redact_secrets -- --exact`
 
 以上命令从仓库根目录执行。`check_test_filters.py` 只通过 `cargo test -- --list`
 确认两个精确过滤器匹配实际测试（必要时会编译测试二进制，不执行测试），匹配 0 项即失败；

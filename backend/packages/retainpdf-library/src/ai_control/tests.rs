@@ -207,7 +207,6 @@ impl Fixture {
             data_root: &self.root,
             output_root: &self.root,
             downloads_dir: &self.root,
-            scripts_dir: &self.root,
             worker_command: "python3",
         }
     }

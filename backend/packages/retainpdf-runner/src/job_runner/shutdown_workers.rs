@@ -5,8 +5,8 @@
 //! 用户 2026-10-24 定：退出时停掉（11-26 再确认：打包桌面版走 jobsd，也要停）。Docker 里容器停了进程本来就全没，
 //! 这里只是一样的结果提前到退出时。
 //!
-//! 停之前 worker 先收到 SIGTERM：Python 翻译借这段宽限把在途的模型请求等回来、在请求日志里写上终态
-//! （`retainpdf_translation/workflow/shutdown_drain.py`），宽限到了还没回来的留成「结果不明」。
+//! 停之前 worker 先收到 SIGTERM：翻译借这段宽限把在途的模型请求等回来、在请求日志里写上终态
+//! （`retainpdf-translation-workflow` 的 `shutdown`），宽限到了还没回来的留成「结果不明」。
 //! 下次启动的对账看请求日志：干净的自动续跑，有结果不明的请求就不自动续跑、等用户确认（用户 11-26 定）。
 
 use std::path::Path;

@@ -25,7 +25,7 @@ fn transport(job: &Job) -> Result<&'static str> {
 
 pub(crate) fn run(job: &Job, providers: &Providers) -> Result<Done> {
     if job.credential.is_empty() {
-        let message = "Missing Paddle token. Set RETAIN_PADDLE_API_TOKEN or backend/pipeline/.env/paddle.env.";
+        let message = "Missing Paddle token. Set RETAIN_PADDLE_API_TOKEN or backend/.env/paddle.env.";
         return Err(runtime(message));
     }
     let model = providers.paddle_model(&job.spec.paddle_model)?;

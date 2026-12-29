@@ -386,46 +386,41 @@ class FailureCatalogueCoverageTests(unittest.TestCase):
         "];\n"
     )
 
-    PYTHON = (
-        "def classify(exc):\n"
-        "    if a:\n"
-        '        error_type = "render_failed"\n'
-        "    elif b:\n"
-        '        error_type = "auth_failed"\n'
+    STAGE = (
+        'return verdict("render_failed", "排版失败", true);\n'
+        'return verdict("auth_failed", "鉴权失败", false);\n'
     )
 
-    def run_check(self, catalogue, python):
+    def run_check(self, catalogue, stage):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             catalogue_path = root / "job_failure_catalogue.rs"
-            python_path = root / "structured_errors.py"
+            stage_path = root / "failure.rs"
             catalogue_path.write_text(catalogue, encoding="utf-8")
-            python_path.write_text(python, encoding="utf-8")
+            stage_path.write_text(stage, encoding="utf-8")
             with patch.object(checks, "FAILURE_CATALOGUE_PATH", catalogue_path), patch.object(
-                checks, "PYTHON_STRUCTURED_ERRORS", python_path
+                checks, "STAGE_FAILURE_PATH", stage_path
             ):
                 errors = []
-                checks.check_failure_catalogue_covers_python_codes(errors)
+                checks.check_failure_catalogue_covers_stage_codes(errors)
                 return errors
 
     def test_full_coverage_passes(self):
-        self.assertEqual([], self.run_check(self.CATALOGUE, self.PYTHON))
+        self.assertEqual([], self.run_check(self.CATALOGUE, self.STAGE))
 
-    def test_unregistered_python_code_is_reported(self):
-        python = self.PYTHON + "    elif c:\n" + '        error_type = "typst_runtime_failed"\n'
-        errors = self.run_check(self.CATALOGUE, python)
+    def test_unregistered_stage_code_is_reported(self):
+        stage = self.STAGE + '(DNS_FAILURE_TOKENS, "typst_runtime_failed", "…"),\n'
+        errors = self.run_check(self.CATALOGUE, stage)
         self.assertEqual(1, len(errors))
         self.assertIn("typst_runtime_failed", errors[0])
 
     def test_every_missing_code_is_reported_not_just_the_first(self):
-        python = (
-            self.PYTHON
-            + "    elif c:\n"
-            + '        error_type = "json_decode_failed"\n'
-            + "    elif d:\n"
-            + '        error_type = "upstream_bad_request"\n'
+        stage = (
+            self.STAGE
+            + 'verdict("json_decode_failed", "…", false)\n'
+            + 'verdict("upstream_bad_request", "…", false)\n'
         )
-        self.assertEqual(2, len(self.run_check(self.CATALOGUE, python)))
+        self.assertEqual(2, len(self.run_check(self.CATALOGUE, stage)))
 
     def test_catalogue_only_codes_are_not_reported(self):
         """Rust 侧也会产生分类（结构化 JSON 缺失时兜底），目录里多出来是正常的。"""
@@ -435,29 +430,29 @@ class FailureCatalogueCoverageTests(unittest.TestCase):
             '        hint: "...",\n'
             "    }),\n];"
         )
-        self.assertEqual([], self.run_check(self.CATALOGUE.replace("];", extra), self.PYTHON))
+        self.assertEqual([], self.run_check(self.CATALOGUE.replace("];", extra), self.STAGE))
 
     def test_gate_reports_when_it_can_no_longer_parse_the_catalogue(self):
         """写法变了而门禁没跟上时必须叫出来，而不是静默变成空操作。"""
-        errors = self.run_check("const CATALOGUE: &[Foo] = &[];\n", self.PYTHON)
+        errors = self.run_check("const CATALOGUE: &[Foo] = &[];\n", self.STAGE)
         self.assertEqual(1, len(errors))
         self.assertIn("一条目录项都没解析出来", errors[0])
 
-    def test_gate_reports_when_it_can_no_longer_parse_the_python_source(self):
-        errors = self.run_check(self.CATALOGUE, "FAILURE_CODES = {'a': 1}\n")
+    def test_gate_reports_when_it_can_no_longer_parse_the_stage_source(self):
+        errors = self.run_check(self.CATALOGUE, "const CODES: [&str; 1] = [\"a\"];\n")
         self.assertEqual(1, len(errors))
-        self.assertIn("一个 error_type", errors[0])
+        self.assertIn("一个失败码", errors[0])
 
     def test_missing_catalogue_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            python_path = root / "structured_errors.py"
-            python_path.write_text(self.PYTHON, encoding="utf-8")
+            stage_path = root / "failure.rs"
+            stage_path.write_text(self.STAGE, encoding="utf-8")
             with patch.object(checks, "FAILURE_CATALOGUE_PATH", root / "gone.rs"), patch.object(
-                checks, "PYTHON_STRUCTURED_ERRORS", python_path
+                checks, "STAGE_FAILURE_PATH", stage_path
             ):
                 errors = []
-                checks.check_failure_catalogue_covers_python_codes(errors)
+                checks.check_failure_catalogue_covers_stage_codes(errors)
         self.assertEqual(1, len(errors))
         self.assertIn("恢复目录不见了", errors[0])
 

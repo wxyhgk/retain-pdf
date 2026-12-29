@@ -27,6 +27,3 @@ jobs:
       # 重构改名/crate 拆分变成"静默跑 0"。定点筛选是反模式，勿再用。
       - name: Architecture Check
         run: python3 "$RETAIN_PDF_SERVICES_ROOT/api/scripts/check_architecture.py"
-
-      - name: Python Pipeline Architecture Check
-        run: python3 "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/check_pipeline_architecture.py"

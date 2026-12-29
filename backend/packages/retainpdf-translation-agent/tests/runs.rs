@@ -1,4 +1,4 @@
-//! 一本书从通读翻到审校：`runs.jsonl` 一行一本，照 Python 版录的（`tools/record_runs.py`），比发出的请求、每块的译文、
+//! 一本书从通读翻到审校：`runs.jsonl` 一行一本，照以前的 Python 版录的，比发出的请求、每块的译文、
 //! 断点目录里的每个文件；停下来的接着跑。请求、大的结果只记 sha256 的头 16 位。
 //!
 //! 有意改了行为就 `UPDATE_RUNS=1 cargo test -p retainpdf-translation-agent --test runs` 重写答案，看 diff 只该有预期的。

@@ -1,4 +1,4 @@
-//! 开翻前和停下时。和 Python 版的对照在 `tools/compare_workflow.py`。
+//! 开翻前和停下时。
 use retainpdf_json::{array, object, Object, Value};
 use retainpdf_translation_core::artifacts::{DispatchGate, Outcome, RequestJournal};
 use retainpdf_translation_core::terms::{GlossaryEntry, Level, MatchMode};

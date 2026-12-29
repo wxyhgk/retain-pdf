@@ -12,14 +12,13 @@
 //!
 //! **分类有两个产生方，两边的取值都得在这张表里登记：**
 //!
-//! 1. Python 流水线——`backend/pipeline/retainpdf_pipeline/foundation/shared/structured_errors.py`
-//!    里的 `error_type`。worker 会把它打成一行 `structured failure json:`，
+//! 1. 阶段子进程——`retainpdf-stage-base` 的 `failure` 给的失败码。子进程会把它打成一行 `structured failure json:`，
 //!    `classify_job_failure_inner` 解析到就**直接返回**，Rust 侧的检测分支一行都不跑。
 //!    所以实际生效的多半是这一份。
-//! 2. Rust 分类器——`job_failure.rs` 里那些子串/状态码分支，只在结构化 JSON 缺失时兜底。
+//! 2. 后端的分类器——`job_failure.rs` 里那些子串/状态码分支，只在结构化 JSON 缺失时兜底。
 //!
 //! 这张表最初只照着第 2 份写，于是第 1 份的 7 个取值全在吃兜底文案。
-//! `check_failure_catalogue_covers_python_codes`（架构门禁）现在会挡住这种漂移。
+//! `check_failure_catalogue_covers_stage_codes`（架构门禁）现在会挡住这种漂移。
 
 /// 失败后可以从哪个阶段续跑。`None` = 整个任务得重跑。
 ///
@@ -186,7 +185,7 @@ const CATALOGUE: &[(&str, FailureRecovery)] = &[
     }),
     ("python_unhandled_exception", FailureRecovery {
         resume_from: None,
-        // 这是 structured_errors.py 的兜底取值，能落到这里说明没命中任何具体判据，
+        // 这是阶段子进程的兜底取值，能落到这里说明没命中任何具体判据，
         // 阶段产物是否可用无从判断，只能保守。
         hint: "流水线抛出了未归类的异常。请查看失败详情里的日志，重试会从头开始。",
     }),

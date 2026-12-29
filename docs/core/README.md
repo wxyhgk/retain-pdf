@@ -9,7 +9,8 @@
 - [贡献文档](./contributing/README.md)
 - [Rust API](./rust_api/README.md)
 - [OCR / 文档解析 Provider](./paddle_ocr_api/README.md)
-- [Python 后端](./python/README.md)
+- [翻译层](./translation/README.md)
+- [Python 工具](./python/README.md)
 - [前端文档](./frontend/README.md)
 - [本地从源码运行（无 Docker / WSL2）](./local-from-source.md)
 

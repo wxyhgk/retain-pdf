@@ -4,9 +4,9 @@ name: Translation Replay
   workflow_dispatch: {}
   pull_request:
     paths:
-      - "backend/pipeline/devtools/promptfoo/**"
-      - "backend/pipeline/devtools/tests/translation/test_promptfoo_*.py"
-      - "backend/pipeline/devtools/tests/translation/test_translation_debug_tools.py"
+      - "backend/devtools/promptfoo/**"
+      - "backend/devtools/rust_command.py"
+      - "backend/devtools/tests/promptfoo/**"
       - ".github/workflows/translation-replay.yml"
 
 permissions:
@@ -21,7 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      RETAIN_TRANSLATION_API_KEY: ${{ secrets.RETAIN_TRANSLATION_API_KEY }}
+      # PR 上不给密钥
+      RETAIN_TRANSLATION_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.RETAIN_TRANSLATION_API_KEY || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -44,36 +45,34 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python .github/scripts/sync_backend_python_requirements.py --repo-root . --services-root "$RETAIN_PDF_SERVICES_ROOT" --check
-          python -m pip install -r ops/deployment/docker/requirements-test.txt
-          python -m pip install --no-deps "$RETAIN_PDF_SERVICES_ROOT/pipeline"
+          python -m pip install pytest==9.0.3
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.backend.outputs.source_root }} -> target
+
+      # 重翻起的是 Rust 的 `translation-replay`，测试和评测都会先编译它
       - name: Run promptfoo toolchain unit tests
         shell: bash
-        run: |
-          python -m pytest -q \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/translation/test_promptfoo_case_tools.py" \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/translation/test_promptfoo_harness_regressions.py" \
-            "$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/tests/translation/test_translation_debug_tools.py"
-
-      - name: Note missing replay secret on fork PRs
-        if: env.RETAIN_TRANSLATION_API_KEY == '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        shell: bash
-        run: |
-          echo "Skipping current-replay promptfoo eval because RETAIN_TRANSLATION_API_KEY is unavailable on forked pull requests."
+        run: python -m pytest -q "$RETAIN_PDF_SERVICES_ROOT/devtools/tests/promptfoo"
 
       - name: Fail when replay secret is missing
-        if: env.RETAIN_TRANSLATION_API_KEY == '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.event_name == 'workflow_dispatch' && env.RETAIN_TRANSLATION_API_KEY == ''
         shell: bash
         run: |
           echo "RETAIN_TRANSLATION_API_KEY secret is required for translation replay CI." >&2
           exit 1
 
+      # 调真模型、要花钱：只在手动触发时跑，PR 上只跑上面不花钱的工具测试
       - name: Run promptfoo current-replay eval
-        if: env.RETAIN_TRANSLATION_API_KEY != ''
+        if: github.event_name == 'workflow_dispatch' && env.RETAIN_TRANSLATION_API_KEY != ''
         shell: bash
         run: |
-          replay_root="$RETAIN_PDF_SERVICES_ROOT/pipeline/devtools/promptfoo"
+          replay_root="$RETAIN_PDF_SERVICES_ROOT/devtools/promptfoo"
           mkdir -p "$replay_root/.ci"
           python "$replay_root/run_eval.py" -- --output "$replay_root/.ci/current-replay.json" --no-table
 
@@ -84,7 +83,7 @@ jobs:
           name: translation-replay-${{ github.run_id }}
           if-no-files-found: ignore
           path: |
-            ${{ steps.backend.outputs.path }}/pipeline/devtools/promptfoo/.ci/*.json
-            ${{ steps.backend.outputs.path }}/pipeline/devtools/promptfoo/fixtures/cases.csv
-            ${{ steps.backend.outputs.path }}/pipeline/devtools/promptfoo/fixtures/cases/*.json
+            ${{ steps.backend.outputs.path }}/devtools/promptfoo/.ci/*.json
+            ${{ steps.backend.outputs.path }}/devtools/promptfoo/fixtures/cases.csv
+            ${{ steps.backend.outputs.path }}/devtools/promptfoo/fixtures/cases/*.json
             ${{ env.HOME }}/.promptfoo/logs/*.log

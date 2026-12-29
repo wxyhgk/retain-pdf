@@ -21,8 +21,8 @@ Paddle OCR 对接层的目标是：
 
 代码位置：
 
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/adapter.py`
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/adapters.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/mod.rs`
+- `backend/packages/retainpdf-normalize/src/providers/mod.rs`
 
 ## 当前目录职责
 
