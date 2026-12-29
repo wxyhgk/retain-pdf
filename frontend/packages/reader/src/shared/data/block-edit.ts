@@ -134,8 +134,9 @@ export function revisionIssueTexts(issues: unknown): string[] {
     });
 }
 
-// 表格不能改（2026-11-22）：单块修改只改正文翻译清单，表格译文（表格 agent 整表翻的 HTML）不在里面。
-const EDITABLE_KINDS = new Set(["text", "formula"]);
+// 只有文字块能改，保留原文的（标题、人名、引注）也能自己写译文（2026-12-29，issue #298）。公式、图、代码后端不收；
+// 表格译文是表格 agent 整表翻的 HTML，不在正文翻译清单里（2026-11-22）。
+const EDITABLE_KINDS = new Set(["text"]);
 
 /** 这种块能不能「改」（悬停框的「改」、按 E 都看它）。 */
 export function canEditReaderKind(kind: string): boolean {
@@ -148,7 +149,7 @@ export function isEditableReaderBlock(regions: readonly ReaderRegion[] | null | 
   return !region || canEditReaderKind(readerRegionKindForRegion(region));
 }
 
-/** 能改的块（正文、公式）按阅读顺序排好，给「上一段 / 下一段」用。 */
+/** 能改的块（文字）按阅读顺序排好，给「上一段 / 下一段」用。 */
 export function editableBlockIds(regions: readonly ReaderRegion[] | null | undefined): string[] {
   const ids: string[] = [];
   const seen = new Set<string>();
@@ -170,7 +171,7 @@ export type InlineEditLayout =
   | { mode: "popout"; left: number; width: number; top?: number; bottom?: number };
 
 /**
- * 编辑框放哪（页内坐标）：大块盖在原位，往下按内容长；小块（标题、单行、行间公式）在下面弹一个至少 360 宽的框，
+ * 编辑框放哪（页内坐标）：大块盖在原位，往下按内容长；小块（标题、单行）在下面弹一个至少 360 宽的框，
  * 下面放不下（离页底不到 260）就放上面。左右夹在页里。
  */
 export function inlineEditLayout(

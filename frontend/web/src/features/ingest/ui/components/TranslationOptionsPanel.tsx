@@ -18,7 +18,7 @@ const QUALITY_HINTS: Record<string, string> = {
 
 const TABLE_HINTS: Record<string, string> = {
   keep: "表格保留原文。",
-  translate: "正文翻完后逐张翻表格，阅读页和译文 PDF 里都会换；扫描件里的表格翻不了。会多花一些 token，用量页记在「表格翻译」。",
+  translate: "正文翻完后逐张翻表格，阅读页和译文 PDF 里都会换，Word 里还是原文；扫描件里的表格翻不了。会多花一些 token，用量页记在「表格翻译」。",
 };
 
 /** hidePageRange：一次上传多本时每本整本处理，不给页码范围。 */
