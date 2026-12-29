@@ -16,7 +16,6 @@ fn library_deps<'a>(db: &'a Db, config: &'a AppConfig) -> LibraryDeps<'a> {
         data_root: &config.data_root,
         output_root: &config.output_root,
         downloads_dir: &config.downloads_dir,
-        scripts_dir: &config.scripts_dir,
         worker_command: &config.worker_command,
     }
 }

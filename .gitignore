@@ -26,7 +26,10 @@ data/
 !frontend/packages/reader/src/shared/data/
 !frontend/packages/reader/src/shared/data/**
 backend/api/auth.local.json
-backend/pipeline/.env/*.env
+# 本地密钥（backend/.env；backend/pipeline/.env 是以前放的地方，还认）
+backend/.env/*
+!backend/.env/README.md
+backend/pipeline/.env/*
 ops/deployment/docker/delivery/docker-compose.override.yml
 ops/deployment/typst/*/bin/
 frontend/desktop/linux/

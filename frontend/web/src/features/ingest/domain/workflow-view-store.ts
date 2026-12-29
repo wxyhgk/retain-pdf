@@ -11,9 +11,7 @@ import {
 
 export type { UploadOcrChoice } from "./upload-choices.js";
 export {
-  normalizeRenderEngine,
   normalizeTranslationQuality,
-  type RenderEngine,
   type TranslationQuality,
   type WorkflowPreferenceKey,
   type WorkflowPreferences,
@@ -77,7 +75,7 @@ export type WorkflowViewState = {
   jobWarningVisible: boolean;
   glossaries: WorkflowGlossaryOption[];
   selectedGlossaryId: string;
-  /** 用户的长期偏好（翻译质量、排版引擎……），定义见 workflow-preferences.ts。 */
+  /** 用户的长期偏好（翻译质量、表格……），定义见 workflow-preferences.ts。 */
   preferences: WorkflowPreferences;
   /**
    * 上传弹窗这次选的翻译模型（设置里一条连接的编号「服务商::模型」，空 = 用设置里的默认）。

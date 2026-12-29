@@ -114,10 +114,6 @@
       "types": "./dist/job-images.d.ts",
       "import": "./dist/job-images.js"
     },
-    "./fonts": {
-      "types": "./dist/fonts.d.ts",
-      "import": "./dist/fonts.js"
-    },
     "./credentials": {
       "types": "./dist/credentials.d.ts",
       "import": "./dist/credentials.js"

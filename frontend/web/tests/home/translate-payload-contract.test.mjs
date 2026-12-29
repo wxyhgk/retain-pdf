@@ -179,11 +179,6 @@ function makeAssembly(ocrOnly, extraSubmitValues = {}) {
   });
 }
 
-test("上传弹窗选的排版引擎进 render.engine；默认不发", () => {
-  assert.equal(makeAssembly(false, { preferences: { renderEngine: "rpr_fit" } }).collectRunPayload().render.engine, "rpr_fit");
-  assert.equal("engine" in makeAssembly(false).collectRunPayload().render, false);
-});
-
 test("详情页翻译配置始终带 translation 段，不受上传弹窗 OCR Tab 影响", () => {
   for (const ocrOnly of [false, true]) {
     const assembly = makeAssembly(ocrOnly);

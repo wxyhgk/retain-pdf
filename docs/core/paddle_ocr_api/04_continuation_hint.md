@@ -42,7 +42,7 @@
 
 当前代码在：
 
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/continuation.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/continuation.rs`
 
 当前规则：
 

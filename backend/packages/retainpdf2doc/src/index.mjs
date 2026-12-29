@@ -1,8 +1,7 @@
 /**
  * retainpdf2doc —— RetainPDF 排版规格 → 保留排版的 Word 文档。
  *
- * 缝在哪:排版规格由 Python 侧的 `retainpdf_pipeline` 算（`build_render_page_specs`
- * 那套逻辑搬不动也不该搬），这个包只负责把规格变成 .docx。规格的形状见 `spec.mjs`。
+ * 缝在哪:排版规格由后端的 `retainpdf-render` 算，这个包只负责把规格变成 .docx。规格的形状见 `spec.mjs`。
  *
  * 为什么要有这个包（而不是继续用 Python 的 python-docx 版）:公式。旧版手写的
  * LaTeX→OMML 转换器有一张 47 条的符号表，实测全仓 32.3% 的公式会把命令名当字母印出来

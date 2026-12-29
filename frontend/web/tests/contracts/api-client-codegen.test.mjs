@@ -164,7 +164,7 @@ const HAND_WRITTEN_REQUEST = /apiFetch\(|submitJson\(|fetchImpl\(|submitUploadRe
 test("packages/api 里手写发请求的地方只减不增，新接口走生成的函数", () => {
   // 第 0 期前 66 处，第 1 期换完 36 处，第 2 期删掉没人调的封装后 34 处，术语表换完 28 处
   // （剩下的是设置类其余几组、AI、多用户和文件上传、下载）。
-  const BASELINE = 22;
+  const BASELINE = 21;
   const srcRoot = resolve(apiPackage, "src");
   let count = 0;
   const walk = (dir) => {

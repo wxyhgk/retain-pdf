@@ -1,6 +1,5 @@
 //! 照 Python 测试录下来的用例（各包 `tests/python_cases.jsonl`，一行一条：`[Python 测试名, 请求, 答案]`），逐条比答案。
-//! 各包的 `tests/python_cases.rs` 用它。用例由 `retainpdf-translation-core/tools/record_test_cases.py` 录；
-//! 有意改行为时直接改那一行的答案。
+//! 各包的 `tests/python_cases.rs` 用它。Python 版 2026-12-29 删了，不再重录；有意改行为时直接改那一行的答案。
 use retainpdf_json::{parse, to_string, Style, Value};
 
 /// 一次把错的都列出来，一条一段：哪个 Python 测试、请求、从哪里开始不一样。

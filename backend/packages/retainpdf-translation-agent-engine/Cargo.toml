@@ -19,3 +19,7 @@ retainpdf-translation-agent = { path = "../retainpdf-translation-agent" }
 retainpdf-translation-core = { path = "../retainpdf-translation-core" }
 retainpdf-translation-services = { path = "../retainpdf-translation-services" }
 retainpdf-translation-workflow = { path = "../retainpdf-translation-workflow" }
+
+# 评测用的 `examples/agent_lab.rs` 真发请求
+[dev-dependencies]
+retainpdf-http = { path = "../retainpdf-http" }

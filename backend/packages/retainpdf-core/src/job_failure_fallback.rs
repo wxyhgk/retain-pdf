@@ -1,5 +1,5 @@
 //! 没有结构化失败时，Rust 兜底按文字认的几类：本机环境（内存、安装包、路径长度、权限）
-//! 和 OCR 服务商的额度用完。和 Python `structured_errors.py` 的同名分类一一对应。
+//! 和 OCR 服务商的额度用完。和 `retainpdf-stage-base` 的 `failure` 里同名的分类一一对应。
 //!
 //! 这几类以前不是落成 `unknown`「任务失败，但暂未识别出明确根因」，就是被认错：
 //! #135 import 期崩溃因为 traceback 里有 typst 字样被认成渲染失败，#81 路径过长被认成鉴权失败，

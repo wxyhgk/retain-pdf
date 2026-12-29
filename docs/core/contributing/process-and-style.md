@@ -42,7 +42,7 @@ PR 描述建议包含：
 ## 验证
 
 - [ ] npm run test:api
-- [ ] BACKEND_ROOT="$(python3 .github/scripts/resolve_backend_source.py --print-path)" && python3 "$BACKEND_ROOT/pipeline/devtools/check_pipeline_architecture.py"
+- [ ] python3 backend/api/scripts/check_architecture.py
 - [ ] npm --prefix frontend/desktop run verify-frontend-sync
 
 ## 风险

@@ -23,14 +23,6 @@
 
 ## specs/ 是契约基准，不只是快照
 
-`specs/translate.spec.json` 的 `params` key 集合被两边同时钉死：
-
-- Rust：`retainpdf-data` 的 `stage_specs_keep_python_loader_contract_keys` 断言今天写出的
-  translate spec params 和这份 fixture **完全一致**（不是子集）。
-- Python：`backend/pipeline/devtools/tests/test_stage_spec_contract.py` 断言这份
-  fixture 的 params key 集合和 `TranslateStageParams` 的字段集合完全一致，并用
-  `check_stage_specs_contract.py --strict` 把四份 spec 真的过一遍 loader。
-
-所以 Rust 侧增删 translate params 时，必须同步刷新这份 fixture，然后 Python loader
-会被下一条断言逼着跟上。这条链是为了防止 `render_prewarm_*` 那种四层死字段再次出现：
-Rust 写、loader 解析、entrypoint 传参、stage 函数接住，最后没有任何消费者。
+`retainpdf-data` 的 `stage_specs_keep_python_loader_contract_keys` 断言今天写出的 translate spec `params`
+和这份 fixture **完全一致**（不是子集），所以增删 translate params 时必须同步刷新它。
+这是为了防止 `render_prewarm_*` 那种死字段再次出现：一边写、另一边解析，最后没有任何消费者。

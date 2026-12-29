@@ -1,4 +1,4 @@
-//! 断点：记、崩溃后退回、接着翻、作废、收尾。和 Python 版逐字节的对照在 `tools/compare_workflow.py`。
+//! 断点：记、崩溃后退回、接着翻、作废、收尾。
 use retainpdf_json::{object, Object, Value};
 use retainpdf_stage_base::events::EventSink;
 use retainpdf_translation_core::payload::save_translations;

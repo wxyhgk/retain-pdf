@@ -71,15 +71,12 @@ fn spawn_group_leader_sleep() -> KillOnDrop {
 
 fn spawn_jobsd(root: &Path, port: u16, supervisor_pid: Option<u32>) -> KillOnDrop {
     let rust_api_root = root.join("rust_api");
-    let scripts_dir = root.join("scripts");
     fs::create_dir_all(&rust_api_root).expect("create rust api root");
-    fs::create_dir_all(&scripts_dir).expect("create scripts root");
     let mut command = Command::new(env!("CARGO_BIN_EXE_retain-jobsd"));
     command
         .env("RUST_API_ROOT", &rust_api_root)
         .env("RUST_API_PROJECT_ROOT", root)
         .env("RUST_API_DATA_ROOT", root.join("data"))
-        .env("RUST_API_SCRIPTS_DIR", &scripts_dir)
         .env("RUST_API_KEYS", API_KEY)
         .env("RUST_API_JOBS_HOST", "127.0.0.1")
         .env("RUST_API_JOBS_PORT", port.to_string())

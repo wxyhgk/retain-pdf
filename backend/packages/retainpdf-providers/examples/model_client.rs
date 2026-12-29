@@ -1,4 +1,4 @@
-//! 从标准输入一行读一个场景，跑翻译的模型请求层，结果写到标准输出。`retainpdf-model-client` 的 `tools/compare.py` 拿它和 Python 版对。
+//! 从标准输入一行读一个场景，跑翻译的模型请求层，结果写到标准输出。`tests/model_requests.rs` 和 `tests/python_cases.rs` 用它的函数。
 use retainpdf_json::{object, parse, to_string, Object, Style, Value};
 use retainpdf_model_client::*;
 use retainpdf_net::{Cancel, Failure, Http, Request, Response};

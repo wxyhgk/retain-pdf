@@ -82,7 +82,7 @@ Docker 中 `ops/deployment/docker/delivery/docker/auth.local.json` 的 `api_keys
 - `RUST_API_SIMPLE_PORT`：第二个端口（只有 `/health`、`/ready`），默认 `42000`。
 - `RUST_API_DATA_ROOT`：运行时数据根目录。
 - `RUST_API_DATA_DIR`：旧别名，仅在 `RUST_API_DATA_ROOT` 未设置时使用。
-- `RUST_API_SCRIPTS_DIR`：pipeline 包根目录，保留给运行路径和辅助工具配置。
+- `RUST_API_SCRIPTS_DIR`：2026-12-29 起没有用了，设了也不读。
 - `RUST_API_PYTHON_ENTRYPOINT_MODE`：已废弃，不再选择 worker 模式；开发启动器不再传递该变量。
 - `RUST_API_PIPELINE_COMMAND`：2026-12-29 起没有用了，设了也不读。
 - `PYTHON_BIN`：2026-12-29 起没有用了，设了也不读；后端启动、跑任务都不用 Python。

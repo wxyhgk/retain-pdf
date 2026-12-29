@@ -35,7 +35,6 @@ class RepoPaths:
     product: Path
     services: Path
     api: Path
-    pipeline: Path
     venv_python: Path
     target_debug: Path
     rust_api: Path
@@ -81,7 +80,6 @@ class RepoPaths:
             product=product,
             services=services,
             api=services / "api",
-            pipeline=services / "pipeline",
             venv_python=venv_bin / ("python.exe" if os.name == "nt" else "python"),
             target_debug=target_debug,
             rust_api=target_debug / f"rust_api{executable_suffix}",
@@ -198,7 +196,6 @@ def prepare(paths: RepoPaths, options: Options, environ: Mapping[str, str]) -> N
                 "--project",
                 str(paths.services),
                 "--locked",
-                "--all-extras",
             ]
         )
     if options.build:
@@ -343,7 +340,6 @@ def build_runtime_env(
             "RUST_API_PROJECT_ROOT": str(paths.product),
             "RUST_API_ROOT": str(paths.api),
             "RUST_API_DATA_ROOT": str(options.data_root),
-            "RUST_API_SCRIPTS_DIR": str(paths.pipeline),
             "RUST_API_BIND_HOST": options.host,
             "RUST_API_PORT": str(options.port),
             "RUST_API_SIMPLE_PORT": str(options.simple_port),

@@ -19,12 +19,8 @@
 
 ## 怎么重新生成
 
-OCR 要花钱，跑之前先问用户。子集 PDF 和 OCR 任务放在临时目录，不进仓库：
-
-```bash
-backend/.venv/bin/python backend/pipeline/devtools/build_table_eval_set.py \
-  --ocr-jobs <OCR 任务根目录> --subsets <subsets.json> --out tests/fixtures/tables
-```
+生成脚本随 Python 版一起删了（2026-12-29），要重新生成取提交 `25d3d5bdc` 里的 `backend/pipeline/devtools/build_table_eval_set.py`；
+OCR 要花钱，跑之前先问用户。
 
 ## 标准答案（`labels/`）
 

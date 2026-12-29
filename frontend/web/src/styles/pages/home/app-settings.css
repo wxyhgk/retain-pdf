@@ -367,26 +367,3 @@
   font-weight: 700;
   box-shadow: var(--ui-shadow-sm);
 }
-
-/* —— 外观：渲染字体（下拉用 @retainpdf/ui 的 Select）—— */
-
-@utility app-settings-font {
-  display: grid;
-  gap: 6px;
-}
-
-@utility app-settings-font-select {
-  display: flex;
-  width: 100%;
-}
-
-@utility app-settings-font-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--ui-text-sm);
-  line-height: 1.6;
-
-  &.is-warn {
-    color: var(--warn);
-  }
-}

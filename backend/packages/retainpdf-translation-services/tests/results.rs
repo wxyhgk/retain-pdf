@@ -1,4 +1,4 @@
-//! 结果写回、攒着落盘、最后补译。和 Python 版的对照在 `tools/compare_services.py`。
+//! 结果写回、攒着落盘、最后补译。
 use retainpdf_json::{object, Object, Value};
 use retainpdf_py::Py;
 use retainpdf_translation_core::payload::flat;

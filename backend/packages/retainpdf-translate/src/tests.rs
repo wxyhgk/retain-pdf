@@ -211,3 +211,29 @@ fn a_block_is_translated_again_without_touching_the_job() {
 
     assert!(replay("没有这块", false).unwrap_err().to_string().contains("translation item not found: 没有这块"));
 }
+
+/// 固化的真实任务说明（占位路径换成临时目录）读得进来，每个参数都有人读。写的那一侧由 `retainpdf-data` 的
+/// `stage_specs_keep_loader_contract_keys` 拿同一份样本对：加、删参数两边都会红。
+#[test]
+fn the_golden_spec_loads_and_every_param_is_read() {
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/golden-jobs/chem-6ada81-10p/specs/translate.spec.json");
+    let job = Job::new("golden-spec");
+    let mut spec = retainpdf_json::parse(&std::fs::read_to_string(fixture).unwrap()).unwrap();
+    for (key, file) in [("source_json", "ocr/document.v1.json"), ("source_pdf", "source/a.pdf")] {
+        let file = job.0.join(file).to_string_lossy().into_owned();
+        spec.get_mut("inputs").and_then(Value::as_object_mut).unwrap().insert(key, file);
+    }
+    let path = job.0.join("specs/translate.spec.json");
+    std::fs::write(&path, to_string(&spec, &Style::utf8(None))).unwrap();
+    let loaded = Spec::load(&path).unwrap();
+    assert_eq!(Some(loaded.request.batch_size as i64), spec["params"]["batch_size"].as_i64());
+
+    let reader = include_str!("spec.rs");
+    for (key, _) in spec["params"].as_object().unwrap().iter() {
+        // 审校的模型和地址是 `reviewer_` 拼出来的
+        let name = if ["reviewer_model", "reviewer_base_url"].contains(&key) { &key["reviewer_".len()..] } else { key };
+        assert!(reader.contains(&format!("\"{name}\"")), "没人读参数 {key}");
+    }
+    // 没写每批几块时用的数，和后端默认的一样；用 1 就等于关掉合并翻译
+    assert_eq!(job.spec("legacy").request.batch_size as i64, retainpdf_core::models::request::CreateJobInput::default().translation.batch_size);
+}

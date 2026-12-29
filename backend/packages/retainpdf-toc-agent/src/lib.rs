@@ -1,4 +1,4 @@
-//! 目录 agent 的核心，和 Python 包 `retainpdf_toc_agent` 行为一样：发的请求、收不收模型的回答、结果的 JSON 逐字节相同。
+//! 目录 agent 的核心，怎么跑见这个包的 README。
 //!
 //! - [`translate_toc`]、[`translate_symbols`]：目录标题、符号表说明一次翻完，逐条检查，没过的退回重交；
 //! - [`context`]：每页目录给模型看截图和规则草稿，模型改片段的角色和条目的归属。

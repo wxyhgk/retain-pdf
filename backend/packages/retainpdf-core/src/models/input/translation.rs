@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::defaults::*;
 
-/// 这四个字段的允许值。**权威来源是 Python 的 `_normalize_*` 函数**
-/// （`retainpdf_translation/llm/shared/control_context.py`）和 `workflow-config.ts` 的
+/// 这四个字段的允许值。**权威来源是 `retainpdf-model-client` 的
+/// `ControlContext`**和 `workflow-config.ts` 的
 /// `normalizeMathMode`；Rust 只是把同一份集合提前到入口校验。
 ///
 /// 在此之前 Rust 侧完全不校验，填错的值会一路走到 Python 被**静默归一化**成默认值：

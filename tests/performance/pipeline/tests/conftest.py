@@ -1,23 +1,22 @@
-"""Stable import roots for all benchmark test categories."""
-from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from support.paths import PIPELINE
-from support.offline import network_guard
-import os
-import tempfile
+"""测速工具的测试：导入路径、断网。"""
 from contextlib import ExitStack
+from pathlib import Path
+import socket
+import sys
 from unittest.mock import patch
 
-sys.path.insert(0, str(PIPELINE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+def _deny_network(*args, **kwargs):
+    raise AssertionError("offline test attempted network access")
 
 
 def pytest_configure(config):
-    # Configuration precedes test-module collection/import, unlike a fixture.
-    config.addinivalue_line("filterwarnings", "error::pytest.PytestUnhandledThreadExceptionWarning")
+    # 收集测试模块之前就断网，fixture 来不及。
     stack = ExitStack()
     config.add_cleanup(stack.close)
-    root = stack.enter_context(tempfile.TemporaryDirectory(prefix="retainpdf-benchmark-tests-"))
-    stack.enter_context(patch.dict(os.environ, OUTPUT_ROOT=root))
-    stack.enter_context(network_guard())
+    for name in ("getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostbyaddr", "create_connection"):
+        stack.enter_context(patch.object(socket, name, _deny_network))
+    for name in ("connect", "connect_ex", "sendto"):
+        stack.enter_context(patch.object(socket.socket, name, _deny_network))

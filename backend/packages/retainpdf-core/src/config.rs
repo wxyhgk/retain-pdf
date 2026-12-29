@@ -59,7 +59,6 @@ pub struct AppConfig {
     pub rust_api_root: PathBuf,
     pub data_root: PathBuf,
     /// `backend/pipeline`：流水线的源码目录（源码开发、安装包里都有）。
-    pub scripts_dir: PathBuf,
     pub uploads_dir: PathBuf,
     pub downloads_dir: PathBuf,
     pub jobs_db_path: PathBuf,
@@ -261,7 +260,6 @@ impl AppConfig {
             project_root: paths.project_root,
             rust_api_root: paths.rust_api_root,
             data_root: paths.data_root,
-            scripts_dir: paths.scripts_dir,
             uploads_dir: paths.uploads_dir,
             downloads_dir: paths.downloads_dir,
             jobs_db_path: paths.jobs_db_path,

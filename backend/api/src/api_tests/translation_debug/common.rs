@@ -41,7 +41,6 @@ pub(super) fn seed_translation_debug_job(state: crate::AppState) -> crate::AppSt
     let translated_dir = job_root.join("translated");
     fs::create_dir_all(&artifacts_dir).expect("artifacts dir");
     fs::create_dir_all(&translated_dir).expect("translated dir");
-    fs::create_dir_all(state.config.scripts_dir.join("devtools")).expect("create devtools dir");
     fs::write(
         artifacts_dir.join("translation_diagnostics.json"),
         serde_json::to_vec_pretty(&json!({

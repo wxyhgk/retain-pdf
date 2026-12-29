@@ -17,7 +17,6 @@
 - [前端与桌面端贡献指南](docs/core/contributing/frontend.md)
 - [Rust API 贡献指南](docs/core/contributing/backend.md)
 - [数据库与持久化贡献指南](docs/core/contributing/database.md)
-- [Python 流水线贡献指南](docs/core/contributing/python-pipeline.md)
 - [内嵌后端 Package](docs/core/contributing/backend-package.md)
 - [测试贡献指南](docs/core/contributing/testing.md)
 - [AI 辅助开发指南](docs/core/contributing/ai-development.md)

@@ -49,7 +49,7 @@
 
 当前主要规则见：
 
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/block_labels.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/kinds.rs`
 
 已实现映射示例：
 
@@ -68,14 +68,14 @@
 
 `formula_number` 块照旧不翻译；2026-11-26 起归一化按几何把它配到同一页的行间公式上：公式块 `content.formula_number`
 （`text`、`label`、`source = layout_block`、`in_latex`、`block_id`），编号块 `content.number_of_block_id`。规则见
-`backend/pipeline/retainpdf_pipeline/ocr/document_schema/README.md`「行间公式编号」。我们不靠 Paddle Markdown 的
+`backend/packages/retainpdf-normalize/README.md`「行间公式编号」。我们不靠 Paddle Markdown 的
 `showFormulaNumber`（它只在阅读顺序里公式的下一块正好是编号时拼 `\tag*{…}`）。
 
 ## `derived` 映射
 
 当前 `derived` 主要由 provider 规则生成，见：
 
-- `backend/pipeline/retainpdf_pipeline/ocr/document_schema/provider_adapters/paddle/trace.py`
+- `backend/packages/retainpdf-normalize/src/providers/paddle/block.rs`
 
 典型规则：
 

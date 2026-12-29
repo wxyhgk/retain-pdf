@@ -460,7 +460,7 @@ routes/library*.rs, collections.rs
 - [packages/retainpdf-library/src/api.rs](../packages/retainpdf-library/src/api.rs)
   route 唯一允许的 library service import
 - [packages/retainpdf-library/src/](../packages/retainpdf-library/src)
-  内部实现；`LibraryDeps` 持有 `db + data_root + output_root + downloads_dir + scripts_dir`
+  内部实现；`LibraryDeps` 持有 `db + data_root + output_root + downloads_dir`
 - 从馆藏发起翻译：`library/translate.rs` 绑定文档 upload 后只调用
   `JobsFacade::create_submission`，不绕过 job 创建管线；传入
   `source.artifact_job_id` 时由 `ocr_artifact_reuse.rs` 验证文档归属、

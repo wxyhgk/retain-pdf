@@ -51,24 +51,22 @@ cargo test --locked --workspace --manifest-path "$BACKEND_ROOT/api/Cargo.toml"
 python3 "$BACKEND_ROOT/api/scripts/check_architecture.py"
 ```
 
-### Python 流水线边界检查
+### 翻译、归一化、渲染的边界检查
 
-用途：防止 AI 引入跨层 import 或绕过稳定 manifest。
+用途：防止 AI 跨层取数据或绕过稳定 manifest。
 
 应提醒 AI：
 
-- OCR raw payload 先进入 `document_schema`，产出 `document.v1`。
-- translation 不 import rendering。
-- rendering 只消费源 PDF、translation manifest、逐页 payload 和 render spec。
+- OCR 原始结果先归一化（`retainpdf-normalize`），产出 `document.v1`。
+- 翻译的包不依赖渲染。
+- 渲染只消费源 PDF、translation manifest、逐页 payload 和 render spec。
 - 新增公式、术语、bbox、渲染策略时补最小回归测试。
 
 常用检查：
 
 ```bash
-BACKEND_ROOT="$(python3 .github/scripts/resolve_backend_source.py --print-path)"
-python3 "$BACKEND_ROOT/pipeline/devtools/check_pipeline_architecture.py"
-uv run --project "$BACKEND_ROOT" python -m pytest "$BACKEND_ROOT/pipeline/devtools/tests/translation" -q
-uv run --project "$BACKEND_ROOT" python -m pytest "$BACKEND_ROOT/pipeline/devtools/tests/rendering" -q
+python3 backend/api/scripts/check_architecture.py
+cargo test -p retainpdf-normalize -p retainpdf-translate -p retainpdf-render
 ```
 
 ### 前端与桌面端同步

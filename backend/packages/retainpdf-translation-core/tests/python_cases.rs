@@ -1,4 +1,4 @@
-//! Python 测试里调到的纯函数，逐条比答案。请求怎么分发和对照 Python 的 `examples/compare_core.rs` 是同一份。
+//! Python 测试里调到的纯函数，逐条比答案。请求怎么分发在 `examples/compare_core.rs`。
 #[path = "../../retainpdf-json/tests/python_cases/mod.rs"]
 mod cases;
 #[allow(dead_code)]

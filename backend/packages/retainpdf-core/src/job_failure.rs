@@ -227,7 +227,7 @@ fn classify_job_failure_inner(job: &JobSnapshot) -> Option<JobFailureInfo> {
         return Some(environment_failure);
     }
 
-    // 网络（2026-11-27 细分：证书、代理、域名解析、拒绝连接、断网、超时、握手、被断开），判据和 Python 的 structured_errors.py 一致
+    // 网络（2026-11-27 细分：证书、代理、域名解析、拒绝连接、断网、超时、握手、被断开），判据和 `retainpdf-stage-base` 的 `failure` 一致
     if let Some(network_failure) = job_failure_network::classify_network_failure(
         &failed_stage,
         job,

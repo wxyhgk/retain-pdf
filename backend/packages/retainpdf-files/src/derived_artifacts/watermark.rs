@@ -11,7 +11,7 @@ use retainpdf_core::models::domain::JobSnapshot;
 use super::side_by_side::build_in_process;
 use super::{cached_output_is_fresh, job_artifacts_dir};
 
-/// 一页的水印，由 `backend/pipeline/devtools/build_watermark_stamp.py` 生成。
+/// 一页的水印，由 `ops/development/build_watermark_stamp.py` 生成。
 const STAMP: &[u8] = include_bytes!("../../assets/watermark.pdf");
 
 /// 水印的版本。**换了水印图案、位置就加一**：缓存只看输入文件变没变，代码和素材改动不是输入（同 `word.rs` 的说明）。

@@ -1,6 +1,6 @@
 //! 网络类失败的兜底判据（2026-11-27 细分）：没有结构化失败时，按任务的报错文字认。
 //!
-//! 和 Python 的 `structured_errors.py`（`TLS_CERTIFICATE_TOKENS` 那一组）同一套子串、同一个顺序，两边认出来的码一样：
+//! 和 `retainpdf-stage-base` 的 `failure/tokens.rs`（`TLS_CERTIFICATE_TOKENS` 那一组）同一套子串、同一个顺序，两边认出来的码一样：
 //! 证书验证失败最先（报错里也有 SSL 字样）；代理在域名解析前；超时在握手失败前（「The handshake operation timed out」是超时）；
 //! 连接被断开最后。子串都是小写，对着小写的全文找；覆盖标准库 urllib / ssl / socket、requests / urllib3、reqwest / rustls / hyper
 //! 三种写法，errno 写了 macOS、Linux、Windows 三家的号。

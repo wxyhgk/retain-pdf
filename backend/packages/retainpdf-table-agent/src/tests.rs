@@ -1,4 +1,4 @@
-//! 从 Python 的 `backend/table-agent/tests` 搬来的断言。表全是合成的，模型照脚本回答。
+//! 从以前 Python 的 `backend/table-agent/tests` 搬来的断言。表全是合成的，模型照脚本回答。
 use super::*;
 use crate::cells::{plan_chunks, table_cells};
 use retainpdf_json::{array, parse, to_string, Style};
@@ -38,15 +38,6 @@ impl Script {
 
     fn fix(&self, model: &Value, source: &StructureSource) -> StructureResult {
         fix_structure(model, source, "Table 9", "", &|messages: &Value, purpose: &str| self.answer(messages, purpose)).unwrap()
-    }
-}
-
-#[test]
-fn prompts_are_the_ones_python_sends() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let python = dir.join("../../table-agent/retainpdf_table_agent/prompts");
-    for name in ["table_translate_system.txt", "table_structure_system.txt"] {
-        assert_eq!(std::fs::read(dir.join("assets").join(name)).unwrap(), std::fs::read(python.join(name)).unwrap(), "{name}");
     }
 }
 

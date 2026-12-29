@@ -14,10 +14,10 @@
 
 ## 前端现在要做的，按先后（2026-12-29）
 
-后端运行时已经全是 Rust，用户定了删掉旧 Python 代码，只剩前端几处还读着 Python 目录。前两件卡着删除，先做；其余不接也不会坏。
+后端运行时已经全是 Rust，旧 Python 代码删了（分支 `feat/drop-python`）。前两件已经做完（PR 415、417、416），其余不接也不会坏。
 这些改动还没推到 GitHub，从本地 `main` 切分支。
 
-1. **两条测试别再读 Python 目录**（小，可以单独合）。`backend/pipeline`、`backend/math` 删掉以前要改完：
+1. （已做）**两条测试别再读 Python 目录**（小，可以单独合）。`backend/pipeline`、`backend/math` 删掉以前要改完：
 
    | 文件、行 | 旧写法 | 新写法 |
    |---|---|---|
@@ -25,9 +25,9 @@
    | `frontend/web/tests/book-detail/job-failure-categories.test.mjs:20` | 从 `structured_errors.py` 的 `_failure_category_for` 抽分类 | 从 `backend/packages/retainpdf-core/src/models/job/failure.rs` 的 `infer_failure_category` 抽。分支有 `=> "auth",` 和 `=> {` 换行再写 `"environment"` 两种，都要抽到；「抽不到就红」的保护留着 |
 
    顺带看一下 `job-failure-model.ts:40` 的注释、`frontend/web/scripts/frontend-status-smoke.mjs` 里的 `backend/pipeline` 路径。
-2. **桌面安装包去掉 Python**，见下面同名一节。启动检查什么时候改都行；打包脚本要和后端的打包流程、校验脚本同一次合进 `main`，不然打包会红。
+2. （已做）**桌面安装包去掉 Python**，见下面同名一节。启动检查什么时候改都行；打包脚本要和后端的打包流程、校验脚本同一次合进 `main`，不然打包会红。
    前端做好后推分支、开草稿 PR、先不合，把分支名告诉后端会话，`.github/`、`ops/` 那一半由后端补在同一个分支上。
-3. 去掉「Typst（旧）」引擎选项和渲染字体选择：现在选了没有效果，见「去掉旧的 Typst 排版路线」。
+3. ~~去掉「Typst（旧）」引擎选项和渲染字体选择~~：前端做好了（refactor/drop-typst-options，2026-12-29），见「去掉旧的 Typst 排版路线」。
 4. ~~「重翻这一段」跨栏、跨页整段写回~~：前端做好了（feat/replay-whole-unit，2026-12-29）。
 5. 识别得不好的页给提示。
 6. 设置里加「翻译完自动生成学习版」的开关。
@@ -113,6 +113,10 @@
 排版只剩新引擎（`rpr_fit`），排不了任务就失败、写明原因，不再退回 Typst。接口照收旧值、不报错：
 `engine=typst`、别的字体、`render_mode=dual`、`pdf_compress_dpi` 都按新引擎排，字体一律思源宋体，逐个值见
 [渲染参数](../../api/05-渲染/01-渲染参数.md#旧的-typst-排版路线2026-12-28-去掉)。不改前端不会坏，只是选了 Typst、别的字体没有效果。
+
+**前端已改（2026-12-29，refactor/drop-typst-options）**：下面两处和「跟着改的字和测试」都做了。新建、重新渲染不发 `engine`，
+`typst_font_family` 固定发 `Source Han Serif SC`，浏览器里以前存的引擎、字体不再读。网页不再调 `GET /api/v1/fonts`
+（`@retainpdf/api/fonts` 删了，生成的 `listFonts` 还在）：后端接口登记表里它的调用方 `web` 可以改掉。
 
 **要去掉的两处**
 

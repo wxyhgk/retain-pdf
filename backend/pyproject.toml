@@ -1,54 +1,15 @@
+# 只给开发、测试、CI 和运维脚本用的 Python 环境。后端、镜像、安装包都不用 Python（2026-12-29 起没有 Python 包了）。
 [project]
-name = "retainpdf-backend-workspace"
+name = "retainpdf-backend-tools"
 version = "2026.12.26"
-description = "RetainPDF backend Python workspace"
+description = "Python environment for RetainPDF development tools and tests"
 requires-python = ">=3.11,<3.12"
 dependencies = [
-  "retainpdf-base",
-  "retainpdf-math",
-  # scan-ocr：扫描件的公式编号截图识别（rapidocr + onnxruntime），CI、开发环境都装（后端运行时用 retainpdf-ocr-model，不用它）
-  "retainpdf-pipeline[scan-ocr]",
-  "retainpdf-table-agent",
-  "retainpdf-toc-agent",
-  "retainpdf-translation",
-  "retainpdf-translation-agent",
-  "retainpdf-translation-classic",
+  "Pillow",
+  "PyMuPDF",
+  "pytest",
+  "requests",
 ]
 
-[project.optional-dependencies]
-test = [
-  "retainpdf-base[test]",
-  "retainpdf-math[test]",
-  "retainpdf-pipeline[test]",
-  "retainpdf-table-agent[test]",
-  "retainpdf-toc-agent[test]",
-  "retainpdf-translation[test]",
-  "retainpdf-translation-agent[test]",
-  "retainpdf-translation-classic[test]",
-]
-
-[tool.uv.sources]
-retainpdf-base = { workspace = true }
-retainpdf-math = { workspace = true }
-retainpdf-pipeline = { workspace = true }
-retainpdf-table-agent = { workspace = true }
-retainpdf-toc-agent = { workspace = true }
-retainpdf-translation = { workspace = true }
-retainpdf-translation-agent = { workspace = true }
-retainpdf-translation-classic = { workspace = true }
-
-[tool.uv.workspace]
-members = [
-  "base",
-  "math",
-  "pipeline",
-  "table-agent",
-  "toc-agent",
-  "translation",
-  "translation-agent",
-  "translation-classic",
-]
-
-[tool.retain_pdf.external-binaries]
-required = ["typst"]
-optional = ["gs"]
+[tool.uv]
+package = false

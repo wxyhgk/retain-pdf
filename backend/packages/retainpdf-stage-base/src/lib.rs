@@ -1,4 +1,4 @@
-//! 各阶段的底座，`backend/base`（`retainpdf_base`）的 Rust 版；翻译、OCR、渲染都用，它谁也不依赖。
+//! 各阶段的底座；翻译、OCR、渲染都用，它谁也不依赖。
 //!
 //! - `events`：阶段事件，写 `logs/pipeline_events.jsonl`，阶段观察再交给 [`events::EventSink`]；
 //! - `upstream_wait`：服务商限流等待报进阶段进度；
@@ -10,7 +10,7 @@
 //! - `log`：[`log!`]、[`log_error!`]，[`log::Log`]，读的一方走了也不出错的日志；
 //! - `secrets`、`cache_ttl`、`toc_upgrade`、`contracts`。
 //!
-//! 和 Python 版的一处根本不同：没有「当前活动的事件 writer」这类全局状态。一个进程里可能同时跑几个任务，
+//! 没有「当前活动的事件 writer」这类全局状态。一个进程里可能同时跑几个任务，
 //! 所以 [`events::Events`]、[`usage::Ledger`] 由调用方拿着往下传。
 #![forbid(unsafe_code)]
 

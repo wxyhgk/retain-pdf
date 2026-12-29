@@ -29,8 +29,7 @@ const CHOICES: readonly { value: HtmlPageText | null; label: string; hint: strin
 /** 菜单里说为什么没照版面画（清单的 reason，见 docs/api/12-阅读/01-阅读接口.md）。 */
 const REASON_TEXT: Record<string, string> = {
   no_translated_pdf: "还没有译文 PDF（或正在重新渲染）",
-  not_engine_route: "这次的译文是 Typst 排的，没有版面",
-  unsupported_render: "这本书的排版设置引擎排不了（双栏对照、字体不是思源宋体）",
+  not_engine_route: "这次的译文是以前的排版方式排的，没有版面",
   merged_reading: "合并阅读的书没有版面",
   not_kept: "版面没留下来（以前排的书）",
   no_fonts: "版面还没有字体（以前排的书）",

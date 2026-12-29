@@ -157,7 +157,5 @@ pub struct LibraryDeps<'a> {
     pub data_root: &'a Path,
     pub output_root: &'a Path,
     pub downloads_dir: &'a Path,
-    /// Used for document cover/thumbnail generation via derived_artifacts.
-    pub scripts_dir: &'a Path,
     pub worker_command: &'a str,
 }

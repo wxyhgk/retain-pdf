@@ -245,7 +245,7 @@ Browser 实际验证主页先出现书卡及“读取状态…”、随后恢复
 因此不报告 FCP/LCP，也不声称整个浏览器首屏只需 30 毫秒。
 
 验证：前端 1380 通过 / 1 跳过；Rust workspace 在
-`uv run --project backend --locked --all-extras cargo test --locked --workspace`
+`cargo test --locked --workspace`（当时要在后端 Python 环境里跑）
 下 824 通过 / 4 忽略；TypeScript、Rust fmt、API 架构检查通过。
 直接在未激活后端 Python 环境的 shell 跑 Rust 测试会有 4 项 PDF 执行测试失败，
 上述项目环境下均通过。CSS 构建仍报告已有嵌套选择器警告，此轮没有修改它们。

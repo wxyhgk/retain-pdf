@@ -62,7 +62,6 @@ const CONFIRM_COPY = {
 
 type RetryOptions = {
   acceptDuplicateRisk?: boolean;
-  renderEngine?: string;
   translationQuality?: string;
   /** 重新翻译换成设置里存的这条连接（整套：地址、模型、key……）。 */
   translationConnection?: TranslationConnection | null;
@@ -126,8 +125,6 @@ export function TranslationStageActions({
   estimate?: (baseUrl: string, model: string) => Promise<UsageEstimateView | null>;
 }) {
   const [confirmAction, setConfirmAction] = useState<JobStageRetryActionView | null>(null);
-  // 重新渲染用哪个排版引擎；空串 = 沿用任务原来的。
-  const [renderEngine, setRenderEngine] = useState("");
   // 重新翻译用哪种翻译方式；空串 = 沿用任务原来的。
   const [translationQuality, setTranslationQuality] = useState<RetranslateQuality>("");
   // 重新翻译用哪条连接（设置里存的）；空串 = 沿用任务原来的。
@@ -215,7 +212,6 @@ export function TranslationStageActions({
         title={!action.can_retry && rawReason ? (reason === rawReason ? reason : `${reason}（${rawReason}）`) : undefined}
         onClick={() => {
           if (needsConfirm(action)) setConfirmAction(action);
-          else if (action.stage === "render" && renderEngine) void runRetry("render", { renderEngine });
           else if (action.stage === "translation" && (translationQuality || translationConnection)) void runRetry("translation", translationChoice);
           else void runRetry(action.stage);
         }}
@@ -227,23 +223,6 @@ export function TranslationStageActions({
       </Button>
     );
   }
-
-  const engineSelect = (
-    <Select
-      id="book-detail-render-engine"
-      size={variant === "sheet" ? "md" : "sm"}
-      aria-label="重新渲染用的排版引擎"
-      title="重新渲染用的排版引擎"
-      className="book-detail-render-engine"
-      value={renderEngine}
-      disabled={Boolean(pendingStage)}
-      onChange={(event) => setRenderEngine(event.target.value)}
-    >
-      <option value="">引擎：沿用原来的</option>
-      <option value="rpr_fit">引擎：新引擎</option>
-      <option value="typst">引擎：Typst（旧）</option>
-    </Select>
-  );
 
   const qualitySelect = (bare = false) => (
     <Select
@@ -334,7 +313,6 @@ export function TranslationStageActions({
                     : <ReprocessCost free={action.stage === "render"} label={action.stage === "translation" && subscriptionCost ? subscriptionCost : undefined} />}
                 </div>
                 <div className="book-detail-reprocess-controls">
-                  {action.stage === "render" && !checking ? engineSelect : null}
                   {action.stage === "translation" && !checking ? qualitySelect() : null}
                   {action.stage === "translation" && !checking ? modelSelect : null}
                   {actionButton(action, true)}
@@ -349,7 +327,6 @@ export function TranslationStageActions({
           {visibleActions.map((action) => actionButton(action))}
           {!checking && visibleActions.some((action) => action.stage === "translation") ? qualitySelect() : null}
           {!checking && visibleActions.some((action) => action.stage === "translation") ? modelSelect : null}
-          {!checking && visibleActions.some((action) => action.stage === "render") ? engineSelect : null}
         </div>
       )}
       {shownError ? <p className="book-detail-stage-actions-error rounded-md border border-foreground/20 bg-muted/40 px-3 py-2 text-xs text-foreground" role="alert">{shownError}</p> : null}

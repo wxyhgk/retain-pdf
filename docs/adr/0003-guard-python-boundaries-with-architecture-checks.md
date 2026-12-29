@@ -1,8 +1,7 @@
 # 0003 用架构检查守住 Python 模块边界
 
-> 当前状态：决策仍有效。本文决策时的 `backend/scripts` 已迁移为
-> `backend/pipeline`；当前门禁脚本位于
-> `backend/pipeline/devtools/check_pipeline_architecture.py`。
+> 当前状态：已作废。Python 后端 2026-12-29 删了，门禁脚本一起删；Rust 的边界由
+> `backend/api/scripts/check_architecture.py` 守。下方路径只作记录。
 
 ## 背景
 
