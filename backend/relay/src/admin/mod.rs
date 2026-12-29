@@ -1,7 +1,9 @@
 //! 订阅管理页（2026-12-29）：开户、续期、加额度、解绑、停用、看用量。给管理员在网页、手机上用，做的事和 `retainpdf-relay admin …` 一样。
 //!
 //! 在公网上，所以：没配 `RELAY_ADMIN_PASSWORD_SHA256` 就整个没有（404）；同一个地址连错 5 次锁 15 分钟；会话只在内存里（重启要重新登录）、
-//! cookie 是 `HttpOnly; Secure; SameSite=Strict`；每次操作记一条 `admin_log`。模型的 key、各档的连接这里看不到也改不了。
+//! cookie 是 `HttpOnly; Secure; SameSite=Strict`；每次操作记一条 `admin_log`。模型的 key 能换、看不到原文（`tiers`）。
+
+mod tiers;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -44,7 +46,7 @@ struct Sessions {
 }
 
 enum Login {
-    Opened(String),
+    Right,
     Wrong,
     Locked,
 }
@@ -61,7 +63,8 @@ impl Admin {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn login(&self, password: &str, from: &str, now: DateTime<Utc>) -> Login {
+    /// 对一次密码：登录、换 key 都用它，错几次合在一起数。
+    fn check(&self, password: &str, from: &str, now: DateTime<Utc>) -> Login {
         let mut sessions = self.sessions();
         sessions.failures.retain(|_, (_, last)| *last + Duration::minutes(LOCK_MINUTES) > now);
         if sessions.failures.get(from).is_some_and(|(count, _)| *count >= MAX_FAILURES) {
@@ -74,10 +77,15 @@ impl Admin {
             return Login::Wrong;
         }
         sessions.failures.remove(from);
+        Login::Right
+    }
+
+    fn open_session(&self, now: DateTime<Utc>) -> String {
+        let mut sessions = self.sessions();
         sessions.open.retain(|_, until| *until > now);
         let token = new_token("adm");
         sessions.open.insert(hash_token(&token), now + Duration::days(SESSION_DAYS));
-        Login::Opened(token)
+        token
     }
 
     fn is_open(&self, token: &str, now: DateTime<Utc>) -> bool {
@@ -93,6 +101,8 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/admin/api/accounts/:account/unbind", post(unbind))
         .route("/admin/api/accounts/:account/status", post(set_status))
         .route("/admin/api/accounts/:account/usage", get(usage))
+        .route("/admin/api/tiers", get(tiers::list))
+        .route("/admin/api/tiers/:tier", post(tiers::change))
         .route("/admin/api/logout", post(logout))
         .layer(from_fn_with_state(state.clone(), signed_in));
     Router::new()
@@ -153,11 +163,12 @@ struct LoginInput {
 async fn login(State(state): State<AppState>, headers: HeaderMap, Json(input): Json<LoginInput>) -> Response {
     let Some(admin) = &state.admin else { return StatusCode::NOT_FOUND.into_response() };
     let from = source(&headers);
-    match admin.login(&input.password, &from, Utc::now()) {
-        Login::Opened(token) => {
+    match admin.check(&input.password, &from, Utc::now()) {
+        Login::Right => {
             if let Err(response) = log(&state, "login", "", "", &headers) {
                 return response;
             }
+            let token = admin.open_session(Utc::now());
             let cookie = format!("{COOKIE}={token}; Path=/admin; Max-Age={}; HttpOnly; Secure; SameSite=Strict", SESSION_DAYS * 86400);
             ([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response()
         }

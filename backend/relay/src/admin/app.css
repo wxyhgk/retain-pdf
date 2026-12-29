@@ -5,8 +5,8 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
 main { max-width: 960px; margin: 0 auto; padding: 24px 16px 60px; }
 h1 { font-size: 20px; margin: 0; }
-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-header h1 { flex: 1; }
+header { flex-wrap: wrap; display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+header h1 { flex: 1 0 auto; white-space: nowrap; }
 button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 7px 14px; cursor: pointer; min-height: 38px; }
 button.primary { background: var(--main); color: var(--on-main); border-color: var(--main); }
 button.danger { color: var(--bad); }
@@ -35,3 +35,6 @@ table { width: 100%; border-collapse: collapse; }
 td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); font-weight: 400; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--main); color: var(--on-main); border-radius: 9px; padding: 8px 16px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.on { opacity: 1; }
+.tier { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.tier button { flex: none; }
+.secret { -webkit-text-security: disc; }

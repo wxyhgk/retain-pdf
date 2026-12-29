@@ -7,6 +7,7 @@ use anyhow::Result;
 use chrono::Utc;
 use clap::{Parser, Subcommand};
 
+use retainpdf_relay::keys::Keys;
 use retainpdf_relay::store::{Route, Store};
 use retainpdf_relay::{app, AppState};
 
@@ -106,6 +107,8 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env()).init();
     let cli = Cli::parse();
     let store = Store::open(&cli.db)?;
+    // 和库放一起：服务只写得了这个目录
+    let keys = Keys::open(&cli.db.with_file_name("keys.json"))?;
     match cli.command {
         Command::Serve { listen, public_url, admin_password_sha256 } => {
             let sweeper = store.clone();
@@ -122,14 +125,14 @@ async fn main() -> Result<()> {
             });
             let listener = tokio::net::TcpListener::bind(&listen).await?;
             tracing::info!("retainpdf-relay listening on {listen}");
-            axum::serve(listener, app(AppState::new(store, public_url)?.with_admin(&admin_password_sha256))).await?;
+            axum::serve(listener, app(AppState::new(store, public_url)?.with_keys(keys).with_admin(&admin_password_sha256))).await?;
         }
-        Command::Admin { command } => admin(&store, command)?,
+        Command::Admin { command } => admin(&store, &keys, command)?,
     }
     Ok(())
 }
 
-fn admin(store: &Store, command: Admin) -> Result<()> {
+fn admin(store: &Store, keys: &Keys, command: Admin) -> Result<()> {
     let now = Utc::now();
     match command {
         Admin::InviteCreate { plan, months, note } => {
@@ -161,7 +164,7 @@ fn admin(store: &Store, command: Admin) -> Result<()> {
         }
         Admin::TierShow => {
             for route in store.routes()? {
-                let key_set = std::env::var(&route.key_env).map(|value| !value.is_empty()).unwrap_or(false);
+                let key_set = keys.get(&route.key_env).is_some();
                 println!(
                     "{:8} {:8} {} {} key_env={} ({}) per_page_tokens={}",
                     route.tier,
@@ -169,7 +172,7 @@ fn admin(store: &Store, command: Admin) -> Result<()> {
                     route.base_url,
                     route.model,
                     route.key_env,
-                    if key_set { "set in this shell" } else { "not set in this shell" },
+                    if key_set { "set" } else { "not in keys.json or this shell" },
                     route.per_page_tokens
                 );
             }

@@ -1,0 +1,138 @@
+//! 各家服务商和我们自己的 key（2026-12-29：管理页上能换）。
+//!
+//! 管理页上换的 key 存在库旁边的 `keys.json`（600），不进库，也就不进每天的备份；没换过的照旧读环境变量。
+//! 服务商只能从 [`PROVIDERS`] 里选，地址不能填：不然拿到管理密码的人把地址改成自己的，就能收走 key。
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, PoisonError, RwLock};
+
+use anyhow::{Context, Result};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Provider {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub protocol: &'static str,
+    pub base_url: String,
+    /// key 的名字：环境变量叫它，`keys.json` 里也叫它。同名的共用一把。
+    pub key_env: &'static str,
+    /// 选它时先填上的模型。
+    pub model: &'static str,
+}
+
+impl Provider {
+    pub fn is_ocr(&self) -> bool {
+        self.protocol == "glm_ocr"
+    }
+}
+
+/// `(编号, 名字, 协议, 地址, key 的名字, 先填上的模型)`。
+const PROVIDERS: &[(&str, &str, &str, &str, &str, &str)] = &[
+    ("anthropic", "Anthropic（Claude）", "anthropic", "https://api.anthropic.com/v1", "RELAY_KEY_ANTHROPIC", "claude-haiku-5-5"),
+    ("deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", "RELAY_KEY_DEEPSEEK", "deepseek-flash"),
+    ("qwen", "通义千问（阿里云百炼）", "openai", "https://dashscope.aliyuncs.com/compatible-mode/v1", "RELAY_KEY_QWEN", "qwen3.8-flash"),
+    ("zhipu", "智谱", "openai", "https://open.bigmodel.cn/api/paas/v4", "RELAY_KEY_ZHIPU", "glm-5.3-flash"),
+    ("openai", "OpenAI", "openai", "https://api.openai.com/v1", "RELAY_KEY_OPENAI", ""),
+    ("zhipu-ocr", "智谱 GLM-OCR", "glm_ocr", "https://open.bigmodel.cn/api/paas/v4/layout_parsing", "RELAY_KEY_ZHIPU", "glm-ocr"),
+];
+
+pub fn providers() -> Vec<Provider> {
+    let make = |&(id, label, protocol, base_url, key_env, model): &(_, _, _, &str, _, _)| Provider {
+        id, label, protocol, base_url: base_url.to_owned(), key_env, model,
+    };
+    PROVIDERS.iter().map(make).collect()
+}
+
+/// 请求里管「思考」的字段。
+const THINKING_FIELDS: [&str; 5] = ["enable_thinking", "reasoning_effort", "thinking", "reasoning", "chat_template_kwargs"];
+
+/// 默认就思考的模型，客户端没说要不要思考时替它关掉（关不掉的调到最低）：翻译不值得思考，又慢又费。
+/// 客户端平时自己会关，但它是看地址认服务商的，走订阅时只看得见我们的地址。规则同客户端的 `retainpdf-model-wire` 的 `auto_effort`。
+pub fn quiet_thinking(base_url: &str, body: &mut serde_json::Map<String, serde_json::Value>) {
+    if THINKING_FIELDS.iter().any(|field| body.contains_key(*field)) {
+        return;
+    }
+    let model = body.get("model").and_then(|model| model.as_str()).unwrap_or("").to_lowercase();
+    if base_url.contains("//dashscope.aliyuncs.com/") && model.starts_with("qwen3") {
+        body.insert("enable_thinking".into(), false.into());
+    } else if base_url.contains("//open.bigmodel.cn/") && model == "glm-5.3-flash" {
+        body.insert("reasoning_effort".into(), "low".into());
+    }
+}
+
+/// 里面是 key 原文，不派生 `Debug`。
+#[derive(Clone, Default)]
+pub struct Keys {
+    /// 不给就只读环境变量，换不了。
+    file: Option<PathBuf>,
+    saved: Arc<RwLock<BTreeMap<String, String>>>,
+}
+
+impl Keys {
+    pub fn open(file: &Path) -> Result<Self> {
+        let saved = match std::fs::read(file) {
+            // 报错里不带内容
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| anyhow::anyhow!("{} is not a JSON object of keys", file.display()))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
+            Err(error) => return Err(error).with_context(|| format!("read {}", file.display())),
+        };
+        Ok(Self { file: Some(file.to_owned()), saved: Arc::new(RwLock::new(saved)) })
+    }
+
+    /// 管理页上换过的优先，没有就看环境变量。
+    pub fn get(&self, name: &str) -> Option<String> {
+        let saved = self.saved.read().unwrap_or_else(PoisonError::into_inner).get(name).cloned();
+        saved.or_else(|| std::env::var(name).ok()).map(|key| key.trim().to_owned()).filter(|key| !key.is_empty())
+    }
+
+    /// 最后 4 位，给人认是哪一把。
+    pub fn tail(&self, name: &str) -> Option<String> {
+        self.get(name).map(|key| if key.is_ascii() && key.len() >= 16 { key[key.len() - 4..].to_owned() } else { String::new() })
+    }
+
+    /// 先写临时文件再换上：写到一半断电，旧的还在。
+    pub fn set(&self, name: &str, key: &str) -> Result<()> {
+        let file = self.file.as_ref().context("no key file configured")?;
+        let mut saved = self.saved.write().unwrap_or_else(PoisonError::into_inner);
+        let mut next = saved.clone();
+        next.insert(name.to_owned(), key.to_owned());
+        let temp = file.with_extension("json.new");
+        _ = std::fs::remove_file(&temp);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut out = options.open(&temp).with_context(|| format!("create {}", temp.display()))?;
+        out.write_all(&serde_json::to_vec_pretty(&next)?)?;
+        out.sync_all()?;
+        std::fs::rename(&temp, file).with_context(|| format!("replace {}", file.display()))?;
+        *saved = next;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn thinking_is_turned_off_unless_the_client_asked_for_it() {
+        let quiet = |base: &str, body: Value| {
+            let Value::Object(mut body) = body else { unreachable!() };
+            quiet_thinking(base, &mut body);
+            Value::Object(body)
+        };
+        let (qwen, zhipu) = ("https://dashscope.aliyuncs.com/compatible-mode/v1", "https://open.bigmodel.cn/api/paas/v4");
+        assert_eq!(quiet(qwen, json!({ "model": "qwen3.8-flash" })), json!({ "model": "qwen3.8-flash", "enable_thinking": false }));
+        assert_eq!(quiet(zhipu, json!({ "model": "glm-5.3-flash" })), json!({ "model": "glm-5.3-flash", "reasoning_effort": "low" }));
+        for (base, body) in [
+            (qwen, json!({ "model": "qwen3.8-flash", "reasoning_effort": "high" })),
+            ("https://api.deepseek.com/v1", json!({ "model": "deepseek-flash" })),
+        ] {
+            assert_eq!(quiet(base, body.clone()), body);
+        }
+    }
+}
