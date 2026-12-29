@@ -318,8 +318,35 @@ async fn the_page_shows_what_happened() {
 
     let days = get("days").await;
     assert_eq!((&days["days"][0]["orders"], &days["days"][0]["unfinished"], &days["days"][0]["accounts"]), (&json!(2), &json!(1), &json!(2)));
+    assert_eq!((&days["days"][0]["open"], &days["days"][0]["agent_pages"]), (&json!(1), &json!(0)));
     let open: Vec<_> = get("accounts").await["accounts"].as_array().unwrap().iter().map(|row| row["open_orders"].as_i64().unwrap()).collect();
     assert_eq!(open.iter().sum::<i64>(), 1);
     assert_eq!(get(&format!("accounts/{account}/usage")).await["grants"][0]["credits"], 400);
     assert_eq!(get("log").await["log"][0]["action"], "login");
+}
+
+/// 费用当场按单价算好存下；没有单价的说得出来，填了就补上；改单价默认不动以前的。
+#[tokio::test]
+async fn every_request_is_priced() {
+    let page = Page::new("priced").await;
+    let get = |path: &str| {
+        let (page, path) = (&page, format!("/admin/api/{path}"));
+        async move { page.send("GET", &path, &[], None).await.1 }
+    };
+    let order = page.order(&page.device().await).await;
+    page.ask(&order).await;
+    let model = get("costs").await["models"][0].clone();
+    assert_eq!((&model["model"], &model["cost_micro"], &model["unpriced"]), (&json!("m"), &json!(0), &json!(1)));
+
+    let price = |input: f64, all: bool| json!({ "price": { "model": "m", "input": input, "cache_read": 0, "cache_write": 0, "output": 50, "rate": 2 }, "all": all });
+    refused(page.post("prices", price(-1.0, false)).await, "单价不对");
+    assert_eq!(page.post("prices", price(10.0, false)).await, DONE);
+    assert_eq!(get("costs").await["models"][0]["cost_micro"], 120, "1 × 10 + 1 × 50，乘汇率 2");
+    assert_eq!(page.post("prices", price(100.0, false)).await, DONE);
+    page.ask(&order).await;
+    assert_eq!(get("orders").await["orders"][0]["cost_micro"], 120 + 300, "以前的不动，新的按新价");
+    assert_eq!(page.post("prices", price(100.0, true)).await, DONE);
+    assert_eq!(get("days").await["days"][0]["cost_micro"], 600);
+    let account = &get("accounts").await;
+    assert_eq!((&account["accounts"][0]["cost_micro"], &account["credit_micro"]), (&json!(600), &json!(25_000)));
 }

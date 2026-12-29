@@ -19,6 +19,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::billing::{plan_credits, PLANS};
+use crate::cost::{Price, CREDIT_MICRO};
 use crate::proxy::error;
 use crate::secrets::{hash_token, new_token};
 use crate::AppState;
@@ -104,6 +105,8 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/admin/api/days", get(days))
         .route("/admin/api/orders", get(orders))
         .route("/admin/api/log", get(admin_log))
+        .route("/admin/api/costs", get(costs))
+        .route("/admin/api/prices", post(set_price))
         .route("/admin/api/tiers", get(tiers::list))
         .route("/admin/api/tiers/:tier", post(tiers::change))
         .route("/admin/api/tiers/:tier/first", post(tiers::first))
@@ -219,7 +222,7 @@ fn known(state: &AppState, account: &str) -> Result<(), Response> {
 async fn accounts(State(state): State<AppState>) -> Response {
     let plans: Vec<_> = PLANS.iter().map(|(name, credits)| json!({ "name": name, "credits": credits })).collect();
     match state.store.account_rows(Utc::now()) {
-        Ok(rows) => Json(json!({ "accounts": rows, "plans": plans })).into_response(),
+        Ok(rows) => Json(json!({ "accounts": rows, "plans": plans, "credit_micro": CREDIT_MICRO })).into_response(),
         Err(failure) => failed(failure),
     }
 }
@@ -335,6 +338,33 @@ async fn orders(State(state): State<AppState>, Query(query): Query<RowsQuery>) -
 async fn admin_log(State(state): State<AppState>, Query(query): Query<RowsQuery>) -> Response {
     let rows = state.store.admin_rows(query.before.unwrap_or(i64::MAX), ROWS);
     rows.map_or_else(failed, |rows| Json(json!({ "more": rows.len() as i64 == ROWS, "log": rows })).into_response())
+}
+
+/// 最近 30 天每个模型花了多少，和现在的单价。
+async fn costs(State(state): State<AppState>) -> Response {
+    let read = || anyhow::Ok(json!({ "models": state.store.model_costs(Utc::now() - Duration::days(30))?, "prices": state.store.prices()? }));
+    read().map_or_else(failed, |body| Json(body).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PriceInput {
+    price: Price,
+    /// 以前的也按新单价重算。
+    #[serde(default)]
+    all: bool,
+}
+
+async fn set_price(State(state): State<AppState>, headers: HeaderMap, Json(PriceInput { price, all }): Json<PriceInput>) -> Response {
+    if !price.is_valid() {
+        return bad("单价不对：每百万 token 0 到 10000，汇率 0.01 到 100");
+    }
+    if let Err(failure) = state.store.set_price(&price, all, Utc::now()) {
+        return failed(failure);
+    }
+    let detail = format!("{} {}/{}/{}/{} ×{}{}", price.model, price.input, price.cache_read, price.cache_write, price.output, price.rate, if all { " all" } else { "" });
+    _ = log(&state, "price", "", &detail, &headers);
+    Json(json!({ "ok": true })).into_response()
 }
 
 /// 最近 30 天每天的合计。

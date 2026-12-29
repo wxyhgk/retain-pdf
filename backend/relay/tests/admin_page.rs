@@ -76,7 +76,7 @@ async fn nothing_works_before_login_and_wrong_passwords_lock_the_address() {
     for (method, path) in [
         ("GET", "accounts".to_owned()), ("POST", "accounts".into()), ("POST", format!("accounts/{account}/renew")),
         ("POST", format!("accounts/{account}/grant")), ("POST", format!("accounts/{account}/unbind")),
-        ("POST", format!("accounts/{account}/status")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("GET", "orders".into()), ("GET", "days".into()), ("GET", "log".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
+        ("POST", format!("accounts/{account}/status")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("GET", "orders".into()), ("GET", "days".into()), ("GET", "log".into()), ("GET", "costs".into()), ("POST", "prices".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
         ("POST", "tiers/classic/remove".into()), ("POST", "keys/anthropic".into()), ("POST", "keyless".into()),
     ] {
         for cookie in ["", "relay_admin=", "relay_admin=adm_guess"] {

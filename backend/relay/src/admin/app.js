@@ -5,6 +5,8 @@ const $ = (selector) => document.querySelector(selector);
 const dialog = $("#dialog");
 let accounts = [];
 let plans = [];
+/** 一个额度值多少微元（百万分之一元）。 */
+let creditMicro = 0;
 /** 账户页的筛选和搜索，换页签、刷新后还在。 */
 let wantedKind = "all";
 let wantedText = "";
@@ -60,6 +62,9 @@ const small = (text, run, className = "") => el("button", { textContent: text, t
 const act = (text, run, className = "") => el("button", { textContent: text, type: "button", className, onclick: run });
 const soft = (text) => el("p", { className: "soft", textContent: text });
 const tag = (text, kind = "") => el("span", { className: `tag ${kind}`, textContent: text });
+/** 微元 → 元。不到一毛的多写一位，不然都成了 0。 */
+const yuan = (micro) => `${micro < 0 ? "-" : ""}¥${(Math.abs(micro) / 1e6).toFixed(micro !== 0 && Math.abs(micro) < 1e5 ? 3 : 2)}`;
+const earned = (credits) => credits * creditMicro;
 const many = (number) => (number >= 10000 ? `${(number / 10000).toFixed(1)} 万` : String(number));
 
 /** 表格。手机上每行变成一张卡片，表头写在每格前面。 */
@@ -83,6 +88,7 @@ async function load() {
   const turn = ++drawing;
   const tab = tabNow();
   const [data, tiers] = await Promise.all([api("GET", "accounts"), api("GET", "tiers")]);
+  creditMicro = data.credit_micro;
   const content = await VIEWS[tab][1](tiers, data);
   if (turn !== drawing) return;
   ({ accounts, plans } = data);
@@ -94,6 +100,7 @@ async function load() {
   const broken = keysOf(tiers.providers).filter((one) => one.used && one.broken);
   $("#alarm").hidden = broken.length === 0;
   $("#alarm").textContent = broken.map((one) => `${one.label} 的 key 从 ${clock(one.broken.since)} 起用不了：${one.broken.reason}。点这里处理`).join("\n");
+  $("#hint").hidden = true;
   $("#view").replaceChildren(...content);
   show("home");
   if (tab === "accounts") drawAccounts();
@@ -110,45 +117,185 @@ const KINDS = {
   over: ["已到期", (it) => !isOff(it) && isOver(it)], new: ["没激活", (it) => !isOff(it) && it.device_name === null], off: ["已停用", isOff],
 };
 
+// ---- 图。都是自己画的：柱子是 HTML，圆环是 SVG，没有图表库 ----
+
+const PAGE_KINDS = [["普通翻译", "one"], ["精翻", "two"], ["只识别", "three"]];
+const MONEY_KINDS = [["收入", "one"], ["API 费用", "two"]];
+const RUN_KINDS = [["译成", "good"], ["没译完", "bad"], ["正在翻", "busy"]];
+
+/** 鼠标停上去、键盘移过去显示的小窗。所有图共用一个。 */
+function hint(node, title, rows) {
+  const open = () => {
+    const box = $("#hint");
+    box.replaceChildren(el("div", { className: "soft", textContent: title }), ...rows.map(([name, value, kind]) =>
+      el("div", { className: "key" }, el("i", { className: `line-key ${kind || ""}` }), el("b", { textContent: value }), el("span", { className: "soft", textContent: name }))));
+    // 窗口开着时画在窗口里面，不然会被挡住
+    (dialog.open ? dialog : document.body).append(box);
+    box.hidden = false;
+    const at = node.getBoundingClientRect();
+    const left = Math.min(Math.max(8, at.left + at.width / 2 - box.offsetWidth / 2), innerWidth - box.offsetWidth - 8);
+    box.style.left = `${left}px`;
+    box.style.top = `${at.top - box.offsetHeight - 8 > 0 ? at.top - box.offsetHeight - 8 : at.bottom + 8}px`;
+  };
+  const close = () => ($("#hint").hidden = true);
+  node.tabIndex = 0;
+  node.setAttribute("aria-label", `${title}：${rows.map(([name, value]) => `${name} ${value}`).join("，")}`);
+  node.onpointerenter = node.onfocus = open;
+  node.onpointerleave = node.onblur = close;
+  return node;
+}
+
+const legend = (kinds) => el("div", { className: "legend" }, ...kinds.map(([name, kind]) => el("span", {}, el("i", { className: kind }), name)));
+
+/** 纵轴顶上那个数：取整好读。 */
+function niceTop(value, least) {
+  const unit = 10 ** Math.floor(Math.log10(Math.max(value, least)));
+  return Math.max(least, [1, 2, 4, 5, 10].map((step) => step * unit).find((top) => top >= value));
+}
+
+/** 最近 30 天的柱子，没用的日子也占位。`parts(那天)` 回和 `kinds` 对应的几个数；`side` 是并排放，不是摞起来。 */
+function columns(days, kinds, parts, unit, { side = false, write = (value) => `${value} ${unit}` } = {}) {
+  const known = new Map(days.map((one) => [one.day, one]));
+  const list = Array.from({ length: 30 }, (_, at) => day(Date.now() - (29 - at) * 86400000)).map((date) => {
+    const values = known.has(date) ? parts(known.get(date)) : kinds.map(() => 0);
+    return { date, values, total: values.reduce((sum, value) => sum + value, 0) };
+  });
+  const top = niceTop(Math.max(...list.map((one) => (side ? Math.max(...one.values) : one.total))), unit === "元" ? 0.02 : 2);
+  const bars = list.map(({ date, values, total }) => {
+    const stack = el("div", { className: "stack" }, ...values.map((value, at) => {
+      if (!value) return null;
+      const part = el("i", { className: kinds[at][1] });
+      if (side) part.style.height = `${(value / top) * 100}%`;
+      else part.style.flexGrow = value;
+      return part;
+    })[side ? "slice" : "reverse"]().filter(Boolean));
+    stack.classList.toggle("side", side);
+    if (!side) stack.style.height = `${(total / top) * 100}%`;
+    const rows = kinds.map(([name, kind], at) => [name, write(values[at]), kind]);
+    const last = side ? [["赚", write(values[0] - values[1])]] : kinds.length > 1 ? [["合计", write(total)]] : [];
+    return hint(el("div", { className: "column" }, stack), date, [...rows, ...last]);
+  });
+  const short = (date) => date.slice(5).replace("-", "/");
+  return el("div", { className: "plot" },
+    el("div", { className: "scale" }, ...[top, top / 2, 0].map((value) => el("span", { textContent: Number(value.toPrecision(3)) }))),
+    el("div", { className: "columns" }, ...bars),
+    el("div", { className: "dates" }, ...[0, 10, 20, 29].map((at) => el("span", { textContent: at === 29 ? "今天" : short(list[at].date) }))));
+}
+
+const chart = (title, kinds, body) => el("div", { className: "card chart" }, el("h3", { textContent: title }), kinds.length > 1 ? legend(kinds) : null, body);
+
+/** 一条分几段的细条，段宽按数目。 */
+function strip(kinds, values, unit, write = (value) => `${value} ${unit}`) {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const bar = el("div", { className: "strip" }, ...values.map((value, at) => {
+    if (!value) return null;
+    const part = el("i", { className: kinds[at][1] });
+    part.style.flexGrow = value;
+    return part;
+  }));
+  return total ? hint(bar, "一共", kinds.map(([name, kind], at) => [name, write(values[at]), kind])) : bar;
+}
+
+/** 圆环：还剩几成，中间写数。 */
+function ring(share, value, name, kind) {
+  const svg = (tag, props) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, text] of Object.entries(props)) node.setAttribute(key, text);
+    return node;
+  };
+  const round = 2 * Math.PI * 34;
+  const part = Math.min(Math.max(share, 0), 1);
+  const picture = svg("svg", { viewBox: "0 0 80 80", "aria-hidden": "true" });
+  picture.append(svg("circle", { cx: 40, cy: 40, r: 34, class: "track" }));
+  if (part > 0) picture.append(svg("circle", { cx: 40, cy: 40, r: 34, class: `arc ${kind}`, "stroke-dasharray": `${round * part} ${round}`, transform: "rotate(-90 40 40)" }));
+  return el("div", { className: "ring" }, el("div", {}, picture, el("b", { textContent: value })), el("span", { className: "soft", textContent: name }));
+}
+
+/** 横条，长的在前。每项 `{ name, value, text, rows, open }`。 */
+function bars(list, empty) {
+  const shown = list.filter((one) => one.value > 0).sort((a, b) => b.value - a.value).slice(0, 8);
+  if (!shown.length) return soft(empty);
+  return el("div", { className: "bars" }, ...shown.map((one) => {
+    const bar = el("i", { className: "one" });
+    bar.style.width = `${(one.value / shown[0].value) * 100}%`;
+    const inside = [el("span", { textContent: one.name }), el("span", { className: "room" }, bar, el("b", { textContent: one.text }))];
+    return hint(one.open ? el("button", { type: "button", className: "bar", onclick: one.open }, ...inside) : el("div", { className: "bar" }, ...inside), one.name, one.rows);
+  }));
+}
+
+/** 谁用得多：开户以来扣掉的额度、花掉的 API 费用、赚了多少。 */
+const ranking = (all) => bars(all.map((it) => ({ name: nameOf(it), value: it.charged_total, text: it.charged_total, open: () => detail(it.account_id),
+  rows: [["扣了", `${it.charged_total} 额度`, "one"], ["收入", yuan(earned(it.charged_total))], ["API 费用", yuan(it.cost_micro)], ["赚", yuan(earned(it.charged_total) - it.cost_micro)]] })), "还没人用过");
+
+/** 钱花在哪个模型上。 */
+const spending = (models) => bars(models.map((it) => ({ name: it.model, value: it.cost_micro, text: yuan(it.cost_micro),
+  rows: [["费用", yuan(it.cost_micro), "one"], ["请求", `${it.requests} 次`], ["输入", many(it.input)], ["读缓存", many(it.cache_read)], ["写缓存", many(it.cache_write)], ["输出", many(it.output)]] })), "最近 30 天没花钱");
+
+/** 每档的线路：首选 → 备用，亮着的那家正在用。 */
+function lines(tiers) {
+  return el("div", { className: "routes" }, ...tiers.tiers.map((it) => {
+    const using = it.routes.find((route) => route.usable);
+    const stops = it.routes.flatMap((route, at) => [
+      at ? el("span", { className: "soft", textContent: "→" }) : null,
+      el("span", { className: `stop ${route === using ? "using" : ""}` }, el("i", { className: `dot ${!route.usable ? "bad" : route === using ? "good" : ""}` }),
+        el("span", {}, el("b", { textContent: route.model }), el("small", { textContent: `${providerName(tiers, route)} · ${!route.usable ? "用不了" : route === using ? "正在用" : "备用"}` }))),
+    ].filter(Boolean));
+    const lonely = it.tier !== "ocr" && it.routes.length === 1;
+    return el("div", {}, el("div", { className: "soft", textContent: TIER_NAMES[it.tier] }), el("div", { className: "stops" }, ...(stops.length ? stops : [el("span", { className: "warn", textContent: "还没配置" })]),
+      lonely ? el("span", { className: "warn", textContent: "→ 没有备用，这家坏了就停" }) : null));
+  }));
+}
+
 async function showHome(tiers, { accounts: all }) {
-  const [{ days }, { orders }] = await Promise.all([api("GET", "days"), api("GET", "orders")]);
+  const [{ days }, { orders }, { models }] = await Promise.all([api("GET", "days"), api("GET", "orders"), api("GET", "costs")]);
   const today = day(Date.now());
   const weekAgo = day(Date.now() - 6 * 86400000);
-  const sum = (list) => (name) => list.reduce((total, one) => total + one[name], 0);
+  const runs = (one) => [one.orders - one.unfinished - one.open, one.unfinished, one.open];
   const box = (name, list) => {
-    const of = sum(list);
+    const of = (key) => list.reduce((total, one) => total + one[key], 0);
     return el("div", { className: "card stat" }, el("span", { className: "soft", textContent: name }), el("b", { textContent: `${of("pages")} 页` }),
-      el("div", { textContent: `${of("orders")} 次翻译，扣 ${of("credits")} 额度` }),
-      el("div", { className: of("unfinished") ? "warn" : "soft", textContent: of("unfinished") ? `${of("unfinished")} 次没译完` : "没有失败" }));
+      strip(RUN_KINDS, runs({ orders: of("orders"), unfinished: of("unfinished"), open: of("open") }), "次"),
+      el("div", { textContent: `${of("orders")} 次翻译${of("unfinished") ? `，${of("unfinished")} 次没译完` : ""}` }),
+      el("div", { className: "soft", textContent: `扣了 ${of("credits")} 额度` }));
   };
+  const money = (name, list) => {
+    const income = earned(list.reduce((total, one) => total + one.credits, 0));
+    const cost = list.reduce((total, one) => total + one.cost_micro, 0);
+    return el("div", { className: "card stat" }, el("span", { className: "soft", textContent: `${name}赚了` }), el("b", { className: income < cost ? "warn" : "", textContent: yuan(income - cost) }),
+      strip([["API 费用", "two"], ["赚的", "one"]], [Math.min(cost, income), Math.max(income - cost, 0)], "", yuan),
+      el("div", { textContent: `收入 ${yuan(income)}` }), el("div", { className: "soft", textContent: `API 费用 ${yuan(cost)}` }));
+  };
+  const spans = [["今天", days.filter((one) => one.day === today)], ["最近 7 天", days.filter((one) => one.day >= weekAgo)], ["最近 30 天", days]];
+  const unpriced = models.filter((it) => it.unpriced);
   const busy = all.reduce((total, it) => total + it.open_orders, 0);
-  const open = all.filter((it) => !isOff(it) && !isOver(it)).length;
+  const good = all.filter((it) => !isOff(it) && !isOver(it) && it.device_name !== null).length;
+  const fresh = all.filter(KINDS.new[1]).filter((it) => !isOver(it)).length;
   const todo = ["ending", "low", "over", "new"].map((kind) => [kind, all.filter(KINDS[kind][1])]).filter(([, list]) => list.length);
   const pick = (kind) => () => {
     wantedKind = kind;
     location.hash = "accounts";
   };
+  const pagesOf = (one) => [one.pages - one.agent_pages - one.ocr_pages, one.agent_pages, one.ocr_pages];
   return [
-    el("div", { className: "stats" }, box("今天", days.filter((one) => one.day === today)), box("最近 7 天", days.filter((one) => one.day >= weekAgo)), box("最近 30 天", days),
-      el("div", { className: "card stat" }, el("span", { className: "soft", textContent: "账户" }), el("b", { textContent: `${open} 个能用` }),
-        el("div", { textContent: `一共 ${all.length} 个` }), el("div", { className: "soft", textContent: busy ? `正在翻 ${busy} 本` : "现在没人在翻" }))),
-    el("h2", { textContent: "现在用的模型" }),
-    el("div", { className: "stats" }, ...tiers.tiers.map((it) => {
-      const usable = it.routes.find((route) => route.usable);
-      const first = it.routes[0];
-      const backups = it.routes.length - 1;
-      return el("div", { className: "card stat" }, el("span", { className: "soft", textContent: TIER_NAMES[it.tier] }),
-        el("b", { textContent: usable ? usable.model : "用不了" }),
-        el("div", { className: usable && usable === first ? "" : "warn", textContent: !first ? "还没配置" : !usable ? "没有一家的 key 能用" : usable === first ? providerName(tiers, usable) : `首选坏了，在用备用：${providerName(tiers, usable)}` }),
-        it.tier === "ocr" ? el("div", { className: "soft", textContent: "只有一家，没有备用" })
-          : el("div", { className: backups > 0 ? "soft" : "warn", textContent: backups > 0 ? `有 ${backups} 家备用` : "没有备用，这家坏了就停" }));
-    })),
+    unpriced.length ? el("p", { className: "warn", textContent: `${unpriced.map((it) => it.model).join("、")} 还没有单价，费用没算进去。到「模型和 key」里填` }) : "",
+    el("div", { className: "stats three" }, ...spans.map(([name, list]) => money(name, list))),
+    el("div", { className: "stats" }, ...spans.map(([name, list]) => box(name, list)),
+      el("div", { className: "card stat" }, el("span", { className: "soft", textContent: "账户" }), el("b", { textContent: `${all.length} 个` }),
+        strip([["在用", "good"], ["没激活", "part"], ["停用或到期", "idle"]], [good, fresh, all.length - good - fresh], "个"),
+        el("div", { textContent: `${good} 个在用` }), el("div", { className: "soft", textContent: busy ? `正在翻 ${busy} 本` : "现在没人在翻" }))),
+    el("div", { className: "pair" },
+      chart("每天的收入和 API 费用（元）", MONEY_KINDS, columns(days, MONEY_KINDS, (one) => [earned(one.credits), one.cost_micro].map((micro) => micro / 1e6), "元", { side: true, write: (value) => yuan(value * 1e6) })),
+      chart("最近 30 天钱花在哪个模型", [], spending(models)),
+      chart("每天译了多少页", PAGE_KINDS, columns(days, PAGE_KINDS, pagesOf, "页")),
+      chart("每天翻译几次", RUN_KINDS, columns(days, RUN_KINDS, runs, "次")),
+      chart("现在走哪家", [], lines(tiers)),
+      chart("谁用得多（扣掉的额度）", [], ranking(all))),
     ...(todo.length ? [el("h2", { textContent: "要留意的账户" }), el("div", { className: "chips" }, ...todo.map(([kind, list]) => small(`${KINDS[kind][0]} ${list.length} 个：${list.slice(0, 3).map(nameOf).join("、")}${list.length > 3 ? "……" : ""}`, pick(kind))))] : []),
     el("h2", { textContent: "最近的翻译" }),
     ordersTable(orders.slice(0, 8)),
     orders.length > 8 ? act("看全部", () => (location.hash = "orders")) : "",
-    el("h2", { textContent: "每天" }),
-    table(["日期", "译成", "翻译", "没译完", "扣的额度", "用的人"], days.slice(0, 14).map((one) => [one.day, `${one.pages} 页`, `${one.orders} 次`, one.unfinished ? el("span", { className: "warn", textContent: `${one.unfinished} 次` }) : "0", String(one.credits), `${one.accounts} 个`]), "最近 30 天没有人用过"),
+    el("details", {}, el("summary", { textContent: "每天的数字" }),
+      table(["日期", "普通", "精翻", "只识别", "翻译", "没译完", "扣的额度", "收入", "API 费用", "赚", "用的人"], days.map((one) => [one.day, ...pagesOf(one).map((pages) => `${pages} 页`), `${one.orders} 次`, one.unfinished ? el("span", { className: "warn", textContent: `${one.unfinished} 次` }) : "0", String(one.credits), yuan(earned(one.credits)), yuan(one.cost_micro), yuan(earned(one.credits) - one.cost_micro), `${one.accounts} 个`]), "最近 30 天没有人用过")),
   ];
 }
 
@@ -161,6 +308,15 @@ function result(it) {
   if (it.status === "cancelled") return tag("没译完", "bad");
   if (it.translated_pages === 0) return tag("一页没译成", "bad");
   return it.translated_pages < it.pages ? tag(`译了 ${it.translated_pages} / ${it.pages} 页`, "part") : tag("译完", "good");
+}
+
+const moneyOf = (income, cost) => el("div", { className: income < cost ? "warn" : "", textContent: `${yuan(income)} / ${yuan(cost)}` });
+
+/** 译成了几成；正在翻的还不知道，不画。 */
+function progressOf(it) {
+  if (it.status === "open") return "";
+  const done = Math.min(it.translated_pages ?? 0, it.pages);
+  return strip([["译成", done === it.pages ? "good" : "part"], ["没译", "idle"]], [done, it.pages - done], "页");
 }
 
 /** 对方回的状态码是什么意思。 */
@@ -179,13 +335,13 @@ function duration(it) {
 }
 
 function ordersTable(orders, hasUser = true) {
-  const heads = ["时间", "用户", "方式", "结果", "页数", "额度", "用时", "模型", "请求"];
+  const heads = ["时间", "用户", "方式", "结果", "页数", "额度", "收入 / 费用", "用时", "模型", "请求"];
   const rows = orders.map((it) => {
     const requests = el("div", { textContent: it.requests ? `${it.requests} 次，${many(it.tokens)} token` : "没发出请求" });
     if (it.failed_requests) requests.append(el("div", { className: "warn", textContent: `${it.failed_requests} 次失败：${failureText(it.last_failure)}（${it.last_failure}）` }));
     if (it.anomaly) requests.append(el("div", { className: "warn", textContent: `异常：${it.anomaly}` }));
     return [clock(it.created_at), hasUser ? el("button", { type: "button", className: "link", textContent: nameOf(it), onclick: () => detail(it.account_id) }) : "",
-      MODES[it.mode], result(it), String(it.pages), it.status === "open" ? `先扣 ${it.credits_reserved}` : String(it.credits_charged ?? 0), duration(it), it.model || "—", requests];
+      MODES[it.mode], el("div", {}, result(it), progressOf(it)), String(it.pages), it.status === "open" ? `先扣 ${it.credits_reserved}` : String(it.credits_charged ?? 0), moneyOf(earned(it.credits_charged ?? 0), it.cost_micro), duration(it), it.model || "—", requests];
   });
   const drop = (cells) => cells.filter((_, at) => hasUser || at !== 1);
   return table(drop(heads), rows.map(drop), "还没有翻译");
@@ -213,7 +369,7 @@ const ordersOf = (account) => paged(async (before) => {
   return { rows: got.orders, more: got.more };
 }, (rows) => ordersTable(rows, !account));
 
-const ACTIONS = { login: "登录", create: "开户", renew: "续期", grant: "加额度", unbind: "换电脑（解绑）", active: "恢复", disabled: "停用", key: "换 key", tier: "改模型", keyless: "免 key 连接" };
+const ACTIONS = { login: "登录", create: "开户", renew: "续期", grant: "加额度", unbind: "换电脑（解绑）", active: "恢复", disabled: "停用", key: "换 key", tier: "改模型", keyless: "免 key 连接", price: "改单价" };
 function actionDetail({ action, detail }) {
   if (action === "create" || action === "renew") return planName(detail);
   if (action === "grant") return `${detail} 个`;
@@ -267,20 +423,22 @@ function tagsOf(it) {
 
 function factsOf(it) {
   const used = it.credits_total - it.credits_left;
-  return el("div", { className: "facts" },
-    fact("剩余额度", isOver(it) ? "0" : `${it.credits_left} / ${it.credits_total}（用了 ${used}）`, isLow(it)),
-    fact("用到", isOver(it) ? `已到期${it.paid_until ? `（${day(it.paid_until)}）` : ""}` : `${day(it.paid_until)}，剩 ${daysLeft(it)} 天`, isOver(it) || isEnding(it)),
-    fact("电脑", it.device_name === null ? "还没激活" : it.device_name || "已绑定（没有名字）", it.device_name === null),
-    fact("最近使用", it.last_used_at ? clock(it.last_used_at) : "没用过"),
-    fact("一共译了", `${it.pages_total} 页`), fact("开户", day(it.created_at)));
+  const left = isOver(it) ? 0 : it.credits_left;
+  const days = isOver(it) ? 0 : daysLeft(it);
+  return el("div", { className: "sight" },
+    el("div", { className: "rings" }, ring(left / Math.max(it.credits_total, 1), left, "剩余额度", isLow(it) ? "bad" : "good"), ring(days / 30, days, "剩几天", days <= 3 ? "bad" : "one")),
+    el("div", { className: "facts" },
+      fact("额度", isOver(it) ? "已到期" : `共 ${it.credits_total}，用了 ${used}`, isLow(it)),
+      fact("用到", it.paid_until ? day(it.paid_until) : "—", isOver(it) || isEnding(it)),
+      fact("电脑", it.device_name === null ? "还没激活" : it.device_name || "已绑定（没有名字）", it.device_name === null),
+      fact("最近使用", it.last_used_at ? clock(it.last_used_at) : "没用过"),
+      fact("一共译了", `${it.pages_total} 页`), fact("API 费用", yuan(it.cost_micro)), fact("赚了", yuan(earned(it.charged_total) - it.cost_micro), earned(it.charged_total) < it.cost_micro), fact("开户", day(it.created_at))));
 }
 
 function card(it) {
-  const bar = el("progress", { max: Math.max(it.credits_total, 1), value: isOver(it) ? 0 : it.credits_left });
-  bar.setAttribute("aria-label", "剩余额度");
   return el("article", { className: `card${isOff(it) ? " off" : ""}` },
     el("div", { className: "top" }, el("b", { textContent: it.note || "（没写备注）" }), el("span", { className: "soft", textContent: planName(it.plan) }), ...tagsOf(it)),
-    bar, factsOf(it),
+    factsOf(it),
     el("div", { className: "acts" }, act("详情", () => detail(it.account_id)), act("续期", () => renew(it)), act("加额度", () => grant(it)),
       it.device_name === null ? null : act("换电脑", () => unbind(it)),
       isOff(it) ? act("恢复", () => setStatus(it, true)) : act("停用", () => setStatus(it, false), "danger")),
@@ -294,8 +452,9 @@ async function detail(id) {
     const [{ days, grants }, orders] = await Promise.all([api("GET", `accounts/${encodeURIComponent(id)}/usage`), ordersOf(id)]);
     const why = (one) => (one.note.startsWith("plan ") ? planName(one.note.slice(5)) : "另外加的");
     ask(nameOf(it), [el("div", { className: "top" }, el("span", { className: "soft", textContent: `${planName(it.plan)} · ${id}` }), ...tagsOf(it)), factsOf(it),
+      chart("每天扣的额度", [], columns(days, [["扣的额度", "one"]], (one) => [one.credits], "个")),
       el("h3", { textContent: "每一次翻译" }), orders,
-      el("h3", { textContent: "每天用量" }), table(["日期", "翻译", "扣的额度"], days.map((one) => [one.day, `${one.orders} 次`, String(one.credits)]), "还没用过"),
+      el("h3", { textContent: "每天的数字" }), table(["日期", "翻译", "扣的额度"], days.map((one) => [one.day, `${one.orders} 次`, String(one.credits)]), "还没用过"),
       el("h3", { textContent: "发过的额度" }), table(["发放时间", "来源", "额度", "哪一期"], grants.map((one) => [clock(one.created_at), why(one), String(one.credits), `${day(one.starts_at)} 到 ${day(one.ends_at)}`]), "没有")]);
     dialog.classList.add("big");
     // 浏览器打开窗口时会滚到「关闭」按钮，拉回开头
@@ -324,6 +483,8 @@ function ask(title, content, button, run, className = "primary") {
   };
   dialog.oncancel = null;
   dialog.classList.remove("big");
+  $("#hint").hidden = true;
+  document.body.append($("#hint"));
   dialog.replaceChildren(form);
   if (!dialog.open) dialog.showModal();
 }
@@ -416,7 +577,30 @@ const keysOf = (providers) => providers.filter((one, at) => providers.findIndex(
 
 const hasKey = (one) => one.keyless || one.key_tail !== null;
 
+/** 单价：每百万 token 多少，美元标价的乘汇率。 */
+function priceTable(prices, inUse) {
+  const list = [...prices, ...inUse.filter((model) => !prices.some((one) => one.model === model)).map((model) => ({ model }))];
+  const sign = (it) => (it.rate === 1 ? "¥" : "$");
+  return table(["模型", "输入", "读缓存", "写缓存", "输出", "汇率", ""], list.map((it) => [el("span", {}, it.model, inUse.includes(it.model) ? tag("在用", "good") : ""),
+    ...["input", "cache_read", "cache_write", "output"].map((key) => (it.rate ? `${sign(it)}${it[key]}` : el("span", { className: "warn", textContent: "没填" }))),
+    it.rate === 1 ? "人民币" : it.rate ? String(it.rate) : "—", small("改", () => changePrice(it))]), "还没有单价");
+}
+
+function changePrice(it) {
+  const number = (key) => el("input", { type: "number", min: 0, step: "any", required: true, inputMode: "decimal", value: it[key] ?? "" });
+  const fields = [["input", "输入"], ["cache_read", "读缓存"], ["cache_write", "写缓存（没有就填 0）"], ["output", "输出"]].map(([key, name]) => [key, name, number(key)]);
+  const rate = el("input", { type: "number", min: 0.01, step: "any", required: true, inputMode: "decimal", value: it.rate ?? 1 });
+  const all = el("input", { type: "checkbox" });
+  ask(`${it.model} 的单价`, [para("每百万 token 多少钱，照服务商网页上的填。"), ...fields.map(([, name, node]) => el("label", {}, name, node)),
+    el("label", {}, "汇率（标价是人民币填 1，是美元填 1 美元换多少人民币）", rate), el("label", { className: "check" }, all, "以前的也按新单价重算")], "保存", async () => {
+    await api("POST", "prices", { price: { model: it.model, rate: Number(rate.value), ...Object.fromEntries(fields.map(([key, , node]) => [key, Number(node.value)])) }, all: all.checked });
+    await done("已保存");
+  });
+}
+
 async function showTiers(data) {
+  const { prices } = await api("GET", "costs");
+  const inUse = [...new Set(data.tiers.flatMap((it) => it.routes.map((route) => route.model)))];
   const tiers = data.tiers.map((it) => {
     const can = data.providers.filter((one) => one.ocr === (it.tier === "ocr"));
     const move = (what, position, text) => async () => {
@@ -446,7 +630,8 @@ async function showTiers(data) {
     data.keyless?.key === one.key ? small("免 key 连接", () => keyless(data.keyless)) : null,
     hasKey(one) ? small("试一下", () => tryKey(one)) : null));
   return [soft("首选的 key 失效或没钱了，自动换到下一家备用。正在翻的那本，只有接口相同的备用才能当场接上：智谱、千问、DeepSeek、OpenAI 之间能换，和 Anthropic 之间不能。"),
-    ...tiers, el("h2", { textContent: "各家的 key" }), el("div", { className: "card" }, ...keys)];
+    ...tiers, el("h2", { textContent: "各家的 key" }), el("div", { className: "card" }, ...keys),
+    el("h2", { textContent: "单价（每百万 token）" }), soft("照各家官网 2026-12-29 的标价。涨价降价了在这里改，只影响以后的。"), priceTable(prices, inUse)];
 }
 
 const passwordInput = () => el("input", { type: "password", required: true, autocomplete: "current-password" });
