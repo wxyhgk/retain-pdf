@@ -1,4 +1,4 @@
-//! `retainpdf-relay serve`：跑中转服务；`retainpdf-relay admin …`：后台操作（ssh 上服务器跑，直接改库，没有管理接口）。
+//! `retainpdf-relay serve`：跑中转服务；`retainpdf-relay admin …`：后台操作（ssh 上服务器跑，直接改库）；配了密码的话还有网页 `/admin`。
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -29,6 +29,9 @@ enum Command {
         /// 客户端从外面访问的地址，比如 https://relay.example.com:8443。
         #[arg(long, env = "RELAY_PUBLIC_URL")]
         public_url: String,
+        /// 管理页密码的 SHA-256（十六进制）；不填就没有管理页。
+        #[arg(long, env = "RELAY_ADMIN_PASSWORD_SHA256", default_value = "", hide_env_values = true)]
+        admin_password_sha256: String,
     },
     /// 后台操作。
     Admin {
@@ -104,7 +107,7 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let store = Store::open(&cli.db)?;
     match cli.command {
-        Command::Serve { listen, public_url } => {
+        Command::Serve { listen, public_url, admin_password_sha256 } => {
             let sweeper = store.clone();
             tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_secs(600));
@@ -119,7 +122,7 @@ async fn main() -> Result<()> {
             });
             let listener = tokio::net::TcpListener::bind(&listen).await?;
             tracing::info!("retainpdf-relay listening on {listen}");
-            axum::serve(listener, app(AppState::new(store, public_url)?)).await?;
+            axum::serve(listener, app(AppState::new(store, public_url)?.with_admin(&admin_password_sha256))).await?;
         }
         Command::Admin { command } => admin(&store, command)?,
     }
