@@ -1,11 +1,10 @@
-//! 整个渲染阶段：真起排版引擎（没有 Node 的机器跳过那一条），一页小 PDF 从译文做到成品。
+//! 整个渲染阶段：直接调用 Rust 排版引擎，一页小 PDF 从译文做到成品。
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use retainpdf_json::{object, parse, to_string, Object, Style, Value};
 use retainpdf_pdf::Document;
-use retainpdf_render::engine::Engine;
 use retainpdf_render::stage::{run, Spec};
 use retainpdf_render::word;
 use retainpdf_stage_base::events::{EventWriter, Events};
@@ -87,10 +86,6 @@ fn pdf() -> Vec<u8> {
 
 #[test]
 fn a_page_goes_from_translation_to_pdf() {
-    if let Err(missing) = Engine::find() {
-        eprintln!("跳过：{}", missing.message);
-        return;
-    }
     let job = Job::new("whole");
     let spec = job.spec(Object::new()).unwrap();
     let lines = Mutex::new(Vec::new());
@@ -120,10 +115,6 @@ fn a_page_goes_from_translation_to_pdf() {
 /// Typst 路线去掉以前存的任务还能重新排：照新引擎排，不照做的写进总结。
 #[test]
 fn settings_of_the_old_route_are_ignored_and_reported() {
-    if let Err(missing) = Engine::find() {
-        eprintln!("跳过：{}", missing.message);
-        return;
-    }
     let job = Job::new("old");
     let old: Object = [
         ("engine", Value::from("typst")), ("render_mode", "dual".into()), ("typst_font_family", "LXGW WenKai".into()),

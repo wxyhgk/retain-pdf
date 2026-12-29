@@ -1,0 +1,367 @@
+//! 原件坐标、色块、字号和接续关系来自 Rust 准备阶段。接续段只在排版时重分行。
+use super::*;
+
+/// 细线有时是零宽矩形，按线宽补全。大面积底色不当作分隔线。
+fn rule(drawing: &Value) -> Option<Rect> {
+    let r = Rect::of(&drawing["rect"])?;
+    let d = num(&drawing["width"], 0.5).clamp(0.2, 4.) / 2.;
+    if r.height() <= 2. && r.width() > 5. {
+        Some(r.pad(0., d))
+    } else if r.width() <= 2. && r.height() > 5. {
+        Some(r.pad(d, 0.))
+    } else {
+        None
+    }
+}
+
+/// 收回与原页分隔线、图形边缘重合的外边距，不能把原有图内文字整个挤出图。
+fn protect_edge(frame: Rect, obstacle: Rect) -> Rect {
+    let hit = frame.intersect(&obstacle);
+    let mut trimmed = frame;
+    if hit.is_empty() {
+        return frame;
+    }
+    if hit.width() > frame.width() * 0.4 && hit.height() < frame.height() * 0.2 {
+        if hit.y0 - frame.y0 < 0.8 {
+            trimmed.y0 = hit.y1 + 0.2
+        } else if frame.y1 - hit.y1 < 0.8 {
+            trimmed.y1 = hit.y0 - 0.2
+        }
+    } else if hit.height() > frame.height() * 0.4 && hit.width() < frame.width() * 0.2 {
+        if hit.x0 - frame.x0 < 0.8 {
+            trimmed.x0 = hit.x1 + 0.2
+        } else if frame.x1 - hit.x1 < 0.8 {
+            trimmed.x1 = hit.x0 - 0.2
+        }
+    }
+    if trimmed.area() < frame.area() * 0.68 {
+        frame
+    } else {
+        trimmed
+    }
+}
+
+struct Block<'a> {
+    page: i64,
+    id: &'a str,
+    item: &'a str,
+    kind: &'a str,
+    frame: Rect,
+    cover: Rect,
+    ink: Rgb,
+    fill: Rgb,
+    seed: f64,
+    indent: f64,
+    bold: bool,
+    translated: &'a str,
+    flow: &'a Value,
+}
+fn fit(atoms: &[Atom], r: Rect, seed: f64, inset: f64) -> (f64, Vec<Line>, f64) {
+    let (mut low, mut high) = (0., seed);
+    for step in 0..14 {
+        let s = if step == 0 { seed } else { (low + high) / 2. };
+        let lines = wrap(atoms, r.width() / s, inset);
+        if height(&lines, 1.13) * s <= r.height() + 0.1
+            && lines
+                .iter()
+                .all(|l| (l.width + l.indent) * s <= r.width() + 0.1)
+        {
+            low = s;
+            if s == seed {
+                break;
+            }
+        } else {
+            high = s;
+        }
+    }
+    let size = low.max(0.1);
+    let lines = wrap(atoms, r.width() / size, inset);
+    let mut max = 1.55;
+    let mut spacing = 1.13;
+    for _ in 0..9 {
+        let mid = (spacing + max) / 2.;
+        if height(&lines, mid) * size <= r.height() {
+            spacing = mid
+        } else {
+            max = mid
+        }
+    }
+    (size, lines, spacing)
+}
+
+fn fragments(atoms: &[Atom], frames: &[&Block<'_>], size: f64) -> Option<Vec<(usize, usize)>> {
+    let mut parts = Vec::new();
+    let mut from = 0;
+    for (i, b) in frames.iter().enumerate() {
+        let lines = wrap(&atoms[from..], b.frame.width() / size, b.indent);
+        let mut count = 0;
+        let mut baseline = 0.;
+        for (j, l) in lines.iter().enumerate() {
+            baseline += if j == 0 {
+                l.a
+            } else {
+                1.13_f64.max(lines[j - 1].d + l.a + 0.08)
+            };
+            if (l.width + l.indent) * size > b.frame.width() + 0.1
+                || (baseline + l.d) * size > b.frame.height() + 0.1
+            {
+                break;
+            }
+            count = j + 1
+        }
+        if count == 0 {
+            return None;
+        }
+        // 空间富余时按后面各框的面积留行，避免整栏留空。
+        let all = frames[i..].iter().map(|v| v.frame.area()).sum::<f64>();
+        let desired = (lines.len() as f64 * b.frame.area() / all).ceil() as usize;
+        if count == lines.len() && i + 1 < frames.len() {
+            count = desired.clamp(1, count);
+        }
+        let end = from + lines[count - 1].to;
+        parts.push((from, end));
+        from = end;
+        while from < atoms.len() && atoms[from].text.trim().is_empty() {
+            from += 1
+        }
+    }
+    (from == atoms.len()).then_some(parts)
+}
+
+impl Context<'_> {
+    fn flow(&mut self, blocks: &[Block<'_>]) -> Result<HashMap<String, (Vec<Atom>, f64)>, Failure> {
+        let mut groups = BTreeMap::<&str, Vec<&Block>>::new();
+        for b in blocks {
+            let key = text(&b.flow["group"]);
+            if !key.is_empty() {
+                groups.entry(key).or_default().push(b)
+            }
+        }
+        let mut result = HashMap::new();
+        for (key, mut frames) in groups {
+            frames.sort_by_key(|b| b.flow["index"].as_i64());
+            if frames.len() < 2
+                || frames.iter().enumerate().any(|(i, b)| {
+                    b.flow["count"].as_i64() != Some(frames.len() as i64)
+                        || b.flow["index"].as_i64() != Some(i as i64)
+                })
+            {
+                continue;
+            }
+            let whole = text(&frames[0].flow["text"]);
+            if whole.is_empty() {
+                continue;
+            }
+            let before = (self.math_count, self.failed.len());
+            let atoms = self.atoms(whole, false)?;
+            let size = frames.iter().map(|b| b.seed).fold(f64::INFINITY, f64::min);
+            let mut split = None;
+            if before.1 == self.failed.len() {
+                for i in 0..=32 {
+                    let sz = size * (1. - i as f64 * 0.01);
+                    if let Some(parts) = fragments(&atoms, &frames, sz) {
+                        split = Some((sz, parts));
+                        break;
+                    }
+                }
+            }
+            let members = frames.iter().map(|b| Value::from(b.id)).collect::<Value>();
+            self.continuation
+                .push(object! {"group"=>key,"members"=>members,"applied"=>split.is_some()});
+            if let Some((sz, parts)) = split {
+                for (b, (from, to)) in frames.iter().zip(parts) {
+                    result.insert(b.item.to_owned(), (atoms[from..to].to_vec(), sz));
+                }
+            } else {
+                self.math_count = before.0;
+                self.failed.truncate(before.1)
+            }
+        }
+        Ok(result)
+    }
+
+    pub fn body(&mut self, input: &Value, base: &Path) -> Result<(), Failure> {
+        let load = |key: &str| read(&base.join(text(&input[key])));
+        let doc = load("document_path")?;
+        let items = load("translations_path")?;
+        let style = load("visual_profile_path")?;
+        let drawings = load("drawings_path")?;
+        let pages: HashMap<_, _> = list(&doc["pages"])
+            .iter()
+            .filter_map(|p| Some((p["page_index"].as_i64()?, p)))
+            .collect();
+        let mut blocks = Vec::new();
+        for item in list(&items) {
+            let translated = text(&item["translated_text"]).trim();
+            if translated.is_empty() {
+                continue;
+            }
+            let page = item["page_idx"]
+                .as_i64()
+                .ok_or_else(|| fail("missing page_idx"))?;
+            let p = pages
+                .get(&page)
+                .ok_or_else(|| fail(format!("missing OCR page {page}")))?;
+            let idx = item["block_idx"]
+                .as_i64()
+                .ok_or_else(|| fail("missing block_idx"))?;
+            let block = &p["blocks"][idx as usize];
+            let item_id = text(&item["item_id"]);
+            let profile = &style["pages"][page.to_string().as_str()]["items"][item_id];
+            let mut frame = Rect::of(&block["bbox"])
+                .or_else(|| Rect::of(&profile["bbox"]))
+                .ok_or_else(|| fail(format!("missing frame {item_id}")))?;
+            let sheet = &drawings[page.to_string().as_str()];
+            let zone = Rect::new(
+                0.,
+                0.,
+                num(&sheet["width"], num(&p["width"], 0.)),
+                num(&sheet["height"], num(&p["height"], 0.)),
+            );
+            frame = frame.intersect(&zone);
+            if frame.is_empty() {
+                return Err(fail(format!("empty frame {item_id}")));
+            }
+            let mut cover = Rect::of(&profile["bbox"]).unwrap_or(frame).intersect(&zone);
+            let obstacles = list(&sheet["drawings"])
+                .iter()
+                .filter_map(rule)
+                .chain(list(&sheet["images"]).iter().filter_map(Rect::of))
+                .chain(list(&sheet["words"]).iter().filter_map(Rect::of));
+            for obstacle in obstacles {
+                cover = protect_edge(cover, obstacle);
+                frame = protect_edge(frame, obstacle);
+            }
+            let kind = text(&block["sub_type"]);
+            let bold = kind.contains("title") || kind == "heading";
+            let seed = num(
+                &item["source_font_size_pt"],
+                (frame.height() / list(&item["lines"]).len().max(1) as f64 / 1.15)
+                    .clamp(7., if bold { 24. } else { 12. }),
+            )
+            .clamp(3., 150.);
+            let id = text(&block["block_id"]);
+            blocks.push(Block {
+                page,
+                id: if id.is_empty() { item_id } else { id },
+                item: item_id,
+                kind,
+                frame,
+                cover,
+                ink: rgb(&profile["text_rgb"], 0.),
+                fill: rgb(&profile["background_rgb"], 1.),
+                seed,
+                indent: num(&item["first_line_indent_pt"], 0.).max(0.) / seed,
+                bold,
+                translated,
+                flow: &item["flow"],
+            });
+        }
+        let mut sizes: Vec<_> = blocks
+            .iter()
+            .filter(|b| b.kind == "body")
+            .map(|b| b.seed)
+            .collect();
+        sizes.sort_by(f64::total_cmp);
+        self.body_size = sizes.get(sizes.len() / 2).copied().unwrap_or(10.);
+        let mut flows = self.flow(&blocks)?;
+        let mut by_page: BTreeMap<i64, Vec<_>> = BTreeMap::new();
+        for b in &blocks {
+            by_page.entry(b.page).or_default().push(b)
+        }
+        for index in list(&input["pages"]) {
+            let index = index.as_i64().ok_or_else(|| fail("bad page index"))?;
+            let p = pages.get(&index).ok_or_else(|| fail("missing page"))?;
+            let sheet = &drawings[index.to_string().as_str()];
+            let w = num(&sheet["width"], num(&p["width"], 0.));
+            let h = num(&sheet["height"], num(&p["height"], 0.));
+            let mut canvas = Canvas::default();
+            let mut occupied: Vec<(Rect, &str)> = Vec::new();
+            for b in by_page.remove(&index).unwrap_or_default() {
+                let (atoms, seed) = if let Some(pair) = flows.remove(b.item) {
+                    pair
+                } else {
+                    (self.atoms(b.translated, b.bold)?, b.seed)
+                };
+                let (size, lines, spacing) = fit(&atoms, b.frame, seed, b.indent);
+                let over = (height(&lines, spacing) * size - b.frame.height()).max(0.);
+                let right = lines
+                    .iter()
+                    .map(|l| (l.width + l.indent) * size - b.frame.width())
+                    .fold(0., f64::max);
+                let top = if lines.len() == 1 {
+                    b.frame.y0 + (b.frame.height() - height(&lines, spacing) * size).max(0.) * 0.5
+                } else {
+                    b.frame.y0
+                };
+                let used = Rect::new(
+                    b.frame.x0,
+                    top,
+                    b.frame.x1 + right,
+                    top + height(&lines, spacing) * size,
+                );
+                if used.x0 < -0.5 || used.y0 < -0.5 || used.x1 > w + 0.5 || used.y1 > h + 0.5 {
+                    self.collisions
+                        .push(object! {"page"=>index,"kind"=>"outside","id"=>b.id});
+                }
+                if list(&sheet["drawings"])
+                    .iter()
+                    .filter_map(rule)
+                    .any(|r| r.intersect(&used).area() > 2.)
+                {
+                    self.collisions
+                        .push(object! {"page"=>index,"kind"=>"vector","id"=>b.id});
+                }
+                for (rect, other) in &occupied {
+                    let hit = rect.intersect(&used);
+                    if hit.width() > 1. && hit.height() > 1. {
+                        self.collisions
+                            .push(object! {"page"=>index,"kind"=>"line","a"=>*other,"b"=>b.id})
+                    }
+                }
+                occupied.push((used, b.id));
+                for img in list(&sheet["images"]).iter().filter_map(Rect::of) {
+                    let hit = img.intersect(&used).area();
+                    // 原件内嵌的标签单列，不能因此忽略从图外伸入的正文或题注。
+                    if hit <= 2. || img.area() >= w * h * 0.7 {
+                        continue;
+                    }
+                    let embedded = b.kind == "figure_caption"
+                        && img.intersect(&b.frame).area() >= 0.8 * b.frame.area();
+                    if embedded {
+                        self.labels.push(object! {"page"=>index,"id"=>b.id});
+                    } else {
+                        self.collisions
+                            .push(object! {"page"=>index,"kind"=>"obstacle","id"=>b.id});
+                    }
+                    break;
+                }
+                canvas.cover(b.id, b.cover, b.fill);
+                let align = if b.bold && ((b.frame.x0 + b.frame.x1 - w).abs() < 0.05 * w) {
+                    "center"
+                } else if b.kind == "body" {
+                    "justify"
+                } else {
+                    "left"
+                };
+                StyleBox {
+                    id: b.id,
+                    frame: b.frame,
+                    size,
+                    ink: b.ink,
+                    align,
+                    spacing,
+                    bold: b.bold,
+                    center_y: lines.len() == 1,
+                }
+                .paint(&atoms, &lines, &mut canvas, &self.fonts);
+                self.blocks.push(object!{"id"=>b.id,"item_id"=>b.item,"page"=>index,"kind"=>b.kind,"seed_font_size"=>b.seed,"final_font_size"=>size,"line_height"=>spacing,"font_weight"=>if b.bold{"bold"}else{"regular"},"lines"=>lines.len() as i64,"overflow"=>over.max(right)>0.5,"overflow_pt"=>over,"overflow_right_pt"=>right});
+            }
+            self.page(index, w, h, canvas);
+        }
+        if !by_page.is_empty() {
+            return Err(fail("translation refers to an unrequested page"));
+        }
+        Ok(())
+    }
+}

@@ -4,12 +4,13 @@
 //! - `checks`：不用渲染器就能判断的问题；
 //! - `direct_typst`：译文里 `$…$` 的机械格式规整；
 //! - `source_repair`、`normalize`、`render_prep`：交给渲染器之前的改写；
-//! - `render_check`：问排版引擎能不能渲染；
+//! - `typeset`、`render_check`：公式布局和翻译质检共用的 TeX 解析器；
 //! - `registry`：LaTeX 命令登记表（`latex_commands.json`）。
 //!
-//! 返回 `Result` 的只会因为两件事失败：花括号不配对，和正则步数到了上限。
+//! 公式布局遇到未支持的命令返回错误，由渲染阶段保留对应的原文块。
 #![forbid(unsafe_code)]
 
+pub mod typeset;
 pub mod checks;
 pub mod direct_typst;
 pub mod normalize;

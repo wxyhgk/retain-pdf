@@ -44,7 +44,7 @@ pub struct Options {
 
 /// 生成 Word 写到 `output`。
 pub fn export(options: &Options, output: &Path) -> Result<(), String> {
-    let (node, is_electron) = engine::find_node().map_err(|failure| failure.message)?;
+    let (node, is_electron) = find_node().map_err(|failure| failure.message)?;
     let script = document_builder().map_err(|failure| failure.message)?;
     let dir = options.job_root.join("rendered/docx");
     std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
@@ -68,6 +68,30 @@ pub fn export(options: &Options, output: &Path) -> Result<(), String> {
         eprintln!("{}", said.trim());
     }
     Ok(())
+}
+
+/// Node 在哪，是不是桌面端拿 Electron 顶的（那样要带 `ELECTRON_RUN_AS_NODE`）。
+fn find_node() -> Result<(PathBuf, bool), Failure> {
+    match std::env::var("RETAINPDF_NODE_BIN").ok().map(|s|s.trim().to_owned()).filter(|s|!s.is_empty()) {
+        Some(node) if Path::new(&node).is_file() => Ok((node.into(), true)),
+        Some(node) => Err(Failure::new(
+            "node_not_found",
+            format!("RETAINPDF_NODE_BIN 指向的文件不存在：{node}"),
+        )),
+        None => node_in_path().map(|node| (node, false)).ok_or_else(|| {
+            Failure::new(
+                "node_not_found",
+                "找不到 node（要 22.8 以上）；打包环境用 RETAINPDF_NODE_BIN 指定",
+            )
+        }),
+    }
+}
+
+fn node_in_path() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "node.exe" } else { "node" };
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|dir| dir.join(name))
+        .find(|file| file.is_file())
 }
 
 fn document_builder() -> Result<PathBuf, Failure> {

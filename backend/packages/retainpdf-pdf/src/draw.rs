@@ -34,6 +34,23 @@ pub struct Sheet {
 struct Embedded(Ref, HashMap<char, u16>);
 
 impl Document {
+    /// 生成一组透明的空白页，尺寸和次序与待叠加的原页相同。
+    pub fn transparent_pages(sizes: &[(f64,f64)]) -> Result<Self> {
+        let mut doc=Self::new();
+        let Some(Object::Ref(parent))=doc.root()?.get("Pages").cloned() else{return Err(Error::new("missing pages"))};
+        let mut kids=Vec::new();
+        for &(w,h) in sizes{
+            if !w.is_finite()||!h.is_finite()||w<=0.||h<=0.{return Err(Error::new("invalid overlay size"))}
+            let page=Dict::new().with("Type",Object::name("Page")).with("Parent",Object::Ref(parent))
+                .with("MediaBox",Object::numbers(&[0.,0.,w,h])).with("Resources",Object::Dict(Dict::new()));
+            kids.push(Object::Ref(doc.add(Object::Dict(page))));
+        }
+        let tree=doc.get_mut(parent).and_then(Object::as_dict_mut).ok_or_else(||Error::new("missing page tree"))?;
+        tree.set("Count",Object::Int(kids.len() as i64));
+        tree.set("Kids",Object::Array(kids));
+        Ok(doc)
+    }
+
     /// 每项是第几页、画什么。字体里没有的字跳过。
     pub fn draw(&mut self, sheets: &[(usize, Sheet)], font: &Font) -> Result<()> {
         let pages = self.separate_pages()?;

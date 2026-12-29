@@ -22,7 +22,7 @@ use crate::payload::{payload, Payload};
 use crate::rect::Rect;
 use crate::toc;
 
-/// 引擎（Node）一个字符串最多约 5 亿字，留点余量。
+/// 限制单个输入文件，避免同时保留多份超大 JSON。
 const MAX_INPUT: usize = 400_000_000;
 /// 引擎读识别结果里每一块的这几样，别的不给它：六千多页的书整份有 570 MB，它读不了。
 const BLOCK_KEYS: [&str; 7] = ["block_id", "type", "sub_type", "bbox", "text", "lines", "metadata"];
@@ -184,7 +184,7 @@ impl Book<'_> {
             ("rpr_fit_pdf_font_weight", weight.into()),
             ("rpr_engine_version", version.into()),
             ("rpr_engine_commit", named("commit").into()),
-            ("rpr_node_version", (&*engine.node_version).into()),
+            ("rpr_node_version", Value::Null),
             ("rpr_engine_elapsed_seconds", round(run.seconds, 3).into()),
             ("rpr_engine_timings", part("timings").into()),
             ("rpr_fit_invariants", part("invariants").into()),
@@ -243,7 +243,7 @@ impl Book<'_> {
         Ok(path)
     }
 
-    /// 太大的在这里报错，说清是哪一份；让引擎去读只会得到一句「字符串太长」。
+    /// 太大的在这里报错，说清是哪一份；避免读取后再分配。
     fn write_part(&self, name: &str, what: &str, value: &Value) -> Result<(), Failure> {
         match write(&self.work_dir.join(name), value)? {
             size if size > MAX_INPUT => Err(Failure::new("engine_input_too_large", format!("{what} {} MB，超过引擎能读的上限（{} MB），请分页段排版", size / 1_000_000, MAX_INPUT / 1_000_000))),
