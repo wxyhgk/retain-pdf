@@ -1466,7 +1466,7 @@ document.v1 的 `content.formula_number.source` 多一个取值 `ocr_crop`，可
 任务详情回显的 `request.translation` 里也多了 `tables`。契约 `create-job.v1`、`job-status.v1`、`library-documents.v1`（`translateDocument`
 的请求体）都加了这个字段，`contracts/src`、`dist` 重新生成了。
 
-前端现在**不用做什么**：不提交就是 `keep`。阅读页、PDF 还没用上表格译文（T4、T5），先不要把开关放进界面。要重新生成
+前端现在**不用做什么**：不提交就是 `keep`。（2026-12-29 更正：阅读页、译文 PDF、手机版都用上了，Word 没有，开关可以放进界面。）要重新生成
 `frontend/packages/api/src/generated/` 的话，只会多出这个可选字段。
 
 ---
@@ -2879,3 +2879,11 @@ AI 控制树多了六个任务节点（`jobs.translate`、`jobs.list`、`jobs.sh
 3. **所有书的笔记一起搜**：`item_notes.body`、高亮上的批注进全文索引（`tokenize='trigram'`，和 `blocks_fts` 一样），一个跨书的查询：
    给几个字，回 `note_id`、`document_id`、书名、页码、命中的那一行。
 4. **不钉在书上的笔记**：现在 `file_id`、`pane`、`page` 必填。先不动，等用户定长文章放不放在 RetainPDF 里。
+
+## 保留原文的文字块可以手改（2026-12-29，fix/edit-kept-blocks）
+
+`PATCH /jobs/{job_id}/translations/{item_id}` 带 `source: "user"` 时，保留原文的文字块（标题、人名、引注……）也能写译文，
+以前回 `400 item_not_translatable`（[#298](https://github.com/wxyhgk/retain-pdf/issues/298)）。公式、图、表、代码照旧拒绝。
+
+要改的前端：拿「保留原文」当条件、不给改的地方，改成只拦非文字块；仍然会收到 `item_not_translatable`，那时的提示照旧。
+写完这块的 `final_status` 是 `translated`，重渲染后画进译文 PDF。
