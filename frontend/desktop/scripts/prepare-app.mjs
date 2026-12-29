@@ -444,44 +444,17 @@ if (!frontendOnly) {
     });
   }
 
-  // rpr 排版引擎（render.engine = "rpr"）：backend/rendering-engine 里的 engine/ 是纯 JS 源码，
-  // 运行时 npm 依赖 mathjax-full 与 fontkit（都是纯 JS，与平台无关），整目录连 node_modules 一起打进来。
-  // node 同样用 Electron 自己（RETAINPDF_NODE_BIN + ELECTRON_RUN_AS_NODE=1），位置经
-  // RETAIN_RPR_ENGINE_DIR 告诉后端（见 src/main/backend-env.js）。
-  const rprEngineRoot = path.join(repoRoot, "backend", "rendering-engine");
-  if (!fs.existsSync(path.join(rprEngineRoot, "engine", "bin", "rpr-retain.js"))) {
-    throw new Error(`missing rpr engine at ${rprEngineRoot}/engine; run backend/rendering-engine/sync.sh`);
-  }
-  // 任何一个运行时依赖缺了都重装（旧的 node_modules 可能只有 mathjax-full）。
-  const rprEngineDeps = Object.keys(
-    JSON.parse(fs.readFileSync(path.join(rprEngineRoot, "package.json"), "utf8")).dependencies || {},
-  );
-  if (rprEngineDeps.some((dep) => !fs.existsSync(path.join(rprEngineRoot, "node_modules", dep, "package.json")))) {
-    const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
-    const installed = spawnSync(npmCommand, ["ci", "--omit=dev", "--ignore-scripts"], {
-      cwd: rprEngineRoot,
-      stdio: "inherit",
-      shell: process.platform === "win32",
-    });
-    if (installed.status !== 0) {
-      throw new Error(`npm ci failed in ${rprEngineRoot} (exit ${installed.status})`);
+  // 排版与公式质检已编进 Rust 后端，随包带上数学、拉丁等后备字体及许可。
+  const rprEngineDst = path.join(outputBackendRoot, "rendering-engine");
+  const fallback = path.join("engine", "data", "fonts", "fallback");
+  const sourceFonts = path.join(repoRoot, "backend", "rendering-engine", fallback);
+  for (const file of ["NewCMMath-Regular.otf", "LibertinusSerif-Regular.otf", "NOTICE"]) {
+    if (!fs.existsSync(path.join(sourceFonts, file))) {
+      throw new Error(`missing PDF font asset ${file} in ${sourceFonts}`);
     }
   }
-  const rprEngineDst = path.join(outputBackendRoot, "rendering-engine");
   fs.rmSync(rprEngineDst, { recursive: true, force: true });
-  for (const entry of ["engine", "node_modules", "package.json", "UPSTREAM"]) {
-    fs.cpSync(path.join(rprEngineRoot, entry), path.join(rprEngineDst, entry), {
-      recursive: true,
-      force: true,
-    });
-  }
-  // mathjax-full 里只有 js/ 被 require；浏览器包 es5/、TS 源码 ts/、components/ 不带（省 30MB）。
-  for (const unused of ["es5", "ts", "components"]) {
-    fs.rmSync(path.join(rprEngineDst, "node_modules", "mathjax-full", unused), { recursive: true, force: true });
-  }
-  // node_modules/.bin 是命令行入口的软链接，运行时用不到；其中 sre 指向上面删掉的 mathjax 部分，
-  // 成了断链，Mac 签名遍历时 ENOENT（2026-11-22 签名试验）。
-  fs.rmSync(path.join(rprEngineDst, "node_modules", ".bin"), { recursive: true, force: true });
+  fs.cpSync(sourceFonts, path.join(rprEngineDst, fallback), { recursive: true });
 
   // 阅读页提问回答里的互动块（OpenUI）：前端生成的分层说明（contracts/openui/）和后端的检查器（backend/openui-check，
   // 纯 JS，只依赖 @openuidev/lang-core）。位置经 RUST_API_OPENUI_DIR / RUST_API_OPENUI_CHECK_DIR 告诉后端（src/main/backend-env.js），
