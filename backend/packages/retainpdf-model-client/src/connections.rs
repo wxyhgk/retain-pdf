@@ -1,6 +1,7 @@
 //! 每个「地址 + 模型」用哪种协议、思考开多深，以及它拒过哪些字段。
 //!
 //! 一开始就拒过的后面不再带：一本书几百个请求，不能每个都先挨一次 400。
+use retainpdf_stage_base::upstream::{llm_vendor_for_url, CUSTOM_VENDOR};
 use retainpdf_json::{to_string, Object, Style};
 use retainpdf_model_wire::{setting, Candidates, Protocol};
 use retainpdf_py::strip;
@@ -25,6 +26,7 @@ fn key(base_url: &str, model: &str) -> Key {
 struct State {
     profiles: HashMap<Key, Profile>,
     no_temperature: HashSet<Key>,
+    no_length_caps: HashSet<Key>,
     /// 和那组字段的 JSON。
     no_thinking: HashSet<(Key, String)>,
 }
@@ -88,6 +90,16 @@ impl Connections {
         let documented = regex!("claude-(?:opus-5|opus-4-[78]|fable-5|haiku-5-5)");
         !documented.search(&model.to_lowercase()).is_ok_and(|found| found.is_some())
             && !self.lock().no_temperature.contains(&key(base_url, model))
+    }
+
+    /// 认不认回答格式里的 `maxLength`。自建的（vLLM 这类）认；大厂的严格格式未必，不去试。
+    pub(crate) fn takes_length_caps(&self, base_url: &str, model: &str) -> bool {
+        llm_vendor_for_url(base_url).is_ok_and(|vendor| vendor == CUSTOM_VENDOR)
+            && !self.lock().no_length_caps.contains(&key(base_url, model))
+    }
+
+    pub(crate) fn reject_length_caps(&self, base_url: &str, model: &str) {
+        self.lock().no_length_caps.insert(key(base_url, model));
     }
 
     pub(crate) fn reject_temperature(&self, base_url: &str, model: &str) {

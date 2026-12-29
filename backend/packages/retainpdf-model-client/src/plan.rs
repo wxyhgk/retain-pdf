@@ -22,6 +22,8 @@ pub(crate) struct Plan<'a> {
     /// 正在用第几组思考字段。
     pub thinking_at: usize,
     pub with_temperature: bool,
+    /// 回答格式里的 `maxLength` 发不发。
+    pub with_length_caps: bool,
     /// 服务商不认 `json_schema` 时换成 `json_object`。
     pub plain_json: bool,
     pub has_tried_plain_json: bool,
@@ -55,6 +57,9 @@ impl<'a> Plan<'a> {
             thinking: client.connections.accepted_thinking(thinking, call.base_url, call.model),
             thinking_at: 0,
             with_temperature: client.connections.takes_temperature(call.base_url, call.model),
+            with_length_caps: profile.protocol == Protocol::OpenAi
+                && call.format.is_some_and(wire::has_length_caps)
+                && client.connections.takes_length_caps(call.base_url, call.model),
             plain_json: is_deepseek,
             has_tried_plain_json: false,
             body: Value::Null,
@@ -74,16 +79,18 @@ impl<'a> Plan<'a> {
     pub fn build(&mut self) -> Result<()> {
         let call = self.call;
         let plain = object! { "type" => "json_object" };
-        let format = if self.plain_json && self.wants_schema() { Some(&plain) } else { call.format };
+        let uncapped = call.format.filter(|_| !self.with_length_caps).map(wire::without_length_caps);
+        let own = uncapped.as_ref().or(call.format);
+        let format = if self.plain_json && self.wants_schema() { Some(&plain) } else { own };
         let temperature = self.with_temperature.then_some(call.temperature);
         let fields = &self.thinking[self.thinking_at];
         let body = match self.protocol {
             Protocol::Anthropic => {
-                let shape = Shape { format: call.format, requested: None, temperature };
+                let shape = Shape { format: own, requested: None, temperature };
                 wire::anthropic_body(call.model, call.messages, fields, shape, self.cache)?
             }
             Protocol::Responses => {
-                let shape = Shape { format, requested: call.format, temperature };
+                let shape = Shape { format, requested: own, temperature };
                 wire::responses_body(call.model, &wire::merge_system(call.messages), fields, shape)?
             }
             Protocol::OpenAi => {

@@ -18,7 +18,7 @@ pub use reply::{
     anthropic_reply, anthropic_text, anthropic_usage, looks_like_temperature_rejection, looks_like_thinking_rejection, responses_reply,
     responses_text, responses_usage,
 };
-pub use schema::strict_json_schema;
+pub use schema::{has_length_caps, strict_json_schema, without_length_caps};
 pub use thinking::{budget, is_grade, menu_from_spec, setting, setting_candidates, thinking_menu, Candidates, ThinkingLevel, ThinkingMenu};
 
 use retainpdf_net::hostname;

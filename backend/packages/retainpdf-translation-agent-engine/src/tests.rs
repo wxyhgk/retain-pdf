@@ -288,6 +288,20 @@ fn ask(body: &Value, replies: impl IntoIterator<Item = (u16, Value)>) -> (agent:
 }
 
 #[test]
+fn a_review_reason_is_capped_on_a_custom_endpoint() {
+    let reason = object! { "issues" => object! { "type" => "array", "items" => object! { "type" => "object", "properties" => object! { "reason" => object! { "type" => "string" } } } } };
+    let mut body = question(Some("submit_review"));
+    let schema = object! { "type" => "object", "properties" => reason };
+    body.set("tools", array![object! { "name" => "submit_review", "input_schema" => schema, "strict" => true }]).unwrap();
+    let ((client, tape), endpoint) = (client([chat("{\"issues\": []}")]), endpoint("qwen", "http://10.0.0.2:8000/v1"));
+    register(&client, &endpoint, "openai", "auto");
+    connect(&client, &endpoint, None).unwrap().send(&body).unwrap();
+    let sent = &tape.sent.lock().unwrap()[0].1;
+    let items = &sent["response_format"]["json_schema"]["schema"]["properties"]["issues"]["items"];
+    assert_eq!(items["properties"]["reason"]["maxLength"].as_i64(), Some(200));
+}
+
+#[test]
 fn a_tool_request_asks_for_json_and_comes_back_as_tool_use() {
     // 可选字段交回 null，去掉就和没写一样
     let (answer, sent) = ask(&question(Some("submit_reading")), [chat("```json\n{\"genre\": \"book\", \"domain\": null, \"terms\": [{\"note\": null, \"source\": \"field\"}]}\n```")]);
