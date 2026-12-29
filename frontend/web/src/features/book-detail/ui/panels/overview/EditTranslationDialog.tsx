@@ -2,7 +2,7 @@
 //
 // 存的是这一段的译文（PATCH /jobs/:id/translations/:item_id，source=user），不重排版——改几段以后在质量页上
 // 点一次「重新排版」，译文 PDF 才会更新（排版期间任务是运行中，不能再改）。重翻（POST …/replay）只给候选，
-// 不写回，用户看过点保存才算数。后端会检查新译文（公式符号成对、占位符对得上……），没过就不保存，这里列出原因。
+// 不写回，用户看过点保存才算数；跨栏、跨页的段落重翻回来的是整段，保存时整段一起写回（scope: "unit"）。后端会检查新译文（公式符号成对、占位符对得上……），没过就不保存，这里列出原因。
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -36,6 +36,7 @@ export type TranslationEditPorts = {
   revise: (jobId: string, itemId: string, body: {
     translated_text: string;
     source: "user";
+    scope?: "unit";
     reason?: string;
     expected_generation?: number | null;
   }) => Promise<{ generation?: number; changed?: boolean } | unknown>;
@@ -76,6 +77,9 @@ export function EditTranslationDialog({
   const [source, setSource] = useState("");
   const [original, setOriginal] = useState("");
   const [draft, setDraft] = useState("");
+  // 框里是整段译文时这一段跨了几块；1 = 只是这一块（打开时、手改时都是）。
+  const [unitSize, setUnitSize] = useState(1);
+  const [unitSource, setUnitSource] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<"" | "replay" | "save">("");
   const [status, setStatus] = useState<{ message: string; tone: string } | null>(null);
@@ -90,11 +94,14 @@ export function EditTranslationDialog({
     setSource("");
     setOriginal("");
     setDraft("");
+    setUnitSize(1);
+    setUnitSource("");
     ports.load(jobId, itemId)
       .then((view) => {
         if (disposed) return;
-        const { source: src, translated } = editableTranslation(view?.item);
+        const { source: src, unitSource: wholeSource, translated } = editableTranslation(view?.item);
         setSource(src);
+        setUnitSource(wholeSource);
         setOriginal(translated);
         setDraft(translated);
       })
@@ -115,6 +122,7 @@ export function EditTranslationDialog({
       const outcome = replayOutcome(await ports.replay(jobId, itemId) as Parameters<typeof replayOutcome>[0]);
       if (outcome.kind === "candidate") {
         setDraft(outcome.text);
+        setUnitSize(outcome.unitSize);
         setStatus({ message: "模型给的新译文已经填进框里，看看合不合适，可以再改，满意就保存。", tone: "valid" });
       } else if (outcome.kind === "keep_origin") {
         setStatus({ message: "模型认为这一段应该保留原文，没有改编辑框。", tone: "valid" });
@@ -136,6 +144,7 @@ export function EditTranslationDialog({
       const result = await ports.revise(jobId, itemId, {
         translated_text: draft,
         source: "user",
+        ...(unitSize > 1 ? { scope: "unit" as const } : {}),
         reason: "在质量页手动修改",
         ...(expectedGeneration != null ? { expected_generation: expectedGeneration } : {}),
       }) as { generation?: number; changed?: boolean } | null;
@@ -172,7 +181,7 @@ export function EditTranslationDialog({
               <div className="book-detail-edit-translation-form">
                 <section aria-label="原文">
                   <h4>原文</h4>
-                  <p className="book-detail-edit-translation-source" data-edit-translation-source="true">{source || "（没有原文）"}</p>
+                  <p className="book-detail-edit-translation-source" data-edit-translation-source="true">{(unitSize > 1 ? unitSource : source) || "（没有原文）"}</p>
                 </section>
                 <section aria-label="译文">
                   <h4>译文</h4>
@@ -183,6 +192,9 @@ export function EditTranslationDialog({
                     disabled={Boolean(busy)}
                     onChange={(event) => setDraft(event.target.value)}
                   />
+                  {unitSize > 1 ? (
+                    <p className="book-detail-edit-translation-note" data-edit-translation-unit={unitSize}>这一段跨了 {unitSize} 块，保存时整段一起换。</p>
+                  ) : null}
                   <p className="book-detail-edit-translation-note">公式按框里原来的写法保留，改坏了保存时会检查不过。</p>
                 </section>
               </div>
