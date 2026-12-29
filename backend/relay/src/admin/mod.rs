@@ -8,7 +8,7 @@ pub mod tiers;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
@@ -101,6 +101,9 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/admin/api/accounts/:account/unbind", post(unbind))
         .route("/admin/api/accounts/:account/status", post(set_status))
         .route("/admin/api/accounts/:account/usage", get(usage))
+        .route("/admin/api/days", get(days))
+        .route("/admin/api/orders", get(orders))
+        .route("/admin/api/log", get(admin_log))
         .route("/admin/api/tiers", get(tiers::list))
         .route("/admin/api/tiers/:tier", post(tiers::change))
         .route("/admin/api/tiers/:tier/first", post(tiers::first))
@@ -309,8 +312,33 @@ async fn usage(State(state): State<AppState>, Path(account): Path<String>) -> Re
     if let Err(response) = known(&state, &account) {
         return response;
     }
-    match state.store.daily_credits(&account) {
-        Ok(days) => Json(json!({ "days": days })).into_response(),
-        Err(failure) => failed(failure),
-    }
+    let read = || anyhow::Ok(json!({ "days": state.store.daily_credits(&account)?, "grants": state.store.grants(&account)? }));
+    read().map_or_else(failed, |body| Json(body).into_response())
+}
+
+/// 一页多少条。
+const ROWS: i64 = 50;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RowsQuery {
+    #[serde(default)]
+    account: String,
+    before: Option<i64>,
+}
+
+async fn orders(State(state): State<AppState>, Query(query): Query<RowsQuery>) -> Response {
+    let rows = state.store.order_rows(&query.account, query.before.unwrap_or(i64::MAX), ROWS);
+    rows.map_or_else(failed, |rows| Json(json!({ "more": rows.len() as i64 == ROWS, "orders": rows })).into_response())
+}
+
+async fn admin_log(State(state): State<AppState>, Query(query): Query<RowsQuery>) -> Response {
+    let rows = state.store.admin_rows(query.before.unwrap_or(i64::MAX), ROWS);
+    rows.map_or_else(failed, |rows| Json(json!({ "more": rows.len() as i64 == ROWS, "log": rows })).into_response())
+}
+
+/// 最近 30 天每天的合计。
+async fn days(State(state): State<AppState>) -> Response {
+    let days = state.store.day_totals(Utc::now() - Duration::days(30));
+    days.map_or_else(failed, |days| Json(json!({ "days": days })).into_response())
 }

@@ -70,11 +70,13 @@ async fn without_a_password_there_is_no_page() {
 async fn nothing_works_before_login_and_wrong_passwords_lock_the_address() {
     let page = page("login", &hash_token(PASSWORD));
     assert_eq!(page.call("GET", "/admin", "", "1.1.1.1", None).await.0, StatusCode::OK);
+    // 脚本坏了的时候浏览器会自己提交表单：不能是 GET，密码会进网址和日志
+    assert!(include_str!("../src/admin/index.html").contains(r#"<form id="login-form" method="post">"#));
     let account = page.store.create_account("basic", 1, "", chrono::Utc::now()).unwrap().0;
     for (method, path) in [
         ("GET", "accounts".to_owned()), ("POST", "accounts".into()), ("POST", format!("accounts/{account}/renew")),
         ("POST", format!("accounts/{account}/grant")), ("POST", format!("accounts/{account}/unbind")),
-        ("POST", format!("accounts/{account}/status")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
+        ("POST", format!("accounts/{account}/status")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("GET", "orders".into()), ("GET", "days".into()), ("GET", "log".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
         ("POST", "tiers/classic/remove".into()), ("POST", "keys/anthropic".into()), ("POST", "keyless".into()),
     ] {
         for cookie in ["", "relay_admin=", "relay_admin=adm_guess"] {

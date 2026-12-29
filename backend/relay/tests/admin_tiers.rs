@@ -284,3 +284,42 @@ async fn anthropic_works_without_a_long_lived_key() {
     assert_eq!(page.key("anthropic", GOOD).await, DONE);
     assert_eq!(page.ask(&order).await.1, "tail");
 }
+
+/// 「总览」「翻译记录」「操作记录」：失败的请求、没译成的单、正在翻的都看得到；按账号筛、往前翻页。
+#[tokio::test]
+async fn the_page_shows_what_happened() {
+    let page = Page::new("shown").await;
+    let get = |path: &str| {
+        let (page, path) = (&page, format!("/admin/api/{path}"));
+        async move { page.send("GET", &path, &[], None).await.1 }
+    };
+    let device = page.device().await;
+    let open = |mode: &str, pages: i64| json!({ "mode": mode, "pages": pages });
+    let first = page.send("POST", "/v1/orders", &[("authorization", &device)], Some(open("classic", 2))).await.1;
+    let token = (first["protocol"].as_str().unwrap().to_owned(), first["order_token"].as_str().unwrap().to_owned());
+    assert_eq!(page.ask(&token).await.0, StatusCode::OK);
+    page.keys.set("TIERS_KEY_A", "wrong-key-0123456789").unwrap();
+    assert_eq!(page.ask(&token).await.0, StatusCode::UNAUTHORIZED);
+    let settle = format!("/v1/orders/{}/settle", first["order_id"].as_str().unwrap());
+    assert_eq!(page.send("POST", &settle, &[("authorization", &device)], Some(json!({ "translated_pages": 0 }))).await.0, StatusCode::OK);
+    page.keys.set("TIERS_KEY_A", GOOD).unwrap();
+    page.keys.mark("TIERS_KEY_A", None);
+    let other = page.device().await;
+    page.order(&other).await;
+
+    let orders = get("orders").await;
+    let (now, done) = (&orders["orders"][0], &orders["orders"][1]);
+    assert_eq!((&now["status"], &now["requests"], &now["model"], &orders["more"]), (&json!("open"), &json!(0), &json!("m"), &json!(false)));
+    assert_eq!((&done["status"], &done["translated_pages"], &done["requests"]), (&json!("settled"), &json!(0), &json!(2)));
+    assert_eq!((&done["failed_requests"], &done["last_failure"]), (&json!(1), &json!(401)));
+    let account = done["account_id"].as_str().unwrap();
+    assert_eq!(get(&format!("orders?account={account}")).await["orders"].as_array().unwrap().len(), 1);
+    assert_eq!(get(&format!("orders?before={}", now["row"])).await["orders"][0]["row"], done["row"]);
+
+    let days = get("days").await;
+    assert_eq!((&days["days"][0]["orders"], &days["days"][0]["unfinished"], &days["days"][0]["accounts"]), (&json!(2), &json!(1), &json!(2)));
+    let open: Vec<_> = get("accounts").await["accounts"].as_array().unwrap().iter().map(|row| row["open_orders"].as_i64().unwrap()).collect();
+    assert_eq!(open.iter().sum::<i64>(), 1);
+    assert_eq!(get(&format!("accounts/{account}/usage")).await["grants"][0]["credits"], 400);
+    assert_eq!(get("log").await["log"][0]["action"], "login");
+}

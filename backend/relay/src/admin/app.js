@@ -5,6 +5,9 @@ const $ = (selector) => document.querySelector(selector);
 const dialog = $("#dialog");
 let accounts = [];
 let plans = [];
+/** 账户页的筛选和搜索，换页签、刷新后还在。 */
+let wantedKind = "all";
+let wantedText = "";
 
 /** 建一个元素。文字一律走 textContent，备注、电脑名里有什么都不会被当成网页代码。 */
 function el(tag, props = {}, ...children) {
@@ -49,48 +52,257 @@ function toast(text) {
 
 const day = (time) => new Date(time).toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
 const planName = (name) => `${PRICES[name] || name} 套餐`;
+const clock = (time) => new Date(time).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 const planOption = (plan, chosen) =>
   el("option", { value: plan.name, selected: plan.name === chosen, textContent: `${planName(plan.name)}（30 天，${plan.credits} 额度）` });
 
-async function load() {
-  const data = await api("GET", "accounts");
-  accounts = data.accounts;
-  plans = data.plans;
-  show("home");
-  draw();
-  checkKeys().catch(() => {});
+const small = (text, run, className = "") => el("button", { textContent: text, type: "button", className: `small ${className}`, onclick: run });
+const act = (text, run, className = "") => el("button", { textContent: text, type: "button", className, onclick: run });
+const soft = (text) => el("p", { className: "soft", textContent: text });
+const tag = (text, kind = "") => el("span", { className: `tag ${kind}`, textContent: text });
+const many = (number) => (number >= 10000 ? `${(number / 10000).toFixed(1)} 万` : String(number));
+
+/** 表格。手机上每行变成一张卡片，表头写在每格前面。 */
+function table(heads, rows, empty) {
+  if (!rows.length) return soft(empty);
+  const row = (cells) => el("tr", {}, ...cells.map((cell, at) => {
+    const node = el("td", {}, cell ?? "—");
+    node.dataset.name = heads[at];
+    return node;
+  }));
+  return el("table", { className: "wide" }, el("thead", {}, el("tr", {}, ...heads.map((head) => el("th", { textContent: head })))),
+    el("tbody", {}, ...rows.map(row)));
 }
 
-function draw() {
-  const wanted = $("#search").value.trim().toLowerCase();
-  const found = accounts.filter((it) => `${it.note} ${it.account_id}`.toLowerCase().includes(wanted));
-  $("#list").replaceChildren(...(found.length ? found.map(card) : [el("p", { className: "soft", textContent: "没有账户" })]));
+const VIEWS = { home: ["总览", showHome], accounts: ["账户", showAccounts], orders: ["翻译记录", showOrders], tiers: ["模型和 key", showTiers], log: ["操作记录", showLog] };
+const tabNow = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home");
+let drawing = 0;
+
+/** 画当前页签。画到一半又切走了，旧的那次作废。 */
+async function load() {
+  const turn = ++drawing;
+  const tab = tabNow();
+  const [data, tiers] = await Promise.all([api("GET", "accounts"), api("GET", "tiers")]);
+  const content = await VIEWS[tab][1](tiers, data);
+  if (turn !== drawing) return;
+  ({ accounts, plans } = data);
+  $("#tabs").replaceChildren(...Object.entries(VIEWS).map(([name, [text]]) => {
+    const link = el("a", { href: `#${name}`, textContent: text });
+    if (name === tab) link.setAttribute("aria-current", "page");
+    return link;
+  }));
+  const broken = keysOf(tiers.providers).filter((one) => one.used && one.broken);
+  $("#alarm").hidden = broken.length === 0;
+  $("#alarm").textContent = broken.map((one) => `${one.label} 的 key 从 ${clock(one.broken.since)} 起用不了：${one.broken.reason}。点这里处理`).join("\n");
+  $("#view").replaceChildren(...content);
+  show("home");
+  if (tab === "accounts") drawAccounts();
+}
+const reload = () => load().catch((failure) => toast(failure.message));
+
+const daysLeft = (it) => (it.paid_until ? Math.ceil((new Date(it.paid_until) - Date.now()) / 86400000) : 0);
+const isOff = (it) => it.status !== "active";
+const isOver = (it) => !it.period_ends_at;
+const isEnding = (it) => !isOff(it) && !isOver(it) && daysLeft(it) <= 3;
+const isLow = (it) => !isOff(it) && !isOver(it) && it.credits_left < it.credits_total * 0.1;
+const KINDS = {
+  all: ["全部", () => true], busy: ["正在翻", (it) => it.open_orders > 0], ending: ["3 天内到期", isEnding], low: ["额度快用完", isLow],
+  over: ["已到期", (it) => !isOff(it) && isOver(it)], new: ["没激活", (it) => !isOff(it) && it.device_name === null], off: ["已停用", isOff],
+};
+
+async function showHome(tiers, { accounts: all }) {
+  const [{ days }, { orders }] = await Promise.all([api("GET", "days"), api("GET", "orders")]);
+  const today = day(Date.now());
+  const weekAgo = day(Date.now() - 6 * 86400000);
+  const sum = (list) => (name) => list.reduce((total, one) => total + one[name], 0);
+  const box = (name, list) => {
+    const of = sum(list);
+    return el("div", { className: "card stat" }, el("span", { className: "soft", textContent: name }), el("b", { textContent: `${of("pages")} 页` }),
+      el("div", { textContent: `${of("orders")} 次翻译，扣 ${of("credits")} 额度` }),
+      el("div", { className: of("unfinished") ? "warn" : "soft", textContent: of("unfinished") ? `${of("unfinished")} 次没译完` : "没有失败" }));
+  };
+  const busy = all.reduce((total, it) => total + it.open_orders, 0);
+  const open = all.filter((it) => !isOff(it) && !isOver(it)).length;
+  const todo = ["ending", "low", "over", "new"].map((kind) => [kind, all.filter(KINDS[kind][1])]).filter(([, list]) => list.length);
+  const pick = (kind) => () => {
+    wantedKind = kind;
+    location.hash = "accounts";
+  };
+  return [
+    el("div", { className: "stats" }, box("今天", days.filter((one) => one.day === today)), box("最近 7 天", days.filter((one) => one.day >= weekAgo)), box("最近 30 天", days),
+      el("div", { className: "card stat" }, el("span", { className: "soft", textContent: "账户" }), el("b", { textContent: `${open} 个能用` }),
+        el("div", { textContent: `一共 ${all.length} 个` }), el("div", { className: "soft", textContent: busy ? `正在翻 ${busy} 本` : "现在没人在翻" }))),
+    el("h2", { textContent: "现在用的模型" }),
+    el("div", { className: "stats" }, ...tiers.tiers.map((it) => {
+      const usable = it.routes.find((route) => route.usable);
+      const first = it.routes[0];
+      const backups = it.routes.length - 1;
+      return el("div", { className: "card stat" }, el("span", { className: "soft", textContent: TIER_NAMES[it.tier] }),
+        el("b", { textContent: usable ? usable.model : "用不了" }),
+        el("div", { className: usable && usable === first ? "" : "warn", textContent: !first ? "还没配置" : !usable ? "没有一家的 key 能用" : usable === first ? providerName(tiers, usable) : `首选坏了，在用备用：${providerName(tiers, usable)}` }),
+        it.tier === "ocr" ? el("div", { className: "soft", textContent: "只有一家，没有备用" })
+          : el("div", { className: backups > 0 ? "soft" : "warn", textContent: backups > 0 ? `有 ${backups} 家备用` : "没有备用，这家坏了就停" }));
+    })),
+    ...(todo.length ? [el("h2", { textContent: "要留意的账户" }), el("div", { className: "chips" }, ...todo.map(([kind, list]) => small(`${KINDS[kind][0]} ${list.length} 个：${list.slice(0, 3).map(nameOf).join("、")}${list.length > 3 ? "……" : ""}`, pick(kind))))] : []),
+    el("h2", { textContent: "最近的翻译" }),
+    ordersTable(orders.slice(0, 8)),
+    orders.length > 8 ? act("看全部", () => (location.hash = "orders")) : "",
+    el("h2", { textContent: "每天" }),
+    table(["日期", "译成", "翻译", "没译完", "扣的额度", "用的人"], days.slice(0, 14).map((one) => [one.day, `${one.pages} 页`, `${one.orders} 次`, one.unfinished ? el("span", { className: "warn", textContent: `${one.unfinished} 次` }) : "0", String(one.credits), `${one.accounts} 个`]), "最近 30 天没有人用过"),
+  ];
+}
+
+const MODES = { classic: "普通", agent: "精翻", ocr: "只识别" };
+const providerName = (tiers, route) => tiers.providers.find((one) => one.id === route.provider)?.label || "别的服务商";
+
+function result(it) {
+  if (it.status === "open") return tag("正在翻", "busy");
+  if (it.status === "expired") return tag("超时收掉", "bad");
+  if (it.status === "cancelled") return tag("没译完", "bad");
+  if (it.translated_pages === 0) return tag("一页没译成", "bad");
+  return it.translated_pages < it.pages ? tag(`译了 ${it.translated_pages} / ${it.pages} 页`, "part") : tag("译完", "good");
+}
+
+/** 对方回的状态码是什么意思。 */
+function failureText(code) {
+  if (code === 401 || code === 403) return "不认 key";
+  if (code === 402) return "没钱了";
+  if (code === 429) return "请求太快或额度用完";
+  if (code >= 500) return "对方服务器出错或连不上";
+  return "请求被拒";
+}
+
+function duration(it) {
+  if (!it.closed_at) return "—";
+  const seconds = Math.round((new Date(it.closed_at) - new Date(it.created_at)) / 1000);
+  return seconds < 60 ? `${seconds} 秒` : seconds < 3600 ? `${Math.round(seconds / 60)} 分钟` : `${(seconds / 3600).toFixed(1)} 小时`;
+}
+
+function ordersTable(orders, hasUser = true) {
+  const heads = ["时间", "用户", "方式", "结果", "页数", "额度", "用时", "模型", "请求"];
+  const rows = orders.map((it) => {
+    const requests = el("div", { textContent: it.requests ? `${it.requests} 次，${many(it.tokens)} token` : "没发出请求" });
+    if (it.failed_requests) requests.append(el("div", { className: "warn", textContent: `${it.failed_requests} 次失败：${failureText(it.last_failure)}（${it.last_failure}）` }));
+    if (it.anomaly) requests.append(el("div", { className: "warn", textContent: `异常：${it.anomaly}` }));
+    return [clock(it.created_at), hasUser ? el("button", { type: "button", className: "link", textContent: nameOf(it), onclick: () => detail(it.account_id) }) : "",
+      MODES[it.mode], result(it), String(it.pages), it.status === "open" ? `先扣 ${it.credits_reserved}` : String(it.credits_charged ?? 0), duration(it), it.model || "—", requests];
+  });
+  const drop = (cells) => cells.filter((_, at) => hasUser || at !== 1);
+  return table(drop(heads), rows.map(drop), "还没有翻译");
+}
+
+/** 一页一页往下加的表。`read` 拿一页，`make` 把已有的全部画出来。 */
+async function paged(read, make) {
+  const box = el("div", {});
+  let rows = [];
+  const next = async () => {
+    const got = await read(rows.length ? rows[rows.length - 1].row : null);
+    rows = rows.concat(got.rows);
+    box.replaceChildren(make(rows), got.more ? act("再看 50 条", () => next().catch((failure) => toast(failure.message))) : "");
+  };
+  await next();
+  return box;
+}
+
+async function showOrders() {
+  return [soft("「没译完」是用户取消了，或者中途失败；只按已经用掉的扣额度。"), await ordersOf("")];
+}
+
+const ordersOf = (account) => paged(async (before) => {
+  const got = await api("GET", `orders?account=${encodeURIComponent(account)}${before ? `&before=${before}` : ""}`);
+  return { rows: got.orders, more: got.more };
+}, (rows) => ordersTable(rows, !account));
+
+const ACTIONS = { login: "登录", create: "开户", renew: "续期", grant: "加额度", unbind: "换电脑（解绑）", active: "恢复", disabled: "停用", key: "换 key", tier: "改模型", keyless: "免 key 连接" };
+function actionDetail({ action, detail }) {
+  if (action === "create" || action === "renew") return planName(detail);
+  if (action === "grant") return `${detail} 个`;
+  if (action === "keyless") return detail === "on" ? "开启" : "停用";
+  if (action !== "tier") return detail || "—";
+  const [tier, what, ...rest] = detail.split(" ");
+  const place = what === "first" ? "设为首选" : what === "remove" ? "去掉" : what === "#0" ? "首选换成" : what.startsWith("#") ? `备用 ${what.slice(1)} 换成` : what;
+  return `${TIER_NAMES[tier] || tier}：${place} ${rest.join(" ")}`;
+}
+
+async function showLog() {
+  const rows = await paged(async (before) => {
+    const got = await api("GET", `log${before ? `?before=${before}` : ""}`);
+    return { rows: got.log, more: got.more };
+  }, (log) => table(["时间", "做了什么", "内容", "账户", "从哪个地址"], log.map((it) =>
+    [clock(it.created_at), ACTIONS[it.action] || it.action, actionDetail(it), it.account_id ? nameOf(it) : "—", it.source]), "还没有记录"));
+  return [soft("在这个页面上做过的事。用命令行做的不在里面。"), rows];
+}
+
+async function showAccounts() {
+  const search = el("input", { type: "search", id: "search", placeholder: "搜备注、电脑名、账号编号", value: wantedText, oninput: () => {
+    wantedText = search.value;
+    drawAccounts();
+  } });
+  search.setAttribute("aria-label", "搜索");
+  return [search, el("div", { className: "chips", id: "kinds" }), el("div", { id: "list" })];
+}
+
+function drawAccounts() {
+  $("#kinds").replaceChildren(...Object.entries(KINDS).map(([kind, [text, has]]) => {
+    const button = small(`${text} ${accounts.filter(has).length}`, () => {
+      wantedKind = kind;
+      drawAccounts();
+    });
+    button.setAttribute("aria-pressed", String(kind === wantedKind));
+    return button;
+  }));
+  const wanted = wantedText.trim().toLowerCase();
+  const found = accounts.filter(KINDS[wantedKind][1]).filter((it) => `${it.note} ${it.device_name || ""} ${it.account_id}`.toLowerCase().includes(wanted));
+  $("#list").replaceChildren(...(found.length ? found.map(card) : [soft("没有这样的账户")]));
 }
 
 function fact(name, value, isWarning = false) {
   return el("div", {}, el("span", { textContent: name }), el("div", { className: isWarning ? "warn" : "", textContent: value }));
 }
 
+function tagsOf(it) {
+  return [isOff(it) ? tag("已停用", "bad") : isOver(it) ? tag("已到期", "bad") : isEnding(it) ? tag("快到期", "part") : it.device_name === null ? tag("没激活", "part") : tag("正常", "good"),
+    isLow(it) ? tag("额度快用完", "part") : null, it.open_orders ? tag(`正在翻 ${it.open_orders} 本`, "busy") : null].filter(Boolean);
+}
+
+function factsOf(it) {
+  const used = it.credits_total - it.credits_left;
+  return el("div", { className: "facts" },
+    fact("剩余额度", isOver(it) ? "0" : `${it.credits_left} / ${it.credits_total}（用了 ${used}）`, isLow(it)),
+    fact("用到", isOver(it) ? `已到期${it.paid_until ? `（${day(it.paid_until)}）` : ""}` : `${day(it.paid_until)}，剩 ${daysLeft(it)} 天`, isOver(it) || isEnding(it)),
+    fact("电脑", it.device_name === null ? "还没激活" : it.device_name || "已绑定（没有名字）", it.device_name === null),
+    fact("最近使用", it.last_used_at ? clock(it.last_used_at) : "没用过"),
+    fact("一共译了", `${it.pages_total} 页`), fact("开户", day(it.created_at)));
+}
+
 function card(it) {
-  const daysLeft = it.paid_until ? Math.ceil((new Date(it.paid_until) - Date.now()) / 86400000) : 0;
-  const isOver = !it.period_ends_at;
-  const isOff = it.status !== "active";
-  const until = isOver ? "已到期" : `${day(it.paid_until)}（还有 ${daysLeft} 天）`;
-  const act = (text, run, className = "") => el("button", { textContent: text, className, onclick: run });
-  return el("article", { className: `card${isOff ? " off" : ""}` },
-    el("div", { className: "top" }, el("b", { textContent: it.note || "（没写备注）" }),
-      el("span", { className: "soft", textContent: planName(it.plan) }),
-      isOff ? el("span", { className: "warn", textContent: "已停用" }) : null),
-    el("div", { className: "facts" },
-      fact("剩余额度", isOver ? "0" : `${it.credits_left} / ${it.credits_total}`, !isOver && it.credits_left < it.credits_total * 0.1),
-      fact("用到", until, isOver || daysLeft <= 3),
-      fact("电脑", it.device_name === null ? "还没激活" : it.device_name || "已绑定"),
-      fact("最近使用", it.last_used_at ? day(it.last_used_at) : "—")),
-    el("div", { className: "acts" },
-      act("续期", () => renew(it)), act("加额度", () => grant(it)), act("用量", () => usage(it)),
+  const bar = el("progress", { max: Math.max(it.credits_total, 1), value: isOver(it) ? 0 : it.credits_left });
+  bar.setAttribute("aria-label", "剩余额度");
+  return el("article", { className: `card${isOff(it) ? " off" : ""}` },
+    el("div", { className: "top" }, el("b", { textContent: it.note || "（没写备注）" }), el("span", { className: "soft", textContent: planName(it.plan) }), ...tagsOf(it)),
+    bar, factsOf(it),
+    el("div", { className: "acts" }, act("详情", () => detail(it.account_id)), act("续期", () => renew(it)), act("加额度", () => grant(it)),
       it.device_name === null ? null : act("换电脑", () => unbind(it)),
-      isOff ? act("恢复", () => setStatus(it, true)) : act("停用", () => setStatus(it, false), "danger")),
+      isOff(it) ? act("恢复", () => setStatus(it, true)) : act("停用", () => setStatus(it, false), "danger")),
     el("div", { className: "soft", textContent: it.account_id }));
+}
+
+/** 一个账户的全部：额度怎么来的、每天用多少、每一次翻译。 */
+async function detail(id) {
+  try {
+    const it = accounts.find((one) => one.account_id === id);
+    const [{ days, grants }, orders] = await Promise.all([api("GET", `accounts/${encodeURIComponent(id)}/usage`), ordersOf(id)]);
+    const why = (one) => (one.note.startsWith("plan ") ? planName(one.note.slice(5)) : "另外加的");
+    ask(nameOf(it), [el("div", { className: "top" }, el("span", { className: "soft", textContent: `${planName(it.plan)} · ${id}` }), ...tagsOf(it)), factsOf(it),
+      el("h3", { textContent: "每一次翻译" }), orders,
+      el("h3", { textContent: "每天用量" }), table(["日期", "翻译", "扣的额度"], days.map((one) => [one.day, `${one.orders} 次`, String(one.credits)]), "还没用过"),
+      el("h3", { textContent: "发过的额度" }), table(["发放时间", "来源", "额度", "哪一期"], grants.map((one) => [clock(one.created_at), why(one), String(one.credits), `${day(one.starts_at)} 到 ${day(one.ends_at)}`]), "没有")]);
+    dialog.classList.add("big");
+    // 浏览器打开窗口时会滚到「关闭」按钮，拉回开头
+    dialog.scrollTop = 0;
+  } catch (failure) {
+    toast(failure.message);
+  }
 }
 
 /** 弹一个窗口。`run` 做完才关；出错留在原处，写明原因。 */
@@ -111,6 +323,7 @@ function ask(title, content, button, run, className = "primary") {
     }
   };
   dialog.oncancel = null;
+  dialog.classList.remove("big");
   dialog.replaceChildren(form);
   if (!dialog.open) dialog.showModal();
 }
@@ -118,7 +331,7 @@ function ask(title, content, button, run, className = "primary") {
 async function done(text) {
   dialog.close();
   toast(text);
-  await load().catch((failure) => toast(failure.message));
+  await reload();
 }
 
 const para = (text) => el("p", { textContent: text });
@@ -131,7 +344,7 @@ function create() {
   ask("开新账户", [el("label", {}, "备注", note), el("label", {}, "套餐", plan)], "开户", async () => {
     const made = await api("POST", "accounts", { plan: plan.value, note: note.value });
     handOver(made);
-    load().catch((failure) => toast(failure.message));
+    reload();
   });
 }
 
@@ -197,70 +410,43 @@ function setStatus(it, active) {
   });
 }
 
-async function usage(it) {
-  try {
-    const { days } = await api("GET", `accounts/${encodeURIComponent(it.account_id)}/usage`);
-    const row = (tag, ...cells) => el("tr", {}, ...cells.map((cell) => el(tag, { textContent: cell })));
-    const table = el("table", {}, row("th", "日期", "任务", "扣的额度"), ...days.map((one) => row("td", one.day, one.orders, one.credits)));
-    ask(`「${nameOf(it)}」的用量`, [days.length ? table : para("还没用过")]);
-  } catch (failure) {
-    toast(failure.message);
-  }
-}
-
 const TIER_NAMES = { classic: "普通翻译", agent: "精翻", ocr: "OCR（识别 PDF）" };
-const clock = (time) => new Date(time).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const small = (text, run, className = "") => el("button", { textContent: text, type: "button", className: `small ${className}`, onclick: run });
-
-/** 用着的 key 坏了，在首页上说。 */
-async function checkKeys() {
-  const { providers } = await api("GET", "tiers");
-  const broken = keysOf(providers).filter((one) => one.used && one.broken);
-  $("#alarm").hidden = broken.length === 0;
-  $("#alarm").textContent = broken.map((one) => `${one.label} 的 key 从 ${clock(one.broken.since)} 起用不了：${one.broken.reason}。点这里处理`).join("\n");
-}
-
 /** 几个服务商共用一把 key 的（智谱翻译和 OCR），只列一次。 */
 const keysOf = (providers) => providers.filter((one, at) => providers.findIndex((other) => other.key === one.key) === at);
 
 const hasKey = (one) => one.keyless || one.key_tail !== null;
 
-async function showTiers() {
-  try {
-    const data = await api("GET", "tiers");
-    const nameOfProvider = (id) => data.providers.find((one) => one.id === id)?.label || "别的服务商";
-    const tiers = data.tiers.map((it) => {
-      const can = data.providers.filter((one) => one.ocr === (it.tier === "ocr"));
-      const move = (what, position, text) => async () => {
-        try {
-          await api("POST", `tiers/${it.tier}/${what}`, { position });
-          toast(text);
-        } catch (failure) {
-          toast(failure.message);
-        }
-        await showTiers();
-      };
-      const lines = it.routes.map((route, at) => el("div", { className: "line" },
-        el("div", {}, el("span", { className: "soft", textContent: at === 0 ? "首选 " : `备用 ${at} ` }), `${nameOfProvider(route.provider)} · ${route.model}`,
-          route.usable ? null : el("span", { className: "warn", textContent: " 用不了" })),
-        small("更换", () => changeTier(it, at, can)),
-        at === 0 ? null : small("设为首选", move("first", at, "已设为首选")),
-        at === 0 ? null : small("去掉", move("remove", at, "已去掉"), "danger")));
-      // OCR 现在只有一家，没有备用可加
-      const canAdd = it.routes.length === 0 || (it.routes.length < 5 && it.tier !== "ocr");
-      return el("div", { className: "tier" }, el("b", { textContent: TIER_NAMES[it.tier] }), ...lines,
-        canAdd ? small(it.routes.length ? "加一家备用" : "配置", () => changeTier(it, it.routes.length, can)) : null);
-    });
-    const keys = keysOf(data.providers).map((one) => el("div", { className: "line" },
-      el("div", {}, one.label, el("div", { className: one.broken ? "warn" : "soft",
-        textContent: !hasKey(one) ? "还没填" : `${one.keyless ? "免 key 连接" : `末尾 ${one.key_tail || "看不出"}`}${one.broken ? `，${clock(one.broken.since)} 起用不了：${one.broken.reason}` : ""}` })),
-      one.keyless ? null : small(one.key_tail === null ? "填 key" : "换 key", () => changeKey(one)),
-      data.keyless?.key === one.key ? small("免 key 连接", () => keyless(data.keyless)) : null,
-      hasKey(one) ? small("试一下", () => tryKey(one)) : null));
-    ask("模型和 key", [el("p", { className: "soft", textContent: "首选的 key 失效或没钱了，自动换到下一家备用。" }), ...tiers, el("h3", { textContent: "各家的 key" }), ...keys]);
-  } catch (failure) {
-    toast(failure.message);
-  }
+async function showTiers(data) {
+  const tiers = data.tiers.map((it) => {
+    const can = data.providers.filter((one) => one.ocr === (it.tier === "ocr"));
+    const move = (what, position, text) => async () => {
+      try {
+        await api("POST", `tiers/${it.tier}/${what}`, { position });
+        toast(text);
+      } catch (failure) {
+        toast(failure.message);
+      }
+      await reload();
+    };
+    const lines = it.routes.map((route, at) => el("div", { className: "line" },
+      el("div", {}, el("span", { className: "soft", textContent: at === 0 ? "首选 " : `备用 ${at} ` }), `${providerName(data, route)} · ${route.model}`,
+        route.usable ? null : el("span", { className: "warn", textContent: " 用不了" })),
+      small("更换", () => changeTier(it, at, can)),
+      at === 0 ? null : small("设为首选", move("first", at, "已设为首选")),
+      at === 0 ? null : small("去掉", move("remove", at, "已去掉"), "danger")));
+    // OCR 现在只有一家，没有备用可加
+    const canAdd = it.routes.length === 0 || (it.routes.length < 5 && it.tier !== "ocr");
+    return el("div", { className: "card" }, el("b", { textContent: TIER_NAMES[it.tier] }), ...lines,
+      canAdd ? small(it.routes.length ? "加一家备用" : "配置", () => changeTier(it, it.routes.length, can)) : null);
+  });
+  const keys = keysOf(data.providers).map((one) => el("div", { className: "line" },
+    el("div", {}, one.label, el("div", { className: one.broken ? "warn" : "soft",
+      textContent: !hasKey(one) ? "还没填" : `${one.keyless ? "免 key 连接" : `末尾 ${one.key_tail || "看不出"}`}${one.broken ? `，${clock(one.broken.since)} 起用不了：${one.broken.reason}` : ""}` })),
+    one.keyless ? null : small(one.key_tail === null ? "填 key" : "换 key", () => changeKey(one)),
+    data.keyless?.key === one.key ? small("免 key 连接", () => keyless(data.keyless)) : null,
+    hasKey(one) ? small("试一下", () => tryKey(one)) : null));
+  return [soft("首选的 key 失效或没钱了，自动换到下一家备用。正在翻的那本，只有接口相同的备用才能当场接上：智谱、千问、DeepSeek、OpenAI 之间能换，和 Anthropic 之间不能。"),
+    ...tiers, el("h2", { textContent: "各家的 key" }), el("div", { className: "card" }, ...keys)];
 }
 
 const passwordInput = () => el("input", { type: "password", required: true, autocomplete: "current-password" });
@@ -272,8 +458,7 @@ function changeKey(one) {
   ask(`${one.key_tail === null ? "填" : "换"} ${one.label} 的 key`, [el("label", {}, "新的 key", key), el("label", {}, "管理密码（再输一次）", password),
     para("会先拿它试一次，能用才换；马上生效，不用重启。")], "试一下并保存", async () => {
     await api("POST", `keys/${one.id}`, { key: key.value, password: password.value });
-    toast("已保存");
-    await Promise.all([showTiers(), checkKeys()]);
+    await done("已保存");
   });
 }
 
@@ -291,8 +476,7 @@ function keyless(info) {
   const password = passwordInput();
   const send = async (federation, text) => {
     await api("POST", "keyless", { federation, password: password.value });
-    toast(text);
-    await Promise.all([showTiers(), checkKeys()]);
+    await done(text);
   };
   ask("Anthropic 免 key 连接", [
     para("服务器用自己的私钥换几分钟就过期的凭证，不用放长期 key。"),
@@ -316,18 +500,18 @@ function tryKey(one) {
   ask(`试一下 ${one.label} 的 key`, [para("真发一个最小的请求，看还能不能用。"), el("label", {}, "管理密码（再输一次）", password)], "试一下", async () => {
     try {
       await api("POST", `keys/${one.id}`, { password: password.value });
-    } finally {
-      checkKeys().catch(() => {});
+    } catch (failure) {
+      reload();
+      throw failure;
     }
-    toast("能用");
-    await showTiers();
+    await done("能用");
   });
 }
 
 function changeTier(it, position, can) {
   const now = it.routes[position];
   const ready = can.filter(hasKey);
-  if (!ready.length) return toast("先在下面填一家的 key");
+  if (!ready.length) return toast("先在「各家的 key」里填一把");
   const provider = el("select", {}, ...ready.map((one) => el("option", { value: one.id, selected: one.id === now?.provider, textContent: one.label })));
   const model = el("input", { required: true, maxLength: 100, autocomplete: "off", spellcheck: false, value: now?.model || "" });
   provider.onchange = () => {
@@ -338,8 +522,7 @@ function changeTier(it, position, can) {
   ask(`${TIER_NAMES[it.tier]}的${place}`, [el("label", {}, "服务商（只列填好 key 的）", provider), el("label", {}, "模型", model),
     para("会先试一次，能用才换。正在跑的任务接着用原来的，新任务用新的。")], "试一下并保存", async () => {
     await api("POST", `tiers/${it.tier}`, { provider: provider.value, model: model.value, position });
-    toast("已保存");
-    await showTiers();
+    await done("已保存");
   });
 }
 
@@ -357,13 +540,21 @@ $("#login-form").onsubmit = async (event) => {
 $("#logout").onclick = async () => {
   await api("POST", "logout", {}).catch(() => {});
   accounts = [];
-  $("#list").replaceChildren();
+  $("#view").replaceChildren();
   show("login");
 };
 $("#new").onclick = create;
-$("#tiers").onclick = showTiers;
-$("#alarm").onclick = showTiers;
-$("#search").oninput = draw;
+$("#refresh").onclick = async () => {
+  await load().then(() => toast("已刷新"), (failure) => toast(failure.message));
+};
+$("#alarm").onclick = () => (location.hash = "tiers");
+window.onhashchange = () => {
+  if (!$("#home").hidden) reload();
+};
+// 总览开着就每 30 秒自己刷新
+setInterval(() => {
+  if (!document.hidden && !dialog.open && !$("#home").hidden && tabNow() === "home") load().catch(() => {});
+}, 30000);
 load().catch((failure) => {
   show("login");
   if (!/登录/.test(failure.message)) toast(failure.message);

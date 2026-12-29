@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS usage (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_usage_account ON usage(account_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_usage_order ON usage(order_id);
 -- 每档的连接（后台配，随时改）：classic、agent 是翻译，ocr 是 GLM-OCR。key 只存环境变量名。
 CREATE TABLE IF NOT EXISTS routes (
     tier TEXT PRIMARY KEY CHECK (tier IN ('classic', 'agent', 'ocr')),
@@ -239,6 +240,65 @@ pub struct AccountRow {
     /// 绑着的电脑：名字、最后一次用的时间。
     pub device_name: Option<String>,
     pub last_used_at: Option<String>,
+    /// 正在翻几本。
+    pub open_orders: i64,
+    /// 开户以来译成的页数。
+    pub pages_total: i64,
+}
+
+/// 管理页「翻译记录」的一行。
+#[derive(Debug, Clone, Serialize)]
+pub struct OrderRow {
+    /// 翻页用。
+    pub row: i64,
+    pub account_id: String,
+    pub note: String,
+    pub mode: String,
+    pub status: String,
+    pub pages: i64,
+    pub translated_pages: Option<i64>,
+    pub credits_reserved: i64,
+    pub credits_charged: Option<i64>,
+    pub tokens: i64,
+    pub anomaly: Option<String>,
+    pub created_at: String,
+    pub closed_at: Option<String>,
+    /// 真用过的模型（中途换过的有几个，逗号隔开）；一次都没发出去的是开单时定的。
+    pub model: String,
+    pub requests: i64,
+    pub failed_requests: i64,
+    /// 最后一次失败，对方回的状态码。
+    pub last_failure: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DayTotal {
+    pub day: String,
+    pub orders: i64,
+    pub pages: i64,
+    pub credits: i64,
+    pub unfinished: i64,
+    pub accounts: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GrantRow {
+    pub credits: i64,
+    pub note: String,
+    pub created_at: String,
+    pub starts_at: String,
+    pub ends_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AdminRow {
+    pub row: i64,
+    pub action: String,
+    pub account_id: String,
+    pub note: String,
+    pub detail: String,
+    pub source: String,
+    pub created_at: String,
 }
 
 /// 某一天扣了多少（北京时间）。
@@ -455,7 +515,9 @@ impl Store {
         let mut rows = self.with(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT a.account_id, a.plan, a.status, a.note, a.created_at,
-                        (SELECT MAX(p.ends_at) FROM periods p WHERE p.account_id = a.account_id), d.name, d.last_used_at
+                        (SELECT MAX(p.ends_at) FROM periods p WHERE p.account_id = a.account_id), d.name, d.last_used_at,
+                        (SELECT COUNT(*) FROM orders o WHERE o.account_id = a.account_id AND o.status = 'open'),
+                        (SELECT COALESCE(SUM(o.translated_pages), 0) FROM orders o WHERE o.account_id = a.account_id)
                  FROM accounts a LEFT JOIN devices d ON d.account_id = a.account_id AND d.revoked_at IS NULL
                  GROUP BY a.account_id ORDER BY a.created_at DESC, a.account_id",
             )?;
@@ -469,6 +531,8 @@ impl Store {
                     paid_until: row.get(5)?,
                     device_name: row.get(6)?,
                     last_used_at: row.get(7)?,
+                    open_orders: row.get(8)?,
+                    pages_total: row.get(9)?,
                     credits_left: 0,
                     credits_total: 0,
                     period_ends_at: None,
@@ -492,6 +556,105 @@ impl Store {
             )?;
             let rows = stmt.query_map(params![account_id], |row| {
                 Ok(DayCredits { day: row.get(0)?, orders: row.get(1)?, credits: row.get(2)? })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 最近的翻译，新的在前。`account_id` 空的是所有账号；`before` 是上一页最后一条的 `row`。
+    pub fn order_rows(&self, account_id: &str, before: i64, limit: i64) -> Result<Vec<OrderRow>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT o.rowid, o.account_id, a.note, o.mode, o.status, o.pages, o.translated_pages, o.credits_reserved, o.credits_charged,
+                        o.tokens_used, o.anomaly, o.created_at, o.closed_at,
+                        COALESCE((SELECT GROUP_CONCAT(DISTINCT u.model) FROM usage u
+                                  WHERE u.order_id = o.order_id AND (o.mode = 'ocr' OR u.route <> 'glm.layout_parsing')),
+                                 json_extract(o.route, '$.model'), ''),
+                        (SELECT COUNT(*) FROM usage u WHERE u.order_id = o.order_id),
+                        (SELECT COUNT(*) FROM usage u WHERE u.order_id = o.order_id AND u.upstream_status >= 400),
+                        (SELECT u.upstream_status FROM usage u WHERE u.order_id = o.order_id AND u.upstream_status >= 400
+                         ORDER BY u.usage_id DESC LIMIT 1)
+                 FROM orders o JOIN accounts a ON a.account_id = o.account_id
+                 WHERE (?1 = '' OR o.account_id = ?1) AND o.rowid < ?2 ORDER BY o.rowid DESC LIMIT ?3",
+            )?;
+            let rows = stmt.query_map(params![account_id, before, limit], |row| {
+                Ok(OrderRow {
+                    row: row.get(0)?,
+                    account_id: row.get(1)?,
+                    note: row.get(2)?,
+                    mode: row.get(3)?,
+                    status: row.get(4)?,
+                    pages: row.get(5)?,
+                    translated_pages: row.get(6)?,
+                    credits_reserved: row.get(7)?,
+                    credits_charged: row.get(8)?,
+                    tokens: row.get(9)?,
+                    anomaly: row.get(10)?,
+                    created_at: row.get(11)?,
+                    closed_at: row.get(12)?,
+                    model: row.get(13)?,
+                    requests: row.get(14)?,
+                    failed_requests: row.get(15)?,
+                    last_failure: row.get(16)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 从 `since` 起每天的合计（北京时间，按开单那天），新的在前。没译完：取消、超时，或者一页都没译成。
+    pub fn day_totals(&self, since: DateTime<Utc>) -> Result<Vec<DayTotal>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT date(created_at, '+8 hours') AS day, COUNT(*), COALESCE(SUM(translated_pages), 0), COALESCE(SUM(credits_charged), 0),
+                        SUM(status IN ('cancelled', 'expired') OR (status = 'settled' AND translated_pages = 0)), COUNT(DISTINCT account_id)
+                 FROM orders WHERE created_at >= ?1 GROUP BY day ORDER BY day DESC",
+            )?;
+            let rows = stmt.query_map(params![now_text(since)], |row| {
+                Ok(DayTotal {
+                    day: row.get(0)?,
+                    orders: row.get(1)?,
+                    pages: row.get(2)?,
+                    credits: row.get(3)?,
+                    unfinished: row.get(4)?,
+                    accounts: row.get(5)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 发过的额度（套餐、另外加的），新的在前。
+    pub fn grants(&self, account_id: &str) -> Result<Vec<GrantRow>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT l.credits, l.note, l.created_at, p.starts_at, p.ends_at FROM credit_ledger l JOIN periods p ON p.period_id = l.period_id
+                 WHERE l.account_id = ?1 AND l.kind = 'grant' ORDER BY l.entry_id DESC LIMIT 60",
+            )?;
+            let rows = stmt.query_map(params![account_id], |row| {
+                Ok(GrantRow { credits: row.get(0)?, note: row.get(1)?, created_at: row.get(2)?, starts_at: row.get(3)?, ends_at: row.get(4)? })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 管理页上做过什么，新的在前。
+    pub fn admin_rows(&self, before: i64, limit: i64) -> Result<Vec<AdminRow>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT l.entry_id, l.action, l.account_id, COALESCE(a.note, ''), l.detail, l.source, l.created_at
+                 FROM admin_log l LEFT JOIN accounts a ON a.account_id = l.account_id WHERE l.entry_id < ?1 ORDER BY l.entry_id DESC LIMIT ?2",
+            )?;
+            let rows = stmt.query_map(params![before, limit], |row| {
+                Ok(AdminRow {
+                    row: row.get(0)?,
+                    action: row.get(1)?,
+                    account_id: row.get(2)?,
+                    note: row.get(3)?,
+                    detail: row.get(4)?,
+                    source: row.get(5)?,
+                    created_at: row.get(6)?,
+                })
             })?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
         })
