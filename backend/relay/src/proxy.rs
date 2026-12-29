@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use serde_json::{json, Value};
 
+use crate::keys::quiet_thinking;
 use crate::secrets::redact;
 use crate::store::{Order, Route};
 use crate::AppState;
@@ -177,8 +178,11 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
     };
     // 模型由这一档定，客户端选不了
     object.insert("model".to_string(), Value::String(route.model.clone()));
-    let key = std::env::var(&route.key_env).ok().filter(|key| !key.trim().is_empty()).ok_or_else(|| {
-        tracing::error!("relay key env {} is not set for tier {tier}", route.key_env);
+    if upstream == Upstream::OpenAiChat {
+        quiet_thinking(&route.base_url, object);
+    }
+    let key = state.keys.get(&route.key_env).ok_or_else(|| {
+        tracing::error!("relay key {} is not set for tier {tier}", route.key_env);
         error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured")
     })?;
 

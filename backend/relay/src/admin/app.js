@@ -207,6 +207,56 @@ async function usage(it) {
   }
 }
 
+const TIER_NAMES = { classic: "普通翻译", agent: "精翻", ocr: "OCR（识别 PDF）" };
+const keyText = (tail) => (tail === null ? "还没填 key" : `key 末尾 ${tail || "看不出"}`);
+
+async function showTiers() {
+  try {
+    const data = await api("GET", "tiers");
+    const rows = data.tiers.map((it) => {
+      const provider = data.providers.find((one) => one.id === it.provider);
+      return el("div", { className: "tier" },
+        el("div", {}, el("b", { textContent: TIER_NAMES[it.tier] }),
+          el("div", { className: "soft", textContent: it.model ? `${provider?.label || "别的服务商"} · ${it.model}` : "还没配" }),
+          el("div", { className: it.key_tail === null ? "warn" : "soft", textContent: keyText(it.key_tail) })),
+        el("button", { textContent: "更换", type: "button", onclick: () => changeTier(it, data.providers) }));
+    });
+    ask("模型和 key", rows);
+  } catch (failure) {
+    toast(failure.message);
+  }
+}
+
+function changeTier(it, all) {
+  const providers = all.filter((one) => one.ocr === (it.tier === "ocr"));
+  const now = all.find((one) => one.id === it.provider);
+  const provider = el("select", {}, ...providers.map((one) => el("option", { value: one.id, selected: one.id === it.provider, textContent: one.label })));
+  const model = el("input", { required: true, maxLength: 100, autocomplete: "off", spellcheck: false, value: it.model || "" });
+  // 不用 type=password：浏览器会把 key 当成登录密码记下来
+  const key = el("input", { className: "secret", maxLength: 400, autocomplete: "off", spellcheck: false });
+  const password = el("input", { type: "password", required: true, autocomplete: "current-password" });
+  const note = el("p", { className: "warn" });
+  const update = () => {
+    const chosen = providers.find((one) => one.id === provider.value);
+    key.placeholder = chosen.key_tail === null ? "这家还没有 key，要填一把" : `不填就接着用末尾 ${chosen.key_tail} 的那把`;
+    key.required = chosen.key_tail === null;
+    note.textContent = it.running && now && chosen.protocol !== now.protocol ? `有 ${it.running} 个任务正在跑，换成这家会让它们失败。` : "";
+  };
+  provider.onchange = () => {
+    model.value = provider.value === it.provider ? it.model : providers.find((one) => one.id === provider.value).model;
+    update();
+  };
+  if (!it.provider) provider.onchange();
+  update();
+  ask(`更换「${TIER_NAMES[it.tier]}」`, [el("label", {}, "服务商", provider), el("label", {}, "模型", model), el("label", {}, "新的 key", key),
+    el("label", {}, "管理密码（再输一次）", password), note,
+    el("p", { className: "soft", textContent: "会先拿它试一次，能用才换；马上生效，不用重启。同一家的 key 几处共用，换一处就都换了。" })], "试一下并更换", async () => {
+    await api("POST", `tiers/${it.tier}`, { provider: provider.value, model: model.value, key: key.value, password: password.value });
+    toast("已更换");
+    await showTiers();
+  });
+}
+
 $("#login-form").onsubmit = async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -225,6 +275,7 @@ $("#logout").onclick = async () => {
   show("login");
 };
 $("#new").onclick = create;
+$("#tiers").onclick = showTiers;
 $("#search").oninput = draw;
 load().catch((failure) => {
   show("login");

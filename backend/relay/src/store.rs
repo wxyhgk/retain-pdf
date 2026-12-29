@@ -1,5 +1,5 @@
 //! 中转服务自己的 SQLite 库：账号（邀请码当账号）、设备、订阅期、页额度流水（只追加，余额由流水算）、单、用量、每档的连接。
-//! 邀请码、设备令牌、设备密钥、单的凭证只存 SHA-256；key 只存环境变量名，原文在服务器环境变量里（见方案「密钥安全」）。
+//! 邀请码、设备令牌、设备密钥、单的凭证只存 SHA-256；key 只存名字，原文在服务器环境变量或库旁边的 `keys.json` 里（见方案「密钥安全」）。
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -388,6 +388,14 @@ impl Store {
                     Ok((id, plan, status, note, left))
                 })
                 .collect()
+        })
+    }
+
+    /// 这一档还开着几单（换协议会断掉它们）。
+    pub fn open_orders_of(&self, mode: &str) -> Result<i64> {
+        self.with(|conn| {
+            let sql = "SELECT COUNT(*) FROM orders WHERE status = 'open' AND mode = ?1 AND expires_at > ?2";
+            Ok(conn.query_row(sql, params![mode, now_text(Utc::now())], |row| row.get(0))?)
         })
     }
 
