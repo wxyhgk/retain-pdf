@@ -427,6 +427,17 @@ impl Store {
         })
     }
 
+    /// 改客户名字（开户时填的备注）。返回原来的。
+    pub fn set_note(&self, account_id: &str, note: &str) -> Result<String> {
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let old = tx.query_row("SELECT note FROM accounts WHERE account_id = ?1", params![account_id], |row| row.get(0))?;
+            tx.execute("UPDATE accounts SET note = ?1 WHERE account_id = ?2", params![note, account_id])?;
+            tx.commit()?;
+            Ok(old)
+        })
+    }
+
     pub fn set_account_status(&self, account_id: &str, status: &str) -> Result<usize> {
         self.with(|conn| Ok(conn.execute("UPDATE accounts SET status = ?1 WHERE account_id = ?2", params![status, account_id])?))
     }

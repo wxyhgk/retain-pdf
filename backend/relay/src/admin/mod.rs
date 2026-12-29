@@ -101,6 +101,7 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/admin/api/accounts/:account/grant", post(grant))
         .route("/admin/api/accounts/:account/unbind", post(unbind))
         .route("/admin/api/accounts/:account/status", post(set_status))
+        .route("/admin/api/accounts/:account/note", post(set_note))
         .route("/admin/api/accounts/:account/usage", get(usage))
         .route("/admin/api/days", get(days))
         .route("/admin/api/orders", get(orders))
@@ -235,9 +236,13 @@ struct CreateInput {
     note: String,
 }
 
+fn clean_note(note: &str) -> String {
+    note.trim().chars().filter(|char| !char.is_control()).take(60).collect()
+}
+
 async fn create(State(state): State<AppState>, headers: HeaderMap, Json(input): Json<CreateInput>) -> Response {
     let Some(credits) = plan_credits(&input.plan) else { return bad("没有这个套餐") };
-    let note: String = input.note.trim().chars().filter(|char| !char.is_control()).take(60).collect();
+    let note = clean_note(&input.note);
     let now = Utc::now();
     let (account, invite) = match state.store.create_account(&input.plan, 1, &note, now) {
         Ok(created) => created,
@@ -294,6 +299,26 @@ struct StatusInput {
 async fn set_status(State(state): State<AppState>, Path(account): Path<String>, headers: HeaderMap, Json(input): Json<StatusInput>) -> Response {
     let status = if input.active { "active" } else { "disabled" };
     act(&state, &account, status, "", &headers, || state.store.set_account_status(&account, status).map(drop))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoteInput {
+    note: String,
+}
+
+async fn set_note(State(state): State<AppState>, Path(account): Path<String>, headers: HeaderMap, Json(input): Json<NoteInput>) -> Response {
+    if let Err(response) = known(&state, &account) {
+        return response;
+    }
+    let note = clean_note(&input.note);
+    match state.store.set_note(&account, &note) {
+        Ok(old) => {
+            _ = log(&state, "note", &account, &format!("{old} → {note}"), &headers);
+            Json(json!({ "ok": true })).into_response()
+        }
+        Err(failure) => failed(failure),
+    }
 }
 
 /// 对一个账号做一件事，做成了记一条。
