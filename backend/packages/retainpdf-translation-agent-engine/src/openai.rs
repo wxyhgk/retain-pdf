@@ -107,7 +107,9 @@ impl Question {
                 to_string(schema, &Style::utf8(None))
             );
             // strict 要求每个字段都必填；原样发，OpenAI Responses 会整个拒掉
-            let schema = object! { "name" => tool_name.as_str(), "schema" => strict_json_schema(schema), "strict" => true };
+            let mut schema = strict_json_schema(schema);
+            cap_review_reasons(&mut schema);
+            let schema = object! { "name" => tool_name.as_str(), "schema" => schema, "strict" => true };
             format = Some(object! { "type" => "json_schema", "json_schema" => schema });
             label = match &*tool_name {
                 "submit_reading" => "agent-read",
@@ -138,6 +140,16 @@ fn joined(content: &Value, separator: &str) -> String {
             texts.join(separator)
         }
         _ => String::new(),
+    }
+}
+
+/// 审校的理由限长：小模型拿不准时会在理由里把一句话重复到输出上限，一次白等一分多钟，这一页的审校也作废。
+fn cap_review_reasons(schema: &mut Value) {
+    const MAX_REASON_CHARS: i64 = 200;
+    let path = ["properties", "issues", "items", "properties", "reason"];
+    let reason = path.iter().try_fold(schema, |node, key| node.get_mut(key));
+    if let Some(reason) = reason.and_then(Value::as_object_mut) {
+        reason.insert("maxLength", MAX_REASON_CHARS);
     }
 }
 

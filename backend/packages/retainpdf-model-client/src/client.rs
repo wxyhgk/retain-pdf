@@ -406,7 +406,7 @@ impl Client {
         Ok((Next::Wait(seconds, source), error))
     }
 
-    /// 400 多半是哪个字段不认：依次去掉 temperature、换思考字段、把 `json_schema` 退成 `json_object`。换了返回真。
+    /// 400 多半是哪个字段不认：依次去掉 temperature、去掉回答格式里的长度上限、换思考字段、把 `json_schema` 退成 `json_object`。换了返回真。
     fn reshape(&self, plan: &mut Plan, error: &Error) -> bool {
         let call = plan.call;
         let text = error.info.response.as_ref().map_or("", |response| &response.body);
@@ -414,6 +414,10 @@ impl Client {
         if can_drop_temperature && wire::looks_like_temperature_rejection(text) {
             plan.with_temperature = false;
             self.log(call, || "temperature rejected after 400, retrying without it".into());
+        } else if plan.with_length_caps && !plan.plain_json && !wire::looks_like_thinking_rejection(&error.info.message) {
+            plan.with_length_caps = false;
+            self.connections.reject_length_caps(call.base_url, call.model);
+            self.log(call, || "response_format retried without maxLength after 400".into());
         } else if plan.thinking_at + 1 < plan.thinking.len()
             && (wire::looks_like_thinking_rejection(&error.info.message) || !plan.can_try_plain_json())
         {

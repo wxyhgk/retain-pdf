@@ -105,6 +105,27 @@ fn fields_the_provider_does_not_know_are_dropped_and_remembered() {
     assert_eq!((http.body(3)["temperature"].is_null(), &http.body(3)["text"]["format"]["type"]), (true, &"json_schema".into()));
 }
 
+/// 长度上限只给自建的地址带；对方不认就去掉，记住，格式照旧是 `json_schema`。
+#[test]
+fn length_caps_go_only_to_custom_endpoints_and_are_dropped_when_rejected() {
+    let messages = messages();
+    let reason = object! { "type" => "string", "maxLength" => 200 };
+    let schema = object! { "type" => "object", "properties" => object! { "reason" => reason, "maxLength" => object! { "type" => "string" } } };
+    let format = object! { "type" => "json_schema", "json_schema" => object! { "name" => "review", "schema" => schema } };
+    let ok = || chat("好");
+    let (ours, http, _) = client(vec![ok(), json(400, r#"{"error":{"message":"unknown keyword"}}"#), ok(), ok(), ok()]);
+    let custom = Call { model: "m", base_url: "http://10.0.0.2:8000/v1", format: Some(&format), ..call(&messages) };
+    for _ in 0..3 {
+        ours.request(&custom).unwrap();
+    }
+    ours.request(&Call { format: Some(&format), ..call(&messages) }).unwrap();
+    let sent = |at| http.body(at)["response_format"]["json_schema"]["schema"]["properties"].clone();
+    let caps: Vec<_> = (0..5).map(|at| sent(at)["reason"]["maxLength"].as_i64()).collect();
+    assert_eq!(caps, [Some(200), Some(200), None, None, None]);
+    // 正好叫这个名字的字段不是上限
+    assert!((0..5).all(|at| sent(at)["maxLength"]["type"].as_str() == Some("string")));
+}
+
 fn chat_response(text: &str) -> Reply {
     json(200, &format!(r#"{{"output":[{{"type":"message","content":[{{"type":"output_text","text":"{text}"}}]}}]}}"#))
 }

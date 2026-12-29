@@ -6,7 +6,7 @@ use crate::client::{cancelled, Call, Client};
 use crate::error::{Error, Result, REGION_FAILURE_SUGGESTION, REGION_FAILURE_SUMMARY};
 use crate::rejection::{IncompleteKind, Rejection, RejectionKind};
 use retainpdf_json::{array, object, to_string, Object, Style, Value};
-use retainpdf_model_wire::{image_url, is_type, merge_system, IMAGE_TYPES};
+use retainpdf_model_wire::{image_url, is_type, merge_system, without_length_caps, IMAGE_TYPES};
 use retainpdf_net::{Failure, Request, Url};
 use retainpdf_py::{float_or_zero, int_or, items_or_empty, str as py_str, str_or_empty, strip, truthy, Py};
 use retainpdf_stage_base::upstream_wait::Wait;
@@ -235,7 +235,8 @@ impl Client {
             "purpose" => purpose,
             "temperature" => call.temperature,
             "max_tokens" => Value::Null,
-            "response_format" => call.format.cloned().unwrap_or_default(),
+            // 执行器遇到 400 不会换个写法再发，长度上限先不带
+            "response_format" => call.format.map(without_length_caps).unwrap_or_default(),
         };
         // 限流等待只报一次开始、一次结束
         let mut is_waiting = false;

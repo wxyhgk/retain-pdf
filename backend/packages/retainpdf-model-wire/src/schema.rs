@@ -41,6 +41,32 @@ fn close(node: &mut Value) {
     }
 }
 
+/// 有没有给文字限长度（`maxLength`）。
+pub fn has_length_caps(schema: &Value) -> bool {
+    match schema {
+        Value::Object(node) => node.iter().any(|(key, child)| is_cap(key, child) || has_length_caps(child)),
+        Value::Array(items) => items.iter().any(has_length_caps),
+        _ => false,
+    }
+}
+
+/// 去掉 `maxLength`：有的服务商见了它整个请求都拒。
+pub fn without_length_caps(schema: &Value) -> Value {
+    match schema {
+        Value::Object(node) => {
+            let kept = node.iter().filter(|(key, child)| !is_cap(key, child));
+            kept.map(|(key, child)| (key, without_length_caps(child))).collect::<Object>().into()
+        }
+        Value::Array(items) => items.iter().map(without_length_caps).collect::<Vec<_>>().into(),
+        other => other.clone(),
+    }
+}
+
+/// 字段正好叫这个名字的，后面跟的是对象，不是数字。
+fn is_cap(key: &str, child: &Value) -> bool {
+    key == "maxLength" && child.as_i64().is_some()
+}
+
 fn allow_null(schema: &mut Value) {
     let Some(node) = schema.as_object_mut() else { return };
     let kind = match node.get("type") {
