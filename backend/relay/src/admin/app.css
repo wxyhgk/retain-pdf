@@ -1,0 +1,37 @@
+:root { color-scheme: light dark; --bg: #f6f6f7; --card: #fff; --line: #e3e3e6; --text: #17171a; --soft: #707078; --bad: #c0392b; --main: #17171a; --on-main: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #161618; --card: #202023; --line: #36363b; --text: #f1f1f3; --soft: #a0a0a8; --bad: #ff8375; --main: #f1f1f3; --on-main: #17171a; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-size: 20px; margin: 0; }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+header h1 { flex: 1; }
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 7px 14px; cursor: pointer; min-height: 38px; }
+button.primary { background: var(--main); color: var(--on-main); border-color: var(--main); }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .5; }
+input, select, textarea { font: inherit; font-size: 16px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; width: 100%; }
+label { display: block; margin: 12px 0; color: var(--soft); }
+#login form { max-width: 340px; margin: 16vh auto 0; }
+#login button { width: 100%; }
+#search { margin-bottom: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+.top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.top b { font-size: 16px; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 16px; margin: 10px 0 12px; }
+.facts span { display: block; color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); font-size: 13px; }
+.warn { color: var(--bad); }
+.off { opacity: .6; }
+.card > .soft { margin-top: 8px; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; }
+dialog { width: min(520px, calc(100vw - 24px)); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+dialog h2 { font-size: 17px; margin: 0 0 8px; }
+dialog .acts { justify-content: flex-end; margin-top: 16px; }
+textarea { height: 300px; resize: vertical; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); font-weight: 400; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--main); color: var(--on-main); border-radius: 9px; padding: 8px 16px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.on { opacity: 1; }

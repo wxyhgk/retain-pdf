@@ -2,8 +2,9 @@
 //!
 //! 桌面版照旧在用户电脑上翻译；选了「RetainPDF 订阅」时，OCR 和模型请求走这里、用我们的 key。这里只做：认令牌、查额度、
 //! 开单预扣、换上这一档配的模型和 key 转发、按实际译成的页结算。key 只在服务器环境变量里，库里只存变量名。
-//! 没有管理接口：后台操作是服务器上的命令（`retainpdf-relay admin …`）。
+//! 后台操作：服务器上的命令（`retainpdf-relay admin …`），或者配了密码的管理页 `/admin`（`admin` 模块）。
 
+pub mod admin;
 pub mod api;
 pub mod billing;
 pub mod proxy;
@@ -29,12 +30,19 @@ pub struct AppState {
     pub client: reqwest::Client,
     /// 客户端从外面访问这个服务的地址（开单时告诉客户端转发地址），比如 `https://relay.example.com:8443`。
     pub public_url: String,
+    /// 管理页；没配密码是 `None`，`/admin` 整个没有。
+    pub admin: Option<admin::Admin>,
 }
 
 impl AppState {
     pub fn new(store: Store, public_url: String) -> anyhow::Result<Self> {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(900)).build()?;
-        Ok(Self { store, client, public_url })
+        Ok(Self { store, client, public_url, admin: None })
+    }
+
+    pub fn with_admin(mut self, password_hash: &str) -> Self {
+        self.admin = admin::Admin::new(password_hash);
+        self
     }
 }
 
@@ -58,6 +66,7 @@ pub fn app(state: AppState) -> Router {
         .route("/relay/openai/v1/chat/completions", relay_route!(Upstream::OpenAiChat))
         .route("/relay/openai/v1/responses", relay_route!(Upstream::OpenAiResponses))
         .route("/relay/glm/api/paas/v4/layout_parsing", relay_route!(Upstream::GlmOcr))
+        .merge(admin::routes(state.clone()).layer(DefaultBodyLimit::max(16 * 1024)))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }

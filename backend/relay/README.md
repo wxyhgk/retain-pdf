@@ -51,6 +51,17 @@ retainpdf-relay admin usage --since 2026-12-01
 
 档位：`basic` 400、`standard` 1200、`pro` 2400 页额度 / 30 天（¥9.9 / ¥29.9 / ¥59.9，统一单价）；`--months N` 连着建 N 期，每期各发一次，当期没用完清零。
 
+## 管理页
+
+`https://<域名>/admin`，电脑、手机都能用：开户（给出能直接发给用户的整段文字，邀请码只显示这一次）、续期、加额度、换电脑（解绑）、停用 / 恢复、按天看用量。
+做的事和上面的命令一样；模型的 key、各档的连接在页面上看不到也改不了，照旧用命令。
+
+- **没配密码就没有这个页面**（404）。密码用随机长串，服务器上只放它的 SHA-256：`relay.env` 里写 `RELAY_ADMIN_PASSWORD_SHA256=<64 位十六进制>`，
+  改了要重启。生成：`openssl rand -hex 24` 得到密码，`printf %s '<密码>' | shasum -a 256` 得到要填的值。不要用自己想的短密码：SHA-256 挡不住猜短密码。
+- 同一个地址连错 5 次锁 15 分钟（nginx 另外限每分钟 10 次）；登录管 7 天，服务重启后要重新登录。
+- 每次操作记在库的 `admin_log` 表（做了什么、哪个账号、从哪个地址、什么时候），不记邀请码。
+- nginx 一定要把 `X-Real-IP` 盖成真实地址（`deploy/nginx-site.conf` 里的 `/admin` 两段），锁哪个地址靠它。
+
 ## 跑起来
 
 ```bash
@@ -66,7 +77,7 @@ retainpdf-relay serve --listen 127.0.0.1:8790
 | 放到服务器哪里 | 是什么 |
 |---|---|
 | `/opt/retainpdf-relay/` | 程序 `retainpdf-relay`、`backup.py` |
-| `/etc/retainpdf-relay/relay.env` | `RELAY_DB=/var/lib/retainpdf-relay/relay.sqlite`、`RELAY_LISTEN=127.0.0.1:8790`、`RELAY_PUBLIC_URL=https://<域名>`、`RUST_LOG=info` |
+| `/etc/retainpdf-relay/relay.env` | `RELAY_DB=/var/lib/retainpdf-relay/relay.sqlite`、`RELAY_LISTEN=127.0.0.1:8790`、`RELAY_PUBLIC_URL=https://<域名>`、`RUST_LOG=info`；要管理页再加 `RELAY_ADMIN_PASSWORD_SHA256` |
 | `/etc/retainpdf-relay/keys.env` | `RELAY_KEY_ANTHROPIC=`、`RELAY_KEY_ZHIPU=`；`root:root` 600，目录 700。**只在服务器上填**，改了要 `systemctl restart retainpdf-relay` |
 | `/etc/systemd/system/` | `retainpdf-relay.service`（专用系统用户、出错自动重启、内存上限 700 MB）、`retainpdf-relay-backup.service` 和 `.timer`（每天 04:20，留 14 份，在 `/var/lib/retainpdf-relay/backups`） |
 | `/usr/local/sbin/retainpdf-relay-admin` | 后台命令，用中转自己的用户跑：`retainpdf-relay-admin accounts`。**不要用 root 直接跑程序改库**，文件归属会变 |
@@ -89,4 +100,4 @@ retainpdf-relay serve --listen 127.0.0.1:8790
 ## 测试
 
 `cargo test -p retainpdf-relay`：算数（档位、倍数、结算、超时）、脱敏、用量解析；端到端（本机假上游）走激活、开单、转发、结算、
-token 上限、取消、超时、key 不外泄、库里不存令牌原文；激活重试（同一把密钥、别的密钥、解绑、停用、并发、老库升级）。
+token 上限、取消、超时、key 不外泄、库里不存令牌原文；激活重试（同一把密钥、别的密钥、解绑、停用、并发、老库升级）；管理页（没配密码就没有、没登录都不行、连错会锁、开户到停用走一遍）。

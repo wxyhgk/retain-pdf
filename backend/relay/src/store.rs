@@ -103,6 +103,15 @@ CREATE TABLE IF NOT EXISTS routes (
     key_env TEXT NOT NULL,
     per_page_tokens INTEGER NOT NULL DEFAULT 0
 );
+-- 管理页上做过什么（登录、开户、续期……），只追加。
+CREATE TABLE IF NOT EXISTS admin_log (
+    entry_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    account_id TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 "#;
 
 /// 同一个账号最多同时开着几单。
@@ -197,6 +206,34 @@ pub enum CloseOrder {
 pub struct Unbound {
     pub devices: usize,
     pub orders: usize,
+}
+
+/// 管理页上的一行。
+#[derive(Debug, Clone, Serialize)]
+pub struct AccountRow {
+    pub account_id: String,
+    pub plan: String,
+    pub status: String,
+    pub note: String,
+    pub created_at: String,
+    /// 当期的，到期了是 0。
+    pub credits_left: i64,
+    pub credits_total: i64,
+    /// 当期什么时候到期；没有当期是 `None`。
+    pub period_ends_at: Option<String>,
+    /// 连续了的几期算在内，用到什么时候。
+    pub paid_until: Option<String>,
+    /// 绑着的电脑：名字、最后一次用的时间。
+    pub device_name: Option<String>,
+    pub last_used_at: Option<String>,
+}
+
+/// 某一天扣了多少（北京时间）。
+#[derive(Debug, Clone, Serialize)]
+pub struct DayCredits {
+    pub day: String,
+    pub orders: i64,
+    pub credits: i64,
 }
 
 fn now_text(now: DateTime<Utc>) -> String {
@@ -351,6 +388,70 @@ impl Store {
                     Ok((id, plan, status, note, left))
                 })
                 .collect()
+        })
+    }
+
+    pub fn has_account(&self, account_id: &str) -> Result<bool> {
+        self.with(|conn| {
+            let found: i64 = conn.query_row("SELECT COUNT(*) FROM accounts WHERE account_id = ?1", params![account_id], |row| row.get(0))?;
+            Ok(found > 0)
+        })
+    }
+
+    /// 管理页的账户列表，新开的在前。
+    pub fn account_rows(&self, now: DateTime<Utc>) -> Result<Vec<AccountRow>> {
+        let mut rows = self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT a.account_id, a.plan, a.status, a.note, a.created_at,
+                        (SELECT MAX(p.ends_at) FROM periods p WHERE p.account_id = a.account_id), d.name, d.last_used_at
+                 FROM accounts a LEFT JOIN devices d ON d.account_id = a.account_id AND d.revoked_at IS NULL
+                 GROUP BY a.account_id ORDER BY a.created_at DESC, a.account_id",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok(AccountRow {
+                    account_id: row.get(0)?,
+                    plan: row.get(1)?,
+                    status: row.get(2)?,
+                    note: row.get(3)?,
+                    created_at: row.get(4)?,
+                    paid_until: row.get(5)?,
+                    device_name: row.get(6)?,
+                    last_used_at: row.get(7)?,
+                    credits_left: 0,
+                    credits_total: 0,
+                    period_ends_at: None,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })?;
+        for row in &mut rows {
+            let me = self.me(&row.account_id, now)?;
+            (row.credits_left, row.credits_total, row.period_ends_at) = (me.credits_left, me.credits_total, me.period_ends_at);
+        }
+        Ok(rows)
+    }
+
+    /// 最近 60 个有用量的日子，新的在前。只算结掉的单。
+    pub fn daily_credits(&self, account_id: &str) -> Result<Vec<DayCredits>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT date(closed_at, '+8 hours') AS day, COUNT(*), COALESCE(SUM(credits_charged), 0) FROM orders
+                 WHERE account_id = ?1 AND closed_at IS NOT NULL GROUP BY day ORDER BY day DESC LIMIT 60",
+            )?;
+            let rows = stmt.query_map(params![account_id], |row| {
+                Ok(DayCredits { day: row.get(0)?, orders: row.get(1)?, credits: row.get(2)? })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    pub fn log_admin(&self, action: &str, account_id: &str, detail: &str, source: &str, now: DateTime<Utc>) -> Result<()> {
+        self.with(|conn| {
+            conn.execute(
+                "INSERT INTO admin_log (action, account_id, detail, source, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![action, account_id, detail, source, now_text(now)],
+            )?;
+            Ok(())
         })
     }
 
