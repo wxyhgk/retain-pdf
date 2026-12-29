@@ -7,6 +7,7 @@ use anyhow::Result;
 use chrono::Utc;
 use clap::{Parser, Subcommand};
 
+use retainpdf_relay::identity::Identity;
 use retainpdf_relay::keys::Keys;
 use retainpdf_relay::store::{Route, Store};
 use retainpdf_relay::{app, AppState};
@@ -125,7 +126,8 @@ async fn main() -> Result<()> {
             });
             let listener = tokio::net::TcpListener::bind(&listen).await?;
             tracing::info!("retainpdf-relay listening on {listen}");
-            let state = AppState::new(store, public_url)?.with_keys(keys).with_admin(&admin_password_sha256);
+            let identity = Identity::open(&cli.db.with_file_name("identity.pem"), &public_url)?;
+            let state = AppState::new(store, public_url)?.with_identity(identity).with_keys(keys).with_admin(&admin_password_sha256);
             let checker = state.clone();
             tokio::spawn(async move {
                 loop {
@@ -177,7 +179,7 @@ fn admin(store: &Store, keys: &Keys, command: Admin) -> Result<()> {
                 routes.extend(store.tier_routes(tier)?);
             }
             for route in routes {
-                let key_set = keys.get(&route.key_env).is_some();
+                let key_set = keys.has(&route.key_env);
                 println!(
                     "{:8} {:8} {} {} key_env={} ({}) per_page_tokens={}",
                     route.tier,

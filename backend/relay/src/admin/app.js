@@ -223,6 +223,8 @@ async function checkKeys() {
 /** 几个服务商共用一把 key 的（智谱翻译和 OCR），只列一次。 */
 const keysOf = (providers) => providers.filter((one, at) => providers.findIndex((other) => other.key === one.key) === at);
 
+const hasKey = (one) => one.keyless || one.key_tail !== null;
+
 async function showTiers() {
   try {
     const data = await api("GET", "tiers");
@@ -251,9 +253,10 @@ async function showTiers() {
     });
     const keys = keysOf(data.providers).map((one) => el("div", { className: "line" },
       el("div", {}, one.label, el("div", { className: one.broken ? "warn" : "soft",
-        textContent: one.key_tail === null ? "还没填" : `末尾 ${one.key_tail || "看不出"}${one.broken ? `，${clock(one.broken.since)} 起用不了：${one.broken.reason}` : ""}` })),
-      small(one.key_tail === null ? "填 key" : "换 key", () => changeKey(one)),
-      one.key_tail === null ? null : small("试一下", () => tryKey(one))));
+        textContent: !hasKey(one) ? "还没填" : `${one.keyless ? "免 key 连接" : `末尾 ${one.key_tail || "看不出"}`}${one.broken ? `，${clock(one.broken.since)} 起用不了：${one.broken.reason}` : ""}` })),
+      one.keyless ? null : small(one.key_tail === null ? "填 key" : "换 key", () => changeKey(one)),
+      data.keyless?.key === one.key ? small("免 key 连接", () => keyless(data.keyless)) : null,
+      hasKey(one) ? small("试一下", () => tryKey(one)) : null));
     ask("模型和 key", [el("p", { className: "soft", textContent: "首选的 key 失效或没钱了，自动换到下一家备用。" }), ...tiers, el("h3", { textContent: "各家的 key" }), ...keys]);
   } catch (failure) {
     toast(failure.message);
@@ -274,6 +277,40 @@ function changeKey(one) {
   });
 }
 
+/** Anthropic 不放长期 key：左边照抄到 Claude Console 登记，登记完把编号填回来。 */
+function keyless(info) {
+  const copy = (name, text) => el("div", { className: "line" },
+    el("div", {}, el("div", { className: "soft", textContent: name }), text),
+    small("复制", () => navigator.clipboard.writeText(text).then(() => toast("已复制"), () => toast("没能自动复制，请手动选中"))));
+  const old = info.federation || {};
+  const input = (name, placeholder, required = true) => el("input", { name, placeholder, required, value: old[name] || "", autocomplete: "off", spellcheck: false });
+  const fields = [
+    ["组织编号", input("organization_id", "00000000-0000-0000-0000-000000000000")], ["规则编号", input("federation_rule_id", "fdrl_…")],
+    ["服务账号编号（可不填）", input("service_account_id", "svac_…", false)], ["工作区编号（规则只开给一个工作区时可不填）", input("workspace_id", "wrkspc_…", false)],
+  ];
+  const password = passwordInput();
+  const send = async (federation, text) => {
+    await api("POST", "keyless", { federation, password: password.value });
+    toast(text);
+    await Promise.all([showTiers(), checkKeys()]);
+  };
+  ask("Anthropic 免 key 连接", [
+    para("服务器用自己的私钥换几分钟就过期的凭证，不用放长期 key。"),
+    el("h3", { textContent: "1. 在 Claude Console 登记（Workload identity）" }),
+    copy("颁发者", info.issuer), copy("JWKS 来源选「内联」，贴这段公钥", JSON.stringify(info.public_keys)), copy("规则里的主体（subject）", info.subject),
+    copy("规则里的受众（audience）", info.audience), copy("权限范围（scope）", "workspace:inference"),
+    el("h3", { textContent: "2. 把编号填回来" }),
+    ...fields.map(([name, node]) => el("label", {}, name, node)), el("label", {}, "管理密码（再输一次）", password),
+    info.federation ? small("停用，改回用 key", async () => {
+      try {
+        await send(null, "已停用");
+      } catch (failure) {
+        toast(failure.message);
+      }
+    }, "danger") : null,
+  ].filter(Boolean), "试一下并开启", () => send(Object.fromEntries(fields.map(([, node]) => [node.name, node.value.trim()])), "已开启"));
+}
+
 function tryKey(one) {
   const password = passwordInput();
   ask(`试一下 ${one.label} 的 key`, [para("真发一个最小的请求，看还能不能用。"), el("label", {}, "管理密码（再输一次）", password)], "试一下", async () => {
@@ -289,7 +326,7 @@ function tryKey(one) {
 
 function changeTier(it, position, can) {
   const now = it.routes[position];
-  const ready = can.filter((one) => one.key_tail !== null);
+  const ready = can.filter(hasKey);
   if (!ready.length) return toast("先在下面填一家的 key");
   const provider = el("select", {}, ...ready.map((one) => el("option", { value: one.id, selected: one.id === now?.provider, textContent: one.label })));
   const model = el("input", { required: true, maxLength: 100, autocomplete: "off", spellcheck: false, value: now?.model || "" });

@@ -75,7 +75,7 @@ async fn nothing_works_before_login_and_wrong_passwords_lock_the_address() {
         ("GET", "accounts".to_owned()), ("POST", "accounts".into()), ("POST", format!("accounts/{account}/renew")),
         ("POST", format!("accounts/{account}/grant")), ("POST", format!("accounts/{account}/unbind")),
         ("POST", format!("accounts/{account}/status")), ("GET", format!("accounts/{account}/usage")), ("POST", "logout".into()), ("GET", "tiers".into()), ("POST", "tiers/classic".into()), ("POST", "tiers/classic/first".into()),
-        ("POST", "tiers/classic/remove".into()), ("POST", "keys/anthropic".into()),
+        ("POST", "tiers/classic/remove".into()), ("POST", "keys/anthropic".into()), ("POST", "keyless".into()),
     ] {
         for cookie in ["", "relay_admin=", "relay_admin=adm_guess"] {
             let (status, ..) = page.call(method, &format!("/admin/api/{path}"), cookie, "1.1.1.1", Some(json!({ "active": false }))).await;

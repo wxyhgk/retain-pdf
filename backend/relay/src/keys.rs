@@ -4,13 +4,14 @@
 //! 服务商只能从 [`PROVIDERS`] 里选，地址不能填：不然拿到管理密码的人把地址改成自己的，就能收走 key。
 
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+
+use crate::identity::{write_private, Federation};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Provider {
@@ -64,6 +65,9 @@ pub fn quiet_thinking(base_url: &str, body: &mut serde_json::Map<String, serde_j
     }
 }
 
+/// 能走免 key 连接的那一家。
+pub const KEYLESS: &str = "RELAY_KEY_ANTHROPIC";
+
 /// 里面是 key 原文，不派生 `Debug`。
 #[derive(Clone, Default)]
 pub struct Keys {
@@ -72,6 +76,8 @@ pub struct Keys {
     saved: Arc<RwLock<BTreeMap<String, String>>>,
     /// 坏了的 key：名字 → 怎么坏的。只在内存里；换了、试通了就去掉。
     broken: Arc<RwLock<BTreeMap<String, Broken>>>,
+    /// 开着免 key 连接时的编号（`federation.json`，和 `keys.json` 放一起）；开着就不用长期 key。
+    federation: Arc<RwLock<Option<Federation>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -95,13 +101,18 @@ pub fn key_problem(status: u16, body: &str) -> Option<&'static str> {
 
 impl Keys {
     pub fn open(file: &Path) -> Result<Self> {
+        let federation = match std::fs::read(file.with_file_name("federation.json")) {
+            Ok(bytes) => Some(serde_json::from_slice(&bytes).context("federation.json")?),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error).context("read federation.json"),
+        };
         let saved = match std::fs::read(file) {
             // 报错里不带内容
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| anyhow::anyhow!("{} is not a JSON object of keys", file.display()))?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error).with_context(|| format!("read {}", file.display())),
         };
-        Ok(Self { file: Some(file.to_owned()), saved: Arc::new(RwLock::new(saved)), broken: Arc::default() })
+        Ok(Self { file: Some(file.to_owned()), saved: Arc::new(RwLock::new(saved)), broken: Arc::default(), federation: Arc::new(RwLock::new(federation)) })
     }
 
     /// 管理页上换过的优先，没有就看环境变量。
@@ -115,22 +126,12 @@ impl Keys {
         self.get(name).map(|key| if key.is_ascii() && key.len() >= 16 { key[key.len() - 4..].to_owned() } else { String::new() })
     }
 
-    /// 先写临时文件再换上：写到一半断电，旧的还在。
     pub fn set(&self, name: &str, key: &str) -> Result<()> {
         let file = self.file.as_ref().context("no key file configured")?;
         let mut saved = self.saved.write().unwrap_or_else(PoisonError::into_inner);
         let mut next = saved.clone();
         next.insert(name.to_owned(), key.to_owned());
-        let temp = file.with_extension("json.new");
-        _ = std::fs::remove_file(&temp);
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut out = options.open(&temp).with_context(|| format!("create {}", temp.display()))?;
-        out.write_all(&serde_json::to_vec_pretty(&next)?)?;
-        out.sync_all()?;
-        std::fs::rename(&temp, file).with_context(|| format!("replace {}", file.display()))?;
+        write_private(file, &serde_json::to_vec_pretty(&next)?)?;
         *saved = next;
         self.mark(name, None);
         Ok(())
@@ -152,9 +153,33 @@ impl Keys {
         }
     }
 
-    /// 有 key、没记着坏了。
+    /// 免 key 连接的编号；没开，或者不是这一家的，是 `None`。
+    pub fn federation(&self, name: &str) -> Option<Federation> {
+        (name == KEYLESS).then(|| self.federation.read().unwrap_or_else(PoisonError::into_inner).clone()).flatten()
+    }
+
+    /// 开（给编号）或者停免 key 连接。
+    pub fn set_federation(&self, federation: Option<Federation>) -> Result<()> {
+        let file = self.file.as_ref().context("no key file configured")?.with_file_name("federation.json");
+        let mut held = self.federation.write().unwrap_or_else(PoisonError::into_inner);
+        match &federation {
+            Some(federation) => write_private(&file, &serde_json::to_vec_pretty(federation)?)?,
+            None if held.is_some() => std::fs::remove_file(&file).with_context(|| format!("remove {}", file.display()))?,
+            None => {}
+        }
+        *held = federation;
+        drop(held);
+        self.mark(KEYLESS, None);
+        Ok(())
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.federation(name).is_some() || self.get(name).is_some()
+    }
+
+    /// 能用（有 key 或开着免 key 连接）、没记着坏了。
     pub fn is_usable(&self, name: &str) -> bool {
-        self.get(name).is_some() && self.broken(name).is_none()
+        self.has(name) && self.broken(name).is_none()
     }
 }
 

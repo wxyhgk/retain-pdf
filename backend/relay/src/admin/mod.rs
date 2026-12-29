@@ -106,6 +106,7 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/admin/api/tiers/:tier/first", post(tiers::first))
         .route("/admin/api/tiers/:tier/remove", post(tiers::remove))
         .route("/admin/api/keys/:provider", post(tiers::set_key))
+        .route("/admin/api/keyless", post(tiers::set_keyless))
         .route("/admin/api/logout", post(logout))
         .layer(from_fn_with_state(state.clone(), signed_in));
     Router::new()

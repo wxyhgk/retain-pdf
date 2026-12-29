@@ -7,6 +7,7 @@
 pub mod admin;
 pub mod api;
 pub mod billing;
+pub mod identity;
 pub mod keys;
 pub mod proxy;
 pub mod secrets;
@@ -19,6 +20,7 @@ use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::Router;
 
+use crate::identity::Credential;
 use crate::proxy::Upstream;
 use crate::store::Store;
 
@@ -32,6 +34,8 @@ pub struct AppState {
     /// 客户端从外面访问这个服务的地址（开单时告诉客户端转发地址），比如 `https://relay.example.com:8443`。
     pub public_url: String,
     pub keys: keys::Keys,
+    /// 免 key 连接用的身份；没有就只能用 key。
+    pub identity: Option<identity::Identity>,
     /// 管理页上能选的服务商。
     pub providers: std::sync::Arc<[keys::Provider]>,
     /// 管理页；没配密码是 `None`，`/admin` 整个没有。
@@ -41,7 +45,20 @@ pub struct AppState {
 impl AppState {
     pub fn new(store: Store, public_url: String) -> anyhow::Result<Self> {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(900)).build()?;
-        Ok(Self { store, client, public_url, keys: keys::Keys::default(), providers: keys::providers().into(), admin: None })
+        Ok(Self { store, client, public_url, keys: keys::Keys::default(), identity: None, providers: keys::providers().into(), admin: None })
+    }
+
+    /// 这家现在用的凭证。没配回 `None`；免 key 连接换不来凭证是错。
+    pub async fn credential(&self, name: &str) -> anyhow::Result<Option<Credential>> {
+        match (self.keys.federation(name), &self.identity) {
+            (Some(federation), Some(identity)) => Ok(Some(Credential { value: identity.token(&federation).await?, is_short_lived: true })),
+            _ => Ok(self.keys.get(name).map(|value| Credential { value, is_short_lived: false })),
+        }
+    }
+
+    pub fn with_identity(mut self, identity: identity::Identity) -> Self {
+        self.identity = Some(identity);
+        self
     }
 
     pub fn with_keys(mut self, keys: keys::Keys) -> Self {

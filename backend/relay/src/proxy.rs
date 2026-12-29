@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use serde_json::{json, Map, Value};
 
+use crate::identity::Credential;
 use crate::keys::{key_problem, quiet_thinking};
 use crate::secrets::redact;
 use crate::store::{Order, Route};
@@ -186,9 +187,17 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
     };
     let mut last = Err(error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured"));
     for route in &routes {
-        let Some(key) = state.keys.get(&route.key_env) else {
-            tracing::error!("relay key {} is not set for tier {tier}", route.key_env);
-            continue;
+        let key = match state.credential(&route.key_env).await {
+            Ok(Some(key)) => key,
+            Ok(None) => {
+                tracing::error!("relay key {} is not set for tier {tier}", route.key_env);
+                continue;
+            }
+            Err(failure) => {
+                tracing::error!("relay keyless sign-in failed: {failure:#}");
+                state.keys.mark(&route.key_env, Some(NO_TOKEN));
+                continue;
+            }
         };
         let mut object = object.clone();
         // 模型由这一档定，客户端选不了
@@ -200,6 +209,9 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
         let problem = if answer.status.is_success() { None } else { key_problem(answer.status.as_u16(), &String::from_utf8_lossy(&answer.bytes)) };
         if answer.status.is_success() || problem.is_some() {
             state.keys.mark(&route.key_env, problem);
+            if let (Some(_), true, Some(identity)) = (problem, key.is_short_lived, &state.identity) {
+                identity.forget(&key.value).await;
+            }
         }
         last = Ok((route, key, answer));
         // key 坏了才换下一家；别的错换一家也没道理，原样回给客户端
@@ -215,13 +227,21 @@ async fn relay_inner(state: &AppState, upstream: Upstream, headers: &HeaderMap, 
     let body = if status.is_success() {
         bytes.to_vec()
     } else {
-        redact(&String::from_utf8_lossy(&bytes), std::slice::from_ref(&key)).into_bytes()
+        redact(&String::from_utf8_lossy(&bytes), std::slice::from_ref(&key.value)).into_bytes()
     };
     let mut reply = (StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY), body).into_response();
     if let Some(content_type) = content_type {
         reply.headers_mut().insert(header::CONTENT_TYPE, content_type);
     }
     Ok(reply)
+}
+
+/// 免 key 连接换不来凭证。
+pub const NO_TOKEN: &str = "免 key 连接换不来凭证";
+
+/// 长期 key 走 `x-api-key`，换来的短期凭证走 `Authorization`。
+pub fn sign_anthropic(request: reqwest::RequestBuilder, key: &Credential) -> reqwest::RequestBuilder {
+    if key.is_short_lived { request.bearer_auth(&key.value) } else { request.header("x-api-key", &key.value) }
 }
 
 struct Answer {
@@ -231,20 +251,20 @@ struct Answer {
 }
 
 async fn send(
-    state: &AppState, upstream: Upstream, headers: &HeaderMap, route: &Route, key: &str, payload: &Map<String, Value>,
+    state: &AppState, upstream: Upstream, headers: &HeaderMap, route: &Route, key: &Credential, payload: &Map<String, Value>,
 ) -> Result<Answer, Response> {
-    let known = [key.to_owned()];
+    let known = [key.value.clone()];
     let mut request = state.client.post(upstream.url(route)).json(payload);
     request = match upstream {
         Upstream::AnthropicMessages => {
             let version = headers.get("anthropic-version").cloned().unwrap_or_else(|| HeaderValue::from_static("2023-06-01"));
-            let mut request = request.header("x-api-key", key).header("anthropic-version", version);
+            let mut request = sign_anthropic(request, key).header("anthropic-version", version);
             if let Some(beta) = headers.get("anthropic-beta") {
                 request = request.header("anthropic-beta", beta.clone());
             }
             request
         }
-        _ => request.bearer_auth(key),
+        _ => request.bearer_auth(&key.value),
     };
     let unreachable = |failure: reqwest::Error| {
         let message = redact(&failure.to_string(), &known);
