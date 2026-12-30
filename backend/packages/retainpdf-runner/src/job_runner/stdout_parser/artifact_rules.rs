@@ -9,6 +9,7 @@ use super::{job_artifacts_mut, ocr_provider_diagnostics_mut, parse_labeled_value
 pub(crate) struct PublishedArtifactLine {
     pub artifact_key: String,
     pub path: String,
+    pub reader_pending: bool,
 }
 
 pub(super) fn apply_artifact_line(job: &mut JobSnapshot, line: &str) {
@@ -67,6 +68,7 @@ pub(crate) fn parse_artifact_published_line(line: &str) -> Option<PublishedArtif
     Some(PublishedArtifactLine {
         artifact_key: artifact_key.to_string(),
         path: path.to_string(),
+        reader_pending: payload.get("reader_pending").and_then(Value::as_bool).unwrap_or(false),
     })
 }
 

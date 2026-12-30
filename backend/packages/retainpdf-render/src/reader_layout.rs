@@ -424,6 +424,26 @@ pub fn save(output_pdf: &Path, input: &Input<'_>, engine: &Engine) -> Result<Obj
     Ok(summary.into_iter().collect())
 }
 
+/// 换 PDF 时先撤下旧清单。写入失败则把旧清单归位，避免旧版阅读器也不可用。
+pub(crate) fn publish_pdf(output: &Path, bytes: &[u8]) -> retainpdf_py::Result<()> {
+    let manifest = output.with_file_name(DIR).join(MANIFEST);
+    if !manifest.is_file() {
+        return atomic_write_bytes(output, bytes, false);
+    }
+    let backup = manifest.with_extension(format!("previous-{}", std::process::id()));
+    std::fs::rename(&manifest, &backup)?;
+    match atomic_write_bytes(output, bytes, false) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(backup);
+            Ok(())
+        }
+        Err(error) => {
+            std::fs::rename(backup, manifest)?;
+            Err(error)
+        }
+    }
+}
+
 /// 这次没有版面可存：上一次的对不上新的译文 PDF，删掉。
 pub fn clear(output_pdf: &Path) {
     _ = std::fs::remove_dir_all(output_pdf.with_file_name(DIR));

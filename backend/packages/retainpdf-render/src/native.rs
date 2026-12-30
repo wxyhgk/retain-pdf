@@ -2,6 +2,7 @@
 mod body;
 mod lines;
 mod paint;
+pub(crate) mod resident;
 mod table;
 use crate::engine::{Engine, Failure, Run};
 use crate::rect::Rect;
@@ -50,7 +51,9 @@ fn write(p: &Path, data: &Value) -> Result<(), Failure> {
 }
 
 struct Context<'a> {
-    fonts: Fonts,
+    fonts: std::sync::Arc<Fonts>,
+    reused: usize,
+    reused_pages: usize,
     out: Option<&'a Path>,
     fitted: retainpdf_json::Object,
     hits: usize,
@@ -81,7 +84,9 @@ pub(super) fn run(engine: &Engine, input: &Path, out: &Path, tables: bool) -> Re
 
 fn context<'a>(engine: &Engine, out: Option<&'a Path>) -> Result<Context<'a>, Failure> {
     Ok(Context {
-        fonts: Fonts::load(engine)?,
+        fonts: resident::fonts(engine)?,
+        reused: 0,
+        reused_pages: 0,
         out,
         fitted: Default::default(),
         hits: 0,
@@ -136,6 +141,15 @@ pub(super) fn run_warm(
             cx.blocks.len()
         );
     }
+    if resident::current().is_some() && !tables {
+        retainpdf_stage_base::log!(
+            "incremental: prepainted_blocks={} full_pages={} drawn_now={} total_blocks={}",
+            cx.reused,
+            cx.reused_pages,
+            cx.blocks.len() - cx.reused,
+            cx.blocks.len()
+        );
+    }
     let overlay = out.join("overlay.pdf");
     paint::pdf(&overlay, &cx.sizes, cx.canvases, &cx.fonts)?;
     let layout = out.join("layout.json");
@@ -161,6 +175,7 @@ pub(super) fn run_warm(
         "engine"=>object!{"name"=>"retainpdf-render","version"=>engine.version.as_str(),"commit"=>""},
         "font"=>object!{"family"=>"Source Han Serif SC","weight"=>engine.weight() as i64},
         "painted"=>cx.blocks.len() as i64,"pages"=>pages,"blocks"=>Value::Array(cx.blocks),
+        "prepainted_blocks"=>cx.reused as i64,"prepainted_pages"=>cx.reused_pages as i64,
         "tables"=>Value::Array(cx.tables),"body_font"=>object!{"shared"=>cx.body_size},
         "continuation"=>Value::Array(cx.continuation),
         "math"=>object!{"formulas"=>cx.math_count,"failed"=>Value::Array(cx.failed)},

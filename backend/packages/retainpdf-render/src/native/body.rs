@@ -286,6 +286,7 @@ impl Context<'_> {
         for b in &blocks {
             by_page.entry(b.page).or_default().push(b)
         }
+        let resident = resident::current().is_some();
         for index in list(&input["pages"]) {
             let index = index.as_i64().ok_or_else(|| fail("bad page index"))?;
             let p = pages.get(&index).ok_or_else(|| fail("missing page"))?;
@@ -293,6 +294,7 @@ impl Context<'_> {
             let w = num(&sheet["width"], num(&p["width"], 0.));
             let h = num(&sheet["height"], num(&p["height"], 0.));
             let mut canvas = Canvas::default();
+            let before = (self.blocks.len(), self.reused);
             let mut occupied: Vec<(Rect, &str)> = Vec::new();
             for b in by_page.remove(&index).unwrap_or_default() {
                 let (atoms, seed) = if let Some(pair) = flows.remove(b.item) {
@@ -302,7 +304,7 @@ impl Context<'_> {
                 };
                 // 接续组的断点取决于其它页的框，在最终排版时整组计算。
                 let cached = cache.get(&(index as usize)).and_then(|p| p.fits.get(b.item));
-                let key = if self.out.is_none() || cached.is_some() {
+                let key = if resident || self.out.is_none() || cached.is_some() {
                     fit_key(&atoms, b.frame, seed, b.indent)
                 } else {
                     String::new()
@@ -317,7 +319,28 @@ impl Context<'_> {
                     }
                     None => fit(&atoms, b.frame, seed, b.indent),
                 };
+                let align = if b.bold && ((b.frame.x0 + b.frame.x1 - w).abs() < 0.05 * w) {
+                    "center"
+                } else if b.kind == "body" {
+                    "justify"
+                } else {
+                    "left"
+                };
+                let style = StyleBox {
+                    id: b.id,
+                    frame: b.frame,
+                    size,
+                    ink: b.ink,
+                    align,
+                    spacing,
+                    bold: b.bold,
+                    center_y: lines.len() == 1,
+                };
+                let draw_key = resident.then(|| resident::key(&style, &atoms, &key));
                 if self.out.is_none() {
+                    if let Some(key) = draw_key {
+                        resident::remember(key, &style, &atoms, &lines, &self.fonts);
+                    }
                     self.fitted
                         .insert(b.item, object! {"key"=>key,"size"=>size,"spacing"=>spacing});
                     continue;
@@ -375,25 +398,16 @@ impl Context<'_> {
                     break;
                 }
                 canvas.cover(b.id, b.cover, b.fill);
-                let align = if b.bold && ((b.frame.x0 + b.frame.x1 - w).abs() < 0.05 * w) {
-                    "center"
-                } else if b.kind == "body" {
-                    "justify"
+                if let Some(block) = draw_key.as_deref().and_then(resident::take) {
+                    canvas.append(block);
+                    self.reused += 1;
                 } else {
-                    "left"
-                };
-                StyleBox {
-                    id: b.id,
-                    frame: b.frame,
-                    size,
-                    ink: b.ink,
-                    align,
-                    spacing,
-                    bold: b.bold,
-                    center_y: lines.len() == 1,
+                    style.paint(&atoms, &lines, &mut canvas, &self.fonts);
                 }
-                .paint(&atoms, &lines, &mut canvas, &self.fonts);
                 self.blocks.push(object!{"id"=>b.id,"item_id"=>b.item,"page"=>index,"kind"=>b.kind,"seed_font_size"=>b.seed,"final_font_size"=>size,"line_height"=>spacing,"font_weight"=>if b.bold{"bold"}else{"regular"},"lines"=>lines.len() as i64,"overflow"=>over.max(right)>0.5,"overflow_pt"=>over,"overflow_right_pt"=>right});
+            }
+            if self.reused > before.1 && self.blocks.len() - before.0 == self.reused - before.1 {
+                self.reused_pages += 1;
             }
             self.page(index, w, h, canvas);
         }

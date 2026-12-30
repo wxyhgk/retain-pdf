@@ -36,4 +36,4 @@ pub use prewarm::prewarm_domain;
 pub use replay::replay;
 pub use revise::revise;
 pub use spec::Spec;
-pub use stage::run;
+pub use stage::{run, run_stage};

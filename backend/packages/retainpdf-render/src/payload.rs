@@ -39,8 +39,7 @@ pub(crate) fn prepared(document: &Document, pages: &[Page], cache: &crate::incre
             profile.insert(&*page.index.to_string(), object! { "items" => colors });
         }
     }
-    let parts: Vec<Part<'_>> = pages.iter().flat_map(|page| page.items.iter().zip(&page.texts)).map(|(item, text)| Part { item, text }).collect();
-    join_paragraphs(&parts, &mut translations)?;
+    join_pages(pages.iter(), &mut translations)?;
     Ok(Payload { translations, profile: object! { "pages" => profile } })
 }
 
@@ -126,6 +125,11 @@ fn item_colors(document: &Document, id: Ref, page: &Page, measured: &[Item<'_>],
 struct Part<'a> {
     item: &'a Value,
     text: &'a ItemText,
+}
+
+pub(crate) fn join_pages<'a>(pages: impl Iterator<Item = &'a Page>, translations: &mut [Object]) -> Result<()> {
+    let parts: Vec<Part<'_>> = pages.flat_map(|page| page.items.iter().zip(&page.texts)).map(|(item, text)| Part { item, text }).collect();
+    join_paragraphs(&parts, translations)
 }
 
 /// 跨栏、跨页的一段：接成整段标在每一块上，引擎按各框的大小在行末重新切。

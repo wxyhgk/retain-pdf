@@ -124,6 +124,19 @@ pub(super) struct Canvas {
     pub blocks: Vec<Value>,
 }
 impl Canvas {
+    // 逐块移入同一页。保持原来的色块顺序、字体分组及组内字序。
+    pub fn append(&mut self, block: Self) {
+        self.fills.fills.extend(block.fills.fills);
+        self.blocks.extend(block.blocks);
+        for (key, sheet) in block.ink {
+            let page = self
+                .ink
+                .entry(key)
+                .or_insert_with(|| Sheet { ink: sheet.ink, ..Default::default() });
+            page.texts.extend(sheet.texts);
+        }
+    }
+
     pub fn cover(&mut self, id: &str, r: Rect, color: Rgb) {
         let coords = [r.x0, r.y0, r.x1, r.y1];
         self.fills.fills.push((coords, color));
@@ -233,6 +246,7 @@ pub(super) fn formula(
     tex: &str,
     fonts: &Fonts,
     out: Option<&Path>,
+    capture: Option<&mut String>,
 ) -> Result<(Layout, String), String> {
     let layout = retainpdf_math::typeset::layout_measured(tex, false, &|c| {
         let Some((face, w)) = fonts.lookup(c, false, true) else {
@@ -250,9 +264,16 @@ pub(super) fn formula(
             None => (w, 0.74, 0.2),
         }
     })?;
-    let Some(out) = out else { return Ok((layout, String::new())) };
+    if out.is_none() && capture.is_none() {
+        return Ok((layout, String::new()));
+    }
     let svg = fonts.svg(&layout)?;
     let name = format!("math/{}.svg", &sha256_hex(svg.as_bytes())[..16]);
-    std::fs::write(out.join(&name), svg).map_err(|e| e.to_string())?;
+    if let Some(out) = out {
+        std::fs::write(out.join(&name), &svg).map_err(|e| e.to_string())?;
+    }
+    if let Some(capture) = capture {
+        *capture = svg;
+    }
     Ok((layout, name))
 }

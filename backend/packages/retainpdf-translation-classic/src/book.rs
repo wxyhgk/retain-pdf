@@ -147,11 +147,7 @@ pub fn translate(
     flusher.on_flush = Some(Box::new(|book, changed| {
         checkpoint().update(Phase::Translating, book, paths, Changes::Hinted(changed))?;
         if let Some(queue) = layout {
-            for &page in changed.keys() {
-                if let Some(items) = book.get(&page) {
-                    queue.submit(document, page, items);
-                }
-            }
+            queue.submit_changed(document, changed.keys().filter_map(|page| book.get(page).map(|items| (*page, items.as_slice()))));
         }
         Ok(())
     }));

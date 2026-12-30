@@ -35,8 +35,7 @@ impl Context<'_> {
                 let tex = t.body();
                 self.math_count += 1;
                 if !self.math.contains_key(tex) {
-                    self.math
-                        .insert(tex.to_owned(), paint::formula(tex, &self.fonts, self.out));
+                    self.math.insert(tex.to_owned(), resident::formula(tex, &self.fonts, self.out));
                 }
                 match &self.math[tex] {
                     Ok(pair) => {

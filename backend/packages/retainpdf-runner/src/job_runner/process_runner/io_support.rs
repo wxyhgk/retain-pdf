@@ -14,7 +14,7 @@ use tokio::time::timeout;
 use crate::db::{PipelineAttemptCursor, PipelineStageObservation, PipelineUnitCommit};
 use crate::job_events::cas_persist_job_with_resources;
 use crate::models::api::{redact_text, sensitive_values};
-use crate::models::domain::{job_user_stage, now_iso, JobRuntimeState};
+use crate::models::domain::{job_stage_detail, job_stage_str, job_user_stage, now_iso, JobRuntimeState, JobStage};
 
 use crate::job_runner::JobPersistDeps;
 
@@ -169,6 +169,7 @@ pub(super) async fn read_stdout(
     )?;
     let mut gate = PersistGate::new(&job, Instant::now());
     let mut progress = ProgressMark::default();
+    let mut pending_pdf = None;
     // 读过、但还没写进库的行（被合并掉了，或者刚读到还没走到落库）。
     let mut pending = false;
     // 被取消、别人落了终态、行没了：不再写这个任务。
@@ -219,11 +220,24 @@ pub(super) async fn read_stdout(
                 if progress.advanced_by(&observation) {
                     *last_progress_at.lock().await = Instant::now();
                 }
+                let finished = observation.stage == "finished" && observation.event_type == "stage_transition";
+                if observation.stage == "render_prepare" && job.command.get(4).is_some_and(|s| s == "--then-render") {
+                    job.stage = Some(job_stage_str(JobStage::Rendering).to_owned());
+                    job.stage_detail = Some(job_stage_detail(JobStage::Rendering).to_owned());
+                    job.progress_current = None;
+                    job.progress_total = None;
+                    job.sync_runtime_state();
+                }
                 apply_durable_stage_observation(
                     persist.db.as_ref(),
                     &mut pipeline_cursor,
                     observation,
                 )?;
+                if finished {
+                    if let Some(pdf) = pending_pdf.take() {
+                        apply_durable_artifact_commit(persist.db.as_ref(), &mut pipeline_cursor, pdf)?;
+                    }
+                }
             }
             if let Some(observation) = parse_pipeline_checkpoint_line(&line) {
                 *last_progress_at.lock().await = Instant::now();
@@ -231,7 +245,13 @@ pub(super) async fn read_stdout(
             }
             if let Some(artifact) = parse_artifact_published_line(&line) {
                 *last_progress_at.lock().await = Instant::now();
-                apply_durable_artifact_commit(persist.db.as_ref(), &mut pipeline_cursor, artifact)?;
+                // apply_job_stdout_line 已经登记 PDF，马上可以取。阅读器未收尾时不能
+                // 先提交整阶段完成，否则恢复时可能误拿翻译阶段的 summary。
+                if artifact.artifact_key == "output_pdf" && artifact.reader_pending {
+                    pending_pdf = Some(artifact);
+                } else {
+                    apply_durable_artifact_commit(persist.db.as_ref(), &mut pipeline_cursor, artifact)?;
+                }
             }
             if is_cancel_requested_any(&canceled_jobs, &job.job_id, &extra_cancel_job_ids).await {
                 stopped = true;
@@ -550,6 +570,7 @@ mod tests {
             PublishedArtifactLine {
                 artifact_key: "output_pdf".to_string(),
                 path: output.to_string_lossy().into_owned(),
+                reader_pending: false,
             },
         )
         .expect("commit render output");
@@ -569,5 +590,58 @@ mod tests {
         assert_eq!(stage.status, "completed");
 
         let _ = fs::remove_dir_all(root);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod resident_tests {
+    use super::*;
+    use crate::models::domain::{JobSnapshot, JobStatusKind};
+    use crate::models::request::CreateJobInput;
+    use std::process::Stdio;
+
+    #[tokio::test]
+    async fn early_pdf_is_visible_but_only_finished_commits_render() {
+        let deps = crate::job_runner::process_runner::tests::test_runtime_deps(1);
+        for finish in [false, true] {
+            let id = if finish { "resident-ok" } else { "resident-interrupted" };
+            let mut job = JobSnapshot::new(
+                id.into(),
+                CreateJobInput::default(),
+                ["worker", "translate-only", "--spec", "translate", "--then-render", "render"].map(String::from).to_vec(),
+            );
+            job.stage = Some("translating".into());
+            job.status = JobStatusKind::Running;
+            deps.db.save_job(&job).unwrap();
+            let output = deps.persist.data_root.join(format!("{id}.pdf"));
+            std::fs::write(&output, b"%PDF-1.7").unwrap();
+            let stage = |seq: u64, stage: &str| serde_json::json!({
+                "schema": "pipeline_stage_observation_v1", "schema_version": 1, "job_id": id,
+                "seq": seq, "ts": "2026-10-31T00:00:00Z", "stage": stage, "message": stage,
+                "event_type": "stage_transition", "payload": {}
+            });
+            let mut events = vec![
+                stage(1, "render_prepare"),
+                serde_json::json!({"event_type":"artifact_published","payload":{
+                    "artifact_key":"output_pdf","path":output,"reader_pending":true
+                }}),
+                stage(3, "rendering"),
+            ];
+            if finish { events.push(stage(4, "finished")); }
+            let lines = events.iter().map(serde_json::Value::to_string).collect::<Vec<_>>().join("\n");
+            let mut child = tokio::process::Command::new("printf")
+                .args(["%s\n", &lines]).stdout(Stdio::piped()).spawn().unwrap();
+            let (_, result) = read_stdout(
+                deps.persist.clone(), Arc::default(), job.into_runtime(), child.stdout.take().unwrap(),
+                vec![], vec![], Arc::new(Mutex::new(Instant::now())), Arc::new(Mutex::new(Instant::now())), Arc::default(),
+            ).await.unwrap();
+            assert!(child.wait().await.unwrap().success());
+            assert_eq!(result.stage.as_deref(), Some("rendering"));
+            assert!(result.artifacts.as_ref().unwrap().output_pdf.is_some());
+            let stage = deps.db.running_pipeline_stage_state(id).unwrap().unwrap();
+            assert_eq!(stage.stage_key, "render");
+            assert_eq!(stage.status, if finish { "completed" } else { "running" });
+        }
+        let _ = std::fs::remove_dir_all(&deps.config.project_root);
     }
 }

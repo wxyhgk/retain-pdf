@@ -45,13 +45,15 @@ pub fn run(path: &Path) -> Result<(), String> {
     let events = EventWriter::new(&spec.job_id, &spec.dir(JobDir::Logs), "", StdoutSink).map_err(|error| failed(error, &WORKER))?;
     let events = Events::from(events);
     refine::run(&spec, &params, &events);
-    stage::run(&spec, &events, &say).map_err(|stop| match stop {
+    stage::run_with_report(&spec, &events, &say, || {
+        if !spec.is_study() {
+            refresh_after_render(&spec.job_root, Some(spec.translations_dir()));
+        }
+    })
+    .map_err(|stop| match stop {
         Stop::Failed(error) => failed(error, &WORKER),
         Stop::Engine(failure) => failed(engine_failure(failure), &WORKER),
     })?;
-    if !spec.is_study() {
-        refresh_after_render(&spec.job_root, Some(spec.translations_dir()));
-    }
     Ok(())
 }
 

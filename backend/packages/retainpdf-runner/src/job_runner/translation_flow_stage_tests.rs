@@ -142,3 +142,21 @@ async fn render_stage_refuses_to_revive_a_canceled_row() {
     );
     cleanup(&deps);
 }
+
+#[test]
+fn a_combined_worker_only_handles_plain_classic_jobs() {
+    let deps = crate::job_runner::process_runner::tests::test_runtime_deps(1);
+    let mut job = snapshot("combined").into_runtime();
+    job.command = vec!["worker".into(), "translate-only".into(), "--spec".into(), "job.json".into()];
+    job.request_payload.translation.engine = "legacy".into();
+    job.request_payload.translation.refine = "off".into();
+    if !retainpdf_data::runtime_assets::downloads_enabled() && !std::env::var("RETAIN_INCREMENTAL_LAYOUT").is_ok_and(|s| s == "0") {
+        assert!(super::can_chain(&deps, &job));
+    }
+    job.request_payload.translation.refine = "always".into();
+    assert!(!super::can_chain(&deps, &job));
+    job.request_payload.translation.refine = "off".into();
+    job.request_payload.translation.engine = "agent".into();
+    assert!(!super::can_chain(&deps, &job));
+    cleanup(&deps);
+}
