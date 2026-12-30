@@ -180,18 +180,35 @@ impl Context<'_> {
         Ok(result)
     }
 
-    pub fn body(&mut self, input: &Value, base: &Path) -> Result<(), Failure> {
+    pub fn body(
+        &mut self,
+        input: &Value,
+        base: &Path,
+        cache: &crate::incremental::Cache,
+    ) -> Result<(), Failure> {
         let load = |key: &str| read(&base.join(text(&input[key])));
         let doc = load("document_path")?;
         let items = load("translations_path")?;
         let style = load("visual_profile_path")?;
         let drawings = load("drawings_path")?;
+        self.body_data(input, &doc, &items, &style, &drawings, cache)
+    }
+
+    pub(super) fn body_data(
+        &mut self,
+        input: &Value,
+        doc: &Value,
+        items: &Value,
+        style: &Value,
+        drawings: &Value,
+        cache: &crate::incremental::Cache,
+    ) -> Result<(), Failure> {
         let pages: HashMap<_, _> = list(&doc["pages"])
             .iter()
             .filter_map(|p| Some((p["page_index"].as_i64()?, p)))
             .collect();
         let mut blocks = Vec::new();
-        for item in list(&items) {
+        for item in list(items) {
             let translated = text(&item["translated_text"]).trim();
             if translated.is_empty() {
                 continue;
@@ -283,7 +300,28 @@ impl Context<'_> {
                 } else {
                     (self.atoms(b.translated, b.bold)?, b.seed)
                 };
-                let (size, lines, spacing) = fit(&atoms, b.frame, seed, b.indent);
+                // 接续组的断点取决于其它页的框，在最终排版时整组计算。
+                let cached = cache.get(&(index as usize)).and_then(|p| p.fits.get(b.item));
+                let key = if self.out.is_none() || cached.is_some() {
+                    fit_key(&atoms, b.frame, seed, b.indent)
+                } else {
+                    String::new()
+                };
+                let ready = cached
+                    .filter(|_| text(&b.flow["group"]).is_empty())
+                    .and_then(|row| reuse(row, &key, &atoms, b.frame, seed, b.indent));
+                let (size, lines, spacing) = match ready {
+                    Some(v) => {
+                        self.hits += 1;
+                        v
+                    }
+                    None => fit(&atoms, b.frame, seed, b.indent),
+                };
+                if self.out.is_none() {
+                    self.fitted
+                        .insert(b.item, object! {"key"=>key,"size"=>size,"spacing"=>spacing});
+                    continue;
+                }
                 let over = (height(&lines, spacing) * size - b.frame.height()).max(0.);
                 let right = lines
                     .iter()
@@ -364,4 +402,45 @@ impl Context<'_> {
         }
         Ok(())
     }
+}
+
+// 缓存的是试排决定的字号和行距。最终字形、公式、碰撞检查都用当前引擎；
+// 字体更换、公式尺寸、缩进、可用框或译文任一变化都不能复用旧结果。
+fn fit_key(atoms: &[Atom], frame: Rect, seed: f64, indent: f64) -> String {
+    let mut bytes = Vec::new();
+    for v in [frame.width(), frame.height(), seed, indent] {
+        bytes.extend(v.to_le_bytes());
+    }
+    for atom in atoms {
+        bytes.extend(atom.text.len().to_le_bytes());
+        bytes.extend(atom.text.as_bytes());
+        bytes.push(atom.newline as u8);
+        bytes.extend(atom.gap.to_le_bytes());
+        bytes.extend(atom.width.to_le_bytes());
+        bytes.push(atom.math.is_some() as u8);
+        if let Some((m, _)) = &atom.math {
+            bytes.extend(m.ascent.to_le_bytes());
+            bytes.extend(m.descent.to_le_bytes());
+        }
+    }
+    retainpdf_py::hash::sha256_hex(&bytes)
+}
+
+fn reuse(
+    row: &Value,
+    key: &str,
+    atoms: &[Atom],
+    frame: Rect,
+    seed: f64,
+    indent: f64,
+) -> Option<(f64, Vec<Line>, f64)> {
+    let size = row["size"].as_f64()?;
+    let spacing = row["spacing"].as_f64()?;
+    if row["key"].as_str() != Some(key)
+        || !(0.1..=seed.max(0.1)).contains(&size)
+        || !(1.13..=1.55).contains(&spacing)
+    {
+        return None;
+    }
+    Some((size, wrap(atoms, frame.width() / size, indent), spacing))
 }

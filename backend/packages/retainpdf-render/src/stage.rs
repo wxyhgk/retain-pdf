@@ -144,18 +144,31 @@ fn ignored(text: &dyn Fn(&str) -> String, compress_dpi: i64) -> Vec<(&'static st
 }
 
 /// 可编辑的叠在原页上；扫描件、满页是图的只输出译文页，底下垫图。
-fn effective_mode(spec: &Spec, source: &Document, log: &dyn Fn(&str)) -> Result<&'static str, Stop> {
+fn effective_mode(spec: &Spec, source: &Document, log: &dyn Fn(&str), cache: &crate::incremental::Cache) -> Result<&'static str, Stop> {
     if let Some(mode) = MODES.into_iter().find(|mode| *mode == spec.mode) {
         return Ok(mode);
     }
     let ids = source.page_ids().map_err(stop)?;
     let end = spec.last.map_or(ids.len(), |last| ids.len().min(last + 1));
-    let pages: Vec<_> = ids[spec.first.min(end)..end].iter().take(SAMPLES).map(|id| analyze(source, *id)).collect();
+    let pages: Vec<_> = ids[spec.first.min(end)..end]
+        .iter()
+        .take(SAMPLES)
+        .enumerate()
+        .map(|(i, id)| {
+            cache.get(&(spec.first + i)).map_or_else(
+                || {
+                    let p = analyze(source, *id);
+                    (p.kind, p.visible_text)
+                },
+                |p| (p.kind, p.visible),
+            )
+        })
+        .collect();
     let half = pages.len().div_ceil(2).max(1);
-    let count = |is: &dyn Fn(&crate::analysis::PageAnalysis) -> bool| pages.iter().filter(|page| is(page)).count();
-    let (mode, why) = if count(&|page| page.kind == PageKind::PseudoEditableScan) >= half {
+    let count = |is: &dyn Fn(&(PageKind, bool)) -> bool| pages.iter().filter(|page| is(page)).count();
+    let (mode, why) = if count(&|page| page.0 == PageKind::PseudoEditableScan) >= half {
         ("typst_visual", "pseudo-editable scan or tiled image background PDF")
-    } else if count(&|page| page.kind == PageKind::EditableText && page.visible_text) < half {
+    } else if count(&|page| page.0 == PageKind::EditableText && page.1) < half {
         ("typst_visual", "non-editable PDF")
     } else {
         ("overlay", "editable PDF default route")
@@ -272,18 +285,18 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
     let started = Instant::now();
     let mut pages = translations::load(&spec.translations_dir, spec.manifest.as_deref())?;
     pages.retain(|page, _| *page >= spec.first && spec.last.is_none_or(|last| *page <= last));
-    let source = Document::open(&spec.source_pdf).map_err(stop)?;
-    let mode = effective_mode(spec, &source, log)?;
+    let text = std::fs::read_to_string(&spec.document)
+        .map_err(|error| Stop::Engine(Failure::new("document_missing", format!("需要 document.v1.json：{}（{error}）", spec.document.display()))))?;
+    let ocr = retainpdf_json::parse(&text)?;
+
+    let (source, cache) = crate::incremental::open(&spec.job_root, &spec.source_pdf, &ocr, pages.keys().copied()).map_err(stop)?;
+    let mode = effective_mode(spec, &source, log, &cache)?;
     let total = pages.len();
     events.reset_render_page_progress();
     let payload = [("effective_render_mode", Value::from(mode)), ("render_total", (total as i64).into())].into_iter().collect();
     events.stage_transition(Event { stage: "rendering", message: "开始渲染翻译 PDF", payload, ..Event::default() })?;
 
     let engine = Engine::find().map_err(Stop::Engine)?;
-    let text = std::fs::read_to_string(&spec.document)
-        .map_err(|error| Stop::Engine(Failure::new("document_missing", format!("需要 document.v1.json：{}（{error}）", spec.document.display()))))?;
-    let ocr = retainpdf_json::parse(&text)?;
-
     let preparing = Preparing { events, done: Cell::new(0) };
     preparing.next()?;
     // 目录页只换标题；定不了就整条照正文重排
@@ -298,7 +311,7 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
     pages.values_mut().for_each(|items| toc_replace::hold_page_labels(items));
     let pages = pages.into_iter().map(|(index, items)| Page::new(index, items)).collect::<Result<Vec<_>, _>>()?;
     preparing.next()?;
-    let base = base::build(&source, &pages, &ocr, mode != "overlay")?;
+    let base = base::build_warm(&source, &pages, &ocr, mode != "overlay", &cache)?;
     let output = spec.dir(JobDir::Rendered).join(&spec.output_name);
     let work_dir = spec.dir(JobDir::Rendered).join(JobDir::Typst.name()).join("rpr-fit-engine");
     preparing.next()?;
@@ -306,17 +319,8 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
     preparing.next()?;
 
     let now = || time::to_micros(time::micros(SystemTime::now()));
-    let book = Book {
-        source: &source,
-        base: &base.document,
-        pages: &pages,
-        ocr: &ocr,
-        font: FONT,
-        mode,
-        work_dir: &work_dir,
-        events,
-    };
-    let mut made = book.render(&engine, &now()).map_err(Stop::Engine)?;
+    let book = Book { source: &source, base: &base.document, pages: &pages, ocr: &ocr, font: FONT, mode, work_dir: &work_dir, events };
+    let mut made = book.render_warm(&engine, &now(), &cache).map_err(Stop::Engine)?;
 
     let (toc, entries) = match toc.and_then(|plan| plan.apply(&mut made.document, &made.positions)) {
         Ok(done) => done,
@@ -332,6 +336,9 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
 
     // 先写临时文件再换名：重新排版时阅读页还开着上一份
     atomic_write_bytes(&output, &made.document.to_bytes(), false)?;
+    if !cache.is_empty() {
+        log(&format!("incremental: pdf_written_ms={}", started.elapsed().as_millis()));
+    }
     let input = reader_layout::Input {
         layout: &made.run.layout,
         engine_version: made.diagnostics.get("rpr_engine_version").and_then(Value::as_str).unwrap_or_default(),

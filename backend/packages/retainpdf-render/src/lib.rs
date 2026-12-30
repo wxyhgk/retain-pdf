@@ -26,6 +26,7 @@ pub mod engine;
 pub mod engine_text;
 pub mod fit_report;
 pub mod formulas;
+pub mod incremental;
 pub mod item_text;
 pub mod links;
 pub mod measure;

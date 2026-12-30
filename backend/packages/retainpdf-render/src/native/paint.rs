@@ -229,7 +229,11 @@ pub(super) fn pdf(
     }
     doc.save(path).map_err(fail)
 }
-pub(super) fn formula(tex: &str, fonts: &Fonts, out: &Path) -> Result<(Layout, String), String> {
+pub(super) fn formula(
+    tex: &str,
+    fonts: &Fonts,
+    out: Option<&Path>,
+) -> Result<(Layout, String), String> {
     let layout = retainpdf_math::typeset::layout_measured(tex, false, &|c| {
         let Some((face, w)) = fonts.lookup(c, false, true) else {
             return (0.6, 0.74, 0.2);
@@ -246,6 +250,7 @@ pub(super) fn formula(tex: &str, fonts: &Fonts, out: &Path) -> Result<(Layout, S
             None => (w, 0.74, 0.2),
         }
     })?;
+    let Some(out) = out else { return Ok((layout, String::new())) };
     let svg = fonts.svg(&layout)?;
     let name = format!("math/{}.svg", &sha256_hex(svg.as_bytes())[..16]);
     std::fs::write(out.join(&name), svg).map_err(|e| e.to_string())?;

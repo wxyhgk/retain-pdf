@@ -51,7 +51,9 @@ fn write(p: &Path, data: &Value) -> Result<(), Failure> {
 
 struct Context<'a> {
     fonts: Fonts,
-    out: &'a Path,
+    out: Option<&'a Path>,
+    fitted: retainpdf_json::Object,
+    hits: usize,
     math: HashMap<String, Result<(Layout, String), String>>,
     failed: Vec<Value>,
     math_count: i64,
@@ -74,12 +76,15 @@ impl Context<'_> {
 }
 
 pub(super) fn run(engine: &Engine, input: &Path, out: &Path, tables: bool) -> Result<Run, Failure> {
-    let start = Instant::now();
-    let data = read(input)?;
-    std::fs::create_dir_all(out.join("math")).map_err(fail)?;
-    let mut cx = Context {
+    run_warm(engine, input, out, tables, &Default::default())
+}
+
+fn context<'a>(engine: &Engine, out: Option<&'a Path>) -> Result<Context<'a>, Failure> {
+    Ok(Context {
         fonts: Fonts::load(engine)?,
         out,
+        fitted: Default::default(),
+        hits: 0,
         math: HashMap::new(),
         failed: vec![],
         math_count: 0,
@@ -92,16 +97,44 @@ pub(super) fn run(engine: &Engine, input: &Path, out: &Path, tables: bool) -> Re
         collisions: vec![],
         body_size: 0.,
         continuation: vec![],
-    };
+    })
+}
+
+pub(super) fn prefit(
+    input: &Value,
+    doc: &Value,
+    items: &Value,
+    style: &Value,
+    drawings: &Value,
+) -> Result<Value, Failure> {
+    let mut cx = context(&Engine::find()?, None)?;
+    cx.body_data(input, doc, items, style, drawings, &Default::default())?;
+    Ok(cx.fitted.into())
+}
+
+pub(super) fn run_warm(
+    engine: &Engine,
+    input: &Path,
+    out: &Path,
+    tables: bool,
+    cache: &crate::incremental::Cache,
+) -> Result<Run, Failure> {
+    let start = Instant::now();
+    let data = read(input)?;
+    std::fs::create_dir_all(out.join("math")).map_err(fail)?;
+    let mut cx = context(engine, Some(out))?;
     if tables {
         cx.tables(&data)?
     } else {
-        cx.body(
-            &data,
-            input
-                .parent()
-                .ok_or_else(|| fail("missing input directory"))?,
-        )?
+        cx.body(&data, input.parent().ok_or_else(|| fail("missing input directory"))?, cache)?
+    }
+    if !cache.is_empty() {
+        retainpdf_stage_base::log!(
+            "incremental: source_pages={} reused_blocks={} total_blocks={}",
+            cache.len(),
+            cx.hits,
+            cx.blocks.len()
+        );
     }
     let overlay = out.join("overlay.pdf");
     paint::pdf(&overlay, &cx.sizes, cx.canvases, &cx.fonts)?;

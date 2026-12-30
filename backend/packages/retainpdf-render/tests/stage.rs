@@ -166,3 +166,52 @@ fn the_word_layout_covers_the_original_text_with_the_translation() {
         assert!(right > 500.0 && right < 600.0, "{right}");
     }
 }
+
+#[test]
+fn incremental_matches_cold_and_invalidates_after_edits() {
+    let job = Job::new("incremental");
+    let spec = job.spec(Object::new()).unwrap();
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    let pdf = job.0.join("rendered/paper-translated.pdf");
+    let layout = job.0.join("rendered/typst/rpr-fit-engine/out/layout.json");
+    let render = || {
+        let logs = Mutex::new(Vec::new());
+        run(&spec, &events, &|line| logs.lock().unwrap().push(line.to_owned())).unwrap();
+        let warm = logs.into_inner().unwrap().iter().any(|s| s.starts_with("incremental: pdf_written_ms="));
+        (warm, std::fs::read(&pdf).unwrap(), read(layout.clone()))
+    };
+    let (warm, cold_pdf, cold_layout) = render();
+    assert!(!warm);
+    let ocr = job.0.join("ocr/normalized/document.v1.json");
+    let path = job.0.join("translated/page-001.json");
+    let mut items = read(path.clone());
+    let cache = job.0.join("artifacts/render_prewarm/layout-v1/0.bin");
+    let Some(queue) = retainpdf_render::incremental::Queue::start(Some(&job.0.join("source/paper.pdf")), &job.0.join("translated")) else {
+        assert_eq!(std::env::var("RETAIN_INCREMENTAL_LAYOUT").as_deref(), Ok("0"));
+        return;
+    };
+    queue.submit(&read(ocr.clone()), 0, items.as_array().unwrap());
+    for _ in 0..500 {
+        if cache.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    drop(queue);
+    assert!(cache.exists());
+    assert_eq!(render(), (true, cold_pdf.clone(), cold_layout));
+    // 同一份原件补译：字体、行距、公式及最终字形必须来自本次的译文。
+    items.as_array_mut().unwrap()[0].as_object_mut().unwrap().insert("translated_text", "电子能量 $E=mc^2$ 与质量有关。");
+    write(&path, &items);
+    let (warm, changed_pdf, changed_layout) = render();
+    assert!(warm);
+    assert_ne!(changed_pdf, cold_pdf);
+    let cached = std::fs::read(&cache).unwrap();
+    std::fs::write(&cache, b"interrupted").unwrap();
+    assert_eq!(render(), (false, changed_pdf, changed_layout));
+    std::fs::write(&cache, cached).unwrap();
+    let mut document = read(ocr.clone());
+    document.as_object_mut().unwrap().get_mut("pages").unwrap().as_array_mut().unwrap()[0].as_object_mut().unwrap().insert("revision", 2_i64);
+    write(&ocr, &document);
+    assert!(!render().0);
+}

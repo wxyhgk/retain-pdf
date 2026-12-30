@@ -288,7 +288,12 @@ fn save_fonts(dir: &Path, faces: &[Value], pages: &BTreeMap<usize, Object>, engi
             continue;
         };
         let chars: Vec<char> = chars.iter().copied().collect();
-        let options = SubsetOptions { format: Format::Woff2, layout: true, hints: true, ..SubsetOptions::default() };
+        let options = SubsetOptions {
+            format: if crate::incremental::disabled() { Format::Woff2 } else { Format::Woff2Fast },
+            layout: true,
+            hints: true,
+            ..SubsetOptions::default()
+        };
         let font = Font::parse(std::fs::read(&path).map_err(text_of)?, 0);
         let data = font.and_then(|font| font.subset(&[], &chars, &options)).ok_or_else(|| format!("cannot subset {}", path.display()))?.data;
         let name = format!("{FONTS}/{key}.woff2");
