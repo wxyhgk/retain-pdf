@@ -63,15 +63,15 @@ impl PagePlan {
 }
 
 /// 页面上画了什么，按用处分好。坐标是看到的样子（左上角原点）。
-struct Drawn {
-    text: Vec<Rect>,
-    images: Vec<Rect>,
+pub(crate) struct Drawn {
+    pub(crate) text: Vec<Rect>,
+    pub(crate) images: Vec<Rect>,
     /// 删字删不掉的：线条、画成路径的字。
-    vectors: Vec<Rect>,
+    pub(crate) vectors: Vec<Rect>,
 }
 
 impl Drawn {
-    fn new(shapes: Vec<Shape>) -> Self {
+    pub(crate) fn new(shapes: Vec<Shape>) -> Self {
         let mut drawn = Self { text: Vec::new(), images: Vec::new(), vectors: Vec::new() };
         for shape in shapes {
             let rect = shape_rect(&shape);
@@ -109,6 +109,10 @@ fn around(rect: &Rect, guards: &[Rect]) -> Vec<Rect> {
 
 /// 这一页擦哪里。`protected`：译文里没有、原文要留着的块。
 pub fn plan_page(document: &Document, page: Ref, items: &[Item], protected: &[Rect]) -> PagePlan {
+    plan_with(document, page, items, protected, None)
+}
+
+pub(crate) fn plan_with(document: &Document, page: Ref, items: &[Item], protected: &[Rect], cached: Option<&Drawn>) -> PagePlan {
     let strip: Vec<&Item> = items.iter().filter(|item| item.action == Action::Strip).collect();
     if strip.is_empty() {
         return PagePlan::default();
@@ -121,7 +125,14 @@ pub fn plan_page(document: &Document, page: Ref, items: &[Item], protected: &[Re
         return PagePlan::default();
     }
     let placement = Placement::of(document, page);
-    let drawn = Drawn::new(document.shapes(page).unwrap_or_default());
+    let scanned;
+    let drawn = match cached {
+        Some(value) => value,
+        None => {
+            scanned = Drawn::new(document.shapes(page).unwrap_or_default());
+            &scanned
+        }
+    };
     // 有的 OCR 给的框其实是左下角原点：两种都试，看哪种压住的字多。只影响「对不对得上」，擦哪里一律按左上角算
     let raw: Vec<Rect> = strip.iter().map(|item| item.bbox).collect();
     let flipped: Vec<Rect> = raw.iter().map(|rect| placement.place(rect)).collect();

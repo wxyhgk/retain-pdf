@@ -50,24 +50,28 @@ pub fn failed(output: &Document, blocks: &[Placed], failed: &[&str]) -> Result<B
         by_page.entry(block.0.page).or_default().push(block);
     }
     let ids = output.page_ids()?;
-    for (page, blocks) in by_page {
-        let Some(id) = ids.get(page) else { continue };
-        for run in output.text_runs(*id)? {
-            if run.mode & 3 == 3 || run.opacity == 0.0 || !has_latex(&run.text) {
-                continue;
-            }
-            let key = squash(&run.text);
-            let mut named = blocks.iter().filter(|(_, text)| text.contains(&key)).peekable();
-            if named.peek().is_some() {
-                named.for_each(|(block, _)| found.entry(block.id.clone()).or_default().visible = true);
-                continue;
-            }
-            // 按字找不到就看落在哪块的框里
-            let shown = Rect::new(run.bbox[0], run.bbox[1], run.bbox[2], run.bbox[3]);
-            let overlap = |block: &Placed| block.bbox.map_or(0.0, |bbox| bbox.intersect(&shown).area());
-            let nearest = blocks.iter().map(|(block, _)| (overlap(block), block)).max_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((_, block)) = nearest.filter(|(area, _)| *area > 0.0) {
-                found.entry(block.id.clone()).or_default().visible = true;
+    let work: Vec<_> = by_page.into_iter().filter_map(|(page, blocks)| Some((*ids.get(page)?, blocks))).collect();
+    // 每次只留一小批页的字形。按原始页序归并检查结果。
+    for batch in work.chunks(8) {
+        let runs = crate::parallel::map(batch, |(id, _)| output.text_runs(*id));
+        for ((_, blocks), runs) in batch.iter().zip(runs) {
+            for run in runs? {
+                if run.mode & 3 == 3 || run.opacity == 0.0 || !has_latex(&run.text) {
+                    continue;
+                }
+                let key = squash(&run.text);
+                let mut named = blocks.iter().filter(|(_, text)| text.contains(&key)).peekable();
+                if named.peek().is_some() {
+                    named.for_each(|(block, _)| found.entry(block.id.clone()).or_default().visible = true);
+                    continue;
+                }
+                // 按字找不到就看落在哪块的框里
+                let shown = Rect::new(run.bbox[0], run.bbox[1], run.bbox[2], run.bbox[3]);
+                let overlap = |block: &Placed| block.bbox.map_or(0.0, |bbox| bbox.intersect(&shown).area());
+                let nearest = blocks.iter().map(|(block, _)| (overlap(block), block)).max_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, block)) = nearest.filter(|(area, _)| *area > 0.0) {
+                    found.entry(block.id.clone()).or_default().visible = true;
+                }
             }
         }
     }

@@ -70,20 +70,23 @@ impl<'a> Pages<'a> {
         Ok(Self { document, ids: document.page_ids()?, chars: BTreeMap::new() })
     }
 
+    fn read(document: &Document, ids: &[retainpdf_pdf::Ref], page: usize) -> Vec<Char> {
+        let text = ids.get(page).and_then(|id| document.text_page(*id).ok());
+        let (width, height) = ids.get(page).map_or((0.0, 0.0), |id| document.page_size(*id));
+        let whole = Rect::new(0.0, 0.0, width, height);
+        let mut all = Vec::new();
+        for line in text.iter().flat_map(|text| &text.blocks).flat_map(|block| &block.lines) {
+            let chars = line.spans.iter().flat_map(|span| &span.chars);
+            all.extend(
+                chars.map(|ch| Char { c: ch.c, bbox: Some(Rect::new(ch.bbox[0], ch.bbox[1], ch.bbox[2], ch.bbox[3])) }).filter(|ch| ch.is_in(&whole)),
+            );
+            all.push(Char { c: '\n', bbox: None });
+        }
+        all
+    }
+
     fn chars(&mut self, page: usize) -> Rc<Vec<Char>> {
-        let read = || {
-            let text = self.ids.get(page).and_then(|id| self.document.text_page(*id).ok());
-            let (width, height) = self.ids.get(page).map_or((0.0, 0.0), |id| self.document.page_size(*id));
-            let whole = Rect::new(0.0, 0.0, width, height);
-            let mut all = Vec::new();
-            for line in text.iter().flat_map(|text| &text.blocks).flat_map(|block| &block.lines) {
-                let chars = line.spans.iter().flat_map(|span| &span.chars);
-                all.extend(chars.map(|ch| Char { c: ch.c, bbox: Some(Rect::new(ch.bbox[0], ch.bbox[1], ch.bbox[2], ch.bbox[3])) }).filter(|ch| ch.is_in(&whole)));
-                all.push(Char { c: '\n', bbox: None });
-            }
-            Rc::new(all)
-        };
-        self.chars.entry(page).or_insert_with(read).clone()
+        self.chars.entry(page).or_insert_with(|| Rc::new(Self::read(self.document, &self.ids, page))).clone()
     }
 
     fn forget_before(&mut self, page: usize) {
@@ -235,64 +238,90 @@ pub fn relocate(output: &mut Document, source: &Document, blocks: &[Block], posi
         }
     }
     let (mut before, mut after) = (Pages::new(source)?, Pages::new(output)?);
-    for (page, blocks) in by_page {
-        let Some(position) = positions.get(&page).copied().filter(|position| *position < after.ids.len()) else { continue };
-        let Some(source_id) = before.ids.get(page).copied() else { continue };
-        let links = source.links(source_id);
-        if links.is_empty() {
-            continue;
+    // 解析文字层最耗时。限制每批页数，提前并行读出有链接的原页和对应译页，
+    // 匹配和占位仍然按原来的页序进行。
+    let mut pending = by_page.into_iter();
+    loop {
+        let batch: Vec<_> = pending
+            .by_ref()
+            .filter_map(|(page, blocks)| {
+                let position = positions.get(&page).copied().filter(|p| *p < after.ids.len())?;
+                let links = source.links(*before.ids.get(page)?);
+                (!links.is_empty()).then_some((page, position, blocks, links))
+            })
+            .take(6)
+            .collect();
+        if batch.is_empty() {
+            break;
         }
-        after.forget_before(positions.range(page.saturating_sub(KEEP_PAGES)..).next().map_or(position, |(_, position)| *position));
-        before.forget_before(page);
-        let source_chars = before.chars(page);
-        let current = output.links(after.ids[position]);
-        let mut passages: HashMap<(usize, &str), Passage> = HashMap::new();
-        let mut used: HashSet<(usize, Vec<[i64; 4]>)> = HashSet::new();
-        for link in links {
-            let area = Rect::new(link.bbox[0], link.bbox[1], link.bbox[2], link.bbox[3]);
-            let overlap = |block: &Block| block.bbox.intersect(&area).area();
-            let owner = blocks.iter().filter(|block| !block.bbox.intersect(&area).is_empty()).copied();
-            let owner = owner.reduce(|best, block| if overlap(block) > overlap(best) { block } else { best });
-            let Some(owner) = owner.filter(|owner| owner.translated) else {
-                result.unchanged += 1;
-                continue;
-            };
-            let anchor = anchor_text(&source_chars, &area, &patterns);
-            if anchor.is_empty() {
-                // 图标、图片上的链接，下面没有字
-                result.unchanged += 1;
-                continue;
+        let mut reads = Vec::new();
+        for &(page, position, _, _) in &batch {
+            reads.push((true, page));
+            if !after.chars.contains_key(&position) {
+                reads.push((false, position));
             }
-            let alone = [owner];
-            let members = groups.get(owner.group.as_str()).map_or(&alone[..], |members| &members[..]);
-            let pattern = Regex::new(&patterns.anchor(&anchor, &link.destination), Flags::IGNORECASE);
-            let mut best: Option<(bool, f64, usize, Vec<Rect>)> = None;
-            for member_page in members.iter().map(|member| member.page).collect::<BTreeSet<_>>() {
-                let (Ok(pattern), Some(place)) = (&pattern, positions.get(&member_page).copied()) else { continue };
-                let key = (member_page, if owner.group.is_empty() { owner.id.as_str() } else { owner.group.as_str() });
-                let passage = passages.entry(key).or_insert_with(|| {
-                    let areas: Vec<Rect> = members.iter().filter(|member| member.page == member_page).map(|member| member.bbox.pad(1.0, 1.0)).collect();
-                    Passage::new(&after.chars(place), &areas)
-                });
-                for lines in passage.find(pattern) {
-                    // 同一段里重复的引用各占各的，挑离原来位置最近的
-                    let distance = (lines[0].y0 - area.y0).abs() + (lines[0].x0 - area.x0).abs();
-                    let nearer = best.as_ref().is_none_or(|(away, far, _, _)| (member_page != page, distance) < (*away, *far));
-                    if nearer && !used.contains(&identity(place, &lines)) {
-                        best = Some((member_page != page, distance, place, lines));
+        }
+        let (old_ids, new_ids) = (&before.ids, &after.ids);
+        let chars =
+            crate::parallel::map(&reads, |&(old, index)| if old { Pages::read(source, old_ids, index) } else { Pages::read(output, new_ids, index) });
+        for ((old, index), chars) in reads.into_iter().zip(chars) {
+            let cache = if old { &mut before.chars } else { &mut after.chars };
+            cache.insert(index, Rc::new(chars));
+        }
+        for (page, position, blocks, links) in batch {
+            after.forget_before(positions.range(page.saturating_sub(KEEP_PAGES)..).next().map_or(position, |(_, position)| *position));
+            before.forget_before(page);
+            let source_chars = before.chars(page);
+            let current = output.links(after.ids[position]);
+            let mut passages: HashMap<(usize, &str), Passage> = HashMap::new();
+            let mut used: HashSet<(usize, Vec<[i64; 4]>)> = HashSet::new();
+            for link in links {
+                let area = Rect::new(link.bbox[0], link.bbox[1], link.bbox[2], link.bbox[3]);
+                let overlap = |block: &Block| block.bbox.intersect(&area).area();
+                let owner = blocks.iter().filter(|block| !block.bbox.intersect(&area).is_empty()).copied();
+                let owner = owner.reduce(|best, block| if overlap(block) > overlap(best) { block } else { best });
+                let Some(owner) = owner.filter(|owner| owner.translated) else {
+                    result.unchanged += 1;
+                    continue;
+                };
+                let anchor = anchor_text(&source_chars, &area, &patterns);
+                if anchor.is_empty() {
+                    // 图标、图片上的链接，下面没有字
+                    result.unchanged += 1;
+                    continue;
+                }
+                let alone = [owner];
+                let members = groups.get(owner.group.as_str()).map_or(&alone[..], |members| &members[..]);
+                let pattern = Regex::new(&patterns.anchor(&anchor, &link.destination), Flags::IGNORECASE);
+                let mut best: Option<(bool, f64, usize, Vec<Rect>)> = None;
+                for member_page in members.iter().map(|member| member.page).collect::<BTreeSet<_>>() {
+                    let (Ok(pattern), Some(place)) = (&pattern, positions.get(&member_page).copied()) else { continue };
+                    let key = (member_page, if owner.group.is_empty() { owner.id.as_str() } else { owner.group.as_str() });
+                    let passage = passages.entry(key).or_insert_with(|| {
+                        let areas: Vec<Rect> =
+                            members.iter().filter(|member| member.page == member_page).map(|member| member.bbox.pad(1.0, 1.0)).collect();
+                        Passage::new(&after.chars(place), &areas)
+                    });
+                    for lines in passage.find(pattern) {
+                        // 同一段里重复的引用各占各的，挑离原来位置最近的
+                        let distance = (lines[0].y0 - area.y0).abs() + (lines[0].x0 - area.x0).abs();
+                        let nearer = best.as_ref().is_none_or(|(away, far, _, _)| (member_page != page, distance) < (*away, *far));
+                        if nearer && !used.contains(&identity(place, &lines)) {
+                            best = Some((member_page != page, distance, place, lines));
+                        }
                     }
                 }
+                let old = current.iter().find(|old| old.bbox.iter().zip(link.bbox).map(|(a, b)| (a - b).abs()).sum::<f64>() < 1.0);
+                let (Some((_, _, place, lines)), Some(old)) = (best, old) else {
+                    result.unresolved.push(Unresolved { page, id: owner.id.clone(), anchor, destination: link.destination });
+                    continue;
+                };
+                used.insert(identity(place, &lines));
+                let placement = Placement::of(output, after.ids[place]);
+                let boxes = lines.iter().map(|line| placement.place(line)).map(|line| [line.x0, line.y0, line.x1, line.y1]).collect();
+                moves.insert((position, old.index), MovedLink { page: place, boxes });
+                result.moved += 1;
             }
-            let old = current.iter().find(|old| old.bbox.iter().zip(link.bbox).map(|(a, b)| (a - b).abs()).sum::<f64>() < 1.0);
-            let (Some((_, _, place, lines)), Some(old)) = (best, old) else {
-                result.unresolved.push(Unresolved { page, id: owner.id.clone(), anchor, destination: link.destination });
-                continue;
-            };
-            used.insert(identity(place, &lines));
-            let placement = Placement::of(output, after.ids[place]);
-            let boxes = lines.iter().map(|line| placement.place(line)).map(|line| [line.x0, line.y0, line.x1, line.y1]).collect();
-            moves.insert((position, old.index), MovedLink { page: place, boxes });
-            result.moved += 1;
         }
     }
     if !moves.is_empty() {

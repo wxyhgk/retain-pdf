@@ -97,7 +97,15 @@ pub async fn open_order(State(state): State<AppState>, headers: HeaderMap, Json(
         return error(StatusCode::BAD_REQUEST, "invalid_request_error", &format!("pages must be 1-{MAX_ORDER_PAGES}"));
     }
     let job_ref: String = input.job_ref.chars().filter(|c| !c.is_control()).take(120).collect();
-    match state.store.open_order(&device, mode, input.pages, &job_ref, Utc::now()) {
+    // 先用首选；它的 key 坏了就用备用里第一个好的；都坏了还是首选
+    let routes = match state.store.tier_routes(mode.as_str()) {
+        Ok(routes) => routes,
+        Err(failure) => return internal(failure),
+    };
+    let Some(route) = routes.iter().find(|route| state.keys.is_usable(&route.key_env)).or(routes.first()) else {
+        return error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured");
+    };
+    match state.store.open_order(&device, mode, input.pages, &job_ref, route, Utc::now()) {
         Ok(OpenOrder::Opened(opened)) => {
             let base = state.public_url.trim_end_matches('/');
             let translation = match opened.protocol.as_str() {
@@ -118,7 +126,6 @@ pub async fn open_order(State(state): State<AppState>, headers: HeaderMap, Json(
         ),
         Ok(OpenOrder::NoPeriod) => error(StatusCode::PAYMENT_REQUIRED, "no_subscription", "no active subscription period"),
         Ok(OpenOrder::TooManyOpen) => error(StatusCode::TOO_MANY_REQUESTS, "too_many_open_orders", "too many unfinished orders"),
-        Ok(OpenOrder::NotConfigured) => error(StatusCode::SERVICE_UNAVAILABLE, "relay_not_configured", "this tier is not configured"),
         Err(failure) => internal(failure),
     }
 }

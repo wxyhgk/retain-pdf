@@ -88,7 +88,7 @@ impl Spec {
             translator: endpoint(""),
             reviewer,
             workers: count(&params, "workers", 1)?,
-            batch_size: usize::try_from(number(&params, "batch_size", 8)?).unwrap_or(0),
+            batch_size: usize::try_from(number(&params, "batch_size", 1)?).unwrap_or(0),
             classify_batch_size: count(&params, "classify_batch_size", 12)?,
             mode: text(&params, "mode", "sci"),
             math_mode: text(&params, "math_mode", "direct_typst"),

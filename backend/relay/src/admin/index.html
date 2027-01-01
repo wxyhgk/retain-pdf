@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订阅管理</title>
+<link rel="stylesheet" href="/admin/app.css">
+</head>
+<body>
+<main id="login" hidden>
+  <form id="login-form" method="post">
+    <h1>订阅管理</h1>
+    <input type="text" name="username" value="admin" autocomplete="username" hidden>
+    <label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="primary">登录</button>
+  </form>
+</main>
+<main id="home" hidden>
+  <header>
+    <h1>订阅管理</h1>
+    <button id="logout">退出</button>
+    <button id="refresh">刷新</button>
+    <button id="new" class="primary">开新账户</button>
+  </header>
+  <nav id="tabs"></nav>
+  <button id="alarm" class="warn" hidden></button>
+  <section id="view"></section>
+</main>
+<dialog id="dialog"><form method="dialog"></form></dialog>
+<div id="hint" role="tooltip" hidden></div>
+<div id="toast" role="status"></div>
+<script src="/admin/app.js"></script>
+</body>
+</html>

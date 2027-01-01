@@ -1,0 +1,2 @@
+"date","branch","commits","area","type","summary","reason","validation","status","follow_up","doc"
+"2027-01-01","fix/native-layout-frames","9f409fb84; b94594f66; 484ff4cf1","pipeline; docs","fix","原生排版：段落不再被自己的原文挤小、露出原文；放不下先用旁边和上下的空白再缩字；白底让开公式；补上 81 个旧版能排的公式；请求对照用例跟上提示词顺序","新引擎和旧引擎用 8 本书对比，1681 段正文有 55 段明显变小，5 个公式被白底压住","本地 retainpdf-math、retainpdf-render、model_requests 通过；8 本书重排：变小 55→6（都等于原文字号），压住的公式 5→0；38081 个公式里旧版能排的全部能排；CI 待跑","in_progress","叠在 feat/resident-pdf-pipeline 上，一起合；小数行末断开、首行缩进没做","ops/planning/backend-to-rust/20270101-原生排版的框和公式补漏.md"

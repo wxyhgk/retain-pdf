@@ -118,8 +118,16 @@ fn report_tail(plan: &Plan, current: usize, total: usize, touched: &ItemsByPage,
 
 /// 翻一遍待翻的块；`held` 里的这一轮先不翻。`base` 见 [`Progress::base`]。
 pub fn translate(
-    to: &Translator, plan: &Plan, cx: &ControlContext, checkpoint: &mut Session, book: &mut Pages, paths: &PagePaths,
-    held: &HashSet<String>, base: i64,
+    to: &Translator,
+    plan: &Plan,
+    cx: &ControlContext,
+    checkpoint: &mut Session,
+    book: &mut Pages,
+    paths: &PagePaths,
+    held: &HashSet<String>,
+    base: i64,
+    document: &Value,
+    layout: Option<&retainpdf_render::incremental::Queue>,
 ) -> Result<()> {
     let end = &plan.request.translator;
     let check = || check_credential(&plan.diagnostics, &end.base_url, &end.api_key, &end.model);
@@ -136,7 +144,13 @@ pub fn translate(
     let unreported = Mutex::new(Ok(()));
 
     let mut flusher = Flusher::new(paths, 1, 0);
-    flusher.on_flush = Some(Box::new(|book, changed| checkpoint().update(Phase::Translating, book, paths, Changes::Hinted(changed))));
+    flusher.on_flush = Some(Box::new(|book, changed| {
+        checkpoint().update(Phase::Translating, book, paths, Changes::Hinted(changed))?;
+        if let Some(queue) = layout {
+            queue.submit_changed(document, changed.keys().filter_map(|page| book.get(page).map(|items| (*page, items.as_slice()))));
+        }
+        Ok(())
+    }));
     flusher.on_progress = Some(Box::new(|current, total, touched, substage| {
         let result = match substage {
             STAGE => progress.report(plan, checkpoint().progress(), (current, total), None),

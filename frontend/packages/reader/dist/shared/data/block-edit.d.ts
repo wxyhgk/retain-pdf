@@ -42,7 +42,7 @@ export declare function revisionIssueTexts(issues: unknown): string[];
 export declare function canEditReaderKind(kind: string): boolean;
 /** 这一块能不能「改」；块号在 regions 里找不到时不拦（regions 还没到的时候照旧能改正文）。 */
 export declare function isEditableReaderBlock(regions: readonly ReaderRegion[] | null | undefined, itemId: string): boolean;
-/** 能改的块（正文、公式）按阅读顺序排好，给「上一段 / 下一段」用。 */
+/** 能改的块（文字）按阅读顺序排好，给「上一段 / 下一段」用。 */
 export declare function editableBlockIds(regions: readonly ReaderRegion[] | null | undefined): string[];
 /** 编辑框够不够大：块够宽够高就直接盖在块上改，否则在旁边弹一个放大的框。 */
 export declare const INLINE_EDIT_MIN_WIDTH = 300;
@@ -61,7 +61,7 @@ export type InlineEditLayout = {
     bottom?: number;
 };
 /**
- * 编辑框放哪（页内坐标）：大块盖在原位，往下按内容长；小块（标题、单行、行间公式）在下面弹一个至少 360 宽的框，
+ * 编辑框放哪（页内坐标）：大块盖在原位，往下按内容长；小块（标题、单行）在下面弹一个至少 360 宽的框，
  * 下面放不下（离页底不到 260）就放上面。左右夹在页里。
  */
 export declare function inlineEditLayout(rect: {

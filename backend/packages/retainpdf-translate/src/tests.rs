@@ -191,6 +191,23 @@ fn the_classic_engine_translates_a_whole_job_too() {
 }
 
 #[test]
+fn classic_sends_one_paragraph_per_request_even_for_an_old_batch_size() {
+    let (job, model) = (Job::new("palladium"), Arc::new(Model::default()));
+    let mut spec = job.spec("legacy");
+    spec.request.batch_size = 8;
+    run(&spec, model.clone(), &Arc::new(DispatchGate::default()), &no_ocr).unwrap();
+    let sent = model.sent.lock().unwrap();
+    assert_eq!(sent.len(), 2);
+    for body in sent.iter() {
+        let messages = to_string(&body["messages"], &Style::utf8(None));
+        assert!(messages.contains("Heat is lost.") ^ messages.contains("Heat is gained."));
+        assert!(!messages.contains("<<<ITEM"));
+        let system = to_string(&body["system"], &Style::utf8(None));
+        assert_eq!(system.matches("Rule profile (general_sci)").count(), 1);
+    }
+}
+
+#[test]
 fn a_block_is_translated_again_without_touching_the_job() {
     let (job, model) = (Job::new("zinc"), Arc::new(Model::default()));
     job.run("legacy", &model).unwrap();

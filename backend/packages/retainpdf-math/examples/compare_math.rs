@@ -27,7 +27,7 @@ fn call(name: &str, a: &str, b: &Value) -> Result<Value> {
         "normalize" => normalize::normalize_formula_for_latex_math(a)?.into(),
         "simplify" => normalize::aggressively_simplify_formula_for_latex_math(a)?.into(),
         "unrenderable" => {
-            let found = render_check::unrenderable_formulas(a, second, render_check::NodeRenderer::shared())?;
+            let found = render_check::unrenderable_formulas(a, second, render_check::NativeRenderer::shared())?;
             found.map_or(Value::Null, |items| items.into_iter().map(|item| array![item.tex, item.error]).collect())
         }
         _ => panic!("没有 {name}"),

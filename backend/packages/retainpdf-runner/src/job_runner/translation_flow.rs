@@ -41,8 +41,10 @@ pub(super) async fn resume_translation_stage_from_durable_state(
     render_after_translation: bool,
 ) -> Result<JobRuntimeState> {
     let job_paths = build_job_paths(&deps.persist.output_root, &job.job_id)?;
-    let translation_stage =
-        run_translation_stage(&deps, job, &job_paths, None).await?;
+    let translation_stage = run_translation_stage(&deps, job, &job_paths, None, render_after_translation).await?;
+    if translation_stage.rendered {
+        return Ok(translation_stage.job);
+    }
     let translated_job = translation_stage.job;
     if !matches!(translated_job.status, JobStatusKind::Succeeded) || !render_after_translation {
         return Ok(translated_job);
@@ -124,8 +126,10 @@ async fn run_translate_only_job_from_artifacts(
     )
     .await?;
     let job_paths = build_job_paths(&deps.persist.output_root, &job.job_id)?;
-    let translation_stage =
-        run_translation_stage(&deps, job, &job_paths, None).await?;
+    let translation_stage = run_translation_stage(&deps, job, &job_paths, None, render_after_translation).await?;
+    if translation_stage.rendered {
+        return Ok(translation_stage.job);
+    }
     let translated_job = translation_stage.job;
     if !render_after_translation || !matches!(translated_job.status, JobStatusKind::Succeeded) {
         return Ok(translated_job);
@@ -157,7 +161,10 @@ async fn run_book_job_from_artifacts(
     )
     .await?;
     let job_paths = build_job_paths(&deps.persist.output_root, &job.job_id)?;
-    let translation_stage = run_translation_stage(&deps, job, &job_paths, None).await?;
+    let translation_stage = run_translation_stage(&deps, job, &job_paths, None, true).await?;
+    if translation_stage.rendered {
+        return Ok(translation_stage.job);
+    }
     let translated_job = translation_stage.job;
     let source_pdf_path = translation_stage.source_pdf_path;
     if !matches!(translated_job.status, JobStatusKind::Succeeded) {
@@ -233,7 +240,11 @@ async fn run_job_with_ocr(
         prewarm.finish(DOMAIN_PREWARM_FINISH_TIMEOUT).await;
     }
     let translation_stage =
-        run_translation_stage(&deps, parent_job, &parent_job_paths, None).await?;
+        run_translation_stage(&deps, parent_job, &parent_job_paths, None, plan.next_after(PipelineStage::Translate) == Some(PipelineStage::Render))
+            .await?;
+    if translation_stage.rendered {
+        return Ok(translation_stage.job);
+    }
     let translated_job = translation_stage.job;
     let source_pdf_path = translation_stage.source_pdf_path;
 
@@ -342,6 +353,7 @@ async fn run_ocr_and_translation_together(
         parent_job.clone(),
         &parent_job_paths,
         Some(&streaming),
+        plan.next_after(PipelineStage::Translate) == Some(PipelineStage::Render),
     ));
     let (ocr_result, translation_result) = tokio::join!(ocr, translation);
 
@@ -376,6 +388,9 @@ async fn run_ocr_and_translation_together(
     // 写下去就是把父任务落成终态，渲染阶段启动时的 CAS 会被拒、渲染不跑（2026-10-31 开发栈实测，任务直接"成功"、没有译文 PDF）。
     // 渲染阶段启动时会连同这些产物一起写库（和串行时 OCR 产物随翻译阶段启动一起写一样）。
     sync_parent_with_ocr_child(&mut translated_job, &ocr_finished);
+    if translation_stage.rendered {
+        return Ok(translated_job);
+    }
     // 渲染用 OCR 子任务落在任务目录里的那份原文（选页时是切出来的子 PDF），和串行时一样
     let source_pdf_path = translated_job
         .artifacts

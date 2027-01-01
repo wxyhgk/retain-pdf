@@ -1,5 +1,5 @@
 //! 中转服务自己的 SQLite 库：账号（邀请码当账号）、设备、订阅期、页额度流水（只追加，余额由流水算）、单、用量、每档的连接。
-//! 邀请码、设备令牌、设备密钥、单的凭证只存 SHA-256；key 只存环境变量名，原文在服务器环境变量里（见方案「密钥安全」）。
+//! 邀请码、设备令牌、设备密钥、单的凭证只存 SHA-256；key 只存名字，原文在服务器环境变量或库旁边的 `keys.json` 里（见方案「密钥安全」）。
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -7,9 +7,10 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::billing::{self, Mode, Settlement};
+use crate::cost::{known_prices, Price};
 use crate::secrets::{hash_token, new_token};
 
 /// 同一个库被别的连接占着时，最多等这么久。
@@ -76,7 +77,9 @@ CREATE TABLE IF NOT EXISTS orders (
     anomaly TEXT,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
-    closed_at TEXT
+    closed_at TEXT,
+    -- 开单时定下的连接（Route 的 JSON，没有 key）：开着的单不跟着后台改。以前的单是 NULL，用这一档现在的
+    route TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_orders_open ON orders(status, expires_at);
 CREATE TABLE IF NOT EXISTS usage (
@@ -91,9 +94,12 @@ CREATE TABLE IF NOT EXISTS usage (
     cache_read_tokens INTEGER NOT NULL DEFAULT 0,
     cache_write_tokens INTEGER NOT NULL DEFAULT 0,
     ocr_pages INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    -- 这次花了多少微元，按当时的单价。不知道单价的是 NULL
+    cost_micro INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_usage_account ON usage(account_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_usage_order ON usage(order_id);
 -- 每档的连接（后台配，随时改）：classic、agent 是翻译，ocr 是 GLM-OCR。key 只存环境变量名。
 CREATE TABLE IF NOT EXISTS routes (
     tier TEXT PRIMARY KEY CHECK (tier IN ('classic', 'agent', 'ocr')),
@@ -102,6 +108,36 @@ CREATE TABLE IF NOT EXISTS routes (
     model TEXT NOT NULL,
     key_env TEXT NOT NULL,
     per_page_tokens INTEGER NOT NULL DEFAULT 0
+);
+-- 每档的备用：首选的 key 坏了按 position 从小到大换（2026-12-29）。首选还在 routes 里。
+CREATE TABLE IF NOT EXISTS backup_routes (
+    tier TEXT NOT NULL CHECK (tier IN ('classic', 'agent', 'ocr')),
+    position INTEGER NOT NULL,
+    protocol TEXT NOT NULL CHECK (protocol IN ('anthropic', 'openai', 'glm_ocr')),
+    base_url TEXT NOT NULL,
+    model TEXT NOT NULL,
+    key_env TEXT NOT NULL,
+    per_page_tokens INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (tier, position)
+);
+-- 后台改过的单价（每百万 token），没改过的用 cost.rs 里的（2026-12-29）。
+CREATE TABLE IF NOT EXISTS model_prices (
+    model TEXT PRIMARY KEY,
+    input REAL NOT NULL,
+    cache_read REAL NOT NULL,
+    cache_write REAL NOT NULL,
+    output REAL NOT NULL,
+    rate REAL NOT NULL,
+    updated_at TEXT NOT NULL
+);
+-- 管理页上做过什么（登录、开户、续期……），只追加。
+CREATE TABLE IF NOT EXISTS admin_log (
+    entry_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    account_id TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
 );
 "#;
 
@@ -117,7 +153,7 @@ pub struct Store {
     conn: Arc<Mutex<Connection>>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Route {
     pub tier: String,
     pub protocol: String,
@@ -153,6 +189,7 @@ pub struct Order {
     pub ocr_pages: i64,
     pub status: String,
     pub expires_at: DateTime<Utc>,
+    pub route: Option<Route>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -182,7 +219,6 @@ pub enum OpenOrder {
     NoPeriod,
     Insufficient { needed: i64, left: i64 },
     TooManyOpen,
-    NotConfigured,
 }
 
 pub enum CloseOrder {
@@ -197,6 +233,117 @@ pub enum CloseOrder {
 pub struct Unbound {
     pub devices: usize,
     pub orders: usize,
+}
+
+/// 管理页上的一行。
+#[derive(Debug, Clone, Serialize)]
+pub struct AccountRow {
+    pub account_id: String,
+    pub plan: String,
+    pub status: String,
+    pub note: String,
+    pub created_at: String,
+    /// 当期的，到期了是 0。
+    pub credits_left: i64,
+    pub credits_total: i64,
+    /// 当期什么时候到期；没有当期是 `None`。
+    pub period_ends_at: Option<String>,
+    /// 连续了的几期算在内，用到什么时候。
+    pub paid_until: Option<String>,
+    /// 绑着的电脑：名字、最后一次用的时间。
+    pub device_name: Option<String>,
+    pub last_used_at: Option<String>,
+    /// 正在翻几本。
+    pub open_orders: i64,
+    /// 开户以来译成的页数。
+    pub pages_total: i64,
+    /// 开户以来扣掉的额度、API 花掉的微元。
+    pub charged_total: i64,
+    pub cost_micro: i64,
+}
+
+/// 管理页「翻译记录」的一行。
+#[derive(Debug, Clone, Serialize)]
+pub struct OrderRow {
+    /// 翻页用。
+    pub row: i64,
+    pub account_id: String,
+    pub note: String,
+    pub mode: String,
+    pub status: String,
+    pub pages: i64,
+    pub translated_pages: Option<i64>,
+    pub credits_reserved: i64,
+    pub credits_charged: Option<i64>,
+    pub tokens: i64,
+    pub anomaly: Option<String>,
+    pub created_at: String,
+    pub closed_at: Option<String>,
+    /// 真用过的模型（中途换过的有几个，逗号隔开）；一次都没发出去的是开单时定的。
+    pub model: String,
+    pub requests: i64,
+    pub failed_requests: i64,
+    /// 最后一次失败，对方回的状态码。
+    pub last_failure: Option<i64>,
+    pub cost_micro: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DayTotal {
+    pub day: String,
+    pub orders: i64,
+    pub pages: i64,
+    pub credits: i64,
+    pub unfinished: i64,
+    pub accounts: i64,
+    /// 正在翻的。
+    pub open: i64,
+    /// `pages` 里精翻的、只识别的；剩下的是普通翻译。
+    pub agent_pages: i64,
+    pub ocr_pages: i64,
+    /// API 花了多少微元。
+    pub cost_micro: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ModelCost {
+    pub model: String,
+    pub requests: i64,
+    pub input: i64,
+    pub cache_read: i64,
+    pub cache_write: i64,
+    pub output: i64,
+    pub cost_micro: i64,
+    /// 不知道单价、没算进去的请求数。
+    pub unpriced: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GrantRow {
+    pub credits: i64,
+    pub note: String,
+    pub created_at: String,
+    pub starts_at: String,
+    pub ends_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AdminRow {
+    pub row: i64,
+    pub action: String,
+    pub account_id: String,
+    pub note: String,
+    pub detail: String,
+    pub source: String,
+    pub created_at: String,
+}
+
+/// 某一天扣了多少（北京时间）。
+#[derive(Debug, Clone, Serialize)]
+pub struct DayCredits {
+    pub day: String,
+    pub orders: i64,
+    pub credits: i64,
 }
 
 fn now_text(now: DateTime<Utc>) -> String {
@@ -280,6 +427,17 @@ impl Store {
         })
     }
 
+    /// 改客户名字（开户时填的备注）。返回原来的。
+    pub fn set_note(&self, account_id: &str, note: &str) -> Result<String> {
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let old = tx.query_row("SELECT note FROM accounts WHERE account_id = ?1", params![account_id], |row| row.get(0))?;
+            tx.execute("UPDATE accounts SET note = ?1 WHERE account_id = ?2", params![note, account_id])?;
+            tx.commit()?;
+            Ok(old)
+        })
+    }
+
     pub fn set_account_status(&self, account_id: &str, status: &str) -> Result<usize> {
         self.with(|conn| Ok(conn.execute("UPDATE accounts SET status = ?1 WHERE account_id = ?2", params![status, account_id])?))
     }
@@ -351,6 +509,267 @@ impl Store {
                     Ok((id, plan, status, note, left))
                 })
                 .collect()
+        })
+    }
+
+    /// 这一档的首选和备用，按先后。
+    pub fn tier_routes(&self, tier: &str) -> Result<Vec<Route>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT tier, protocol, base_url, model, key_env, per_page_tokens FROM (
+                     SELECT tier, protocol, base_url, model, key_env, per_page_tokens, 0 AS position FROM routes WHERE tier = ?1
+                     UNION ALL SELECT tier, protocol, base_url, model, key_env, per_page_tokens, position FROM backup_routes WHERE tier = ?1
+                 ) ORDER BY position",
+            )?;
+            let rows = stmt.query_map(params![tier], row_to_route)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 整个换掉这一档的首选（第一个）和备用。
+    pub fn set_tier_routes(&self, tier: &str, routes: &[Route]) -> Result<()> {
+        anyhow::ensure!(!routes.is_empty(), "a tier needs at least one route");
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute("DELETE FROM backup_routes WHERE tier = ?1", params![tier])?;
+            tx.execute("DELETE FROM routes WHERE tier = ?1", params![tier])?;
+            for (position, route) in routes.iter().enumerate() {
+                let (table, column, value) = if position == 0 { ("routes", "", "") } else { ("backup_routes", ", position", ", ?7") };
+                let sql = format!(
+                    "INSERT INTO {table} (tier, protocol, base_url, model, key_env, per_page_tokens{column}) VALUES (?1, ?2, ?3, ?4, ?5, ?6{value})"
+                );
+                let position = position as i64;
+                let mut values: Vec<&dyn rusqlite::ToSql> =
+                    vec![&tier, &route.protocol, &route.base_url, &route.model, &route.key_env, &route.per_page_tokens];
+                if position > 0 {
+                    values.push(&position);
+                }
+                tx.execute(&sql, &values[..])?;
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn has_account(&self, account_id: &str) -> Result<bool> {
+        self.with(|conn| {
+            let found: i64 = conn.query_row("SELECT COUNT(*) FROM accounts WHERE account_id = ?1", params![account_id], |row| row.get(0))?;
+            Ok(found > 0)
+        })
+    }
+
+    /// 管理页的账户列表，新开的在前。
+    pub fn account_rows(&self, now: DateTime<Utc>) -> Result<Vec<AccountRow>> {
+        let mut rows = self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT a.account_id, a.plan, a.status, a.note, a.created_at,
+                        (SELECT MAX(p.ends_at) FROM periods p WHERE p.account_id = a.account_id), d.name, d.last_used_at,
+                        (SELECT COUNT(*) FROM orders o WHERE o.account_id = a.account_id AND o.status = 'open'),
+                        (SELECT COALESCE(SUM(o.translated_pages), 0) FROM orders o WHERE o.account_id = a.account_id),
+                        (SELECT COALESCE(SUM(o.credits_charged), 0) FROM orders o WHERE o.account_id = a.account_id),
+                        (SELECT COALESCE(SUM(u.cost_micro), 0) FROM usage u WHERE u.account_id = a.account_id)
+                 FROM accounts a LEFT JOIN devices d ON d.account_id = a.account_id AND d.revoked_at IS NULL
+                 GROUP BY a.account_id ORDER BY a.created_at DESC, a.account_id",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok(AccountRow {
+                    account_id: row.get(0)?,
+                    plan: row.get(1)?,
+                    status: row.get(2)?,
+                    note: row.get(3)?,
+                    created_at: row.get(4)?,
+                    paid_until: row.get(5)?,
+                    device_name: row.get(6)?,
+                    last_used_at: row.get(7)?,
+                    open_orders: row.get(8)?,
+                    pages_total: row.get(9)?,
+                    charged_total: row.get(10)?,
+                    cost_micro: row.get(11)?,
+                    credits_left: 0,
+                    credits_total: 0,
+                    period_ends_at: None,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })?;
+        for row in &mut rows {
+            let me = self.me(&row.account_id, now)?;
+            (row.credits_left, row.credits_total, row.period_ends_at) = (me.credits_left, me.credits_total, me.period_ends_at);
+        }
+        Ok(rows)
+    }
+
+    /// 最近 60 个有用量的日子，新的在前。只算结掉的单。
+    pub fn daily_credits(&self, account_id: &str) -> Result<Vec<DayCredits>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT date(closed_at, '+8 hours') AS day, COUNT(*), COALESCE(SUM(credits_charged), 0) FROM orders
+                 WHERE account_id = ?1 AND closed_at IS NOT NULL GROUP BY day ORDER BY day DESC LIMIT 60",
+            )?;
+            let rows = stmt.query_map(params![account_id], |row| {
+                Ok(DayCredits { day: row.get(0)?, orders: row.get(1)?, credits: row.get(2)? })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 最近的翻译，新的在前。`account_id` 空的是所有账号；`before` 是上一页最后一条的 `row`。
+    pub fn order_rows(&self, account_id: &str, before: i64, limit: i64) -> Result<Vec<OrderRow>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT o.rowid, o.account_id, a.note, o.mode, o.status, o.pages, o.translated_pages, o.credits_reserved, o.credits_charged,
+                        o.tokens_used, o.anomaly, o.created_at, o.closed_at,
+                        COALESCE((SELECT GROUP_CONCAT(DISTINCT u.model) FROM usage u
+                                  WHERE u.order_id = o.order_id AND (o.mode = 'ocr' OR u.route <> 'glm.layout_parsing')),
+                                 json_extract(o.route, '$.model'), ''),
+                        (SELECT COUNT(*) FROM usage u WHERE u.order_id = o.order_id),
+                        (SELECT COUNT(*) FROM usage u WHERE u.order_id = o.order_id AND u.upstream_status >= 400),
+                        (SELECT u.upstream_status FROM usage u WHERE u.order_id = o.order_id AND u.upstream_status >= 400
+                         ORDER BY u.usage_id DESC LIMIT 1),
+                        (SELECT COALESCE(SUM(u.cost_micro), 0) FROM usage u WHERE u.order_id = o.order_id)
+                 FROM orders o JOIN accounts a ON a.account_id = o.account_id
+                 WHERE (?1 = '' OR o.account_id = ?1) AND o.rowid < ?2 ORDER BY o.rowid DESC LIMIT ?3",
+            )?;
+            let rows = stmt.query_map(params![account_id, before, limit], |row| {
+                Ok(OrderRow {
+                    row: row.get(0)?,
+                    account_id: row.get(1)?,
+                    note: row.get(2)?,
+                    mode: row.get(3)?,
+                    status: row.get(4)?,
+                    pages: row.get(5)?,
+                    translated_pages: row.get(6)?,
+                    credits_reserved: row.get(7)?,
+                    credits_charged: row.get(8)?,
+                    tokens: row.get(9)?,
+                    anomaly: row.get(10)?,
+                    created_at: row.get(11)?,
+                    closed_at: row.get(12)?,
+                    model: row.get(13)?,
+                    requests: row.get(14)?,
+                    failed_requests: row.get(15)?,
+                    last_failure: row.get(16)?,
+                    cost_micro: row.get(17)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 从 `since` 起每天的合计（北京时间，按开单那天），新的在前。没译完：取消、超时，或者一页都没译成。
+    pub fn day_totals(&self, since: DateTime<Utc>) -> Result<Vec<DayTotal>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT date(created_at, '+8 hours') AS day, COUNT(*), COALESCE(SUM(translated_pages), 0), COALESCE(SUM(credits_charged), 0),
+                        SUM(status IN ('cancelled', 'expired') OR (status = 'settled' AND translated_pages = 0)), COUNT(DISTINCT account_id),
+                        SUM(status = 'open'), SUM(IIF(mode = 'agent', COALESCE(translated_pages, 0), 0)),
+                        SUM(IIF(mode = 'ocr', COALESCE(translated_pages, 0), 0)),
+                        COALESCE(SUM((SELECT SUM(u.cost_micro) FROM usage u WHERE u.order_id = orders.order_id)), 0)
+                 FROM orders WHERE created_at >= ?1 GROUP BY day ORDER BY day DESC",
+            )?;
+            let rows = stmt.query_map(params![now_text(since)], |row| {
+                Ok(DayTotal {
+                    day: row.get(0)?,
+                    orders: row.get(1)?,
+                    pages: row.get(2)?,
+                    credits: row.get(3)?,
+                    unfinished: row.get(4)?,
+                    accounts: row.get(5)?,
+                    open: row.get(6)?,
+                    agent_pages: row.get(7)?,
+                    ocr_pages: row.get(8)?,
+                    cost_micro: row.get(9)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 发过的额度（套餐、另外加的），新的在前。
+    pub fn grants(&self, account_id: &str) -> Result<Vec<GrantRow>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT l.credits, l.note, l.created_at, p.starts_at, p.ends_at FROM credit_ledger l JOIN periods p ON p.period_id = l.period_id
+                 WHERE l.account_id = ?1 AND l.kind = 'grant' ORDER BY l.entry_id DESC LIMIT 60",
+            )?;
+            let rows = stmt.query_map(params![account_id], |row| {
+                Ok(GrantRow { credits: row.get(0)?, note: row.get(1)?, created_at: row.get(2)?, starts_at: row.get(3)?, ends_at: row.get(4)? })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    /// 管理页上做过什么，新的在前。
+    pub fn admin_rows(&self, before: i64, limit: i64) -> Result<Vec<AdminRow>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT l.entry_id, l.action, l.account_id, COALESCE(a.note, ''), l.detail, l.source, l.created_at
+                 FROM admin_log l LEFT JOIN accounts a ON a.account_id = l.account_id WHERE l.entry_id < ?1 ORDER BY l.entry_id DESC LIMIT ?2",
+            )?;
+            let rows = stmt.query_map(params![before, limit], |row| {
+                Ok(AdminRow {
+                    row: row.get(0)?,
+                    action: row.get(1)?,
+                    account_id: row.get(2)?,
+                    note: row.get(3)?,
+                    detail: row.get(4)?,
+                    source: row.get(5)?,
+                    created_at: row.get(6)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    pub fn prices(&self) -> Result<Vec<Price>> {
+        self.with(|conn| read_prices(conn))
+    }
+
+    /// 改一个模型的单价。以前没算出钱的补上；`all` 把以前的都按新单价重算。
+    pub fn set_price(&self, price: &Price, all: bool, now: DateTime<Utc>) -> Result<()> {
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute(
+                "INSERT OR REPLACE INTO model_prices (model, input, cache_read, cache_write, output, rate, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![price.model, price.input, price.cache_read, price.cache_write, price.output, price.rate, now_text(now)],
+            )?;
+            fill_costs(&tx, price, all)?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    /// 从 `since` 起每个模型用了多少、花了多少，贵的在前。
+    pub fn model_costs(&self, since: DateTime<Utc>) -> Result<Vec<ModelCost>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT model, COUNT(*), SUM(input_tokens), SUM(cache_read_tokens), SUM(cache_write_tokens), SUM(output_tokens),
+                        COALESCE(SUM(cost_micro), 0), SUM(cost_micro IS NULL)
+                 FROM usage WHERE created_at >= ?1 AND upstream_status < 400 GROUP BY model ORDER BY 7 DESC, model",
+            )?;
+            let rows = stmt.query_map(params![now_text(since)], |row| {
+                Ok(ModelCost {
+                    model: row.get(0)?,
+                    requests: row.get(1)?,
+                    input: row.get(2)?,
+                    cache_read: row.get(3)?,
+                    cache_write: row.get(4)?,
+                    output: row.get(5)?,
+                    cost_micro: row.get(6)?,
+                    unpriced: row.get(7)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
+    pub fn log_admin(&self, action: &str, account_id: &str, detail: &str, source: &str, now: DateTime<Utc>) -> Result<()> {
+        self.with(|conn| {
+            conn.execute(
+                "INSERT INTO admin_log (action, account_id, detail, source, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![action, account_id, detail, source, now_text(now)],
+            )?;
+            Ok(())
         })
     }
 
@@ -454,8 +873,7 @@ impl Store {
     }
 
     /// 开单：按 `页数 × 倍数` 预扣当期页额度，token 上限 `页数 × 这一档每页上限`。
-    pub fn open_order(&self, device: &Device, mode: Mode, pages: i64, job_ref: &str, now: DateTime<Utc>) -> Result<OpenOrder> {
-        let Some(route) = self.route(mode.as_str())? else { return Ok(OpenOrder::NotConfigured) };
+    pub fn open_order(&self, device: &Device, mode: Mode, pages: i64, job_ref: &str, route: &Route, now: DateTime<Utc>) -> Result<OpenOrder> {
         self.with(|conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let Some((period, _)) = current_period(&tx, &device.account_id, now)? else { return Ok(OpenOrder::NoPeriod) };
@@ -478,11 +896,11 @@ impl Store {
             let expires_at = now + Duration::hours(ORDER_TTL_HOURS);
             tx.execute(
                 "INSERT INTO orders (order_id, account_id, device_id, period_id, token_hash, mode, pages, credits_reserved,
-                     token_budget, job_ref, status, created_at, expires_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11, ?12)",
+                     token_budget, job_ref, status, created_at, expires_at, route)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11, ?12, ?13)",
                 params![
                     order_id, device.account_id, device.device_id, period, hash_token(&token), mode.as_str(), pages, needed,
-                    budget, job_ref, now_text(now), now_text(expires_at)
+                    budget, job_ref, now_text(now), now_text(expires_at), serde_json::to_string(route)?
                 ],
             )?;
             tx.execute(
@@ -498,7 +916,7 @@ impl Store {
                 credits_reserved: needed,
                 token_budget: budget,
                 expires_at: now_text(expires_at),
-                protocol: route.protocol,
+                protocol: route.protocol.clone(),
                 model: route.model.clone(),
             }))
         })
@@ -509,7 +927,7 @@ impl Store {
         self.with(|conn| {
             Ok(conn
                 .query_row(
-                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at, route
                      FROM orders WHERE token_hash = ?1",
                     params![hash_token(token)],
                     row_to_order,
@@ -531,13 +949,14 @@ impl Store {
     ) -> Result<()> {
         self.with(|conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let cost = read_prices(&tx)?.iter().find(|price| price.model == model).map(|price| price.cost_micro(usage));
             tx.execute(
                 "INSERT INTO usage (order_id, account_id, route, model, upstream_status, input_tokens, output_tokens, cache_read_tokens,
-                     cache_write_tokens, ocr_pages, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                     cache_write_tokens, ocr_pages, created_at, cost_micro)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     order.order_id, order.account_id, route, model, upstream_status, usage.input, usage.output, usage.cache_read,
-                    usage.cache_write, usage.ocr_pages, now_text(now)
+                    usage.cache_write, usage.ocr_pages, now_text(now), cost
                 ],
             )?;
             tx.execute(
@@ -574,7 +993,7 @@ impl Store {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let order = tx
                 .query_row(
-                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+                    "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at, route
                      FROM orders WHERE order_id = ?1 AND account_id = ?2",
                     params![order_id, account_id],
                     row_to_order,
@@ -623,6 +1042,31 @@ fn is_busy(error: &rusqlite::Error) -> bool {
     matches!(error.sqlite_error_code(), Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked))
 }
 
+/// 现在的单价：库里改过的盖掉 cost.rs 里的。
+fn read_prices(conn: &Connection) -> Result<Vec<Price>> {
+    let mut stmt = conn.prepare("SELECT model, input, cache_read, cache_write, output, rate FROM model_prices ORDER BY model")?;
+    let rows = stmt.query_map([], |row| {
+        Ok(Price { model: row.get(0)?, input: row.get(1)?, cache_read: row.get(2)?, cache_write: row.get(3)?, output: row.get(4)?, rate: row.get(5)? })
+    })?;
+    let mut prices = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    for price in known_prices() {
+        if !prices.iter().any(|one| one.model == price.model) {
+            prices.push(price);
+        }
+    }
+    Ok(prices)
+}
+
+/// 给这个模型还没算过钱的请求补上；`all` 连算过的一起重算。失败的请求不花钱。
+fn fill_costs(conn: &Connection, price: &Price, all: bool) -> Result<()> {
+    conn.execute(
+        "UPDATE usage SET cost_micro = CAST(ROUND((input_tokens * ?2 + cache_read_tokens * ?3 + cache_write_tokens * ?4 + output_tokens * ?5) * ?6) AS INTEGER)
+         WHERE model = ?1 AND (?7 OR cost_micro IS NULL)",
+        params![price.model, price.input, price.cache_read, price.cache_write, price.output, price.rate, all],
+    )?;
+    Ok(())
+}
+
 /// 老库补上后来加的列。服务和后台命令可能同时打开同一个库，所以在写事务里先查再加。
 fn upgrade(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -631,6 +1075,17 @@ fn upgrade(conn: &mut Connection) -> Result<()> {
     if !has_key {
         tx.execute_batch("ALTER TABLE devices ADD COLUMN device_key_hash TEXT")?;
     }
+    let has_route: bool = tx.query_row("SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'route'", [], |row| row.get::<_, i64>(0))? > 0;
+    if !has_route {
+        tx.execute_batch("ALTER TABLE orders ADD COLUMN route TEXT")?;
+    }
+    let has_cost: bool = tx.query_row("SELECT COUNT(*) FROM pragma_table_info('usage') WHERE name = 'cost_micro'", [], |row| row.get::<_, i64>(0))? > 0;
+    if !has_cost {
+        tx.execute_batch("ALTER TABLE usage ADD COLUMN cost_micro INTEGER")?;
+    }
+    for price in read_prices(&tx)? {
+        fill_costs(&tx, &price, false)?;
+    }
     tx.commit()?;
     Ok(())
 }
@@ -638,7 +1093,7 @@ fn upgrade(conn: &mut Connection) -> Result<()> {
 /// 还开着的单里符合 `filter`（只许写死的条件，`?1` 是 `value`）的。
 fn open_orders(tx: &rusqlite::Transaction<'_>, filter: &'static str, value: &str) -> Result<Vec<Order>> {
     let mut stmt = tx.prepare(&format!(
-        "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at
+        "SELECT order_id, account_id, mode, pages, credits_reserved, token_budget, tokens_used, ocr_pages, status, expires_at, route
          FROM orders WHERE status = 'open' AND {filter}"
     ))?;
     let rows = stmt.query_map(params![value], row_to_order)?;
@@ -733,5 +1188,6 @@ fn row_to_order(row: &rusqlite::Row<'_>) -> rusqlite::Result<Order> {
         ocr_pages: row.get(7)?,
         status: row.get(8)?,
         expires_at: parse_time(&expires),
+        route: row.get::<_, Option<String>>(10)?.and_then(|route| serde_json::from_str(&route).ok()),
     })
 }

@@ -8,6 +8,23 @@ const PASSES: usize = 2;
 const NONE: u32 = u32::MAX;
 const FAR: f32 = 1e30;
 
+/// RFC 7932 原样块，窗口 22 位，长度 4 或 5 个半字节。末尾另写空的结束块。
+pub(crate) fn stored(data: &[u8]) -> Vec<u8> {
+    let mut out = Bits::default();
+    out.put(0b1011, 4);
+    for part in data.chunks(PIECE) {
+        out.put(0, 1);
+        let extra = u32::from(part.len() > 65536);
+        out.put(extra, 2);
+        out.put((part.len() - 1) as u32, 16 + 4 * extra);
+        out.put(1, 1);
+        out.put(0, (8 - out.count % 8) % 8);
+        out.out.extend_from_slice(part);
+    }
+    out.put(3, 2);
+    out.finish()
+}
+
 pub fn compress(data: &[u8]) -> Vec<u8> {
     let bits = (16..24).find(|bits| data.len() <= (1usize << bits) - 16).unwrap_or(24) as u32;
     let mut out = Bits::default();

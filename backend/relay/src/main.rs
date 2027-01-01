@@ -1,4 +1,4 @@
-//! `retainpdf-relay serve`：跑中转服务；`retainpdf-relay admin …`：后台操作（ssh 上服务器跑，直接改库，没有管理接口）。
+//! `retainpdf-relay serve`：跑中转服务；`retainpdf-relay admin …`：后台操作（ssh 上服务器跑，直接改库）；配了密码的话还有网页 `/admin`。
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -7,6 +7,8 @@ use anyhow::Result;
 use chrono::Utc;
 use clap::{Parser, Subcommand};
 
+use retainpdf_relay::identity::Identity;
+use retainpdf_relay::keys::Keys;
 use retainpdf_relay::store::{Route, Store};
 use retainpdf_relay::{app, AppState};
 
@@ -29,6 +31,9 @@ enum Command {
         /// 客户端从外面访问的地址，比如 https://relay.example.com:8443。
         #[arg(long, env = "RELAY_PUBLIC_URL")]
         public_url: String,
+        /// 管理页密码的 SHA-256（十六进制）；不填就没有管理页。
+        #[arg(long, env = "RELAY_ADMIN_PASSWORD_SHA256", default_value = "", hide_env_values = true)]
+        admin_password_sha256: String,
     },
     /// 后台操作。
     Admin {
@@ -103,8 +108,10 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env()).init();
     let cli = Cli::parse();
     let store = Store::open(&cli.db)?;
+    // 和库放一起：服务只写得了这个目录
+    let keys = Keys::open(&cli.db.with_file_name("keys.json"))?;
     match cli.command {
-        Command::Serve { listen, public_url } => {
+        Command::Serve { listen, public_url, admin_password_sha256 } => {
             let sweeper = store.clone();
             tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_secs(600));
@@ -119,14 +126,23 @@ async fn main() -> Result<()> {
             });
             let listener = tokio::net::TcpListener::bind(&listen).await?;
             tracing::info!("retainpdf-relay listening on {listen}");
-            axum::serve(listener, app(AppState::new(store, public_url)?)).await?;
+            let identity = Identity::open(&cli.db.with_file_name("identity.pem"), &public_url)?;
+            let state = AppState::new(store, public_url)?.with_identity(identity).with_keys(keys).with_admin(&admin_password_sha256);
+            let checker = state.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(600)).await;
+                    retainpdf_relay::admin::tiers::recheck(&checker).await;
+                }
+            });
+            axum::serve(listener, app(state)).await?;
         }
-        Command::Admin { command } => admin(&store, command)?,
+        Command::Admin { command } => admin(&store, &keys, command)?,
     }
     Ok(())
 }
 
-fn admin(store: &Store, command: Admin) -> Result<()> {
+fn admin(store: &Store, keys: &Keys, command: Admin) -> Result<()> {
     let now = Utc::now();
     match command {
         Admin::InviteCreate { plan, months, note } => {
@@ -157,8 +173,13 @@ fn admin(store: &Store, command: Admin) -> Result<()> {
             println!("ok");
         }
         Admin::TierShow => {
-            for route in store.routes()? {
-                let key_set = std::env::var(&route.key_env).map(|value| !value.is_empty()).unwrap_or(false);
+            // 每档首选在前，备用跟在后面
+            let mut routes = Vec::new();
+            for tier in ["classic", "agent", "ocr"] {
+                routes.extend(store.tier_routes(tier)?);
+            }
+            for route in routes {
+                let key_set = keys.has(&route.key_env);
                 println!(
                     "{:8} {:8} {} {} key_env={} ({}) per_page_tokens={}",
                     route.tier,
@@ -166,7 +187,7 @@ fn admin(store: &Store, command: Admin) -> Result<()> {
                     route.base_url,
                     route.model,
                     route.key_env,
-                    if key_set { "set in this shell" } else { "not set in this shell" },
+                    if key_set { "set" } else { "not in keys.json or this shell" },
                     route.per_page_tokens
                 );
             }

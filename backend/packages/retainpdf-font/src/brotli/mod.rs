@@ -6,6 +6,7 @@ mod encode;
 
 pub use decode::decompress;
 pub use encode::compress;
+pub(crate) use encode::stored;
 
 /// 每种插入长度码的起点、附加位数。
 const INSERT: [(u32, u8); 24] = [

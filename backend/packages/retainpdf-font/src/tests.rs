@@ -475,6 +475,8 @@ fn woff2_unpacks_to_the_same_font() {
             assert_eq!(packed.data[..4], *b"wOF2");
             assert_eq!(read::u32(&packed.data, 8), Some(packed.data.len() as u32));
             packed.data = decode_woff2(&packed.data).unwrap();
+            let fast = font.subset(&glyphs, &['A', 'o'], &SubsetOptions { format: Format::Woff2Fast, ..options }).unwrap();
+            assert_eq!(packed.data, decode_woff2(&fast.data).unwrap());
             let small = assert_same(&font, &packed);
             let plain = font.subset(&glyphs, &['A', 'o'], &SubsetOptions { format: Format::Sfnt, ..options }).unwrap();
             let plain = parse(plain.data);
@@ -641,5 +643,14 @@ fn broken_brotli_and_woff2_never_panic() {
         if let Some(font) = decode_woff2(&broken) {
             exercise(font, 0);
         }
+    }
+}
+
+#[test]
+fn stored_brotli_blocks_round_trip() {
+    for len in [0, 1, 65536, 65537, 1 << 20, (1 << 20) + 1] {
+        let data: Vec<u8> = (0..len).map(|i| i as u8).collect();
+        let encoded = crate::brotli::stored(&data);
+        assert_eq!(crate::brotli::decompress(&encoded, len + 1).unwrap(), data);
     }
 }
