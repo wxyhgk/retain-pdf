@@ -2,7 +2,7 @@
 use crate::client::{Call, Client};
 use crate::connections::Connection;
 use crate::error::{Error, Result};
-use crate::rejection::too_long_code;
+use retainpdf_model_wire::rejection::too_long_code;
 use retainpdf_json::{object, to_string, Object, Style, Value};
 use retainpdf_model_wire::{self as wire, Candidates, Headers, Protocol, Shape};
 use retainpdf_net::{hostname, Response, Url};

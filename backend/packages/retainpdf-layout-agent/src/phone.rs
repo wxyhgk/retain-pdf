@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use retainpdf_ask_agent::stream::{Connection, Event as Reply};
+use retainpdf_model_stream::stream::{Connection, Event as Reply};
 use retainpdf_json::{object, to_string, Object, Style, Value};
 use retainpdf_net::{Cancel, Http};
 use retainpdf_pdf::Document;

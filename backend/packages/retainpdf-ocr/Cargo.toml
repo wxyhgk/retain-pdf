@@ -8,6 +8,7 @@ description = "OCR 阶段：把原文交给 OCR 服务商（或本机命令）�
 [dependencies]
 retainpdf-image = { path = "../retainpdf-image" }
 retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-net = { path = "../retainpdf-net" }
 retainpdf-normalize = { path = "../retainpdf-normalize" }
 retainpdf-pdf = { path = "../retainpdf-pdf" }
 retainpdf-py = { path = "../retainpdf-py" }

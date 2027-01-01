@@ -6,4 +6,5 @@ description = "发 HTTP 请求的接口：请求、回应、叫停、失败的�
 
 # 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
 [dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-py = { path = "../retainpdf-py" }

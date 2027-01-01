@@ -1,6 +1,6 @@
 //! 收回来的一整段或者一个流，变成回答和用量。
 use crate::error::{Error, Result};
-use crate::rejection::Incomplete;
+use retainpdf_model_wire::rejection::Incomplete;
 use retainpdf_json::{parse, Value};
 use retainpdf_model_wire::{
     anthropic_reply, anthropic_text, anthropic_usage, responses_reply, responses_text, responses_usage, Protocol,

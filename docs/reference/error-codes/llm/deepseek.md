@@ -44,7 +44,7 @@ DeepSeek 只按 HTTP 状态码区分错误，没有单独的业务码表；下�
 
 - [`backend/packages/retainpdf-model-client/src/client.rs`](../../../../backend/packages/retainpdf-model-client/src/client.rs)
 - [`backend/packages/retainpdf-model-client/src/error.rs`](../../../../backend/packages/retainpdf-model-client/src/error.rs)
-- [`backend/packages/retainpdf-model-client/src/rejection.rs`](../../../../backend/packages/retainpdf-model-client/src/rejection.rs)
+- [`backend/packages/retainpdf-model-wire/src/rejection.rs`](../../../../backend/packages/retainpdf-model-wire/src/rejection.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs)
 - [`backend/packages/retainpdf-stage-base/src/failure/mod.rs`](../../../../backend/packages/retainpdf-stage-base/src/failure/mod.rs)
 - [`backend/packages/retainpdf-translation-agent-engine/src/openai.rs`](../../../../backend/packages/retainpdf-translation-agent-engine/src/openai.rs)

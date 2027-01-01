@@ -1,11 +1,11 @@
 //! 问服务商的接口拿思考档位。能报的三家：Anthropic（`/v1/models/{模型}`）、OpenRouter（`/api/v1/models`）、
 //! Ollama（`/api/show`，只在像它的地址上问）。别的接口里没有这一项，不白问。
 //! 结果按连接缓存在记档位的文件旁边：问到的一天，没问到的一小时。
-use crate::http::{Http, Request, Url};
-use crate::py::{self, strip, Py};
+use retainpdf_net::{Http, Request, Url};
+use retainpdf_py::{self as py, strip, Py};
 use crate::stream::fetch_json;
-use crate::text::quote;
-use crate::thinking_choice::{last_entries, read_object, save};
+use retainpdf_py::quote;
+use crate::store::{last_entries, read_object, save};
 use crate::wire::{self, Protocol, ThinkingMenu};
 use crate::Result;
 use retainpdf_json::{object, to_string, Object, Style, Value};
@@ -148,7 +148,7 @@ fn ask(http: &dyn Http, protocol: Protocol, base_url: &str, model: &str, api_key
         "" => vec![],
         key => vec![("Authorization", format!("Bearer {key}"))],
     };
-    let host = crate::http::hostname(base_url);
+    let host = retainpdf_net::hostname(base_url);
     let found: Result<_> = (|| {
         if protocol == Protocol::Anthropic {
             let url = format!("{}/models/{}", wire::anthropic_base(base_url), quote(model));
@@ -183,7 +183,7 @@ fn ask(http: &dyn Http, protocol: Protocol, base_url: &str, model: &str, api_key
 }
 
 /// 缓存文件：和记档位的文件同目录；没有那个文件就不缓存。
-pub(crate) fn cache_path(choice_file: &str) -> String {
+pub fn cache_path(choice_file: &str) -> String {
     if choice_file.is_empty() {
         return String::new();
     }

@@ -50,6 +50,7 @@ COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
 COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
+COPY backend/packages/retainpdf-model-stream ./backend/packages/retainpdf-model-stream
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
@@ -118,6 +119,7 @@ COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
 COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
+COPY backend/packages/retainpdf-model-stream ./backend/packages/retainpdf-model-stream
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core

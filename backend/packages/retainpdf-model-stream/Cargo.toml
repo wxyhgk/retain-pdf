@@ -1,0 +1,13 @@
+[package]
+name = "retainpdf-model-stream"
+version = "0.1.0"
+edition = "2021"
+description = "流式问模型：三种协议边收边交出事件，工具调用、带图的工具结果，问服务商有哪些思考档位"
+
+# 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。发请求的一方由调用方给。
+[dependencies]
+retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-model-wire = { path = "../retainpdf-model-wire" }
+retainpdf-net = { path = "../retainpdf-net" }
+retainpdf-py = { path = "../retainpdf-py" }
+retainpdf-regex = { path = "../retainpdf-regex" }

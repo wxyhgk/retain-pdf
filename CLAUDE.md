@@ -69,7 +69,8 @@ cargo test --workspace   # 和 CI 一样跑全部 Rust 包；以前列的 16 个
   回给模型的话一字一样，改一处三处都改，跑 pi-agent 的测试和 `cargo test -p retainpdf-ask-agent`、`cargo test -p retainpdf-cli mcp`、`cargo test -p retainpdf-providers acp`。
   没装检查器的依赖时真起检查器的几条会跳过。`contracts/openui/` 的两个文件是前端生成的，后端不改。
 - 改了重排 agent、手机版 `backend/packages/retainpdf-layout-agent/`：跑 `cargo test -p retainpdf-layout-agent -p retainpdf-worker`（真编译，本机没有 typst 会跳过几条；模型是假的，不花钱），
-  再跑 `cargo test -p retainpdf-api phone_layout`（假模型真起 worker 走完整条接口）。它用提问 agent 的模型请求层（`retainpdf-ask-agent` 的 `stream.rs`），改那个文件两边的测试都跑。
+  再跑 `cargo test -p retainpdf-api phone_layout`（假模型真起 worker 走完整条接口）。它和提问 agent 共用模型请求层 `retainpdf-model-stream`，改了那个包，两边的测试都跑。
+- 改了某个包的 `Cargo.toml`：跑 `python3 ops/development/check_packages_alone.py <包名>`（单独编译；CI 的 `rust-packages-alone` 跑全部）。
 - 跑不了的检查，在回复和合并说明里写明没跑、为什么。
 
 ## 本地环境的坑

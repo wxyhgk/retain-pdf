@@ -71,7 +71,7 @@
 - [`backend/packages/retainpdf-model-client/src/client.rs`](../../../../backend/packages/retainpdf-model-client/src/client.rs)
 - [`backend/packages/retainpdf-model-client/src/error.rs`](../../../../backend/packages/retainpdf-model-client/src/error.rs)
 - [`backend/packages/retainpdf-model-client/src/executor.rs`](../../../../backend/packages/retainpdf-model-client/src/executor.rs)
-- [`backend/packages/retainpdf-model-client/src/rejection.rs`](../../../../backend/packages/retainpdf-model-client/src/rejection.rs)
+- [`backend/packages/retainpdf-model-wire/src/rejection.rs`](../../../../backend/packages/retainpdf-model-wire/src/rejection.rs)
 - [`backend/packages/retainpdf-model-client/src/reply.rs`](../../../../backend/packages/retainpdf-model-client/src/reply.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/limits.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/limits.rs)
 - [`backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs`](../../../../backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs)

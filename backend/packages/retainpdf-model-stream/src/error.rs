@@ -1,5 +1,5 @@
 //! 报错：类名和文字跟 Python 版一样，它们会写进回给前端的错误、给模型的话里。
-use crate::py;
+use retainpdf_py as py;
 use std::fmt;
 
 pub type Result<T> = std::result::Result<T, Error>;

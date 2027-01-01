@@ -1,4 +1,5 @@
 //! 文字的小工具：`str.casefold`、`urllib.parse` 的转义。
+use retainpdf_py::quote;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -22,18 +23,6 @@ pub fn casefold(text: &str) -> String {
                 Some(fold) => out.push_str(fold),
                 None => out.extend(char.to_lowercase()),
             },
-        }
-    }
-    out
-}
-
-/// `quote(text, safe="")`
-pub fn quote(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => out.push(char::from(byte)),
-            _ => out.push_str(&format!("%{byte:02X}")),
         }
     }
     out

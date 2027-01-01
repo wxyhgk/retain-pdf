@@ -11,7 +11,6 @@ pub mod digital;
 mod encode;
 pub mod failures;
 pub mod glm;
-pub mod http;
 mod local_command;
 mod normalize;
 pub mod paddle;
@@ -20,6 +19,9 @@ mod process;
 pub mod retry;
 pub mod spec;
 pub mod stage;
+
+/// 发请求的接口在 `retainpdf-net`，这里照旧叫 `http`。
+pub use retainpdf_net::blocking as http;
 
 pub use stage::run;
 

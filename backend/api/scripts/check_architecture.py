@@ -4,10 +4,12 @@ from __future__ import annotations
 from pathlib import Path
 import re
 import sys
+import tomllib
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
+PACKAGES_ROOT = REPO_ROOT.parent / "packages"
 
 # 2026-07 workspace 拆分：以下模块移入 crates/*，内部相对结构不变。
 # 本脚本沿用旧 "src/<module>/..." 字面量作为逻辑路径：abs_src() 负责映射到
@@ -1544,6 +1546,44 @@ def check_domain_facades(errors: list[str]) -> None:
         _check_private_submodules(path, str(rel(path)), errors)
 
 
+# (包, 不许依赖的包)，隔着别的包也不行。2027-01-01 断开的：为了借一点公共代码连上了整块不相干的功能。
+# 两边都要用的东西放到它们下面的包里，不要再连回来。
+FORBIDDEN_PACKAGE_DEPENDENCIES = {
+    ("retainpdf-http", "retainpdf-ocr"),
+    ("retainpdf-layout-agent", "retainpdf-ask-agent"),
+    ("retainpdf-layout-agent", "retainpdf-model-client"),
+    ("retainpdf-layout-agent", "retainpdf-translation-core"),
+}
+
+
+def package_dependencies(packages_dir: Path) -> dict[str, set[str]]:
+    """Workspace dependencies each package builds with. Dev-dependencies excluded."""
+    found = {}
+    for manifest in sorted(packages_dir.glob("*/Cargo.toml")):
+        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        names = data.get("dependencies", {})
+        found[data["package"]["name"]] = {name for name in names if name.startswith("retainpdf-")}
+    return found
+
+
+def check_package_dependencies(
+    errors: list[str], dependencies: dict[str, set[str]], forbidden: set[tuple[str, str]]
+) -> None:
+    for package, target in sorted(forbidden):
+        if missing := {package, target} - set(dependencies):
+            errors.append(f"FORBIDDEN_PACKAGE_DEPENDENCIES lists unknown package {', '.join(sorted(missing))}")
+            continue
+        trails, seen = [[package]], {package}
+        while trails:
+            trail = trails.pop(0)
+            if trail[-1] == target:
+                errors.append(f"{' -> '.join(trail)}: {package} must not depend on {target}; move shared code below both")
+                break
+            for name in sorted(dependencies.get(trail[-1], set()) - seen):
+                seen.add(name)
+                trails.append([*trail, name])
+
+
 def check_domain_dependency_direction(errors: list[str]) -> None:
     edges = service_dependency_edges()
     for edge, path in sorted(edges.items()):
@@ -1922,6 +1962,7 @@ def main() -> int:
     check_service_domains(errors)
     check_domain_facades(errors)
     check_domain_dependency_direction(errors)
+    check_package_dependencies(errors, package_dependencies(PACKAGES_ROOT), FORBIDDEN_PACKAGE_DEPENDENCIES)
     check_request_payload_access(errors)
     check_rule_paths(errors)
     check_artifact_path_ownership(errors)

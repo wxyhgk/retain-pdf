@@ -2,7 +2,7 @@
 name = "retainpdf-http"
 version = "0.1.0"
 edition = "2021"
-description = "阶段 worker、提问 agent 发 HTTP 请求用的客户端：retainpdf-ocr、retainpdf-net 的 Http 用 reqwest 实现"
+description = "阶段 worker、提问 agent 发 HTTP 请求用的客户端：retainpdf-net 的两种 Http（边收边读的、一次收完的）用 reqwest 实现"
 
 # 只在这里用第三方的 reqwest（连带 TLS）；要它的阶段照接口拿，自己不依赖第三方包。
 [dependencies]
@@ -12,6 +12,5 @@ hyper = { version = "1", default-features = false, features = ["http1", "client"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 retainpdf-net = { path = "../retainpdf-net" }
 retainpdf-net-guard = { path = "../retainpdf-net-guard" }
-retainpdf-ocr = { path = "../retainpdf-ocr" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
 url = "2"

@@ -2,7 +2,7 @@
 //! 哪些才是真限流（照旧按 Retry-After 重试一次）。2026-11-23 起还认模型不可用（含任何 404）、地区不支持
 //! （都整份停下）和内容审核没过（只这一块保留原文，不停任务）。
 //!
-//! 规则和 翻译请求层的 `retainpdf-model-client/src/rejection.rs` 一致，
+//! 规则和 翻译请求层的 `retainpdf-model-wire/src/rejection.rs` 一致，
 //! 改一边要改另一边（各家的码、区分规则写在那个文件开头）。这里只交回表里的静态码，响应体原文不记、不交回。
 
 use serde_json::Value;
