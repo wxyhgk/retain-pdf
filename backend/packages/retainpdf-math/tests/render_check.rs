@@ -95,3 +95,37 @@ fn right_arrow_is_not_a_closing_delimiter() {
     let b = layout(r"\left(x\rightarrow y\right)", false, &|_| 0.6).unwrap();
     assert_eq!(b.glyphs.iter().map(|g| g.ch).collect::<String>(), "(𝑥→𝑦)");
 }
+
+/// 真实论文里出现过、以前 MathJax 能排的写法。
+#[test]
+fn commands_seen_in_real_papers_are_laid_out() {
+    for tex in [
+        r"\varTheta_{l}", r"\varPsi", r"\varOmega", r"\varLambda", r"\Bbbk", r"\surd", r"^{\circledR}", r"^{\S}",
+        r"E(3)=\mathbb{R}^{3}\rtimes\mathrm{SO}(3)", r"\pi\boxplus\mu_{j}[t]", r"\kappa\coth(\kappa a)",
+        r"0.2\\,mL", r"X'^R", r"1a''^{2}", r"\overleftarrow{\boldsymbol{\xi}}", r"f_{n}\xrightarrow{unif} f",
+        r"\xleftarrow[a]{b}", r"\mathrm{\scriptsize{H}}", r"\texttt{fuse\_box\_location}", r"\texttt{FILE \{1 | 0\};}",
+        r"\mathrm{VNP}\not\subseteq\overline{\mathrm{VP}}", r"\boxed{I_{0}=\frac{a}{b}}",
+        r"\sum_{j=1 \atop j\neq i}^{n}x", r"\sum_{\substack{i<j \\ j\neq k}}x",
+        r"\begin{array}{c c} \hline & E \\ \hline E & A \\ \hline \end{array}",
+    ] {
+        let b = layout(tex, false, &|_| 0.6).unwrap_or_else(|e| panic!("{tex}: {e}"));
+        assert!(b.width > 0. && !b.glyphs.is_empty(), "{tex}");
+    }
+    let text = |tex: &str| layout(tex, false, &|_| 0.6).unwrap().glyphs.iter().map(|g| g.ch).collect::<String>();
+    assert_eq!(text(r"a\not\in b"), "𝑎∉𝑏");
+    assert_eq!(text(r"\texttt{}"), "");
+    for tex in [r"X^a^b", r"X'^a^b", r"\substack{a", r"\notDefined"] {
+        assert!(layout(tex, false, &|_| 0.6).is_err(), "{tex}");
+    }
+    // 上下叠的两行不重叠
+    let b = layout(r"{a \atop b}", false, &|_| 0.6).unwrap();
+    assert!(b.glyphs[1].y - b.glyphs[0].y > 0.9);
+    // 两行的下标不碰上标
+    let b = layout(r"x_{a \atop b}^{n}", false, &|_| 0.6).unwrap();
+    let at = |ch: char| b.glyphs.iter().find(|g| g.ch == ch).unwrap();
+    assert!(at('𝑎').y - 0.74 * 0.7 > at('𝑛').y);
+    // 三条横线，最后一条后面没有多出一行
+    let b = layout(r"\begin{array}{c} \hline a \\ \hline b \\ \hline \end{array}", false, &|_| 0.6).unwrap();
+    assert_eq!(b.bars.len(), 3);
+    assert!(b.bars[2][1] - b.bars[1][1] < 1.6);
+}

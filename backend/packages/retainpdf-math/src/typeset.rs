@@ -110,6 +110,35 @@ fn styled(c: char, face: Face) -> char {
     char::from_u32(base + offset).unwrap_or(c)
 }
 
+/// 几行上下叠起来，各行居中，整体对准公式的中线。
+fn stack(rows: Vec<Layout>, gap: f64) -> Layout {
+    let width = rows.iter().map(|row| row.width).fold(0., f64::max);
+    let (mut body, mut y) = (Layout::default(), 0.);
+    for (i, row) in rows.into_iter().enumerate() {
+        y += row.ascent + if i == 0 { 0. } else { gap };
+        let (x, descent) = ((width - row.width) / 2., row.descent);
+        body.put(row, x, y, 1.);
+        y += descent;
+    }
+    let mut out = Layout::default();
+    out.put(body, 0., -y / 2. - 0.25, 1.);
+    out
+}
+
+/// `\text{…}` 里只有普通字和 `\_`、`\{` 这类转义时，原样取出来，空格也留着。返回文字和右花括号后面的部分。
+fn plain_text(s: &str) -> Option<(String, &str)> {
+    let (mut text, mut chars) = (String::new(), s.char_indices());
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '}' => return Some((text, &s[at + 1..])),
+            '{' | '$' => return None,
+            '\\' => text.push(chars.next().map(|(_, c)| c).filter(|c| "_{}%&#$ ".contains(*c))?),
+            _ => text.push(c),
+        }
+    }
+    None
+}
+
 struct Parser<'a> {
     rest: &'a str,
     metrics: &'a dyn Fn(char) -> (f64, f64, f64),
@@ -224,7 +253,8 @@ impl Parser<'_> {
         loop {
             self.rest = self.rest.trim_start();
             if end == "@cell" {
-                if self.rest.starts_with('&')
+                // 一格到列分隔、换行、环境结尾为止；`\substack` 的一行到右花括号为止。
+                if self.rest.starts_with(['&', '}'])
                     || self.rest.starts_with(r"\\")
                     || self.rest.starts_with(r"\end")
                 {
@@ -239,6 +269,15 @@ impl Parser<'_> {
                 }
                 return Err(format!("missing closing delimiter {end}"));
             }
+            // `a \atop b`：到这一组结尾为止，前面的叠在后面的上面。
+            if let Some(infix) = [r"\atop", r"\over", r"\choose"].into_iter().find(|name| self.take(name)) {
+                let below = self.row(end)?;
+                let stacked = match infix {
+                    r"\atop" => stack(vec![row, below], 0.12),
+                    _ => self.fraction(row, below, if self.display { 1. } else { 0.79 }, infix == r"\over"),
+                };
+                return Ok(if infix == r"\choose" { stacked.delimit('(', ')', self) } else { stacked });
+            }
             let mut base = if self.rest.starts_with(['^', '_']) {
                 Layout::default()
             } else {
@@ -248,7 +287,8 @@ impl Parser<'_> {
             let space =
                 base.glyphs.len() == 1 && "=≈+−×÷±∓≡≠≤≥<>∝∈∉⊂∼→←⇌⇒".contains(base.glyphs[0].ch);
             let mut limits = large && self.display;
-            let (mut up, mut down) = (None, None);
+            let (mut up, mut down): (Option<Layout>, Option<Layout>) = (None, None);
+            let mut is_prime = false;
             loop {
                 self.rest = self.rest.trim_start();
                 if self.take(r"\limits") {
@@ -271,10 +311,17 @@ impl Parser<'_> {
                     if up.replace(prime).is_some() {
                         return Err("double superscript".into());
                     }
+                    is_prime = true;
                     continue;
                 } else {
                     break;
                 };
+                // `X'^R`：撇号后面可以再接一个上标。
+                if above && std::mem::take(&mut is_prime) {
+                    let next = self.atom()?;
+                    up.get_or_insert_default().append(next);
+                    continue;
+                }
                 let slot = if above { &mut up } else { &mut down };
                 if slot.is_some() {
                     return Err("double script".into());
@@ -302,11 +349,16 @@ impl Parser<'_> {
                     }
                 }
             } else {
+                let mut raised = -0.3;
                 if let Some(v) = up {
-                    base.put(v, w, (-a + 0.31).min(-0.43), 0.7)
+                    let y = (-a + 0.31).min(-0.43);
+                    raised = y + v.descent * 0.7;
+                    base.put(v, w, y, 0.7)
                 }
                 if let Some(v) = down {
-                    base.put(v, w, (d + 0.06).max(0.26), 0.7)
+                    // 两行的下标（`\atop`、`\substack`）比一行高，往下让，不碰上标
+                    let top = if v.ascent > 1. { raised + 0.08 + v.ascent * 0.7 } else { 0.26 };
+                    base.put(v, w, (d + 0.06).max(top), 0.7)
                 }
             }
             if space && row.width > 0. {
@@ -369,6 +421,81 @@ impl Parser<'_> {
                     b.bar(0., -0.27, w)
                 }
             }
+            "surd" => {
+                let root = self.glyph('√');
+                let y = 0.1 - root.descent;
+                b.put(root, 0., y, 1.);
+            }
+            // 矩阵以外的换行：行内公式排成一行，和 MathJax 一样不理会。
+            "\\" => {}
+            "not" => {
+                let base = self.atom()?;
+                let negated = match base.glyphs[..] {
+                    [Glyph { ch, .. }] => "∈∉⊂⊄⊃⊅⊆⊈⊇⊉=≠≡≢∼≁≃≄≅≇≈≉≤≰≥≱<≮>≯∣∤∥∦∃∄".chars().collect::<Vec<_>>()
+                        .chunks(2).find(|pair| pair[0] == ch).map(|pair| pair[1]),
+                    _ => None,
+                };
+                if let Some(ch) = negated {
+                    return Ok(self.glyph(ch));
+                }
+                let slash = self.glyph('/');
+                let x = (base.width - slash.width) / 2.;
+                let width = base.width;
+                b = base;
+                b.put(slash, x, 0., 1.);
+                b.width = width;
+            }
+            "boxed" | "fbox" => {
+                let body = self.atom()?;
+                let (pad, line) = (0.2, 0.045);
+                let (w, top, bottom) = (body.width + 2. * pad, -body.ascent - pad, body.descent + pad);
+                b.put(body, pad, 0., 1.);
+                b.width = w;
+                b.bar(0., top, w);
+                b.bar(0., bottom - line, w);
+                b.bars.push([0., top, line, bottom - top]);
+                b.bars.push([w - line, top, line, bottom - top]);
+            }
+            "xrightarrow" | "xleftarrow" => {
+                let below = if self.take("[") { Some(self.row("]")?) } else { None };
+                let above = self.atom()?;
+                let label = below.iter().fold(above.width, |w, l| w.max(l.width)) * 0.7;
+                let head = self.glyph(if cmd == "xrightarrow" { '→' } else { '←' });
+                let w = (label + 0.5).max(head.width);
+                let rest = w - head.width;
+                // 杆对准箭头的中线，各字体的箭头高低不一样
+                let shaft = (head.descent - head.ascent) / 2. - 0.0225;
+                let (x, bar) = if cmd == "xrightarrow" { (rest, 0.) } else { (0., head.width * 0.5) };
+                b.put(head, x, 0., 1.);
+                b.width = w;
+                if rest > 0. {
+                    b.bar(bar, shaft, rest + (w - rest) * 0.5);
+                }
+                for (text, is_above) in [(Some(above), true), (below, false)] {
+                    let Some(text) = text else { continue };
+                    let y = if is_above { -0.5 - text.descent * 0.7 } else { 0.05 + text.ascent * 0.7 };
+                    let x = (w - text.width * 0.7) / 2.;
+                    b.put(text, x, y, 0.7);
+                }
+            }
+            "substack" => {
+                self.rest = self.rest.trim_start();
+                if !self.take("{") {
+                    return Err("expected group".into());
+                }
+                let mut rows = Vec::new();
+                loop {
+                    rows.push(self.row("@cell")?);
+                    if self.take(r"\\") {
+                        continue;
+                    }
+                    if self.take("}") {
+                        break;
+                    }
+                    return Err("bad substack".into());
+                }
+                return Ok(stack(rows, 0.12));
+            }
             "sqrt" => {
                 let index = if self.take("[") {
                     Some(self.row("]")?)
@@ -389,7 +516,7 @@ impl Parser<'_> {
                 b.put(body, w, 0., 1.);
             }
             "overline" | "bar" | "underline" | "dot" | "ddot" | "hat" | "widehat" | "vec"
-            | "overrightarrow" | "tilde" | "widetilde" | "check" | "breve" | "acute" | "grave"
+            | "overrightarrow" | "overleftarrow" | "tilde" | "widetilde" | "check" | "breve" | "acute" | "grave"
             | "mathring" => {
                 b = self.atom()?;
                 if matches!(cmd, "bar" | "overline" | "underline") {
@@ -407,6 +534,7 @@ impl Parser<'_> {
                         "dot" => '˙',
                         "ddot" => '¨',
                         "vec" | "overrightarrow" => '→',
+                        "overleftarrow" => '←',
                         "hat" | "widehat" => 'ˆ',
                         "check" => 'ˇ',
                         "breve" => '˘',
@@ -419,7 +547,7 @@ impl Parser<'_> {
                     b.put(
                         mark,
                         x,
-                        if matches!(cmd, "vec" | "overrightarrow") {
+                        if matches!(cmd, "vec" | "overrightarrow" | "overleftarrow") {
                             -b.ascent - 0.02
                         } else {
                             -b.ascent + 0.36
@@ -430,7 +558,7 @@ impl Parser<'_> {
             }
             "mathrm" | "mathit" | "mathscr" | "mathcal" | "mathbb" | "mathfrak" | "mathsf"
             | "mathtt" | "mathbf" | "pmb" | "boldsymbol" | "bm" | "text" | "textrm" | "textit"
-            | "textbf" | "textnormal" | "operatorname" | "mbox" | "mathnormal" | "mathop"
+            | "textbf" | "texttt" | "textsf" | "textnormal" | "operatorname" | "mbox" | "mathnormal" | "mathop"
             | "mathbin" | "mathrel" | "mathord" | "mathinner" | "mathopen" | "mathclose"
             | "hbox" => {
                 if cmd == "operatorname" {
@@ -442,17 +570,13 @@ impl Parser<'_> {
                     "mathscr" | "mathcal" => Face::Script,
                     "mathbb" => Face::Double,
                     "mathfrak" => Face::Fraktur,
-                    "mathsf" => Face::Sans,
-                    "mathtt" => Face::Mono,
+                    "mathsf" | "textsf" => Face::Sans,
+                    "mathtt" | "texttt" => Face::Mono,
                     "mathbf" | "pmb" | "boldsymbol" | "bm" | "textbf" => Face::Bold,
                     _ => Face::Roman,
                 };
                 if (cmd.starts_with("text") || cmd.ends_with("box")) && self.rest.starts_with('{') {
-                    let old = self.rest;
-                    if let Some((s, r)) = old[1..]
-                        .split_once('}')
-                        .filter(|(s, _)| !s.contains(['{', '\\', '$']))
-                    {
+                    if let Some((s, r)) = plain_text(&self.rest[1..]) {
                         for c in s.chars() {
                             b.append(self.glyph(styled(c, self.face)))
                         }
@@ -466,7 +590,7 @@ impl Parser<'_> {
                 self.face = old;
             }
             "sin" | "cos" | "tan" | "csc" | "sec" | "cot" | "arcsin" | "arccos" | "arctan"
-            | "sinh" | "cosh" | "tanh" | "log" | "ln" | "lg" | "exp" | "lim" | "liminf"
+            | "sinh" | "cosh" | "tanh" | "coth" | "log" | "ln" | "lg" | "exp" | "lim" | "liminf"
             | "limsup" | "inf" | "sup" | "max" | "min" | "det" | "gcd" | "ker" | "arg" | "dim"
             | "deg" | "mod" | "bmod" | "Pr" | "hom" => {
                 for ch in cmd.chars() {
@@ -488,6 +612,7 @@ impl Parser<'_> {
                 }
             }
             "displaystyle" | "textstyle" | "scriptstyle" | "scriptscriptstyle" | "normalfont"
+            | "tiny" | "scriptsize" | "footnotesize" | "small" | "normalsize" | "large"
             | "relax" | "noindent" | "nonumber" | "notag" | "allowbreak" => {}
             "quad" | "qquad" | "," | "!" | ":" | ";" | " " | "enspace" | "thinspace"
             | "quadspace" | ">" => {
@@ -515,6 +640,19 @@ impl Parser<'_> {
         }
         Ok(b)
     }
+    fn fraction(&self, top: Layout, bottom: Layout, scale: f64, has_bar: bool) -> Layout {
+        let w = top.width.max(bottom.width) * scale + 0.16;
+        let (x, y) = ((w - top.width * scale) / 2., (w - bottom.width * scale) / 2.);
+        let (up, down) = (-0.38 - top.descent * scale, -0.12 + bottom.ascent * scale);
+        let mut b = Layout::default();
+        b.put(top, x, up, scale);
+        b.put(bottom, y, down, scale);
+        b.width = w;
+        if has_bar {
+            b.bar(0., -0.27, w);
+        }
+        b
+    }
     fn matrix(&mut self) -> Parse<Layout> {
         let name = self.group_name()?;
         let (l, r) = match name.as_str() {
@@ -536,8 +674,13 @@ impl Parser<'_> {
         let mut widths: Vec<f64> = Vec::new();
         let mut cols = Vec::new();
         let mut cell = Layout::default();
+        let mut rules = Vec::new();
         loop {
             self.rest = self.rest.trim_start();
+            if cols.is_empty() && self.take(r"\hline") {
+                rules.push(rows.len());
+                continue;
+            }
             let end = self.take(r"\end");
             let newline = !end && self.take(r"\\");
             if end || newline || self.take("&") {
@@ -564,8 +707,13 @@ impl Parser<'_> {
                 }
             }
         }
+        // 最后一条横线后面不另起一行
+        if rules.last() == Some(&(rows.len() - 1)) && rows.last().is_some_and(|row: &Vec<Layout>| row.len() == 1 && row[0].width == 0.) {
+            rows.pop();
+        }
         let mut b = Layout::default();
         let mut y = 0.;
+        let mut tops = vec![0.];
         for row in rows {
             let mut x = 0.;
             let a = row.iter().map(|c| c.ascent).fold(0.75, f64::max);
@@ -587,6 +735,12 @@ impl Parser<'_> {
                 x += widths[i] + 0.72;
             }
             y += a + d + 0.28;
+            tops.push(y);
+        }
+        let width = b.width;
+        for row in rules {
+            let y = tops.get(row).copied().unwrap_or(y) - 0.16;
+            b.bars.push([0., y, width, 0.045]);
         }
         let mut out = Layout::default();
         out.put(b, 0., -0.5 * (y - 0.28) - 0.25, 1.);
