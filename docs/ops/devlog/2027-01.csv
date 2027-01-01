@@ -1,2 +1,2 @@
 "date","branch","commits","area","type","summary","reason","validation","status","follow_up","doc"
-"2027-01-01","docs/reader-pdf-engine","","docs","docs","写方案：阅读页去掉 react-pdf、把后端的 Rust PDF 引擎编成 WASM 换掉 pdf.js，分五步，列出后端要配合的五条","用户问前端能不能自己写 pdf 库，看过实测后同意这个顺序","临时目录里实测 12 份 PDF 71 页；没逐页看画得对不对；PR #434 的 Tests 53075288867 全绿","merged","发版后从第 1 步开始；后端五条等后端做","ops/planning/frontend-engineering/20270101-阅读页换成自己的PDF引擎.md"
+"2027-01-01","docs/reader-pdf-engine","","docs","docs","写方案：阅读页去掉 react-pdf、把后端的 Rust PDF 引擎编成 WASM 换掉 pdf.js，分五步，列出后端要配合的五条","用户问前端能不能自己写 pdf 库，看过实测后同意这个顺序","临时目录里实测 12 份 PDF 71 页；没逐页看画得对不对；PR #434 的 Tests 53075288867 全绿","pushed","发版后从第 1 步开始；后端五条等后端做","ops/planning/frontend-engineering/20270101-阅读页换成自己的PDF引擎.md"
