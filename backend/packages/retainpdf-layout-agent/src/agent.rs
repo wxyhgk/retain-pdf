@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use retainpdf_ask_agent::stream::Event;
+use retainpdf_model_stream::stream::Event;
 use retainpdf_json::{object, parse, Object, Value};
 use retainpdf_model_wire::base64;
 use retainpdf_net::Cancel;

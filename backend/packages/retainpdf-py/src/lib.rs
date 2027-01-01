@@ -9,8 +9,11 @@
 
 pub mod difflib;
 pub mod hash;
+mod quote;
 pub mod unicode;
 mod unicode_tables;
+
+pub use quote::quote;
 
 use retainpdf_json::{to_string, Object, Style, Value};
 use retainpdf_regex::regex;

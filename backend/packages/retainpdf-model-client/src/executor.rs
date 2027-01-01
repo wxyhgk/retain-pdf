@@ -4,7 +4,7 @@
 //! （第一次、内容不合格再修一次），哪个单元失败了就整份停下，不能改由自己直接发。
 use crate::client::{cancelled, Call, Client};
 use crate::error::{Error, Result, REGION_FAILURE_SUGGESTION, REGION_FAILURE_SUMMARY};
-use crate::rejection::{IncompleteKind, Rejection, RejectionKind};
+use retainpdf_model_wire::rejection::{IncompleteKind, Rejection, RejectionKind};
 use retainpdf_json::{array, object, to_string, Object, Style, Value};
 use retainpdf_model_wire::{image_url, is_type, merge_system, without_length_caps, IMAGE_TYPES};
 use retainpdf_net::{Failure, Request, Url};

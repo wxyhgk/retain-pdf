@@ -8,6 +8,7 @@
 - [Rust API 业务目录与边界统一迁移计划](./api-boundary-migration.md)
 - [Rust API 整理记录（2026-10 起）](./api-reorg/README.md)
 - [服务端工程审查（2026-10 起）](./backend-review/README.md)
+- [每个包能单独开发（2027-01 起）](./package-independence/README.md)
 - [翻译拆包记录（2026-10 起）](./translation-package/README.md)
 - [前端迁移计划与审计](./frontend-migration/README.md)
 - [前端工程方式整理（2026-12 起）](./frontend-engineering/README.md)

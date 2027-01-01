@@ -23,4 +23,5 @@ tracing = "0.1"
 zip = { version = "0.6", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+retainpdf-pdf = { path = "../retainpdf-pdf" }
 tokio = { version = "1", features = ["macros", "rt"] }

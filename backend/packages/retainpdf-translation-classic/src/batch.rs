@@ -1,7 +1,7 @@
 //! 翻一批：先看缓存，再并在一起问，不行的拆成单块；没成的放到最后再来。
 use retainpdf_json::{object, Object, Value};
 use retainpdf_model_client::{ControlContext, TailItem};
-use retainpdf_py::{str_or_empty, strip, Py};
+use retainpdf_py::{str_or_empty, Py};
 use retainpdf_stage_base::log;
 use retainpdf_translation_services::context::guidance_with_memory;
 use retainpdf_translation_services::memory::TranslationMemory;
@@ -39,9 +39,9 @@ impl Translator<'_> {
         &self, items: &[Value], cx: &ControlContext, memory: Option<&dyn TranslationMemory>, label: &str,
     ) -> Result<Object> {
         self.client.check_executor()?;
-        let guidance = if strip(&cx.domain_guidance).is_empty() { cx.merged_guidance()? } else { cx.domain_guidance.clone() };
+        // 缺领域说明时也不要把规则和术语再塞一份进 domain_guidance。
         let mut cx = cx.clone();
-        cx.domain_guidance = guidance_with_memory(&guidance, memory, items, self.memory_mode)?;
+        cx.memory_guidance = guidance_with_memory("", memory, items, self.memory_mode)?;
         cx.request_label = label.into();
         let error = match self.batch_or_singles(items, &cx, label) {
             Ok(result) => {

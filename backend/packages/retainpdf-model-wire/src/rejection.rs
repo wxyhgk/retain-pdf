@@ -149,7 +149,7 @@ fn provider_of(url: &str) -> &'static str {
 
 /// 响应体里写明的码和说明，认 `{"error": {…}}` 和顶层的。
 #[derive(Default)]
-pub(crate) struct ErrorFields {
+pub struct ErrorFields {
     pub codes: Vec<String>,
     pub message: String,
     /// Anthropic 的 `error.details.error_code`，比外面的准。
@@ -287,7 +287,7 @@ pub fn classify_for_agent(status: i64, body: &str, url: &str, header: impl Fn(&s
 }
 
 /// 单次请求太长（400、413）：同样的请求再发也一样，拆小了再发。返回认出的码。
-pub(crate) fn too_long_code(status: i64, body: &str) -> Option<String> {
+pub fn too_long_code(status: i64, body: &str) -> Option<String> {
     if !matches!(status, 400 | 413) {
         return None;
     }
@@ -327,7 +327,7 @@ impl IncompleteKind {
         }
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Self::Truncated => "输出到上限被截断",
             Self::ContentFilter => "被内容过滤中止",
@@ -337,7 +337,7 @@ impl IncompleteKind {
     }
 
     /// Chat Completions 的 `finish_reason`，含智谱、DeepSeek 自己加的。
-    pub(crate) fn of_finish_reason(reason: &str) -> Option<Self> {
+    pub fn of_finish_reason(reason: &str) -> Option<Self> {
         Some(match reason {
             "length" | "model_context_window_exceeded" => Self::Truncated,
             "content_filter" | "sensitive" => Self::ContentFilter,
@@ -366,12 +366,12 @@ pub struct Incomplete {
 }
 
 impl Incomplete {
-    pub(crate) fn chat(finish_reason: &str, partial: String) -> Option<Self> {
+    pub fn chat(finish_reason: &str, partial: String) -> Option<Self> {
         let reason = strip(finish_reason);
         Some(Self { kind: IncompleteKind::of_finish_reason(reason)?, field: "finish_reason", reason: reason.into(), partial })
     }
 
-    pub(crate) fn responses(reply: &Value, partial: String) -> Option<Self> {
+    pub fn responses(reply: &Value, partial: String) -> Option<Self> {
         if str_or_empty(&reply["status"]) != "incomplete" {
             return None;
         }
@@ -385,7 +385,7 @@ impl Incomplete {
         Some(Self { kind, field: "incomplete_details.reason", reason, partial })
     }
 
-    pub(crate) fn anthropic(reply: &Value, partial: String) -> Option<Self> {
+    pub fn anthropic(reply: &Value, partial: String) -> Option<Self> {
         let reason = str_or_empty(&reply["stop_reason"]);
         let reason = strip(&reason);
         Some(Self { kind: IncompleteKind::of_stop_reason(reason)?, field: "stop_reason", reason: reason.into(), partial })

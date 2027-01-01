@@ -216,7 +216,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"
@@ -246,7 +246,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -280,7 +280,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -403,7 +403,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"
@@ -435,7 +435,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs",
@@ -467,7 +467,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs",
@@ -526,7 +526,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"
@@ -556,7 +556,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"
@@ -586,7 +586,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"
@@ -616,7 +616,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"
@@ -733,7 +733,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
@@ -847,7 +847,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -881,7 +881,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -915,7 +915,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -949,7 +949,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -1288,7 +1288,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -1320,7 +1320,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -1352,7 +1352,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",
@@ -1411,7 +1411,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-providers/src/model_executor/upstream_codes.rs",
           "backend/packages/retainpdf-translation-agent/src/agent.rs"

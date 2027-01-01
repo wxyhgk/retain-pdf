@@ -5,7 +5,7 @@ use retainpdf_blocks::Block;
 use retainpdf_language::Leftover;
 use retainpdf_json::{object, Object, Value};
 use retainpdf_math::checks::{dropped_latex_commands, unbalanced_brace_math_spans};
-use retainpdf_math::render_check::{unrenderable_formulas, FormulaRenderer, NodeRenderer};
+use retainpdf_math::render_check::{unrenderable_formulas, FormulaRenderer, NativeRenderer};
 use retainpdf_math::spans::has_balanced_inline_math_delimiters;
 use retainpdf_py::{dict, or_empty, round, strip, unicode::casefold, Py, Result};
 use retainpdf_regex::{escape, regex, Flags, Regex};
@@ -95,7 +95,7 @@ pub struct Reviewer<'a> {
 
 impl<'a> Reviewer<'a> {
     pub fn new(glossary: &'a [GlossaryEntry]) -> Self {
-        Self { glossary, renderer: NodeRenderer::shared() }
+        Self { glossary, renderer: NativeRenderer::shared() }
     }
 
     /// `result` 是模型对这一块的回答，或者写在块上的译文：`decision`、`translated_text`、`translation_diagnostics`。

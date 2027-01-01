@@ -1,10 +1,10 @@
-//! 问模型：请求用提问 agent 的那一层（三种协议、工具调用、工具结果带图），这里分出哪些错能重试、哪些重试没用。
+//! 问模型：请求走 `retainpdf-model-stream`（三种协议、工具调用、工具结果带图），这里分出哪些错能重试、哪些重试没用。
 use std::sync::Arc;
 
-use retainpdf_ask_agent::stream::{Connection, Event, Model as _, ModelClient, Options};
-use retainpdf_ask_agent::{Error, Rejected};
+use retainpdf_model_stream::stream::{Connection, Event, Model as _, ModelClient, Options};
+use retainpdf_model_stream::{Error, Rejected};
 use retainpdf_json::Value;
-use retainpdf_model_client::classify_for_agent;
+use retainpdf_model_wire::rejection::classify_for_agent;
 use retainpdf_net::{Cancel, Http};
 
 /// 一次写一整个 .typ 可能很长，思考也算在里面；Anthropic 不给就是 16384。别的协议不给，按服务商自己的默认。

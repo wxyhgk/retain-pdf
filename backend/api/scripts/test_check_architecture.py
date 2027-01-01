@@ -1028,6 +1028,18 @@ class StaleAllowlistTests(unittest.TestCase):
             ],
         )
 
+    def test_forbidden_package_dependency_is_found_through_others(self):
+        dependencies = {"a": {"b"}, "b": {"c"}, "c": set(), "d": set()}
+        errors: list[str] = []
+        checks.check_package_dependencies(errors, dependencies, {("a", "c"), ("a", "d"), ("a", "gone")})
+        self.assertEqual(
+            errors,
+            [
+                "a -> b -> c: a must not depend on c; move shared code below both",
+                "FORBIDDEN_PACKAGE_DEPENDENCIES lists unknown package gone",
+            ],
+        )
+
     def test_the_cleared_lists_stay_empty(self):
         self.assertEqual(checks.ALLOWED_APPSTATE_FILES, set())
         self.assertEqual(checks.ROUTE_RUNNER_IMPORT_ALLOWLIST, set())

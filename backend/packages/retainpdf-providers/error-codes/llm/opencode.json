@@ -262,7 +262,7 @@
         "gap_zh": null,
         "priority": null,
         "code_paths": [
-          "backend/packages/retainpdf-model-client/src/rejection.rs",
+          "backend/packages/retainpdf-model-wire/src/rejection.rs",
           "backend/packages/retainpdf-model-client/src/error.rs",
           "backend/packages/retainpdf-model-client/src/client.rs",
           "backend/packages/retainpdf-translation-agent-engine/src/openai.rs",

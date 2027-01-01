@@ -50,6 +50,7 @@ COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
 COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
+COPY backend/packages/retainpdf-model-stream ./backend/packages/retainpdf-model-stream
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
@@ -118,6 +119,7 @@ COPY backend/packages/retainpdf-net-guard ./backend/packages/retainpdf-net-guard
 COPY backend/packages/retainpdf-ask-agent ./backend/packages/retainpdf-ask-agent
 COPY backend/packages/retainpdf-net ./backend/packages/retainpdf-net
 COPY backend/packages/retainpdf-model-wire ./backend/packages/retainpdf-model-wire
+COPY backend/packages/retainpdf-model-stream ./backend/packages/retainpdf-model-stream
 COPY backend/packages/retainpdf-model-client ./backend/packages/retainpdf-model-client
 COPY backend/packages/retainpdf-blocks ./backend/packages/retainpdf-blocks
 COPY backend/packages/retainpdf-translation-core ./backend/packages/retainpdf-translation-core
@@ -219,24 +221,8 @@ COPY backend/packages/retainpdf2doc/ ./backend/packages/retainpdf2doc/
 RUN npm run build --workspace retainpdf2doc \
     && test -f backend/packages/retainpdf2doc/dist/cli.mjs
 
-# rpr 排版引擎（render.engine = "rpr_fit" / "rpr"）：engine/ 是 sync.sh 复制进仓库的纯 JS 源码，
-# 运行时 npm 依赖 mathjax-full 与 fontkit（都是纯 JS、无安装脚本、与架构无关），所以和 docbuilder 一样
-# 钉在构建机架构上装一次，产物整目录拷进运行时镜像，由下面的 noderuntime 的 node 去跑。
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS rprengine
-WORKDIR /build/rendering-engine
-COPY backend/rendering-engine/package.json backend/rendering-engine/package-lock.json ./
-# mathjax-full 里只有 js/ 被 require；es5/（浏览器包）、ts/（源码）、components/ 删掉省 30MB。
-RUN npm ci --omit=dev --ignore-scripts \
-    && rm -rf node_modules/mathjax-full/es5 node_modules/mathjax-full/ts node_modules/mathjax-full/components
-COPY backend/rendering-engine/engine ./engine
-COPY backend/rendering-engine/UPSTREAM ./UPSTREAM
-RUN test -f engine/bin/rpr-retain.js \
-    && test -f node_modules/mathjax-full/package.json \
-    && test -f node_modules/fontkit/package.json \
-    && node -e 'require("./engine/src/retain/run"); require("./engine/src/retain/measured"); require("fontkit")'
-
 # 阅读页提问的互动块检查器（openui_check，2026-11-26）：backend/openui-check 是纯 JS（@openuidev/lang-core 1.2.0，
-# 依赖 ci-info、zod 也是纯 JS），和 rprengine 一样钉在构建机架构上装一次，由运行时的 node 去跑。
+# 依赖 ci-info、zod 也是纯 JS），钉在构建机架构上装一次，由运行时的 node 去跑。
 # --ignore-scripts：lang-core 的 postinstall 是安装统计；再显式关一次遥测。装完用说明文件旁边的组件库跑一遍冒烟。
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS openuicheck
 ENV OPENUI_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1
@@ -322,7 +308,8 @@ COPY backend/config /app/services/config
 COPY --from=noderuntime /usr/local/bin/node /usr/local/bin/node
 COPY --from=docbuilder /build/backend/packages/retainpdf2doc/dist /app/services/retainpdf2doc/dist
 COPY --from=docbuilder /build/backend/packages/retainpdf2doc/assets /app/services/retainpdf2doc/assets
-COPY --from=rprengine /build/rendering-engine /app/services/rendering-engine
+# PDF 排版已编进 Rust 后端，只复制后备字体及许可。
+COPY backend/rendering-engine/engine/data/fonts/fallback /app/services/rendering-engine/engine/data/fonts/fallback
 # 阅读页提问的互动块：说明文件（前端生成、后端只读，ACP 桥按 RUST_API_OPENUI_DIR 找）和检查器（RUST_API_OPENUI_CHECK_DIR）
 COPY contracts/openui /app/contracts/openui
 COPY --from=openuicheck /build/openui-check /app/services/openui-check

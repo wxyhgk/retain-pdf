@@ -8,7 +8,7 @@ use crate::server::{Agent, Setup};
 use crate::stream::{thinking_options, Connection, ModelClient};
 use crate::summarize::{summarize, INPUT_ERROR};
 use crate::tools::{BookTools, Tools};
-use crate::{thinking_choice, thinking_probe, Error, Result};
+use crate::{thinking_choice, Error, Result};
 use retainpdf_json::{object, parse, to_string, Style, Value};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -48,7 +48,7 @@ pub fn run(input: impl Read, output: impl Write + Send + 'static, env: &Env, htt
     let choice_file = get(env, "RETAIN_ASK_THINKING_FILE");
     let choice_key = thinking_choice::connection_key(&connection.protocol, &connection.base_url, &connection.model);
     let remembered = thinking_choice::load(&choice_file, &choice_key);
-    let menu = connection.resolve_menu(&*http, &thinking_probe::cache_path(&choice_file));
+    let menu = connection.resolve_menu(&*http, &retainpdf_model_stream::cache_path(&choice_file));
     let thinking = menu.as_ref().map(|menu| thinking_options(menu, &connection.thinking, &remembered));
 
     let window = env.get("RETAIN_ASK_CONTEXT_WINDOW").map_or("", String::as_str);

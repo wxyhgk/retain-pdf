@@ -39,6 +39,7 @@
 | `backend/packages/retainpdf-translation-refine` | `retainpdf-translation-refine` | `retainpdf_translation_refine` | |
 | `backend/packages/retainpdf-net` | `retainpdf-net` | `retainpdf_net` | |
 | `backend/packages/retainpdf-model-wire` | `retainpdf-model-wire` | `retainpdf_model_wire` | |
+| `backend/packages/retainpdf-model-stream` | `retainpdf-model-stream` | `retainpdf_model_stream` | 流式问模型，阅读页提问和手机版重排共用 |
 | `backend/packages/retainpdf-model-client` | `retainpdf-model-client` | `retainpdf_model_client` | |
 | `backend/packages/retainpdf-translation-agent` | `retainpdf-translation-agent` | `retainpdf_translation_agent` | |
 | `backend/packages/retainpdf-translation-agent-engine` | `retainpdf-translation-agent-engine` | `retainpdf_translation_agent_engine` | |
@@ -71,7 +72,8 @@
 `retainpdf-translation-workflow`（断点、改译文、限流配额、逐页准备）是翻译流程的底座；
 `retainpdf-translation-classic`（分批问模型、单块重试和抢救、译文缓存、任务记忆、整本翻和边识别边翻）是普通翻译引擎问模型和批次流程那一半，实现 `retainpdf-translation-workflow` 的引擎口子；
 `retainpdf-translation-refine`（译前准备、收尾修复、精修、编辑部流程）是普通翻译引擎里除了逐块翻译以外的那一半。精修和编辑部流程由渲染 worker 在渲染前调；译前准备和收尾修复由 `retainpdf-translation-classic` 调；
-`retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段）由阅读页提问和翻译共用；
+`retainpdf-net`（发请求的接口、叫停、失败的种类，不含实现）、`retainpdf-model-wire`（三种模型协议的地址、请求头、消息、思考字段，服务商报错的分类）由阅读页提问和翻译共用；
+`retainpdf-model-stream`（流式问模型、工具调用、思考档位）由阅读页提问和手机版重排共用，这两个 agent 互不依赖；
 `retainpdf-model-client`（重试、限流、记账、错误分类、读回答、领域识别）不含译文校验；
 方案见 [后端全面转成 Rust](../../ops/planning/backend-to-rust/20261228-后端全面转成Rust.md)。
 
@@ -82,7 +84,7 @@
 `retainpdf-pdf` 读写 PDF，后端直接在进程里调它做对照 PDF、盖水印、整本合并；改了它跑 `cargo test -p retainpdf-pdf`，改了解析再用
 `RETAINPDF_FUZZ_ROUNDS=20000 cargo test --release -p retainpdf-pdf damaged` 多跑几轮随机破坏。
 
-`retainpdf-ask-agent` 是阅读页提问的自带 agent 的 Rust 版（ACP 服务端、读书和记忆的工具、三种协议的流式模型请求），不带第三方包；发请求的真实现是
+`retainpdf-ask-agent` 是阅读页提问的自带 agent 的 Rust 版（ACP 服务端、读书和记忆的工具；流式模型请求在 `retainpdf-model-stream`），不带第三方包；发请求的真实现是
 `retainpdf-http` 的 `ModelHttp`。后端起的就是它（`<后端程序> ask-agent`、`ask-agent summarize`），pi 也读它的提示词（`assets/`）。改了跑 `cargo test -p retainpdf-ask-agent`，
 再按 `backend/packages/retainpdf-ask-agent/tools/compare.py` 开头写的和 Python 版对一遍（Python 版已删，取删掉以前的提交）；有意改了行为，用它的 `--record` 重录 `tests/fixtures/replay.json.z`。
 
@@ -93,7 +95,7 @@
 `translation-revise`（改一块译文，请求从标准输入读）、`diagnose-failure`（失败诊断）的实现在 `retainpdf-translate`，结果是标准输出最后一行 JSON。
 学习版换词在 `retainpdf-study`，词库（ECDICT 整理，xz 压缩，约 3.8 MB）编译在里面，由自己写的 `retainpdf-xz` 解开。
 画 PDF 页面时没内嵌的标准字体由 `retainpdf-standard-fonts` 代替（自带约 340 KB 字体），画给人或模型看的图都要把它填进 `Picturing::substitute`，不填字会缺。
-`retainpdf-ocr` 不用第三方包，发请求经过它的 `http::Http` 接口；用 reqwest 的实现单独在 `retainpdf-http`，超时、跳转、报错的名字都照 Python 的 `requests`。
+`retainpdf-ocr` 不用第三方包，发请求经过 `retainpdf-net` 的 `blocking::Http` 接口（在它里面叫 `http::Http`）；用 reqwest 的实现单独在 `retainpdf-http`，超时、跳转、报错的名字都照 Python 的 `requests`。
 别人给的地址（OCR 回复里的图片）下载前过 `retainpdf-net-guard`：只连公网和用户配置的那台服务商主机，跳转、域名解析以后都查；`retainpdf-http`、`retainpdf-runner` 都用它。
 扫描件上找字、认字的小模型在 `retainpdf-ocr-model`：自己读 ONNX、在 CPU 上推理，同一张图认出来的和 rapidocr 3.10.0 一样
 （缩放照 OpenCV 的通用算法；OpenCV 在 arm 上取整不同，Mac 上对比会有个别像素差 1）；模型文件不进仓库，
@@ -101,7 +103,7 @@
 
 `retainpdf-layout-agent` 是重排 agent 和用它做的手机版（渲染任务带 `params.phone`，由 `retainpdf-worker` 的 `render-only` 直接起）：给模型一个工作目录和
 五样通用工具（读、写、改、列文件，`render`），由它写 Typst 把选的几页排成手机上看的单栏，看页图、自己改。**会调模型、要花钱**，页数、请求次数、token、时间的上限
-都写在 `phone.rs` 开头，`phone/` 已经在就不重来。排版起 typst 可执行文件，请求模型用 `retainpdf-ask-agent` 的 `stream`，成品交出前去掉外链
+都写在 `phone.rs` 开头，`phone/` 已经在就不重来。排版起 typst 可执行文件，请求模型用 `retainpdf-model-stream`，成品交出前去掉外链
 （`retainpdf-pdf` 的 `remove_outward_actions`）。改了跑 `cargo test -p retainpdf-layout-agent`（本机没有 typst 会跳过几条；不联网、不花钱），
 再按 `backend/packages/retainpdf-layout-agent/tools/compare.py` 开头写的和 Python 版对一遍（Python 版已删，取删掉以前的提交）。
 
@@ -161,3 +163,18 @@ python3 "$BACKEND_ROOT/api/scripts/check_architecture.py"
 - 是否改变 job、artifact、reader、library、resume、diagnostics 等契约。
 - 是否需要更新前端、桌面端或 API 文档。
 - 已跑哪些 Rust 检查；没跑的说明原因。
+
+## 单独开发一个包
+
+只改一个包时不用编译、测试整个仓库：
+
+```bash
+cargo test -p <包名>                                         # 这个包自己的测试
+python3 ops/development/check_packages_alone.py <包名>       # 不靠别的包也能编译
+cargo tree -i -p <包名> -e normal --depth 1 --workspace      # 谁在用它，改了对外的东西要连它们一起测
+```
+
+- 用到的依赖、特性（包括测试用的）都写进自己的 `Cargo.toml`。整个工作区一起编译时，漏写的会被别的包打开而看不出来；
+  CI 的 `rust-packages-alone` 把每个包单独编译一遍。
+- 两个包都要用的代码放到它们下面的包里，不要为了借一个函数去依赖一整块不相干的功能。已经断开、不许再连上的写在
+  `check_architecture.py` 的 `FORBIDDEN_PACKAGE_DEPENDENCIES`。

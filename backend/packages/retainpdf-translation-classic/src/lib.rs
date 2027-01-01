@@ -57,7 +57,8 @@ pub fn translate_item(client: &Client, endpoint: &Endpoint, cx: &ControlContext,
         client,
         endpoint,
         run: &RunDiagnostics::new(settings, None),
-        cache: cache::Cache::new(translation_unit_cache_dir(), endpoint, &cx.mode)?,
+        // 用户点「重翻」得重新问一次，不能拿整书翻译的旧答案。重复重翻仍可复用单块结果。
+        cache: cache::Cache::new(translation_unit_cache_dir().join("replay"), endpoint, &cx.mode)?,
         memory_mode: "off",
         tail: TailQueue::default(),
     };
@@ -94,12 +95,13 @@ impl Engine for Classic {
             memory_mode: &plan.request.memory_mode,
             tail: TailQueue::default(),
         };
+        let layout = retainpdf_render::incremental::Queue::start(plan.request.source_pdf.as_deref(), &plan.request.output_dir);
         let (paths, mut book) = match run.stream {
-            Some(stream) => follow_ocr(&to, run, stream.clone())?,
+            Some(stream) => follow_ocr(&to, run, stream.clone(), layout.as_ref())?,
             None => {
                 let (paths, mut book) = run.prepare_book()?;
                 let base = book::completed_items(&run.checkpoint);
-                book::translate(&to, plan, cx, &mut run.checkpoint, &mut book, &paths, &HashSet::new(), base)?;
+                book::translate(&to, plan, cx, &mut run.checkpoint, &mut book, &paths, &HashSet::new(), base, &plan.document, layout.as_ref())?;
                 (paths, book)
             }
         };
@@ -133,7 +135,12 @@ fn finish(run: &mut Run, book: &mut Pages, paths: &PagePaths) -> Result<Translat
 /// 每轮在已经到的所有页上重新定接续、策略、前后文；挨着没到的页的那一块接不接得上还不知道，连同它的组先扣住。
 /// 页不一定按次序到。问过没翻成的也扣住，不然轮数多了每轮都重问一遍（2026-11 有本六千多页的书一块问了三百次）。
 /// 最后一轮不扣。
-fn follow_ocr(to: &Translator, run: &mut Run, mut stream: OcrStreamState) -> Result<(PagePaths, Pages)> {
+fn follow_ocr(
+    to: &Translator,
+    run: &mut Run,
+    mut stream: OcrStreamState,
+    layout: Option<&retainpdf_render::incremental::Queue>,
+) -> Result<(PagePaths, Pages)> {
     let (plan, cx, started) = (run.plan, run.context, Instant::now());
     let (mut paths, mut book, mut known) = (PagePaths::new(), Pages::new(), Decisions::new());
     let mut later: Option<Value> = None;
@@ -183,7 +190,7 @@ fn follow_ocr(to: &Translator, run: &mut Run, mut stream: OcrStreamState) -> Res
         if round == 1 {
             base = book::completed_items(&run.checkpoint);
         }
-        book::translate(to, plan, cx, &mut run.checkpoint, &mut book, &paths, &held, base)?;
+        book::translate(to, plan, cx, &mut run.checkpoint, &mut book, &paths, &held, base, document, layout)?;
         if is_last {
             log!("book: stream translation rounds={round} in {}", single::since(started));
             break;

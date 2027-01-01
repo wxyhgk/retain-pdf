@@ -96,15 +96,6 @@ jobs:
         with:
           workspaces: ${{ steps.backend.outputs.source_root }} -> target
 
-      - name: Setup Node (rendering engine)
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22.22.0"
-
-      # 排版只有这一个引擎，依赖没装渲染就失败
-      - name: Install the rendering engine
-        run: npm ci --omit=dev --ignore-scripts --prefix "$RETAIN_PDF_SERVICES_ROOT/rendering-engine"
-
       - name: Build the backend and the command line
         run: >-
           cargo build --locked --release --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml"

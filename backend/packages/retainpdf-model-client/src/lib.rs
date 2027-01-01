@@ -19,7 +19,6 @@ mod error;
 mod executor;
 pub mod payload;
 mod plan;
-mod rejection;
 mod reply;
 pub mod schemas;
 mod settings;
@@ -36,7 +35,7 @@ pub use error::{
     REVIEW_MAX_RETRIES,
 };
 pub use executor::{ExecutorRoute, Translated, Unit};
-pub use rejection::{classify_for_agent, Incomplete, IncompleteKind, Rejection, RejectionKind};
+pub use retainpdf_model_wire::rejection::{classify_for_agent, Incomplete, IncompleteKind, Rejection, RejectionKind};
 pub use settings::Settings;
 pub use tail::{TailItem, TailQueue};
 

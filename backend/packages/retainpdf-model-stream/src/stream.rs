@@ -6,8 +6,8 @@
 //! 消息是中性写法（OpenAI Chat 的样子）。一问之内工具来回的写法：
 //! - `{"role": "assistant", "content", "tool_calls": [{"id", "name", "arguments"}], "native"}`
 //! - `{"role": "tool", "tool_call_id", "name", "content", "images": [{"mime_type", "data"}], "is_error"}`
-use crate::http::{decode, Body, Cancel, Failure, Http, Request, Response, Url};
-use crate::py::{self, prefix, strip, Py};
+use retainpdf_net::{decode, Body, Cancel, Failure, Http, Request, Response, Url};
+use retainpdf_py::{self as py, prefix, strip, Py};
 use crate::thinking_probe;
 use crate::wire::{self, count, data_url, expect_str, is_type, mark_cache, text_part, Candidates, Headers, Protocol, ThinkingMenu};
 use crate::{Error, Rejected, Result};

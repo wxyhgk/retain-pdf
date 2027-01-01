@@ -4,7 +4,7 @@ use crate::connections::Connections;
 use crate::error::{review_retry_delay, Error, Result, REVIEW_MAX_RETRIES};
 use crate::executor::{ExecutorRoute, Unit};
 use crate::plan::{check_request, Plan};
-use crate::rejection::Incomplete;
+use retainpdf_model_wire::rejection::Incomplete;
 use crate::settings::Settings;
 use crate::{reply, say};
 use retainpdf_json::{to_string, Style, Value};

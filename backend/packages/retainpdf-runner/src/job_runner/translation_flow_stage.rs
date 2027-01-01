@@ -33,6 +33,7 @@ pub(super) struct StreamingTranslationInputs {
 }
 
 pub(super) struct TranslationStageResult {
+    pub(super) rendered: bool,
     pub(super) job: JobRuntimeState,
     pub(super) source_pdf_path: PathBuf,
 }
@@ -68,6 +69,7 @@ pub(super) async fn run_translation_stage(
     mut parent_job: JobRuntimeState,
     parent_job_paths: &JobPaths,
     streaming: Option<&StreamingTranslationInputs>,
+    render_after: bool,
 ) -> Result<TranslationStageResult> {
     let (normalized_path, source_pdf_path, layout_json_path) = match streaming {
         Some(inputs) => (inputs.normalized_path.clone(), inputs.source_pdf_path.clone(), None),
@@ -96,26 +98,48 @@ pub(super) async fn run_translation_stage(
         // 把 DB 的真实状态带上去就够了——四个调用方无一例外只在
         // `Succeeded` 时才继续跑渲染,于是整条链自然收口。
         let persisted = deps.persist.db.get_job(&parent_job.job_id)?;
-        return Ok(TranslationStageResult {
-            job: persisted.into_runtime(),
-            source_pdf_path,
-        });
+        return Ok(TranslationStageResult { job: persisted.into_runtime(), rendered: false, source_pdf_path });
     }
-    // 翻译跑完后面一定还有渲染——四个调用方(book / translate / 两条 artifacts
-    // 复用路径)无一例外。所以这一步成功时不能落终态,否则 stage_history 会多出
-    // 一条 finished/succeeded 夹在 translating 与 rendering 之间。
-    let job = execute_process_job_stage(
-        deps.clone(),
-        parent_job,
-        &[],
-        ProcessStageKind::Intermediate,
-    )
-    .await;
+    // 两份 spec 仍各自独立。只在后续确实要排普通 PDF，并且运行资源已就绪时共用一个进程。
+    let rendered = render_after && can_chain(deps, &parent_job);
+    if rendered {
+        let render = build_worker_stage_command(
+            &deps.worker_command_runtime(),
+            &parent_job.request_payload,
+            parent_job_paths,
+            WorkerStageCommand::Render {
+                source_pdf_path: &source_pdf_path,
+                translations_dir: &parent_job_paths.translated_dir,
+                source_json_path: Some(&normalized_path),
+                refine: RenderRefine::AfterTranslation,
+                study_source_dir: None,
+            },
+        )?;
+        let [_, command, flag, path] = render.as_slice() else { anyhow::bail!("unexpected render command") };
+        anyhow::ensure!(command == "render-only" && flag == "--spec", "unexpected render command");
+        parent_job.command.extend(["--then-render".to_string(), path.clone()]);
+    }
+    // 只有真正执行了最后一步的进程才能结算整个任务。
+    let job =
+        execute_process_job_stage(deps.clone(), parent_job, &[], if rendered { ProcessStageKind::Final } else { ProcessStageKind::Intermediate })
+            .await;
     let job = job?;
-    Ok(TranslationStageResult {
-        job,
-        source_pdf_path,
-    })
+    Ok(TranslationStageResult { rendered, job, source_pdf_path })
+}
+
+fn can_chain(deps: &ProcessRuntimeDeps, job: &JobRuntimeState) -> bool {
+    use retainpdf_data::runtime_assets::{downloads_enabled, runtime_assets_status};
+    let request = &job.request_payload;
+    job.command.get(1).is_some_and(|s| s == "translate-only")
+        && job.translation_engine() == "legacy"
+        && matches!(request.translation.refine.as_str(), "" | "off")
+        && request.render.phone.is_none()
+        && request.render.study.is_none()
+        && !std::env::var("RETAIN_INCREMENTAL_LAYOUT").is_ok_and(|s| s == "0")
+        && (!downloads_enabled()
+            || runtime_assets_status(&deps.persist.data_root, Some(&deps.config.project_root))
+                .iter()
+                .all(|asset| matches!(asset.state.as_str(), "ready" | "bundled")))
 }
 
 fn prepare_translation_stage(
@@ -238,7 +262,7 @@ mod translation_flow_stage_tests;
 
 #[cfg(test)]
 mod stage_kind_contract {
-    /// 翻译阶段必须以「中间阶段」跑,这条锁的是调用点本身。
+    /// 分进程时翻译是中间阶段。同进程时只有最后的渲染完成才能结算。
     ///
     /// 单测只能锁住 `apply_process_completion` 在收到 `Intermediate` 时的行为;
     /// 把这里的调用改回 `Final`,那些单测照样全绿——实测过。真正会坏的是

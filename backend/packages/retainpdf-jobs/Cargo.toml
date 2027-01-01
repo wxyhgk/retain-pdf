@@ -38,4 +38,5 @@ url = "2"
 walkdir = "2"
 
 [dev-dependencies]
+retainpdf-api-base = { path = "../retainpdf-api-base", features = ["test-fixtures"] }
 rusqlite = { version = "0.31", features = ["bundled"] }

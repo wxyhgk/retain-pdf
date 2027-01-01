@@ -2,11 +2,12 @@
 name = "retainpdf-ask-agent"
 version = "0.1.0"
 edition = "2021"
-description = "阅读页提问的自带 agent：ACP 服务端、读书和记忆的工具、三种协议的流式模型请求"
+description = "阅读页提问的自带 agent：ACP 服务端、读书和记忆的工具"
 
 # 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
 [dependencies]
 retainpdf-json = { path = "../retainpdf-json" }
+retainpdf-model-stream = { path = "../retainpdf-model-stream" }
 retainpdf-model-wire = { path = "../retainpdf-model-wire" }
 retainpdf-net = { path = "../retainpdf-net" }
 retainpdf-py = { path = "../retainpdf-py" }

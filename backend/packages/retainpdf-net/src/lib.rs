@@ -5,6 +5,7 @@
 //! 报错文字会给用户看，也有代码按里面的词分类，不能随便改。
 #![forbid(unsafe_code)]
 
+pub mod blocking;
 mod url;
 
 pub use url::{hostname, Url};

@@ -506,26 +506,12 @@ def test_release_docker_merge_keeps_the_candidate_identity_contract():
         assert f"name: docker-candidate-{target}-${{{{ github.run_id }}}}" in publish
 
 
-def test_backend_image_ships_the_rpr_engine():
-    """render.engine = "rpr" 的引擎（backend/rendering-engine）要进后端镜像。
-
-    引擎是纯 JS（engine/）加运行时 npm 依赖 mathjax-full 与 fontkit，同 retainpdf2doc 一样钉在
-    构建机架构上装一次，整目录拷进运行时镜像，再用 RETAIN_RPR_ENGINE_DIR 告诉流水线；
-    node 用 noderuntime 那份。少了任何一环，译文 PDF 都排不出来。
-    """
+def test_backend_image_ships_only_native_pdf_font_assets():
     dockerfile = _text("ops/deployment/docker/backend/Dockerfile.app")
-    stages = _dockerfile_stages(dockerfile)
-    assert stages["rprengine"].startswith("FROM --platform=$BUILDPLATFORM ")
-    section = _dockerfile_stage_body(dockerfile, "rprengine")
-    assert "COPY backend/rendering-engine/package.json backend/rendering-engine/package-lock.json" in section
-    assert "npm ci --omit=dev --ignore-scripts" in section
-    assert "COPY backend/rendering-engine/engine ./engine" in section
-    # 构建时自检：两个运行时依赖都装上了，引擎两个入口都能加载（缺 fontkit 引擎写不了 PDF）。
-    assert "test -f node_modules/fontkit/package.json" in section
-    assert 'require("fontkit")' in section
-    copies = [line for line in dockerfile.splitlines() if line.startswith("COPY --from=rprengine ")]
-    assert copies == ["COPY --from=rprengine /build/rendering-engine /app/services/rendering-engine"]
+    assert "rprengine" not in _dockerfile_stages(dockerfile)
+    assert "COPY backend/rendering-engine/engine/data/fonts/fallback /app/services/rendering-engine/engine/data/fonts/fallback" in dockerfile
     assert "RETAIN_RPR_ENGINE_DIR=/app/services/rendering-engine" in dockerfile
+    assert "backend/rendering-engine/package.json" not in dockerfile
 
 
 def test_backend_image_runs_without_python():
@@ -579,12 +565,13 @@ def test_rpr_engine_copy_is_pinned_and_complete():
     assert (root / "sync.sh").stat().st_mode & 0o111
 
 
-def test_desktop_bundle_ships_the_rpr_engine():
+def test_desktop_bundle_ships_only_native_pdf_font_assets():
     prepare = _text("frontend/desktop/scripts/prepare-app.mjs")
-    assert '"backend", "rendering-engine"' in prepare
-    assert '"engine", "node_modules", "package.json", "UPSTREAM"' in prepare
-    # 依赖是否齐全按 package.json 的全部 dependencies 判断（旧 node_modules 可能缺 fontkit）。
-    assert ".dependencies" in prepare and "rprEngineDeps" in prepare
+    assert '"backend", "rendering-engine", fallback' in prepare
+    assert '"engine", "data", "fonts", "fallback"' in prepare
+    assert '"NewCMMath-Regular.otf"' in prepare
+    assert 'fs.cpSync(sourceFonts, path.join(rprEngineDst, fallback)' in prepare
+    assert "rprEngineDeps" not in prepare
     env = _text("frontend/desktop/src/main/backend-env.js")
     assert 'RETAIN_RPR_ENGINE_DIR: path.join(backendRoot, "rendering-engine")' in env
     assert "RETAINPDF_NODE_BIN" in env

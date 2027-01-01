@@ -32,7 +32,7 @@ fn short(out: &mut Vec<u8>, value: usize) {
     }
 }
 
-pub(crate) fn encode(version: &Tag, mut tables: Vec<(Tag, Vec<u8>)>) -> Option<Vec<u8>> {
+pub(crate) fn encode(version: &Tag, mut tables: Vec<(Tag, Vec<u8>)>, fast: bool) -> Option<Vec<u8>> {
     // 目录和数据按表名排；`loca` 要紧跟 `glyf`，按名字排正好如此（中间可能有的 hdmx 之类子集里不会有）
     tables.sort();
     let find = |tag: &Tag| tables.iter().find(|t| &t.0 == tag).map_or(&[][..], |t| &t.1);
@@ -73,7 +73,7 @@ pub(crate) fn encode(version: &Tag, mut tables: Vec<(Tag, Vec<u8>)>) -> Option<V
             body[start + 16] |= 8;
         }
     }
-    let packed = brotli::compress(&body);
+    let packed = if fast && body.len() <= 1 << 20 { brotli::stored(&body) } else { brotli::compress(&body) };
     let length = (48 + directory.len() + packed.len()).next_multiple_of(4);
     let mut out = b"wOF2".to_vec();
     out.extend_from_slice(version);

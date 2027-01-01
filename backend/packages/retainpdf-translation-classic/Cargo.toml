@@ -6,6 +6,7 @@ description = "普通翻译引擎：分批问模型、单块重试和抢救、�
 
 # 不用任何第三方包（2026-12-28 用户定）；只许依赖本仓库的 retainpdf-*。
 [dependencies]
+retainpdf-render = { path = "../retainpdf-render" }
 retainpdf-blocks = { path = "../retainpdf-blocks" }
 retainpdf-json = { path = "../retainpdf-json" }
 retainpdf-language = { path = "../retainpdf-language" }

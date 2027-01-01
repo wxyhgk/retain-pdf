@@ -110,6 +110,11 @@ fn parses_published_artifact_for_durable_commit() {
     .expect("published artifact");
 
     assert_eq!(artifact.artifact_key, "output_pdf");
+    assert!(!artifact.reader_pending);
+    let early = parse_artifact_published_line(
+        r#"{"event_type":"artifact_published","payload":{"artifact_key":"output_pdf","path":"/tmp/output.pdf","reader_pending":true}}"#,
+    ).unwrap();
+    assert!(early.reader_pending);
     assert_eq!(artifact.path, "/tmp/output.pdf");
     assert!(parse_artifact_published_line("output pdf: /tmp/output.pdf").is_none());
 }

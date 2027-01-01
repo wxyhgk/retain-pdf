@@ -1,6 +1,6 @@
 //! 对着本机的假服务器试。
 use retainpdf_http::Client;
-use retainpdf_ocr::http::{Http, Reach, Reply, Request};
+use retainpdf_net::blocking::{Http, Reach, Reply, Request};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{channel, Receiver};

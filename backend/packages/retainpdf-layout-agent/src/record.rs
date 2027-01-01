@@ -9,7 +9,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use retainpdf_ask_agent::stream::Event;
+use retainpdf_model_stream::stream::Event;
 use retainpdf_json::{array, object, to_string, Object, Style, Value};
 use retainpdf_py::{round, Result};
 

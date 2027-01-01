@@ -1,10 +1,12 @@
 //! 三种协议的地址、请求头、消息写法，和思考深度换成哪些请求字段。只管拼请求，不发。
+//! [`rejection`] 读回来的错误：哪些重试没用。
 //! 提问 agent（`retainpdf-ask-agent`）和翻译的请求层（`retainpdf-model-client`）共用；
 //! 规则来自翻译底座的 `model_wire.py`，两边的对照测试钉着发出去的字节。
 #![forbid(unsafe_code)]
 
 mod body;
 mod id;
+pub mod rejection;
 mod reply;
 mod schema;
 mod thinking;

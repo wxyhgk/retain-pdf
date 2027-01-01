@@ -36,6 +36,7 @@ members = [
   "backend/packages/retainpdf-ask-agent",
   "backend/packages/retainpdf-net",
   "backend/packages/retainpdf-model-wire",
+  "backend/packages/retainpdf-model-stream",
   "backend/packages/retainpdf-model-client",
   "backend/packages/retainpdf-blocks",
   "backend/packages/retainpdf-translation-core",

@@ -12,7 +12,7 @@ use futures_util::stream;
 use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION};
 use reqwest::{Method, Url};
 use retainpdf_net_guard::Guarded;
-use retainpdf_ocr::http::{Broken, Http, Reach, Reply, Request};
+use retainpdf_net::blocking::{Broken, Http, Reach, Reply, Request};
 use std::error::Error;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};

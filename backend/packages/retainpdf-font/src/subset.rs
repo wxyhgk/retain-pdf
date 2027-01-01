@@ -13,6 +13,8 @@ pub enum Format {
     Sfnt,
     /// 网页用的 WOFF2。
     Woff2,
+    /// 阅读器的低延迟路径。短字体流用 Brotli 原样块，大字体照常压缩。
+    Woff2Fast,
     /// 不带外壳的 CFF，嵌进 PDF 用（只有 CFF 字体能写）。
     Cff,
 }
@@ -158,7 +160,7 @@ impl Font {
         tables.push((*b"post", self.subset_post(&list, options.names)));
         tables.retain(|t| !t.1.is_empty());
         let data = match options.format {
-            Format::Woff2 => crate::woff2::encode(&version, tables)?,
+            Format::Woff2 | Format::Woff2Fast => crate::woff2::encode(&version, tables, options.format == Format::Woff2Fast)?,
             _ => sfnt::write(&version, tables),
         };
         Some(Subset { data, glyphs: list })

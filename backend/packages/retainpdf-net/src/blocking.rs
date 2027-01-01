@@ -1,4 +1,5 @@
-//! 阶段要的 HTTP：阻塞地发一次请求，整个响应读进内存。真的客户端在 `retainpdf-http`，测试用假的。
+//! 一次收完的 HTTP：阻塞地发一次请求，整个响应读进内存，OCR 这些阶段用。真的客户端在 `retainpdf-http`，测试用假的。
+//! 边收边读的是上一层的 [`crate::Http`]。
 use retainpdf_json::Value;
 use retainpdf_py::{Error, Result};
 use std::time::Duration;

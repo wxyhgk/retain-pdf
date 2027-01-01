@@ -108,6 +108,31 @@ jobs:
           cargo test --locked --manifest-path "$RETAIN_PDF_SOURCE_ROOT/Cargo.toml" \
             -p retainpdf-api --lib api_tests::model_executor -- --test-threads=1
 
+  # 整个工作区一起编译会掩盖某个包漏写的依赖和特性；每个包单独编译一遍，保证能单独开发。
+  rust-packages-alone:
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare embedded backend package
+        id: backend
+        uses: ./.github/actions/prepare-backend-source
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.backend.outputs.source_root }} -> target
+
+      - name: Check every package on its own
+        run: python3 "$RETAIN_PDF_SOURCE_ROOT/ops/development/check_packages_alone.py"
+
   frontend:
     needs: scope
     if: needs.scope.outputs.scope == 'full' || needs.scope.outputs.scope == 'frontend'

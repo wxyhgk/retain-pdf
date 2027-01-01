@@ -1645,6 +1645,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-flate",
  "retainpdf-json",
+ "retainpdf-model-stream",
  "retainpdf-model-wire",
  "retainpdf-net",
  "retainpdf-py",
@@ -1793,7 +1794,6 @@ dependencies = [
  "reqwest",
  "retainpdf-net",
  "retainpdf-net-guard",
- "retainpdf-ocr",
  "tokio",
  "url",
 ]
@@ -1873,10 +1873,9 @@ dependencies = [
 name = "retainpdf-layout-agent"
 version = "0.1.0"
 dependencies = [
- "retainpdf-ask-agent",
  "retainpdf-image",
  "retainpdf-json",
- "retainpdf-model-client",
+ "retainpdf-model-stream",
  "retainpdf-model-wire",
  "retainpdf-net",
  "retainpdf-pdf",
@@ -1934,6 +1933,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "retainpdf-model-stream"
+version = "0.1.0"
+dependencies = [
+ "retainpdf-json",
+ "retainpdf-model-wire",
+ "retainpdf-net",
+ "retainpdf-py",
+ "retainpdf-regex",
+]
+
+[[package]]
 name = "retainpdf-model-wire"
 version = "0.1.0"
 dependencies = [
@@ -1947,6 +1957,7 @@ dependencies = [
 name = "retainpdf-net"
 version = "0.1.0"
 dependencies = [
+ "retainpdf-json",
  "retainpdf-py",
 ]
 
@@ -1976,6 +1987,7 @@ version = "0.1.0"
 dependencies = [
  "retainpdf-image",
  "retainpdf-json",
+ "retainpdf-net",
  "retainpdf-normalize",
  "retainpdf-pdf",
  "retainpdf-py",
@@ -2275,6 +2287,7 @@ dependencies = [
  "retainpdf-net",
  "retainpdf-py",
  "retainpdf-regex",
+ "retainpdf-render",
  "retainpdf-stage-base",
  "retainpdf-translation-core",
  "retainpdf-translation-refine",

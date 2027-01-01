@@ -4,7 +4,7 @@
 //! 小模型偶尔会念错，所以念错一次再换一张图试一次，两次都不对才算看不了。
 use std::time::Duration;
 
-use retainpdf_ask_agent::stream::Event;
+use retainpdf_model_stream::stream::Event;
 use retainpdf_json::{array, object, Value};
 use retainpdf_model_wire::{base64, random_hex};
 use retainpdf_net::Cancel;
@@ -108,8 +108,8 @@ mod tests {
             match self.0.borrow_mut().remove(0) {
                 Ok(text) => emit(Event::Text(text.into())),
                 Err((status, body)) => {
-                    let rejected = retainpdf_ask_agent::Rejected { status, url: String::new(), headers: Vec::new(), body: body.into() };
-                    let mut error = retainpdf_ask_agent::Error::runtime(format!("HTTP {status}"));
+                    let rejected = retainpdf_model_stream::Rejected { status, url: String::new(), headers: Vec::new(), body: body.into() };
+                    let mut error = retainpdf_model_stream::Error::runtime(format!("HTTP {status}"));
                     error.response = Some(Box::new(rejected));
                     return Err(error.into());
                 }

@@ -1,7 +1,7 @@
 //! 问模型没问成：哪种错，该不该重试，要不要整份停下，怎么跟用户说。
 //!
 //! Python 靠异常类分，这里靠 [`ErrorInfo::kind`] 里的类名分：请求日志、任务失败的归类都认这些名字。
-use crate::rejection::{classify_rejection, Incomplete, Rejection, RejectionKind};
+use retainpdf_model_wire::rejection::{classify_rejection, Incomplete, Rejection, RejectionKind};
 use retainpdf_py::{is_digits, str as py_str};
 use retainpdf_stage_base::error::{ErrorInfo, Response};
 use retainpdf_translation_core::artifacts::RunDiagnostics;
