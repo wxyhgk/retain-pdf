@@ -145,6 +145,14 @@ pub(super) fn wrap(atoms: &[Atom], width: f64, indent: f64) -> Vec<Line> {
     lines
 }
 
+/// 行距最紧到字号的这么多倍。
+pub(super) const TIGHT: f64 = 1.13;
+
+/// 全排在一行有多宽（em）。
+pub(super) fn natural_width(atoms: &[Atom]) -> f64 {
+    atoms.iter().map(|atom| atom.width + atom.gap).sum()
+}
+
 pub(super) fn height(lines: &[Line], spacing: f64) -> f64 {
     let Some(first) = lines.first() else {
         return 0.;

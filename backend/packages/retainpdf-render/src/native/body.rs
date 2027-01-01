@@ -4,7 +4,12 @@ use super::*;
 /// 细线有时是零宽矩形，按线宽补全。大面积底色不当作分隔线。
 fn rule(drawing: &Value) -> Option<Rect> {
     let r = Rect::of(&drawing["rect"])?;
-    let d = num(&drawing["width"], 0.5).clamp(0.2, 4.) / 2.;
+    // 很粗的「线」其实是一块底色；扫描页上很短的是字的一角
+    let width = num(&drawing["width"], 0.5);
+    if width > 6. || (room::is_raster_ink(drawing) && r.width().max(r.height()) < 40.) {
+        return None;
+    }
+    let d = width.clamp(0.2, 4.) / 2.;
     if r.height() <= 2. && r.width() > 5. {
         Some(r.pad(0., d))
     } else if r.width() <= 2. && r.height() > 5. {
@@ -41,6 +46,7 @@ fn protect_edge(frame: Rect, obstacle: Rect) -> Rect {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Block<'a> {
     page: i64,
     id: &'a str,
@@ -53,6 +59,8 @@ struct Block<'a> {
     seed: f64,
     indent: f64,
     bold: bool,
+    /// 原文只有一行
+    is_single: bool,
     translated: &'a str,
     flow: &'a Value,
 }
@@ -61,7 +69,7 @@ fn fit(atoms: &[Atom], r: Rect, seed: f64, inset: f64) -> (f64, Vec<Line>, f64) 
     for step in 0..14 {
         let s = if step == 0 { seed } else { (low + high) / 2. };
         let lines = wrap(atoms, r.width() / s, inset);
-        if height(&lines, 1.13) * s <= r.height() + 0.1
+        if height(&lines, lines::TIGHT) * s <= r.height() + 0.1
             && lines
                 .iter()
                 .all(|l| (l.width + l.indent) * s <= r.width() + 0.1)
@@ -77,7 +85,7 @@ fn fit(atoms: &[Atom], r: Rect, seed: f64, inset: f64) -> (f64, Vec<Line>, f64) 
     let size = low.max(0.1);
     let lines = wrap(atoms, r.width() / size, inset);
     let mut max = 1.55;
-    let mut spacing = 1.13;
+    let mut spacing = lines::TIGHT;
     for _ in 0..9 {
         let mid = (spacing + max) / 2.;
         if height(&lines, mid) * size <= r.height() {
@@ -154,7 +162,10 @@ impl Context<'_> {
             }
             let before = (self.math_count, self.failed.len());
             let atoms = self.atoms(whole, false)?;
-            let size = frames.iter().map(|b| b.seed).fold(f64::INFINITY, f64::min);
+            // 同一段拆成几块时，各块识别出的字号会差一点。取中间的，不让一个偏小的带着整段变小
+            let mut seeds: Vec<f64> = frames.iter().map(|b| b.seed).collect();
+            seeds.sort_by(f64::total_cmp);
+            let size = seeds[seeds.len() / 2].min(self.body_size.max(seeds[0]));
             let mut split = None;
             if before.1 == self.failed.len() {
                 for i in 0..=32 {
@@ -207,6 +218,18 @@ impl Context<'_> {
             .iter()
             .filter_map(|p| Some((p["page_index"].as_i64()?, p)))
             .collect();
+        // 每页要换成译文的地方，和留在页上的原文
+        let mut replaced: HashMap<i64, Vec<Rect>> = HashMap::new();
+        for item in list(items).iter().filter(|item| !text(&item["translated_text"]).trim().is_empty()) {
+            let (Some(page), Some(block)) = (item["page_idx"].as_i64(), item["block_idx"].as_i64()) else { continue };
+            let profile = &style["pages"][page.to_string().as_str()]["items"][text(&item["item_id"])];
+            let block = pages.get(&page).map(|p| &p["blocks"][block as usize]["bbox"]);
+            replaced.entry(page).or_default().extend(block.and_then(Rect::of).into_iter().chain(Rect::of(&profile["bbox"])));
+        }
+        let kept: HashMap<i64, Vec<Rect>> = replaced
+            .iter()
+            .map(|(page, areas)| (*page, room::kept_words(&drawings[page.to_string().as_str()], areas)))
+            .collect();
         let mut blocks = Vec::new();
         for item in list(items) {
             let translated = text(&item["translated_text"]).trim();
@@ -244,7 +267,7 @@ impl Context<'_> {
                 .iter()
                 .filter_map(rule)
                 .chain(list(&sheet["images"]).iter().filter_map(Rect::of))
-                .chain(list(&sheet["words"]).iter().filter_map(Rect::of));
+                .chain(kept.get(&page).into_iter().flatten().copied());
             for obstacle in obstacles {
                 cover = protect_edge(cover, obstacle);
                 frame = protect_edge(frame, obstacle);
@@ -270,9 +293,19 @@ impl Context<'_> {
                 seed,
                 indent: num(&item["first_line_indent_pt"], 0.).max(0.) / seed,
                 bold,
+                is_single: match list(&item["lines"]).len() {
+                    0 => frame.height() < 1.6 * seed,
+                    count => count == 1,
+                },
                 translated,
                 flow: &item["flow"],
             });
+        }
+        for page in replaced.keys() {
+            let members: Vec<usize> = (0..blocks.len()).filter(|i| blocks[*i].page == *page).collect();
+            let mut frames: Vec<Rect> = members.iter().map(|i| blocks[*i].frame).collect();
+            room::separate(&mut frames);
+            members.into_iter().zip(frames).for_each(|(i, frame)| blocks[i].frame = frame);
         }
         let mut sizes: Vec<_> = blocks
             .iter()
@@ -296,12 +329,32 @@ impl Context<'_> {
             let mut canvas = Canvas::default();
             let before = (self.blocks.len(), self.reused);
             let mut occupied: Vec<(Rect, &str)> = Vec::new();
-            for b in by_page.remove(&index).unwrap_or_default() {
-                let (atoms, seed) = if let Some(pair) = flows.remove(b.item) {
-                    pair
+            let page_blocks = by_page.remove(&index).unwrap_or_default();
+            // 每块现在占的框；前面的长大了，后面的要看到
+            let mut frames: Vec<Rect> = page_blocks.iter().map(|b| b.frame).collect();
+            // 不译的块、线条、图片、留下的原文
+            let mut fixed = room::marks(sheet, replaced.get(&index).map_or(&[], Vec::as_slice));
+            fixed.extend(kept.get(&index).into_iter().flatten().copied());
+            let translated: Vec<&str> = page_blocks.iter().map(|b| b.id).collect();
+            let formulas: Vec<Rect> = list(&p["blocks"])
+                .iter()
+                .filter(|block| text(&block["type"]) == "formula" && !translated.contains(&text(&block["block_id"])))
+                .filter_map(|block| Rect::of(&block["bbox"]))
+                .collect();
+            fixed.extend(list(&p["blocks"]).iter().filter(|block| !translated.contains(&text(&block["block_id"]))).filter_map(|block| Rect::of(&block["bbox"])));
+            for (i, b) in page_blocks.into_iter().enumerate() {
+                let is_centered = b.bold && (b.frame.x0 + b.frame.x1 - w).abs() < 0.05 * w;
+                let (atoms, seed, frame) = if let Some((atoms, seed)) = flows.remove(b.item) {
+                    (atoms, seed, b.frame)
                 } else {
-                    (self.atoms(b.translated, b.bold)?, b.seed)
+                    let atoms = self.atoms(b.translated, b.bold)?;
+                    let fitting = room::Fitting { atoms: &atoms, frame: b.frame, seed: b.seed, indent: b.indent, is_single: b.is_single, is_centered };
+                    let others: Vec<Rect> = frames.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, frame)| *frame).collect();
+                    let frame = fitting.room(Rect::new(0., 0., w, h), &others, &[&fixed[..], &others].concat());
+                    (atoms, b.seed, frame)
                 };
+                frames[i] = frame;
+                let b = &Block { frame, ..*b };
                 // 接续组的断点取决于其它页的框，在最终排版时整组计算。
                 let cached = cache.get(&(index as usize)).and_then(|p| p.fits.get(b.item));
                 let key = if resident || self.out.is_none() || cached.is_some() {
@@ -319,7 +372,7 @@ impl Context<'_> {
                     }
                     None => fit(&atoms, b.frame, seed, b.indent),
                 };
-                let align = if b.bold && ((b.frame.x0 + b.frame.x1 - w).abs() < 0.05 * w) {
+                let align = if is_centered {
                     "center"
                 } else if b.kind == "body" {
                     "justify"
@@ -368,7 +421,8 @@ impl Context<'_> {
                 if list(&sheet["drawings"])
                     .iter()
                     .filter_map(rule)
-                    .any(|r| r.intersect(&used).area() > 2.)
+                    // 整条落在色块里的是原文的分数线、下划线，已经盖掉了
+                    .any(|r| r.intersect(&used).area() > 2. && r.intersect(&b.cover).area() < r.area() - 0.01)
                 {
                     self.collisions
                         .push(object! {"page"=>index,"kind"=>"vector","id"=>b.id});
@@ -387,7 +441,7 @@ impl Context<'_> {
                     if hit <= 2. || img.area() >= w * h * 0.7 {
                         continue;
                     }
-                    let embedded = b.kind == "figure_caption"
+                    let embedded = matches!(b.kind, "figure_caption" | "image_footnote")
                         && img.intersect(&b.frame).area() >= 0.8 * b.frame.area();
                     if embedded {
                         self.labels.push(object! {"page"=>index,"id"=>b.id});
@@ -397,7 +451,9 @@ impl Context<'_> {
                     }
                     break;
                 }
-                canvas.cover(b.id, b.cover, b.fill);
+                for piece in room::around_formulas(b.cover, &formulas) {
+                    canvas.cover(b.id, piece, b.fill);
+                }
                 if let Some(block) = draw_key.as_deref().and_then(resident::take) {
                     canvas.append(block);
                     self.reused += 1;

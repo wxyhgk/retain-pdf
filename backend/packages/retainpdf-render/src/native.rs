@@ -2,6 +2,7 @@
 mod body;
 mod lines;
 mod paint;
+mod room;
 pub(crate) mod resident;
 mod table;
 use crate::engine::{Engine, Failure, Run};
