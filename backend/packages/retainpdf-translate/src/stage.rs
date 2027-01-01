@@ -22,13 +22,18 @@ use retainpdf_translation_agent_engine::AgentEngine;
 use retainpdf_translation_classic::Classic;
 use retainpdf_translation_core::artifacts::{write_translation_debug_index, write_translation_diagnostics, DispatchGate};
 use retainpdf_translation_workflow::engine::{Engine, Shared, LEGACY};
-use retainpdf_translation_workflow::execute::{execute, wait_for_whole_document, Finished, FixTranslations};
+use retainpdf_translation_workflow::execute::{execute_with_qa, wait_for_whole_document, Finished, FixTranslations};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 /// 翻完一本书。`ocr` 是认扫描件用的小模型；`gate` 关上以后不再发新请求，见 [`retainpdf_translation_workflow::shutdown`]。
 pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loader) -> Result<()> {
+    run_stage(spec, http, gate, ocr, false)
+}
+
+/// 后面还有同进程的 PDF 阶段，仅在最终排版后发送完成事件和生成 QA。
+pub fn run_stage(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loader, chained: bool) -> Result<()> {
     spec.check_dirs()?;
     let events = Events::from(EventWriter::new(&spec.job_id, &spec.dir(JobDir::Logs), "", StdoutSink)?);
     events.stage_transition(Event { stage: "startup", message: "translate-only worker 已启动", ..Event::default() })?;
@@ -84,8 +89,13 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loa
     };
     let fix = spec.translates_toc.then(|| -> FixTranslations { Box::new(move |document| toc::fix(document, &fixing)) });
     let engine = engine(&spec.engine)?;
+    // 普通正文逐段请求。老客户端和已保存的任务仍可能传 8，不让它们把不同段落送进同一次翻译。
+    // 跨栏、跨页接续的同一段仍是一个单元，段间并发照旧。
+    if spec.engine == LEGACY {
+        request.batch_size = 1;
+    }
     let shared = Shared { client: &client, events: &events, sink: &StdoutSink, gate };
-    let finished = execute(request, engine, shared, fix)?;
+    let finished = execute_with_qa(request, engine, shared, fix, !chained)?;
     if spec.translates_tables {
         let whole = spec.request.ocr_dir.as_deref().map(wait_for_whole_document).transpose()?;
         tables::translate(&Tables {
@@ -100,7 +110,11 @@ pub fn run(spec: &Spec, http: Arc<dyn Http>, gate: &Arc<DispatchGate>, ocr: &Loa
         })?;
     }
     let seconds = started.elapsed().as_secs_f64();
-    report_results(spec, &events, &finished, Files { document, report, events: events_path }, prepared.summary, seconds)
+    report_results(spec, &events, &finished, Files { document, report, events: events_path }, prepared.summary, seconds)?;
+    if !chained {
+        events.stage_transition(Event { stage: "finished", message: "translate-only 阶段完成", ..Event::default() })?;
+    }
+    Ok(())
 }
 
 pub(crate) fn engine(name: &str) -> Result<&'static dyn Engine> {
@@ -186,8 +200,6 @@ fn report_results(spec: &Spec, events: &Events, done: &Finished, files: Files, t
     };
     save_json(&summary_path, &summary, Layout::Indent(2))?;
     publish("pipeline_events_jsonl", events_path, "统一事件流已写出")?;
-    events.stage_transition(Event { stage: "finished", message: "translate-only 阶段完成", ..Event::default() })?;
-
     say(label::STDOUT_LABEL_JOB_ROOT, &spec.job_root);
     say(label::STDOUT_LABEL_SOURCE_PDF, &spec.source_pdf);
     say(label::STDOUT_LABEL_LAYOUT_JSON, layout);

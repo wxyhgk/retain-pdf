@@ -15,7 +15,29 @@ use std::sync::Arc;
 
 const WORKER: Worker<'static> = Worker { default_stage: "translation", provider: "translation", ocr_vendor: "" };
 
+pub fn pipeline(path: &Path, next: &Path) -> Result<(), String> {
+    use retainpdf_stage_base::spec::StageSpec;
+    let first = StageSpec::load(path, "translate").map_err(|error| failed(error, &WORKER))?;
+    let second = StageSpec::load(next, "render").map_err(|error| failed(error, &WORKER))?;
+    if first.job_id != second.job_id || first.job_root != second.job_root || first.inputs["source_pdf"] != second.inputs["source_pdf"] {
+        return Err("translate and render must belong to the same job and source".into());
+    }
+    retainpdf_render::incremental::resident(|| {
+        run_stage(path, true)?;
+        say("incremental: resident_handoff");
+        let result = crate::render::run(next);
+        if result.is_err() {
+            retainpdf_translation_services::qa::refresh_after_render(&first.job_root, None);
+        }
+        result
+    })
+}
+
 pub fn run(path: &Path) -> Result<(), String> {
+    run_stage(path, false)
+}
+
+fn run_stage(path: &Path, chained: bool) -> Result<(), String> {
     let spec = Spec::load(path).map_err(|error| failed(error, &WORKER))?;
     let gate = Arc::new(DispatchGate::default());
     let closing = gate.clone();
@@ -24,7 +46,7 @@ pub fn run(path: &Path) -> Result<(), String> {
         std::process::exit(shutdown::EXIT_CODE);
     };
     on_terminate(stop).map_err(|error| format!("cannot listen for SIGTERM: {error}"))?;
-    retainpdf_translate::run(&spec, Arc::new(ModelHttp::keep_alive()), &gate, &small_ocr)
+    retainpdf_translate::run_stage(&spec, Arc::new(ModelHttp::keep_alive()), &gate, &small_ocr, chained)
         .map_err(|error| format!("{}: {error}\n{}", error.kind(), report_failure(&error.info, &WORKER)))
 }
 

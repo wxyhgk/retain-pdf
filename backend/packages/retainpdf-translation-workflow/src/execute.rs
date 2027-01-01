@@ -48,7 +48,12 @@ pub struct Finished {
 }
 
 /// 翻一本书。被要求停下时的处理归调用方，见 [`crate::shutdown`]。
-pub fn execute(mut request: Request, engine: &dyn Engine, shared: Shared, fix: Option<FixTranslations>) -> Result<Finished> {
+pub fn execute(request: Request, engine: &dyn Engine, shared: Shared, fix: Option<FixTranslations>) -> Result<Finished> {
+    execute_with_qa(request, engine, shared, fix, true)
+}
+
+/// 同进程紧接排版时只写一份含最终版面信息的 QA 报告。翻译校验和提交门槛不变。
+pub fn execute_with_qa(mut request: Request, engine: &dyn Engine, shared: Shared, fix: Option<FixTranslations>, inline_qa: bool) -> Result<Finished> {
     shared.client.check_executor()?;
     engine.adapt(&mut request);
     let needs_whole = !engine.follows_ocr() || normalize_preparation_mode(&request.preparation) != "off";
@@ -68,7 +73,7 @@ pub fn execute(mut request: Request, engine: &dyn Engine, shared: Shared, fix: O
     let mut run = Run { plan: &plan, context: &context, stream: stream.as_ref(), checkpoint };
     let Translated { pages, summaries } = engine.translate(&mut run)?;
     shared.client.check_executor()?;
-    finish(run, engine, pages, &summaries)
+    finish(run, engine, pages, &summaries, inline_qa)
 }
 
 /// 等 OCR 全部做完，返回整份文档。
@@ -324,7 +329,7 @@ fn warn_discarded(plan: &Plan, source_attempt_id: &str, reason: &str) -> Result<
 
 // ── 收尾 ────────────────────────────────────────────────────────────────────
 
-fn finish(run: Run, engine: &dyn Engine, pages: Pages, summaries: &[Value]) -> Result<Finished> {
+fn finish(run: Run, engine: &dyn Engine, pages: Pages, summaries: &[Value], inline_qa: bool) -> Result<Finished> {
     let Run { plan, context, mut checkpoint, .. } = run;
     let request = plan.request;
     let sum = |key: &str| summaries.iter().filter_map(|page| page[key].as_i64()).sum::<i64>();
@@ -358,7 +363,9 @@ fn finish(run: Run, engine: &dyn Engine, pages: Pages, summaries: &[Value]) -> R
     let paths = pages.keys().map(|page| (*page, page_path(dir, *page))).collect();
     let manifest = write_translation_manifest(dir, &paths, &glossary, &summary)?;
     checkpoint.complete(&manifest)?;
-    qa::write_for_run(&pages, dir, &table.entries, &review);
+    if inline_qa {
+        qa::write_for_run(&pages, dir, &table.entries, &review);
+    }
     Ok(Finished {
         range: plan.pages.clone(),
         total_items: sum("total_items"),

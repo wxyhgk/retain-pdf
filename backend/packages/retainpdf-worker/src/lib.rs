@@ -1,4 +1,4 @@
-//! 阶段 worker：`rust_api`、`retain-jobsd` 带着子命令再起一份自己，跑一个阶段就退出。
+//! 阶段 worker：`rust_api`、`retain-jobsd` 带着子命令再起一份自己，一个任务内的普通翻译和排版可共用进程。
 //!
 //! 单独一个进程：取消、超时直接结束它，内存用完就还，坏文件弄崩了也碰不到后端。
 //! 标准输出每行 `label: value`，由 `retainpdf-runner` 的 `stdout_parser` 读。
@@ -37,7 +37,22 @@ pub fn run(args: Vec<OsString>) -> Option<ExitCode> {
     let command: Command = match args.first()?.to_str()? {
         "normalize-ocr" => |args| stage(args, normalize_ocr),
         "provider-ocr" => |args| stage(args, provider_ocr),
-        "translate-only" => |args| stage(args, |spec| translate::run(spec).map_err(|error| eprintln!("{error}")).is_ok()),
+        "translate-only" => |args| {
+            if let [flag, spec, then, render] = args {
+                if flag != "--spec" || then != "--then-render" {
+                    return None;
+                }
+                let result = translate::pipeline(Path::new(spec), Path::new(render));
+                return Some(match result {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(error) => {
+                        eprintln!("{error}");
+                        ExitCode::FAILURE
+                    }
+                });
+            }
+            stage(args, |spec| translate::run(spec).map_err(|error| eprintln!("{error}")).is_ok())
+        },
         "prewarm-domain" => |args| stage(args, translate::prewarm),
         "render-only" => |args| {
             stage(args, |spec| {

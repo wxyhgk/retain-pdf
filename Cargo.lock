@@ -2275,6 +2275,7 @@ dependencies = [
  "retainpdf-net",
  "retainpdf-py",
  "retainpdf-regex",
+ "retainpdf-render",
  "retainpdf-stage-base",
  "retainpdf-translation-core",
  "retainpdf-translation-refine",

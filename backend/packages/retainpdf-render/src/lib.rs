@@ -9,7 +9,7 @@
 //! - `links`：原文的链接挪到译文里对应的字上。
 //! - `obstacles`：原页上译文不该压到的线条、图片、墨迹，交给排版引擎。
 //! - `rect`：矩形的交、并、切开；`pixels`：看页面画出来的样子（底色、墨迹）。
-//! - `page`：一页的译文块；`base`：译文叠在上面的底稿；`engine`：起排版引擎。
+//! - `page`：一页的译文块；`base`：译文叠在上面的底稿；`engine`、`native`：进程内排正文和表格。
 //! - `book`：整本正文排好、查公式、放好链接；`fit_report`：排得挤不挤的报告。
 //! - `toc_replace`：目录页只换标题；`toc`：目录标题的末行留给页码；`tables`：翻译过的表格放回原表框里。
 //! - `reader_layout`：阅读页照着画字的版面。
@@ -26,11 +26,13 @@ pub mod engine;
 pub mod engine_text;
 pub mod fit_report;
 pub mod formulas;
+pub mod incremental;
 pub mod item_text;
 pub mod links;
 pub mod measure;
 pub mod obstacles;
 pub mod page;
+mod native;
 mod parallel;
 pub mod payload;
 mod pixels;

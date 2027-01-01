@@ -288,7 +288,12 @@ fn save_fonts(dir: &Path, faces: &[Value], pages: &BTreeMap<usize, Object>, engi
             continue;
         };
         let chars: Vec<char> = chars.iter().copied().collect();
-        let options = SubsetOptions { format: Format::Woff2, layout: true, hints: true, ..SubsetOptions::default() };
+        let options = SubsetOptions {
+            format: if crate::incremental::disabled() { Format::Woff2 } else { Format::Woff2Fast },
+            layout: true,
+            hints: true,
+            ..SubsetOptions::default()
+        };
         let font = Font::parse(std::fs::read(&path).map_err(text_of)?, 0);
         let data = font.and_then(|font| font.subset(&[], &chars, &options)).ok_or_else(|| format!("cannot subset {}", path.display()))?.data;
         let name = format!("{FONTS}/{key}.woff2");
@@ -417,6 +422,26 @@ pub fn save(output_pdf: &Path, input: &Input<'_>, engine: &Engine) -> Result<Obj
         ("fonts_missing", missing.into_iter().map(Value::from).collect()),
     ];
     Ok(summary.into_iter().collect())
+}
+
+/// 换 PDF 时先撤下旧清单。写入失败则把旧清单归位，避免旧版阅读器也不可用。
+pub(crate) fn publish_pdf(output: &Path, bytes: &[u8]) -> retainpdf_py::Result<()> {
+    let manifest = output.with_file_name(DIR).join(MANIFEST);
+    if !manifest.is_file() {
+        return atomic_write_bytes(output, bytes, false);
+    }
+    let backup = manifest.with_extension(format!("previous-{}", std::process::id()));
+    std::fs::rename(&manifest, &backup)?;
+    match atomic_write_bytes(output, bytes, false) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(backup);
+            Ok(())
+        }
+        Err(error) => {
+            std::fs::rename(backup, manifest)?;
+            Err(error)
+        }
+    }
 }
 
 /// 这次没有版面可存：上一次的对不上新的译文 PDF，删掉。

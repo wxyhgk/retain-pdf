@@ -24,34 +24,62 @@ pub struct Payload {
 
 /// 字号、缩进、颜色都从原件上量，`document` 是没擦过字的。
 pub fn payload(document: &Document, pages: &[Page]) -> Result<Payload> {
+    prepared(document, pages, &Default::default())
+}
+
+pub(crate) fn prepared(document: &Document, pages: &[Page], cache: &crate::incremental::Cache) -> Result<Payload> {
     let ids = document.page_ids().unwrap_or_default();
     let (mut translations, mut profile) = (Vec::new(), Object::new());
-    for (page, made) in pages.iter().zip(parallel::map(pages, |page| on_page(document, ids.get(page.index).copied(), page))) {
+    for (page, made) in
+        pages.iter().zip(parallel::map(pages, |page| measure_page(document, ids.get(page.index).copied(), page, cache.get(&page.index), false)))
+    {
         let (entries, colors) = made?;
         translations.extend(entries);
         if let Some(colors) = colors {
             profile.insert(&*page.index.to_string(), object! { "items" => colors });
         }
     }
-    let parts: Vec<Part<'_>> = pages.iter().flat_map(|page| page.items.iter().zip(&page.texts)).map(|(item, text)| Part { item, text }).collect();
-    join_paragraphs(&parts, &mut translations)?;
+    join_pages(pages.iter(), &mut translations)?;
     Ok(Payload { translations, profile: object! { "pages" => profile } })
 }
 
 /// 一页的条目和颜色；这一页读不了就只是少了字号、缩进和颜色。
-fn on_page(document: &Document, id: Option<Ref>, page: &Page) -> Result<(Vec<Object>, Option<Object>)> {
+pub(crate) fn measure_page(
+    document: &Document,
+    id: Option<Ref>,
+    page: &Page,
+    warm: Option<&crate::incremental::Prepared>,
+    all: bool,
+) -> Result<(Vec<Object>, Option<Object>)> {
     let items = &page.items;
     let measured: Vec<Item<'_>> = items.iter().map(Item::of).collect::<Result<_>>()?;
     let mut sizes = vec![None; items.len()];
     let mut indent = vec![0.0; items.len()];
     let mut colors = None;
-    if let Some((id, text)) = id.and_then(|id| Some((id, document.text_page(id).ok()?))) {
+    if let Some(m) = warm.and_then(|p| p.measurements(page)) {
+        sizes = m.0;
+        indent = m.1;
+        let mut measured_colors = m.2;
+        if !all {
+            for (item, text) in items.iter().zip(&page.texts) {
+                if text.text.is_empty() {
+                    measured_colors.remove(&crate::measure::id(item)?);
+                }
+            }
+        }
+        colors = Some(measured_colors);
+    } else if let Some((id, text)) = id.and_then(|id| Some((id, document.text_page(id).ok()?))) {
         for (size, item) in sizes.iter_mut().zip(&measured) {
             *size = source_size(item, &text)?;
         }
         indent = indents(document, id, &measured, &text)?;
-        colors = Some(item_colors(document, id, page, &measured)?);
+        colors = Some(item_colors(document, id, page, &measured, all)?);
     }
+    entries(page, &sizes, &indent).map(|v| (v, colors))
+}
+
+fn entries(page: &Page, sizes: &[Option<f64>], indent: &[f64]) -> Result<Vec<Object>> {
+    let items = &page.items;
     let mut entries = Vec::with_capacity(items.len());
     for (index, item) in items.iter().enumerate() {
         let mut entry = Object::new();
@@ -71,14 +99,14 @@ fn on_page(document: &Document, id: Option<Ref>, page: &Page) -> Result<(Vec<Obj
         }
         entries.push(entry);
     }
-    Ok((entries, colors))
+    Ok(entries)
 }
 
 /// 要排字的每一块盖多大、用什么底色和字色。
-fn item_colors(document: &Document, id: Ref, page: &Page, measured: &[Item<'_>]) -> Result<Object> {
+fn item_colors(document: &Document, id: Ref, page: &Page, measured: &[Item<'_>], all: bool) -> Result<Object> {
     let (mut names, mut samples) = (Vec::new(), Vec::new());
     for ((item, text), name) in measured.iter().zip(&page.texts).zip(&page.items) {
-        if let Some(bbox) = cover(item)?.filter(|_| !text.text.is_empty()) {
+        if let Some(bbox) = cover(item)?.filter(|_| all || !text.text.is_empty()) {
             names.push(self::id(name)?);
             samples.push(Sample { bbox, background: item.block.kind() == "text", title: item.block.is_document_title()? });
         }
@@ -97,6 +125,11 @@ fn item_colors(document: &Document, id: Ref, page: &Page, measured: &[Item<'_>])
 struct Part<'a> {
     item: &'a Value,
     text: &'a ItemText,
+}
+
+pub(crate) fn join_pages<'a>(pages: impl Iterator<Item = &'a Page>, translations: &mut [Object]) -> Result<()> {
+    let parts: Vec<Part<'_>> = pages.flat_map(|page| page.items.iter().zip(&page.texts)).map(|(item, text)| Part { item, text }).collect();
+    join_paragraphs(&parts, translations)
 }
 
 /// 跨栏、跨页的一段：接成整段标在每一块上，引擎按各框的大小在行末重新切。

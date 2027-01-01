@@ -1,11 +1,10 @@
-//! 整个渲染阶段：真起排版引擎（没有 Node 的机器跳过那一条），一页小 PDF 从译文做到成品。
+//! 整个渲染阶段：直接调用 Rust 排版引擎，一页小 PDF 从译文做到成品。
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use retainpdf_json::{object, parse, to_string, Object, Style, Value};
 use retainpdf_pdf::Document;
-use retainpdf_render::engine::Engine;
 use retainpdf_render::stage::{run, Spec};
 use retainpdf_render::word;
 use retainpdf_stage_base::events::{EventWriter, Events};
@@ -87,10 +86,6 @@ fn pdf() -> Vec<u8> {
 
 #[test]
 fn a_page_goes_from_translation_to_pdf() {
-    if let Err(missing) = Engine::find() {
-        eprintln!("跳过：{}", missing.message);
-        return;
-    }
     let job = Job::new("whole");
     let spec = job.spec(Object::new()).unwrap();
     let lines = Mutex::new(Vec::new());
@@ -120,10 +115,6 @@ fn a_page_goes_from_translation_to_pdf() {
 /// Typst 路线去掉以前存的任务还能重新排：照新引擎排，不照做的写进总结。
 #[test]
 fn settings_of_the_old_route_are_ignored_and_reported() {
-    if let Err(missing) = Engine::find() {
-        eprintln!("跳过：{}", missing.message);
-        return;
-    }
     let job = Job::new("old");
     let old: Object = [
         ("engine", Value::from("typst")), ("render_mode", "dual".into()), ("typst_font_family", "LXGW WenKai".into()),
@@ -174,4 +165,148 @@ fn the_word_layout_covers_the_original_text_with_the_translation() {
         let right = page["watermark"]["rect"][2].as_f64().unwrap();
         assert!(right > 500.0 && right < 600.0, "{right}");
     }
+}
+
+#[test]
+fn incremental_matches_cold_and_invalidates_after_edits() {
+    let job = Job::new("incremental");
+    let spec = job.spec(Object::new()).unwrap();
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    let pdf = job.0.join("rendered/paper-translated.pdf");
+    let layout = job.0.join("rendered/typst/rpr-fit-engine/out/layout.json");
+    let render = || {
+        let logs = Mutex::new(Vec::new());
+        run(&spec, &events, &|line| logs.lock().unwrap().push(line.to_owned())).unwrap();
+        let warm = logs.into_inner().unwrap().iter().any(|s| s.starts_with("incremental: pdf_written_ms="));
+        (warm, std::fs::read(&pdf).unwrap(), read(layout.clone()))
+    };
+    let (warm, cold_pdf, cold_layout) = render();
+    assert!(!warm);
+    let ocr = job.0.join("ocr/normalized/document.v1.json");
+    let path = job.0.join("translated/page-001.json");
+    let mut items = read(path.clone());
+    let cache = job.0.join("artifacts/render_prewarm/layout-v1/0.bin");
+    let Some(queue) = retainpdf_render::incremental::Queue::start(Some(&job.0.join("source/paper.pdf")), &job.0.join("translated")) else {
+        assert_eq!(std::env::var("RETAIN_INCREMENTAL_LAYOUT").as_deref(), Ok("0"));
+        return;
+    };
+    queue.submit(&read(ocr.clone()), 0, items.as_array().unwrap());
+    for _ in 0..500 {
+        if cache.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    drop(queue);
+    assert!(cache.exists());
+    assert_eq!(render(), (true, cold_pdf.clone(), cold_layout));
+    // 同一份原件补译：字体、行距、公式及最终字形必须来自本次的译文。
+    items.as_array_mut().unwrap()[0].as_object_mut().unwrap().insert("translated_text", "电子能量 $E=mc^2$ 与质量有关。");
+    write(&path, &items);
+    let (warm, changed_pdf, changed_layout) = render();
+    assert!(warm);
+    assert_ne!(changed_pdf, cold_pdf);
+    let cached = std::fs::read(&cache).unwrap();
+    std::fs::write(&cache, b"interrupted").unwrap();
+    assert_eq!(render(), (false, changed_pdf, changed_layout));
+    std::fs::write(&cache, cached).unwrap();
+    let mut document = read(ocr.clone());
+    document.as_object_mut().unwrap().get_mut("pages").unwrap().as_array_mut().unwrap()[0].as_object_mut().unwrap().insert("revision", 2_i64);
+    write(&ocr, &document);
+    assert!(!render().0);
+}
+
+#[test]
+fn resident_paint_is_scoped_and_rejected_after_text_changes() {
+    let job = Job::new("resident");
+    let spec = job.spec(Object::new()).unwrap();
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    let output = job.0.join("rendered/paper-translated.pdf");
+    let path = job.0.join("translated/page-001.json");
+    let ocr = read(job.0.join("ocr/normalized/document.v1.json"));
+    let render = || {
+        run(&spec, &events, &|_| {}).unwrap();
+        let report = read(job.0.join("rendered/typst/rpr-fit-engine/out/report.json"));
+        let reused = report["prepainted_blocks"].as_i64() == Some(1) && report["prepainted_pages"].as_i64() == Some(1);
+        (reused, std::fs::read(&output).unwrap())
+    };
+    let (_, baseline) = render();
+    let items = read(path.clone());
+    let prepare = || {
+        let cache = job.0.join("artifacts/render_prewarm/layout-v1/0.bin");
+        let _ = std::fs::remove_file(&cache);
+        let Some(queue) = retainpdf_render::incremental::Queue::start(Some(&job.0.join("source/paper.pdf")), &job.0.join("translated")) else {
+            assert_eq!(std::env::var("RETAIN_INCREMENTAL_LAYOUT").as_deref(), Ok("0"));
+            return false;
+        };
+        queue.submit(&ocr, 0, items.as_array().unwrap());
+        for _ in 0..500 {
+            if cache.is_file() { return true; }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("prepaint timed out");
+    };
+    retainpdf_render::incremental::resident(|| {
+        if prepare() { assert_eq!(render(), (true, baseline.clone())); }
+    });
+    assert_eq!(render(), (false, baseline.clone()));
+    let changed = retainpdf_render::incremental::resident(|| {
+        prepare();
+        let mut next = items.clone();
+        next.as_array_mut().unwrap()[0].as_object_mut().unwrap().insert("translated_text", "能量 $E=mc^2$。");
+        write(&path, &next);
+        render()
+    });
+    assert!(!changed.0);
+    assert_ne!(changed.1, baseline);
+    assert_eq!(changed, render());
+}
+
+#[test]
+fn pdf_is_readable_before_reader_work_starts_and_published_once() {
+    let job = Job::new("publish-first");
+    let spec = job.spec(Object::new()).unwrap();
+    let output = job.0.join("rendered/paper-translated.pdf");
+    let manifest = job.0.join("rendered/reader-layout/manifest.json");
+    write(&manifest, &object!{"stale"=>true});
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    let published = std::cell::Cell::new(0);
+    run(&spec, &events, &|line| {
+        if line.starts_with("output pdf: ") {
+            assert!(Document::open(&output).is_ok());
+            assert!(!manifest.exists());
+            published.set(published.get() + 1);
+        }
+    }).unwrap();
+    assert_eq!(published.get(), 1);
+    assert_eq!(read(manifest)["schema"].as_str(), Some("reader_layout_v1"));
+    let log = std::fs::read_to_string(job.0.join("logs/pipeline_events.jsonl")).unwrap();
+    let keys: Vec<_> = log.lines().map(|line| parse(line).unwrap()).filter_map(|row| row["payload"]["artifact_key"].as_str().map(str::to_owned)).collect();
+    assert_eq!(keys.iter().filter(|key| *key == "output_pdf").count(), 1);
+    assert!(keys.iter().position(|key| key == "output_pdf").unwrap() < keys.iter().position(|key| key == "fit_report_json").unwrap());
+}
+
+#[test]
+fn failed_pdf_replacement_preserves_the_previous_reader() {
+    let job = Job::new("failed-replace");
+    let spec = job.spec(Object::new()).unwrap();
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    let manifest = job.0.join("rendered/reader-layout/manifest.json");
+    write(&manifest, &object!{"previous"=>true});
+    std::fs::create_dir_all(job.0.join("rendered/paper-translated.pdf")).unwrap();
+    assert!(run(&spec, &events, &|_| {}).is_err());
+    assert_eq!(read(manifest)["previous"].as_bool(), Some(true));
+}
+
+#[test]
+fn failed_reader_packaging_does_not_lose_the_pdf() {
+    let job = Job::new("failed-reader");
+    let spec = job.spec(Object::new()).unwrap();
+    let events = Events::from(EventWriter::new("j", &job.0.join("logs"), "", |_: &Value| Ok(())).unwrap());
+    std::fs::create_dir_all(job.0.join("rendered")).unwrap();
+    std::fs::write(job.0.join("rendered/reader-layout"), b"not a directory").unwrap();
+    run(&spec, &events, &|_| {}).unwrap();
+    assert!(Document::open(&job.0.join("rendered/paper-translated.pdf")).is_ok());
+    let summary = read(job.0.join("artifacts/pipeline_summary.json"));
+    assert!(summary["render_diagnostics"]["rpr_fit_reader_layout"]["error"].as_str().is_some());
 }

@@ -18,11 +18,11 @@ use crate::measure;
 use crate::obstacles::{scan, PageBlocks};
 use crate::page::Page;
 use crate::parallel;
-use crate::payload::{payload, Payload};
+use crate::payload::{prepared, Payload};
 use crate::rect::Rect;
 use crate::toc;
 
-/// 引擎（Node）一个字符串最多约 5 亿字，留点余量。
+/// 限制单个输入文件，避免同时保留多份超大 JSON。
 const MAX_INPUT: usize = 400_000_000;
 /// 引擎读识别结果里每一块的这几样，别的不给它：六千多页的书整份有 570 MB，它读不了。
 const BLOCK_KEYS: [&str; 7] = ["block_id", "type", "sub_type", "bbox", "text", "lines", "metadata"];
@@ -92,6 +92,10 @@ fn since(started: Instant) -> f64 {
 
 impl Book<'_> {
     pub fn render(&self, engine: &Engine, now: &str) -> Result<Made, Failure> {
+        self.render_warm(engine, now, &Default::default())
+    }
+
+    pub(crate) fn render_warm(&self, engine: &Engine, now: &str, cache: &crate::incremental::Cache) -> Result<Made, Failure> {
         let started = Instant::now();
         let printed: Vec<usize> = self.pages.iter().filter(|page| !page.items.is_empty()).map(|page| page.index).collect();
         if printed.is_empty() {
@@ -103,10 +107,10 @@ impl Book<'_> {
         std::fs::create_dir_all(self.work_dir).map_err(broken)?;
 
         let mut diagnostics = Object::new();
-        let Payload { mut translations, profile } = payload(self.source, self.pages).map_err(broken)?;
+        let Payload { mut translations, profile } = prepared(self.source, self.pages, cache).map_err(broken)?;
         let indented = translations.iter().filter(|item| item.contains_key("first_line_indent_pt")).count();
         diagnostics.insert("rpr_fit_indented_blocks", indented as i64);
-        let input = self.write_input(&printed, &profile, &mut diagnostics)?;
+        let input = self.write_input(&printed, &profile, &mut diagnostics, cache)?;
         let positions: BTreeMap<usize, usize> = match self.mode {
             "overlay" => self.pages.iter().map(|page| (page.index, page.index)).collect(),
             _ => self.pages.iter().enumerate().map(|(position, page)| (page.index, position)).collect(),
@@ -120,7 +124,7 @@ impl Book<'_> {
             };
             progress(1, &format!("正在用 rpr 引擎测量排版（字号由引擎决定），共 {} 页", printed.len()), "rpr_fit_engine_start")?;
             write(&self.work_dir.join("translations.json"), &translations.iter().cloned().map(Value::from).collect())?;
-            let run = engine.run(&input, &self.work_dir.join(name))?;
+            let run = crate::native::run_warm(engine, &input, &self.work_dir.join(name), false, cache)?;
             progress(2, "rpr 引擎测量排版完成，正在合并到底图", "rpr_fit_engine_done")?;
             let merging = Instant::now();
             let document = self.lay_over(&run, &printed, &positions)?;
@@ -184,7 +188,7 @@ impl Book<'_> {
             ("rpr_fit_pdf_font_weight", weight.into()),
             ("rpr_engine_version", version.into()),
             ("rpr_engine_commit", named("commit").into()),
-            ("rpr_node_version", (&*engine.node_version).into()),
+            ("rpr_node_version", Value::Null),
             ("rpr_engine_elapsed_seconds", round(run.seconds, 3).into()),
             ("rpr_engine_timings", part("timings").into()),
             ("rpr_fit_invariants", part("invariants").into()),
@@ -200,7 +204,13 @@ impl Book<'_> {
     }
 
     /// 写好引擎的输入，返回 `rpr-fit-input.json` 在哪。
-    fn write_input(&self, printed: &[usize], profile: &Value, diagnostics: &mut Object) -> Result<PathBuf, Failure> {
+    fn write_input(
+        &self,
+        printed: &[usize],
+        profile: &Value,
+        diagnostics: &mut Object,
+        cache: &crate::incremental::Cache,
+    ) -> Result<PathBuf, Failure> {
         let ids = self.source.page_ids().map_err(broken)?;
         let wanted: Vec<(usize, PageBlocks)> = self.ocr["pages"]
             .as_array()
@@ -210,7 +220,9 @@ impl Book<'_> {
             .filter(|(index, _)| printed.binary_search(index).is_ok() && *index < ids.len())
             .collect();
         let mut drawings = Object::new();
-        for ((index, _), found) in wanted.iter().zip(parallel::map(&wanted, |(index, blocks)| scan(self.source, ids[*index], blocks))) {
+        for ((index, _), found) in wanted.iter().zip(parallel::map(&wanted, |(index, blocks)| {
+            cache.get(index).map_or_else(|| scan(self.source, ids[*index], blocks), |p| Ok(p.drawings.clone()))
+        })) {
             drawings.insert(&*index.to_string(), found.map_err(broken)?);
         }
         for (name, key) in [("rpr_fit_raster_pages", "raster"), ("rpr_fit_dense_pages", "dense")] {
@@ -243,7 +255,7 @@ impl Book<'_> {
         Ok(path)
     }
 
-    /// 太大的在这里报错，说清是哪一份；让引擎去读只会得到一句「字符串太长」。
+    /// 太大的在这里报错，说清是哪一份；避免读取后再分配。
     fn write_part(&self, name: &str, what: &str, value: &Value) -> Result<(), Failure> {
         match write(&self.work_dir.join(name), value)? {
             size if size > MAX_INPUT => Err(Failure::new("engine_input_too_large", format!("{what} {} MB，超过引擎能读的上限（{} MB），请分页段排版", size / 1_000_000, MAX_INPUT / 1_000_000))),

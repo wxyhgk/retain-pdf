@@ -9,7 +9,7 @@ use retainpdf_py::{float_or_zero, Py, Result};
 use retainpdf_regex::regex;
 
 use crate::analysis::{analyze, strip_hidden_layers, PageKind};
-use crate::cleanup::{plan_page, Action, Item, PagePlan, Skip};
+use crate::cleanup::{plan_with, Action, Item, PagePlan, Skip};
 use crate::page::{is_kept, Page};
 use crate::parallel;
 use crate::rect::Rect;
@@ -36,9 +36,17 @@ pub struct Base {
 
 /// `ocr` 是归一化的识别结果，里面标了不翻的块不许擦；`strips_hidden`：扫描页的隐藏文字也去掉。
 pub fn build(source: &Document, pages: &[Page], ocr: &Value, strips_hidden: bool) -> Result<Base> {
+    build_warm(source, pages, ocr, strips_hidden, &Default::default())
+}
+
+pub(crate) fn build_warm(source: &Document, pages: &[Page], ocr: &Value, strips_hidden: bool, cache: &crate::incremental::Cache) -> Result<Base> {
     let ids = source.page_ids().unwrap_or_default();
     let known: Vec<(&Page, u32)> = pages.iter().filter_map(|page| Some((page, *ids.get(page.index)?))).collect();
-    let kinds: BTreeMap<usize, PageKind> = known.iter().map(|(page, _)| page.index).zip(parallel::map(&known, |(_, id)| analyze(source, *id).kind)).collect();
+    let kinds: BTreeMap<usize, PageKind> = known
+        .iter()
+        .map(|(page, _)| page.index)
+        .zip(parallel::map(&known, |(page, id)| cache.get(&page.index).map_or_else(|| analyze(source, *id).kind, |x| x.kind)))
+        .collect();
 
     let mut document = source.clone();
     let mut is_changed = document.replace_broken_images() > 0;
@@ -55,7 +63,10 @@ pub fn build(source: &Document, pages: &[Page], ocr: &Value, strips_hidden: bool
         }
     }
     let none = Vec::new();
-    let plans = parallel::map(&wanted, |(index, id, items)| plan_page(&document, *id, items, protected.get(index).unwrap_or(&none)));
+    let plans = parallel::map(&wanted, |(index, id, items)| {
+        let drawn = cache.get(index).filter(|_| !is_changed).map(|p| &p.drawn);
+        plan_with(&document, *id, items, protected.get(index).unwrap_or(&none), drawn)
+    });
     let mut base = Base { document, is_changed, kinds, stripped: BTreeSet::new(), skipped: BTreeMap::new(), uncovered: BTreeSet::new() };
     for ((index, id, _), plan) in wanted.iter().zip(plans) {
         base.uncovered.extend(plan.cover.iter().cloned());

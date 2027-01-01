@@ -10,7 +10,7 @@ use retainpdf_pdf::Document;
 use retainpdf_py::{round, str_or_empty, strip, truthy, Error};
 use retainpdf_stage_base::contracts::PIPELINE_SUMMARY_FILE_NAME;
 use retainpdf_stage_base::events::{Event, Events};
-use retainpdf_stage_base::io::{atomic_write_bytes, save_json_atomic, Layout};
+use retainpdf_stage_base::io::{save_json_atomic, Layout};
 use retainpdf_stage_base::paths::{is_study_translations_dir, JobDir};
 use retainpdf_stage_base::spec::{existing_path, optional_path, required, StageSpec};
 use retainpdf_stage_base::{time, toc_upgrade};
@@ -144,18 +144,31 @@ fn ignored(text: &dyn Fn(&str) -> String, compress_dpi: i64) -> Vec<(&'static st
 }
 
 /// 可编辑的叠在原页上；扫描件、满页是图的只输出译文页，底下垫图。
-fn effective_mode(spec: &Spec, source: &Document, log: &dyn Fn(&str)) -> Result<&'static str, Stop> {
+fn effective_mode(spec: &Spec, source: &Document, log: &dyn Fn(&str), cache: &crate::incremental::Cache) -> Result<&'static str, Stop> {
     if let Some(mode) = MODES.into_iter().find(|mode| *mode == spec.mode) {
         return Ok(mode);
     }
     let ids = source.page_ids().map_err(stop)?;
     let end = spec.last.map_or(ids.len(), |last| ids.len().min(last + 1));
-    let pages: Vec<_> = ids[spec.first.min(end)..end].iter().take(SAMPLES).map(|id| analyze(source, *id)).collect();
+    let pages: Vec<_> = ids[spec.first.min(end)..end]
+        .iter()
+        .take(SAMPLES)
+        .enumerate()
+        .map(|(i, id)| {
+            cache.get(&(spec.first + i)).map_or_else(
+                || {
+                    let p = analyze(source, *id);
+                    (p.kind, p.visible_text)
+                },
+                |p| (p.kind, p.visible),
+            )
+        })
+        .collect();
     let half = pages.len().div_ceil(2).max(1);
-    let count = |is: &dyn Fn(&crate::analysis::PageAnalysis) -> bool| pages.iter().filter(|page| is(page)).count();
-    let (mode, why) = if count(&|page| page.kind == PageKind::PseudoEditableScan) >= half {
+    let count = |is: &dyn Fn(&(PageKind, bool)) -> bool| pages.iter().filter(|page| is(page)).count();
+    let (mode, why) = if count(&|page| page.0 == PageKind::PseudoEditableScan) >= half {
         ("typst_visual", "pseudo-editable scan or tiled image background PDF")
-    } else if count(&|page| page.kind == PageKind::EditableText && page.visible_text) < half {
+    } else if count(&|page| page.0 == PageKind::EditableText && page.1) < half {
         ("typst_visual", "non-editable PDF")
     } else {
         ("overlay", "editable PDF default route")
@@ -268,22 +281,22 @@ struct Rendered {
     fit_report: Value,
 }
 
-fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, Stop> {
+fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str), after_fit: impl FnOnce()) -> Result<Rendered, Stop> {
     let started = Instant::now();
     let mut pages = translations::load(&spec.translations_dir, spec.manifest.as_deref())?;
     pages.retain(|page, _| *page >= spec.first && spec.last.is_none_or(|last| *page <= last));
-    let source = Document::open(&spec.source_pdf).map_err(stop)?;
-    let mode = effective_mode(spec, &source, log)?;
+    let text = std::fs::read_to_string(&spec.document)
+        .map_err(|error| Stop::Engine(Failure::new("document_missing", format!("需要 document.v1.json：{}（{error}）", spec.document.display()))))?;
+    let ocr = retainpdf_json::parse(&text)?;
+
+    let (source, cache) = crate::incremental::open(&spec.job_root, &spec.source_pdf, &ocr, pages.keys().copied()).map_err(stop)?;
+    let mode = effective_mode(spec, &source, log, &cache)?;
     let total = pages.len();
     events.reset_render_page_progress();
     let payload = [("effective_render_mode", Value::from(mode)), ("render_total", (total as i64).into())].into_iter().collect();
     events.stage_transition(Event { stage: "rendering", message: "开始渲染翻译 PDF", payload, ..Event::default() })?;
 
     let engine = Engine::find().map_err(Stop::Engine)?;
-    let text = std::fs::read_to_string(&spec.document)
-        .map_err(|error| Stop::Engine(Failure::new("document_missing", format!("需要 document.v1.json：{}（{error}）", spec.document.display()))))?;
-    let ocr = retainpdf_json::parse(&text)?;
-
     let preparing = Preparing { events, done: Cell::new(0) };
     preparing.next()?;
     // 目录页只换标题；定不了就整条照正文重排
@@ -298,7 +311,7 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
     pages.values_mut().for_each(|items| toc_replace::hold_page_labels(items));
     let pages = pages.into_iter().map(|(index, items)| Page::new(index, items)).collect::<Result<Vec<_>, _>>()?;
     preparing.next()?;
-    let base = base::build(&source, &pages, &ocr, mode != "overlay")?;
+    let base = base::build_warm(&source, &pages, &ocr, mode != "overlay", &cache)?;
     let output = spec.dir(JobDir::Rendered).join(&spec.output_name);
     let work_dir = spec.dir(JobDir::Rendered).join(JobDir::Typst.name()).join("rpr-fit-engine");
     preparing.next()?;
@@ -306,17 +319,8 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
     preparing.next()?;
 
     let now = || time::to_micros(time::micros(SystemTime::now()));
-    let book = Book {
-        source: &source,
-        base: &base.document,
-        pages: &pages,
-        ocr: &ocr,
-        font: FONT,
-        mode,
-        work_dir: &work_dir,
-        events,
-    };
-    let mut made = book.render(&engine, &now()).map_err(Stop::Engine)?;
+    let book = Book { source: &source, base: &base.document, pages: &pages, ocr: &ocr, font: FONT, mode, work_dir: &work_dir, events };
+    let mut made = book.render_warm(&engine, &now(), &cache).map_err(Stop::Engine)?;
 
     let (toc, entries) = match toc.and_then(|plan| plan.apply(&mut made.document, &made.positions)) {
         Ok(done) => done,
@@ -331,7 +335,17 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
     let moved = optional("link relocation", moved, log);
 
     // 先写临时文件再换名：重新排版时阅读页还开着上一份
-    atomic_write_bytes(&output, &made.document.to_bytes(), false)?;
+    let bytes = made.document.to_bytes();
+    // 输出换代后，读者不能把上一版清单配到新 PDF 上。
+    reader_layout::publish_pdf(&output, &bytes)?;
+    drop(bytes);
+    let mut extra = Object::new();
+    extra.insert("reader_pending", true);
+    events.artifact_published("output_pdf", &output, "saving", "render-only 输出 PDF 已发布", extra)?;
+    log(&format!("output pdf: {}", output.display()));
+    if !cache.is_empty() {
+        log(&format!("incremental: pdf_written_ms={}", started.elapsed().as_millis()));
+    }
     let input = reader_layout::Input {
         layout: &made.run.layout,
         engine_version: made.diagnostics.get("rpr_engine_version").and_then(Value::as_str).unwrap_or_default(),
@@ -342,16 +356,30 @@ fn render(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<Rendered, 
         tables: tables.as_ref(),
         toc: &entries,
     };
-    let kept = reader_layout::save(&output, &input, &engine);
-    if kept.is_err() {
-        // 上一次留下的对不上这次的 PDF
-        reader_layout::clear(&output);
-    }
-    let kept = optional("reader layout", kept, log);
-
-    let payload = [("render_stage", "rpr_fit_engine_saved"), ("render_engine", "rpr_fit")].into_iter().collect();
-    events.render_compile_progress(3, 3, "rpr 引擎测量排版渲染完成", payload)?;
-    let fit_report = save_fit_report(spec, &made, events, log)?;
+    // PDF 已独立可用。阅读器在后台打包，主线程写 fit 报告并刷新质检。
+    // 进程退出前收回线程，避免任务取消或下次重排后仍有旧写入。
+    let (kept, fit_report) = std::thread::scope(|scope| -> Result<_, Stop> {
+        let save = || reader_layout::save(&output, &input, &engine);
+        let reader = std::thread::Builder::new().name("reader-layout".into()).stack_size(32 << 20).spawn_scoped(scope, save);
+        let payload = [("render_stage", "rpr_fit_engine_saved"), ("render_engine", "rpr_fit")].into_iter().collect();
+        let report = events
+            .render_compile_progress(3, 3, "rpr 引擎测量排版渲染完成", payload)
+            .map_err(Stop::from)
+            .and_then(|_| save_fit_report(spec, &made, events, log));
+        if report.is_ok() {
+            after_fit();
+        }
+        let kept = match reader {
+            Ok(task) => task.join().unwrap_or_else(|_| Err("reader thread failed".into())),
+            Err(_) => save(),
+        };
+        if kept.is_err() {
+            reader_layout::clear(&output);
+        } else {
+            log(&format!("incremental: reader_ready_ms={}", started.elapsed().as_millis()));
+        }
+        Ok((optional("reader layout", kept, log), report?))
+    })?;
 
     let mut diagnostics = made.diagnostics;
     let rows: [(&str, Value); 8] = [
@@ -410,6 +438,11 @@ fn engine_summary(diagnostics: &Object) -> Value {
 
 /// 跑完整个阶段。`log` 收到的 `label: value` 后端都要读，不能改写法。
 pub fn run(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<(), Stop> {
+    run_with_report(spec, events, log, || {})
+}
+
+/// 在版面报告写好后运行附加质检，阅读器资源与它同时生成。
+pub fn run_with_report(spec: &Spec, events: &Events, log: &dyn Fn(&str), after_fit: impl FnOnce()) -> Result<(), Stop> {
     let started = Instant::now();
     let events_path = events.writer().map(|writer| writer.path()).unwrap_or_default();
     events.stage_transition(Event { stage: "startup", message: "render-only worker 已启动", ..Event::default() })?;
@@ -420,7 +453,7 @@ pub fn run(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<(), Stop>
     let message = "开始准备纯渲染阶段";
     events.stage_transition(Event { stage: "render_prepare", substage: "render_prepare", message, ..Event::default() })?;
 
-    let done = render(spec, events, log)?;
+    let done = render(spec, events, log, after_fit)?;
     let seconds = started.elapsed().as_secs_f64();
     let path = |path: &Path| path.display().to_string();
     let summary_path = spec.dir(JobDir::Artifacts).join(PIPELINE_SUMMARY_FILE_NAME);
@@ -445,13 +478,11 @@ pub fn run(spec: &Spec, events: &Events, log: &dyn Fn(&str)) -> Result<(), Stop>
     };
     save_json_atomic(&summary_path, &summary, Layout::Indent(2), false)?;
     events.artifact_published("pipeline_events_jsonl", &events_path, "saving", "统一事件流已写出", Object::new())?;
-    events.artifact_published("output_pdf", &done.output, "saving", "render-only 输出 PDF 已发布", Object::new())?;
     events.stage_transition(Event { stage: "finished", message: "render-only 阶段完成", ..Event::default() })?;
     for (label, value) in [
         ("job root", path(&spec.job_root)),
         ("source pdf", path(&spec.source_pdf)),
         ("translations dir", path(&spec.translations_dir)),
-        ("output pdf", path(&done.output)),
         ("summary", path(&summary_path)),
         ("pages processed", done.pages.to_string()),
         ("total time", format!("{seconds:.2}s")),

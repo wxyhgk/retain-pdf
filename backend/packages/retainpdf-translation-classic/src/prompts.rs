@@ -1,10 +1,12 @@
 //! 普通翻译发给模型的消息。
 //!
-//! 系统消息分两条：全书不变的规则（Anthropic 协议打缓存断点）和这一批的文档说明。逐条的术语说明放在用户消息里，
-//! 放系统消息会让每条请求的前缀都不同，缓存全落空。
+//! 第一条系统消息放规则和全书不变的说明（Anthropic 在这里打缓存断点）。
+//! 本批记忆、术语、重试提示留在断点后。
 use retainpdf_json::{object, to_string, Object, Style, Value};
 use retainpdf_math::direct_typst::{find_mitex_rewrites, has_balanced_unescaped_dollars};
+use retainpdf_model_client::ControlContext;
 use retainpdf_py::{strip, Py, Result};
+use retainpdf_stage_base::log;
 use retainpdf_translation_core::context::{build_item_context, sanitize_prompt_context_text, ItemContext};
 use retainpdf_translation_core::prompts::{self, render};
 use retainpdf_translation_core::user_instructions::user_instructions_reminder;
@@ -27,20 +29,46 @@ fn fill(template: &str, target: &str) -> String {
     render(template, &[("target_language_name", language(target))])
 }
 
-fn messages(stable: String, guidance: &str, mut user: String, target: &str) -> Vec<Value> {
-    let guidance = strip(guidance);
-    let guidance = if guidance.is_empty() { String::new() } else { format!("Document-specific translation guidance:\n{guidance}") };
-    // 用户的要求只放在系统消息里会被末尾的「直接输出译文」盖过去，原文后面再贴一遍
-    let reminder = user_instructions_reminder(&guidance, target);
+fn messages(mut rules: String, guidance: &str, mut user: String, cx: &ControlContext, items: &[ItemContext]) -> Result<Vec<Value>> {
+    let stable = cx.stable_guidance();
+    // 只缓存确定相同的前缀。特殊重试若另写了整份说明，完整保留在第二条。
+    let (fixed, dynamic) = match strip(guidance).strip_prefix(&stable) {
+        Some(rest) => (stable.as_str(), strip(rest)),
+        None => ("", strip(guidance)),
+    };
+    let rules_len = rules.len();
+    if !fixed.is_empty() {
+        rules.push_str("\n\nDocument-specific translation guidance:\n");
+        rules.push_str(fixed);
+    }
+    let reminder = user_instructions_reminder(guidance, &cx.target_language_name);
     if !reminder.is_empty() {
         user = format!("{user}\n\n{reminder}");
     }
-    let mut out = vec![object! { "role" => "system", "content" => stable }];
-    if !guidance.is_empty() {
-        out.push(object! { "role" => "system", "content" => guidance });
+    if crate::pool::is_on("RETAIN_TRANSLATION_PROMPT_SIZES", false) {
+        // 只记 UTF-8 字节数，不记正文。source/context 是格式化前的大小，包含在 user 中。
+        let mut source = 0;
+        let mut context = 0;
+        let mut scoped = 0;
+        for item in items {
+            source += item.source_for_prompt()?.len();
+            context += item.context_before.len() + item.context_after.len();
+            if items.len() == 1 && item.math_mode == "direct_typst" {
+                scoped += item.scoped_terms_guidance.len();
+            }
+        }
+        let terms = cx.terms_guidance().unwrap_or_default();
+        let terms = scoped + if dynamic.contains(&terms) { terms.len() } else { 0 };
+        let memory = if dynamic.contains(&cx.memory_guidance) { cx.memory_guidance.len() } else { 0 };
+        log!("{}: prompt_bytes items={} rules={rules_len} document={} prefix={} dynamic={} memory={memory} terms={terms} source={source} context={context} user={}",
+            cx.request_label, items.len(), fixed.len(), rules.len(), dynamic.len(), user.len());
+    }
+    let mut out = vec![object! { "role" => "system", "content" => rules }];
+    if !dynamic.is_empty() {
+        out.push(object! { "role" => "system", "content" => format!("Document-specific translation guidance:\n{dynamic}") });
     }
     out.push(object! { "role" => "user", "content" => user });
-    out
+    Ok(out)
 }
 
 /// 规则、中文体例、输出格式、公式规则；`gap` 是后两样前面的分隔。
@@ -58,20 +86,22 @@ fn rules(output: &str, gap: &str, is_direct: bool, target: &str) -> String {
 }
 
 /// 一次发几块，要模型每块回一个 `<<<ITEM …>>>`。
-pub fn batch(items: &[Value], guidance: &str, target: &str) -> Result<Vec<Value>> {
+pub fn batch(items: &[Value], guidance: &str, cx: &ControlContext) -> Result<Vec<Value>> {
+    let target = &cx.target_language_name;
     let items = items.iter().map(|item| build_item_context(item, 0, None)).collect::<Result<Vec<_>>>()?;
     let is_direct = items.iter().any(|item| item.math_mode == "direct_typst");
     let output = render(prompts::TRANSLATION_OUTPUT_TAGGED, &[("tagged_header", "<<<ITEM item_id=ITEM_ID>>>")]);
     let user = if is_direct { direct_batch(&items, target)? } else { json_batch(&items, target)? };
-    Ok(messages(rules(&output, "\n\n", is_direct, target), guidance, user, target))
+    messages(rules(&output, "\n\n", is_direct, target), guidance, user, cx, &items)
 }
 
 /// 只发一块，回答就是译文。
-pub fn single(item: &Value, guidance: &str, target: &str) -> Result<Vec<Value>> {
+pub fn single(item: &Value, guidance: &str, cx: &ControlContext) -> Result<Vec<Value>> {
+    let target = &cx.target_language_name;
     let item = build_item_context(item, 0, None)?;
     let is_direct = item.math_mode == "direct_typst";
     let system = rules(prompts::TRANSLATION_OUTPUT_PLAIN_TEXT, "\n", is_direct, target);
-    Ok(messages(system, guidance, single_user(&item, is_direct, target)?, target))
+    messages(system, guidance, single_user(&item, is_direct, target)?, cx, &[item])
 }
 
 /// 任务 → 前后文 → 原文 → 针对原文的注意事项 → 最后一行是作答要求。作答要求放中间的话，模型会照前面的格式
@@ -223,4 +253,34 @@ fn item_hints(lines: &mut Vec<String>, item: &ItemContext) -> Result<()> {
         lines.push(CONTINUED.into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use retainpdf_model_wire::{anthropic_body, Shape};
+    use retainpdf_translation_core::user_instructions::user_instructions_text;
+
+    #[test]
+    fn caches_document_rules_once_and_leaves_variable_guidance_after_the_breakpoint() {
+        let build = |memory: &str| {
+            let cx = ControlContext {
+                domain_guidance: "全书领域".into(), rule_guidance: user_instructions_text("保持简洁"),
+                memory_guidance: memory.into(), extra_guidance: "公式规则".into(), ..Default::default()
+            };
+            let messages = messages("a".repeat(900), &cx.merged_guidance().unwrap(), "待译正文".into(), &cx, &[]).unwrap();
+            let system = messages[0]["content"].as_str().unwrap();
+            assert_eq!(system.matches("全书领域").count(), 1);
+            assert_eq!(system.matches("公式规则").count(), 1);
+            assert!(!system.contains(memory));
+            assert!(messages[1]["content"].as_str().unwrap().contains(memory));
+            assert!(messages[2]["content"].as_str().unwrap().contains("保持简洁"));
+            anthropic_body("test", &messages, &Object::new(), Shape::default(), true).unwrap()
+        };
+        let (a, b) = (build("术语甲"), build("术语乙"));
+        let blocks = a.get("system").unwrap().as_array().unwrap();
+        assert_eq!(blocks[0], b.get("system").unwrap().as_array().unwrap()[0]);
+        assert_eq!(blocks[0]["cache_control"]["type"].as_str(), Some("ephemeral"));
+        assert!(blocks[1].get("cache_control").is_none());
+    }
 }

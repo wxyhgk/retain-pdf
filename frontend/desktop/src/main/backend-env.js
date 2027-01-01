@@ -41,7 +41,7 @@ function buildBackendEnv(options = {}) {
     // （配 ELECTRON_RUN_AS_NODE=1，后端会带上），这样不用再往包里塞一个 node。
     RETAINPDF2DOC_CLI: path.join(backendRoot, "retainpdf2doc", "dist", "cli.mjs"),
     RETAINPDF_NODE_BIN: process.execPath,
-    // rpr 排版引擎（render.engine = "rpr"）的位置；node 同样是上面的 Electron。
+    // Rust 排版用的后备字体位置。
     RETAIN_RPR_ENGINE_DIR: path.join(backendRoot, "rendering-engine"),
     // 阅读页提问回答里的互动块（OpenUI）：前端生成的分层说明和后端的检查器（prepare-app.mjs 打进来的）。
     // 桌面版的项目根就是 backendRoot，后端的默认位置（<项目根>/backend/openui-check）对不上，要显式给。

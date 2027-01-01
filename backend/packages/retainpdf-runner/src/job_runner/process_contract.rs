@@ -87,7 +87,13 @@ pub(super) fn validate_successful_worker_outputs(
 ) -> Result<()> {
     match WorkerContract::from_command(&job.command) {
         WorkerContract::Normalize => validate_normalize_outputs(job, data_root),
-        WorkerContract::Translate => validate_translation_outputs(job, data_root),
+        WorkerContract::Translate => {
+            validate_translation_outputs(job, data_root)?;
+            if job.command.get(4).is_some_and(|v| v == "--then-render") {
+                validate_render_outputs(job, data_root)?;
+            }
+            Ok(())
+        }
         WorkerContract::Render => validate_render_outputs(job, data_root),
         WorkerContract::Provider | WorkerContract::Unknown => Ok(()),
     }
@@ -275,6 +281,14 @@ mod tests {
         )
         .expect("manifest");
         validate_successful_worker_outputs(&job, &root).expect("valid translate outputs");
+        job.command = build_console_job("translate-only").command.clone();
+        job.command.extend(["--then-render".to_string(), "/tmp/render.spec.json".to_string()]);
+        assert!(validate_successful_worker_outputs(&job, &root).is_err());
+        let pdf = "jobs/job-test/rendered/output.pdf";
+        std::fs::create_dir_all(root.join("jobs/job-test/rendered")).unwrap();
+        std::fs::write(root.join(pdf), b"%PDF").unwrap();
+        job.artifacts.as_mut().unwrap().output_pdf = Some(pdf.into());
+        validate_successful_worker_outputs(&job, &root).expect("combined worker outputs");
     }
 
     #[test]
